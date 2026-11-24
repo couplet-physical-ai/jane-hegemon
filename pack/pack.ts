@@ -25,7 +25,8 @@ import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRe
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
 import { type Era2Exam, era2Dossier } from "./families.ts";
-import { championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
+import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
+import { compare, selectionGate } from "../../hegemon/core/stats.ts";
 import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -82,6 +83,10 @@ interface ExamFile {
   vlm?: VlmKey;
   /** lineage 4+ (D78): start libraries a candidate may choose (start-library.json); stage/startlib.py has the schema. */
   start_library?: StartLibraryKey;
+  /** lineage 10+ (D105 item 2, pre-registered): the champion is scored again in every generation from `from_gen` (default
+   * 1) on the candidates' dev cells, interleaved with their dev arms; `gate: true` makes selection also require the
+   * candidate to pass the statistic against that same-generation score. Absent: lineages 1-9 exactly as before. */
+  champion_repeat?: { gate?: boolean; from_gen?: number };
 }
 
 /** D78: exam `start_library` (stage/startlib.py check_key has the schema). library_sha "" = not yet built. */
@@ -526,6 +531,34 @@ export function ftL2OnGateFor(examFile: { gates?: { first_time_l2on?: Partial<Ft
   if (!g) return undefined;
   if (g.mode !== "net-cells") throw new Error(`exam gates.first_time_l2on.mode ${JSON.stringify(g.mode)}: want "net-cells"`);
   return { mode: "net-cells", tol: Number(g.tol ?? 0.05), min_cells: Number(g.min_cells ?? 1) };
+}
+
+/** D105 item 2 (exam champion_repeat.gate, lineage 10+): selection also requires the candidate to pass the core's own
+ * statistic (compare + selectionGate, the registered rule) against the champion scored again in the same generation
+ * (evals/g<K>-champ-repeat.json, K from the candidate's run ids). Fail closed: no repeat, no selection. */
+export function janeRepeatGate(cand: RunScore[], runDir: string, fromGen: number, rule: PromotionRule): string[] {
+  const gen = Number(/^g(\d+)-/.exec(cand[0]?.runId ?? "")?.[1] ?? Number.NaN);
+  if (!Number.isInteger(gen) || gen < fromGen) return [];
+  let rep: RunScore[];
+  try {
+    rep = (JSON.parse(readFileSync(join(runDir, "evals", `${repeatTag(gen)}.json`), "utf8")) as RunScore[]).filter((r) => r.valid);
+  } catch {
+    return [`the same-generation champion (${repeatTag(gen)}) was not measured: no selection (D105)`];
+  }
+  try {
+    const g = selectionGate(compare(cand, rep, rule), rule);
+    return g.reasons.map((r) => `vs the same-generation champion (D105): ${r}`);
+  } catch (e) {
+    return [`vs the same-generation champion (D105): ${e instanceof Error ? e.message : String(e)}`];
+  }
+}
+
+/** The champion's dir generation `gen` faced: the seed dir for g0-*, else gens/gen-K/cands/<id>. */
+export function championDirOf(runDir: string, gen: number): string {
+  const id = championOf(runDir, gen) ?? "";
+  if (id.startsWith("g0-")) return join(runDir, "seed");
+  const k = Number(/^g(\d+)-/.exec(id)?.[1] ?? 0);
+  return join(runDir, "gens", `gen-${k}`, "cands", id);
 }
 
 export function janeGate(cand: RunScore[], inc: RunScore[], context: Pick<GateContext, "split" | "phase">,
@@ -3114,10 +3147,16 @@ export default function janePack(): Pack {
     })();
   };
   const repeats = new Map<number, Promise<void>>();
+  // D105 item 2 (exam key champion_repeat, lineage 10+): the repeat runs every generation from from_gen without the
+  // operator's switch; with gate: true the selection gate needs it (janeRepeatGate), so a candidate's dev evaluate waits for it
+  const repeatGateFrom: number | null = examFile.champion_repeat ? Math.max(1, Number(examFile.champion_repeat.from_gen ?? 1)) : null;
+  const repeatGate = Boolean(examFile.champion_repeat?.gate);
+  let lastRunDir: string | null = null;
   const REPEAT_POLL_MS = Number(process.env.JH_REPEAT_POLL_S ?? 60) * 1000;
   const championRepeat = (runDir: string, champion: CandidateRef, generation: number, ids: string[]): void => {
     if (repeats.has(generation) || generation < 1) return;
-    const sw = championRepeatSwitch(runDir);
+    const sw = repeatGateFrom !== null ? { fromGen: repeatGateFrom, why: "exam champion_repeat (D105 item 2, pre-registered)", path: "" }
+      : championRepeatSwitch(runDir);
     if (!sw || generation < sw.fromGen) return;
     const tag = repeatTag(generation);
     const p = (async () => {
@@ -3203,6 +3242,13 @@ export default function janePack(): Pack {
       const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
       // D105 (reporting only): a candidate's dev arm landed: its generation's report follows the core's verdict
       if (isRoundDev && gen >= 1) watchVerdict(runDir, gen);
+      // D105 item 2 (exam champion_repeat.gate): the gate reads the same-generation champion: wait for it
+      lastRunDir = runDir;
+      if (isRoundDev && repeatGate && repeatGateFrom !== null && gen >= repeatGateFrom) {
+        if (!repeats.has(gen)) championRepeat(runDir, { id: championOf(runDir, gen) ?? "", label: "champion",
+          dir: championDirOf(runDir, gen), files: {} }, gen, [candidate.id]);
+        await repeats.get(gen);
+      }
       return runs;
     },
 
@@ -3322,7 +3368,9 @@ export default function janePack(): Pack {
       }
       return out;
     },
-    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => janeGate(cand, inc, context, { regression, ftL2On }),
+    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => [...janeGate(cand, inc, context, { regression, ftL2On }),
+      ...(repeatGate && repeatGateFrom !== null && context.phase === "selection" && context.split === "dev" && lastRunDir
+        ? janeRepeatGate(cand, lastRunDir, repeatGateFrom, rule) : [])],
     scriptedDraft,
   };
   return pack;
