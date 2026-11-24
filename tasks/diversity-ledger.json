@@ -35,7 +35,8 @@
   "E2 step 1 articulated",
   "E2 step 1 lab handling",
   "E2 step 2 lab handling",
-  "E2 step 2 insertion"
+  "E2 step 2 insertion",
+  "E2 step 2 articulated"
  ],
  "vocabulary": {
   "verbs": {
@@ -132,7 +133,8 @@
    "E2 step 1 articulated": "D99 Era 2 step 1, family 3 articulated (era2-f3-known direct-known T932-T934, era2-f3-ft first-time T935-T937; Nov 23): hinged doors swung on their arc (tasks.kit.articulated make_hinged), latches and two-hand pulls, each in an ALREADY ADMITTED room built from that room's READY task (props replaced, room unchanged); authored_for 9",
    "E2 step 1 lab handling": "Era 2 step 1, family 8 precise lab handling, first-time tasks (D99; era2-f8-ft, from Nov 23 20:25Z): T981 graduated from prototype, then T985 (a ribbed cassette into a keyed holder that takes it one way round; tasks/kit/labhandle.py keyed_slot_orb), authored_for 9",
    "E2 step 2 lab handling": "D99 Era 2 step 2, family 8 precise lab handling (era2-f8-s2; Nov 24): first-time and direct-known tasks in already admitted lit rooms (the lighting gate, D99 note 9), records on lab 0c2757a; kit tasks/kit/labhandle.py",
-   "E2 step 2 insertion": "D99 Era 2 step 2, family 1 insertion and assembly (era2-f1-s2; Nov 24): T911's lineage-10 successor T917 (fit.grasp_correct) and first-time tasks in already admitted rooms, records on lab 0c2757a; new kit file tasks/kit/fits_l10.py (default-off keys: fit.stall_check, fit.inch_m, fit.lead_mark)"
+   "E2 step 2 insertion": "D99 Era 2 step 2, family 1 insertion and assembly (era2-f1-s2; Nov 24): T911's lineage-10 successor T917 (fit.grasp_correct) and first-time tasks in already admitted rooms, records on lab 0c2757a; new kit file tasks/kit/fits_l10.py (default-off keys: fit.stall_check, fit.inch_m, fit.lead_mark)",
+   "E2 step 2 articulated": "Era 2 step 2 (lineage 10), family 3 articulated, first-time (era2-f3-s2, Nov 24): new mechanisms on the lineage-10 world (lab 0c2757a): close and lock a drawer, a slide gate set to a printed mark, a bolt then a hinged door; lit rooms first (variable, normal); box-mesh and steel-prop heroes; recovery unlatch (withheld)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -6072,8 +6074,8 @@
    "title": "Hold the spring catch and open the notions drawer",
    "family": "articulated",
    "batch": "E2 step 1 articulated",
-   "lineage": 9,
-   "status": "dropped",
+   "lineage": 10,
+   "status": "pending",
    "verbs": [
     "push/slide",
     "open/close"
@@ -6744,6 +6746,104 @@
     "look_again"
    ],
    "source": "tasks/T987/task.json"
+  },
+  {
+   "task": "T939",
+   "title": "Shut the notions drawer and bolt it",
+   "family": "articulated",
+   "batch": "E2 step 2 articulated",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "push/slide",
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "left open; pushed shut by its handle"
+    },
+    {
+     "class": "bolt",
+     "colour": "zinc, black knob",
+     "material": "zinc-plated steel",
+     "state": "drawn back, then shot home into the keeper on the drawer front (lock); shot with the drawer out it stops the drawer and is drawn back first (v:shot, v:ajar)"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "unlatch",
+   "challenge_recoveries": [
+    "unlatch"
+   ],
+   "source": "tasks/T939/task.json"
+  },
+  {
+   "task": "T934",
+   "title": "Set the hopper's outlet gate to its mark",
+   "family": "articulated",
+   "batch": "E2 step 2 articulated",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "gate",
+     "colour": "galvanised grey, black knob, red index line",
+     "material": "steel",
+     "state": "closed slide gate of a sample hopper slid sideways to a printed mark (50-70 mm)"
+    },
+    {
+     "class": "bolt",
+     "colour": "zinc, black knob",
+     "material": "zinc-plated steel",
+     "state": "drawn back (nominal); pinning the gate shut (v:pinned) or half drawn in its way (v:half), drawn back first"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "unlatch",
+   "challenge_recoveries": [
+    "unlatch"
+   ],
+   "source": "tasks/T934/task.json"
+  },
+  {
+   "task": "T930",
+   "title": "Draw the bolt and swing the parts cabinet door open",
+   "family": "articulated",
+   "batch": "E2 step 2 articulated",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "open/close",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "door",
+     "colour": "grey, chrome handle",
+     "material": "steel",
+     "state": "closed cabinet door on a vertical hinge swung open past 80 degrees, hand over hand"
+    },
+    {
+     "class": "bolt",
+     "colour": "zinc, black knob",
+     "material": "zinc-plated steel",
+     "state": "drawn back (nominal); locking the door (v:bolted) or half drawn with its tip in the keeper (v:half), drawn back first"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "unlatch",
+   "challenge_recoveries": [
+    "unlatch"
+   ],
+   "source": "tasks/T930/task.json"
   }
  ]
 }
