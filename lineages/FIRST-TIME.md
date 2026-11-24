@@ -139,13 +139,13 @@ common values give k) and, in brackets, the number of distinct values. Computed 
 in `tasks/diversity-ledger.json` plus the sealed held-out supplement, never from a scored result; aggregate numbers only.
 Each task weighs 1 (`task` is therefore the task count); a task needing two verbs counts under both; `object` counts
 the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 12, lighting
-4, recovery 21.
+4, recovery 22.
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 236 | 233.24 (234) | 6.58 (11) | 17.53 (76) | 7.68 (12) | 3.71 (4) | 8.72 (19) |
+| (a) every task ever authored | 238 | 235.24 (236) | 6.57 (11) | 17.57 (76) | 7.64 (12) | 3.71 (4) | 8.99 (20) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 48 | 45.31 (46) | 5.08 (6) | 8.59 (18) | 6.11 (9) | 3.34 (4) | 5.20 (6) |
-| (c) the ready pool | 51 | 51.00 (51) | 5.97 (8) | 5.77 (12) | 4.56 (5) | 2.69 (3) | 8.20 (11) |
+| (c) the ready pool | 52 | 52.00 (52) | 5.98 (8) | 5.90 (12) | 4.52 (5) | 2.68 (3) | 8.29 (11) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 8 | 5.66 (6) | 3.16 (4) | 5.74 (6) | 2.95 (3) | 2.93 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
@@ -179,8 +179,9 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 | batch: E2 step 1 articulated | 6 | 6.00 (6) | 2.50 (3) | 5.75 (6) | 2.75 (3) | 1.89 (2) | 3.00 (3) |
 | batch: E2 step 1 lab handling | 4 | 4.00 (4) | 2.59 (3) | 2.83 (3) | 2.00 (2) | 2.00 (2) | 1.75 (2) |
 | batch: E2 step 2 lab handling | 2 | 2.00 (2) | 2.00 (2) | 2.00 (2) | 2.00 (2) | 2.00 (2) | 2.00 (2) |
-| batch: E2 step 2 insertion | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
+| batch: E2 step 2 insertion | 2 | 2.00 (2) | 1.00 (1) | 1.00 (1) | 2.00 (2) | 2.00 (2) | 2.00 (2) |
 | batch: E2 step 2 articulated | 3 | 3.00 (3) | 1.96 (2) | 3.46 (4) | 3.00 (3) | 1.89 (2) | 1.00 (1) |
+| batch: E2 step 2 in-hand | 1 | 1.00 (1) | 2.00 (2) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: lighting).
