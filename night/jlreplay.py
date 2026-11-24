@@ -1,4 +1,4 @@
-"""The decision replay of a compiled library (lineage 4+, exam `night.library`, D56): the ship gate's third step.
+"""The decision replay of a compiled library: the ship gate's third step.
 
     python3 jlreplay.py --lib /work/lib --logs /work/shiftlogs --out replay.json [--p95-ms 50] [--max-points 1500]
 

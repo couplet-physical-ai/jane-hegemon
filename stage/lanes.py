@@ -34,6 +34,16 @@ fleet's status / idle-sweep count it as our live work and measure its throughput
   fleet/lanes-waiting.json), never an autoscale request, no tail duplicates; a started cell always runs to its end
   (no preemption: a killed-and-requeued cell would favour short episodes); its promote file makes it an ordinary
   arm, its cancel file ends it (lanes stopped, nothing read).
+- First among scored arms (D105, lineage 10+; job key `lanes_first`, set by stage.round eval --lanes-first, which the
+  pack passes only for the champion repeat's arms under the exam key champion_repeat.lanes = "first"; absent = exactly
+  the old dispatch): such a job marks itself in fleet/first-waiting.json while it has cells and no free lane (`why`
+  "lanes") or no fleet-wide L2-on slot (`why` "l2cap"), and every OTHER scored arm (dev / guard / held-out) of its
+  backend leaves freed lanes (an L2-on arm: also freed L2-on slots) to it, for at most YIELD_MAX_S while they stay
+  free (a first job that cannot use them never starves anyone), and starts no tail duplicate meanwhile. Order:
+  a night's rehearsal (JH_REHEARSAL_FIRST; the first job yields to it like any scored arm), then the first job, then
+  the other scored arms, then a speculative arm (it waits for every marked job). A running cell is never preempted.
+  A rehearsal (scripts/rehearse.py) honours only its own first jobs' marks, a lineage only the lineage's (`scope`);
+  the reference arm neither marks nor yields.
 
 Rows: {scenario, seed, rep, cell_key, valid, success (success_referee), strict (success_referee_strict), llm_calls
 (Jev L2 questions + Jane realtime calls: floor's hook_results.crystal.llm_calls), jev_calls, l1_ms_p95, realtime_calls, wall_s (episode), lane_s (claim to
@@ -80,6 +90,7 @@ STATUS_MAX_AGE_S = 600
 SCORED_SPLITS = ("dev", "guard", "heldout")
 REHEARSAL_WAIT_FRESH_S = 2 * POLL_S + 30   # a waiting rehearsal re-marks itself every poll
 YIELD_MAX_S = 90                           # a scored arm yields freed lanes at most this long (never starves)
+FIRST_KEY = "lanes_first"                  # job key: first among scored arms (the champion repeat, D105; lineage 10+)
 TAIL_PACK_FRAC = 0.2
 TAIL_DUP_FRAC = 0.1
 CAPACITY_FRESH_S = fconfig.CAPACITY_FRESH_S
@@ -1337,6 +1348,32 @@ def jobs_waiting(backend: str, now: float, exclude: str = "") -> list[str]:
                   and now - float(v.get("ts") or 0) <= REHEARSAL_WAIT_FRESH_S)
 
 
+def first_waiting_path() -> Path:
+    """Job key `lanes_first` (the champion repeat, D105): {"jobs": {job id: {ts, cells, backend, l2_on, why, scope}}},
+    the first-priority jobs that have queued cells and no free lane (why "lanes") or no L2-on slot (why "l2cap")."""
+    return fleet_dir() / "first-waiting.json"
+
+
+def first_scope() -> str:
+    """A rehearsal (scripts/rehearse.py) only ever orders its own jobs; a lineage's jobs have scope ""."""
+    return rehearsal_tag() or ""
+
+
+def firsts_waiting(backend: str, now: float, l2_on: bool, exclude: str = "") -> list[str]:
+    """Job ids of first-priority jobs of this backend and scope, marked within REHEARSAL_WAIT_FRESH_S, that a scored arm
+    must leave freed lanes to: every one waiting for a lane, and (an L2-on arm only) every one waiting for an L2-on
+    slot. No file (no `lanes_first` job anywhere): [] and the dispatch is the old one."""
+    p = first_waiting_path()
+    if not p.exists():
+        return []
+    w = read_json(p, {}) or {}
+    scope = first_scope()
+    return sorted(k for k, v in (w.get("jobs") or {}).items()
+                  if k != exclude and (v.get("backend") or "isaac") == backend and (v.get("scope") or "") == scope
+                  and (v.get("why") != "l2cap" or l2_on)
+                  and now - float(v.get("ts") or 0) <= REHEARSAL_WAIT_FRESH_S)
+
+
 # ------------------------------------------------------------------------------------------------ the job
 class JobRun:
     def __init__(self, job: dict, fleet=None, ops=None, ledger: Ledger | None = None, sleep=time.sleep, now=time.time):
@@ -1378,6 +1415,8 @@ class JobRun:
         self.yield_since: float | None = None     # JH_REHEARSAL_FIRST: free lanes left to a waiting rehearsal since
         self.marked_waiting = False               # JH_REHEARSAL_FIRST: this rehearsal job is in waiting_path()
         self.marked_lanes_waiting = False         # JH_DEV_SPECULATE: this (non-speculative) job is in lanes_waiting_path()
+        self.first_since: float | None = None     # `lanes_first`: free lanes left to a waiting first job since
+        self.marked_first = False                 # `lanes_first`: this first job is in first_waiting_path()
         self.cellpkg = CP.on()                    # D108 rule 7 (exam task_packages): a lane holds cells of one task
 
     def _weights(self) -> None:
@@ -1776,7 +1815,7 @@ class JobRun:
         self.requeue_orphans()
         todo = [k for k in self.order if self.cells[k]["status"] == "todo"]
         if not todo:
-            self.yield_since = None
+            self.yield_since = self.first_since = None
             self._mark_waiting(0)
             return
         spec = self._speculative()
@@ -1813,7 +1852,7 @@ class JobRun:
                 avail[bid] = free
         total = sum(avail.values())
         if total <= 0:
-            self.yield_since = None
+            self.yield_since = self.first_since = None
             self._mark_waiting(len(todo))
             self._timing_wait(len(todo), "no free lane")
             want = getattr(self.fleet, "want", None)   # a fleet view that can bring boxes up (stage/mjlanes.py)
@@ -1822,6 +1861,9 @@ class JobRun:
                     want(len(todo))
             return
         if self._yield_to_rehearsals(len(todo)):
+            self._mark_first(len(todo))   # a first job waiting behind a night's rehearsal still holds the others back
+            return
+        if self._yield_to_first(len(todo)):
             return
         per = max(1, min(CELLS_PER_LANE, math.ceil(len(todo) / total)))
         if speed_on("JH_TAIL_PACK") and len(todo) <= max(1, int(TAIL_PACK_FRAC * len(self.order))):
@@ -1861,6 +1903,7 @@ class JobRun:
                         log(f"{self.id}: fleet-wide L2-on cap ({self.ledger.cap_now()}) reached; waiting")
                         self.l2_full_logged = True
                     self._mark_lanes_waiting(len(todo))   # JH_DEV_SPECULATE: a speculative arm leaves L2-on slots too
+                    self._mark_first(len(todo), "l2cap")  # `lanes_first`: L2-on arms leave freed L2-on slots to it
                     return
                 if r != "ok":
                     avail[bid] = 0
@@ -1919,8 +1962,9 @@ class JobRun:
 
     def _mark_waiting(self, n_left: int) -> None:
         """JH_REHEARSAL_FIRST, a night's rehearsal job: in waiting_path() while it has cells and no lane for them.
-        JH_DEV_SPECULATE: every non-speculative job also in lanes_waiting_path()."""
+        JH_DEV_SPECULATE: every non-speculative job also in lanes_waiting_path(). `lanes_first`: in first_waiting_path()."""
         self._mark_lanes_waiting(n_left)
+        self._mark_first(n_left)
         if not (speed_on("JH_REHEARSAL_FIRST") and self.job.get("phase") == "rehearse"):
             return
         if n_left <= 0 and not self.marked_waiting:
@@ -1949,6 +1993,47 @@ class JobRun:
             self.yield_since = self.now()
             self._timing_wait(n_todo, "rehearsal first")
         return self.now() - self.yield_since <= YIELD_MAX_S
+
+    # first among scored arms (job key `lanes_first`: the champion repeat, D105) ----------------------------------
+    def _first(self) -> bool:
+        """This job is first among scored arms (never the reference arm on its booked lanes)."""
+        return bool(self.job.get(FIRST_KEY)) and reference_tag() is None
+
+    def _mark_first(self, n_left: int, why: str = "lanes") -> None:
+        """A first job is in first_waiting_path() while it has cells and no lane (or no L2-on slot) for them."""
+        if not self._first():
+            return
+        if n_left <= 0 and not self.marked_first:
+            return
+        with contextlib.suppress(Exception), locked_json(first_waiting_path(), {"jobs": {}}) as w:
+            jobs = w["jobs"]
+            for k in [k for k, v in jobs.items() if self.now() - float(v.get("ts") or 0) > 3600]:
+                jobs.pop(k, None)
+            if n_left > 0:
+                jobs[self.id] = {"ts": self.now(), "cells": int(n_left), "backend": self.job.get("backend") or "isaac",
+                                 "l2_on": bool(self.job.get("l2_on")), "why": why, "scope": first_scope()}
+            else:
+                jobs.pop(self.id, None)
+        self.marked_first = n_left > 0
+
+    def _firsts_ahead(self) -> list[str]:
+        """The first jobs this (other, scored) arm leaves freed lanes to; [] for a first job, a non-scored job (day,
+        night rehearsal) and the reference arm."""
+        if self._first() or not self._is_scored_arm() or reference_tag() is not None:
+            return []
+        return firsts_waiting(self.job.get("backend") or "isaac", self.now(), bool(self.job.get("l2_on")), exclude=self.id)
+
+    def _yield_to_first(self, n_todo: int) -> bool:
+        """A scored arm with free lanes in sight leaves them to a waiting first job (it polls every POLL_S and takes
+        them), for at most YIELD_MAX_S while they stay free: as _yield_to_rehearsals, one place lower. Moves only when
+        a scored cell starts, never which cells run or how."""
+        if not self._firsts_ahead():
+            self.first_since = None
+            return False
+        if self.first_since is None:
+            self.first_since = self.now()
+            self._timing_wait(n_todo, "champion repeat first")
+        return self.now() - self.first_since <= YIELD_MAX_S
 
     def _dup_eligible(self) -> bool:
         """JH_TAIL_DUP applies to scored L2-off Isaac arms (no Jev calls, no L2-on slot) without a cutoff or timeout."""
@@ -1984,6 +2069,8 @@ class JobRun:
         if not running or len(running) > max(1, math.ceil(TAIL_DUP_FRAC * len(self.order))):
             return
         if rehearsals_waiting("isaac", self.now()):
+            return
+        if self._firsts_ahead():   # `lanes_first`: a waiting first job takes free lanes before a duplicate does
             return
         have = {k for d in self.dups.values() for k in d["cells"]}
         led, _ = self.ledger.snapshot()

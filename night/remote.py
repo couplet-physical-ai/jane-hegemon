@@ -53,6 +53,11 @@ DEFAULT_CAMPAIGN = "jh-night"
 TUNNEL_PORT = 18443                   # stage/lanes.py TUNNEL_PORT: box 127.0.0.1:18443 -> devbox -> gateway:443
 HELPERS = "/data/jhsys/helpers"      # box-side helper scripts (root-owned, world-readable; never a bind source)
 SYSROOT = "/data/jhsys"               # box: the devbox's /usr and the /etc files the sandbox binds
+# Nov 24 (brief era2-freeze-l10 A2): `night.remote check` failed once on the night box on a symlink clash under
+# /usr/src/linux-headers-* (a path that is a directory on one side and a symlink on the other) and passed on re-run. No
+# night needs kernel headers: they are not synced (an excluded path is never deleted on the box either), and --force
+# lets a directory on the box be replaced by the devbox's symlink (or file) instead of failing the sync.
+USR_SYNC_EXTRA = ("--force", "--exclude=/src/linux-headers-*", "--exclude=/src/linux-hwe-*")
 MARKS = "/data/jhsys/.marks"          # box: what was synced (system stamp, runtime trees)
 LOST_S = float(os.environ.get("JH_NIGHT_REMOTE_LOST_S") or 300)   # no answer from the box this long: the box is lost
 TICK_S = 1.0
@@ -666,8 +671,8 @@ class Host:
         have = self.bash(f"cat {MARKS}/system 2>/dev/null || true", 30).strip()
         if have != stamp:
             t0 = time.time()
-            self.rsync(self.rsync_argv(["/usr/"], f"{SYSROOT}/usr/", timeout=3600, local_sudo=True, extra=["-AX"]),
-                       3600, "/usr")
+            self.rsync(self.rsync_argv(["/usr/"], f"{SYSROOT}/usr/", timeout=3600, local_sudo=True,
+                                       extra=["-AX", *USR_SYNC_EXTRA]), 3600, "/usr")
             srcs = [f"/etc/{d}" for d in SB.ETC_DIRS if os.path.isdir(f"/etc/{d}")]
             srcs += [f"/etc/{f}" for f in SB.ETC_FILES if os.path.lexists(f"/etc/{f}")]
             self.rsync(self.rsync_argv(srcs, f"{SYSROOT}/etc/", timeout=900, local_sudo=True, extra=["-AX"]), 900,
