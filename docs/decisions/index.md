@@ -6993,3 +6993,42 @@ a family's minimum; family 8 waits for step 3 (Hegemon, Nov 24 ~10:10Z).**
   shows the Jane call on the first smoke, before any teacher record.
 - **Also recorded:** T987's centring tolerance was loosened from 3 to 4 mm after its smoke (tuned to the smoke); the
   task was dropped on the canary, so nothing rests on it. A task tuned that way would not have been admitted.
+
+## D112: paused boot ships at lineage 10 if the rehearsal passes with it; which records must be re-made, and in what order (Hegemon, Nov 24 12:03Z)
+
+**Proofs of D109 rule 3** (worker jh-paused-boot, `/data/jane-hegemon/diag/paused-boot.md`): with
+`lane_boot: "paused"` the same cell run eight times kept one outcome on five cells of four families (the standard
+boot flips one of them); the cells with realtime help work (8 of 8 valid, Jane reached); outcome rates do not move
+(84 recorded cells: 66 successes in the records, 65 paused; one task run both ways on one box in the same hours:
+18 of 24 each); a lane on a lab tree without the flag marks its cells invalid. Lab pin `ff45e74` (one commit on
+`0c2757a`; without the flag the server command is `0c2757a`'s). **One condition is open: the whole-generation
+rehearsal has not run with the key.**
+
+- **What is left after the fix.** Each cell still takes one of two nearly identical trajectories (at most 0.004
+  rad apart), with no outcome flip in 98 paused runs. The cause is the camera renderer returning one of two depth
+  images for the same scene, not the contact physics. It is not fixed: a render-side change is a world change and
+  goes with the camera work at lineage 11. Reports say "same start state, outcomes repeat in 98 of 98 runs", not
+  "bit-identical".
+
+**Rulings.**
+
+1. **The key ships at lineage 10 if the rehearsal passes with it** (branch `l10-paused-boot` + lab `ff45e74` +
+   `lane_boot: "paused"`). If the rehearsal has not passed by the freeze, lineage 10 runs with the standard boot
+   on the same lab pin and the key moves to lineage 11. No hold either way (D107).
+2. **Winnability records do not depend on the boot.** The key changes when the physics starts, not the physics; the
+   measured rates did not move. So a recorded win under either boot on the `world-l10` physics satisfies D111, and
+   a record made paused counts if the key does not ship. The report says which boot each record was made under.
+3. **D109 rule 4 gets an order, because the lanes do not cover every task before the freeze.**
+   (a) First, tasks within two cells of an admission bar on their `0c2757a` record (teacher or reference), the
+   fresh-seed re-check of carried sealed tasks, and the pick-and-place parity run. These must be done under the key
+   before the freeze; a marginal task not re-run by then leaves the exam with that reason.
+   (b) Then every other entering task, as lanes allow. A task not re-run by the freeze **enters on its `0c2757a`
+   record**; its re-run finishes during generation 0 on boxes outside the lineage. If it then misses its bar, it is
+   reported, lineage 10's scores are given with and without it (as D111 does for lineage 9), and it leaves at
+   lineage 11. The frozen exam is not edited.
+   (c) From now, every record not yet made is made under the key on `ff45e74`, so nothing is recorded twice.
+4. **Why (b) is honest.** The bars are rates (teacher at least half on the nominal condition and above zero on
+   every condition; reference at most 0.60, or 0.90 for a direct-known task), and the key does not move rates. A
+   task far from its bar cannot cross it by starting from rest. Holding lineage 10 for some 90 lane-hours of
+   re-runs with a foreseeable result is the coverage hold D107 forbids.
+5. **The canary is not re-asked** (it judges frames, and the key changes no frame).
