@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-24T09:42:22Z",
+ "built_at": "2026-11-24T17:27:26Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -3861,8 +3861,62 @@
     "l9/g1/name-the-item-cross-procedure-checks-combo-lineage-8-g1-b919/realtime-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "passed selection, failed the guard gate",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.024,
+    "ciO": [
+     0.007,
+     0.04
+    ],
+    "lowerO": 0.011,
+    "dK": 0.044,
+    "ciK": [
+     0.035,
+     0.053
+    ],
+    "lowerK": 0.037,
+    "dF": 0.004,
+    "ciF": [
+     -0.027,
+     0.035
+    ],
+    "lowerF": -0.02,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0.25,
+      "n": 2
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 12
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.042,
+      "n": 12
+     },
+     "object": {
+      "d": -0.042,
+      "n": 19
+     },
+     "other tasks": {
+      "d": 0.046,
+      "n": 384
+     }
+    },
+    "dCalls": -0.171,
+    "nCalls": 76
    },
    "kind": "combination",
    "includes": [
@@ -3881,8 +3935,62 @@
     "l9/g1/base-floor-notes-plus-release-the-routines-own-branch-first/realtime-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "PROMOTED",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": true,
+    "dO": 0.03,
+    "ciO": [
+     0.01,
+     0.049
+    ],
+    "lowerO": 0.015,
+    "dK": 0.037,
+    "ciK": [
+     0.027,
+     0.046
+    ],
+    "lowerK": 0.03,
+    "dF": 0.023,
+    "ciF": [
+     -0.016,
+     0.059
+    ],
+    "lowerF": -0.004,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 2
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 12
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.042,
+      "n": 12
+     },
+     "object": {
+      "d": -0.021,
+      "n": 19
+     },
+     "other tasks": {
+      "d": 0.044,
+      "n": 384
+     }
+    },
+    "dCalls": -0.309,
+    "nCalls": 76
    },
    "kind": "combination",
    "includes": [
@@ -3900,8 +4008,62 @@
     "l9/g1/planner-searched-geometry-lineage-8-g1-24e5/crystallizer-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "passed selection, failed the guard gate",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.019,
+    "ciO": [
+     0.002,
+     0.033
+    ],
+    "lowerO": 0.006,
+    "dK": 0.037,
+    "ciK": [
+     0.027,
+     0.046
+    ],
+    "lowerK": 0.03,
+    "dF": 0,
+    "ciF": [
+     -0.031,
+     0.027
+    ],
+    "lowerF": -0.023,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 2
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 12
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0.083,
+      "n": 12
+     },
+     "object": {
+      "d": -0.021,
+      "n": 19
+     },
+     "other tasks": {
+      "d": 0.043,
+      "n": 384
+     }
+    },
+    "dCalls": -0.191,
+    "nCalls": 76
    },
    "kind": "ablation",
    "of": "g1-24e52c9ffeb41b3c",

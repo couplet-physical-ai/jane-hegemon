@@ -1,6 +1,6 @@
 # Lineage 10's freeze (Era 2 step 2)
 
-Written by era2-freeze-l10 for Hegemon, Nov 24 (P3 at 14:51Z by era2-freeze-l10; rebuilt ~16:25Z by era2-freeze-l10b: D115 rule 1 and the eight carry tasks, Hegemon 15:19Z/15:25Z). The exam: `pack/exams/lineage-10.json`; the rule: `pack/ADOPTION-RULE.lineage-10.md`; the boundary checklist: `BOUNDARY.md`; the working log: `/data/jane-hegemon/era2/freeze-l10.md`.
+Written by era2-freeze-l10 for Hegemon, Nov 24 (P3 at 14:51Z by era2-freeze-l10; rebuilt 16:17Z (D115 rule 1, the eight) and ~17:20Z (D119 switch) by era2-freeze-l10b). The exam: `pack/exams/lineage-10.json`; the rule: `pack/ADOPTION-RULE.lineage-10.md`; the boundary checklist: `BOUNDARY.md`; the working log: `/data/jane-hegemon/era2/freeze-l10.md`.
 
 **FROZEN AND REHEARSED.** Exam digest `(computed at the freeze)`, lab pin `ff45e74`, families [0, 1, 3, 5, 7]. Cut-off: 14:13:52Z Nov 24 (Hegemon, box-share.txt: lineage 9's last generation-1 night ended).
 
@@ -52,7 +52,7 @@ Lineage 9's sealed held-out tasks: 3 carry over (counts only; T915 is withdrawn,
 | `veil.shift_times` | `"staggered"` |
 | `era2.short_step` | `true` |
 | `era2.conditions_cut` | `5` |
-| `first_time.power` | `{"budget_frac": 0.5}` |
+| `first_time.power` | `{"budget_frac": 0.5, "sd": 0.431, "se_k": 0.0151, "se_k_heldout": 0.0178}` |
 | `era2.record_pending` | `[]` |
 
 - NOT shipped: `jane_route`: no credential (jh-jane-route; lineage 11)
@@ -101,6 +101,8 @@ Lineage 9's sealed held-out tasks: 3 carry over (counts only; T915 is withdrawn,
 - D112 rule 1: the paused boot is IN for lineage 10 (Hegemon 14:42Z, main f256bf38, from dry3's whole generation): exam lane_boot "paused", lab ff45e74. Fallback if the key fails on real lanes at the start: jh-noise-gate's "paused boot out" variant (not the plain gate on the standard boot).
 - D115 rule 1 (Hegemon, Nov 24 15:18Z): first-time scenarios run four times (D115): with two, a candidate truly equal to the champion would be promoted about 15 % of the time instead of 10 %. Exam key `first_time.power.budget_frac` 0.5 only (no `sd`, `se_k`, regression-gate change: those are the standard-boot fallback, D115 rule 2); the power plan gives R 4 on every possible family-stratified draw (k_F 54, tol_F 0.0374 instead of 0.053 at R 2; first-time dev cells per library 324 of the 330.5 the budget allows).
 - Lineage 9's eight unseen pick-and-place carry tasks (first_time_carry): 8 re-entered the first-time pool with a recorded win on the new world (all 17 conditions won, paused key, era2-l10-records-b by 16:00Z) (T520 T521 T530 T541 T543 T556 T557 T558); 0 were cut on no win; 0 are record-pending. The pool tasks wait unseen in lineage 10's first_time_carry (family 0's first-time set is its own T549, T563, T567): no cell of them runs in lineage 10, and the 10 -> 11 boundary merges them back.
+- D119 (Hegemon, Nov 24 17:12Z; D117's trigger met: an identical candidate fails the first-time check 1.55 % of the time in the deciding high-contact scenario, limit 1 %): switched before the freeze, so lineage 10 freezes once with D115 rule 2's tolerances: `first_time.power.sd` 0.431, `se_k` 0.0151, `se_k_heldout` 0.0178 (tol_K 0.0387, tol_F 0.0751 at k_F 54, R 4) and `regression_gate.max_lost_per_28` 3; the boot stays paused, R stays 4, no task, seed or cell changes.
+- D119 addendum (overseer, 17:13Z): a lineage-10 promotion is provisional until the sealed final; the step ends at generation 1's verdict (era2_step.end_after_gen 1), so the final follows it at once.
 
 ## Open risks
 

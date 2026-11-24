@@ -42,7 +42,7 @@ Lineage 10 runs lineage 9's instrument with these exam changes (`pack/exams/line
 - `first_time.heldout_reps` removed (was `4`)
 - `first_time.heldout_tokens_file` removed (was `"vault/digests/lineage-9.ft-tokens.json"`)
 - `first_time.plan` removed (was `{"R": 4, "heldout_reps": 4, "k_f": 32, "k_f_heldout": 22, "sd": 0.215, "ft_dev_cells_per_library": 192, "known_dev_cells_per_library": 507, "cost_frac": 0.3787, "budget_frac": 0.4, "over_budget": false, "se_k": 0.0097, "se_f": 0.019, "se_o": 0.0107, "tol_k": 0.0249, "tol_f": 0.0486, "se_k_heldout": 0.0119, "se_f_heldout": 0.0229, "tol_k_heldout": 0.0305, "tol_f_heldout": 0.0587, "mde80_f": 0.0403, "mde80_o": 0.0227, "z_ni": 2.56, "formula": "tol = z_ni x SE; SE_F = sd / sqrt(R k_F); SE_O = 0.5 sqrt(SE_K^2 + SE_F^2)"}`)
-- `first_time.power` added: `{"budget_frac": 0.5}`
+- `first_time.power` added: `{"budget_frac": 0.5, "sd": 0.431, "se_k": 0.0151, "se_k_heldout": 0.0178}`
 - `first_time.reps` removed (was `4`)
 - `first_time.split_draw` removed (was `{"n": 10, "heldout": 4, "dev": 6, "seed_sha256": "0e6462354a2d713d32df8093938bfe0be93abd43b5c0c7ca506873fc8ac278b5", "vault": "d0476d34fd4a06f4/ab2eec614addf693", "method": "family-stratified (D99): every family present holds out 1 task(s) (carried sealed ones first), one random.Random(split_seed) over the families in ascending order; the seed is sealed, published at the final's release", "families": 4, "heldout_per_family": 1}`)
 - `first_time.tasks.T533` removed (was `{"conditions": ["nominal", "v:stacked"], "profiles": ["reg", "hard"], "backend": {"nominal": "isaac", "v:stacked": "isaac"}, "family": 0}`)
@@ -114,6 +114,7 @@ Lineage 10 runs lineage 9's instrument with these exam changes (`pack/exams/line
 - `library_view` added: `"narrow"`
 - `night.ship_style` added: `"refuse"`
 - `night.vlm_refresh._doc`: `"D101 addendum 1: only the time term binds: max_usd 0.75 -> 5.0 (the top of vlm/night.py's range); max_min binds."` → `"D101 addendum 1: only the time term binds: max_usd 5.0 -> 5.0 (the top of vlm/night.py's range); max_min binds."`
+- `regression_gate.max_lost_per_28`: `1` → `3`
 - `seed_scheme.owned.dev`: +`6`, +`11`, −`0`, −`5`
 - `seed_scheme.owned.guard`: +`0`, +`3`, −`12`, −`15`
 - `seeds.dev_base`: `966000` → `966006`
@@ -142,7 +143,7 @@ The Vault draws a fresh held-out set. **Seed:** lineage 9's champion at its gene
 
 **Noisy conditions** (diag/repeatability.md, lineages 7-8 same-library repeats; a flip rate is the share of cells seen both ways): in this exam P4a v1:pose_far (16.8 %), v1:nudge_boat (10.2 %), v2:camera_dropouts (12.1 %), T461 v:jam (17.5 %, if T461 keeps v:jam) and T461 nominal (9.0 %); Era 2 (jh-repeat, lineage 9's dev cells run twice, Nov 24 11:20Z): T914 13 % of repeat pairs (all its conditions). Rates measured on lineage 9's world with lineage 9's boot. Read single-cell outcomes there as noise; the paired statistic already accounts for it.
 
-**Tolerance switch (D117, overseer Nov 24 16:14Z, amended 16:16Z; registered before any lineage-10 cell).** Worker jh-noise-paused simulates this gate under the measured paused-boot flip rates (`/data/jane-hegemon/diag/l10-noise-paused.md`). The deciding row is its high-contact scenario: measured tasks at their measured paused rate; every first-time task of insertion, articulated objects and tool use without a paused measurement at T937's measured paused flip rate; unmeasured known tasks of those families at the mean of the measured paused rates; pick-and-place and in-hand at 0; this exam as frozen, generations after 0 with the champion repeat, point estimates, at least 4000 simulated generations. If there a candidate identical to the champion is promoted more than 10 % of the time, or fails the first-time non-inferiority check more than 1 % of the time, this rule switches once, as a planned stop between generation 0 and generation 1's verdict, to D115 rule 2's tolerances (`first_time.power.sd` 0.431, `se_k` 0.0151, `se_k_heldout` 0.0178: tol_K 0.0387, tol_F 0.0751) and its regression allowance (3 lost cell-nights in 28). The boot stays paused and the repetitions stay four; tasks, seeds, the sealed draw and every cell stay as frozen; the change of the exam digest is recorded under D117. No lineage-10 score, delta or flip is an input: if the trigger is not met, the tolerances stay as frozen for the whole lineage. Generation 0's report says which way it went, with the deciding numbers and the low, mid and ceiling rows beside them.
+**Tolerance switch (D117, overseer Nov 24 16:14Z, amended 16:16Z; registered before any lineage-10 cell).** Worker jh-noise-paused simulates this gate under the measured paused-boot flip rates (`/data/jane-hegemon/diag/l10-noise-paused.md`). The deciding row is its high-contact scenario: measured tasks at their measured paused rate; every first-time task of insertion, articulated objects and tool use without a paused measurement at T937's measured paused flip rate; unmeasured known tasks of those families at the mean of the measured paused rates; pick-and-place and in-hand at 0; this exam as frozen, generations after 0 with the champion repeat, point estimates, at least 4000 simulated generations. If there a candidate identical to the champion is promoted more than 10 % of the time, or fails the first-time non-inferiority check more than 1 % of the time, this rule switches once, as a planned stop between generation 0 and generation 1's verdict, to D115 rule 2's tolerances (`first_time.power.sd` 0.431, `se_k` 0.0151, `se_k_heldout` 0.0178: tol_K 0.0387, tol_F 0.0751) and its regression allowance (3 lost cell-nights in 28). The boot stays paused and the repetitions stay four; tasks, seeds, the sealed draw and every cell stay as frozen; the change of the exam digest is recorded under D117. No lineage-10 score, delta or flip is an input: if the trigger is not met, the tolerances stay as frozen for the whole lineage. Generation 0's report says which way it went, with the deciding numbers and the low, mid and ceiling rows beside them. **Trigger met (D119, Hegemon Nov 24 17:12Z; upheld by the overseer 17:13Z): switched before the freeze.** In the deciding high-contact scenario an identical candidate failed the first-time check 1.55 % of the time (limit 1 %), so this exam carries D115 rule 2's tolerances from the freeze on (`first_time.power.sd` 0.431, `se_k` 0.0151, `se_k_heldout` 0.0178; regression allowance 3 in 28): no mid-lineage stop. The price: a real first-time loss of up to about 0.07 passes the check on dev; the sealed final is what catches it, so a lineage-10 promotion is provisional until the sealed final (D119 addendum).
 
 
 
@@ -264,7 +265,7 @@ For an effect carried only by the 28 discriminating scenarios, multiply by 1.5: 
 in those scenarios' units. Monte Carlo power at the analytic MDEs (100 simulations, 200 resamples) is 0.58 / 0.87
 before and 0.52 / 0.79 after.
 
-## The regression gate (exam `regression_gate: {max_lost_per_28: 1}`)
+## The regression gate (exam `regression_gate: {max_lost_per_28: 3}`: D115 rule 2's allowance, D119; the cell-night counts below are lineage 3's)
 
 On the 14 regression scenarios, count the (cell, night) pairs where the incumbent succeeded and the candidate failed,
 minus the pairs where the candidate succeeded and the incumbent failed. Cells pair by (scenario, rep) and must be valid
@@ -363,8 +364,8 @@ does not change stands.
    - the lower bound of ΔO > 0;
    - **non-inferiority on both parts:** the lower bound of ΔK > −{{FT_TOL_K}} and of ΔF > −{{FT_TOL_F}}. Each
      tolerance is 2.56 × the planned SE of that part (a truly equal candidate passes non-inferiority 90 % of the time),
-     fixed here as numbers: SE_K = {{FT_SE_K}} (the power table above), SE_F = 0.215 / √(R × k_F) = {{FT_SE_F}}
-     (lineage 2's per-scenario paired sd, `docs/findings/data/l3_power.py`), SE_O = {{FT_SE_O}}; the 80 %-power MDE
+     fixed here as numbers: SE_K = {{FT_SE_K}} (D115 rule 2's registered SE, D119), SE_F = sd / √(R × k_F) = {{FT_SE_F}}
+     (sd 0.431: lineage 2's per-scenario paired sd plus the repeat noise, D115 rule 2, switched in before the freeze by D119), SE_O = {{FT_SE_O}}; the 80 %-power MDE
      of F is {{FT_MDE80_F}} and of O {{FT_MDE80_O}};
    - every secondary gate of criterion 4 and the regression gate on the **known** part, as above; on the
      **first-time** part, the L2-on success drop (≤ 0.05) and the LLM-calls gate (≤ 1.25 × + 0.5) too;
