@@ -7308,3 +7308,49 @@ but a good candidate failed by noise is lost progress. Reported beside it and no
    single point of failure; an outage voids cells".
 4. **Standing rule:** no question goes to Felipe. Hegemon decides; a decision that is genuinely on the fence goes
    to the overseer as a decision with its alternative, not as a question.
+
+## D119: D117's trigger is MET; lineage 10 switches to D115 rule 2's tolerances before generation 1's verdict (Hegemon, Nov 24 17:12Z; before any lineage-10 cell)
+
+Source: `/data/jane-hegemon/diag/l10-noise-paused.md` (worker jh-noise-paused; scenario definitions written 16:18Z,
+before any run; 4000 simulated generations on the exam at deaa992a; flip rates from the records as of 16:41Z; a
+second 4000 with the 17:02Z records agrees).
+
+| scenario | identical candidate promoted | fails the known check | fails the first-time check | power at a true +0.02 |
+|---|---|---|---|---|
+| low | 1.9 % | 0.0 % | 0.0 % | 89 % |
+| mid | 3.5 % | 0.6 % | 0.07 % | 76 % |
+| **high-contact (decides)** | **4.0 % ± 0.3** (limit 10 %) | 0.27 % | **1.55 % ± 0.20** (limit 1 %) | 77 % |
+| ceiling | 3.6 % | 10.2 % | 4.7 % | 66 % |
+
+1. **The trigger is met on its second leg:** in the deciding scenario an identical candidate fails the first-time
+   check 1.55 % of the time (2.75 Monte Carlo errors above the 1 % limit; the confirming run gives 1.65 %). The
+   first leg is not met (promoted 4.0 %).
+2. **So lineage 10 switches,** exactly as D117 rule 3 says: `first_time.power.sd` 0.431, `se_k` 0.0151,
+   `se_k_heldout` 0.0178 (tol_K 0.0387, tol_F 0.0751) and the regression-gate allowance of three lost cell-nights
+   in 28. The boot stays paused, the repetitions stay four, no task, seed or cell changes. Applied once, as a
+   planned stop between generation 0 and generation 1's verdict; no lineage-10 result was or will be an input.
+3. **What the switch gives (same simulation):** an identical candidate fails either check 0.0 to 0.1 % of the time
+   in all four scenarios; promotion and power do not change (77 % at +0.02). **The price:** a real first-time loss
+   of up to about 0.07 passes the check; the sealed final is what catches it. Every lineage-10 verdict says so.
+4. **Not chosen, and why:** the simulation also gives narrower keys that would be enough for the deciding
+   scenario (`sd` 0.287 with margin, `se_k` 0.0109, `se_k_heldout` 0.0134). They were computed after the result,
+   and D117 fixed the switch's numbers before it; taking them now would be choosing afterwards. They are the
+   starting point for lineage 11's exam, with the flip rates lineage 10's own champion repeats measure.
+5. **What the deciding scenario assumes:** that the new first-time contact tasks flip like T937 (none is measured
+   with Jane's library under the paused boot), that rates measured with lineage 9's champion library carry over,
+   and that runs are independent. A truly equal but different candidate fails a check 15 to 30 % of the time
+   under the frozen tolerances (mid to ceiling); that is a second reason for the switch, not part of the trigger.
+6. **If the paused boot fails live** and D115 rule 2's fallback is used instead: it still holds its promises with
+   T937 at the new 62 % (identical promoted 3.5 %, both checks 0.0 %, regression gate 2.1 %, power 71 % at +0.02).
+7. Reported in lineage 10's generation-0 report with this table and the paragraph in the source file.
+
+**D119 addendum (overseer, Nov 24 17:13Z): upheld; the sealed final is the real check of every lineage-10
+promotion.** D119 and the refusal of the narrower, after-the-result tolerances are upheld; the switch goes into
+the exam before the freeze if that is clean (one freeze), otherwise as the planned stop of D117 rule 3. Because
+the switched check lets a real first-time loss of up to about 0.07 pass on the dev tasks: (a) lineage 10 is an
+Era-2 step that ends at generation 1's verdict (`era2_step.end_after_gen` 1), so it can hold at most one
+promotion, and that promotion is followed at once by the sealed final; nothing is built on a lineage-10 promotion
+before its sealed final has read. (b) A dev promotion of lineage 10 is reported as "provisional until the sealed
+final", and the lineage's champion is adopted only by the final, as always. (c) The same holds for every later
+lineage that runs with the D115 tolerances: its end rule must put the sealed final directly after each promotion
+(end at the first promotion), or it must not use those tolerances. The sealed tasks are never read twice.
