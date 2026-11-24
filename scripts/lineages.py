@@ -3020,6 +3020,7 @@ class Driver:
         self.event(n, {"event": "note", "side": "system", "actor": "lineages", "examDigest": want,
                        "summary": f"lineage {n} started by the lineage driver from {LIVE} @ {commit}: "
                                   f"lineage.sh {' '.join(argv)}; seed: {seed.get('desc', 'jane/ + base library')}"})
+        self.era_marker(n, want)
         if cap:
             self.event(n, {"event": "capacity-plan", "side": "system", "actor": "lineages", "examDigest": want,
                            **{k: cap.get(k) for k in CAP_EVENT_FIELDS},
@@ -3028,6 +3029,35 @@ class Driver:
         self.did(f"lineage {n} started (exam {want}, lineage.sh {' '.join(argv)})", f"watch jane-lineage-{n}")
         self.post_start(n, d)
         return f"lineage {n}: started"
+
+    def era_marker(self, n: int, digest: str) -> None:
+        """D99: the first lineage whose exam is era k (k >= 2) places the Ansible lifetime chart's planned `era-<k>`
+        marker at its gen 0: one `lifetime-marker` event (contract: ansible contract/CONTRACT.md, `marker` id, lineage,
+        gen). Only when lineage n-1's exam is of an earlier era (an Era-1 exam has no `era` key) and the marker is not in
+        lineage n's events yet. Never blocks a start: any failure is a driver.log line."""
+        try:
+            exam_n = json.loads((LIVE / "pack" / "exams" / f"lineage-{n}.json").read_text())
+            prev = jload(LIVE / "pack" / "exams" / f"lineage-{n - 1}.json", {}) or {}
+            era, era_prev = int(exam_n.get("era") or 1), int(prev.get("era") or 1)
+            if era < 2 or era <= era_prev:
+                return
+            mid = f"era-{era}"
+            p = run_dir(n) / "events.jsonl"
+            if p.exists() and f'"marker": "{mid}"' in p.read_text():
+                return
+            fams = exam_n.get("families") or []
+            self.event(n, {"event": "lifetime-marker", "side": "system", "actor": "lineages", "examDigest": digest,
+                           "marker": mid, "label": f"Era {era}: task families {', '.join(str(f) for f in fams)}",
+                           "lineage": f"lineage-{n}", "gen": 0, "refs": ["D99"],
+                           "detail": (f"Era {era} starts: lineage {n} learns and is tested on task families "
+                                      f"{', '.join(str(f) for f in fams)} (exam era {era}, step "
+                                      f"{(exam_n.get('era2_step') or {}).get('n', '-')}). A family score measures "
+                                      f"Jane's decisions and recoveries on top of a scripted motion, not Jane "
+                                      f"inventing the motion."),
+                           "source": f"pack/exams/lineage-{n}.json era, families; scripts/lineages.py era_marker",
+                           "summary": f"lifetime marker {mid}: lineage {n} gen 0 (exam era {era})"})
+        except Exception as e:  # noqa: BLE001 - a marker never blocks a start
+            self.say(f"lineage {n}: era marker not written: {type(e).__name__}: {e}")
 
     # ---- D63: the capacity plan at a lineage's start and the warm pool while it runs (lineage 4+ only)
     def capacity_at_start(self, n: int, d: dict, candidates: int) -> dict | None:

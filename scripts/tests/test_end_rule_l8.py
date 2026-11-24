@@ -166,4 +166,44 @@ class Lineage8EndRule(TL.World_):
         self.assertEqual([r for r in ov["reasons"] if "requires" in r or "does not carry" in r], [])
 
 
+class EraMarker(TL.World_):
+    """D99: lineage 9 (the first era-2 exam) places the lifetime chart's `era-2` marker at its gen 0, once; an Era-1
+    lineage or a second era-2 lineage writes none."""
+
+    def setUp(self):
+        super().setUp()
+        (self.live / "pack/exams").mkdir(parents=True, exist_ok=True)
+        (self.live / "pack/exams/lineage-8.json").write_text(json.dumps(EXAM8))
+        (self.live / "pack/exams/lineage-9.json").write_text(json.dumps(
+            {**EXAM8, "era": 2, "families": [0, 1, 3, 7], "era2_step": {"n": 1, "end_after_gen": 1}}))
+        (self.live / "pack/exams/lineage-10.json").write_text(json.dumps(
+            {**EXAM8, "era": 2, "families": [0, 1, 3, 7, 8], "era2_step": {"n": 2, "end_after_gen": 1}}))
+
+    def marks(self, n):
+        p = self.runs / f"lineage-{n}" / "events.jsonl"
+        return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+
+    def test_first_era2_lineage_places_the_marker_once(self):
+        (self.runs / "lineage-9").mkdir(parents=True, exist_ok=True)
+        self.d.era_marker(9, "0123456789abcdef")
+        self.d.era_marker(9, "0123456789abcdef")
+        ev = [e for e in self.marks(9) if e["event"] == "lifetime-marker"]
+        self.assertEqual(len(ev), 1)
+        self.assertEqual((ev[0]["marker"], ev[0]["lineage"], ev[0]["gen"]), ("era-2", "lineage-9", 0))
+        self.assertIn("not Jane inventing the motion", ev[0]["detail"])
+        self.assertEqual(ev[0]["refs"], ["D99"])
+
+    def test_no_marker_for_era1_or_a_later_era2_lineage(self):
+        for n in (8, 10):
+            (self.runs / f"lineage-{n}").mkdir(parents=True, exist_ok=True)
+            self.d.era_marker(n, "0123456789abcdef")
+            self.assertEqual([e for e in self.marks(n) if e["event"] == "lifetime-marker"], [])
+
+    def test_a_broken_exam_never_blocks(self):
+        (self.live / "pack/exams/lineage-9.json").write_text("{not json")
+        (self.runs / "lineage-9").mkdir(parents=True, exist_ok=True)
+        self.d.era_marker(9, "x")   # no exception
+        self.assertEqual(self.marks(9), [])
+
+
 E2 = L._e2mod()
