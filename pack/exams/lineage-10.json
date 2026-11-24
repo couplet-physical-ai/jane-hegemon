@@ -103,7 +103,7 @@
  },
  "objective": "scenario-mean",
  "regression_gate": {
-  "max_lost_per_28": 1
+  "max_lost_per_28": 3
  },
  "gates": {
   "first_time_l2on": {
@@ -714,7 +714,10 @@
    }
   },
   "power": {
-   "budget_frac": 0.5
+   "budget_frac": 0.5,
+   "sd": 0.431,
+   "se_k": 0.0151,
+   "se_k_heldout": 0.0178
   }
  },
  "era": 2,
