@@ -40,7 +40,10 @@ try {
     rg.clock.now = () => Date.now() + t.off;
     const realWait = rg.clock.wait;
     rg.clock.wait = async (ms: number, p?: Promise<unknown>) => {
-      if (existsSync(join(run, "rounds", champ, "g1-champ-repeat-r1.scenarios.json"))) t.off += ms;
+      // the rerun writes its cells file within milliseconds, before its eval process starts (which takes far longer)
+      const f = join(run, "rounds", champ, "g1-champ-repeat-r1.scenarios.json");
+      for (let i = 0; i < 30 && !existsSync(f); i += 1) await new Promise((r) => setTimeout(r, 5));
+      if (existsSync(f)) t.off += ms;
       else await realWait(ms, p);
     };
   }
@@ -58,7 +61,10 @@ try {
   const evals = (tag: string) => (existsSync(join(run, "evals", `${tag}.json`)) ? JSON.parse(readFileSync(join(run, "evals", `${tag}.json`), "utf8")) as { valid: boolean }[] : null);
   const rep = evals("g1-champ-repeat");
   const rep1 = evals("g1-champ-repeat-r1");
-  console.log(JSON.stringify({
+  // what generation 2 would carry (the pack's own required drafts, D92 rulings; the drafter keeps one slot)
+  const gen2 = rec?.void && pack.requiredDrafts ? (await pack.requiredDrafts({ generation: 2, domain: ctx.domain, champion: state.champion.files,
+    runDir: run })).map((d: { label: string }) => d.label) : null;
+  console.log(JSON.stringify({ gen2_required: gen2,
     checkout: co, case: kase, error: err,
     repeat: rep ? { n: rep.length, valid: rep.filter((r) => r.valid).length } : null,
     rerun: existsSync(r1) ? { asked_cells: (JSON.parse(readFileSync(r1, "utf8")) as { cells: string[] }).cells.length, rows: rep1 ? rep1.length : null,

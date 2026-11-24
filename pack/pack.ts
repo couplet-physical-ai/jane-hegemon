@@ -3374,7 +3374,7 @@ export default function janePack(): Pack {
       const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
       await writeFile(scenFile, JSON.stringify({ scenarios: exam.guard, reps: exam.reps }));
       const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "guard", "--tag", tag, "--scenarios", scenFile, ...(fake ? ["--fake"] : [])],
-        join(runDir, "rounds", champion.id, `${tag}.log`), generation);
+        join(runDir, "rounds", champion.id, `${tag}.log`), generation, repeatSignal(generation));   // D113: stopped by a void
       const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
       await mkdir(join(runDir, "evals"), { recursive: true });
       await writeFile(`${cache}.tmp`, JSON.stringify(runs));
