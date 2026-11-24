@@ -1416,6 +1416,25 @@ class World:
                "bash", str(LIVE / "scripts/freeze.sh"), str(n)]
         return self.sh(cmd, 2400).returncode
 
+    def sealed_purge(self, n: int, log: Path) -> int:
+        """D108 rule 12: `stage purge-packages --all --sealed-of <the frozen exam>` from the live checkout, then the same
+        with --verify (exit 0 only when no running box holds a sealed task's dir or file). Lines appended to log."""
+        exam = LIVE / f"pack/exams/lineage-{n}.json"
+        if self.dry:   # a dry tick only says it (the --verify listing would reach every running box)
+            self.out(f"  WOULD run: python3 -m stage purge-packages --all --sealed-of {exam} (then --verify)")
+            return 0
+        rc = 0
+        for extra in ([], ["--verify"]):
+            r = self.sh(["python3", "-m", "stage", "purge-packages", "--all", "--sealed-of", str(exam), *extra], 3600,
+                        cwd=LIVE, mutating=not extra)
+            with open(log, "a") as f:
+                f.write(f"{iso(self.now())} lineages: D108 rule 12 purge-packages {' '.join(extra) or '(remove)'} rc "
+                        f"{r.returncode}\n{r.stdout}{r.stderr}")
+            rc = r.returncode
+            if rc not in (0, 1):   # 3: a lane box refused (a live process uses a sealed task): stop at once
+                return rc
+        return rc
+
     def core_digest(self, n: int) -> str | None:
         exam = LIVE / f"pack/exams/lineage-{n}.json"
         r = self.sh(["node", str(CORE), "domains", "--pack", str(LIVE / "pack")], 180, cwd=LIVE,
@@ -1661,6 +1680,7 @@ class Driver:
             self.ft_progress(n, d, st)
             self.verdicts(n, d, st)
             self.task_diversity(n, d)
+            self.libscan(n, d)
             self.components_ledger(n, d)
             self.capacity_refresh(n, d)
             self.keep_warm(n, d)
@@ -2074,7 +2094,9 @@ class Driver:
                     raise Wait(f"lineage {n}: final exited without final.json; backoff")
             self.require_quiet(f"final of lineage {n}")
             self.w.append(run / "final.log", f"{iso(t)} lineages: start final of lineage {n} ({reason})\n")
-            r = self.w.lineage_sh(["final", str(n)])
+            # the final's boxes run the lineage's own bundle (its pinned JH_SRC_REF), never the live checkout's HEAD:
+            # other workers' commits since the lineage started must not reach its final (era2-freeze-l10, Nov 24)
+            r = self.w.lineage_sh(["final", str(n)], env={"JH_SRC_REF": d["src_ref"]} if d.get("src_ref") else None)
             fs.append(t)
             d["final_starts"] = fs[-20:]
             d["end_reason"] = reason
@@ -2492,6 +2514,16 @@ class Driver:
             raise Blocked(f"scripts/freeze.sh {n} failed (rc {rc}); freeze.log: {tail[-400:]}")
         b.update({"freeze_rc": 0, "frozen": iso(self.w.now()), "freeze_attempts": attempts + attempt + 1})
         save()
+        # D108 rule 12: a freeze (or re-freeze) purges every running box, lane and authoring alike, of the tasks it seals,
+        # and is not done until a listing of every running box shows none left (stage purge-packages --sealed-of: the ids
+        # come from the frozen exam's committed revisions and are never printed; a lane box where a live process uses
+        # one refuses, rc 3)
+        rc_s = self.w.sealed_purge(n, rn / "freeze.log")
+        b.update({"sealed_purge_rc": rc_s, "sealed_purge_at": iso(self.w.now())})
+        save()
+        if rc_s != 0:
+            raise Blocked(f"D108 rule 12: lineage {n}'s sealed tasks are not off every box (stage purge-packages rc "
+                          f"{rc_s}: 1 = some left, 3 = a lane box refused); freeze.log has the per-box lines")
         self.did(f"lineage {n} frozen from {LIVE} (seed: {seed['desc'][:120]}; no --max-usd, D101)",
                  f"verify the digest and start lineage {n}")
         if self.w.dry:
@@ -3492,6 +3524,7 @@ class Driver:
                        "summary": f"lineage {n} started by the lineage driver from {LIVE} @ {commit}: "
                                   f"lineage.sh {' '.join(argv)}; seed: {seed.get('desc', 'jane/ + base library')}"})
         self.era_marker(n, want)
+        self.world_marker(n, want)
         if cap:
             self.event(n, {"event": "capacity-plan", "side": "system", "actor": "lineages", "examDigest": want,
                            **{k: cap.get(k) for k in CAP_EVENT_FIELDS},
@@ -3529,6 +3562,28 @@ class Driver:
                            "summary": f"lifetime marker {mid}: lineage {n} gen 0 (exam era {era})"})
         except Exception as e:  # noqa: BLE001 - a marker never blocks a start
             self.say(f"lineage {n}: era marker not written: {type(e).__name__}: {e}")
+
+    def world_marker(self, n: int, digest: str) -> None:
+        """D99 notes 20 and 22: a world change at a boundary (lineage 10: `world-l10`, the physics layer) places one
+        Ansible lifetime-chart marker at gen 0 of the first lineage whose exam names it (`world_marker` {id, label, refs,
+        detail}), the same way era_marker does. Only when lineage n-1's exam names another id (or none) and the marker
+        is not in lineage n's events yet. Never blocks a start: any failure is a driver.log line."""
+        try:
+            wm = (jload(LIVE / "pack" / "exams" / f"lineage-{n}.json", {}) or {}).get("world_marker") or {}
+            prev = (jload(LIVE / "pack" / "exams" / f"lineage-{n - 1}.json", {}) or {}).get("world_marker") or {}
+            mid = str(wm.get("id") or "")
+            if not mid or mid == str(prev.get("id") or ""):
+                return
+            p = run_dir(n) / "events.jsonl"
+            if p.exists() and f'"marker": "{mid}"' in p.read_text():
+                return
+            self.event(n, {"event": "lifetime-marker", "side": "system", "actor": "lineages", "examDigest": digest,
+                           "marker": mid, "label": str(wm.get("label") or mid), "lineage": f"lineage-{n}", "gen": 0,
+                           "refs": list(wm.get("refs") or []), "detail": str(wm.get("detail") or ""),
+                           "source": f"pack/exams/lineage-{n}.json world_marker; scripts/lineages.py world_marker",
+                           "summary": f"lifetime marker {mid}: lineage {n} gen 0"})
+        except Exception as e:  # noqa: BLE001 - a marker never blocks a start
+            self.say(f"lineage {n}: world marker not written: {type(e).__name__}: {e}")
 
     # ---- D63: the capacity plan at a lineage's start and the warm pool while it runs (lineage 4+ only)
     def capacity_at_start(self, n: int, d: dict, candidates: int) -> dict | None:
@@ -3847,6 +3902,34 @@ class Driver:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(cur)
         return [rel]
+
+    def libscan(self, n: int, d: dict) -> None:
+        """D108 rule 1: every night library that ships is scanned (scripts/libscan.py --library, read-only) before the
+        generation's scores are read; one `libscan` event per shipped library (exit 0 clean, 3 a/b hit, 4 c) into
+        events.jsonl and the table in RUN/libscan/<round>.txt. Never fatal, never stops the lineage."""
+        if self.w.dry:
+            return
+        try:
+            import sys
+            run, root = run_dir(n), Path(__file__).resolve().parents[1]
+            exam = root / "pack" / "exams" / f"lineage-{n}.json"
+            done = set(d.get("libscan_done") or [])
+            for nj in sorted(run.glob("rounds/*/night/night.json")):
+                r = json.loads(nj.read_text())
+                key = nj.parent.parent.name
+                if key in done or not r.get("shipped") or not Path(str(r.get("library_out") or "")).is_dir():
+                    continue
+                (run / "libscan").mkdir(exist_ok=True)
+                p = subprocess.run(["timeout", "600", sys.executable, str(root / "scripts" / "libscan.py"), "--library",
+                                    r["library_out"], "--exam", str(exam), "--json", str(run / "libscan" / f"{key}.json")],
+                                   capture_output=True, text=True, timeout=660)
+                (run / "libscan" / f"{key}.txt").write_text(p.stdout + p.stderr)
+                self.event(n, {"event": "libscan", "round": key, "library": r["library_out"], "exit": p.returncode})
+                done.add(key)
+            d["libscan_done"] = sorted(done)
+            self.save_dj(n, d)
+        except Exception as e:  # noqa: BLE001 - the scan is read-only reporting
+            self.say(f"libscan for lineage {n}: {type(e).__name__}: {e}")
 
     def task_diversity(self, n: int, d: dict) -> None:
         """D60: when the task ledger's aggregates change (tasks/diversity-ledger.json on origin/main, merged with the

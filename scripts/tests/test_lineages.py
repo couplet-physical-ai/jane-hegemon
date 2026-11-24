@@ -101,6 +101,10 @@ class FakeWorld(L.World):
             self.active.add(f"jane-lineage-{n}-final.service")
         return subprocess.CompletedProcess(args, 0, "", "")
 
+    def sealed_purge(self, n, log):   # D108 rule 12 (lineages/lineage-10/sealed-purge.patch): every box clean
+        self.calls.append(("sealed-purge", n))
+        return int(getattr(self, "sealed_purge_rc", 0))
+
     def freeze(self, n, env, log):
         self.calls.append(("freeze", n, env.get("JH_FREEZE_MAX_USD")))
         rn = L.run_dir(n)
@@ -406,6 +410,21 @@ class RealEnd(World_):
         with open(self.r2 / "lineage.log", "a") as f:
             f.write(stop_json(reason, 4))
 
+    def test_d108_rule12_a_box_with_a_sealed_task_left_blocks_the_start(self):
+        """lineages/lineage-10/sealed-purge.patch: after the freeze, purge-packages --sealed-of + --verify over every
+        running box; rc != 0 blocks the start (retried hourly), rc 0 lets it start."""
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.w.sealed_purge_rc = 1
+        self.d.tick()
+        self.assertIn(("sealed-purge", 3), self.w.calls)
+        self.assertEqual(self.starts(), [])
+        self.assertIn("D108 rule 12", self.last_md())
+        self.w.sealed_purge_rc = 0
+        self.w.t += 3700
+        self.d.tick()
+        self.assertEqual(list(self.starts()[-1][1:3]), ["start", "3"])
+
     def test_plateau_without_promotion_ends_and_starts_the_next_lineage(self):
         self.end_with("plateau: 3 generations without a promotion")
         self.d.tick()
@@ -462,8 +481,11 @@ class RealEnd(World_):
         rd.mkdir(parents=True)
         (rd / "round.json").write_text(json.dumps({"library_in": str(self.base), "library_outs": [str(n0), str(n1)]}))
         self.end_with("plateau: 3 generations without a promotion")
+        dj = json.loads((self.r2 / "driver.json").read_text()) if (self.r2 / "driver.json").exists() else {}
+        (self.r2 / "driver.json").write_text(json.dumps({**dj, "src_ref": "edc81cd6f2c93c06"}))
         self.d.tick()
         self.assertEqual([c for c in self.w.calls if c[0] == "lineage.sh"], [("lineage.sh", "final", "2")])
+        self.assertEqual(self.w.lineage_env, {"JH_SRC_REF": "edc81cd6f2c93c06"})   # the lineage's pin, not the HEAD
         self.assertFalse((self.r2 / "ended.json").exists())
         self.d.tick()                                   # final running: wait
         self.assertIn("final running", self.last_md())
