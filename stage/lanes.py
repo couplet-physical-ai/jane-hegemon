@@ -172,9 +172,68 @@ def rehearsal_tag() -> str | None:
 REHEARSE_L2_MARGIN = int(os.environ.get("JH_REHEARSE_L2_MARGIN") or 12)
 
 
+# Operator key for a lineage's reference arm only (D83, stage/refarm.py): JH_REFERENCE_ARM_BOXES="i-a:3" or "@FILE" (JSON
+# {box: lanes}) = the lanes era2_box.py bookings hold on shared Era-2 boxes. Honoured only after stage.refarm.run
+# called allow_reference_boxes(work) for a work dir under /data/jane-hegemon/reference/runs (process-local: never
+# inherited, never a lineage's round); anywhere else the key raises. Under it the arm uses only those boxes, counts
+# only its own lanes there, runs on the box's ADDITIONAL lab tree ~/jh/lab/<commit> (never re-prepares the box or
+# touches READY.json), never marks itself waiting fleet-wide, never yields, rebalances or duplicates. Its rows are
+# ordinary rows (no rehearsal tag anywhere).
+REF_ARM_BOXES = "JH_REFERENCE_ARM_BOXES"
+_REF_ARM_WORK: str | None = None
+
+
+class ReferenceBoxesRefused(RuntimeError):
+    pass
+
+
+def allow_reference_boxes(work) -> None:
+    """stage.refarm.run only: let JH_REFERENCE_ARM_BOXES act in this process for the reference arm's work dir."""
+    global _REF_ARM_WORK
+    root = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
+    w = Path(work).resolve()
+    ref_runs, runs = (root / "reference" / "runs").resolve(), (root / "runs").resolve()
+    if ref_runs not in w.parents or w == runs or runs in w.parents:
+        raise ReferenceBoxesRefused(f"{REF_ARM_BOXES}: work dir {w} is not under {ref_runs}")
+    if os.environ.get("JH_REHEARSE_BOXES"):
+        raise ReferenceBoxesRefused(f"{REF_ARM_BOXES} and JH_REHEARSE_BOXES together")
+    _REF_ARM_WORK = str(w)
+
+
+def reference_tag() -> str | None:
+    """'refarm:<work>' while the reference arm runs on its booked boxes (JH_REFERENCE_ARM_BOXES), else None."""
+    if not os.environ.get(REF_ARM_BOXES):
+        return None
+    if _REF_ARM_WORK is None:
+        raise ReferenceBoxesRefused(f"{REF_ARM_BOXES} is set outside stage.refarm's reference arm")
+    return f"refarm:{_REF_ARM_WORK}"
+
+
+def reference_boxes() -> dict[str, int] | None:
+    v = os.environ.get(REF_ARM_BOXES, "")
+    if not v:
+        return None
+    reference_tag()   # raises outside the reference arm
+    if v.startswith("@"):
+        try:
+            return {str(k): int(n) for k, n in json.loads(Path(v[1:]).read_text()).items()}
+        except (OSError, ValueError):
+            return {}
+    return {k.strip(): int(n) for k, n in (x.split(":") for x in v.split(",") if x)}
+
+
+def booked_boxes() -> dict[str, int] | None:
+    """The era2_box.py-booked lanes this runner may use (a rehearsal's or the reference arm's), else None."""
+    only = rehearsal_boxes()
+    return only if only is not None else reference_boxes()
+
+
 def lane_counts(e: dict) -> bool:
     tag = rehearsal_tag()
-    return tag is None or e.get("rehearsal") == tag
+    if tag is not None:
+        return e.get("rehearsal") == tag
+    rt = reference_tag()
+    return rt is None or e.get("refarm") == rt
 
 
 def rehearsal_boxes() -> dict[str, int] | None:
@@ -259,6 +318,8 @@ class Ledger:
                 ent["w"] = w
             if rehearsal_tag() is not None:
                 ent["rehearsal"] = rehearsal_tag()
+            elif reference_tag() is not None:
+                ent["refarm"] = reference_tag()
             led["lanes"][name] = ent
             if l2_on:
                 l2["lanes"][name] = {"job": job_id, "box": box_id, "ts": ent["ts"], "runner": ent["runner"]}
@@ -355,7 +416,7 @@ class FleetView:
         camps = {c for c in (self.campaigns or os.environ.get("JH_LANE_CAMPAIGNS", "jh-l1")).split(",") if c}
         # scripts/rehearse.py only (D106): JH_REHEARSE_BOXES="i-a:4,i-b:2" = the lanes its era2_box.py bookings hold on
         # shared boxes; only these boxes, at most that many lanes each. Refused outside a rehearsal (raises)
-        only = rehearsal_boxes()
+        only = booked_boxes()   # or the reference arm's own booked lanes (JH_REFERENCE_ARM_BOXES, stage/refarm.py)
         for b in st.get("boxes") or []:
             if only is not None and b.get("id") not in only:
                 continue
@@ -438,6 +499,15 @@ try:
             r = json.load(open(H + "/jh/srcs/" + c + "/IMPORTS.json"))
             out["srcs"][c] = {k: r.get(k) for k in ("version", "lab_commit", "imports", "scene_sha256", "render", "ready")
                               if k in r}
+        except Exception:
+            pass
+except Exception:
+    pass
+out["labs"] = {}
+try:
+    for c in os.listdir(H + "/jh/lab"):   # lab trees and their snapshot commit (the reference arm's additional tree)
+        try:
+            out["labs"][c] = {"repo_commit": json.load(open(H + "/jh/lab/" + c + "/.jh-snapshot.json")).get("repo_commit")}
         except Exception:
             pass
 except Exception:
@@ -672,7 +742,18 @@ class BoxOps:
         if probe is None:
             return False
         ready, commit = probe.get("ready") or {}, job["lab_commit"]
-        if not ready.get("ready") or ready.get("lab_commit") != commit:
+        ref_arm = reference_tag() is not None
+        if ref_arm and ready.get("ready") and ready.get("lab_commit") != commit:
+            # the reference arm on a shared booked box: the job's lab is an ADDITIONAL tree ~/jh/lab/<commit>, checked
+            # against the devbox's build of that commit; the box is never re-prepared (its READY.json is the host's)
+            bad = self._extra_tree_problem(b, commit, probe)
+            if bad:
+                self._import_bad(box, job, bad)
+                return False
+        elif not ready.get("ready") or ready.get("lab_commit") != commit:
+            if ref_arm:
+                self._import_bad(box, job, f"box not ready (READY.json {ready.get('lab_commit')})")
+                return False
             self._prepare_bg(box, commit)
             return False
         # this runner's bundle, in its own dir ~/jh/srcs/<want> (never another runner's ~/jh/src): installed and
@@ -680,11 +761,11 @@ class BoxOps:
         want = job.get("src_content") or B.want_src()
         rec = (probe.get("srcs") or {}).get(want)
         if not rec or rec.get("lab_commit") != commit:
-            self._sync_bg(box, want, None)
+            self._sync_bg(box, want, None, **({"lab_commit": commit} if ref_arm else {}))
             return False
         bad = B.job_import_problem(B.bundle_ready(rec), job)   # a bundle hook only this job loads (floor.escalation, D36)
         if bad == "stale":                                     # no import results: a re-sync re-imports
-            self._sync_bg(box, want, None)
+            self._sync_bg(box, want, None, **({"lab_commit": commit} if ref_arm else {}))
             return False
         if CP.on() and not self._sealed_ok(box):   # D108 rule 12 (exam task_packages): no sealed task on a lane box
             return False
@@ -743,6 +824,20 @@ class BoxOps:
             t.start()
             return False
 
+    def _extra_tree_problem(self, b: dict, commit: str, probe: dict) -> str | None:
+        """JH_REFERENCE_ARM_BOXES: None when ~/jh/lab/<commit> on the box is the devbox's build of that commit (the
+        same .jh-snapshot.json repo_commit stage.box.prepare compares), else why not."""
+        have = ((probe.get("labs") or {}).get(commit) or {}).get("repo_commit")
+        if not have:
+            return f"no lab tree ~/jh/lab/{commit} on the box"
+        with self._lock:
+            want = self.__dict__.setdefault("_lab_repo_commit", {}).get(commit)
+        if want is None:
+            want = json.loads((B.build_lab(commit) / ".jh-snapshot.json").read_text())["repo_commit"]
+            with self._lock:
+                self._lab_repo_commit[commit] = want
+        return None if have == want else f"lab tree ~/jh/lab/{commit} is {have}, not {want}"
+
     def _import_bad(self, box: B.Box, job: dict, why: str) -> None:
         """The box sits out for this job; said once per (box, job, failure)."""
         key = (box.id, job.get("id"), why)
@@ -779,7 +874,7 @@ class BoxOps:
             self._preparing[box.id] = t
             t.start()
 
-    def _sync_bg(self, box: B.Box, want: str, have: str | None) -> None:
+    def _sync_bg(self, box: B.Box, want: str, have: str | None, lab_commit: str | None = None) -> None:
         with self._lock:
             t = self._preparing.get(box.id)
             if t is not None and t.is_alive():
@@ -793,7 +888,7 @@ class BoxOps:
                     return
                 try:
                     log(f"{box.name}: bundle {want} not installed: syncing ~/jh/srcs/{want}")
-                    v = B.sync_src(box)
+                    v = B.sync_src(box, lab_commit=lab_commit) if lab_commit else B.sync_src(box)
                     log(f"{box.name}: bundle {v} installed")
                 except Exception as e:  # noqa: BLE001 - the box stays unused until a sync succeeds
                     log(f"{box.name}: bundle sync failed: {e!r}")
@@ -1648,6 +1743,8 @@ class JobRun:
 
     # rebalance -------------------------------------------------------------------------------------------------
     def act_rebalance(self, boxes: dict) -> None:
+        if reference_tag() is not None:   # the reference arm's booked lanes are its own: never moved
+            return
         for r in self.fleet.rebalance():
             box_id = r.get("from")
             # only lanes with >= 2 cells: moving a one-cell lane restarts its episode from zero, never faster
@@ -1697,8 +1794,9 @@ class JobRun:
             if int(e.get("w", 1)) > 1:
                 pheld[e.get("box")] = pheld.get(e.get("box"), 0) + 1
         avail = {}
+        ref_arm = reference_tag() is not None
         for bid, b in boxes.items():
-            if b.get("starved") or self.bad_box.get(bid, 0) > self.now():
+            if (b.get("starved") and not ref_arm) or self.bad_box.get(bid, 0) > self.now():
                 continue
             # our lanes there: what the ledger holds, or what the fleet saw running (~/jane-lanes, e.g. a parity batch
             # outside the ledger), whichever is larger
@@ -1793,7 +1891,7 @@ class JobRun:
 
     def _cancelled(self) -> bool:
         sp = self.job.get("speculative")
-        cf_ = sp.get("cancel_file") if isinstance(sp, dict) else None
+        cf_ = sp.get("cancel_file") if isinstance(sp, dict) else self.job.get("cancel_file")   # the latter: refarm boxes
         return bool(cf_) and Path(cf_).exists()
 
     def _others_waiting(self) -> bool:
@@ -1804,8 +1902,8 @@ class JobRun:
 
     def _mark_lanes_waiting(self, n_left: int) -> None:
         """JH_DEV_SPECULATE: every non-speculative job is in lanes_waiting_path() while it has cells and no lane."""
-        if not speed_on("JH_DEV_SPECULATE") or self._speculative():
-            return
+        if not speed_on("JH_DEV_SPECULATE") or self._speculative() or reference_tag() is not None:
+            return   # the reference arm on its booked lanes never holds back another job's speculative arm
         if n_left <= 0 and not self.marked_lanes_waiting:
             return
         with contextlib.suppress(Exception), locked_json(lanes_waiting_path(), {"jobs": {}}) as w:
@@ -1842,7 +1940,7 @@ class JobRun:
         for a lane (it polls every POLL_S and takes them), for at most YIELD_MAX_S while they stay free (a rehearsal
         that cannot use them never starves the arm). A cell's result does not depend on when it runs: this moves only
         when a scored cell starts, never which cells run or how."""
-        if not (speed_on("JH_REHEARSAL_FIRST") and self._is_scored_arm()):
+        if not (speed_on("JH_REHEARSAL_FIRST") and self._is_scored_arm()) or reference_tag() is not None:
             return False
         if not rehearsals_waiting(self.job.get("backend") or "isaac", self.now(), exclude=self.id):
             self.yield_since = None
@@ -1855,6 +1953,7 @@ class JobRun:
     def _dup_eligible(self) -> bool:
         """JH_TAIL_DUP applies to scored L2-off Isaac arms (no Jev calls, no L2-on slot) without a cutoff or timeout."""
         return (speed_on("JH_TAIL_DUP") and self._is_scored_arm() and not self.job.get("l2_on") and not self._speculative()
+                and reference_tag() is None
                 and (self.job.get("backend") or "isaac") == "isaac" and not self.job.get("tail_cutoff")
                 and not self.job.get("timeout_s"))
 

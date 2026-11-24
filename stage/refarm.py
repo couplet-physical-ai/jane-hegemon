@@ -53,6 +53,11 @@ PHASE = "dev-off"
 SPLIT = "dev"
 ENV = "JH_REFERENCE_ARM"            # scripts/lineage.sh, lineage >= 6: the reference dir
 ENV_LANES = "JH_REFERENCE_ARM_LANES"
+# Operator key (Nov 24, lineage 9: the arm sat at 79/128 because generation 1 kept every jh-l1 lane busy): the arm runs
+# ONLY on the lanes era2_box.py bookings hold on shared Era-2 boxes, "i-a:3,i-b:2" or "@FILE" (JSON {box: lanes}),
+# as an ordinary (not speculative) job on the boxes' additional lab tree. Accepted only here, for a work dir under
+# ROOT/reference/runs (stage.lanes refuses it anywhere else). The job id is unchanged, so the run resumes the state.
+ENV_BOXES = "JH_REFERENCE_ARM_BOXES"
 FROM_LINEAGE = 6
 LANES_IN_LINEAGE = 16
 LANES_ONE_OFF = 8
@@ -120,6 +125,8 @@ def job_for(n: int, exam: dict, specs: list[dict], lib: Path, harness: Path, wor
            "speculative": {"promote_file": None, "cancel_file": str(work / "STOP")}}
     if os.environ.get("JH_REHEARSE_BOXES"):   # scripts/rehearse.py: on its own booked lanes (never a lineage's box), so
         job.pop("speculative")              # it need not wait for every lineage's queue to empty (D64's fleet-wide yield)
+    elif os.environ.get(ENV_BOXES):         # operator key: the arm on its own booked Era-2 lanes (stage.lanes)
+        job["cancel_file"] = job.pop("speculative")["cancel_file"]
     if exam.get("lab_commit"):
         job["lab_commit"] = str(exam["lab_commit"])
         if os.environ.get("JH_REHEARSE_LAB_COMMIT"):   # scripts/rehearse.py only: refused on a lineage run (raises)
@@ -267,6 +274,10 @@ def run(n: int, exam_path: str | None = None, ref: str | None = None, max_lanes:
         cl = RC.maybe_trim(cl, work, exam)
     specs = compile_specs(exam, cl, lib, har)
     work.mkdir(parents=True, exist_ok=True)
+    if os.environ.get(ENV_BOXES) and not fake and runner is None:
+        from stage import lanes as L  # noqa: PLC0415
+        L.allow_reference_boxes(work)   # raises for a work dir outside ROOT/reference/runs
+        log(f"lineage {n}: on booked lanes only ({ENV_BOXES}={os.environ[ENV_BOXES]})")
     job = job_for(n, exam, specs, lib, har, work)
     jdump(work / "job.json", {k: v for k, v in job.items() if k != "cells"} | {"n_cells": len(specs)})
     t0 = time.time()
@@ -321,6 +332,14 @@ def unit_name(n: int) -> str:
     return f"jh-refarm-lineage-{n}"
 
 
+def boxes_file(n: int) -> Path:
+    """Addendum 2 (lineage 10+: the arm may not starve): the operator file ROOT/driver/refarm-boxes-lineage-<n>.json
+    ({box id: lanes} of era2_box.py bookings on Era-2 scoring-class boxes holding lineage n's lab tree beside their
+    READY tree). When it exists at spawn, the arm's unit gets JH_REFERENCE_ARM_BOXES=@<file> (stage.lanes: the arm
+    runs only on those booked lanes, not speculative). Absent: the arm runs on the lineage's lanes as before."""
+    return ROOT / "driver" / f"refarm-boxes-lineage-{int(n)}.json"
+
+
 def _unit_active(unit: str) -> bool:
     try:
         r = subprocess.run(["systemctl", "--user", "is-active", unit], capture_output=True, text=True, timeout=30,
@@ -361,6 +380,8 @@ def spawn(n: int, exam_path: str, ref: str | None = None, max_lanes: int | None 
             str(exam_path), "--max-lanes", str(lanes)] + (["--ref", str(ref)] if ref else [])
     env = {k: v for k, v in os.environ.items() if k not in ("JH_GEN",)}
     env["PYTHONPATH"] = ":".join(filter(None, [str(REPO), env.get("PYTHONPATH")]))
+    if n >= UNIT_FROM_LINEAGE and not env.get(ENV_BOXES) and boxes_file(n).is_file():
+        env[ENV_BOXES] = f"@{boxes_file(n)}"   # Addendum 2: the arm on its own booked lanes
     if use_unit:
         r = subprocess.run(_unit_argv(n, argv, env, work / "refarm.log"), capture_output=True, text=True, timeout=60,
                            stdin=subprocess.DEVNULL)

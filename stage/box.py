@@ -426,7 +426,7 @@ def _put_imports(box: Box, content: str, rec: dict) -> None:
         raise RuntimeError(f"{box.name}: {p} rc={rc} {err[-200:]}")
 
 
-def sync_src(box: Box, ref: str | None = None) -> str:
+def sync_src(box: Box, ref: str | None = None, lab_commit: str | None = None) -> str:
     """Install our bundle at `ref` as ~/jh/srcs/<content>/ and import-check its own modules there (in the box's lab
     env); the record IMPORTS.json {version, lab_commit, imports, ts} is what job_import_problem reads for it. Never
     touches ~/jh/src or READY.json (an older runner's). Returns the version."""
@@ -437,7 +437,8 @@ def sync_src(box: Box, ref: str | None = None) -> str:
         _put_bundle(box, sdir, content)
     finally:
         shutil.rmtree(sdir, ignore_errors=True)
-    commit = (ready_info(box) or {}).get("lab_commit") or exam.lab_commit()
+    # lab_commit: the reference arm on a booked box's additional lab tree (stage.lanes JH_REFERENCE_ARM_BOXES)
+    commit = lab_commit or (ready_info(box) or {}).get("lab_commit") or exam.lab_commit()
     rc, out, err = bash(box, f"{env_prelude(commit, content)}\ntimeout 600 python - <<'PYEOF'\n{import_py(BUNDLE_MODS)}PYEOF\n", 660)
     imports = json.loads(_marked(out, "IMPORTS") or "{}")
     if not imports:

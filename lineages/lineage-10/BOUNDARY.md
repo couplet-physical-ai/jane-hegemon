@@ -221,6 +221,31 @@ What Jane reads that hints at a simulation, scrubbed at this boundary (D110 ruli
   alias, see the handoff) and the D46 night-clock mismatch. Jane's 9 "simulated clock" remarks in lineages 7-8 are
   all about her own night `date` against her work, none about the floor (`era2/veil-scrub-clock.md`).
 
+## Addendum 2: the reference arm gets lanes of its own (jh-ref-lanes, branch `l10-refarm-lanes` f8cad2b; merged by era2-freeze-l10)
+
+Lineage 9's reference arm (F_ref, D83) starved behind generation 1 for an hour (a speculative job never dispatches while
+a lineage job waits); lineage 8 lost its reference score the same way. **Lineage 10's arm may not starve.** No change
+to the exam or the digest.
+
+- **When:** right after generation 0's round (stage.refarm.maybe_spawn, as today), in its own unit
+  `jh-refarm-lineage-10` (survives a pack restart, re-adopted by later rounds), **on its own booked lanes**: Era-2
+  scoring-class boxes holding lineage 10's lab tree (`~/jh/lab/ff45e74`) beside their READY tree. The result
+  (`/data/jane-hegemon/reference/results/lineage-10.json`) is due before generation 1's verdict.
+- **What the operator does before generation 0's round ends (best: before lineage 10 starts):**
+  1. book lanes on such boxes (`python3 scripts/era2_box.py book --worker hegemon --box <id> --lanes <n> --minutes 120
+     --lab-commit ff45e74 --purpose "lineage 10 reference arm"`, then `extend` until the result exists). The ff45e74 tree is
+     beside READY on f3-s2-1, f1-known-1, f3-known-2, f7-known-1, f7-s2-1, f6-s2-1, pool-1, pool-2 (g7.8xlarge = scoring
+     class: the f*- boxes). Size: lineage 9's arm ran 49 cells in 33 min on 4 lanes; lineage 10's first-time dev block
+     is about 128 cells: 4 lanes for about 90 min.
+  2. write `/data/jane-hegemon/driver/refarm-boxes-lineage-10.json` = `{"<box id>": <lanes>, ...}`. The spawn then
+     starts the arm with `JH_REFERENCE_ARM_BOXES=@<that file>` (stage.refarm.boxes_file): only those lanes, an ordinary
+     (not speculative) job, the boxes' additional lab tree, never READY.json touched, never a lineage lane.
+- **If the arm started without the file** (written late): `systemctl --user stop jh-refarm-lineage-10`, write the file,
+  and start it by hand exactly as lineage 9's was resumed (`/data/jane-hegemon/diag/l9-reference.md` "Provenance":
+  `JH_REFERENCE_ARM_BOXES=@<file> python3 -m stage.refarm run --lineage 10 --exam pack/exams/lineage-10.json --ref
+  /data/jane-hegemon/reference/ref-r1rs-2c7c6cb5` in a unit of the same name; same job id, it resumes its state).
+- **Fallback** if this code were not on main: the operator procedure of `/data/jane-hegemon/diag/l9-reference.md`.
+
 ## The order on the night
 
 Rewritten by era2-freeze-l10 (Nov 24, ~11:10Z), line by line what happens; the working log with every result is
