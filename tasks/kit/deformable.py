@@ -22,7 +22,7 @@ layer at build, places them per episode, scores them and handles them:
                   "anchor": "start" | null,            # a plugged end: the first link joined to the room (fixed)
                   "path_yaw_deg": 0,                   # a turn baked into the path. Never turn a cable's Xform (its
                                                        # layout yaw): rigid links under a turned Xform came up turned
-                                                       # about the stage origin (T942, Isaac 6.2); keep its yaw 0
+                                                       # about the stage origin (a step-2 cloth task, Isaac 6.2); keep its yaw 0
                   "look": "pvc_black"}]}
 
 - **Cloth** (era2-particles / era2-p-cloth): Isaac 6.2 has no particle cloth; cloth is a surface deformable (FEM,

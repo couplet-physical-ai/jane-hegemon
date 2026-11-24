@@ -1,6 +1,6 @@
 """Build a task's level-2 realism layer (tasks/<TID>/isaac/realism.usda + isaac/realism/*.jpg) and pin it in task.json.
 
-    python3 -m tasks.kit.realism.build T403 [T406 ...]
+    python3 -m tasks.kit.realism.build <TID> [<TID> ...]
 
 The package doc (tasks/kit/realism/__init__.py) says what the layer does and the rules it keeps. Deterministic: the same
 setting layer, task.json and class maps give the same bytes.

@@ -61,6 +61,7 @@ from fleet import config as fconfig
 from fleet import state as fstate
 
 from . import box as B
+from . import cellpkg as CP
 from . import safekill as SK
 from . import exam
 from . import laneweight as LW
@@ -602,10 +603,13 @@ def launch_script(lane: dict) -> str:
     batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
     spec_file = lane.get("spec_file") or "spec.json"
+    if lane.get("cellpkg"):   # D108 rule 7 (exam task_packages): the lane's package only, gone when the lane ends
+        env = env + "\n" + CP.lane_lines(name, lane.get("lab_commit"), lane.get("src_content")).rstrip("\n")
+    sweep = CP.sweep_lines(name) if lane.get("cellpkg") else ""
     return f"""set -u
 L={run}; D=~/jane-lanes/{name}
 mkdir -p "$L" "$D"
-cat > "$L/plan.json" <<'JH_PLAN_EOF'
+{sweep}cat > "$L/plan.json" <<'JH_PLAN_EOF'
 {plan}
 JH_PLAN_EOF
 cat > "$L/lane.sh" <<'JH_LANE_EOF'
@@ -682,6 +686,8 @@ class BoxOps:
         if bad == "stale":                                     # no import results: a re-sync re-imports
             self._sync_bg(box, want, None)
             return False
+        if CP.on() and not self._sealed_ok(box):   # D108 rule 12 (exam task_packages): no sealed task on a lane box
+            return False
         if bad:
             self._import_bad(box, job, bad)
             return False
@@ -712,6 +718,30 @@ class BoxOps:
                     B.install_skill(box, job["vlm_skill"])
                     self._installed.add(key)
         return True
+
+    def _sealed_ok(self, box: B.Box) -> bool:
+        """D108 rule 12, under the key: once per box per runner, in the background (the box sits out meanwhile), the
+        sealed purge + --verify (stage/cellpkg.py sealed_gate). A box that fails stays out for this runner."""
+        with self._lock:
+            st = self.__dict__.setdefault("_sealed", {})
+            v = st.get(box.id)
+            if v is not None and not isinstance(v, threading.Thread):
+                return bool(v)
+            if isinstance(v, threading.Thread) and v.is_alive():
+                return False
+
+            def go():
+                try:
+                    ok, why = CP.sealed_gate(box)
+                except Exception as e:  # noqa: BLE001 - a box that cannot be checked runs nothing
+                    ok, why = False, f"sealed check failed: {e!r}"[:300]
+                log(f"{box.name}: D108 rule 12 sealed check: {'ok' if ok else 'NOT OK'}: {why}")
+                with self._lock:
+                    st[box.id] = ok
+            t = threading.Thread(target=go, daemon=True)
+            st[box.id] = t
+            t.start()
+            return False
 
     def _import_bad(self, box: B.Box, job: dict, why: str) -> None:
         """The box sits out for this job; said once per (box, job, failure)."""
@@ -809,6 +839,14 @@ class BoxOps:
         # the lane imports exactly the bundle ensure_ready installed for this runner: ~/jh/srcs/<content>
         lane = {**lane, "src_content": lane.get("src_content") or B.want_src()}
         lane["env"] = lane.get("env") or B.env_prelude(lane["lab_commit"], lane["src_content"])
+        if CP.on() and CP.lane_tids(lane["specs"]):   # D108 rule 7: the lane's task package travels with it
+            sent = CP.put(box, lane["name"], lane["specs"])
+            lane["cellpkg"] = True
+            log(f"{b.get('name')}: lane {lane['name']}: package {','.join(sent['tids'])} "
+                f"({sent['bytes'] / 1e6:.1f} MB, {sent['gz'] / 1e6:.1f} MB gz, {sent['s']} s)")
+            self._cellpkg_sent(lane, sent)
+        elif CP.on():
+            lane["cellpkg"] = True   # no package, but the sweep and the cleanup still run
         if lane["l2_on"]:
             ensure_tunnel(box)
             B.push_secrets(box, lane["name"], gateway_url=f"https://{GATEWAY_HOST}:{TUNNEL_PORT}")
@@ -817,8 +855,25 @@ class BoxOps:
         pid = B._marked(out, "LAUNCHED")
         if rc != 0 or not pid or not pid.isdigit():
             B.ssh(box, f"rm -f /dev/shm/jh_env_{lane['name']}", 20)
+            if lane.get("cellpkg"):
+                B.bash(box, CP.cleanup_cmd(lane["name"], lane.get("lab_commit")), 30)
             raise RuntimeError(f"launch {lane['name']} on {b['name']}: rc={rc} {(err or out)[-300:]}")
         return int(pid)
+
+    def _cellpkg_sent(self, lane: dict, sent: dict) -> None:
+        """D108 rule 7: one line per lane package sent (JH_STAGE_DIR/cellpkg-sent.jsonl): the per-cell cost, and the
+        package's task.json against the one each cell was compiled with (spec params.kit.task_json_sha256)."""
+        want = {CP.spec_tid(s): ((s.get("params") or {}).get("kit") or {}).get("task_json_sha256") for s in lane["specs"]}
+        bad = sorted(t for t, h in sent["task_json_sha256"].items() if want.get(t) and want[t] != h)
+        if bad:
+            log(f"lane {lane['name']}: WARNING package task.json differs from the compiled cells' for {bad}")
+        with contextlib.suppress(Exception):
+            d = Path(os.environ.get("JH_STAGE_DIR", "/data/jane-hegemon/stage"))
+            d.mkdir(parents=True, exist_ok=True)
+            with open(d / "cellpkg-sent.jsonl", "a") as f:
+                f.write(json.dumps({"ts": int(time.time()), "lane": lane["name"], "cells": len(lane["specs"]),
+                                    "tids": sent["tids"], "bytes": sent["bytes"], "gz": sent.get("gz"), "s": sent["s"],
+                                    "sha_bad": bad}) + "\n")
 
     def probe(self, b: dict, lanes: dict) -> dict | None:
         """lanes {name: {run, cells: {key: rel}}} -> {hydrated, ready, lanes: {name: {pid, alive, exit, cells}}} or None."""
@@ -855,10 +910,14 @@ class BoxOps:
             return
         box = FleetView.box_obj(b)
         B.ssh(box, "python3 -", 90, stdin=STOP.replace("QJSON", repr(json.dumps(lanes))))
+        if CP.on():   # D108 rule 7: a stopped lane's package and episode stages go now (lane.sh's trap may not run)
+            B.bash(box, "; ".join(CP.cleanup_cmd(n) for n in lanes), 30)
 
     def cleanup(self, b: dict, name: str) -> None:
         box = FleetView.box_obj(b)
         B.ssh(box, f"rm -rf ~/jane-lanes/{shlex.quote(name)} /dev/shm/jh_env_{shlex.quote(name)}", 30)
+        if CP.on():   # D108 rule 7: the lane's package, episode stages and run dir (every result is pulled by now)
+            B.bash(box, CP.cleanup_cmd(name, runs=True), 30)
 
 
 # ------------------------------------------------------------------------------------------------ the gateway tunnel
@@ -1189,6 +1248,7 @@ class JobRun:
         self.yield_since: float | None = None     # JH_REHEARSAL_FIRST: free lanes left to a waiting rehearsal since
         self.marked_waiting = False               # JH_REHEARSAL_FIRST: this rehearsal job is in waiting_path()
         self.marked_lanes_waiting = False         # JH_DEV_SPECULATE: this (non-speculative) job is in lanes_waiting_path()
+        self.cellpkg = CP.on()                    # D108 rule 7 (exam task_packages): a lane holds cells of one task
 
     def _weights(self) -> None:
         """Era 2 (stage/laneweight.py): each cell's lane weight and the per-box particle-lane cap, from the exam. Era 1
@@ -1651,6 +1711,8 @@ class JobRun:
                     rel = ep_rel(self.specs[k])
                     if rel in rels:
                         continue
+                    if getattr(self, "cellpkg", False) and pick and CP.spec_tid(self.specs[k]) != CP.spec_tid(self.specs[pick[0]]):
+                        continue   # D108 rule 7: one task's package per lane
                     pick.append(k)
                     pw = w
                     rels.add(rel)

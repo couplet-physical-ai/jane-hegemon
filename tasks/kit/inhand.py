@@ -22,7 +22,7 @@ In the pick-and-place family that pivot is a withheld recovery; here it IS the t
     normal pick and place.
   - A box lying label side down (routine_cfg flip `lying_flip`: true): two pivots (`flip_plan`: stand it on an end by the kit's pivot geometry stopped at
     `stand_deg`, then tip it on over); on the wire-rack deck this is out of reach (offline IK: the stand-up reaches
-    only T971's band, and the box would then land off the deck's front), so no task uses it yet.
+    only one task's band, and the box would then land off the deck's front), so no task uses it yet.
   - Challenges (withheld in the mainline; the supervisor's decision restores them): `kit:turn_round` (REGRASP: the
     label faces a way the box cannot be tipped from where it stands, so lift it 2 cm by its top, turn it half round
     about its vertical, set it down, then tip it) and `kit:clear_landing` (REPLAN_TO_OBSERVED: an item lies where the

@@ -28,7 +28,7 @@ from . import insertion as I
 def own_key_free(fc: dict | None) -> dict | None:
     """A fit block for insertion.fit_of: a `key` that is not the kit's keyed-fit schema (no "y"; 60a926b) is a task
     routine's own block (fits_routine.KeyedFit's rib {w, d, lift, ...}) and is left out, so fit_of builds the plain Fit
-    (no keyed geometry) it built before 60a926b. Kit-schema keys (T911-T913) pass through unchanged."""
+    (no keyed geometry) it built before 60a926b. Kit-schema keys (the step-1 insertion tasks) pass through unchanged."""
     if not fc or not isinstance(fc.get("key"), dict) or "y" in fc["key"]:
         return fc
     return {k: v for k, v in fc.items() if k != "key"}
