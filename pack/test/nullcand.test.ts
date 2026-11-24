@@ -110,9 +110,10 @@ test("candidates_tested: absent = every candidate (today); malformed throws; the
   assert.throws(() => candidatesTestedOf({ candidates_tested: 0 }), /integer >= 1/);
   assert.throws(() => candidatesTestedOf({ candidates_tested: "1" }), /integer >= 1/);
   for (const t of testedDossier(1)) assert.deepEqual(veilHits("pack/dossier", t), [], t);
-  assert.match(testedDossier(1).join("\n"), /first in, first out/);
-  assert.match(testedDossier(1).join("\n"), /first_choice \(yes\)/);
-  assert.match(testedDossier(1, [{ round: "g1-aaaa", gen: 1, label: "idea A" }]).join("\n"), /1 kept idea has no slot .* idea A \(generation 1\)/);
+  // Hegemon's ruling (Nov 24, era2-l11-gate-review2): the drafter names the one tested; the queue stays oldest first
+  assert.match(testedDossier(1).join("\n"), /one queue, oldest first/);
+  assert.match(testedDossier(1).join("\n"), /the one you name with the field first_choice/);
+  assert.match(testedDossier(1, [{ round: "g1-aaaa", gen: 1, label: "idea A" }]).join("\n"), /1 kept idea has no slot .* idea A \(since generation 1\)/);
 });
 
 test("a deferred candidate (rounds/<id>/deferred.json) is carried into the next generation once, oldest first then rank; its ledger status says so", () => {

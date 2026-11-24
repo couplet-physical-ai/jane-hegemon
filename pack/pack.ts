@@ -969,11 +969,45 @@ export const COMBINES_FIELD_DOC = "only for a combination (D62): a JSON list of 
 
 /** era2-l11-gate-fix (D122 item 2, exam candidates_tested only): the drafter names the candidate it wants tested first in
  * an explicit field; labels never rank. Veil-clean (pack/test/queue.test.ts). */
-export const FIRST_CHOICE_FIELD_DOC = "yes on the one candidate of yours you want measured first in this generation; " +
-  "leave the field out on the others. Without it your candidates keep the order you list them.";
+export const FIRST_CHOICE_FIELD_DOC = "names the ONE candidate tested in this generation: yes on that candidate of yours, " +
+  "or, to test a queued idea instead, its label exactly as the queue lists it (on any one of your candidates). Set it once. " +
+  "Without it your first candidate is tested; every other one waits in the queue.";
 /** Does a candidate.json declare the drafter's first choice (first_choice: yes / true)? */
 export const firstChoiceOf = (meta: { first_choice?: unknown } | null | undefined): boolean =>
   meta?.first_choice === true || (typeof meta?.first_choice === "string" && /^(yes|true|1|first)$/i.test(meta.first_choice.trim()));
+
+/** Which candidate a generation tests (D122 item 2; Hegemon's ruling of Nov 24 ~22:30Z, exam candidates_tested only).
+ * `own`: the drafter's new drafts in its listing order, each with its raw first_choice value; `queued`: the ideas carried
+ * from the queue into this generation, oldest first. The drafter names ONE: yes on a draft of its own, or a queued (or its
+ * own) label in the field of any one draft. Named none or an invalid one: its first new draft; no valid new draft: the
+ * oldest queued. A label matches with or without the carried- prefix, case and outer space ignored; a label two ideas
+ * share is invalid. `fallback` says why the drafter's choice was not taken (null when it was). */
+export interface FirstChoice { id: string; from: "new" | "queued"; named: unknown; fallback: string | null }
+export function resolveFirstChoice(own: { id: string; label: string; first_choice?: unknown }[],
+  queued: { id: string; label: string }[]): FirstChoice | null {
+  const norm = (s: string) => s.trim().replace(/^["']|["']$/g, "").trim().toLowerCase().replace(/^(carried-)+/, "");
+  const said = own.filter((c) => c.first_choice !== undefined && c.first_choice !== null && c.first_choice !== false &&
+    !(typeof c.first_choice === "string" && /^(no|false|0|)$/i.test(c.first_choice.trim())));
+  const targets = new Set<string>();
+  const bad: string[] = [];
+  for (const c of said) {
+    if (firstChoiceOf(c)) { targets.add(c.id); continue; }
+    const v = typeof c.first_choice === "string" ? norm(c.first_choice) : "";
+    const hit = v ? [...queued, ...own].filter((x) => norm(x.label) === v) : [];
+    if (hit.length === 1) targets.add(hit[0].id);
+    else bad.push(`${JSON.stringify(c.first_choice)} ${hit.length ? `names ${hit.length} candidates` : "names no candidate of this generation"}`);
+  }
+  const named = said.length === 1 ? said[0].first_choice : said.length ? said.map((c) => c.first_choice) : null;
+  if (said.length && !bad.length && targets.size === 1) {
+    const id = [...targets][0];
+    return { id, from: own.some((c) => c.id === id) ? "new" : "queued", named, fallback: null };
+  }
+  const why = !said.length ? "the drafter named no first_choice" : bad.length ? `invalid first_choice: ${bad.join("; ")}`
+    : `first_choice names ${targets.size} different candidates`;
+  if (own.length) return { id: own[0].id, from: "new", named, fallback: `${why}: its first new draft` };
+  if (queued.length) return { id: queued[0].id, from: "queued", named, fallback: `${why}; no valid new draft: the oldest queued idea` };
+  return null;
+}
 
 /** D62: what the D51 near-duplicate checks skip for a combination or an ablation (indices into this draft). */
 export interface NovelExemption { kind: "combination" | "ablation"; exemptPrior: boolean; exemptSameDraft: number[] }
@@ -1245,16 +1279,31 @@ export function candidatesTestedOf(exam: { candidates_tested?: unknown }): numbe
   return k as number;
 }
 /** The dossier's paragraph on one tested candidate per generation (D122 item 2). */
-export function testedDossier(k: number, waiting: { round: string; gen: number; label: string }[] = []): string[] {
+export function testedDossier(k: number, waiting: { round: string; gen: number; label: string; origin?: QueueOrigin }[] = [],
+  queue: { label: string; gen: number; rationale?: string }[] = [], generation?: number): string[] {
+  const age = (g: number) => (generation === undefined ? `since generation ${g}`
+    : `queued since generation ${g}, ${generation - g} generation${generation - g === 1 ? "" : "s"} ago`);
   return ["", `## ${k === 1 ? "One candidate is" : `${k} candidates are`} tested in this generation (D122)`, "",
-    `Only ${k === 1 ? "the first candidate" : `the first ${k} candidates`} of this generation (after the null candidate) run their day, nights and ` +
-      "development cells now. The candidates kept from earlier generations form one queue, first in, first out: they come " +
-      "first, the oldest idea first. Then yours: the one you mark with the field first_choice (yes) first, the others in " +
-      "the order you list them. Every other candidate is kept unchanged and carried into a later generation, rebased onto " +
-      "the champion of that time; none is dropped.",
+    `Only ${k === 1 ? "one candidate" : `${k} candidates`} of this generation (after the null candidate) run${k === 1 ? "s its" : " their"} ` +
+      "day, nights and development cells now: the one you name with the field first_choice. It may be one of your new " +
+      "candidates (first_choice yes on it) or one of the queued ideas listed below (its label, exactly as listed, in the " +
+      "first_choice field of any one of your candidates). Name the one whose test you expect to teach the most now. " +
+      "Without a valid first_choice your first candidate is tested; if you draft none, the oldest queued idea is. Every " +
+      "candidate not tested is kept unchanged in one queue, oldest first, and offered again in the next generation, rebased " +
+      "onto the champion of that time; none is dropped.",
+    ...(queue.length ? ["", `Queued ideas in this generation, oldest first (${queue.length}; each takes one of its slots):`,
+      ...queue.map((q, i) => `${i + 1}. ${q.label} (${age(q.gen)})${q.rationale ? `: ${q.rationale}` : ""}`)] : []),
     ...(waiting.length ? ["", `${waiting.length} kept idea${waiting.length === 1 ? " has" : "s have"} no slot in this generation and ` +
       `wait${waiting.length === 1 ? "s" : ""} in the queue for the next one, in this order: ` +
-      `${waiting.map((w) => `${w.label} (generation ${w.gen})`).join(", ")}.`] : [])];
+      `${waiting.map((w) => `${w.label} (${age(w.origin?.gen ?? w.gen)})`).join(", ")}.`] : [])];
+}
+/** A queued idea's own words for the dossier (D122 ruling): its first rationale without the carry paragraphs the pack put
+ * in front of it, candidate ids replaced, then safeSummary (no Veil word, task id or reserved number; at most 300 chars). */
+export function queueSummary(rationale: string): string {
+  const paras = rationale.split(/\n\n+/);
+  while (paras.length > 1 && /^Carried by the /.test(paras[0].trim())) paras.shift();
+  if (paras.length === 1 && /^Carried by the /.test(paras[0].trim())) return "";
+  return safeSummary(paras.join("\n\n").replace(/\bg\d+-[0-9a-f]{4,16}\b/g, "an earlier candidate"), 300);
 }
 /** The dossier's paragraph (the null takes the first slot; Veil-clean, checked by pack/test/nullcand.test.ts). */
 export function nullDossier(count: number): string[] {
@@ -1747,7 +1796,7 @@ export interface CarryOutcome {
    * hunks, which the drafter rebuilds as a merge in its first slot (at most one a generation) */
   merges?: MergeSlot[];
   /** era2-l11-gate-fix (D122 queue): deferred ideas with no slot in this generation; they stay queued, never dropped */
-  waiting?: { round: string; gen: number; label: string }[];
+  waiting?: { round: string; gen: number; label: string; origin?: QueueOrigin }[];
 }
 
 /** D92 addendum: the candidates generation `generation` carries after a rig defect voided them (instrument-void.json
@@ -1824,7 +1873,7 @@ export function carriedDrafts(generation: number, champion: Files, runDir: strin
     if (!Object.keys(files).some((p) => files[p] !== champion[p])) { skip("it changes nothing against the current champion"); continue; }
     if (out.drafts.length >= slots) {
       if (r.deferred) {   // era2-l11-gate-fix: never dropped: it waits in the queue for the next generation's slots
-        out.waiting = [...(out.waiting ?? []), { round: r.round, gen: r.gen, label }];
+        out.waiting = [...(out.waiting ?? []), { round: r.round, gen: r.gen, label, ...(r.deferred.origin ? { origin: r.deferred.origin } : {}) }];
         skip(`queued: no slot left in this generation (${Math.max(0, slots)} for carries); it stays in the queue, first in, first out`);
         continue;
       }
@@ -2052,11 +2101,12 @@ export function carryDossier(outcome: CarryOutcome, count: number, taken: number
           (d.operator.summary ? ` What it does: ${d.operator.summary}` : ""));
       continue;
     }
-    if (d.deferred) {   // D122: a drafted candidate deferred untested (one candidate per generation)
-      lines.push("", `## One slot of this generation is already taken: ${d.label} (D122)`, "",
-        `${d.label} was drafted in generation ${d.gen} (${d.round}) and not tested there: one candidate is tested per ` +
+    if (d.deferred) {   // D122: a drafted candidate deferred untested (one candidate per generation); the ruling: no ids
+      lines.push("", `## One slot of this generation is already taken: ${d.label} (D122, queued)`, "",
+        `${d.label} was drafted in generation ${d.origin?.gen ?? d.gen} and not tested yet: one candidate is tested per ` +
           "generation, so it is carried, unchanged except " + (d.merged ? `merged onto the current champion (${d.merged.join(", ")}: ` +
-          "both changed different passages)" : "rebased onto the current champion") + "; you do not draft it. Draft the other " +
+          "both changed different passages)" : "rebased onto the current champion") + "; you do not draft it, and you may name " +
+          "it as the one tested now (first_choice). Draft the other " +
           `${k} slot${k === 1 ? "" : "s"}, each a different mechanism from it and from each other; do not resubmit it.`);
       continue;
     }
@@ -3801,7 +3851,7 @@ export default function janePack(): Pack {
    * carries it: its origin round, generation and choice order); an operator's other required draft (D78) comes after the
    * carries; then the drafter's own drafts of this generation: the one it marked first_choice first, the others in the
    * order it listed them (drafted.json). Label text never ranks (a `carried-` label means nothing here). */
-  const queueOrigins = (runDir: string, candidates: CandidateRef[], generation: number): Map<string, QueueOrigin> => {
+  const queueOrigins = (runDir: string, candidates: CandidateRef[], generation: number): Map<string, QueueOrigin> & { own: string[] } => {
     const gdir = join(runDir, "gens", `gen-${generation}`);
     const readJ = <T,>(p: string, d: T): T => {
       try {
@@ -3821,7 +3871,7 @@ export default function janePack(): Pack {
     });
     const first = marked.length === 1 ? marked[0] : null;
     if (marked.length > 1) console.error(`D122: generation ${generation}: ${marked.length} drafts say first_choice; the listing order decides`);
-    const out = new Map<string, QueueOrigin>();
+    const out = Object.assign(new Map<string, QueueOrigin>(), { own });
     candidates.forEach((c, i) => {
       if (c.id in carried) out.set(c.id, carried[c.id]);
       else if (req.has(c.id)) out.set(c.id, { round: c.id, gen: generation, choice: -1 });
@@ -3842,8 +3892,26 @@ export default function janePack(): Pack {
     const nid = nullIdOf(runDir, generation);
     const origins = queueOrigins(runDir, candidates, generation);
     const idx = new Map(candidates.map((c, i) => [c.id, i] as const));
-    const others = candidates.filter((c) => c.id !== nid)
+    const ordered = candidates.filter((c) => c.id !== nid)
       .sort((a, b) => queueOrder(origins.get(a.id), origins.get(b.id)) || (idx.get(a.id) ?? 0) - (idx.get(b.id) ?? 0));
+    // Hegemon's ruling (Nov 24 ~22:30Z, replaces "oldest queued first"): the drafter names ONE first_choice among its new
+    // drafts and the queued ideas; that one is tested (resolveFirstChoice: the fallbacks), the rest keep the queue order
+    const metaOf = (c: CandidateRef): { first_choice?: unknown } => {
+      try {
+        return JSON.parse(readFileSync(join(c.dir, "candidate.json"), "utf8")) as { first_choice?: unknown };
+      } catch {
+        return {};
+      }
+    };
+    const ownIds = new Set(origins.own);
+    const own = origins.own.map((id) => candidates.find((c) => c.id === id)).filter((c): c is CandidateRef => Boolean(c) && c?.id !== nid)
+      .map((c) => ({ id: c.id, label: c.label, first_choice: metaOf(c).first_choice }));
+    const queued = ordered.filter((c) => !ownIds.has(c.id)).map((c) => ({ id: c.id, label: c.label }));
+    const pick = resolveFirstChoice(own, queued);
+    const others = pick ? [...ordered.filter((c) => c.id === pick.id), ...ordered.filter((c) => c.id !== pick.id)] : ordered;
+    const choice = pick ? { id: pick.id, label: candidates.find((c) => c.id === pick.id)?.label ?? "", from: pick.from,
+      age_generations: pick.from === "new" ? 0 : Math.max(0, generation - (origins.get(pick.id)?.gen ?? generation)),
+      ...(origins.get(pick.id) ? { origin: origins.get(pick.id) } : {}), named: pick.named ?? null, fallback: pick.fallback } : null;
     const out = new Set<string>();
     others.slice(k).forEach((c) => {
       out.add(c.id);
@@ -3855,10 +3923,12 @@ export default function janePack(): Pack {
         carry: { gen: generation + 1, why: `deferred untested in generation ${generation}: one candidate per generation (D122)` },
         ts: new Date().toISOString() }, null, 1)}\n`);
     });
-    writeQueue(runDir, generation, others.slice(0, k).map((c) => c.id), [...out]);
-    if (out.size) {
+    writeQueue(runDir, generation, others.slice(0, k).map((c) => c.id), [...out], choice);
+    if (out.size || choice?.fallback) {
       console.error(`D122: generation ${generation} tests ${others.slice(0, k).map((c) => c.id).join(", ") || "none"}` +
-        `${nid ? ` (and the null ${nid})` : ""}; deferred to generation ${generation + 1}: ${[...out].join(", ")}`);
+        `${choice ? ` (${choice.from}${choice.from === "queued" ? `, ${choice.age_generations} generation(s) in the queue` : ""}; ` +
+          `${choice.fallback ?? "the drafter's first_choice"})` : ""}${nid ? ` (and the null ${nid})` : ""}; deferred to generation ` +
+        `${generation + 1}: ${[...out].join(", ") || "none"}`);
     }
     return out;
   };
@@ -3866,7 +3936,7 @@ export default function janePack(): Pack {
    * in queue order, in <runDir>/candidate-queue.json, and the generation's record gens/gen-K/queue.json (tested, deferred
    * now, the queue, and the ideas that had no carry slot in this generation: never dropped, said in the record and the
    * next dossier). */
-  const writeQueue = (runDir: string, generation: number, tested: string[], deferredNow: string[]): void => {
+  const writeQueue = (runDir: string, generation: number, tested: string[], deferredNow: string[], choice: unknown = null): void => {
     try {
       const rounds = join(runDir, "rounds");
       const queue = (existsSync(rounds) ? deferredRulings(rounds) : []).filter((r) => !carriedBefore(runDir, r.round, generation + 1))
@@ -3878,7 +3948,7 @@ export default function janePack(): Pack {
         // no carries this generation
       }
       const rec = { gen: generation, rule: "D122 item 2 (era2-l11-gate-fix: one persisted queue, first in, first out; never dropped)",
-        tested, deferred_now: deferredNow, queue, waiting_no_slot_this_gen: waiting, at: new Date().toISOString() };
+        tested, choice, deferred_now: deferredNow, queue, waiting_no_slot_this_gen: waiting, at: new Date().toISOString() };
       writeFileSync(join(runDir, "candidate-queue.json"), `${JSON.stringify(rec, null, 1)}\n`);
       mkdirSync(join(runDir, "gens", `gen-${generation}`), { recursive: true });
       writeFileSync(join(runDir, "gens", `gen-${generation}`, "queue.json"), `${JSON.stringify(rec, null, 1)}\n`);
@@ -4059,7 +4129,11 @@ export default function janePack(): Pack {
         `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}` +
         `${(plan?.nullDraft ? nullDossier(draftCount()) : []).map((l) => `\n${l}`).join("")}` +
         `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null
-          ? testedDossier(candidatesTestedOf(examFile as { candidates_tested?: unknown }) as number, plan?.carry.waiting ?? []) : [])
+          ? testedDossier(candidatesTestedOf(examFile as { candidates_tested?: unknown }) as number, plan?.carry.waiting ?? [],
+            // the D122 ruling: the queued ideas of this generation, oldest first, with their own words (no ids)
+            (plan?.carry.drafts ?? []).map((d) => ({ d, o: d.origin ?? { round: d.round, gen: d.gen, choice: -1 } }))
+              .sort((a, b) => queueOrder(a.o, b.o)).map(({ d, o }) => ({ label: d.label, gen: o.gen, rationale: queueSummary(d.rationale) })),
+            context.generation) : [])
           .map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain, meta?: { label?: string; rationale?: string; fields?: Record<string, unknown> }) => {
