@@ -668,13 +668,18 @@ class Rehearsal:
     PACK_JS = r"""
 import { readFileSync, existsSync } from "node:fs";
 const pack = (await import(process.env.JH_RH_PACK)).default();
-const { compare, selectionGate } = await import(process.env.JH_RH_STATS);
+const { compare, selectionGate, DEFAULT_PROMOTION } = await import(process.env.JH_RH_STATS);
 const runs = JSON.parse(readFileSync(process.env.JH_RH_DEV, "utf8")).filter((r) => r.valid);
-const cmp = compare(runs, runs, pack.promotion);
-const gate = selectionGate(cmp, pack.promotion);
-const extra = pack.gate ? pack.gate(runs, runs, { phase: "selection", split: "dev", rule: pack.promotion }) : [];
+const rule = { ...DEFAULT_PROMOTION, ...(pack.promotion ?? {}) };
+const cmp = compare(runs, runs, rule);
+const gate = selectionGate(cmp, rule);
+const extra = pack.gate ? pack.gate(runs, runs, { phase: "selection", split: "dev", rule }) : [];
+const { era2Dossier } = await import(process.env.JH_RH_FAMILIES);
+const exam = JSON.parse(readFileSync(process.env.JH_EXAM, "utf8"));
+const fam = era2Dossier(runs, exam);
 console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objective, parts: cmp.parts ?? null,
-  passed: gate.passed && extra.length === 0, reasons: [...gate.reasons, ...extra] }));
+  passed: gate.passed && extra.length === 0, reasons: [...gate.reasons, ...extra],
+  families: fam.filter((l) => l.startsWith("| ") && !l.startsWith("| family") ), era2: fam.length > 0 }));
 """
 
     def pack_side(self) -> None:
@@ -691,6 +696,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
         r = self.sh(["node", "--preserve-symlinks", "--input-type=module", "-e", self.PACK_JS], 240, cwd=farm / "jh",
                     env={**self.py_env(), "JH_RH_PACK": str(farm / "jh/pack/pack.ts"),
                          "JH_RH_STATS": str(farm / "hegemon/core/stats.ts"), "JH_RH_DEV": str(dev),
+                         "JH_RH_FAMILIES": str(farm / "jh/pack/families.ts"),
                          "JH_REHEARSE_CAP": str(self.a.cap)})
         m = re.search(r"^JH-PACK (.*)$", r.stdout or "", re.M)
         parts = []
@@ -701,11 +707,11 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
         else:
             p = json.loads(m.group(1))
             parts.append(f"self-paired compare on {p['n']} runs: objective {p['objective'].get('cand')} (delta "
-                         f"{p['objective'].get('delta')}), gate {'pass' if p['passed'] else 'fail: ' + '; '.join(map(str, p['reasons']))[:200]}")
-        log_txt = (self.run / "lineage.log").read_text(errors="replace") if (self.run / "lineage.log").exists() else ""
-        fam = [x for x in log_txt.splitlines() if "g0-dev (dev" in x]
-        parts.append(f"per-family lines in lineage.log: {len(fam)}" + (f" ({fam[-1][fam[-1].find('g0-dev'):][:160]})" if fam else ""))
-        ok = ok and bool(fam) if self.exam.get("era") else ok
+                         f"{p['objective'].get('delta')}); gate ran: {'pass' if p['passed'] else 'fail (a self-pair has delta 0: expected): ' + '; '.join(map(str, p['reasons']))[:160]}")
+            parts.append(f"per-family rows (families.ts era2Dossier): {len(p['families'])}" +
+                         (f" ({' / '.join(x.strip('| ').split(' | ')[0] + ' O ' + x.strip('| ').split(' | ')[3] for x in p['families'])})"[:400] if p["families"] else ""))
+            if self.exam.get("era") and not p["families"]:
+                ok = False
         dz = self.run / "gens" / "gen-1" / "dossier.md"
         if dz.exists():
             t = dz.read_text(errors="replace")
