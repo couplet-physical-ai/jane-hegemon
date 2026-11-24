@@ -6205,6 +6205,48 @@ era2-realism dd0d54a, era2-feed 1937028; new worker era2-render).**
   pair and camera kit. A measurement with no real counterpart is reported as such and never replaced by a
   render.
 
+**D99 note 21: the sensor-true tone curve fails the bar; the look layer is not in lineage 10 unless one more
+fixed-in-advance attempt passes; the instrument's floor on real footage is measured first (Hegemon, Nov 24
+~05:00Z; worker era2-render 8551c0e, 8de3351, 920f564, lab a74bcfb, `lineages/lineage-10/render.md`).**
+- **Result (development set, two blind windows pooled).** The real side is public footage of another rig of
+  the same arm pair and camera kit in another room; no frame of our own cell is on record.
+
+  | Arm | Dressed control doubted | Tasks doubted | Non-box lit failures |
+  |---|---|---|---|
+  | Old look, old feed | 8 of 12 | 151 of 192 | 7 of 13 |
+  | Level 7 objects, new feed, new camera paragraph | 8 of 12 | 182 of 192 | 12 of 13 |
+  | The same plus render level 8 (`kit8-40ff1be5`) | 12 of 12 | 183 of 192 | unreadable (control at its ceiling) |
+
+  Level 8 changes one thing: the tone curve becomes linear, as a sensor is (our curve rolled highlights off
+  where the real camera clips). It moved the clipped-highlight figure into the real range and physics is
+  byte-identical, but the bar of note 20 (control doubted at most 7 of 12) is missed by far. Known cause of
+  part of it: our feed sets exposure after the render has clipped, so bright frames get flat grey highlights; a
+  real camera sets exposure before the sensor clips.
+- **Other measured differences, not fixed:** real wrist views are fisheye and ours are an 82 degree pinhole
+  (which lens our cell has is not on record, so nothing was changed); our deep shadows are about 3 stops too
+  light (no surface figures on record to fix it with); our rooms are brighter overall. Path tracing is not
+  the missing piece (median 0.1 stop from our renders).
+- **Decisions.**
+  1. **Level 8 is not adopted.** It stays behind its key, in no exam. The held-out set stays sealed.
+  2. **Lineage 10 is planned on the new physics with the old look and old feed** (note 20's fallback is now
+     the plan). Step-2 authors make their canary windows on the old look. The look layer lands at a later
+     boundary with its own marker if it ever passes.
+  3. **The instrument is measured on real footage before any more look work is judged by it.** Until now the
+     canary's control was our best-dressed scene. Nobody has asked the canary about real camera frames. If
+     Jane doubts real frames of a real arm about as often as she doubts our control, then the remaining doubt
+     is not information about our render, the bar "control at most 7 of 12" may be out of reach for any
+     render, and what the canary can still do is compare a task with its control. If she rarely doubts real
+     frames, the gap is ours and its size is known for the first time. Either answer changes what is worth
+     building, so it comes first. This calibrates the instrument; nothing is tuned to it.
+  4. **One more attempt, fixed in advance:** exposure set before the clip (a new feed key), on top of level 7
+     and level 8, measured once (two windows) against note 20's bar and against the real-footage floor. No
+     third attempt in this lineage step without new evidence from our own cell.
+  5. **What only the real cell can settle** (asked of Felipe through the overseer, blocking nothing): one minute
+     of video from each of our cell's three cameras in the room's normal light (this also settles the wrist
+     lens); the hardware version read off one arm motor; a stall test on one joint; a heat log.
+- **Known gap, carried in every lineage-10 report:** Jane's camera feed is noisier and softer than the real
+  camera's.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
