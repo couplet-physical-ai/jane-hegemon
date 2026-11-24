@@ -203,3 +203,9 @@ stand-in physics. Each is re-checked when PhysX, Isaac or the lab can model it f
   the pads" is not a model gap: it was a controls slip at a second squeeze, fixed in the lab together with the pad switch
   (touch.md, "The part in the pads"); the loaded arm's own 1-6 mm tracking error is real and is corrected from joint
   readings in the routines, never clamped.
+- **The arm's give beyond its servo (D99 note 16, `docs/concepts/arm-give.md`):** the twin runs the real
+  controller's recorded gains and gravity feed-forward, so it gives under load as the servo does (0.5 kg at the tool
+  moves it 2.5-4 cm). Not on record and not modelled: gear and link give the joint readings do not see, backlash,
+  our arm's joint friction (the model's 0.30 / 0.06 N m are inferred and set a static rest band of a few mm at the
+  tool), what the real gravity feed-forward includes, the real MIT velocity target, and which encoder the real joint
+  reading comes from. Closed by the one-hour load test in physical-ai-lab `robots/docs/arm-give-measurement.md`.

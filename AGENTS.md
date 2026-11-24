@@ -30,6 +30,9 @@ rules come from `Exowatt-Labs/hegemon` `AGENTS.md`, the Teacher Covenant
   MJCF, USD, OrbLang): no joint, velocity or effort limits, clamps, workspace bounds, rate limiting
   or e-stop latches. Safety limits live only in the controls layer. Interference profiles are
   world-side perturbations, never limits.
+  Recorded physical specs of the real arm (a motor's torque ceiling, its torque-speed behaviour, the
+  controller's gains, the arm's give under load) are physics, not limits: they go into the model
+  (D103, Felipe). Hard stops of any kind never do: no mechanical end stops, no e-stops, no trips.
 - **Never touch the referee (`learning/eval/referee.py`), physics or robot models.** They are human
   owned (Felipe/Collin) and frozen into the exam digest.
 - **No budget (D101):** no dollar cap applies to runs, workers or boxes, and spend is not tracked or reported. Plan

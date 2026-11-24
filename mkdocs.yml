@@ -31,6 +31,7 @@ nav:
       - "Era 2: task families (D99)": concepts/era2.md
       - "Era 2: particles & deformables feasibility": concepts/era2-particles-deformables.md
       - "Touch: wrist force and force moves (D99)": concepts/touch.md
+      - "Arm give under load (D99 note 16)": concepts/arm-give.md
       - Observability: concepts/observability.md
       - Lessons carried from Ender: concepts/lessons.md
   - Infra:

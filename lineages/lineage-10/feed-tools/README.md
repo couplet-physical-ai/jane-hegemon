@@ -12,3 +12,5 @@ jane-hegemon worktree root. See `../feed.md` for what each produced.
 - `canaryfeed.py` (from era2-realism's canary7.py), `compact.py`: canary windows, blind review, verdicts, pooling.
 - `pnpfeed.py`, `guard2.sh`, `guard3.sh`: the pick-and-place guard (usb-v1 vs imx678-v1 paired per box; the imx678 arm's
   bundle is built with `../boundary.patch` applied in the worktree and reverted right after).
+- `canaryagent.py`: D99 note 18's agent-arm measurement (arms A usb-v1 + old camera paragraph, B imx678-v1 + old,
+  C imx678-v1 + the new paragraph of `../agent-camera.patch`); plan `sealed/ft-validate/_feed/agent-arm-plan.md`.

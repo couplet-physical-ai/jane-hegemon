@@ -190,4 +190,8 @@ feed helps once the prompt describes the real camera, and together with era2-rea
   them on new-feed frames (see the guards), (4) a lifetime-chart marker, together with the pads and the new look
   (one world change, D99 note 10), (5) `jane/AGENT.md`'s camera paragraph describes usb-v1's look and would be false
   for the real camera's feed (see the canary section): a decision for Hegemon and the overseer.
+- `lineages/lineage-10/agent-camera.patch` (D99 note 18): the camera sentences of `jane/AGENT.md` rewritten from this
+  page's measured real-camera properties (one version, written before any canary call; Veil lint clean; test
+  `scripts/tests/test_agent_camera_patch10.py`). A measurement candidate, not adopted: its canary arm is in the
+  section below once reviewed; it changes what Jane is told, so it joins the assembled lineage-10 parity run.
 - Tools that produced every number here: `lineages/lineage-10/feed-tools/` (README there).
