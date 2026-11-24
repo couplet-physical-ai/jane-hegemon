@@ -7126,3 +7126,10 @@ path on a copy of lineage 9's generation 1).
 11. **The end rule does not read a void generation as a verdict.** A step lineage that ends after generation 1
    ends after the first generation that has a verdict. Two void generations in a row stop nothing either, but
    Hegemon is told at the first and looks at the rig before the second finishes.
+
+**D112 addendum (overseer, Nov 24 14:22Z): how the rehearsal night is judged for rule 1.** The rehearsal's night
+under the paused boot is judged on whether it ran correctly paused (every lane server booted paused, no cell made
+invalid by the boot, the code gate and the ship gate produced their rows), not on whether it shipped a library. A
+night that ran out its time cap is not a paused-boot failure if its time per rehearsal order matches a
+standard-boot night on the same number of lanes. Where possible that one night is run again with a longer cap
+before the call; the call does not wait for it.
