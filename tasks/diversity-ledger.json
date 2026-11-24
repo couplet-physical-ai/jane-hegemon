@@ -6786,7 +6786,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "push/slide"
    ],
