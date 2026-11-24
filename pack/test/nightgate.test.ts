@@ -279,6 +279,11 @@ test("review item 3: compareRaw equals the core's compare() up to its rounding (
       assert.equal(r3(raw.delta), c.objective.delta);
       assert.equal(r3(raw.lower), c.objective.lower);
       assert.ok(raw.sdBoot > 0);
+      for (const [p, v] of Object.entries(c.parts ?? {})) {
+        assert.equal(r3(raw.parts?.[p].delta as number), v.delta);
+        assert.equal(r3(raw.parts?.[p].lower as number), v.lower);
+      }
+      assert.equal(Object.keys(raw.parts ?? {}).length, Object.keys(c.parts ?? {}).length);
     }
   }
   // the verdict is taken from the unrounded numbers: a hand pair where rounding moves the bound across 0 (review: rounding
