@@ -92,7 +92,11 @@
        -0.055,
        0.82
       ],
-      "yaw_deg": 0
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ]
      }
     }
    },
@@ -278,7 +282,8 @@
    "widen": 0.03,
    "max_shift_m": 0.015,
    "verify_colour": true,
-   "cell": true
+   "cell": true,
+   "settle_s": 0.5
   },
   "grip_depth": 0.02,
   "retries": 2,
@@ -618,7 +623,6 @@
   ]
  },
  "family": 8,
- "pool": "pending",
  "origin": "era2-direct",
  "scene_sha256": {
   "mjcf": "6b411052e5a94b244a10b154d55dc7ddb29baca28295c217f77597718659f073",
@@ -628,5 +632,351 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "c0fc29ff0dffa5b25d0ef07c42a58331dc8231f2c044ac64b41ba9918861d351",
   "realism4": "7ed5e51dc9b79b4cee0e8ab5ea63926c2a6c6250b717f3a8c8a0f9cff8d3c78c"
- }
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 14,
+   "mean": 0.5833,
+   "bar": 0.9,
+   "bar_rule": "D99 note 5 ruling 1 (direct-known, <= 0.90)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T984/nominal/reg": 0.75,
+    "T984/nominal/hard": 0.75,
+    "T984/v:missorted/reg": 0.0,
+    "T984/v:missorted/hard": 0.0,
+    "T984/v:crowded/reg": 1.0,
+    "T984/v:crowded/hard": 1.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T984/reference/20261123T2343Z",
+   "box": "jh-jh-era2-final-1",
+   "lanes": 2,
+   "decision": "D83",
+   "at": "2026-11-24T00:07Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T00:51Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 0.75,
+   "per_scenario": {
+    "T984/nominal/reg": 0.75,
+    "T984/nominal/hard": 0.75,
+    "T984/v:missorted/reg": 1.0,
+    "T984/v:missorted/hard": 0.75,
+    "T984/v:crowded/reg": 1.0,
+    "T984/v:crowded/hard": 0.75
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "a98dc3efe9c61c51",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T984/20261123T2343Z",
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": true,
+   "outcome": "pass"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "pass",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-missorted-reg-16",
+     "v-crowded-reg-16",
+     "v-crowded-hard-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-hard",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.8611,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 6,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 11,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 80.5,
+     "min": 64.3,
+     "max": 92.9,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z-w2/task",
+    "at": "2026-11-24T00:43Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C1-20261124T0000Z/control",
+      "at": "2026-11-24T00:11Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.9681,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C1-20261124T0000Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z/control",
+      "at": "2026-11-24T00:43Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 2.8611,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C1-20261124T0000Z/control",
+       "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z/control"
+      ],
+      "reality_questions": 11,
+      "control_reality_questions": 8,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": false,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "fail"
+     }
+    ],
+    "outcome": "fail",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-missorted-reg-16",
+     "v-crowded-reg-16",
+     "v-crowded-hard-16"
+    ],
+    "control_reality_questions": 5,
+    "control_questioning": [
+     "nominal-reg",
+     "nominal-hard",
+     "distractors_near-reg",
+     "camera_noise-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.1585,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 6,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 2,
+     "refused": 2,
+     "retried": 9,
+     "lost": 2,
+     "lost_rate": 0.067,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 80.5,
+     "min": 64.3,
+     "max": 92.9,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "inconclusive",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z-w2/task",
+    "at": "2026-11-24T00:43Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C1-20261124T0000Z/control-dressed",
+      "at": "2026-11-24T00:11Z",
+      "reality_questions": 6,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.1677,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C1-20261124T0000Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.067,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z/control-dressed",
+      "at": "2026-11-24T00:43Z",
+      "reality_questions": 5,
+      "control_reality_questions": 5,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "inconclusive",
+      "usd": 3.1585,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.067,
+      "frames_luma_median": 80.5,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T984/canary/20261123T2343Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C1-20261124T0000Z/control-dressed",
+       "/data/jane-hegemon/sealed/ft-validate/_f8k/controls/T984C2-20261124T0029Z/control-dressed"
+      ],
+      "reality_questions": 11,
+      "control_reality_questions": 9,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": true,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "pass"
+     }
+    ],
+    "outcome": "pass",
+    "admission": "pooled-2w v1"
+   }
+  },
+  "passed": true,
+  "dropped": null,
+  "records_note": "checks 1,4,5: jh-jh-era2-p-kit-1 i-0958755e4a7345a8f (g7.8xlarge, us-east-2), lab 687fe6d (contains eb78b70), 3 lanes booking b2343-9111, run 20261123T2343Z: teacher 20/24, 24/24 valid, no server restart. D83 reference: jh-jh-era2-final-1 i-04e099dae78674a2f (g7.8xlarge, us-east-1), lab b281fac (contains eb78b70), 2 lanes b2343-b0b9: 14/24 = 0.5833, 24/24 valid. Canary (pooled-2w v1, blind reviews _f8k/review/T984-w1, -w2): w1 00:11Z task 6/6 vs dressed 4/6 (undressed 4/6, control T984C1-20261124T0000Z); w2 00:43Z task 5/6 vs dressed 5/6 (undressed 4/6, control T984C2-20261124T0029Z; per-window inconclusive, dressed control saturated); pooled 11/12 vs 9/12: pass at the margin (T <= C + 2). Room: spice importer's store at night (T561's room as admitted), lighting dim; T983 in the same room failed 12/12 vs 7/12.",
+  "kit_sha_note": "the episodes ran kit a98dc3efe9c61c51 (tasks/kit at 2ec34e4 + precise.settle_s); main's labhandle.py (895bdd5) differs only in that function's docstring; other families' kit files are additive"
+ },
+ "pool": "ready",
+ "not_faithful": "The racks are static kit-built geometry (chamfered walls, boxes as colliders) and the cap colours are read from the pole/wrist camera in the room's 2700 K light; the 0.5 s settle before the release descent is a plain pause whose effect on the tilted-wedge miss was not measured. A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion."
 }
