@@ -6777,3 +6777,12 @@ lineage 9 is run again on the lineage-10 world at seeds its record never used, a
 judged by its family's bar as written (note 5). A task that fails leaves lineage 10's sealed set with that
 reason; nothing is tuned to keep it. The fresh-seed rate is recorded beside the old one. From lineage 10, an
 admission record is only accepted with seeds drawn at admission time, never chosen by the author.
+
+**D108 rule 12 (overseer, 08:15Z; in force now): a freeze purges every box of the tasks it seals.** A freeze or
+re-freeze that seals tasks removes their packages, run folders and stage files from every box: lane boxes and
+authoring boxes alike, and from any box started later before it runs a cell. The freeze is not done until a
+listing of every running box shows none left. Why: at 08:05Z the four sealed tasks of lineage 9 were found
+unencrypted in authors' old validation bundles on four authoring boxes; lineage 9's freeze had removed the plain
+copies from the repo and the data disk, not from the boxes. No lineage lane ran on those boxes. They were purged
+the same hour, and the record of every process that ran Jane's code beside them is in
+`/data/jane-hegemon/era2/l10-narrow-coord.md`.
