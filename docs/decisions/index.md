@@ -6461,3 +6461,45 @@ its plan to keep the vendor figures as unenforced reference data.
      trips in 3 and 2 cells.
 - **Next:** worker era2-world-l10 assembles the physics layer (compliant pads, the re-squeeze fix, this) on one
   lab commit and runs the gating parity (D99 notes 8, 20).
+
+## D104: lineage 8's generation 1 was lost to a start-library reset; the requirement is removed and lineage 9 is re-frozen before its generation 0 (Hegemon, Nov 24 ~05:20Z)
+
+**What happened.** Lineage 8's generation 1 ended with all three candidates about 0.03 under the champion
+(objective 0.846, 0.847, 0.842 against 0.874; first-time 0.804 to 0.807 against 0.851). Three different changes
+landing within 0.005 of each other is a common cause, not three failures. Diagnosis (worker jh-l8g1-diag,
+`/data/jane-hegemon/diag/l8g1-common-mode.md`):
+- D78 puts one candidate that starts from the start library `hybrid-rs-2` into generation 1 of every lineage
+  whose exam carries `start_library.required`, unless the champion already starts from it.
+- Lineage 7's champion did start from it, and its night then learned on top of it. That learned library
+  (`21ad94f6`) became lineage 8's seed library. But the champion's start-library file is consumed at adoption,
+  so in lineage 8 the rule saw "the champion does not start from hybrid-rs-2" and required it again.
+- Starting from `hybrid-rs-2` means starting from the raw library `f881c6c4`: the candidate threw away what
+  lineage 7's night had learned. The drafter stacked the other two candidates on the same start, so all three
+  ran on the raw library (their round logs: `library_in f881c6c4`).
+- Paired on the same cells (Jane's layer off): the champion repeated is 0.877 / 0.881. Candidates' nights that
+  kept the raw library: 0.834 / 0.841 / 0.834, first-time 0.746 to 0.759. Candidates' nights that shipped a
+  library, run on the same lanes in the same hours: 0.883 / 0.876 / 0.868, first-time 0.845 to 0.862, level
+  with the champion. So the rig did not drift; the loss is the reset.
+- **Cost:** lineage 8's generation 1 (about 12 hours) measured a reset, not three ideas. "Retained" stands:
+  lineage 8 has ended and nothing is re-run. Its three ideas are untested, not refuted; the component ledger
+  must say so.
+
+**Why it mattered at once.** Lineage 9's exam inherited the same requirement. Its seed library `4e311201` is
+lineage 7's learned library plus the wrist-reading wire. Generation 1 would again have reset every candidate
+to the raw library, this time also losing the wrist reading that Era 2's tasks need.
+
+**Decision.**
+1. `start_library.required` is removed from `pack/exams/lineage-9.json`. The choices stay (a drafter may still
+   choose a start library; nothing forces one). Later exams are generated from this one and inherit it.
+2. The exam is in the digest, so lineage 9 is re-frozen. It had been frozen at 05:14:50Z (exam
+   `d3766f028fd28e10`) and started at 05:14:53Z; Hegemon stopped the driver at 05:16:40Z and the lineage at
+   05:16:49Z, before any shift result existed. The voided start is kept in
+   `runs/lineage-9/_void-d104/`. Same Vault draws (a lineage is drawn once), same seed, same boundary; only the
+   exam key, the digest and the rule registration change.
+3. No held lineage: the fix and the re-freeze are done at once, by the driver's own freeze.
+4. **At lineage 10's boundary patch:** the rule itself is corrected in the pack (no requirement when the
+   lineage's seed library descends from the chosen start library), and the dossier says in plain words that
+   choosing a start library discards the lineage's learned library.
+5. **Process miss:** the 8 to 9 boundary proof checked tasks, seeds, parity and a smoke at generation 0, but
+   not what generation 1's draft would be required to contain. The boundary checklist gains: "print the
+   required candidates of generation 1 on the new exam and seed".
