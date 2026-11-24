@@ -1102,10 +1102,10 @@
    "applicable": false,
    "note": "every condition runs on Isaac"
   },
-  "kit_sha": "dd1d1061f8bdd098",
-  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T964/20261124T0815Z",
+  "kit_sha": "aee56df5454c0a16",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T964/20261124T0908Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-24T09:03Z",
+  "at": "2026-11-24T09:39Z",
   "learnability": {
    "pass": true,
    "nominal_reg": 1.0,
@@ -1117,8 +1117,16 @@
     "T964/v:strays/reg": 1.0,
     "T964/v:strays/hard": 1.0
    },
-   "n_valid": 22,
+   "n_valid": 24,
    "n": 24
   }
+ },
+ "jane_smoke": {
+  "lab": "0c2757a",
+  "library": "lineage 9 seed champion (runs/lineage-9/seed-harness + seed-library 4e311201), L2 on",
+  "script": "scripts/era2_jane_smoke.py",
+  "cells": "validation offsets +16,+17 x reg,hard per condition",
+  "v:spread": "n 4: won with Jane calls 0, won with 0 calls 0, lost with calls 4, lost with 0 calls 0: does not reach Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f6-s2-20261124T091210Z, box i-0c7b4c12aa47986e6)",
+  "v:strays": "n 4: won with Jane calls 0, won with 0 calls 0, lost with calls 4, lost with 0 calls 0: does not reach Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f6-s2-20261124T091210Z, box i-0c7b4c12aa47986e6)"
  }
 }
