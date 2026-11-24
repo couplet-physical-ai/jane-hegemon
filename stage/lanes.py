@@ -2418,8 +2418,11 @@ BACKENDS = {"isaac", "mujoco"}   # D24/D33: MuJoCo cells run on CPU lanes (stage
 def mujoco_part(job: dict, specs: list[dict], scene_sha256: str) -> dict:
     """A job's MuJoCo part: its own id (lanes, ledger), state dir and backend; same out_dir, events, phase, arm."""
     sub = {k: v for k, v in job.items() if k != "routing"}
+    # a parent with its own lane state dir (stage/round.py shared_cells_claimed, exam shared_claims) keeps its MuJoCo
+    # part's next to it; every other job: "_lanes-mujoco" as before
     sub.update(id=f"{job['id']}-mj", backend="mujoco", cells=specs, scene_sha256=scene_sha256,
-               lanes_dir="_lanes-mujoco", expected_episode_s=job.get("mj_expected_episode_s") or 150)
+               lanes_dir=f"{job['lanes_dir']}-mujoco" if job.get("lanes_dir") else "_lanes-mujoco",
+               expected_episode_s=job.get("mj_expected_episode_s") or 150)
     return sub
 
 
