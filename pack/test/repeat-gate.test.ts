@@ -19,7 +19,7 @@ process.env.JH_DRIVER_DIR = join(base, "driver");   // no operator switch: the e
 process.env.JH_REPEAT_POLL_S = "0.2";
 process.env.JH_PAIRING_POLL_S = "0.2";
 
-test("D105 item 2 (d105-gate): the exam key runs the repeat with no switch; the gate compares with it; fail closed without it", async () => {
+test("D105 item 2 (d105-gate): the exam key runs the repeat with no switch; the gate compares with it; D113: it throws without it", async () => {
   try {
     const { default: janePack, janeRepeatGate } = await import(`../pack.ts?gate=${Date.now()}`);
     const write = (dir: string, files: Record<string, string>) => {
@@ -54,9 +54,11 @@ test("D105 item 2 (d105-gate): the exam key runs the repeat with no switch; the 
     assert.ok(reasons.some((r) => /^vs the same-generation champion \(D105\): objective lower bound/.test(r)), reasons.join(" | "));
     // the champion against itself (same cells) is no gain; final and guard calls are unaffected
     assert.deepEqual((pack.gate!(g0, g0, { ...ctx, phase: "final" } as never) as string[]).filter((r) => /D105/.test(r)), []);
+    // D113 rule 4 (was: "not measured", a no-winner verdict): rows it cannot find stop the gate with the reason
     rmSync(join(run, "evals", "g1-champ-repeat.json"));
-    assert.deepEqual(janeRepeatGate(g1, run, 1, rule), ["the same-generation champion (g1-champ-repeat) was not measured: no selection (D105)"]);
-    assert.deepEqual(janeRepeatGate(g0, run, 1, rule), []);   // g0 runs: no generation >= from_gen
+    assert.throws(() => janeRepeatGate(g1, run, 1, rule, pack.exam), /D113 rule 4: the same-generation champion's rows .* are not there/);
+    assert.throws(() => pack.gate!(g1.filter((r: { valid: boolean }) => r.valid), g0, ctx as never), /D113 rule 4/);
+    assert.deepEqual(janeRepeatGate(g0, run, 1, rule, pack.exam), []);   // g0 runs: no generation >= from_gen
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
