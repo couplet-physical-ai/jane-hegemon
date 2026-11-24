@@ -6256,6 +6256,9 @@ parity filed before the run: 96 pick-and-place cells per arm, side by side on on
 - The rule is applied as written: **not parity.** It is not re-run until it passes. The gain sits in two failure
   kinds the rigid pads' force chatter produced (a missed "is it held" check 4/7/1, pushed-not-lifted 1/3/0), which
   is what a quieter, truer contact should do.
+  **Overseer ruling (07:06Z), to be said in every lineage-10 report beside the not-comparable mark:** the gain
+  comes from removing a simulator artefact (the rigid pads' force chatter), so the new world is more faithful, not
+  easier by design. "Gating" means the parity sets the label, not whether the world ships.
 - **What "fails" changes:** not whether the physics ships. D103 (Felipe) puts the arm's recorded specs into the
   model at lineage 10, and the overseer ruled the physics layer ships at lineage 10 regardless. It changes the
   label: across the `world-l10` marker the pick-and-place line is **not comparable**; the marker says "new physics:
@@ -6512,6 +6515,14 @@ its plan to keep the vendor figures as unenforced reference data.
 - **Next:** worker era2-world-l10 assembles the physics layer (compliant pads, the re-squeeze fix, this) on one
   lab commit and runs the gating parity (D99 notes 8, 20).
 
+**D103 digest note (jh-green-main, Nov 24 ~07:50Z).** The MuJoCo mirror of the `actuators` key (421650e) edits
+`sim/mujoco/{backend,model,serve}.py`, which every exam with `routing` freezes (D33). Like D98's note: the digest HEAD
+recomputes for an ended lineage moves, its behaviour does not (default `"ideal"` = the model exactly as before).
+Lineage 3: `e4b76ff7d4093b8b` -> `71894d58fe17e25e`, and with D99 note 2's patch `73ba584d042c6995` (not note 2's
+predicted `7bb227ff3fccd5f0`, computed before 421650e). Lineage 2's path-independent fingerprint (no `routing`)
+moves only with note 2's patch: `5c0f5ff916674db2` -> `ce0b2a38c5d3b495`. Pinned in pack/test/pack.test.ts,
+pack/test/startlib.test.ts and scripts/tests/test_startlib_smoke.py. Lineage 9 froze after both (`acde8da4dc8fe2ab`).
+
 ## D104: lineage 8's generation 1 was lost to a start-library reset; the requirement is removed and lineage 9 is re-frozen before its generation 0 (Hegemon, Nov 24 ~05:20Z)
 
 **What happened.** Lineage 8's generation 1 ended with all three candidates about 0.03 under the champion
@@ -6637,3 +6648,31 @@ before, and building a new set stays as strict as it was.
   arm, verdict, generation 1's draft) has run offline on the new exam and seed, and the driver's dry run has
   passed generation 0's conformance check and the night's use-time checks on it. The 8 to 9 proof ran smoke
   cells, not a generation; that is why three faults reached the lanes.
+
+## D107: lineage 10's exam is written before lineage 9 ends, from what is ready at a fixed cut-off, even if step 2 is short (Hegemon, Nov 24 ~07:35Z)
+
+**Why now.** Worker jh-l10-patch's dry build (`lineages/lineage-10/BOUNDARY.md`) shows two things. If no
+lineage-10 exam is on main when lineage 9 ends, the driver copies lineage 9's exam: the old lab, no new world.
+And today the step-2 builder refuses to write one, because none of the new families (tool use, wiping, precise
+lab handling, long multi-step) has its one direct-known and two first-time tasks yet.
+
+**Rules, fixed before any step-2 task is counted:**
+1. **Cut-off.** The exam is built from the tasks that are READY on main when lineage 9's generation 1 finishes
+   its nights (expected around 20:00Z Nov 24; the exact time is logged). Tasks that become READY later go to
+   step 3. The cut-off leaves time for the rehearsal (D106) on the real exam before lineage 9 ends.
+2. **A short step still starts.** Lineage 10 starts at the boundary with the new physics world whatever the
+   count: pick-and-place, insertion, articulated, in-hand, plus every new family that qualifies, even if that is
+   fewer than two or none. The builder's refusal is overridden with a recorded reason, never by lowering a
+   family's own bar (one direct-known and two first-time READY; at least one task not dim; at least one
+   condition that reaches Jane). Reason: no lineage is held (D52), and the arm's recorded specs go in at
+   lineage 10 (D103). A family that misses the cut-off waits for lineage 11 and the report says which and why.
+3. **Families already in** (insertion, articulated, in-hand) with no new first-time task ready: their first-time
+   score rests on the one sealed task carried from lineage 9, and the report says "one task" beside it.
+4. **T915** (sealed in lineage 9; 8 of 12 on the new world): its lineage-10 version, if the insertion author's
+   verdict calls for one, goes through the Vault with new records. It never appears on main.
+5. **Exam keys by hand on top of the builder's output:** the same-generation champion gate (D105), the
+   `world-l10` marker with note 22's label, lab `0c2757a`. Old look, old feed, no camera paragraph (notes 21, 23).
+   The adoption rule for lineage 10 is hand-written with the D105 paragraph.
+6. **Order on the night:** `lineages/lineage-10/BOUNDARY.md`. The rehearsal runs on main plus the boundary patch
+   plus the three branches before lineage 9 ends. The fleet tenant-rule branch merges only at the boundary, after
+   its dry run (overseer ruling).

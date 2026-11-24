@@ -1,96 +1,333 @@
-D99 notes 10-11: floor/escalation.py runs veil/camera3.py ("imx678-v1", the real cell's Anvil IMX678 camera and its MJPEG) when the exam selects it (era2-feed)
-
-Pre-registered by worker era2-feed for Hegemon on Nov 24 (D99 implementation notes 10 and 11: the lineage-10 look has a
-feed track; this is it). floor/escalation.py is frozen into every lineage whose exam has escalation triggers or a camera
-model, so this diff lands only at the 9 -> 10 boundary: scripts/lineages.py Driver.boundary_patch applies it on
-origin/main after lineage 9 ended and before lineage 10's exam is frozen (git apply --check first; already applied ->
-nothing; does not apply -> BLOCKED with git's reason). It changes nothing unless an exam says
-`"veil": {"camera_model": "imx678-v1"}`: stage/round.py exam_hooks then puts floor.camera.model on every cell (known
-and first-time alike) and routes the cell to floor.escalation (as for usb-v2, D45), and pack.ts freezes
-veil/camera3.py and floor/escalation.py into that lineage's digest. With any other model the hook is byte-identical
-(usb-v1: floor.hook's veil/camera.py; usb-v2: veil/camera2.py). A frame camera3 fails on goes through v1 and is
-counted in hook_results["crystal"]["camera"]["v2_errors"], exactly as v2's. veil/camera3.py, its tests
-(veil/tests/test_camera3.py), the key (stage/round.py CAMERA_MODELS, HOOK_CAMERAS), conformance and pack.ts are on main
-already; only the frozen hook waits for the boundary. On main lineage 8's exam digest stays d87bbb958f745d2d until
-the boundary; after it, an ended lineage verifies at its pre-patch commit (D98 digest note: any boundary patch moves it).
+l10-vlm-cells (D106 sweep skew 1): an older lineage's train cell is judged for its train block on its own exam
+Lineage 10's boundary patch (D81), applied by scripts/lineages.py Driver.boundary_patch after lineage 9 ends and before
+lineage 10's exam is pulled and frozen. It is exactly `git diff main...l10-vlm-cells` (branch l10-vlm-cells 5e89751,
+worker jh-l10-patch): vlm/manifest.py (in the exam digest via pack.ts vlmFiles), vlm/data.py and a new test file.
+What it does: era 2 step 1 (scripts/era2.py) cut the pick-and-place conditions and re-indexed the kept ones, so the
+per-cell train block of every kept condition but nominal moved, and the VLM training data from lineages 1-4 fell from
+7778 cells to 365 (nominal only). With the patch, a cell of an older lineage is admitted when its own lineage's exam
+passes it in full AND the current exam passes its seed (train split; no dev, guard, parity or held-out seed; no
+forbidden block; not the Vault's held-out block) and still has its condition. A cut condition stays refused. Measured
+with lineage 9's exam: 2415 cells (the 6 kept conditions). Nothing the old check refused for a seed is admitted.
+Digest effect: it moves the exam digest of every lineage whose exam has the `vlm` key (lineage 9: acde8da4dc8fe2ab ->
+2d9873ba5dc632ea measured on the branch). An ended lineage verifies at its pre-patch commit (D98 digest note).
+Guard: scripts/tests/test_l10_boundary.py checks it still applies to main (git apply --check) and touches vlm/ only.
+NOT in this patch, and NOT in lineage 10: the imx678 feed (lineages/lineage-10/feed-imx678.patch, D99 notes 21, 23).
 Everything above the first `diff --git` line is ignored by git apply.
 
-diff --git a/floor/escalation.py b/floor/escalation.py
-index 01d8705..5f5222f 100644
---- a/floor/escalation.py
-+++ b/floor/escalation.py
-@@ -56,6 +56,9 @@ The bench cameras' sensor model v2 (D45, lineage 3+). The spec's floor.camera.mo
- veil/camera2.py on the raw frames instead of veil/camera.py, at the same point (before any sensing fault), keyed the
- same way (cell key, camera, frame index); a frame v2 fails on goes through v1 instead (never raw) and is counted:
- hook_results["crystal"]["camera"] = {model, v2_errors}, only when v2 is on. Any other model: FloorSupervisor's.
-+From lineage 10 (D99 notes 10-11, applied at the 9 -> 10 boundary from lineages/lineage-10/boundary.patch) the same
-+holds for "imx678-v1": veil/camera3.py, the real cell's Anvil IMX678 camera and its MJPEG, with the same v1 fallback
-+and count (hook_results["crystal"]["camera"] = {model, v2_errors}: frames the model failed on).
+diff --git a/vlm/data.py b/vlm/data.py
+index 9ed17bc..1e1fb7e 100644
+--- a/vlm/data.py
++++ b/vlm/data.py
+@@ -178,6 +178,8 @@ def cell_check(run: Path, cdir: Path, exam: dict, own_exam: dict | None, sealed_
+         return None, (f"spec phase {fl.get('phase')!r}", rel)
+     cell = {"scenario": fl.get("scenario"), "seed": fl.get("cell_seed", jh.get("seed"))}
+     why = TS.cell_problem(cell, exam)
++    if why and own_exam is not None:   # an older lineage's train block is judged on its own exam (l10-vlm-cells)
++        why = M.archived_cell_problem(cell, exam, own_exam)
+     if why:
+         return None, ("cell_problem (exam)", f"{rel}: {why}")
+     if own_exam is None:
+@@ -886,7 +888,7 @@ def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | No
+     cell_recs = {c["cell"]: c for c in cells}
+     cell_recs.update(ms_cells)
+     man = M.build_manifest(dest, rows["train"] + rows["holdback"], exam, cells=cell_recs,
+-                           holdback_mod=sel["holdback_mod"], ms_holdout_scenes=ms_holdout_scenes)
++                           holdback_mod=sel["holdback_mod"], ms_holdout_scenes=ms_holdout_scenes, exams_dir=exams_dir)
+     man.update(counts=_counts(sel), diversity=div, data_diversity=DJ.public(div["train"]),
+                config_sha256=K.config_sha(cfg), dropped=sel["dropped"], refused=dict(sorted(refused.items())),
+                skipped=dict(sorted(skipped.items())), holdback_fallback_cells=sel["holdback_fallback_cells"])
+@@ -896,7 +898,7 @@ def build(dest, runs_root=RUNS_ROOT, config: dict | None = None, exam: dict | No
+         man["multiscene"] = ms_info
+     text = json.dumps(man, indent=1, sort_keys=True) + "\n"
+     _write_atomic(dest / "manifest.json", text.encode())
+-    M.verify(dest, man, exam)
++    M.verify(dest, man, exam, exams_dir)
+     return {"dest": str(dest), "manifest_sha256": hashlib.sha256(text.encode()).hexdigest(), "counts": man["counts"],
+             "refused": man["refused"], "skipped": man["skipped"], "dropped": man["dropped"],
+             "frames": len(set(by_path.values())), "bytes": total, "wall_s": round(time.time() - t0, 1),
+diff --git a/vlm/manifest.py b/vlm/manifest.py
+index e661445..4c9c4c0 100644
+--- a/vlm/manifest.py
++++ b/vlm/manifest.py
+@@ -13,7 +13,9 @@ Dataset dir (vlm/data.py writes it; nothing in it is a link or a special file):
+     manifest.json                    written by vlm/data.py from build_manifest (+ counts, diversity, config sha)
  
- It is a separate module, not an edit of floor/hook.py, because hook.py / realtime.py are frozen into the lineage-2
- exam digest.
-@@ -67,6 +70,7 @@ import logging
- import re
+ Refused (LeakError, fail closed): a link, a special file or any other name in the dir; an image whose bytes are not
+-its name; an example whose cell is not a train cell of the exam (night.trainset.cell_problem), whose cell path is not
++its name; an example whose cell is not a train cell of the exam (night.trainset.cell_problem; an older lineage's base-task
++cell is judged for its train block on its own lineage's exam and here only for its seed and kept condition:
++archived_cell_problem), whose cell path is not
+ a run's train shift dir (or has a split word, or is under /data/jane-hegemon/sealed or the Vault), whose task is P1
+ or a first-time task; a held-back cell's example in train.jsonl or a train cell's in holdback.jsonl; one scene
+ (scenario#seed: rehearsals replay a day's scenes) in both splits; an example
+@@ -117,7 +119,57 @@ def _ms_cell_problem(cell: str, rec: dict, exam: dict) -> str | None:
+     return f"{cell}: {why}" if why else None
  
- from veil import camera2 as CAM2   # numpy / PIL only inside apply(): importable everywhere (the box's import check)
-+from veil import camera3 as CAM3   # the same (lineage 10+, D99 notes 10-11)
- from veil.core import lint, scrub_obj, scrub_text
- from veil.logs import failure_kind
  
-@@ -223,13 +227,14 @@ class RepeatFloorSupervisor(H.FloorSupervisor):
-     def after_policy(self, ctx, ex, stask) -> dict:
-         out = super().after_policy(ctx, ex, stask)
-         out.update(self.l1_counts())
--        if self.camera_model == CAM2.MODEL:
--            out["camera"] = {"model": CAM2.MODEL, "v2_errors": int(self.__dict__.get("cam2_errors", 0))}
-+        if self.camera_model in (CAM2.MODEL, CAM3.MODEL):
-+            out["camera"] = {"model": self.camera_model, "v2_errors": int(self.__dict__.get("cam2_errors", 0))}
-         return out
- 
-     # ------------------------------------------------------------------ the camera model v2 (D45)
-     def _camera(self, frames: dict, tr: float) -> dict:
--        if self.camera_model != CAM2.MODEL or not frames:
-+        cam = {CAM2.MODEL: CAM2, CAM3.MODEL: CAM3}.get(self.camera_model)
-+        if cam is None or not frames:
-             return super()._camera(frames, tr)
-         from veil.camera import apply as v1  # noqa: PLC0415 - the fallback for a frame v2 fails on
- 
-@@ -237,7 +242,7 @@ class RepeatFloorSupervisor(H.FloorSupervisor):
-         out = {}
-         for c, rgb in frames.items():
-             try:
--                out[c] = CAM2.apply(rgb, c, self._cam_key, idx)
-+                out[c] = cam.apply(rgb, c, self._cam_key, idx)
-             except Exception as e:  # noqa: BLE001 - reported once per camera, counted, the frame goes through v1
-                 self.__dict__["cam2_errors"] = self.__dict__.get("cam2_errors", 0) + 1
-                 if ("cam2", c) not in self._warned:
-diff --git a/floor/tests/test_escalation.py b/floor/tests/test_escalation.py
-index bfab1b4..256d1e1 100644
---- a/floor/tests/test_escalation.py
-+++ b/floor/tests/test_escalation.py
-@@ -482,6 +482,25 @@ class CameraV2(unittest.TestCase):
-         self.assertEqual(h.cam2_errors, 3)
-         self.assertTrue(np.array_equal(fr["top"], camera.apply(raw["top"], "top", h._cam_key, idx)))
- 
-+    def test_imx678_on_key(self):
-+        """D99 notes 10-11 (lineage 10+): "imx678-v1" runs veil/camera3.py the same way, with the same fallback."""
-+        import numpy as np
+-def _cell_problem(cell: str, rec: dict, exam: dict) -> str | None:
++EXAMS_DIR = Path(__file__).resolve().parents[1] / "pack" / "exams"
++LINEAGE1_EXAM = EXAMS_DIR.parent / "exam.json"      # lineage 1 ran on the original exam file (no lineage-1.json)
++_EXAM_CACHE: dict = {}
 +
-+        from unittest import mock
 +
-+        from veil import camera, camera3
++def own_exam(lineage: str, exams_dir=None) -> dict | None:
++    """The exam lineage `lineage` ran on: <exams_dir>/<lineage>.json (lineage 1: pack/exam.json, or <exams_dir>/exam.json
++    for a test dir); None when unknown or unreadable. Cached by (path, mtime, size)."""
++    d = Path(exams_dir) if exams_dir is not None else EXAMS_DIR
++    p = d / f"{lineage}.json"
++    if not p.is_file() and lineage == "lineage-1":
++        p = LINEAGE1_EXAM if d == EXAMS_DIR else d / "exam.json"
++    try:
++        st = p.stat()
++        k = (str(p), st.st_mtime_ns, st.st_size)
++        if k not in _EXAM_CACHE:
++            _EXAM_CACHE[k] = json.loads(p.read_text())
++        e = _EXAM_CACHE[k]
++    except (OSError, ValueError):
++        return None
++    return e if isinstance(e, dict) else None
 +
-+        h, fr, raw, _ = self.frames("imx678-v1")
-+        idx = int(round(h._t_rel() * 30))
-+        for c in raw:
-+            self.assertTrue(np.array_equal(fr[c], camera3.apply(raw[c], c, h._cam_key, idx)), c)
-+        self.assertEqual(h.after_policy(self.ctx, self.ex, None)["camera"], {"model": "imx678-v1", "v2_errors": 0})
-+        with mock.patch("veil.camera3.apply", side_effect=RuntimeError("boom")):
-+            h, fr, raw, _ = self.frames("imx678-v1")
-+        idx = int(round(h._t_rel() * 30))
-+        self.assertEqual(h.cam2_errors, 3)
-+        self.assertTrue(np.array_equal(fr["top"], camera.apply(raw["top"], "top", h._cam_key, idx)))
 +
++def _unblocked(exam: dict) -> dict:
++    """The exam without its per-scenario train blocks: cell_problem then checks only the seed (train split, no dev, guard,
++    parity or held-out seed, no forbidden block, not the Vault's held-out block), the token, the task and whether the
++    condition and profile are kept."""
++    return {**exam, "seed_scheme": {}, "seeds": {k: v for k, v in (exam.get("seeds") or {}).items() if k != "train"}}
++
++
++def archived_cell_problem(cell: dict, exam: dict, own: dict | None) -> str | None:
++    """A base-task train cell of an older lineage against the current `exam` (l10-vlm-cells; the D106 sweep's skew 1).
++    Era 2 step 1 (scripts/era2.py) cut the base task's conditions and re-indexed the kept ones, so the per-scenario
++    train block (stage/exam.py's per-cell scheme: block = condition index x profiles + profile index) moved for every
++    kept condition but nominal. An older cell's train block is a fact of the exam it ran on, so it is judged there.
++    Admitted iff cell_problem(exam) passes, or: its own lineage's exam (`own`) passes it in full AND the current exam
++    passes its seed (split, forbidden blocks, Vault block) and still has its task, condition and profile. A cut
++    condition stays refused. Never admits what cell_problem(exam) refuses for a seed. -> None or why not."""
++    why = cell_problem(cell, exam)
++    if why is None or own is None or own == exam:
++        return why
++    task = str(cell.get("scenario")).split("/")[0]
++    if task != exam.get("task") or task != own.get("task") or FT.tid_of(str(cell.get("scenario"))):
++        return why
++    if cell_problem(cell, _unblocked(exam)) is not None:   # a seed, a token, a cut condition: refused as before
++        return why
++    o = cell_problem(cell, own)
++    return f"{why}; and on its own lineage's exam: {o}" if o else None
++
++
++def _cell_problem(cell: str, rec: dict, exam: dict, exams_dir=None) -> str | None:
+     if isinstance(cell, str) and MS_CELL.match(cell):
+         return _ms_cell_problem(cell, rec, exam)
+     why = cell_path_problem(cell, rec.get("dir"))
+@@ -125,7 +177,8 @@ def _cell_problem(cell: str, rec: dict, exam: dict) -> str | None:
+         return why
+     if rec.get("split") != "train":
+         return f"{cell}: split {rec.get('split')!r}"
+-    why = cell_problem({"scenario": rec.get("scenario"), "seed": rec.get("seed")}, exam)
++    c = {"scenario": rec.get("scenario"), "seed": rec.get("seed")}
++    why = cell_problem(c, exam) and archived_cell_problem(c, exam, own_exam(cell.split("/", 1)[0], exams_dir))
+     if why:
+         return f"{cell}: {why}"
+     task = str(rec.get("scenario")).split("/")[0]
+@@ -232,7 +285,8 @@ def _check_splits(split_rows: dict, cells: dict, files: dict, mod: int | None, b
  
- if __name__ == "__main__":
-     unittest.main()
+ 
+ def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict | None = None,
+-                   holdback_mod: int | None = None, runs_root=RUNS_ROOT, ms_holdout_scenes=None) -> dict:
++                   holdback_mod: int | None = None, runs_root=RUNS_ROOT, ms_holdout_scenes=None,
++                   exams_dir=None) -> dict:
+     """Check a written dataset dir and its examples -> the manifest ({"schema", "files": {rel: {sha256, bytes}},
+     "cells": {cell: {lineage, split, seed, task, scenario, phase, holdback, n, check}}, "holdback_mod", "checks"}),
+     or LeakError. `examples` must be exactly the dir's train.jsonl + holdback.jsonl rows; `cells` = vlm/data.py scan
+@@ -247,7 +301,7 @@ def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict |
+     out_cells = {}
+     for name in sorted({e.get("cell") for e in examples}):
+         rec = dict((cells or {}).get(name) or _spec_record(name, runs_root))
+-        why = _cell_problem(name, rec, exam)
++        why = _cell_problem(name, rec, exam, exams_dir)
+         if why:
+             raise LeakError(why)
+         n = sum(1 for e in examples if e.get("cell") == name)
+@@ -270,7 +324,7 @@ def build_manifest(dataset_dir, examples: list[dict], exam: dict, cells: dict |
+     return out
+ 
+ 
+-def verify(dataset_dir, manifest: dict, exam: dict) -> None:
++def verify(dataset_dir, manifest: dict, exam: dict, exams_dir=None) -> None:
+     """The dataset dir is exactly the manifest (every file re-hashed, nothing added or missing, no link, no absolute
+     or '..' path), every cell still passes the checks for `exam`, and no held-back cell's example is in train.jsonl
+     (nor a train cell's in holdback.jsonl). -> None, or LeakError."""
+@@ -289,7 +343,7 @@ def verify(dataset_dir, manifest: dict, exam: dict) -> None:
+         raise LeakError(f"dataset changed since its manifest (added {extra}, removed {gone}, changed {diff})")
+     cells = manifest.get("cells") or {}
+     for name, rec in cells.items():
+-        why = _cell_problem(name, rec, exam)
++        why = _cell_problem(name, rec, exam, exams_dir)
+         if why:
+             raise LeakError(why)
+     _check_splits({s: _read_split(dataset, s) for s in SPLITS}, cells, got, manifest.get("holdback_mod"),
+diff --git a/vlm/tests/test_archived_cells.py b/vlm/tests/test_archived_cells.py
+new file mode 100644
+index 0000000..02dc317
+--- /dev/null
++++ b/vlm/tests/test_archived_cells.py
+@@ -0,0 +1,159 @@
++"""l10-vlm-cells: an older lineage's base-task train cell is judged for its train block on its OWN exam; against the
++current exam only for its seed and whether its condition is kept (the D106 sweep's skew 1: scripts/era2.py step 1 cut
++and re-indexed the kept pick-and-place conditions). Real exams: lineage 8 (21 conditions) and lineage 9 (6 kept)."""
++import json
++import tempfile
++import unittest
++from collections import Counter
++from pathlib import Path
++
++from night import trainset as TS
++from stage import exam as EX
++from stage import seedcheck as SC
++from vault import core as VC
++from vlm import data as D
++from vlm import manifest as M
++from vlm.tests import fixture as F
++
++REPO = Path(__file__).resolve().parents[2]
++L8 = json.loads((REPO / "pack/exams/lineage-8.json").read_text())
++L9 = json.loads((REPO / "pack/exams/lineage-9.json").read_text())
++
++
++def block(exam: dict, cond: str, prof: str) -> range:
++    """The per-cell train block of (cond, prof) in `exam` (stage/exam.py's scheme, as night/trainset.cell_problem)."""
++    stride = int(exam["seed_scheme"].get("stride", 20))
++    base = int(exam["seeds"]["train_base"]) - int(exam["seeds"]["train_base"]) % stride
++    i = exam["conditions"].index(cond) * len(exam["profiles"]) + exam["profiles"].index(prof)
++    return range(base + stride * i, base + stride * (i + 1))
++
++
++class ArchivedCellTest(unittest.TestCase):
++    def test_kept_condition_comes_back_on_its_own_block(self):
++        for cond in L9["conditions"]:
++            for prof in L9["profiles"]:
++                seed = block(L8, cond, prof)[0]
++                c = {"scenario": f"P4a/{cond}/{prof}", "seed": seed}
++                self.assertIsNone(TS.cell_problem(c, L8), c)
++                self.assertIsNone(M.archived_cell_problem(c, L9, L8), c)
++                if cond != "nominal":   # the re-index: every kept condition but nominal moved block
++                    self.assertIn("train block", TS.cell_problem(c, L9) or "", c)
++
++    def test_cut_condition_stays_refused(self):
++        for cond in set(L8["conditions"]) - set(L9["conditions"]):
++            c = {"scenario": f"P4a/{cond}/reg", "seed": block(L8, cond, "reg")[0]}
++            self.assertIsNone(TS.cell_problem(c, L8))
++            self.assertIn("not a known scenario", M.archived_cell_problem(c, L9, L8), c)
++
++    def test_own_block_is_still_required(self):
++        # a seed in neither exam's block for its scenario: refused, and the own exam's reason is given
++        s = block(L9, "v1:nudge_boat", "reg")[0]
++        self.assertNotIn(s, block(L8, "v1:pose_far", "reg"))
++        c = {"scenario": "P4a/v1:pose_far/reg", "seed": s}
++        self.assertIsNotNone(TS.cell_problem(c, L9))
++        self.assertIsNotNone(TS.cell_problem(c, L8))
++        self.assertIn("own lineage's exam", M.archived_cell_problem(c, L9, L8))
++        # vlm/data.py still requires the own exam in full for every cell (as before this change)
++        c1 = {"scenario": "P4a/v1:pose_far/reg", "seed": block(L9, "v1:pose_far", "reg")[0]}
++        self.assertIsNone(TS.cell_problem(c1, L9))
++        self.assertIsNotNone(TS.cell_problem(c1, L8))
++        # and no own exam: the current exam in full, as before
++        c2 = {"scenario": "P4a/v1:pose_far/reg", "seed": block(L8, "v1:pose_far", "reg")[0]}
++        self.assertEqual(M.archived_cell_problem(c2, L9, None), TS.cell_problem(c2, L9))
++
++    def test_no_current_dev_guard_heldout_or_vault_seed_is_admitted(self):
++        seeds = SC.exam_seeds(L9)
++        bad = set()
++        for k in ("dev-off", "dev-on", "guard"):
++            bad |= set(seeds[k])
++        for split in ("dev", "guard", "parity", "heldout"):
++            lo, hi = EX.SPLITS[split]
++            bad |= {lo, (lo + hi) // 2, hi}
++        for lo, hi, _ in EX.FORBIDDEN:
++            bad |= {lo, hi}
++        bad |= {VC.SEED_LO, VC.SEED_HI}
++        self.assertGreater(len(bad), 80)
++        # an own exam that would take anything: the base task with every L9 condition and no seed scheme
++        lax = {**L8, "conditions": L9["conditions"], "seed_scheme": {}, "seeds": {}}
++        n = 0
++        for s in sorted(bad):
++            for cond in L9["conditions"]:
++                for prof in L9["profiles"]:
++                    c = {"scenario": f"P4a/{cond}/{prof}", "seed": s}
++                    self.assertIsNotNone(M.archived_cell_problem(c, L9, L8), c)
++                    self.assertIsNotNone(M.archived_cell_problem(c, L9, lax), c)
++                    n += 1
++        self.assertGreater(n, 900)
++
++    def test_tokens_and_other_tasks_are_never_relaxed(self):
++        for scen in ("P1/nominal/reg", "T306/nominal/reg", "P4a@x/nominal/reg"):
++            c = {"scenario": scen, "seed": 940100}
++            self.assertEqual(M.archived_cell_problem(c, L9, L8), TS.cell_problem(c, L9))
++
++    def test_never_admits_less_than_before(self):
++        # superset: whatever the current exam passes in full still passes
++        for cond in L9["conditions"]:
++            c = {"scenario": f"P4a/{cond}/hard", "seed": block(L9, cond, "hard")[3]}
++            self.assertIsNone(TS.cell_problem(c, L9))
++            self.assertIsNone(M.archived_cell_problem(c, L9, L8))
++            self.assertIsNone(M.archived_cell_problem(c, L9, None))
++
++
++class ManifestArchivedTest(unittest.TestCase):
++    def test_manifest_reads_the_cells_own_exam(self):
++        with tempfile.TemporaryDirectory() as d:
++            ex = Path(d)
++            (ex / "lineage-3.json").write_text(json.dumps(L8))
++            seed = block(L8, "v2:missing_object", "hard")[1]
++            name = f"lineage-3/shared/day-aaa/P4a-v2:missing_object-hard-s{seed}"
++            rec = {"split": "train", "scenario": "P4a/v2:missing_object/hard", "seed": seed, "lineage": "lineage-3"}
++            self.assertIsNone(M._cell_problem(name, rec, L9, ex))
++            # no exam on disk for the lineage: the current exam in full (refused: the moved block)
++            self.assertIn("train block", M._cell_problem(name.replace("lineage-3", "lineage-5"), rec, L9, ex))
++            cut = {**rec, "scenario": "P4a/v2:hand_steal_relocate/hard",
++                   "seed": block(L8, "v2:hand_steal_relocate", "hard")[1]}
++            self.assertIn("not a known scenario", M._cell_problem(name, cut, L9, ex))
++
++
++class ScanArchivedTest(unittest.TestCase):
++    """vlm/data.py scan on the fixture run: its lineage ran on ["nominal", "v1:nudge_ball"]; the current exam re-orders
++    them (nominal moves to index 1, so to another train block) -> the fixture's nominal cells are still admitted, on
++    their own exam's block; with the old check every one was refused. Cutting nominal refuses them all."""
++
++    def test_scan_with_a_reindexed_current_exam(self):
++        with tempfile.TemporaryDirectory() as d:
++            fx = F.make(Path(d))
++            kw = dict(exams_dir=fx["exams"], sealed_roots=(str(fx["sealed"]),))
++            base = D.scan(fx["runs"], fx["exam"], [F.LIN], **kw)
++            self.assertGreater(len(base), 5)
++            cur = {**F.EXAM, "conditions": ["v1:nudge_ball", "nominal"]}
++            ref = Counter()
++            got = D.scan(fx["runs"], cur, [F.LIN], refused=ref, **kw)
++            self.assertEqual(sorted(c["cell"] for c in got), sorted(c["cell"] for c in base))
++            cut = D.scan(fx["runs"], {**F.EXAM, "conditions": ["v1:nudge_ball"]}, [F.LIN], **kw)
++            self.assertEqual(cut, [])
++            # the current exam's own view would have refused every one of them (moved block)
++            for c in got:
++                self.assertIn("train block", TS.cell_problem(c, cur))
++
++
++if __name__ == "__main__":
++    unittest.main()
++
++
++@unittest.skipUnless(__import__("os").environ.get("JH_REAL_RUNS") == "1", "set JH_REAL_RUNS=1 (reads /data/jane-hegemon/runs)")
++class RealRunsCountTest(unittest.TestCase):
++    """The measured count (devbox, Nov 24 07:30Z): lineages 1-4's train cells with lineage 9's exam. Before the change
++    365 (nominal only; 7778 with lineage 8's exam); after it 2415, every one in a kept condition, none with a dev,
++    guard, parity, held-out or Vault seed."""
++
++    def test_lineage9_count(self):
++        ref = Counter()
++        cells = D.scan(exam=L9, refused=ref)
++        conds = Counter(c["condition"] for c in cells)
++        self.assertEqual(set(conds), set(L9["conditions"]))
++        self.assertGreater(len(cells), 2000)
++        self.assertGreater(min(conds.values()), 300)
++        for c in cells:
++            self.assertTrue(EX.SPLITS["train"][0] <= c["seed"] <= EX.SPLITS["train"][1], c)
++            self.assertFalse(VC.SEED_LO <= c["seed"] <= VC.SEED_HI, c)

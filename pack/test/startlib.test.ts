@@ -50,11 +50,15 @@ test("D78: lineage 3's exam digest is unchanged (e25720155a3f6551)", { skip: !ex
   //   (e25720155a3f6551 reproduces at any commit before it);
   // - b7a3537 (D99 force sensing: stage/round.py _look calls stage/touchspec.py, keyed on exam `era`; lineage 3 has
   //   none): e4b76ff7d4093b8b;
-  // - D99 note 2: lineage 9's boundary patch (stage/exam.py pages 966000-968999, at the 8 -> 9 boundary): 7bb227ff3fccd5f0.
+  // - D99 note 2: lineage 9's boundary patch (stage/exam.py pages 966000-968999, at the 8 -> 9 boundary): 7bb227ff3fccd5f0;
+  // - D103 (421650e: the opt-in `actuators` key in sim/mujoco/{backend,model,serve}.py, frozen by lineage 3's `routing`;
+  //   default "ideal" = the model exactly as before): 71894d58fe17e25e without note 2's patch, 73ba584d042c6995 with it.
   const ex = readFileSync(join(REPO, "stage", "exam.py"), "utf8");
   const touch = readFileSync(join(REPO, "stage", "round.py"), "utf8").includes("touchspec");
+  const act = readFileSync(join(REPO, "sim", "mujoco", "model.py"), "utf8").includes("RECORDED_CEILING");
+  const p9 = ex.includes("966000");
   const want = !ex.includes("SPLIT_PAGES") ? "e25720155a3f6551" : !touch ? "8f1ca15166a49c09"
-    : !ex.includes("966000") ? "e4b76ff7d4093b8b" : "7bb227ff3fccd5f0";
+    : act ? (p9 ? "73ba584d042c6995" : "71894d58fe17e25e") : p9 ? "7bb227ff3fccd5f0" : "e4b76ff7d4093b8b";
   assert.equal((/exam ([0-9a-f]{16})/.exec(out) ?? [])[1], want);
 });
 

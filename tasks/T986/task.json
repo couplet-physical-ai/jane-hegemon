@@ -1,0 +1,850 @@
+{
+ "id": "T986",
+ "title": "Seat the adhesive sample vial in the named well of the vial block",
+ "setting": "Upholsterer's materials store under a roof skylight, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a white adhesive sample vial with a green cap standing on the deck, a white moulded 3 x 5 vial block holding a few capped vials in a shallow grey job tray with a job card on the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of piping cord, a bundle of cotton ties and a job sheet on the deck's far half; a timber bin of upholstery fabric rolls standing on end, a pallet of foam blocks, steel shelving of boxed springs, webbing and tacks, hessian bales of stuffing, a cutting table with a length of fabric on it, a tack bench with a pegboard of tools, a job board and a roof skylight over the aisle around it.",
+ "lighting": "Daylight from a roof skylight with one fluorescent troffer: an overcast-day skylight (about 5600 K) over the aisle behind the rack lets daylight fall on the shelving, the foam and the bales, and one 4000 K troffer is on over the rack; the light is brighter and a little cooler towards the back of the store than at the rack.",
+ "objects": [
+  "vial: white HDPE adhesive sample vial 20 mm x 60 mm with a green screw cap and a printed batch label, 22 g, standing on the deck",
+  "vial block: white moulded polypropylene block of 3 x 5 square wells, 22 mm inside, 30 mm deep, 30 mm pitch, chamfered walls, row and column tally marks moulded on its front and left faces, in the grey job tray",
+  "racked vials: the same vials with blue, red, yellow and white caps in other wells (v:crowded: in every well round the target)",
+  "(v:taken) a spent blue-cap vial left in the named well, to be stood on the deck"
+ ],
+ "goal": "The green-cap vial stands seated in the block's middle row, fourth well from the left, upright, at rest, released; the racked vials stay in their wells.",
+ "challenges": [
+  {
+   "condition": "v:taken",
+   "what": "a spent blue-cap vial was left in the named well: the robot must notice it, lift it out and stand it on the deck, then seat the green one"
+  },
+  {
+   "condition": "v:crowded",
+   "what": "every well round the target well holds a vial: the fingers must stay clear of them while the vial goes into its 1 mm-clearance well"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:taken",
+  "v:crowded"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:taken": "isaac",
+  "v:crowded": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T986.routine:Routine",
+ "gt": "tasks.T986.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Upholsterer's materials store, wire rack: the adhesive sample vial with the green cap (white, about 20 mm across and 60 mm tall) is standing on the top deck. Seat it upright in the white vial block in the grey job tray on the right: in the middle row, the fourth well counting from the left, all the way down. If another vial is in that well, lift it out and stand it on the deck first; leave the other vials where they are.",
+ "station_label": "Exowatt Austin upholsterer's materials store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "vial": {
+    "at": [
+     0.47,
+     0.02,
+     0.816
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 30
+   },
+   "vial_spent": {
+    "absent": true
+   },
+   "r0": {
+    "absent": false,
+    "at": [
+     0.41,
+     -0.24,
+     0.824
+    ],
+    "yaw_deg": 0
+   },
+   "r1": {
+    "absent": false,
+    "at": [
+     0.44,
+     -0.24,
+     0.824
+    ],
+    "yaw_deg": 0
+   },
+   "r2": {
+    "absent": false,
+    "at": [
+     0.47,
+     -0.27,
+     0.824
+    ],
+    "yaw_deg": 0
+   },
+   "r3": {
+    "absent": false,
+    "at": [
+     0.41,
+     -0.27,
+     0.824
+    ],
+    "yaw_deg": 0
+   },
+   "r4": {
+    "absent": true
+   },
+   "r5": {
+    "absent": true
+   },
+   "r6": {
+    "absent": true
+   },
+   "r7": {
+    "absent": true
+   },
+   "r8": {
+    "absent": true
+   },
+   "r9": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:crowded": {
+    "items": {
+     "r0": {
+      "absent": false,
+      "at": [
+       0.41,
+       -0.24,
+       0.824
+      ],
+      "yaw_deg": 0
+     },
+     "r1": {
+      "absent": false,
+      "at": [
+       0.41,
+       -0.3,
+       0.824
+      ],
+      "yaw_deg": 0
+     },
+     "r2": {
+      "absent": false,
+      "at": [
+       0.41,
+       -0.33,
+       0.824
+      ],
+      "yaw_deg": 0
+     },
+     "r3": {
+      "absent": false,
+      "at": [
+       0.41,
+       -0.36,
+       0.824
+      ],
+      "yaw_deg": 0
+     },
+     "r4": {
+      "absent": false,
+      "at": [
+       0.44,
+       -0.27,
+       0.824
+      ],
+      "yaw_deg": 0
+     },
+     "r5": {
+      "absent": false,
+      "at": [
+       0.44,
+       -0.3,
+       0.824
+      ],
+      "yaw_deg": 0
+     },
+     "r6": {
+      "absent": false,
+      "at": [
+       0.44,
+       -0.36,
+       0.824
+      ],
+      "yaw_deg": 0
+     },
+     "r7": {
+      "absent": false,
+      "at": [
+       0.47,
+       -0.3,
+       0.824
+      ],
+      "yaw_deg": 0
+     },
+     "r8": {
+      "absent": false,
+      "at": [
+       0.47,
+       -0.33,
+       0.824
+      ],
+      "yaw_deg": 0
+     },
+     "r9": {
+      "absent": false,
+      "at": [
+       0.47,
+       -0.36,
+       0.824
+      ],
+      "yaw_deg": 0
+     }
+    }
+   },
+   "v:taken": {
+    "items": {
+     "vial_spent": {
+      "absent": false,
+      "at": [
+       0.44,
+       -0.33,
+       0.824
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "vial",
+   "size": [
+    0.02,
+    0.02,
+    0.06
+   ],
+   "mass": 0.022,
+   "mu": 0.45,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    0.02
+   ],
+   "half": [
+    0.08,
+    0.1
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.44,
+    -0.33
+   ],
+   "half": [
+    0.001,
+    0.001
+   ],
+   "surface_z": 0.794,
+   "drop_clear": 0.033,
+   "clear": "aside"
+  },
+  "aside": {
+   "center": [
+    0.5,
+    -0.15
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.01
+  },
+  "place_check": {
+   "center": [
+    0.44,
+    -0.33
+   ],
+   "half": [
+    0.012,
+    0.012
+   ],
+   "surface_z": 0.794
+  },
+  "precise": {
+   "widen": 0.03,
+   "max_shift_m": 0.015,
+   "cell": true
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "movable": [
+   "vial_spent",
+   "r0",
+   "r1",
+   "r2",
+   "r3",
+   "r4",
+   "r5",
+   "r6",
+   "r7",
+   "r8",
+   "r9"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "vial_seated_in_the_named_well",
+    "kind": "in_slot",
+    "object": "vial",
+    "floor_z": 0.794,
+    "height": 0.06,
+    "tol_xy": 0.003,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6,
+    "slots": [
+     [
+      0.44,
+      -0.33
+     ]
+    ]
+   },
+   {
+    "name": "vial_at_rest",
+    "kind": "at_rest",
+    "object": "vial"
+   },
+   {
+    "name": "vial_released",
+    "kind": "released",
+    "object": "vial",
+    "opening_min": 0.016
+   },
+   {
+    "name": "spent_vial_out_of_the_well",
+    "kind": "left_start",
+    "object": "vial_spent",
+    "min_m": 0.05,
+    "conditions": [
+     "v:taken"
+    ]
+   },
+   {
+    "name": "r0_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r0",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded",
+     "nominal",
+     "v:taken"
+    ]
+   },
+   {
+    "name": "r1_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r1",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded",
+     "nominal",
+     "v:taken"
+    ]
+   },
+   {
+    "name": "r2_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r2",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded",
+     "nominal",
+     "v:taken"
+    ]
+   },
+   {
+    "name": "r3_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r3",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded",
+     "nominal",
+     "v:taken"
+    ]
+   },
+   {
+    "name": "r4_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r4",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded"
+    ]
+   },
+   {
+    "name": "r5_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r5",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded"
+    ]
+   },
+   {
+    "name": "r6_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r6",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded"
+    ]
+   },
+   {
+    "name": "r7_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r7",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded"
+    ]
+   },
+   {
+    "name": "r8_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r8",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded"
+    ]
+   },
+   {
+    "name": "r9_left_in_its_well",
+    "kind": "not_moved",
+    "object": "r9",
+    "tol_m": 0.006,
+    "conditions": [
+     "v:crowded"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "vial_block"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "vial",
+    "vial_spent",
+    "r0",
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6",
+    "r7",
+    "r8",
+    "r9"
+   ],
+   "of_color": [
+    "#efefea"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "items": [
+    "vial",
+    "vial_spent",
+    "r0",
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6",
+    "r7",
+    "r8",
+    "r9"
+   ],
+   "of_color": [
+    "#2a8a5a",
+    "#2a6fb0",
+    "#b8322a",
+    "#d9b81f",
+    "#f2f2ee"
+   ],
+   "roughness": 0.35,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#b9c9d8"
+   ],
+   "roughness": 0.08,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#d6d4cc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b7b2a6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8862e",
+    "#2f5f5f",
+    "#8a3a22",
+    "#3a3a3c",
+    "#bfb39a",
+    "#2e4a36",
+    "#5a2f45",
+    "#26344f",
+    "#6f6a62",
+    "#a36a3a"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5b5f63",
+    "#cfc4a2",
+    "#8fa58a",
+    "#a7a9a2",
+    "#3f4f6b"
+   ],
+   "roughness": 0.95,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d",
+    "#b8935f",
+    "#c9a46e"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#2a2c30"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e7a72",
+    "#8a7f6c"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#9a7f58",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f",
+    "#8a6a44",
+    "#e6e3da",
+    "#e2ddd0",
+    "#d9c9a0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2e8b57",
+    "#e9f4ec",
+    "#2a2a2a",
+    "#7a2a1e",
+    "#1f3a5f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.1,
+    0.4,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -0.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 8,
+ "origin": "first-time",
+ "scene_sha256": {
+  "mjcf": "c33a83765e4c3241a36486c5aa138281c8e8cbb8924de9318770664ff18f7457",
+  "usd": "64e7fa9b90d880558b300c4abbd6e20b8ee0262fbe9a1a46b26d032eaeca0717",
+  "isaac": "712fb02934374637dad9f682f70af0c526aff0a36c75d559f2361e84a021dafe",
+  "realism": "ea015c32b7e08f7704899971c977ab2929f83dfdd4438e234eceecbe3c803bb1",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "08991141b23bbaf02ad5bb4132ca6b31d6bf9d2bb44f641d9b1c80a1a037f0d4",
+  "realism4": "6727f8ff5f497fe6aee4b88474c2951369795765aa80811bcdb6db1b126daee6"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T986/nominal/reg": 1.0,
+    "T986/nominal/hard": 1.0,
+    "T986/v:taken/reg": 1.0,
+    "T986/v:taken/hard": 0.75,
+    "T986/v:crowded/reg": 1.0,
+    "T986/v:crowded/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "c0c3246a3e6a2058",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T986/20261124T0640Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T07:25Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 10,
+   "mean": 0.4167,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T986/nominal/reg": 1.0,
+    "T986/nominal/hard": 0.5,
+    "T986/v:taken/reg": 0.0,
+    "T986/v:taken/hard": 0.0,
+    "T986/v:crowded/reg": 0.5,
+    "T986/v:crowded/hard": 0.5
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T986/reference/20261124T0713Z",
+   "box": "jh-jh-era2-f3-s2-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-24T07:25Z"
+  }
+ }
+}
