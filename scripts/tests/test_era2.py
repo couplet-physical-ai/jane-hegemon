@@ -587,6 +587,23 @@ class Lineage10Freeze(unittest.TestCase):
         used = set(ex["graduated"]["tasks"]) | set(ex["first_time"]["tasks"]) | {"T606", "T607"}
         return ex, td, ledger, targets, used
 
+    def test_rule_c_is_read_on_the_family_as_it_enters(self):
+        """Hegemon (Nov 24 11:58Z / 13:18Z): a carried bright or variable task meets rule C for its family, so the family's
+        new tasks are not held for it and no lighting miss is recorded; a family with none still misses it."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            ex, td, ledger, tg, used = self.world(Path(d))
+            for row in ledger["tasks"]:
+                if row["task"] == "T605":   # family 1, lineage m's first-time dev task (comes back by graduation)
+                    row["lighting_label"] = "variable"
+            r = E2.plan_step(2, 10, ex, td, ledger, used, lanes=70, targets=tg, world_labs=["0c2757a"])["report"]
+            self.assertEqual(r["lighting_c_by_carried"], {"1": ["T605"]})
+            self.assertNotIn("1", r["held_new"])
+            self.assertIn("3", r["held_new"])
+            short = E2.plan_step(2, 10, ex, td, ledger, used, lanes=70, targets=tg, world_labs=["0c2757a"],
+                                 allow_short="D107 rule 2: test")
+            self.assertEqual(sorted(short["exam"]["era2"]["lighting_missed"]), ["3"])
+
     def test_a_held_family_keeps_every_task_and_only_new_tasks_wait(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

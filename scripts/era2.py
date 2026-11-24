@@ -871,6 +871,17 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         if sp:
             carried.setdefault(FAM.spec_family(sp) or 0, []).append(t)
     wd = dict(withdrawn or {})
+    # Hegemon (Nov 24 ~11:58Z, restated 13:18Z): rule C (a bright or variable task) is read on the family AS IT ENTERS:
+    # an entered family whose carried tasks (lineage m's, coming back by graduation) include a bright or variable one
+    # meets it, whatever its new tasks' light
+    lit_carried = {f: sorted(t for t in ts if t not in wd and label(t) in ("bright", "variable"))
+                   for f, ts in carried.items() if f in fams_m and f != 0}
+    for f, lit in lit_carried.items():
+        if lit and f in light_viol:
+            light_viol[f] = [v for v in light_viol[f] if v["rule"] != "C"]
+            if not light_viol[f]:
+                del light_viol[f]
+            report.setdefault("lighting_c_by_carried", {})[str(f)] = lit
     held: dict[str, dict] = {}
     held_new: dict[str, dict] = {}
     lighting_missed: dict[str, list[str]] = {}
