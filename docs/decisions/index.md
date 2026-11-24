@@ -7462,3 +7462,54 @@ luck, not carry-over.** Checked in lineage 9's own records (`rounds/*/night/nigh
    the model's sampling (no temperature or seed is set), how the night spends its time (48 to 121 minutes, one or
    two rehearsal rounds), and the simulator noise in its rehearsals. Eight nights from one library gave eight
    different libraries.
+
+## D121: night luck in the record of lineages 5 to 9, what the gate really promises, and lineage 11's starting design (Hegemon, Nov 24 18:19Z; before any lineage-10 cell)
+
+Source: `/data/jane-hegemon/diag/night-credit.md` (worker jh-night-credit; dev records only; the rule for a
+"weak night" was written before the tables: dev score more than 0.025 below the median of the nights that share
+its start library).
+
+1. **Mechanism confirmed in code** (D120 correction): every night of every arm, in every generation, starts from
+   the lineage's seed library (`stage/round.py` base_library, `scripts/lineage.sh` JH_BASE_LIBRARY); an arm's two
+   nights run independently on the same day log; a promotion inside a lineage does not move the start library;
+   the library moves only at a lineage boundary. The champion's stored score and its re-score use its own two
+   libraries without a new night.
+2. **History, 10 generation verdicts, 66 scored nights: 6 weak nights (9 %).** Only lineage 9's promotion is
+   explained by one (the champion's). No "retained" verdict was caused by a lucky champion night. **Lineage 7's
+   promotion (g1-338a) holds:** its champion had no weak night, and against the control that ran in its own
+   generation from the same start (the champion's harness plus the same start library) it is +0.020 with a lower
+   bound of +0.014, in all four nights. Against the champion's better night alone it is +0.005, lower bound
+   +0.000: it ran from a different start library than the champion, which that bound cannot separate.
+3. **So, stated in two parts from now on (replaces the wording of D120's addendum, item 2):** the nights improve
+   the library: shown, in 8 of 8 same-harness pairs and by the yardstick. The search over harness ideas improves
+   Jane: **shown once, on dev tasks** (lineage 7, g1-338a against its same-start control); not shown in lineage
+   9; not yet shown on sealed tasks separately from the library.
+4. **The yardstick holds.** The scripted reference arm is separate and is never read by the gate; no yardstick
+   number depends on which harness was promoted. Jane's side of it carries night luck (about 0.02 to 0.06), small
+   against gaps of 0.39 to 0.49.
+5. **What the gate really promises once nights vary** (the simulations of D115 and D119 held nights fixed):
+
+   | an identical harness is promoted | lineage 9's gate | lineage 10's gate |
+   |---|---|---|
+   | the gate's own model, no night variance | 14 % | about 5 % |
+   | nights drawn at random from the measured spread | 26 % (29 % for any of three) | about 10 to 20 % |
+
+   Lineage 10's 4.0 % (D119) is therefore too low by a factor of two to five, and the power quoted there (77 % at
+   a true +0.02) is too high. **Lineage 10's gate is still not changed** (D120 rule 5: the lineage ends at
+   generation 1's verdict and the sealed final follows). Its verdict is read through the null candidate and the
+   per-night table, by the script `like_for_like.py` (scratch/jh-night-credit; tested on lineage 9: all three
+   candidates' lower bounds against the champion's better night are below zero). Every lineage-10 report carries
+   the sentence: "the gate promotes an identical harness roughly one time in five to ten, because one night in
+   about eleven comes out weak; a promotion counts as an idea only if it also beats the null candidate."
+6. **Lineage 11's starting design** (fixed at its exam freeze, with lineage 10's measured nights): (a) a true
+   null candidate in every generation (the code route of worker era2-freeze-l10b: an explicit null entry, its
+   own ledger label, its own day shifts), whose two nights pool with the champion's stored two into a four-night
+   baseline; candidates run three nights; (b) the gate's lower bound adds a night-variance term (starting value
+   0.017 for one night's standard deviation, set at the freeze, never from the lineage's own results); an
+   identical harness then passes 9 to 14 % of the time; (c) weak nights are never re-run or dropped: that would
+   hide a harness that makes them; (d) the price is said: power at a true +0.02 falls to about 51 %, so an idea
+   worth +0.02 needs two generations or more nights to be seen. Whether nights can be made more alike (pinned
+   sampling, a minimum rehearsal count before a night may ship) is a separate trial, not assumed.
+7. **The component ledger:** lineage 9's three generation-1 components get a new status "confounded: night luck
+   (D120)" (patch prepared, tests 11 of 11; applied by the freeze worker when it can land without racing a
+   freeze). Lineage 5 to 8's entries are not changed: none of their verdicts flips.
