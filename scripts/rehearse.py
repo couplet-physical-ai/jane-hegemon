@@ -148,7 +148,8 @@ class Rehearsal:
         env = {"JH_EXAM": str(self.exam_path), "PYTHONPATH": str(self.repo), "JH_REHEARSE_OUT": str(self.out),
                "JH_DRIVER_DIR": str(self.out / "driver"), "JH_LIBS": str(self.out / "libs"),
                "JH_REFERENCE_RESULTS": str(self.out / "refarm" / "results"),
-               "JH_REFERENCE_WORK": str(self.out / "refarm" / "work")}
+               "JH_REFERENCE_WORK": str(self.out / "refarm" / "work"), "JH_MODELS_ROOT": str(self.out / "models"),
+               **({"JH_REHEARSE_LINEAGE": str(self.n)} if self.n is not None else {})}
         if self.lab:
             env["JH_LAB_COMMIT"] = self.lab
         env["JH_BASE_LIBRARY"] = str(self.out / "seed-library")

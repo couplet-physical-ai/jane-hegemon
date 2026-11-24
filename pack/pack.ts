@@ -1582,10 +1582,18 @@ export interface OperatorCarryNote { why: string; summary: string; from: string 
 export interface OperatorCarryEntry { from: string; base: string; drop: string[]; label?: string }
 export interface OperatorCarryFile { path: string; gen: number; why: string; decision: string; carry: OperatorCarryEntry[] }
 
+/** The lineage number of a run dir (runs/lineage-<n>); inside a whole-generation rehearsal (scripts/rehearse.py: its run
+ * dir is OUT/run, JH_REHEARSE_OUT set) the lineage it rehearses, JH_REHEARSE_LINEAGE, so the operator files of that
+ * lineage (mirrored into its JH_DRIVER_DIR) are read as the lineage reads them. */
+export function runLineage(runDir: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return /lineage-(\d+)$/.exec(resolve(runDir || "."))?.[1]
+    ?? (env.JH_REHEARSE_OUT && /^\d+$/.test(env.JH_REHEARSE_LINEAGE ?? "") ? env.JH_REHEARSE_LINEAGE : undefined);
+}
+
 /** The operator's carry file of the run dir's lineage (runs/lineage-<n> -> <driver>/carry-candidates-lineage-<n>.json;
  * JH_DRIVER_DIR, else /data/jane-hegemon/driver), parsed; null without it or when it is malformed (logged). */
 export function operatorCarryFile(runDir: string, env: NodeJS.ProcessEnv = process.env): OperatorCarryFile | null {
-  const n = /lineage-(\d+)$/.exec(resolve(runDir || "."))?.[1];
+  const n = runLineage(runDir, env);
   if (!n) return null;
   const path = join(env.JH_DRIVER_DIR ?? "/data/jane-hegemon/driver", `carry-candidates-lineage-${n}.json`);
   if (!existsSync(path)) return null;
