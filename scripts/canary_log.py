@@ -105,8 +105,8 @@ def _verdict(w: dict) -> str:
     for k in ("verdict_v2", "verdict", "verdict_v1"):
         if isinstance(w.get(k), bool):
             return "pass" if w[k] else "fail"
-    if isinstance(v, str) and v.split(" ")[0] in ("inconclusive", "pending"):
-        return v.split(" ")[0]   # a recorded non-verdict (instrument degraded, second window not run)
+    if isinstance(v, str) and v.split(" ")[0] in ("inconclusive", "pending", "void"):
+        return v.split(" ")[0]   # a recorded non-verdict (instrument degraded, second window not run, D99 note 13 void)
     return "?"
 
 
@@ -152,8 +152,9 @@ def record_windows(canary: dict) -> tuple[list[dict], str, list[str]]:
     if isinstance(b.get("pooled"), list) and b["pooled"]:
         pooled = _verdict(b["pooled"][-1])
     if pooled in (None, "?"):
-        pooled = str(canary.get("outcome") or b.get("outcome") or "").split(" ")[0]
-        if pooled not in ("pass", "fail", "inconclusive", "pending"):
+        pooled = str(canary.get("outcome") or b.get("outcome") or "")
+        pooled = "not-measurable" if pooled.startswith("not measurable") else pooled.split(" ")[0]   # D99 note 13
+        if pooled not in ("pass", "fail", "inconclusive", "pending", "not-measurable"):
             pooled = _verdict(b) if len(out) == 1 else "?"
     if pooled == "?":
         probs.append("no pooled verdict / outcome")

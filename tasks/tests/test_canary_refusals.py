@@ -54,6 +54,13 @@ class Refusals(unittest.TestCase):
             self.assertTrue(set(canary_log.ARM_COLS))
             self.assertIn("task_lost_rate", canary_log.COLS)
 
+    def test_void_records_are_not_malformed(self):
+        rec = {"outcome": "not measurable (instrument)", "vs_dressed": {"windows": [
+            {"dir": f"/x/T1/canary/w{i}/task", "at": f"t{i}", "reality_questions": 2, "probes": 6,
+             "control_reality_questions": 3, "window": "void (instrument)"} for i in range(3)], "pooled": []}}
+        w, pooled, probs = canary_log.record_windows(rec)
+        self.assertEqual((probs, pooled, {x["window_verdict"] for x in w}), ([], "not-measurable", {"void"}))
+
 
 if __name__ == "__main__":
     unittest.main()
