@@ -1416,6 +1416,21 @@ class World:
                "bash", str(LIVE / "scripts/freeze.sh"), str(n)]
         return self.sh(cmd, 2400).returncode
 
+    def old_bundle_purge(self, n: int, log: Path) -> int:
+        """D108 rule 7 (exam task_packages per_cell, lineage 10+): the lineage campaign's old box bundles (every earlier
+        lineage's, no --keep-want) go before lineage n's generation-0 gate, else the per-cell conformance row reports
+        them as history. `stage purge-packages --campaign jh-l1` from the live checkout. Never blocks: rc to the log."""
+        exam = LIVE / f"pack/exams/lineage-{n}.json"
+        if self.dry:
+            self.out("  WOULD run: python3 -m stage purge-packages --campaign jh-l1 (no --keep-want)")
+            return 0
+        r = self.sh(["python3", "-m", "stage", "purge-packages", "--campaign", "jh-l1"], 3600, cwd=LIVE,
+                    env={"JH_EXAM": str(exam)})
+        with open(log, "a") as f:
+            f.write(f"{iso(self.now())} lineages: D108 rule 7 old-bundle purge (jh-l1, no --keep-want) rc "
+                    f"{r.returncode}\n{r.stdout}{r.stderr}")
+        return r.returncode
+
     def sealed_purge(self, n: int, log: Path) -> int:
         """D108 rule 12: `stage purge-packages --all --sealed-of <the frozen exam>` from the live checkout, then the same
         with --verify (exit 0 only when no running box holds a sealed task's dir or file). Lines appended to log."""
@@ -2524,6 +2539,14 @@ class Driver:
         if rc_s != 0:
             raise Blocked(f"D108 rule 12: lineage {n}'s sealed tasks are not off every box (stage purge-packages rc "
                           f"{rc_s}: 1 = some left, 3 = a lane box refused); freeze.log has the per-box lines")
+        if (jload(LIVE / "pack" / "exams" / f"lineage-{n}.json", {}) or {}).get("task_packages") == "per_cell" \
+                and not b.get("old_bundle_purge_at"):   # D108 rule 7: before generation 0's gate; never blocks
+            rc_o = self.w.old_bundle_purge(n, rn / "freeze.log")
+            b.update({"old_bundle_purge_rc": rc_o, "old_bundle_purge_at": iso(self.w.now())})
+            save()
+            if rc_o != 0:
+                self.say(f"lineage {n}: the jh-l1 old-bundle purge returned rc {rc_o} (freeze.log); the per-cell "
+                         "conformance row may report old bundles as history (CONFORMANCE-REVIEW); not a hold")
         self.did(f"lineage {n} frozen from {LIVE} (seed: {seed['desc'][:120]}; no --max-usd, D101)",
                  f"verify the digest and start lineage {n}")
         if self.w.dry:

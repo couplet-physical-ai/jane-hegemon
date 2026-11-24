@@ -101,6 +101,10 @@ class FakeWorld(L.World):
             self.active.add(f"jane-lineage-{n}-final.service")
         return subprocess.CompletedProcess(args, 0, "", "")
 
+    def old_bundle_purge(self, n, log):   # D108 rule 7: only for an exam with task_packages per_cell
+        self.calls.append(("old-bundle-purge", n))
+        return 0
+
     def sealed_purge(self, n, log):   # D108 rule 12 (lineages/lineage-10/sealed-purge.patch): every box clean
         self.calls.append(("sealed-purge", n))
         return int(getattr(self, "sealed_purge_rc", 0))
@@ -423,6 +427,22 @@ class RealEnd(World_):
         self.w.sealed_purge_rc = 0
         self.w.t += 3700
         self.d.tick()
+        self.assertEqual(list(self.starts()[-1][1:3]), ["start", "3"])
+        self.assertNotIn(("old-bundle-purge", 3), self.w.calls)   # lineage 3's exam has no task_packages key
+
+    def test_d108_rule7_per_cell_exam_purges_old_bundles_once_before_the_start(self):
+        """An exam with task_packages per_cell: the jh-l1 old-bundle purge (no --keep-want) runs once after the freeze,
+        before the start; its rc never blocks."""
+        repo = self.tmp / "hegemon-wt"
+        git(self.tmp, "clone", "-q", str(self.origin), str(repo))
+        (repo / "pack/exams/lineage-3.json").write_text(json.dumps({**EXAM2, "task_packages": "per_cell"}, indent=1) + "\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "hand-written lineage-3 exam, per-cell packages")
+        git(repo, "push", "-q", "origin", "HEAD:main")
+        self.end_with("plateau: 3 generations without a promotion")
+        self.d.tick()
+        self.d.tick()
+        self.assertEqual(self.w.calls.count(("old-bundle-purge", 3)), 1)
         self.assertEqual(list(self.starts()[-1][1:3]), ["start", "3"])
 
     def test_plateau_without_promotion_ends_and_starts_the_next_lineage(self):
