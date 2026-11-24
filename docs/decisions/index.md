@@ -6390,3 +6390,32 @@ its plan to keep the vendor figures as unenforced reference data.
   monitors' code is not touched (ruling 3); the parity report counts trips and stalls before and after.
 - **Rule text.** AGENTS.md's "never build limits into a robot ... model" stands for safety limits and hard stops;
   it now says that recorded physical specs of the real arm are physics and belong in the model.
+
+**D103 result: the torque ceiling is in the model behind a key; in pick-and-place it never binds (Nov 24
+~03:20Z; worker era2-actuator; lab 68cf311, b36dd39, eb66b78, `robots/docs/actuators.md`; jh 421650e, 3897032,
+82e0d1b).**
+- **Modelled** (cell variant `actuators: ideal | recorded`, default `ideal`, byte-identical to before; a task
+  asks with `"actuators": "recorded"`; Isaac and MuJoCo both): per joint, the torque the real driver can command,
+  which is lower than the motor's peak; both figures and their sources sit beside each value. Joints 1 to 3:
+  28 N m (motor peak 40). Joints 4 to 6: 10 N m (peak 12.5). Gripper: 571.6 N at the finger joint, half of it
+  as squeeze on a part. The ceiling covers the servo and the controller's feed-forward together. No hard stop
+  of any kind.
+- **Left out, as known gaps** (not on record, or not faithful in the simulator): torque falling with speed
+  (the simulator's version also weakens braking, which a real motor does not); any heat figure (no vendor
+  figure; the 60 s is an assumption); which motor revision our arm has (on the later revision the wrists would
+  be 7 N m: reading the version off one motor settles it); whether the firmware caps the servo term at 28 or
+  only at the 40 N m current limit (a stall test settles it); quantisation, backlash, friction.
+- **Where it binds:** joint 2 first, at 2.6 kg at 0.55 m reach and 1.5 kg at 0.65 m; the wrist at 3.3 kg.
+  Up to 1 kg the two variants are identical. Overloaded, the arm sags and sinks slowly; it never went unstable.
+- **Pick-and-place, 24 cells per arm (component run):** 22 without the ceiling, 20 with; inside the noise (one
+  of the two differing cells also flips on a repeat). No torque trip, heat trip, refusal or stall in either.
+- **Era-2 routines (8 cells each):** T937 4 against 3, T975 and T916 8 against 8.
+- **For Felipe's open question on the controls-layer monitors (not changed):**
+  1. With the ceiling in, the monitor's 40 N m torque trip on joints 1 to 3 can never fire. The arm sags, lags
+     (tracking error up 25 % at 1 kg) or misses its target instead, and the motion layer does not tell the
+     routine that a move did not arrive.
+  2. The wrist torque trip (7 N m) still fires, and it is below what the model now allows the wrist (10 N m):
+     in T937 it stopped the arm in 6 of 8 cells without the ceiling and 5 of 8 with. The far pour T921 had heat
+     trips in 3 and 2 cells.
+- **Next:** worker era2-world-l10 assembles the physics layer (compliant pads, the re-squeeze fix, this) on one
+  lab commit and runs the gating parity (D99 notes 8, 20).
