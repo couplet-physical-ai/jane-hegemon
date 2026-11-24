@@ -776,7 +776,9 @@ def shared_cells_claimed(run: Path, key: str, cells: list[dict], runner, deadlin
             continue
         wait = poll_s if deadline is None else min(poll_s, max(0.05, deadline - time.time()))
         time.sleep(wait)
-    return [have.get(k) or transient[k] for k in want if k in have or k in transient]
+    # one row per element of `cells`, in its order (a cell listed twice answers twice), exactly as shared_cells
+    return [have.get(cell_key(c)) or transient[cell_key(c)] for c in cells
+            if cell_key(c) in have or cell_key(c) in transient]
 
 
 def null_round(run: Path, cand_id: str) -> bool:

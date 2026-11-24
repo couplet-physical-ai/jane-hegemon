@@ -185,6 +185,12 @@ class Claims(Base):
                               lambda miss: [{**miss[0], "valid": True, "success": True, "by": "B"}])
         self.assertEqual([r["by"] for r in rows], ["old", "B"])   # cell 2 returned no row: left out, as before
 
+    def test_one_row_per_listed_cell_as_before(self):
+        cells = [self.cells[0], self.cells[1], self.cells[0]]
+        rows = R.shared_cells(self.run_dir, "rehearse-base-x", cells, self.runner("B", 0.0))
+        self.assertEqual([R.cell_key(r) for r in rows], [R.cell_key(c) for c in cells])
+        self.assertEqual(len(self.ran), 2)   # the repeated cell ran once
+
 
 class Key(unittest.TestCase):
     def test_values(self):
