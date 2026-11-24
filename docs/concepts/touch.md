@@ -109,6 +109,14 @@ Separate from the pads, the loaded arm itself sits off its command (PD sag of th
 3-4 mm lifted or held, 4-5 mm carrying, ~6 mm pressing 5 N, T911 3.1 mm low over the hole. The part-in-hand numbers
 exclude it (measured TCP frame); the force path's estimate is immune to it (measured TCPs, before and after the
 descent); corrections from joint readings belong in the routines (the insertion's settle-and-correct, T985's grasp), and the arm's give itself is era2-sag's (D99 note 16).
+Past exposure: 0 of 108,561 stored cells (lineages 1-8, lineage 9's READY T9xx records) squeezed a held part again (the
+force path is off in every task; `/data/jane-hegemon/era2/resqueeze-exposure.md`). On pads + fix the wrist reading's
+frame std is 1.63 / 0.96 / 1.31 N at 5 / 10 / 20 N and 1.27 N sliding; T911's search (3 tries per cell, 0.5 / 0.2 mm
+clearance) seats 3/3 / 3/3 from a 2 mm miss, 2/3 / 1/3 from 3 mm and 2/3 / 1/3 from 4.5 mm, no false find. 5 of its 6
+failures are the cells where the hand turned ~180 deg to the pin, and there the pin sat 2.6-2.8 mm off-centre along the
+pads already at the close: a grasp-position error (the arm's give, D99 note 16), not the pads. Peak joint torques in
+these runs stay at or below 20.5 N*m on J2 and 10.7 N*m on J3. The real driver saturates at 28 N*m, which D103 puts
+into the model. All of these numbers are re-checked on the assembled lineage-10 world.
 
 The section below is written for the library's code (the Veil applies to it: it is the text Jane's README can point to).
 
