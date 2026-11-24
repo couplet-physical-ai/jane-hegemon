@@ -44,7 +44,26 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   max_job_min, max_gpu_min, max_minutes; copied unchanged) bind.
 - the lighting mix (D99 note 9; tasks.diversity.lighting_mix) of the READY Era-2 tasks of the step's families: step 1
   reports it (report `lighting_mix`, never blocking); step 2 and later hold a family for rule B (no READY task that is
-  not dim) or C (no bright or variable task) and refuse the step for rule A (dim over half).
+  not dim) or C (no bright or variable task) and refuse the step for rule A (dim over half). A family that is ALREADY
+  in lineage m's exam is never dropped by a hold: only its new tasks wait (its known tasks stay known, its first-time
+  dev tasks graduate, its carried sealed tasks stay first-time; the driver's graduation brings them in). From step 2
+  no dim task joins a family whose dim share (its carried tasks + the new ones) would go over half (D99 note 25).
+- the short step (D107 rule 2, D99 note 25; lineage 10's freeze): `--allow-short --why TEXT` writes an exam that is not
+  `ready` (fewer qualifying new families than the minimum) and lets a family that misses ONLY rule C (no bright or
+  variable task) take its new tasks that are not dim; it never lowers a family's own bar (1 direct-known + 2
+  first-time READY, a task not dim, a condition that reaches Jane). Recorded in the exam: `era2.short_step` {why,
+  qualifying, held} and `era2.lighting_missed` {family: rule C message}.
+- what counts toward a NEW family's minimum (D99 note 26): only a task with at least one challenge condition won after
+  a Jane call in its Jane-on record (task.json `jane_smoke`) on the lineage's world (`--world-labs`). A task without
+  one may join a family that qualifies without it, as an extra; it is listed in `era2.reflex_only` ("won by the
+  library's reflex, no decision by Jane").
+- D111 (no condition without a recorded win): `--conditions FILE` (section B's l10-conditions.json) cuts conditions as
+  exam entries (`era2.conditions_cut` {TID: {condition: why}}); the cut is applied to the plan's tasks and again by
+  the driver after its graduation and rotation (rotate_graduation, trim_first_time), so a carried task's cut survives
+  the graduation's fresh spec. Task files are never edited. `--withdraw TID:why` (`era2.withdrawn`) keeps a task out
+  of the exam whatever the graduation or the Vault's carry brings (T915, D99 note 24).
+- D108 rule 10: a first-time task whose id is in a frames set the exam names (night.frames_extra, vlm multiscene) or
+  in D108's pool list is an exam problem.
 """
 from __future__ import annotations
 
@@ -307,7 +326,9 @@ def rotate_graduation(exam_m: dict, exam_n: dict, merged: dict, grad: dict | Non
                       "why": f"D99 known cap {cap} per family: rotated out at the {n - 1} -> {n} boundary"}
     e.setdefault("graduated", {})["tasks"] = kept
     e["era2"] = {**(e.get("era2") or {}), "reserve": dict(sorted(reserve.items()))}
-    return e, {"kept": sorted(kept), "retired": sorted(out), "cap": cap}
+    e, cut = apply_cuts(e, n)   # lineage 10 on: exam n's D111 cuts and withdrawals win over the graduation's spec
+    return e, {"kept": sorted(t for t in kept if t in e["graduated"]["tasks"]), "retired": sorted(out), "cap": cap,
+               **({"cuts": cut} if cut["cut"] or cut["withdrawn"] or cut["emptied"] else {})}
 
 
 def ft_target(exam: dict, f: int) -> int:
@@ -318,6 +339,16 @@ def ft_target(exam: dict, f: int) -> int:
 
 
 def trim_first_time(exam_n: dict, merged: dict, n: int) -> tuple[dict, dict]:
+    """_trim_first_time, after exam n's D111 cuts and withdrawals (apply_cuts: a withdrawn carried task, e.g. lineage 9's
+    T915, leaves before the trim counts it, so it never takes a family's first-time place)."""
+    pre, cut = apply_cuts(merged, n)
+    e, info = _trim_first_time(exam_n, pre, n)
+    if cut["cut"] or cut["withdrawn"] or cut["emptied"]:
+        info = {**info, "cuts": cut}
+    return e, info
+
+
+def _trim_first_time(exam_n: dict, merged: dict, n: int) -> tuple[dict, dict]:
     """D99: lineage n's first-time set per family at most its target. Who stays: exam n's own (hand-listed) first-time
     tasks, then the others newest first (TID descending: lineage m's carried never-scored held-out tasks, an earlier
     carry-over). The rest (unseen by Jane) wait in `first_time_carry` (D50's key: the next boundary merges it back, and
@@ -460,6 +491,165 @@ def supersede_problems(exam: dict, tasks_dir: Path) -> list[str]:
             for old, new in sorted(superseded_in(tasks_dir, ids).items()) if old in ids]
 
 
+# ------------------------------------------------------------------------------------------------ lineage 10's freeze
+# D99 note 26: a Jane-on record line (task.json `jane_smoke`, scripts/era2_jane_smoke.py) reads "n 4: won with Jane calls
+# 3, won with 0 calls 0, lost with calls 1, lost with 0 calls 0: ..."; a condition reaches Jane when a success came after
+# a Jane call.
+JANE_WON = re.compile(r"won with Jane calls (\d+)")
+REFLEX_LINE = "won by the library's reflex, no decision by Jane"   # D99 note 26 ruling 2, every report beside its score
+# D108 rule 10: the 23 pool tasks whose camera frames are in the stored extra-frames set bda3a832 (never first-time)
+D108_POOL_FRAMES = tuple(f"T{i}" for i in [*range(401, 418), 420, *range(422, 427)])
+# D111 ruling 5: carried with their plain condition only unless a recorded win on the new world turns up
+D111_NOMINAL_ONLY = ("T916", "T972", "T973", "T974")
+
+
+def jane_reach(tj: dict, world_labs: tuple[str, ...] | list[str] | None) -> dict:
+    """D99 note 26: the task's challenge conditions with a success after a Jane call in its Jane-on record on the
+    lineage's world (task.json `jane_smoke`, its `lab` one of world_labs; None = any lab). -> {reaches: [conditions],
+    record: lab or None, why}."""
+    js = tj.get("jane_smoke") if isinstance(tj.get("jane_smoke"), dict) else None
+    if not js:
+        return {"reaches": [], "record": None, "why": "no Jane-on record (task.json jane_smoke)"}
+    lab = str(js.get("lab") or "")
+    if world_labs and not any(lab.startswith(str(w)) for w in world_labs):
+        return {"reaches": [], "record": lab or None,
+                "why": f"Jane-on record on lab {lab or '?'}, not the lineage's world {list(world_labs)}"}
+    out = []
+    for c in tj.get("conditions") or []:
+        if c == "nominal" or not isinstance(js.get(c), str):
+            continue
+        m = JANE_WON.search(js[c])
+        if m and int(m.group(1)) >= 1:
+            out.append(c)
+    return {"reaches": out, "record": lab or None,
+            "why": (f"reaches Jane on {', '.join(out)}" if out else "no challenge won after a Jane call (" + REFLEX_LINE + ")")}
+
+
+def read_conditions_table(path: Path | None, undecided: str = "keep") -> dict:
+    """Section B's D111 table (/data/jane-hegemon/era2/l10-conditions.json, era2-l10-records): {"tasks": {TID:
+    {"counts_toward_minimum": true|false|"unknown", "conditions": {condition: {"status": "win"|"CUT"|"needs_smoke",
+    "why": ...}}}}} -> {"conds": {TID: {condition: "win" | "cut: why" | "open: why"}}, "counts": {TID: True|False}}.
+    undecided="cut" treats a condition with no recorded win yet as cut (D111 at the cut-off, if Hegemon so rules);
+    "keep" (the dry builds) keeps it and lists it. Sealed tasks never appear here."""
+    out: dict = {"conds": {}, "counts": {}}
+    if not path:
+        return out
+    d = json.loads(Path(path).read_text())
+    for t, row in ((d.get("tasks") or {}) if isinstance(d, dict) else {}).items():
+        if not TID_RE.match(str(t)) or not isinstance(row, dict):
+            continue
+        if isinstance(row.get("counts_toward_minimum"), bool):
+            out["counts"][t] = row["counts_toward_minimum"]
+        for c, v in (row.get("conditions") or {}).items():
+            v = v if isinstance(v, dict) else {}
+            st = str(v.get("status") or "").lower()
+            why = str(v.get("why") or "")[:200]
+            if st == "win":
+                out["conds"].setdefault(t, {})[c] = "win"
+            elif st == "cut" or (undecided == "cut" and st):
+                out["conds"].setdefault(t, {})[c] = f"cut: {why or st}"
+            elif st:
+                out["conds"].setdefault(t, {})[c] = f"open: {why or st}"
+    return out
+
+
+def conditions_cut(table: dict, specs: dict[str, dict]) -> dict[str, dict[str, str]]:
+    """D111 ruling 4 as exam entries: {TID: {condition: why}} for every task of `specs` (TID -> spec with `conditions`):
+    a condition the table cuts, and every challenge condition of D111_NOMINAL_ONLY's tasks that the table does not
+    record a win for (ruling 5). A condition the table leaves open stays (listed by open_conditions; Hegemon rules at
+    the cut-off, read_conditions_table(undecided="cut")). table: read_conditions_table()."""
+    conds = (table or {}).get("conds") or {}
+    out: dict[str, dict[str, str]] = {}
+    for t, sp in sorted(specs.items()):
+        row = conds.get(t) or {}
+        for c in sp.get("conditions") or []:
+            v = row.get(c)
+            if v and v.startswith("cut: "):
+                out.setdefault(t, {})[c] = f"D111: no recorded win on the lineage's world ({v[5:]})"
+            elif t in D111_NOMINAL_ONLY and c != "nominal" and v != "win":
+                out.setdefault(t, {})[c] = "D111 ruling 5: carried with its plain condition only (no recorded win)"
+    return out
+
+
+def open_conditions(table: dict, specs: dict[str, dict]) -> dict[str, list[str]]:
+    """{TID: [conditions]} of `specs` the table has no win and no cut for yet (or does not list at all)."""
+    conds = (table or {}).get("conds") or {}
+    out: dict[str, list[str]] = {}
+    for t, sp in sorted(specs.items()):
+        row = conds.get(t) or {}
+        left = [c for c in sp.get("conditions") or [] if not (row.get(c) or "").startswith(("win", "cut: "))]
+        if left:
+            out[t] = left
+    return out
+
+
+def apply_cuts(e: dict, n: int | None = None) -> tuple[dict, dict]:
+    """Apply the exam's `era2.conditions_cut` and `era2.withdrawn` to its graduated and first-time tasks (and the carry):
+    a cut condition leaves the task's `conditions` (order kept); a task left with no condition, or withdrawn, leaves
+    the exam for era2.reserve with the reason. Idempotent. The driver calls it after its graduation and rotation
+    (rotate_graduation, trim_first_time), where a carried task's spec is rebuilt from lineage m's. -> (exam, info)."""
+    e = json.loads(json.dumps(e))
+    x = e.get("era2") or {}
+    cut = x.get("conditions_cut") or {}
+    wd = x.get("withdrawn") or {}
+    info: dict = {"cut": {}, "withdrawn": [], "emptied": []}
+    if not cut and not wd:
+        return e, info
+    reserve = dict(x.get("reserve") or {})
+    blocks = [("graduated", (e.get("graduated") or {}).get("tasks")),
+              ("first_time", (e.get("first_time") or {}).get("tasks")),
+              ("first_time_carry", (e.get("first_time_carry") or {}).get("tasks"))]
+    for where, tasks in blocks:
+        if not isinstance(tasks, dict):
+            continue
+        for t in sorted(tasks):
+            sp = tasks[t]
+            why = None
+            if t in wd:
+                why = f"withdrawn: {wd[t]}"
+                info["withdrawn"].append(t)
+            elif t in cut and isinstance(sp, dict):
+                keep = [c for c in sp.get("conditions") or [] if c not in cut[t]]
+                gone = [c for c in sp.get("conditions") or [] if c in cut[t]]
+                if gone:
+                    info["cut"][t] = gone
+                if not keep:
+                    why = "D111: no condition with a recorded win is left"
+                    info["emptied"].append(t)
+                else:
+                    sp["conditions"] = keep
+            if why:
+                tasks.pop(t)
+                fam = FAM.spec_family(sp) if isinstance(sp, dict) else None
+                reserve[t] = {"family": int(fam or 0), **({"out_at": n} if n else {}), "why": why, "left": where}
+        if where == "first_time" and isinstance(tasks, dict):
+            dev = (e.get("first_time") or {}).get("dev")
+            if isinstance(dev, list):
+                e["first_time"]["dev"] = [t for t in dev if t in tasks]
+    e["era2"] = {**x, "reserve": dict(sorted(reserve.items()))}
+    return e, info
+
+
+def trained_ids(exam: dict) -> set[str]:
+    """D108 rule 10: task ids with camera frames in a stored set the exam names (night.frames_extra.set, vlm.data
+    .multiscene_set), read from the set's rows when the set is on this host, plus D108's own list (bda3a832)."""
+    ids = set(D108_POOL_FRAMES)
+    shas = {((exam.get("night") or {}).get("frames_extra") or {}).get("set"),
+            (((exam.get("vlm") or {}).get("data")) or {}).get("multiscene_set")} - {None, ""}
+    for sha in sorted(shas):
+        try:
+            from data.multiscene import build as MB  # noqa: PLC0415 - only when a set is named
+            _man, rows = MB.load_set(MB.find_set(sha), verify_files=False)
+        except Exception:  # noqa: BLE001 - a set not on this host: D108's list stands for it
+            continue
+        for r in rows:
+            s = str(r.get("scenario") or r.get("task") or "")
+            t = s.split("/", 1)[0]
+            if TID_RE.match(t):
+                ids.add(t)
+    return ids
+
+
 def ready_tasks(tasks_dir: Path, used: set[str], n: int, ledger: dict) -> dict[str, dict]:
     """READY tasks (task.json pool "ready") no exam names, authored for lineage <= n, D83-admitted: TID -> task.json."""
     L = _lineages()
@@ -574,10 +764,15 @@ def seed_pages(n: int, exam: dict, repo: Path = REPO) -> dict:
 def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, used: set[str], *,
               lanes: int | None = None, max_hours: float = 10.0, p4a_conditions: int = DEFAULT_P4A_CONDITIONS,
               known_cap: int | None = None, ft_split: dict | None = None, targets: dict | None = None,
-              cell_min: dict | None = None) -> dict:
+              cell_min: dict | None = None, allow_short: str | None = None,
+              world_labs: tuple[str, ...] | list[str] | None = None, cuts_table: dict | None = None,
+              withdrawn: dict | None = None) -> dict:
     """The step exam (lineage n) from lineage m's exam, the task packages and the ready pool. -> {exam, report}.
     cell_min: {"<family>": Isaac lane-minutes a cell} for families slower than ISAAC_CELL_MIN (written to era2.cell_min
-    and used for the wall time; absent = every cell at ISAAC_CELL_MIN, as before)."""
+    and used for the wall time; absent = every cell at ISAAC_CELL_MIN, as before).
+    allow_short: the recorded reason of a short step (D107 rule 2; with it a rule-C-only family takes its non-dim new
+    tasks, D99 note 25); world_labs: the lab commits whose Jane-on records count (D99 note 26; None = any);
+    cuts_table: read_conditions_table() of section B's D111 table; withdrawn: {TID: why} kept out of the exam."""
     L = _lineages()
     m = n - 1
     lanes = plan_lanes(n) if lanes is None else int(lanes)
@@ -621,8 +816,11 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                                        for t in sorted(ts) if "family" in ready[t]]
                                   for f, ts in by_fam.items() if f in tg and any("family" in ready[t] for t in ts)})
     report["lighting_mix"] = mix
-    light_hold = {int(v["family"]): v["message"] for v in mix["violations"]
-                  if mix["gate"] and v["family"] is not None and int(v["family"]) != 0}
+    light_viol: dict[int, list[dict]] = {}
+    for v in mix["violations"]:
+        if mix["gate"] and v["family"] is not None and int(v["family"]) != 0:
+            light_viol.setdefault(int(v["family"]), []).append(v)
+    label = lambda t: (led_idx.get(t) or {}).get("lighting_label") or "?"   # noqa: E731
     known_new: dict[str, dict] = {}
     ft_new: dict[str, dict] = {}
     widths = {"dev": int((exam_m.get("dev_reps") or {}).get("default") or exam_m["reps"]), "guard": int(exam_m["reps"]),
@@ -634,20 +832,64 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
             offs[split] = [win[0], win[1]]
     room_used: dict[str, int] = {}
     fams_m = set(FAM.families(exam_m)) if FAM.era2(exam_m) else set()
+    # lineage m's tasks that come back by the driver's graduation (known + first-time dev; sealed ones are counts only)
+    carried: dict[int, list[str]] = {}
+    for t, sp in grad_m.items():
+        carried.setdefault(FAM.spec_family(sp) or 0, []).append(t)
+    for t in ft_m.get("dev") or []:
+        sp = (ft_m.get("tasks") or {}).get(t)
+        if sp:
+            carried.setdefault(FAM.spec_family(sp) or 0, []).append(t)
+    wd = dict(withdrawn or {})
     held: dict[str, dict] = {}
+    held_new: dict[str, dict] = {}
+    lighting_missed: dict[str, list[str]] = {}
+    dim_refused: dict[str, list[str]] = {}
+    reach = {t: jane_reach(ready[t], world_labs) for t in ready}
+    for t, ok in (((cuts_table or {}).get("counts")) or {}).items():   # section B's note-26 audit of the records
+        if t in reach and ok and not reach[t]["reaches"]:
+            reach[t] = {"reaches": ["(section B's record)"], "record": "l10-conditions.json",
+                        "why": "reaches Jane (section B's D111/note-26 table)"}
+        elif t in reach and ok is False and reach[t]["reaches"]:
+            reach[t] = {"reaches": [], "record": "l10-conditions.json",
+                        "why": f"no challenge won after a Jane call (section B's table; {REFLEX_LINE})"}
     for f in list(fams):
         want_k = int(tg[f]["known"]) - (1 if f == 0 else 0) - (len(keep0) if f == 0 else 0)
         want_f = int(tg[f]["first_time"])
         pool = sorted(by_fam.get(f, []))
-        if f in light_hold:   # D99 note 9 gate (step 2 on): the family waits for a lit task
-            fams.remove(f)
-            held[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "ready": len(pool),
-                            "lighting": [v["message"] for v in mix["violations"] if v["family"] == str(f)]}
-            continue
-        marked_d = [t for t in pool if ready[t].get("origin") == FAM.ORIGIN_DIRECT]
-        marked_f = [t for t in pool if ready[t].get("origin") == "first-time"]
+        existing = f == 0 or f in fams_m
+        rules = {v["rule"] for v in light_viol.get(f, [])}
+        msgs = [v["message"] for v in light_viol.get(f, [])]
+        if rules:   # D99 note 9 gate (step 2 on)
+            if allow_short and rules == {"C"}:   # D99 note 25: only the bright-or-variable miss; non-dim new tasks go in
+                lighting_missed[str(f)] = msgs
+            elif existing:   # an entered family stays (its tasks come back by graduation); its NEW tasks wait
+                held_new[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "ready": len(pool),
+                                    "lighting": msgs, "waiting": pool}
+                pool = []
+            else:            # a new family waits for a lit task
+                fams.remove(f)
+                held[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "ready": len(pool), "lighting": msgs}
+                continue
+        if mix["gate"] and f != 0 and pool:   # D99 note 25: no dim task takes the family's dim share over half
+            sup_t = {t: set(supersedes_of(ready[t])) for t in pool}
+            base = [t for t in carried.get(f, []) if t not in wd]
+            acc: list[str] = []
+            for t in sorted(pool, key=lambda t: (label(t) == "dim", t)):
+                if label(t) == "dim":
+                    gone = set().union(sup_t[t], *(sup_t[a] for a in acc))
+                    fam_now = [b for b in base if b not in gone] + acc + [t]
+                    if 2 * sum(1 for b in fam_now if label(b) == "dim") > len(fam_now):
+                        dim_refused.setdefault(str(f), []).append(t)
+                        continue
+                acc.append(t)
+            pool = sorted(acc)
+        rank = lambda t: (not reach[t]["reaches"], t)   # noqa: E731 - D99 note 26: tasks that reach Jane first
+        marked_d = sorted((t for t in pool if ready[t].get("origin") == FAM.ORIGIN_DIRECT), key=rank)
+        marked_f = sorted((t for t in pool if ready[t].get("origin") == "first-time"), key=rank)
         free = [t for t in pool if t not in marked_d and t not in marked_f]
         random.Random(f"{seed}/family-{f}").shuffle(free)
+        free.sort(key=lambda t: not reach[t]["reaches"])   # stable: the seeded order within each group
         new_f = f != 0 and f not in fams_m   # D99 note 5 ruling 3: a new family enters only at the minimum
         need = {k: min(v, int(tg[f][k])) for k, v in FAM.ENTRY_MIN.items()} if new_f else {"known": 0, "first_time": 0}
         # first-time: the marked ones first, then unmarked, each room-balanced (D88's selection; its per-room cap
@@ -665,10 +907,16 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
             joined += got
         free = [t for t in free if t not in joined]
         direct = (marked_d + free)[:max(0, want_k)] if f != 0 else marked_d[:max(0, want_k)]
-        if new_f and (len(direct) < need["known"] or len(joined) < need["first_time"]):
+        # D99 note 26: the minimum counts only tasks with a challenge won after a Jane call on the lineage's world
+        n26 = new_f and world_labs is not None   # D99 note 26 (lineage 10 on: the CLI passes the world's labs)
+        cnt_d = [t for t in direct if reach[t]["reaches"]] if n26 else direct
+        cnt_f = [t for t in joined if reach[t]["reaches"]] if n26 else joined
+        if new_f and (len(cnt_d) < need["known"] or len(cnt_f) < need["first_time"]):
             fams.remove(f)
-            held[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "direct": len(direct),
-                            "first_time": len(joined), "ready": len(pool), "min": need}
+            held[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "direct": len(cnt_d),
+                            "first_time": len(cnt_f), "ready": len(pool), "min": need,
+                            **({"reflex_only": sorted(t for t in direct + joined if not reach[t]["reaches"])}
+                               if len(cnt_d) < len(direct) or len(cnt_f) < len(joined) else {})}
             continue
         room_used = used_here
         for t in joined:
@@ -676,10 +924,11 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         for t in direct:
             known_new[t] = {**L._task_spec(ready[t]), "family": f, "origin": FAM.ORIGIN_DIRECT, "authored_for": n,
                             "offsets": dict(offs)}
+        back = sorted(t for t in carried.get(f, []) if t not in wd) if f != 0 else []
         got_k = len(direct) + ((1 + len(keep0)) if f == 0 else 0)
         sf = {}
-        if got_k < int(tg[f]["known"]):
-            sf["known"] = int(tg[f]["known"]) - got_k
+        if got_k + len(back) < int(tg[f]["known"]):
+            sf["known"] = int(tg[f]["known"]) - got_k - len(back)
         if len(joined) < want_f:
             sf["first_time"] = want_f - len(joined)
         if sf:
@@ -687,13 +936,21 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         report.setdefault("per_family", {})[str(f)] = {
             "name": FAM.FAMILIES[f], "known": got_k, "first_time": len(joined), "ready": len(pool),
             "direct": sorted(direct), "first_time_tasks": sorted(joined),
+            **({"carried": back} if back else {}),
             **({"base_conditions": conds, "graduated_kept": keep0,
                 "kept_rooms": sorted({rooms[t] for t in keep0}), "kept_verbs": sorted({verbs[t] for t in keep0}),
                 "candidates": len(cand), "candidate_rooms": len(set(rooms.values())),
                 "candidate_verbs": len(set(verbs.values()))} if f == 0 else {})}
     new_all = [f for f in sorted(tg) if f != 0 and f not in fams_m]
     qual = [f for f in new_all if str(f) not in held]
-    report.update({"families": fams, "targets": {str(f): tg[f] for f in fams}, "held": held,
+    lighting_missed = {f: v for f, v in lighting_missed.items() if f not in held}
+    # D99 note 26 ruling 2: a joined task whose Jane-on record shows no challenge won after a Jane call (any family but
+    # pick-and-place), or a new family's task without a record: an extra, reported with the line
+    reflex = {t: reach[t]["why"] for t in sorted(list(known_new) + list(ft_new))
+              if world_labs is not None and t in reach and not reach[t]["reaches"]
+              and (FAM.task_family(ready[t]) not in fams_m or reach[t]["record"]) and FAM.task_family(ready[t]) != 0}
+    report.update({"families": fams, "targets": {str(f): tg[f] for f in fams}, "held": held, "held_new": held_new,
+                   "lighting_missed": lighting_missed, "dim_refused": dim_refused, "reflex_only": reflex,
                    "new_families": new_all, "qualifying": qual, "min_families": FAM.STEP_MIN_FAMILIES,
                    "ready": len(qual) >= min(FAM.STEP_MIN_FAMILIES, len(new_all))})
     rule_a = [v["message"] for v in mix["violations"] if mix["gate"] and v["rule"] == "A"]
@@ -715,6 +972,14 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                         "why": f"superseded by {new} (its task.json `supersedes`) at the {m} -> {n} boundary: one exam "
                                f"never holds both"}
     report["superseded"] = dict(sorted(sup.items()))
+    for f, v in (report.get("per_family") or {}).items():   # a carried task superseded by a new one does not come back
+        if v.get("carried"):
+            v["carried"] = [t for t in v["carried"] if t not in sup]
+            tgt = int(tg[int(f)]["known"])
+            if v["known"] + len(v["carried"]) < tgt:
+                report["shortfall"].setdefault(f, {})["known"] = tgt - v["known"] - len(v["carried"])
+            elif "known" in (report["shortfall"].get(f) or {}):
+                report["shortfall"][f].pop("known")
     # the exam
     e = json.loads(json.dumps(exam_m))
     for k in ("first_time_carry",):
@@ -742,6 +1007,36 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
               "era2_step": {"n": step, "end_after_gen": 1},
               "era2": {**params, "targets": {str(f): tg[f] for f in fams}, "reserve": reserve,
                        **({"cell_min": {str(k): float(v) for k, v in cell_min.items()}} if cell_min else {})}})
+    # lineage 10's freeze (D107, D99 notes 25-26, D111, D99 note 24): recorded in the exam, applied to its tasks here and
+    # again by the driver after its graduation (rotate_graduation, trim_first_time call apply_cuts)
+    x = e["era2"]
+    if lighting_missed:
+        x["lighting_missed"] = {f: v for f, v in sorted(lighting_missed.items())}
+    if reflex:
+        x["reflex_only"] = {t: REFLEX_LINE for t in reflex}
+    if allow_short:
+        x["short_step"] = {"why": str(allow_short), "ready": bool(report["ready"]), "qualifying": qual,
+                           "new_families": new_all, "min_families": FAM.STEP_MIN_FAMILIES,
+                           "held": {f: (h.get("lighting") or [f"below the minimum {h['min']['known']} + "
+                                                               f"{h['min']['first_time']} (D99 notes 5, 26)"])
+                                    for f, h in sorted(held.items())},
+                           **({"held_new_tasks": {f: h["lighting"] for f, h in sorted(held_new.items())}} if held_new else {}),
+                           **({"lighting_override": sorted(lighting_missed)} if lighting_missed else {})}
+    if wd:
+        x["withdrawn"] = {t: str(w) for t, w in sorted(wd.items())}
+    specs = {**{t: L._task_spec(sp) for t, sp in grad_m.items()},
+             **{t: L._task_spec(sp) for t, sp in ((ft_m.get("tasks") or {}) if ft_m else {}).items()
+                if t in (ft_m.get("dev") or [])},
+             **e["graduated"]["tasks"], **((e.get("first_time") or {}).get("tasks") or {})}
+    cc = conditions_cut(cuts_table or {}, specs)
+    if cc:
+        x["conditions_cut"] = cc
+    e, cut_info = apply_cuts(e, n)
+    report["conditions_cut"] = cc
+    report["cut_applied"] = cut_info
+    live = {t: {"conditions": [c for c in sp.get("conditions") or [] if c not in cc.get(t, {})]}
+            for t, sp in specs.items() if t not in wd and t not in sup and t not in reserve}
+    report["open_conditions"] = open_conditions(cuts_table or {}, live) if cuts_table else {}
     report["dollar_terms"] = raise_dollar_terms(e)   # D101 addendum 1, ruling 2
     # the wrist sensor's faults per profile (stage/variants/touch.toml; floor/touchfaults.py, stage/touchspec.py): in the
     # exam file, so in its digest; reg is none, hard perturbs the wrist as it does the cameras and the gripper sensors
@@ -800,6 +1095,9 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                  + (" D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges "
                     "(era2.dollar_terms); only the time terms bind." if report["dollar_terms"] else ""))
     report["problems"] = FAM.check_exam(e) + supersede_problems(e, tdir) + reindex_problems(exam_m, e)
+    trained = trained_ids(e)
+    report["problems"] += [f"first-time {t}: Jane has trained on its frames (D108 rule 10): known only"
+                           for t in sorted((e.get("first_time") or {}).get("tasks") or {}) if t in trained]
     report["problems"] += [f"sense_touch: no table for profile {p_}" for p_ in e["profiles"] if p_ not in e["sense_touch"]]
     sp = seed_pages(n, e)
     if sp:
@@ -866,12 +1164,35 @@ def text_report(r: dict) -> str:
             out.append(f"    direct-known: {', '.join(v['direct'])}")
         if v.get("first_time_tasks"):
             out.append(f"    first-time: {', '.join(v['first_time_tasks'])}")
+        if v.get("carried"):
+            out.append(f"    carried from lineage {r['from']} (known stay known, first-time dev graduate): "
+                       f"{', '.join(v['carried'])}")
     for f, h in (r.get("held") or {}).items():
         if h.get("lighting"):
             out.append(f"  family {f} ({h['short']}): held by the lighting gate (D99 note 9): {'; '.join(h['lighting'])}")
             continue
         out.append(f"  family {f} ({h['short']}): {h['direct']} direct-known, {h['first_time']} first-time READY: below "
-                   f"the minimum {h['min']['known']} + {h['min']['first_time']}, held to the next step")
+                   f"the minimum {h['min']['known']} + {h['min']['first_time']}, held to the next step"
+                   + (f" (not counted, no challenge won after a Jane call on the lineage's world, D99 note 26: "
+                      f"{', '.join(h['reflex_only'])})" if h.get("reflex_only") else ""))
+    for f, h in (r.get("held_new") or {}).items():
+        out.append(f"  family {f} ({h['short']}): stays with its lineage-{r['from']} tasks; its new tasks "
+                   f"{', '.join(h['waiting']) or '-'} wait (lighting gate, D99 note 9): {'; '.join(h['lighting'])}")
+    for f, msgs in (r.get("lighting_missed") or {}).items():
+        out.append(f"  family {f}: lighting miss stated in every report (D99 note 25, applied with --allow-short): "
+                   f"{'; '.join(msgs)}")
+    for f, ts in (r.get("dim_refused") or {}).items():
+        out.append(f"  family {f}: dim task(s) {', '.join(ts)} not added (the family's dim share would go over half, "
+                   f"D99 note 25)")
+    for t, why in (r.get("reflex_only") or {}).items():
+        out.append(f"  {t}: an extra, not counted toward a minimum (D99 note 26): {why}")
+    if r.get("open_conditions"):
+        oc = r["open_conditions"]
+        out.append(f"  D111: {sum(len(v) for v in oc.values())} condition(s) of {len(oc)} task(s) have no recorded win and "
+                   f"no cut yet (kept in this build; --undecided cut at the cut-off if Hegemon so rules): "
+                   + "; ".join(f"{t} {', '.join(cs)}" for t, cs in oc.items()))
+    for t, cs in (r.get("conditions_cut") or {}).items():
+        out.append(f"  {t}: conditions cut (D111, an exam entry): " + "; ".join(f"{c} ({w})" for c, w in cs.items()))
     for o, t in (r.get("superseded") or {}).items():
         out.append(f"  superseded: {o} -> reserve ({t} supersedes it; one exam never holds both)")
     out.append(f"  shortfall (the step waits for these; never faked): {r['shortfall'] or 'none'}")
@@ -931,6 +1252,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--lab-commit", default=None,
                    help="the step lineage's lab pin (exam key lab_commit; default: lineage m's). It must be a descendant "
                         "of lineage m's pin (lab main never moves a running lineage; a pin only moves forward)")
+    p.add_argument("--allow-short", action="store_true",
+                   help="D107 rule 2: write the step exam even when fewer new families qualify than the minimum, and "
+                        "let a family missing only rule C take its non-dim new tasks (D99 note 25); needs --why")
+    p.add_argument("--why", default=None, help="the recorded reason of --allow-short (era2.short_step.why)")
+    p.add_argument("--world-labs", default=None,
+                   help="comma-separated lab commits whose Jane-on records count toward a new family's minimum "
+                        "(D99 note 26; default: --lab-commit and, for step 2, 0c2757a, the world-l10 commit)")
+    p.add_argument("--conditions", default=None,
+                   help="section B's D111 table (l10-conditions.json): cut conditions without a recorded win")
+    p.add_argument("--undecided", choices=("keep", "cut"), default="keep",
+                   help="a condition --conditions has no win or cut for yet: keep it (dry builds) or cut it (D111 at the "
+                        "cut-off, when Hegemon rules so)")
+    p.add_argument("--withdraw", action="append", default=[], metavar="TID:WHY",
+                   help="keep a task out of the exam whatever the graduation or the Vault's carry brings (era2.withdrawn)")
     p.add_argument("--write", action="store_true", help="write pack/exams/lineage-<n>.json (never over an existing one)")
     p.add_argument("--json", action="store_true")
     cr = sub.add_parser("check-ready", help="every READY Era-2 task (and --exam's tasks) compiles and dry-builds here "
@@ -965,16 +1300,35 @@ def main(argv: list[str] | None = None) -> int:
     if a.ft_dev is not None or a.ft_heldout is not None:
         split = {"dev": a.ft_dev if a.ft_dev is not None else FAM.DEFAULT_FT_SPLIT["dev"],
                  "heldout": a.ft_heldout if a.ft_heldout is not None else FAM.DEFAULT_FT_SPLIT["heldout"]}
+    if a.allow_short and not (a.why or "").strip():
+        print("refused: --allow-short needs --why (D107 rule 2: the override is recorded with its reason)", file=sys.stderr)
+        return 2
+    wl = [x for x in (a.world_labs or "").split(",") if x.strip()] or \
+        [x for x in ([a.lab_commit] + (["0c2757a"] if a.step == 2 else [])) if x]
+    wd = {}
+    for w in a.withdraw:
+        t, _, why = w.partition(":")
+        if not TID_RE.match(t.strip()) or not why.strip():
+            print(f"refused: --withdraw {w!r}: want TID:why", file=sys.stderr)
+            return 2
+        wd[t.strip()] = why.strip()
     out = plan_step(a.step, n, exam_m, Path(a.tasks_dir), ledger, used_ids(exams, n - 1), lanes=a.lanes,
                     max_hours=a.max_hours, p4a_conditions=a.p4a_conditions, known_cap=a.known_cap, ft_split=split,
                     targets=json.loads(a.targets) if a.targets else None,
-                    cell_min=json.loads(a.cell_min) if a.cell_min else None)
+                    cell_min=json.loads(a.cell_min) if a.cell_min else None,
+                    allow_short=a.why.strip() if a.allow_short else None, world_labs=wl or None,
+                    cuts_table=read_conditions_table(Path(a.conditions), a.undecided) if a.conditions else None,
+                    withdrawn=wd or None)
     if a.lab_commit:   # the step lineage's lab pin (exam key lab_commit; lineage.sh JH_LAB_COMMIT, stage/conformance)
         out["report"]["lab_commit"] = set_lab_pin(out["exam"], a.lab_commit, str(exam_m.get("lab_commit") or ""))
     print(json.dumps(out["report"], indent=1) if a.json else text_report(out["report"]))
     if a.write:
-        if not out["report"].get("ready", True):
-            print("refused: the step exam is not ready (D99 note 5 ruling 3); nothing written", file=sys.stderr)
+        if not out["report"].get("ready", True) and not a.allow_short:
+            print("refused: the step exam is not ready (D99 note 5 ruling 3); nothing written (D107: --allow-short --why)",
+                  file=sys.stderr)
+            return 3
+        if out["report"].get("lighting_refused"):
+            print("refused: the lighting gate's rule A (D99 note 9) is not overridden by --allow-short", file=sys.stderr)
             return 3
         dst = exams / f"lineage-{n}.json"
         if dst.exists():

@@ -536,6 +536,176 @@ class StepMinimum(unittest.TestCase):
                 self.assertFalse((exams / "lineage-9.json").exists())
 
 
+class Lineage10Freeze(unittest.TestCase):
+    """Lineage 10's freeze (brief A3; D107 rule 2; D99 notes 9, 24-26; D111): an entered family held by the lighting
+    gate keeps every task it had in lineage m's exam (known stay known, first-time dev graduate, a superseded task is
+    replaced, carried sealed stay first-time) and only its NEW tasks are subject to the hold; --allow-short applies
+    note 25; a new family's minimum counts only tasks that reach Jane; D111 cuts and withdrawals survive the driver's
+    graduation."""
+
+    def world(self, d: Path):
+        from scripts.tests.test_lineages import EXAM2
+        td = d / "tasks"
+        ex = json.loads(json.dumps(EXAM2))
+        ex["conditions"] = ["nominal", "v1:a", "v1:b", "v2:a", "v2:b", "v2:c", "v2:d"]
+        ex["dev_reps"] = {"default": 6}
+        p4a = ftfakes.make_tasks(td, 6, first=401)
+        carried = ftfakes.make_tasks(td, 7, first=601)    # T601-T607: lineage m's Era-2 tasks
+        fam = {"T601": 1, "T602": 3, "T603": 3, "T604": 3, "T605": 1, "T606": 3, "T607": 1}
+        off = {"dev": [0, 5], "guard": [0, 3], "train": [0, 1]}
+        ex.update({"era": 2, "families": [0, 1, 3], "task_family": 0, "era2_step": {"n": 1, "end_after_gen": 1},
+                   "era2": {"known_cap": 7, "ft_split": {"dev": 2, "heldout": 1}, "reserve": {}}})
+        ex["graduated"] = {"tasks": {**{t: {**sp, "family": 0, "from_lineage": 7, "offsets": off} for t, sp in p4a.items()},
+                                     **{t: {**carried[t], "family": fam[t], "origin": "era2-direct", "authored_for": 9,
+                                            "offsets": off} for t in ("T601", "T602", "T603")}}}
+        ex["first_time"] = {"tasks": {t: {**carried[t], "family": fam[t]} for t in ("T604", "T605")},
+                            "dev": ["T604", "T605"], "reps": 2}
+        labels = {"T601": "dim", "T602": "normal", "T603": "dim", "T604": "dim", "T605": "normal"}
+        # new READY tasks
+        new = ftfakes.make_tasks(td, 4, first=701) | ftfakes.make_tasks(td, 4, first=801) | ftfakes.make_tasks(td, 3, first=811)
+        spec = {"T701": (3, "first-time", "normal"), "T702": (3, "first-time", "dim"),
+                "T703": (1, "era2-direct", "normal"), "T704": (1, "first-time", "normal"),
+                "T801": (5, "era2-direct", "variable"), "T802": (5, "first-time", "variable"),
+                "T803": (5, "first-time", "normal"), "T804": (5, "first-time", "variable"),
+                "T811": (8, "era2-direct", "bright"), "T812": (8, "first-time", "bright"),
+                "T813": (8, "first-time", "normal")}
+        reach = {"T801": 2, "T802": 3, "T803": 1, "T804": 0, "T811": 0, "T812": 0, "T813": 0}
+        for i, t in enumerate(sorted(new)):
+            f, origin, lb = spec[t]
+            tj = json.loads((td / t / "task.json").read_text())
+            extra = {"family": f, "origin": origin, "pool": "ready", "room": f"room-{i}", "authored_for": 5}   # pre-D83
+            if t == "T703":
+                extra["supersedes"] = "T601"
+            if t in reach:
+                c = tj["conditions"][1]
+                extra["jane_smoke"] = {"lab": "0c2757a", c: f"n 4: won with Jane calls {reach[t]}, won with 0 calls "
+                                                           f"{4 - reach[t]}, lost with calls 0, lost with 0 calls 0"}
+            (td / t / "task.json").write_text(json.dumps({**tj, **extra}))
+            labels[t] = lb
+        ledger = {"tasks": [{"task": t, "lighting_label": lb} for t, lb in sorted(labels.items())]}
+        targets = {str(f): {"known": 5, "first_time": 3} for f in (1, 3, 5, 8)} | {"0": {"known": 7, "first_time": 3}}
+        used = set(ex["graduated"]["tasks"]) | set(ex["first_time"]["tasks"]) | {"T606", "T607"}
+        return ex, td, ledger, targets, used
+
+    def test_a_held_family_keeps_every_task_and_only_new_tasks_wait(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            ex, td, ledger, tg, used = self.world(Path(d))
+            plain = E2.plan_step(2, 10, ex, td, ledger, used, lanes=70, targets=tg, world_labs=["0c2757a"])
+            e, r = plain["exam"], plain["report"]
+            self.assertEqual(e["families"], [0, 1, 3, 5])           # 1 and 3 stay; 8 is held (D99 note 26)
+            self.assertEqual(sorted(r["held_new"]), ["1", "3"])     # without the override their new tasks wait
+            self.assertNotIn("T701", E2.exam_ids(e))
+            self.assertNotIn("T703", E2.exam_ids(e))
+            self.assertEqual((r["held"]["8"]["direct"], r["held"]["8"]["first_time"]), (0, 0))
+            self.assertEqual(r["held"]["8"]["reflex_only"], ["T811", "T812", "T813"])
+            self.assertEqual(r["qualifying"], [5])
+            self.assertFalse(r["ready"])
+            self.assertNotIn("short_step", e["era2"])
+            short = E2.plan_step(2, 10, ex, td, ledger, used, lanes=70, targets=tg, world_labs=["0c2757a"],
+                                 allow_short="D107 rule 2: test", withdrawn={"T607": "D99 note 24: fails its bar"},
+                                 cuts_table={"conds": {"T603": {ex["graduated"]["tasks"]["T603"]["conditions"][1]:
+                                                                "cut: no recorded win"}}})
+            e, r = short["exam"], short["report"]
+            self.assertEqual(e["families"], [0, 1, 3, 5])
+            self.assertEqual(sorted(e["era2"]["lighting_missed"]), ["1", "3"])   # D99 note 25
+            self.assertEqual(e["era2"]["short_step"]["why"], "D107 rule 2: test")
+            self.assertEqual(e["era2"]["short_step"]["qualifying"], [5])
+            self.assertIn("8", e["era2"]["short_step"]["held"])
+            self.assertIn("T701", e["first_time"]["tasks"])          # family 3's non-dim new task goes in
+            self.assertEqual(r["dim_refused"], {"3": ["T702"]})     # 3 of 5 dim would be over half
+            self.assertIn("T703", e["graduated"]["tasks"])           # family 1's new direct-known task supersedes T601
+            self.assertEqual(r["superseded"], {"T601": "T703"})
+            self.assertIn("T804", e["first_time"]["tasks"])          # an extra of a family that qualifies without it
+            self.assertEqual(e["era2"]["reflex_only"], {"T804": E2.REFLEX_LINE})
+            self.assertEqual(e["era2"]["withdrawn"], {"T607": "D99 note 24: fails its bar"})
+            c603 = ex["graduated"]["tasks"]["T603"]["conditions"][1]
+            self.assertEqual(e["era2"]["conditions_cut"], {"T603": {c603: "D111: no recorded win on the lineage's world "
+                                                                          "(no recorded win)"}})
+            # the driver's graduation (scripts/lineages.py graduate): lineage m's known move on, its first-time dev
+            # graduate, its never-scored held-out come back from the Vault (T606, T607), then rotation and trim
+            grad = {"graduated": {"tasks": {**{t: dict(sp) for t, sp in ex["graduated"]["tasks"].items()},
+                                            **{t: {**ex["first_time"]["tasks"][t], "from_lineage": 9,
+                                                   "was": "first-time-dev"} for t in ("T604", "T605")}}}}
+            pkgs = {t: json.loads((td / t / "task.json").read_text()) for t in ("T606", "T607")}
+            carried = {t: {**L._task_spec(pkgs[t]), "family": {"T606": 3, "T607": 1}[t]} for t in pkgs}
+            merged = L.merge_graduation(e, grad, carried, ex)
+            rot, rinfo = E2.rotate_graduation(ex, e, merged, grad, 10)
+            fin, tinfo = E2.trim_first_time(e, rot, 10)
+            g = fin["graduated"]["tasks"]
+            for t in ("T602", "T603", "T604", "T605", "T703"):    # known stay known, dev graduate, the new one in
+                self.assertIn(t, g)
+            self.assertNotIn("T601", g)                               # superseded: replaced by T703
+            self.assertEqual(g["T603"]["conditions"], ["nominal"])   # the D111 cut survives the graduation's spec
+            self.assertIn("T606", fin["first_time"]["tasks"])         # carried sealed: still first-time (family listed)
+            self.assertNotIn("T607", E2.exam_ids(fin))                # withdrawn: neither first-time nor carried
+            self.assertIn("withdrawn", fin["era2"]["reserve"]["T607"]["why"])
+            self.assertNotIn("T606", (fin.get("first_time_carry") or {}).get("tasks") or {})
+            self.assertEqual(FAM.check_exam(fin), [])
+            self.assertEqual(E2.supersede_problems(fin, td), [])
+            # idempotent: the driver may run rotation and trim again on re-entry
+            self.assertEqual(E2.apply_cuts(fin, 10)[0], fin)
+
+    def test_section_b_table(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "c.json"
+            p.write_text(json.dumps({"tasks": {
+                "T916": {"counts_toward_minimum": False, "conditions": {
+                    "nominal": {"status": "needs_smoke", "why": "no record"},
+                    "v:occupied": {"status": "CUT", "why": "routine fault"}, "v:tip": {"status": "CUT", "why": "fault"}}},
+                "T934": {"counts_toward_minimum": True, "conditions": {"nominal": {"status": "win"},
+                                                                       "v:pinned": {"status": "win"}}},
+                "Sxyz": {"conditions": {}}}}))
+            t = E2.read_conditions_table(p)
+            self.assertEqual(t["counts"], {"T916": False, "T934": True})
+            self.assertEqual(t["conds"]["T916"]["v:occupied"], "cut: routine fault")
+            self.assertTrue(t["conds"]["T916"]["nominal"].startswith("open: "))
+            self.assertNotIn("Sxyz", t["conds"])
+            specs = {"T916": {"conditions": ["nominal", "v:occupied", "v:tip"]},
+                     "T934": {"conditions": ["nominal", "v:pinned", "v:half"]}}
+            self.assertEqual(sorted(E2.conditions_cut(t, specs)["T916"]), ["v:occupied", "v:tip"])
+            self.assertEqual(E2.open_conditions(t, specs), {"T916": ["nominal"],
+                                                            "T934": ["v:half"]})
+            cut = E2.read_conditions_table(p, "cut")                 # D111 at the cut-off, if Hegemon so rules
+            self.assertEqual(sorted(E2.conditions_cut(cut, specs)["T916"]), ["nominal", "v:occupied", "v:tip"])
+            # a task with every condition cut leaves the exam for the reserve
+            e = {"era": 2, "families": [0, 1], "graduated": {"tasks": {"T916": {**specs["T916"], "family": 1}}},
+                 "era2": {"conditions_cut": E2.conditions_cut(cut, specs), "reserve": {}}}
+            out, info = E2.apply_cuts(e, 10)
+            self.assertEqual(out["graduated"]["tasks"], {})
+            self.assertEqual(info["emptied"], ["T916"])
+            self.assertIn("no condition with a recorded win", out["era2"]["reserve"]["T916"]["why"])
+
+    def test_jane_reach_reads_the_record_on_the_world(self):
+        tj = {"conditions": ["nominal", "v:a", "v:b"],
+              "jane_smoke": {"lab": "0c2757a", "v:a": "n 4: won with Jane calls 0, won with 0 calls 4: absorbed",
+                             "v:b": "n 4: won with Jane calls 2, won with 0 calls 0, lost with calls 2"}}
+        self.assertEqual(E2.jane_reach(tj, ["0c2757a"])["reaches"], ["v:b"])
+        self.assertEqual(E2.jane_reach(tj, ["e94bd94"])["reaches"], [])      # a Tokyo record on another lab: not counted
+        self.assertEqual(E2.jane_reach({"conditions": ["nominal"]}, None)["reaches"], [])
+        self.assertEqual(E2.D108_POOL_FRAMES[:2] + E2.D108_POOL_FRAMES[-1:], ("T401", "T402", "T426"))
+        self.assertEqual(len(E2.D108_POOL_FRAMES), 23)
+
+    def test_allow_short_writes_with_its_reason(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            ex, td, ledger, tg, used = self.world(Path(d))
+            (td / "diversity-ledger.json").write_text(json.dumps(ledger))
+            exams = Path(d) / "pack" / "exams"
+            exams.mkdir(parents=True)
+            (exams / "lineage-9.json").write_text(json.dumps(ex))
+            with mock.patch.object(E2, "REPO", Path(d)), mock.patch.object(E2, "used_ids", lambda *_a: used):
+                args = ["plan", "--step", "2", "--tasks-dir", str(td), "--targets", json.dumps(tg), "--world-labs", "0c2757a"]
+                self.assertEqual(E2.main(args + ["--write"]), 3)                  # not ready: refused
+                self.assertEqual(E2.main(args + ["--write", "--allow-short"]), 2)  # no reason: refused
+                self.assertEqual(E2.main(args + ["--write", "--allow-short", "--why", "D107", "--withdraw", "T607:gone"]), 0)
+                e = json.loads((exams / "lineage-10.json").read_text())
+                self.assertEqual(e["era2"]["short_step"]["why"], "D107")
+                self.assertEqual(e["era2"]["withdrawn"], {"T607": "gone"})
+
+
 class Supersedes(unittest.TestCase):
     """task.json `supersedes` (era2-f1-s2's T917 for T911, era2-f3-s2's T830 for T937): the plan retires the old task to
     the reserve (superseded_by), so neither the plan, nor the driver's graduation + rotation, nor the first-time trim
