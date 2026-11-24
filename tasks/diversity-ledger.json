@@ -5819,8 +5819,8 @@
    "title": "Seat the sample cassette in its keyed holder",
    "family": "precise-lab-handling",
    "batch": "E2 step 1 lab handling",
-   "lineage": 10,
-   "status": "pending",
+   "lineage": 9,
+   "status": "dropped",
    "verbs": [
     "insert"
    ],
@@ -6940,6 +6940,65 @@
     "end_for_end"
    ],
    "source": "tasks/T977/task.json"
+  },
+  {
+   "task": "T988",
+   "title": "Seat the QC sample cassette in its keyed holder",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 2 lab handling",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "cassette",
+     "colour": "white, blue end cap",
+     "material": "polypropylene",
+     "state": "standing; seated one way round in a keyed 43 x 15 mm slot (turned end for end in v:turned)"
+    },
+    {
+     "class": "cassette",
+     "colour": "white, red end cap",
+     "material": "polypropylene",
+     "state": "a tested cassette left in the holder (v:occupied), stood on the table first"
+    }
+   ],
+   "scene_type": "factory floor",
+   "lighting_label": "bright",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient",
+    "look_again"
+   ],
+   "source": "tasks/T988/task.json"
+  },
+  {
+   "task": "T989",
+   "title": "Seat the fabric-test sample cassette in its keyed holder",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 2 lab handling",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "cassette",
+     "colour": "white, blue end cap",
+     "material": "polypropylene",
+     "state": "standing; seated one way round in a keyed 43 x 15 mm slot (turned end for end in v:turned)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "reorient",
+   "challenge_recoveries": [
+    "reorient"
+   ],
+   "source": "tasks/T989/task.json"
   }
  ]
 }
