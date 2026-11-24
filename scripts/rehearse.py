@@ -690,7 +690,7 @@ class Rehearsal:
         dr = g1 / "drafted.json"
         att = g1 / "draft-attempts.jsonl"
         attempts = [json.loads(x) for x in att.read_text().splitlines() if x.strip()] if att.exists() else []
-        probs = [p for a in attempts for p in (a.get("problems") or a.get("refused") or [])]
+        probs = [f"{a.get('kind')}: {p}" for a in attempts for ps in (a.get("errors") or {}).values() for p in ps]
         if dr.exists():
             ids = json.loads(dr.read_text())["ids"]
             self.table.put("gen1-draft", "the real drafter (Bedrock) for 1 slot, through the pack's lint (allowlist, Veil, "
