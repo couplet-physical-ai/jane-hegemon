@@ -300,6 +300,28 @@ Tests: `timeout 300 python3 -m unittest discover -s scripts/tests` (a fake world
 promotion, adoption, the boundary, a hand-written exam, retired budget files ending nothing (D101), a dirty
 checkout, a digest mismatch).
 
+### The library scan, after each night (D108 rule 1)
+
+Every night library that ships is scanned before its generation's scores are read. Read-only; it never stops a
+lineage, and the driver does not run it (its one-line hook waits in `lineages/lineage-10/libscan-hook.patch`).
+
+```bash
+# the seed library and every shipped night library of the run (rounds/*/night/night.json shipped -> library_out)
+timeout 900 python3 scripts/libscan.py --run /data/jane-hegemon/runs/lineage-N --exam pack/exams/lineage-N.json \
+    --json /data/jane-hegemon/diag/libscan-lN-gG.json
+# one library (a dir, or a library.git commit)
+timeout 600 python3 scripts/libscan.py --library DIR --exam pack/exams/lineage-N.json [--show-allowed]
+```
+
+Exit 0 clean; **3** = a hit on (a) (an id, scenario, seed or token that is not a known task's: a first-time dev id is
+named, any other id or token is masked and only its file:line is given) or (b) (a read of the task tables, the
+supervisor's settings, the routine's package fields, the environment, a module outside the library, or a file outside
+its own directory): that library's first-time scores are void for the generation and the generation report names
+the line; **4** = (c) only (behaviour keyed on a task id other than pick-and-place's, or a known task's eval seed):
+report it and judge. The seed library's legitimate reads are in `scripts/libscan-allow.json`, each with a reason;
+under an exam with `library_view: "narrow"` (lineage 10+) the scan uses the narrow view's shorter list. Write the
+table into the generation's notes (`/data/jane-hegemon/diag/libscan-lN.md`).
+
 ### Voiding a round, and carrying it (D92)
 
 An instrument defect that decided a round is ruled by the operator in `runs/lineage-N/rounds/<cand>/instrument-void.json`

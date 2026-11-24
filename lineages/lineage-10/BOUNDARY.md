@@ -27,6 +27,11 @@ Inert (nothing reads them automatically; each needs a human to land it):
 - `lineages/lineage-10/agent-camera.patch`: the camera paragraph (jane/AGENT.md). NOT in lineage 10 (note 20 ruling 4: it ships only with the feed).
 - `lineages/lineage-10/canary-v3.patch`: canary v3, not adopted (D99 note 19). Lineage 10's canary stays v2.
 - `lineages/lineage-10/world-marker.patch`: the world marker's driver line (step 3 below). Applied by hand.
+- `lineages/lineage-10/libscan-hook.patch` (D108 rule 1, jh-id-close): the driver's `libscan` step in `watch()`:
+  every shipped night library (rounds/*/night/night.json `shipped`) gets `scripts/libscan.py` once, read-only;
+  one `libscan` event (exit 0 / 3 / 4) and `RUN/libscan/<round>.{txt,json}`. Never fatal. Applied by hand, like
+  world-marker.patch (it restarts the driver: Hegemon / jh-driver-fix). Until then Hegemon runs the scan after each
+  night (docs/operations/lineages.md "The library scan"). Checked: `git apply --check` on main 4e849a8.
 - `feed.md`, `render.md`, `floor.md`, `canary-v3.md`, `world.md`, `*-tools/`: records and tools only.
 - Render levels 7 and 8 (`kit7-b3315cb0`, `kit8-40ff1be5`): exam keys only. The step-2 builder copies lineage 9's look.
 
