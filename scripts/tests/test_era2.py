@@ -536,6 +536,78 @@ class StepMinimum(unittest.TestCase):
                 self.assertFalse((exams / "lineage-9.json").exists())
 
 
+class Supersedes(unittest.TestCase):
+    """task.json `supersedes` (era2-f1-s2's T917 for T911, era2-f3-s2's T830 for T937): the plan retires the old task to
+    the reserve (superseded_by), so neither the plan, nor the driver's graduation + rotation, nor the first-time trim
+    puts both in one exam; check-ready --exam and the plan's problems name a pair that is."""
+    world = StepMinimum.world
+
+    def test_superseded_task_never_in_the_same_exam(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            exam_m, td, used = self.world(Path(d), {0: (0, 3, 0), 1: (1, 2, 0), 3: (1, 2, 0)})
+            olds = sorted(exam_m["graduated"]["tasks"])
+            g_old, f_old = olds[0], olds[1]
+            ready = {t: json.loads((td / t / "task.json").read_text()) for t in sorted(p.name for p in td.iterdir())
+                     if (td / t / "task.json").is_file()}
+            d1 = next(t for t, tj in ready.items() if tj.get("family") == 1 and tj.get("origin") == "era2-direct")
+            f0 = next(t for t, tj in ready.items() if tj.get("pool") == "ready" and not tj.get("family")
+                      and tj.get("origin") == "first-time")
+            for t, old in ((d1, g_old), (f0, [f_old])):
+                (td / t / "task.json").write_text(json.dumps({**ready[t], "supersedes": old}))
+            # the old first-time task: lineage m's first-time-dev in this world, graduating at the boundary
+            exam_m["first_time"] = {"tasks": {f_old: exam_m["graduated"]["tasks"].pop(f_old)}, "dev": [f_old],
+                                    "reps": 2}
+            out = E2.plan_step(1, 9, exam_m, td, {}, used, lanes=70, max_hours=10.0)
+            e, r = out["exam"], out["report"]
+            self.assertEqual(r["superseded"], {g_old: d1, f_old: f0})
+            for old, new in r["superseded"].items():
+                self.assertEqual(e["era2"]["reserve"][old]["superseded_by"], new)
+                self.assertNotIn(old, E2.exam_ids(e))
+            self.assertIn(d1, e["graduated"]["tasks"])
+            self.assertIn(f0, e["first_time"]["tasks"])
+            self.assertEqual(E2.supersede_problems(e, td), [])
+            self.assertFalse([x for x in r["problems"] if "supersedes" in x])
+            self.assertIn(f"superseded: {g_old} -> reserve ({d1} supersedes it", E2.text_report(r))
+            # the driver's graduation brings both old ones back (lineage m's graduated + its first-time-dev): rotation
+            # drops them (reserve), the trim drops a superseded first-time task (e.g. a carried one)
+            grad = {"graduated": {"tasks": {g_old: {**exam_m["graduated"]["tasks"][g_old], "family": 0},
+                                            f_old: {**exam_m["first_time"]["tasks"][f_old], "was": "first-time-dev"}}}}
+            merged = {**e, "graduated": {"tasks": {**e["graduated"]["tasks"], **grad["graduated"]["tasks"]}}}
+            rot, info = E2.rotate_graduation(exam_m, e, merged, grad, 9)
+            self.assertNotIn(g_old, rot["graduated"]["tasks"])
+            self.assertNotIn(f_old, rot["graduated"]["tasks"])
+            carried = {**rot, "first_time": {**rot["first_time"], "tasks": {**rot["first_time"]["tasks"],
+                                                                            f_old: exam_m["first_time"]["tasks"][f_old]}}}
+            trimmed, tinfo = E2.trim_first_time(e, carried, 9)
+            self.assertNotIn(f_old, E2.exam_ids(trimmed))
+            self.assertEqual(tinfo.get("superseded"), [f_old])
+            self.assertEqual(E2.supersede_problems(trimmed, td), [])
+            # a hand-made exam with both: named
+            both = {**e, "graduated": {"tasks": {**e["graduated"]["tasks"], g_old: {"conditions": ["nominal"],
+                                                                                    "profiles": ["reg"]}}}}
+            self.assertEqual(E2.supersede_problems(both, td),
+                             [f"{d1} supersedes {g_old}: both are named in the exam (one exam never holds both)"])
+            # a superseding task that does not join the exam retires nothing
+            self.assertEqual(E2.superseded_in(td, [t for t in ready if t not in (d1, f0)]), {})
+
+
+class Reindex(unittest.TestCase):
+    """From step 2 on, the plan names a kept base-task condition whose index (so its per-cell train block) moved."""
+
+    def test_reindex_named_from_step2_only(self):
+        e8 = {"conditions": ["nominal", "v1:a", "v1:b", "v2:a"], "profiles": ["reg", "hard"], "seeds": {"train_base": 940100}}
+        e9 = {**e8, "era": 2, "families": [0, 1], "conditions": ["nominal", "v1:b", "v2:a"]}
+        self.assertEqual(E2.reindex_problems(e8, e9), [])                 # step 1 from Era 1: the accepted cut
+        self.assertEqual(E2.reindex_problems(e9, dict(e9)), [])            # step 2 keeping the list: stable
+        e10 = {**e9, "conditions": ["nominal", "v2:a"]}
+        self.assertEqual(len(E2.reindex_problems(e9, e10)), 1)
+        self.assertIn("v2:a re-indexed 2 -> 1", E2.reindex_problems(e9, e10)[0])
+        self.assertIn("train_base moved", E2.reindex_problems(e9, {**e9, "seeds": {"train_base": 940200}})[0])
+        lin9 = json.loads((Path(__file__).resolve().parents[2] / "pack/exams/lineage-9.json").read_text())
+        self.assertEqual(E2.p4a_keep(list(lin9["conditions"]), 6), lin9["conditions"])   # step 2 keeps lineage 9's order
+
+
 if __name__ == "__main__":
     unittest.main()
 
