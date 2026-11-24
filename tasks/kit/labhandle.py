@@ -302,6 +302,16 @@ def _precise_class():
             finally:
                 self._recentring = False
 
+        def plan_and_go(self, side, q_goal, **kw):
+            """precise.settle_s: the arm holds still that long at the pre-release pose after the transport, before the
+            descent into the cell (T984: a tube held by its top 20 mm sometimes wedged tilted in the cell mouth; whether
+            a swing after the move causes it was not measured: this is a plain pause, off unless asked)."""
+            r = super().plan_and_go(side, q_goal, **kw)
+            s = float((self.rc.get("precise") or {}).get("settle_s") or 0.0)
+            if s > 0 and kw.get("label") == "transport" and getattr(r, "ok", False):
+                self.ex.settle(s)
+            return r
+
         def choose_arm(self, it, flip: bool = False, key: str = "place"):
             pc = self.rc.get("precise")
             if pc and key == "place" and getattr(it, "region", "") == "pick" and getattr(self, "_refined", None) is not it:
