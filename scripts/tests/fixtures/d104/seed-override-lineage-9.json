@@ -1,0 +1,14 @@
+{
+ "library": "/data/jane-hegemon/runs/lineage-8/seed-library",
+ "library_sha": "21ad94f6b78abe1e",
+ "requires_exam_key": "night.library",
+ "label": "lineage 8 champion g0-jane-harness-seed \"seed\" + its round's input library (no night shipped) `21ad94f6b78abe1e` (D99)",
+ "desc": "D99 era-2 step end rule (D99 step 1 (Era 2): lineage 8 ends at generation 1's verdict, the first generation verdict after the step-1 exam is ready (Era-2 tasks READY, Era-2 pack shipped, smoke green), promoted or not. Retained: no final (the held-out stays sealed), not adopted. Promoted: the unit stops (gen 2's draft is void), lineage 8's FINAL runs, adopted exactly as the final's normal test says. Either way lineage 9 seeds from lineage 8's champion: its harness and the library of its round's first night that shipped a new library (else the round's input library), adopted or not (scripts/lineages.py end_rule -> end_rule_retained; proved by scripts/tests/test_end_rule_l8.py). Written by Hegemon before gen 1's record.json exists.): lineage 8 gen 1 retained the champion -> lineage 8 ends at this verdict; lineage 9 seeds from lineage 8 champion g0-jane-harness-seed \"seed\" + its round's inpu",
+ "by": "hegemon (D99 era-2 step end rule)",
+ "harness_patch": {
+  "settings.json": "/data/jane-hegemon/driver/champion-harness-lineage-8/settings.json",
+  "skills/crystallizer/SKILL.md": "/data/jane-hegemon/driver/champion-harness-lineage-8/skills/crystallizer/SKILL.md",
+  "skills/crystallizer/recipe.json": "/data/jane-hegemon/driver/champion-harness-lineage-8/skills/crystallizer/recipe.json",
+  "skills/realtime/SKILL.md": "/data/jane-hegemon/driver/champion-harness-lineage-8/skills/realtime/SKILL.md"
+ }
+}

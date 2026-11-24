@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # The worker push recipe (docs/operations/pushing.md). From your own worktree, with your work committed:
-#   bash scripts/push.sh [expected exam digest] [exam name]      # defaults: d87bbb958f745d2d lineage-8
+#   bash scripts/push.sh [expected exam digest] [exam name]      # default: the ACTIVE lineage's (scripts/push_digest.py)
 # fetch -> rebase onto origin/main -> show what you push -> push guard -> push HEAD:main -> fast-forward the live
-# checkout -> the frozen lineage's exam digest (exit 3 if it moved: the push happened, tell Hegemon now).
+# checkout -> the active lineage's exam digest, recomputed against its ADOPTION-RULE.md, and era2.py check-ready for an
+# era-2 exam (exit 3 if either fails: the push happened, tell Hegemon now). No active lineage: no digest check.
 # Exit: 0 pushed, 1 guard rejected, 2 could not push (dirty tree, rebase conflict, push failed), 3 digest moved.
 set -uo pipefail
-EXPECT=${1:-d87bbb958f745d2d}
-EXAM=${2:-lineage-8}
+EXPECT=${1:-}
+EXAM=${2:-}
 export GIT_TERMINAL_PROMPT=0
 LIVE=${JH_LIVE_CHECKOUT:-$HOME/src/jane-hegemon}
 die() { echo "push.sh: $1" >&2; exit "${2:-2}"; }
@@ -44,9 +45,12 @@ for try in 1 2; do
   break
 done
 
-line=$(JH_EXAM="$top/pack/exams/$EXAM.json" timeout 120 node "$HOME/src/hegemon/core/cli.ts" domains --pack pack 2>&1 | head -1)
-echo "== $EXAM: $line"
-case "$line" in
-  *"exam $EXPECT"*) exit 0 ;;
-  *) die "$EXAM's exam digest is not $EXPECT after your push: tell Hegemon now (the push is done)" 3 ;;
-esac
+D="$top/scripts/push_digest.py"; [ -f "$D" ] || D="$LIVE/scripts/push_digest.py"
+if [ -n "$EXPECT" ]; then
+  timeout 300 python3 "$D" --repo "$top" --expect "$EXPECT" --exam "${EXAM:-lineage-8}"
+else
+  timeout 300 python3 "$D" --repo "$top"
+fi
+rc=$?
+[ "$rc" -eq 0 ] || die "the exam digest or check-ready is not right after your push (see the line above): tell Hegemon now (the push is done)" 3
+exit 0

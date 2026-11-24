@@ -31,6 +31,8 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -1154,6 +1156,135 @@ def generated_rule(template: str, m: int, n: int, exam_m: dict, exam_n: dict, se
     return t
 
 
+# ------------------------------------------------------------------------------------------------ boundary checklist (D104)
+# Generation 1's required candidates, asked of the pack itself (Pack.requiredDrafts: D78's start library, D92's carries).
+REQUIRED_JS = r"""
+import { readFileSync } from "node:fs";
+const pack = (await import(process.env.JH_REQ_PACK)).default();
+const champion = JSON.parse(readFileSync(process.env.JH_REQ_CHAMPION, "utf8"));
+const harness = pack.domains.find((d) => d.name === "harness");
+const drafts = pack.requiredDrafts && harness
+  ? await pack.requiredDrafts({ generation: 1, domain: harness, champion, runDir: process.env.JH_REQ_RUN }) : [];
+const start = (t) => { try { return JSON.parse(t).start ?? null; } catch { return null; } };
+console.log("JH-REQUIRED " + JSON.stringify(drafts.map((d) => ({ label: d.label,
+  start: start(d.files["start-library.json"]), changed: Object.keys(d.files).filter((p) => d.files[p] !== champion[p]) }))));
+"""
+# The exam-conformance HOST rows (stage/conformance.py host_checks: the in-process readers + compiled_checks, no box)
+CONFORMANCE_PY = r"""
+import json, sys
+from pathlib import Path
+from stage import conformance as C
+p = Path(sys.argv[1])
+rows = C.host_checks(p, json.loads(p.read_text()), Path(sys.argv[2]))
+print("JH-CONFORMANCE " + json.dumps(rows, default=str))
+"""
+
+
+def tree_files(d: Path) -> dict[str, str]:
+    return {p.relative_to(d).as_posix(): p.read_text(errors="replace") for p in sorted(d.rglob("*")) if p.is_file()
+            and "__pycache__" not in p.parts}
+
+
+def library_ancestry(seed: dict, runs: Path | None = None) -> list[tuple[str, str | None]]:
+    """(path, recorded sha or None) of a seed library and every library it was made from, by the records only (no
+    hashing): the touch graft's base (seed.touch), a lineage's seed-library.json (`library`, `touch.base`), and the
+    round.json whose library_out(s) it is (-> library_in; its start_library's sha when the round started from it)."""
+    runs = runs or RUNS
+    made_from: dict[str, list[tuple[str, str | None]]] = {}
+    for rj in sorted(runs.glob("lineage-*/rounds/*/round.json")):
+        r = jload(rj, {}) or {}
+        lin = r.get("library_in")
+        if not lin:
+            continue
+        sl = r.get("start_library") or {}
+        sha = sl.get("library_sha") if sl.get("library") == lin else None
+        for out in {*(r.get("library_outs") or []), r.get("library_out")} - {None, lin}:
+            made_from.setdefault(str(out), []).append((str(lin), sha))
+    out: list[tuple[str, str | None]] = []
+    todo: list[tuple[str, str | None]] = [(str(seed.get("library") or ""), seed.get("library_sha"))]
+    if (seed.get("touch") or {}).get("base"):
+        todo.append((str(seed["touch"]["base"]), seed["touch"].get("base_sha")))
+    seen: set[str] = set()
+    while todo:
+        p, sha = todo.pop(0)
+        if not p or p in seen:
+            continue
+        seen.add(p)
+        out.append((p, sha))
+        pp = Path(p)
+        if pp.name == "seed-library" and (pp.parent / "seed-library.json").exists():
+            s = jload(pp.parent / "seed-library.json", {}) or {}
+            todo.append((str(s.get("library") or ""), s.get("library_sha")))
+            if (s.get("touch") or {}).get("base"):
+                todo.append((str(s["touch"]["base"]), s["touch"].get("base_sha")))
+        man = jload(pp.with_name(pp.name + ".json")) if pp.name.startswith("jl-touch-") else None
+        if isinstance(man, dict) and (man.get("base") or {}).get("dir"):
+            todo.append((str(man["base"]["dir"]), man["base"].get("library_sha")))
+        todo.extend(made_from.get(p, []))
+    return out
+
+
+def descends_from(ancestry: list[tuple[str, str | None]], choice: dict) -> bool:
+    """Does a library with this ancestry descend from (or equal) a start-library choice {library_sha, jane_lib}?"""
+    want = str(choice.get("library_sha") or "")
+    jl = str(choice.get("jane_lib") or "")[:8]
+    for p, sha in ancestry:
+        if want and sha and len(sha) >= 8 and (want.startswith(sha) or sha.startswith(want)):
+            return True
+        if jl and Path(p).name.startswith(f"jl-seed-{jl}-"):
+            return True
+    return False
+
+
+def required_lines(drafts: list[dict], exam: dict, seed: dict, runs: Path | None = None) -> list[str]:
+    """The boundary checklist's lines for generation 1's required candidates (D104)."""
+    if not drafts:
+        return ["generation 1 required candidates: none"]
+    anc = library_ancestry(seed, runs)
+    lines = [f"generation 1 required candidates ({len(drafts)}):"]
+    for d in drafts:
+        ch = d.get("start")
+        if not ch:
+            lines.append(f"  - {d.get('label')}: no start library (changes {', '.join(d.get('changed') or []) or '-'})")
+            continue
+        rec = ((exam.get("start_library") or {}).get("choices") or {}).get(ch) or {}
+        sha = str(rec.get("library_sha") or "?")[:8]
+        desc = descends_from(anc, rec)
+        lines.append(f"  - {d.get('label')}: start library {ch} `{sha}`; the seed library `{seed.get('library_sha', '?')}` "
+                     + ("DESCENDS from it: this candidate discards the seed's learned library (D104)" if desc else
+                        "does not descend from it"))
+    return lines
+
+
+REFREEZE_KEEP = ("planned", "checkout", "seed", "previous")   # lineage n's driver.json keys the boundary wrote
+REFREEZE_POP = ("frozen", "freeze_rc", "freeze_at", "freeze_tail", "live_commit")   # lineage m's boundary freeze fields
+
+
+@contextlib.contextmanager
+def tick_lock(wait_s: float = 0, enabled: bool = True):
+    """DRIVER_DIR/tick.lock: one driver tick or one `refreeze` at a time (flock). Yields True when held; with wait_s 0
+    a busy lock yields False at once (the loop skips that tick). enabled=False (dry runs): nothing is created."""
+    if not enabled:
+        yield False
+        return
+    DRIVER_DIR.mkdir(parents=True, exist_ok=True)
+    with open(DRIVER_DIR / "tick.lock", "a+") as f:
+        t_end = time.time() + wait_s
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.time() >= t_end:
+                    yield False
+                    return
+                time.sleep(1)
+        try:
+            yield True
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
 class Blocked(Exception):
     """A step cannot proceed without a human (or time): LAST.md says BLOCKED; the driver retries hourly."""
 
@@ -1804,7 +1935,12 @@ class Driver:
         combinations): at generation `gen`'s verdict (gens/gen-<gen>/record.json), restart lineage n once so generation
         gen+1 drafts with the live checkout's pack and core (the lineage loaded both at its start), exactly as the end
         rule's restart_on_continue does: only while gen+1 has no round, its draft so far moves aside unscored. Never
-        fatal; never repeated (driver.json `pack_restart`)."""
+        fatal; never repeated (driver.json `pack_restart`).
+        `{"gen": 0}`: generation 0 writes no record.json; its end is state.json (the core writes it once, after the
+        seed's dev and guard arms are complete, and drafts generation 1 at once in the same process, ~5 min to its
+        first round). So the restart fires at the first tick that sees state.json while no g1-* round exists: the unit
+        stops mid-draft, gens/gen-1 (dossier, drafts; nothing scored) moves aside and the core resumes from state.json
+        (generation 0 is never re-run) and drafts generation 1 with the live pack."""
         rp = DRIVER_DIR / f"pack-restart-lineage-{n}.json"
         req = jload(rp)
         if not req or d.get("pack_restart"):
@@ -1813,7 +1949,9 @@ class Driver:
             g = int(req["gen"])
         except (KeyError, TypeError, ValueError):
             return None
-        if not (RUNS / f"lineage-{n}" / "gens" / f"gen-{g}" / "record.json").exists():
+        run = RUNS / f"lineage-{n}"
+        done = (run / "state.json") if g == 0 else (run / "gens" / f"gen-{g}" / "record.json")
+        if not done.exists():
             return None
         d["pack_restart"] = {"at": iso(self.w.now()), "gen": g, "why": str(req.get("why") or "")[:300]}
         self.save_dj(n, d)
@@ -1837,7 +1975,10 @@ class Driver:
         moved = ""
         if nxt.exists():
             dst = nxt.with_name(f"{nxt.name}.void-pack-{time.strftime('%H%MZ', time.gmtime(self.w.now()))}")
-            nxt.rename(dst)
+            if self.w.dry:
+                self.say(f"  WOULD move {nxt} -> {dst.name}")
+            else:
+                nxt.rename(dst)
             moved = f"; {nxt.name} (draft only, nothing scored) moved to {dst.name}"
         why = (f"restart for the live pack at generation {g + 1} (end rule restart_on_continue: new dossier code "
                f"since the lineage started){moved}")
@@ -2056,6 +2197,97 @@ class Driver:
         self.did(f"lineage {n}: retired budget STOP set aside ({dest.name}); D101: no budget", f"watch jane-lineage-{n}")
         return f"lineage {n}: retired budget STOP set aside (D101)"
 
+    def refreeze(self, n: int, why: str, tag: str | None = None) -> int:
+        """`lineages.py refreeze N --why TEXT [--tag T] [--dry-run]` (D104's hand procedure as a command): re-freeze
+        lineage n, already frozen at the m -> n boundary (m = n-1 ended), after a change to its exam or rule and before any
+        generation verdict. Refused while jane-lineage-n (or a helper, or its freeze) is active, when lineage m has not
+        ended, when lineage n+1 exists, or when lineage n has a generation record. Under the driver's tick lock: lineage
+        n's started files (ADOPTION-RULE.md, state, logs, rounds, gens, evals, conformance, its driver.json and the full
+        events.jsonl) move to runs/lineage-n/_void-<tag>/; change-ledger.jsonl, freeze.log, the seed dirs and the events
+        before the last freeze stay; driver.json keeps the boundary's keys (planned, checkout, seed, previous); lineage
+        m's boundary block loses its freeze fields (a copy: driver.json.void-<tag>). Then the boundary runs again: its
+        exam steps are recorded so they are skipped (D104), so it does the live sync, the checklist and the freeze, and
+        stops there: the driver starts lineage n at its next tick (digest verified as at every start). 0 = frozen."""
+        m = n - 1
+        rm, rn = run_dir(m), run_dir(n)
+        tag = tag or f"refreeze-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime(self.w.now()))}"
+        refuse = []
+        busy = self.w.active_units(f"jane-lineage-{n}.service", f"jane-lineage-{n}-*", f"jh-freeze-lineage-{n}.service")
+        if busy:
+            refuse.append(f"{', '.join(busy)} active: stop the lineage first (systemctl --user stop jane-lineage-{n})")
+        if not (rm / "ended.json").exists():
+            refuse.append(f"lineage {m} has not ended (no {rm / 'ended.json'})")
+        if not rn.is_dir():
+            refuse.append(f"no {rn}")
+        if run_dir(n + 1).exists():
+            refuse.append(f"{run_dir(n + 1)} exists")
+        recs = sorted(str(p.relative_to(rn)) for p in rn.glob("gens/gen-*/record.json")) if rn.is_dir() else []
+        if recs:
+            refuse.append(f"lineage {n} has generation verdicts ({', '.join(recs)}): a re-freeze voids nothing measured")
+        if (DRIVER_DIR / "HOLD-boundary").exists():
+            refuse.append(f"{DRIVER_DIR / 'HOLD-boundary'} exists: the boundary is held")
+        void = rn / f"_void-{tag}"
+        if void.exists():
+            refuse.append(f"{void} exists (pick another --tag)")
+        if not why.strip():
+            refuse.append("--why is empty")
+        if refuse:
+            self.say(f"refreeze {n}: REFUSED: " + "; ".join(refuse))
+            return 2
+        with tick_lock(wait_s=300, enabled=not self.w.dry) as got:
+            if not got and not self.w.dry:
+                self.say(f"refreeze {n}: REFUSED: the driver's tick lock {DRIVER_DIR / 'tick.lock'} stayed busy 300 s")
+                return 2
+            dm = self.dj(m)
+            b = dm.get("boundary") or {}
+            cut = str(b.get("frozen") or "")[:19]   # the events before the last freeze stay (the seed's records)
+            keep = {"change-ledger.jsonl", "freeze.log", "seed-library", "seed-library.json", "seed-harness",
+                    "seed-harness-patch", "events.jsonl", "driver.json"}
+            moved = sorted(p.name for p in rn.iterdir() if p.name not in keep and not p.name.startswith("_void-"))
+            dn = self.dj(n)
+            dn_new = {k: dn[k] for k in REFREEZE_KEEP if k in dn}
+            evs = (rn / "events.jsonl").read_text().splitlines(keepends=True) if (rn / "events.jsonl").exists() else []
+            kept = [e for e in evs if cut and str((json.loads(e) if e.strip() else {}).get("ts", ""))[:19] < cut]
+            popped = {k: b[k] for k in REFREEZE_POP if k in b}
+            t = iso(self.w.now())
+            summary = (f"lineage {n} re-frozen ({tag}): {why.strip()[:300]}; its started files moved to {void.name}/ "
+                       f"({', '.join(moved) or 'none'}), {len(evs) - len(kept)} of {len(evs)} events with them (the "
+                       f"{len(kept)} before the freeze at {cut or '?'} stay); lineage {m}'s boundary freeze fields "
+                       f"{sorted(popped)} popped; the boundary re-runs: live sync, checklist, freeze; the driver starts it")
+            if self.w.dry:
+                self.say(f"  WOULD move {moved} from {rn} to {void}")
+                self.say(f"  WOULD keep {len(kept)} of {len(evs)} events (before {cut or '?'}); driver.json keys {sorted(dn_new)}")
+                self.say(f"  WOULD pop {sorted(popped)} from {rm / 'driver.json'} boundary (copy driver.json.void-{tag})")
+            else:
+                void.mkdir()
+                for name in moved:
+                    (rn / name).rename(void / name)
+                for name in ("events.jsonl", "driver.json"):
+                    if (rn / name).exists():
+                        shutil.copy2(rn / name, void / name)
+                self.w.write(rn / "events.jsonl", "".join(kept))
+                self.save_dj(n, dn_new)
+                shutil.copy2(rm / "driver.json", rm / f"driver.json.void-{tag}")
+                for k in popped:
+                    b.pop(k, None)
+                dm["boundary"] = b
+                self.save_dj(m, dm)
+                row = {"schemaVersion": 1, "ts": t, "side": "teacher", "actor": "lineages", "kind": "note",
+                       "subject": "refreeze", "generation": 0, "summary": summary}
+                self.w.append(rn / "change-ledger.jsonl", json.dumps(row) + "\n")
+                self.w.append(DRIVER_DIR / "driver.log", f"{t} {summary}\n")
+            self.say(summary)
+            self.no_start = True
+            try:
+                out = self.boundary_steps(m)
+            except (Blocked, Wait) as e:
+                self.say(f"refreeze {n}: the boundary stopped: {e}")
+                return 1
+            finally:
+                self.no_start = False
+            self.say(out)
+            return 0
+
     def boundary_steps(self, m: int) -> str:
         n = m + 1
         rm, rn = run_dir(m), run_dir(n)
@@ -2128,7 +2360,12 @@ class Driver:
             self.block(m, f"no exam for lineage {m} on origin/main")
         exam_m = json.loads(exam_m_txt)
         exam_n_txt = self.show_main(f"pack/exams/lineage-{n}.json")
-        if exam_n_txt is None:
+        final = self.exam_final(n, json.loads(exam_n_txt) if exam_n_txt else None, b)
+        if final:   # D104: built once; after the Vault's draw its task lists are never recomputed
+            exam_n = json.loads(exam_n_txt)
+            self.say(f"lineage {n}'s exam is final ({final}): graduation, era-2 rotation and trim, the pool join, D90 "
+                     f"and the carry are not recomputed; origin/main's pack/exams/lineage-{n}.json is used as it is")
+        elif exam_n_txt is None:
             exam_n = generated_exam(m, n, exam_m, self.w.now())
             self.commit_push(f"lineage {n} exam: lineage {m}'s exam unchanged (generated by scripts/lineages.py; "
                              "fresh Vault draw at the freeze)",
@@ -2138,9 +2375,12 @@ class Driver:
             exam_n = json.loads(exam_n_txt)
             b.setdefault("exam", "hand-written")
         save()
-        # 4b. graduation (D44, keyed on lineage m's exam having a drawn first_time block)
-        exam_n = self.graduate(m, n, exam_m, exam_n, b)
-        save()
+        # 4b. graduation (D44, keyed on lineage m's exam having a drawn first_time block); once (D104)
+        if not final:
+            exam_n = self.graduate(m, n, exam_m, exam_n, b)
+            if not self.w.dry:
+                b["exam_final"] = {"at": iso(self.w.now())}
+            save()
         # 5. the rule template: a hand-written pack/ADOPTION-RULE.lineage-n.md wins; else generated from lineage m's
         if self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") is None:
             tpl = None
@@ -2164,6 +2404,8 @@ class Driver:
         if not b.get("archive"):
             b["archive"] = self.w.archive_sync(m)
             save()
+        # 6b. the boundary checklist (D104): generation 1's required candidates; the exam-conformance host rows
+        self.boundary_checklist(m, n, seed)
         # 7. freeze lineage n in the live checkout (the digest depends on the checkout path)
         dn = self.dj(n)
         dn.update({"planned": {"generations": rule_generations(self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") or ""),
@@ -2197,7 +2439,117 @@ class Driver:
                      f"--bar {dn['planned']['bar']:g}, enable jh-archive-boundary@lineage-{n}.path, "
                      f"push lineages/lineage-{n}/STATUS.md)")
             return f"boundary {m} -> {n}: (dry run) would freeze and start lineage {n}"
+        if getattr(self, "no_start", False):   # refreeze: the driver starts it at its next tick
+            return f"lineage {n} frozen; the driver starts it at its next tick"
         return self.start(n)
+
+    def checklist_repo(self, n: int) -> tuple[Path, Path, str]:
+        """(code checkout, lineage n's exam file, note) for the boundary checklist: the live checkout (pulled at the
+        boundary); in a dry run the scratch checkout when its HEAD is origin/main (nothing was pulled), and the exam as
+        origin/main has it."""
+        repo = LIVE
+        if self.w.dry:
+            s = self.scratch_repo()
+            h = self.w.git(s, "rev-parse", "HEAD", mutating=False).stdout.strip()
+            o = self.w.git(s, "rev-parse", "origin/main", mutating=False).stdout.strip()
+            repo = s if h and h == o else LIVE
+        exam = repo / f"pack/exams/lineage-{n}.json"
+        main_txt = self.show_main(f"pack/exams/lineage-{n}.json")
+        if main_txt is not None and (not exam.exists() or exam.read_text() != main_txt):
+            tmp = Path(tempfile.mkdtemp(prefix=f"jh-checklist-{n}-")) / exam.name
+            tmp.write_text(main_txt)
+            return repo, tmp, f"code {repo}, exam from origin/main (the checkout's differs)"
+        return repo, exam, f"code and exam {repo}"
+
+    def gen1_required(self, n: int, repo: Path, exam_path: Path, seed: dict) -> tuple[list[dict] | None, str]:
+        """Generation 1's required drafts of lineage n (the pack's requiredDrafts on the new exam and the seed harness)."""
+        hd = run_dir(n) / "seed-harness"
+        champ = tree_files(hd) if seed.get("harness_dir") and hd.is_dir() else tree_files(repo / "jane")
+        with tempfile.TemporaryDirectory(prefix="jh-req-") as td:
+            cf = Path(td) / "champion.json"
+            cf.write_text(json.dumps(champ))
+            empty = Path(td) / "run"   # a fresh lineage: no generation of its own, nothing carried yet
+            empty.mkdir()
+            r = self.w.sh(["node", "--input-type=module", "-e", REQUIRED_JS], 180, cwd=repo, mutating=False,
+                          env={"JH_EXAM": str(exam_path), "JH_REQ_PACK": str(repo / "pack/pack.ts"),
+                               "JH_REQ_CHAMPION": str(cf), "JH_REQ_RUN": str(empty)})
+        m_ = re.search(r"^JH-REQUIRED (.*)$", r.stdout or "", re.M)
+        if r.returncode or not m_:
+            return None, f"rc {r.returncode}: {((r.stderr or r.stdout) or '').strip()[-300:]}"
+        return json.loads(m_.group(1)), ""
+
+    def conformance_rows(self, n: int, repo: Path, exam_path: Path) -> tuple[list[dict] | None, str]:
+        """stage/conformance.py host_checks on lineage n's exam (its readers and compile path, nothing launched), in the
+        environment lineage.sh gives the core (JH_EXAM, JH_LAB_COMMIT from the exam, JH_BASE_LIBRARY)."""
+        try:
+            exam = json.loads(exam_path.read_text())
+        except (OSError, ValueError) as e:
+            return None, f"exam unreadable: {e}"
+        env = {"JH_EXAM": str(exam_path), "PYTHONPATH": str(repo), "OMP_NUM_THREADS": "2"}
+        if exam.get("lab_commit"):
+            env["JH_LAB_COMMIT"] = str(exam["lab_commit"])
+        if (run_dir(n) / "seed-library").is_dir():
+            env["JH_BASE_LIBRARY"] = str(run_dir(n) / "seed-library")
+        r = self.w.sh(["python3", "-c", CONFORMANCE_PY, str(exam_path), str(run_dir(n))], 300, cwd=repo,
+                      env=env, mutating=False)
+        m_ = re.search(r"^JH-CONFORMANCE (.*)$", r.stdout or "", re.M)
+        if r.returncode or not m_:
+            return None, f"rc {r.returncode}: {((r.stderr or r.stdout) or '').strip()[-300:]}"
+        rows = json.loads(m_.group(1))
+        if exam_path.parent != repo / "pack/exams":   # a dry run's origin/main copy: the JH_EXAM-file row reads
+            rows = [x for x in rows if not str(x.get("key", "")).startswith("JH_EXAM is ")]   # the checkout's file
+        return rows, ""
+
+    def conformance_gate(self, n: int, repo: Path, exam_path: Path, when: str) -> None:
+        """The host rows printed want/have; a mismatch: the driver does not start lineage n into it (Blocked; a dry run
+        says so in one line). The check failing to run is said and fails open: the core's own gate still runs at
+        generation 0. JH_CONFORMANCE=0 (the core's switch) turns it off here too."""
+        if os.environ.get("JH_CONFORMANCE") == "0":
+            self.say(f"exam conformance host rows ({when}): off (JH_CONFORMANCE=0)")
+            return
+        rows, err = self.conformance_rows(n, repo, exam_path)
+        if rows is None:
+            self.say(f"exam conformance host rows ({when}): could not run ({err}); the core's gate at generation 0 "
+                     "still checks")
+            return
+        bad = [x for x in rows if x.get("ok") is False]
+        self.say(f"exam conformance host rows ({when}, lineage {n}): {len(rows) - len(bad)} of {len(rows)} ok")
+        for x in rows:
+            self.say(f"  {'ok      ' if x.get('ok') else 'MISMATCH'} {x.get('key')}: want "
+                     f"{json.dumps(x.get('want'), default=str)[:100]} | have {json.dumps(x.get('have'), default=str)[:140]}")
+        if bad:
+            why = (f"lineage {n}'s exam fails {len(bad)} exam-conformance host row(s) ({when}): "
+                   + "; ".join(f"{x.get('key')}: want {json.dumps(x.get('want'), default=str)[:80]} have "
+                               f"{json.dumps(x.get('have'), default=str)[:80]}" for x in bad[:4])
+                   + f"; lineage {n} is not started into it (fix it on main; the driver retries hourly)")
+            if self.w.dry:
+                self.say(f"CONFORMANCE: {why}")
+            else:
+                raise Blocked(why)
+
+    def boundary_checklist(self, m: int, n: int, seed: dict) -> None:
+        """D104 (process miss of the 8 -> 9 proof), before the freeze: what generation 1 of lineage n will be forced to
+        contain (the pack's own requiredDrafts on the new exam and seed; each start library and whether the seed library
+        descends from it), and the exam-conformance host rows (a mismatch: no freeze, no start). Printed in a dry tick."""
+        try:
+            repo, exam_path, note = self.checklist_repo(n)
+        except Exception as e:  # noqa: BLE001 - the checklist reports; it never breaks the boundary itself
+            self.say(f"boundary checklist {m} -> {n}: could not prepare ({type(e).__name__}: {e})")
+            return
+        self.say(f"boundary checklist {m} -> {n} ({note}):")
+        try:
+            drafts, err = self.gen1_required(n, repo, exam_path, seed)
+            exam = json.loads(exam_path.read_text())
+            lines = required_lines(drafts, exam, seed) if drafts is not None else \
+                [f"generation 1 required candidates: could not ask the pack ({err})"]
+        except Exception as e:  # noqa: BLE001
+            lines = [f"generation 1 required candidates: could not ask the pack ({type(e).__name__}: {e})"]
+        for ln in lines:
+            self.say(f"  {ln}")
+        if not self.w.dry:
+            self.w.append(DRIVER_DIR / "driver.log", f"{iso(self.w.now())} boundary {m} -> {n}: " + " ".join(
+                x.strip() for x in lines) + "\n")
+        self.conformance_gate(n, repo, exam_path, "before the freeze")
 
     def boundary_patch(self, m: int, n: int, b: dict) -> None:
         """D81: lineage n's pre-registered boundary patch, lineages/lineage-n/boundary.patch on origin/main: a `git diff`
@@ -2263,6 +2615,25 @@ class Driver:
         self.w.append(run_dir(n) / "change-ledger.jsonl", json.dumps(row) + "\n")
         self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "summary": summary})
         self.did(f"boundary {m} -> {n}: {summary}", f"the boundary {m} -> {n}")
+
+    def exam_final(self, n: int, exam_n: dict | None, b: dict) -> str | None:
+        """D104: is lineage n's exam already built (why, or None)? Its exam-building steps (graduation, era-2 rotation and
+        trim, the pool join, D90, the carry) ran to the end at this boundary (`exam_final` in lineage m's driver.json
+        boundary block), or the Vault already drew lineage n (its first-time split rewrote first_time: tasks = the dev
+        list, the held-out tasks git-removed): recomputing would read the split exam as an unbuilt one (the ready pool's
+        held-out tasks "join" again, the carry and D90 change). A generated exam copies lineage m's drawn block, so the
+        draw counts only by lineage n's own Vault files."""
+        if exam_n is None:
+            return None
+        if b.get("exam_final"):
+            return f"built at this boundary at {b['exam_final'].get('at', '?')}"
+        ft = exam_n.get("first_time") or {}
+        if str(ft.get("heldout_tokens_file") or "").endswith(f"lineage-{n}.ft-tokens.json") and ft.get("split_draw"):
+            return f"the Vault's first-time draw of lineage {n} is in it (first_time.split_draw)"
+        for f in (f"vault/digests/lineage-{n}.ft.json", f"vault/digests/lineage-{n}.json"):
+            if self.show_main(f) is not None:
+                return f"the Vault already drew lineage {n} ({f} on origin/main)"
+        return None
 
     def graduate(self, m: int, n: int, exam_m: dict, exam_n: dict, b: dict) -> dict:
         """D44 graduation at the m -> n boundary: lineage m's first-time-dev tasks (and its held-out ones scored at m's
@@ -2984,6 +3355,9 @@ class Driver:
         vault, other = self.live_dirt()
         if other or vault:
             self.block(n, f"live checkout {LIVE} is dirty before the start: {(other + vault)[:8]}")
+        ex = LIVE / f"pack/exams/lineage-{n}.json"
+        if ex.exists():   # D104: never start into an exam the round's own readers disagree with
+            self.conformance_gate(n, LIVE, ex, "before the start")
         lib = run / "seed-library"
         seed = d.get("seed") or jload(run / "seed-library.json", {}) or {}
         if lib.exists() and seed:
@@ -3639,12 +4013,20 @@ def self_sha() -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["run", "tick", "status", "end"])
+    ap.add_argument("cmd", choices=["run", "tick", "status", "end", "refreeze"])
     ap.add_argument("n", nargs="?", type=int)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--assume")
     ap.add_argument("--reason")
+    ap.add_argument("--why")
+    ap.add_argument("--tag")
     a = ap.parse_args(argv)
+    if a.cmd == "refreeze":
+        if a.n is None or not (a.why or "").strip():
+            ap.error("refreeze N --why TEXT [--tag T] [--dry-run]")
+        if a.tag and not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", a.tag):
+            ap.error("--tag: letters, digits, . _ - only")
+        return Driver(World(dry=a.dry_run)).refreeze(a.n, a.why, a.tag)
     if a.assume and not a.dry_run:
         ap.error("--assume needs --dry-run")
     if a.cmd == "status":
@@ -3668,7 +4050,13 @@ def main(argv=None) -> int:
         if a.dry_run:
             print(f"dry run {iso(time.time())}: runs {RUNS}, live {LIVE}, scratch {SCRATCH}"
                   + (f", assuming '{a.assume}'" if a.assume else ""))
-        drv.tick()
+            drv.tick()
+            return 0
+        with tick_lock(wait_s=120) as got:
+            if not got:
+                print(f"the tick lock {DRIVER_DIR / 'tick.lock'} is busy (a tick or a refreeze): nothing done")
+                return 1
+            drv.tick()
         return 0
     DRIVER_DIR.mkdir(parents=True, exist_ok=True)
     w = World()
@@ -3676,7 +4064,8 @@ def main(argv=None) -> int:
     me, last_update = self_sha(), time.time()
     while True:
         try:
-            sleep = drv.tick()
+            with tick_lock() as got:   # a `refreeze` holds it: this tick is skipped
+                sleep = drv.tick() if got else POLL_S
         except Exception as e:  # noqa: BLE001 - the loop never dies on one bad tick; systemd restarts it if it does
             sleep = POLL_S
             w.append(DRIVER_DIR / "driver.log", f"{iso(time.time())} tick error: {type(e).__name__}: {e}\n")

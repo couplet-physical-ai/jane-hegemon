@@ -6247,6 +6247,28 @@ fixed-in-advance attempt passes; the instrument's floor on real footage is measu
 - **Known gap, carried in every lineage-10 report:** Jane's camera feed is noisier and softer than the real
   camera's.
 
+**D99 note 22: the physics layer's parity run fails its rule on the high side; the layer stays planned for lineage 10
+and the pick-and-place line is marked not comparable across it (Hegemon, Nov 24 ~06:30Z).** Worker era2-world-l10
+assembled lab `0c2757a` (branch `world-l10`: compliant pads, the re-squeeze fix, actuators as recorded) and ran the
+parity filed before the run: 96 pick-and-place cells per arm, side by side on one US g7.8xlarge, no invalid cells.
+- Old world twice: 77 and 72 of 96. New world: 81 of 96. Rule 1 (new within max(|A1-A2|, 0.06) of the old mean)
+  **fails**: +0.068 against 0.06. Rule 2 holds (new minus old +0.042, interval -0.008 to +0.091).
+- The rule is applied as written: **not parity.** It is not re-run until it passes. The gain sits in two failure
+  kinds the rigid pads' force chatter produced (a missed "is it held" check 4/7/1, pushed-not-lifted 1/3/0), which
+  is what a quieter, truer contact should do.
+- **What "fails" changes:** not whether the physics ships. D103 (Felipe) puts the arm's recorded specs into the
+  model at lineage 10, and the overseer ruled the physics layer ships at lineage 10 regardless. It changes the
+  label: across the `world-l10` marker the pick-and-place line is **not comparable**; the marker says "new physics:
+  pick-and-place about 0.04 to 0.07 easier (81 against 77 and 72 of 96)". Lineage 10's generation 0 measures
+  lineage 9's final champion on the new world over the whole dev set; that figure replaces this estimate.
+- **One open defect before the world is final:** carried task T915 (plug into socket) fell from 12/12 to 8/12; the
+  plug ends tilted after release, traced to the compliant pads. Worker era2-f1-s2 settles whether that is how a soft
+  pad behaves or a contact artefact. An artefact is fixed in the pads (new world commit, records re-confirmed);
+  real behaviour means T915 gets new records. Nothing is tuned to make a task pass.
+- No trip anywhere in the parity or the carried tasks (highest J2 torque 26.4 N m against the 28 N m ceiling).
+- `world-l10` is **not merged to lab main**: other lab users keep the old defaults; lineage 10 pins the commit.
+- Step-2 authoring starts now on `0c2757a` (`briefs/era2-step2-authoring.md`).
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the

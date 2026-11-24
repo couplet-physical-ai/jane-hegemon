@@ -1,0 +1,303 @@
+{
+ "planned": {
+  "generations": 8,
+  "candidates": 3,
+  "max_usd": 4512.0,
+  "bar": 0.95
+ },
+ "checkout": "/home/farce/src/jane-hegemon",
+ "seed": {
+  "harness": "g1-338a32324d4277b0",
+  "library": "/data/jane-hegemon/libs/rounds/lineage-7/g1-338a32324d4277b0",
+  "library_sha": "21ad94f6",
+  "night": 0,
+  "why": "night 0 is the first of its nights that shipped a new library",
+  "desc": "harness `g1-338a32324d4277b0` \"never-worked-groups-change-geometry-sure-or-silent\" (lineage 7's adopted champion), library `21ad94f6` (night 0 is the first of its nights that shipped a new library; from `/data/jane-hegemon/libs/rounds/lineage-7/g1-338a32324d4277b0`)",
+  "label": "lineage 7 champion g1-338a32324d4277b0 + its night-0 library",
+  "from_lineage": 7,
+  "adopted": true,
+  "path": "carry-over",
+  "basis": {
+   "override": null,
+   "rust_key": true
+  }
+ },
+ "budget": {
+  "remaining": 4662.55,
+  "source": "`scripts/spend.py remaining`",
+  "max_usd": 4512.0,
+  "at": "2026-11-23T11:31:38Z"
+ },
+ "previous": 7,
+ "args": {
+  "generations": 8,
+  "candidates": 3,
+  "bar": 0.95,
+  "max_usd": 4512.0
+ },
+ "start_argv": [
+  "start",
+  "8",
+  "--generations",
+  "8",
+  "--candidates",
+  "3",
+  "--max-usd",
+  "4512",
+  "--bar",
+  "0.95"
+ ],
+ "commit": "794ebff",
+ "examDigest": "d87bbb958f745d2d",
+ "invocation": {
+  "id": "beccd88a829e487ea3a004a44589e933",
+  "seen": "2026-11-23T11:50:22Z",
+  "started": "Mon 2026-11-23 11:49:20 UTC",
+  "log_offset": 168,
+  "args": {
+   "generations": 8,
+   "candidates": 3,
+   "max_usd": 4512.0,
+   "bar": 0.95
+  }
+ },
+ "capacity": {
+  "campaign": "jh-l1",
+  "planned_lanes": 80,
+  "lanes_needed": 48,
+  "lanes_per_night": 8,
+  "lanes_per_night_min": 6,
+  "nights_in_flight": 6,
+  "nights_max": 6,
+  "achievable_spot_lanes": 80,
+  "mujoco_lanes_needed": 0,
+  "lanes_target": 80,
+  "lanes_spot": 80,
+  "lanes_on_demand": 0,
+  "usd_h_cap_extra": 15.0,
+  "usd_h_on_demand": 0.0
+ },
+ "started_at": "2026-11-23T11:49:04Z",
+ "archive_path": "enabled jh-archive-boundary@lineage-8.path",
+ "status_created": "2026-11-23T11:49:21Z",
+ "src_ref": "794ebff6122f526c685aba41d8a79db02b294bb7",
+ "first_seen": "2026-11-23T11:50:22Z",
+ "task_diversity_event": "23631592cbf0271b",
+ "task_diversity_md": "23631592cbf0271b",
+ "components_key": "e6a62c0dd1394ebb",
+ "ft_gen": 1,
+ "ft_ref_at": null,
+ "warm": {
+  "last_up": "2026-11-24T01:10:35Z",
+  "live": 74,
+  "planned": 80,
+  "result": "started jh-warm-lineage-8",
+  "last_release": "2026-11-23T20:00:38Z"
+ },
+ "verdict_event_gen": 1,
+ "verdict_gen": 1,
+ "end_rule": {
+  "at": "2026-11-24T04:50:11Z",
+  "result": "fired",
+  "why": "D99 era-2 step end rule (D99 step 1 (Era 2): lineage 8 ends at generation 1's verdict, the first generation verdict after the step-1 exam is ready (Era-2 tasks READY, Era-2 pack shipped, smoke green), promoted or not. Retained: no final (the held-out stays sealed), not adopted. Promoted: the unit stops (gen 2's draft is void), lineage 8's FINAL runs, adopted exactly as the final's normal test says. Either way lineage 9 seeds from lineage 8's champion: its harness and the library of its round's first night that shipped a new library (else the round's input library), adopted or not (scripts/lineages.py end_rule -> end_rule_retained; proved by scripts/tests/test_end_rule_l8.py). Written by Hegemon before gen 1's record.json exists.): lineage 8 gen 1 retained the champion -> lineage 8 ends at this verdict; lineage 9 seeds from lineage 8 champion g0-jane-harness-seed \"seed\" + its round's input library (no night shipped) `21ad94f6b78abe1e` (D99), adopted or not",
+  "seed": {
+   "library": "/data/jane-hegemon/runs/lineage-8/seed-library",
+   "library_sha": "21ad94f6b78abe1e",
+   "night": null,
+   "champion": "g0-jane-harness-seed"
+  }
+ },
+ "boundary": {
+  "status_ended": "2026-11-24T04:52:14Z",
+  "seed": {
+   "harness": "g0-jane-harness-seed",
+   "library": "/data/jane-hegemon/libs/jl-touch-21ad94f6",
+   "library_sha": "4e311201",
+   "night": null,
+   "why": "operator seed override `/data/jane-hegemon/driver/seed-override-lineage-9.json` by hegemon (D99 era-2 step end rule): D99 era-2 step end rule (D99 step 1 (Era 2): lineage 8 ends at generation 1's verdict, the first generation verdict after the step-1 exam is ready (Era-2 tasks READY, Era-2 pack shipped, smoke green), promoted or not. Retained: no final (the held-out stays sealed), not adopted. Promoted: the unit stops (gen 2's draft is void), lineage 8's FINAL runs, adopted exactly as the final's normal test says. Either way lineage 9 seeds from lineage 8's champion: its harness and the library of its round's first night that shipped a new library (else the round's input library), adopted or not (scripts/lineages.py end_rule -> end_rule_retained; proved by scripts/tests/test_end_rule_l8.py). Written by Hegemon before gen 1's record.json exists.): lineage 8 gen 1 retained the champion -> lineage 8 ends at this verdict; lineage 9 seeds from lineage 8 champion g0-jane-harness-seed \"seed\" + its round's inpu; touch wire grafted onto `21ad94f6` (jltouch touch-21ad94f6-ae999b2da2b6, reused, code gate passed; box identity 10750/10750 answers identical on jh-jh-era2-jl-touch-1)",
+   "desc": "lineage 8's seed harness (jane/ on main) with settings.json, skills/crystallizer/SKILL.md, skills/crystallizer/recipe.json, skills/realtime/SKILL.md from the override `seed-override-lineage-9.json`, library `4e311201` (operator seed override `/data/jane-hegemon/driver/seed-override-lineage-9.json` by hegemon (D99 era-2 step end rule): D99 era-2 step end rule (D99 step 1 (Era 2): lineage 8 ends at generation 1's verdict, the first generation verdict after the step-1 exam is ready (Era-2 tasks READY, Era-2 pack shipped, smoke green), promoted or not. Retained: no final (the held-out stays sealed), not adopted. Promoted: the unit stops (gen 2's draft is void), lineage 8's FINAL runs, adopted exactly as the final's normal test says. Either way lineage 9 seeds from lineage 8's champion: its harness and the library of its round's first night that shipped a new library (else the round's input library), adopted or not (scripts/lineages.py end_rule -> end_rule_retained; proved by scripts/tests/test_end_rule_l8.py). Written by Hegemon before gen 1's record.json exists.): lineage 8 gen 1 retained the champion -> lineage 8 ends at this verdict; lineage 9 seeds from lineage 8 champion g0-jane-harness-seed \"seed\" + its round's inpu; touch wire grafted onto `21ad94f6` (jltouch touch-21ad94f6-ae999b2da2b6, reused, code gate passed; box identity 10750/10750 answers identical on jh-jh-era2-jl-touch-1); from `/data/jane-hegemon/libs/jl-touch-21ad94f6`)",
+   "label": "lineage 8 champion g0-jane-harness-seed \"seed\" + its round's input library (no night shipped) `21ad94f6b78abe1e` (D99) + touch wire",
+   "from_lineage": 8,
+   "adopted": false,
+   "path": "override",
+   "basis": {
+    "override": "490ef270db619cd3",
+    "rust_key": true,
+    "touch": "85ba2ef299a2"
+   },
+   "override": {
+    "file": "/data/jane-hegemon/driver/seed-override-lineage-9.json",
+    "file_sha256": "490ef270db619cd3",
+    "used": true,
+    "reasons": [],
+    "by": "hegemon (D99 era-2 step end rule)"
+   },
+   "touch": {
+    "dir": "/data/jane-hegemon/libs/jl-touch-21ad94f6",
+    "base": "/data/jane-hegemon/runs/lineage-8/seed-library",
+    "base_sha": "21ad94f6",
+    "library_sha": "4e311201",
+    "manifest": "/data/jane-hegemon/libs/jl-touch-21ad94f6.json",
+    "verified": true,
+    "reused": true
+   },
+   "harness_dir": "/data/jane-hegemon/runs/lineage-9/seed-harness",
+   "harness_files_sha": "66db570e",
+   "harness_patch": {
+    "settings.json": "4d3c0f975e863437d8bd50ee21c5754bdc75c03aa6091d732dfc214ab8eaac11",
+    "skills/crystallizer/SKILL.md": "4cfb11cef0443aff6193dfa8828d525e360b21297247de10ae70096275a95206",
+    "skills/crystallizer/recipe.json": "e1593273a97f23fcb5d56b2e37c519ffeb0f2f4fc585c06f9fb69a61b421891d",
+    "skills/realtime/SKILL.md": "e1bf5eeabc5cc6d452278483e5dd48849487efe2e9b873b91ba978d474650ebf"
+   }
+  },
+  "boundary_patch": {
+   "file": "lineages/lineage-9/boundary.patch",
+   "files": [
+    "stage/exam.py"
+   ],
+   "result": "applied",
+   "commit": "da0ee7f",
+   "patch_sha256": "050042080b40df6d",
+   "at": "2026-11-24T04:52:17Z"
+  },
+  "exam": "hand-written",
+  "carry": {
+   "tids": [
+    "T520",
+    "T521",
+    "T530",
+    "T541",
+    "T543",
+    "T556",
+    "T557",
+    "T558"
+   ],
+   "at": "2026-11-24T04:52:22Z"
+  },
+  "era2_rotation": {
+   "kept": [
+    "T306",
+    "T461",
+    "T501",
+    "T531",
+    "T535",
+    "T538",
+    "T911",
+    "T932",
+    "T933",
+    "T972",
+    "T973",
+    "T974"
+   ],
+   "retired": []
+  },
+  "era2_trim": [
+   "T520",
+   "T521",
+   "T530",
+   "T541",
+   "T543",
+   "T556",
+   "T557",
+   "T558"
+  ],
+  "d90": {
+   "dead": [
+    "T474/v:jam/reg|940142",
+    "T474/v:jam/hard|940163",
+    "T523/v:jam/reg|940140"
+   ],
+   "repairs": [
+    [
+     "T461",
+     "v:jam",
+     "reg",
+     1,
+     940145,
+     940875
+    ]
+   ]
+  },
+  "graduation": {
+   "graduated": [
+    "T302",
+    "T303",
+    "T306",
+    "T308",
+    "T419",
+    "T429",
+    "T430",
+    "T444",
+    "T456",
+    "T457",
+    "T458",
+    "T459",
+    "T461",
+    "T462",
+    "T463",
+    "T464",
+    "T469",
+    "T474",
+    "T475",
+    "T478",
+    "T482",
+    "T483",
+    "T490",
+    "T491",
+    "T498",
+    "T501",
+    "T502",
+    "T503",
+    "T504",
+    "T506",
+    "T507",
+    "T509",
+    "T510",
+    "T511",
+    "T514",
+    "T515",
+    "T517",
+    "T519",
+    "T522",
+    "T523",
+    "T525",
+    "T526",
+    "T531",
+    "T532",
+    "T535",
+    "T536",
+    "T537",
+    "T538",
+    "T540",
+    "T544",
+    "T545",
+    "T553",
+    "T559"
+   ],
+   "released": [],
+   "carried": [
+    "T520",
+    "T521",
+    "T530",
+    "T541",
+    "T543",
+    "T556",
+    "T557",
+    "T558"
+   ],
+   "at": "2026-11-24T04:52:41Z"
+  },
+  "era2_pool": {
+   "0": [],
+   "1": [],
+   "3": [],
+   "7": []
+  },
+  "rule": "generated",
+  "live_commit": "bb6e405",
+  "archive": "archive sync started (jh-archive-lineage-8-end)",
+  "freeze_attempts": 1,
+  "freeze_rc": 0,
+  "frozen": "2026-11-24T05:14:53Z"
+ }
+}
