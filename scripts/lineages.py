@@ -1178,6 +1178,68 @@ p = Path(sys.argv[1])
 rows = C.host_checks(p, json.loads(p.read_text()), Path(sys.argv[2]))
 print("JH-CONFORMANCE " + json.dumps(rows, default=str))
 """
+# D106 (Nov 24): the night's use-time checks on the exam with the real sets it names, exactly as the night and the
+# skills' data readers call them (night.framesextra populate's admission, the trainset's per-cell rule on every day-shift
+# train cell, vlm.data.multiscene_examples, the vla key). An ImportError is the checker's own failure (ok None).
+USETIME_PY = r"""
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+exam = json.loads(p.read_text())
+rows = []
+def row(key, ok, have, want="ok"):
+    rows.append({"where": "use-time", "key": key, "want": want, "have": have, "ok": ok})
+def fail(key, e):
+    row(key, None if isinstance(e, ImportError) else False, f"{type(e).__name__}: {e}"[:300])
+night = exam.get("night") or {}
+fx = night.get("frames_extra")
+if fx:
+    k = "night.frames_extra (night.framesextra.populate: set, admitted_rows, pick)"
+    try:
+        from night import framesextra as FX
+        from data.multiscene import build as MB, leak as ML
+        key = FX.check_key(fx)
+        d = MB.find_set(key["set"])
+        if MB.set_sha(d) != key["set"]:
+            raise ML.LeakError(f"{d}: not the exam's set {key['set'][:16]}")
+        man, all_rows = MB.load_set(d)
+        keep, gone = ML.admitted_rows(all_rows, exam)
+        picked = FX.pick(keep, key)
+        row(k, len(picked) > 0, f"set {key['set'][:12]}: {len(all_rows)} rows, {len(keep)} admitted, left out "
+            f"{json.dumps(gone, default=str)[:120]}, {len(picked)} picked")
+    except Exception as e:  # noqa: BLE001 - LeakError or any other stop of the night
+        fail(k, e)
+if night.get("gpu_train"):
+    k = "night.gpu_train trainset (night.trainset.check_key + cell_problem of every day-shift train cell)"
+    try:
+        from night import trainset as TS
+        from stage import round as R
+        TS.check_key(night["gpu_train"])
+        cells = R.train_cells()
+        bad = [w for c in cells if (w := TS.cell_problem(c, exam))]
+        row(k, not bad, f"{len(cells)} train cells, {len(bad)} refused" + (f": {bad[:3]}" if bad else ""))
+    except Exception as e:  # noqa: BLE001 - LeakError or any other stop of the night
+        fail(k, e)
+vk = exam.get("vlm")
+if vk and (vk.get("data") or {}).get("multiscene_set"):
+    k = "vlm data multiscene_set (vlm.data.multiscene_examples)"
+    try:
+        from vlm import data as VD
+        ex, cells, info = VD.multiscene_examples(vk, exam)
+        row(k, len(ex) > 0, f"{len(ex)} examples from {len(cells)} cells")
+    except Exception as e:  # noqa: BLE001 - LeakError or any other stop of the night
+        fail(k, e)
+if exam.get("vla"):
+    k = "vla key (vla.key.check_key)"
+    try:
+        from vla import key as VK
+        VK.check_key(exam["vla"])
+        row(k, True, "ok")
+    except Exception as e:  # noqa: BLE001 - LeakError or any other stop of the night
+        fail(k, e)
+print("JH-USETIME " + json.dumps(rows, default=str))
+"""
+
 
 
 def tree_files(d: Path) -> dict[str, str]:
@@ -2479,8 +2541,9 @@ class Driver:
         return json.loads(m_.group(1)), ""
 
     def conformance_rows(self, n: int, repo: Path, exam_path: Path) -> tuple[list[dict] | None, str]:
-        """stage/conformance.py host_checks on lineage n's exam (its readers and compile path, nothing launched), in the
-        environment lineage.sh gives the core (JH_EXAM, JH_LAB_COMMIT from the exam, JH_BASE_LIBRARY)."""
+        """stage/conformance.py host_checks on lineage n's exam (its readers and compile path, nothing launched) and the
+        night's use-time checks on the sets it names (USETIME_PY, D106), in the environment lineage.sh gives the core
+        (JH_EXAM, JH_LAB_COMMIT from the exam, JH_BASE_LIBRARY). Rows {key, want, have, ok}; ok None = not run."""
         try:
             exam = json.loads(exam_path.read_text())
         except (OSError, ValueError) as e:
@@ -2493,11 +2556,20 @@ class Driver:
         r = self.w.sh(["python3", "-c", CONFORMANCE_PY, str(exam_path), str(run_dir(n))], 300, cwd=repo,
                       env=env, mutating=False)
         m_ = re.search(r"^JH-CONFORMANCE (.*)$", r.stdout or "", re.M)
-        if r.returncode or not m_:
-            return None, f"rc {r.returncode}: {((r.stderr or r.stdout) or '').strip()[-300:]}"
-        rows = json.loads(m_.group(1))
+        host_err = "" if m_ and not r.returncode else f"rc {r.returncode}: {((r.stderr or r.stdout) or '').strip()[-300:]}"
+        rows = [] if host_err else json.loads(m_.group(1))
+        u = self.w.sh(["python3", "-c", USETIME_PY, str(exam_path)], 600, cwd=repo, env=env, mutating=False)
+        mu = re.search(r"^JH-USETIME (.*)$", u.stdout or "", re.M)
+        rows += json.loads(mu.group(1)) if mu and not u.returncode else [
+            {"where": "use-time", "key": "the night's use-time checks", "want": "ok", "ok": None,
+             "have": f"could not run (rc {u.returncode}: {((u.stderr or u.stdout) or '').strip()[-200:]})"}]
         if exam_path.parent != repo / "pack/exams":   # a dry run's origin/main copy: the JH_EXAM-file row reads
             rows = [x for x in rows if not str(x.get("key", "")).startswith("JH_EXAM is ")]   # the checkout's file
+        if host_err and all(x.get("ok") is None for x in rows):
+            return None, host_err
+        if host_err:
+            rows.insert(0, {"where": "host", "key": "exam conformance host rows", "want": "ok", "ok": None,
+                            "have": f"could not run ({host_err[:200]})"})
         return rows, ""
 
     def conformance_gate(self, n: int, repo: Path, exam_path: Path, when: str) -> None:
@@ -2513,12 +2585,15 @@ class Driver:
                      "still checks")
             return
         bad = [x for x in rows if x.get("ok") is False]
-        self.say(f"exam conformance host rows ({when}, lineage {n}): {len(rows) - len(bad)} of {len(rows)} ok")
+        unrun = [x for x in rows if x.get("ok") is None]
+        self.say(f"exam conformance host rows and the night's use-time checks ({when}, lineage {n}): "
+                 f"{len(rows) - len(bad) - len(unrun)} of {len(rows)} ok" + (f", {len(unrun)} NOT RUN" if unrun else ""))
         for x in rows:
-            self.say(f"  {'ok      ' if x.get('ok') else 'MISMATCH'} {x.get('key')}: want "
+            self.say(f"  {'ok      ' if x.get('ok') else 'NOT RUN ' if x.get('ok') is None else 'MISMATCH'} {x.get('key')}: want "
                      f"{json.dumps(x.get('want'), default=str)[:100]} | have {json.dumps(x.get('have'), default=str)[:140]}")
         if bad:
-            why = (f"lineage {n}'s exam fails {len(bad)} exam-conformance host row(s) ({when}): "
+            why = (f"lineage {n}'s exam fails {len(bad)} generation-0 check(s) (conformance host rows / the night's "
+                   f"use-time checks, {when}): "
                    + "; ".join(f"{x.get('key')}: want {json.dumps(x.get('want'), default=str)[:80]} have "
                                f"{json.dumps(x.get('have'), default=str)[:80]}" for x in bad[:4])
                    + f"; lineage {n} is not started into it (fix it on main; the driver retries hourly)")
