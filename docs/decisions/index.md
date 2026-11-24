@@ -5889,6 +5889,8 @@ after two authoring reports said "joint 2 overheated" (T921) and "tripped its jo
   can stop the arm"); `tasks/kit/stage.py:18` is corrected (the cable hook does author locked joints); the Era-2
   pour's `go()` gets the same pre-check of a planned move that the planned path has, so a far reach is refused
   before it starts instead of tripping in mid-pour.
+- **Superseded in part by D103 (Felipe, Nov 24):** the torque ceiling and every recorded physical spec DO go into
+  the model at lineage 10; hard stops never. The line below is kept as the record of what was ruled first.
 - **Overseer (Nov 23 ~23:40Z):** agreed. Felipe's rule stands as written: no torque ceiling and no end stops go
   into the model. The vendor figures (28 N m peak, the mechanical stop angles, a vendor heat constant if one exists)
   are kept in the model files as reference data that nothing enforces, and the three gaps stay on the known-gaps
@@ -6215,3 +6217,45 @@ working rules; D99 note 5's freeze rule and the BOXES.md final-admission rule ar
 5. **CPU quota (over 1,000 vCPU free) is spare too:** one shared CPU box (`jh-era2-cpu`) takes new sweeps and test
    suites off the devbox. Running workers' build flows do not move before the step-1 freeze; builds move only if
    their output is byte-identical to a devbox build.
+
+## D103: the simulated arm carries every recorded physical spec of the real arm, torque ceiling included; hard stops never (Felipe's direct rulings via overseer, Nov 24 ~01:35Z)
+
+**Context.** The limits audit (D99 note 12) found no enforced limit in any model or server, and the opposite
+problem: the simulated motor made 47 N m where the real driver tops out at 28 N m. Under Felipe's standing rule
+("no joint, velocity or effort limits in a robot model") Hegemon and the overseer kept the torque ceiling out and
+asked Felipe. These are his answers. They supersede D99 note 12's "no torque ceiling goes into the model" and
+its plan to keep the vendor figures as unenforced reference data.
+
+**Rulings (Felipe).**
+1. **Torque ceiling: yes.** The simulated arm must be identical to the real arm's specs. The motor's physical
+   torque ceiling (28 N m peak and the other vendor figures) goes into the model, and the vendor's heat constant if
+   one exists. In general, **every physical spec of the real arm that is on record goes into the model.** That is
+   physics, not a safety limit.
+2. **Hard stops: never.** No mechanical end stops, no e-stop latches, no hard stops of any kind in the model or
+   the server. Felipe: "until we reach a model that is 100% perfect in every aspect we should not hard stop for
+   anything." The idea of modelling the mechanical stops is deleted and is not proposed again.
+3. **Open, with Felipe:** the controls-layer heat and torque monitors today stop the arm and fail the episode.
+   They stay exactly as they are until he answers.
+
+**What it means here.**
+- **The line.** In: what the real actuator and arm physically do and a vendor or a measurement records: the
+  torque a motor and its driver can deliver (per joint), the motor's speed at which that torque runs out (as the
+  motor's own torque-speed behaviour, never as a clamp on a commanded speed), rotor inertia, the controller's
+  recorded gains, the gripper's recorded force, and the arm's give under load (D99 note 16). Out, always:
+  anything that stops, latches, trips or refuses: travel stops on any joint or finger, e-stops, workspace
+  bounds, rate limits. The joint travel angles stay where they already are, in the spec sheets, and nothing
+  enforces them.
+- **Only what is on record** (D99 note 16's rule): a figure with a vendor source or a measurement of our arm goes
+  in, with its source beside it in the model file. An inference (backlash "10 to 30 arcmin for this gear class",
+  the assumed 60 s heat constant) is not a figure on record: known gap, with the measurement that would close it.
+  Where two recorded figures differ (the motor's peak torque and the driver's ceiling), the lower one that the
+  real arm actually runs under is modelled and both are written down.
+- **When.** Lineage 10, inside the one world change (D99 notes 8, 10, 11, 16, 17, 18): behind the lineage-10
+  world key, default unchanged, under the one assembled parity run and the one lifetime-chart marker. Nothing
+  lineage 9 freezes changes. Worker era2-sag carries it with the arm's give (one actuator model, not two).
+- **A consequence to report, not a change to the monitors.** With the real ceiling in the model, the arm sags
+  or lags where it used to push through, so a controls-layer torque trip set above the ceiling can no longer
+  fire on torque, and far reaches fail by not arriving instead of by a trip. The heat monitor still runs. The
+  monitors' code is not touched (ruling 3); the parity report counts trips and stalls before and after.
+- **Rule text.** AGENTS.md's "never build limits into a robot ... model" stands for safety limits and hard stops;
+  it now says that recorded physical specs of the real arm are physics and belong in the model.
