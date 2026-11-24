@@ -430,6 +430,31 @@ class RealEnd(World_):
         self.assertEqual(list(self.starts()[-1][1:3]), ["start", "3"])
         self.assertNotIn(("old-bundle-purge", 3), self.w.calls)   # lineage 3's exam has no task_packages key
 
+    def test_d108_rule12_the_purge_names_sealed_all_for_remove_and_verify(self):
+        """Hegemon 20:58Z (a): the freeze hook's purge covers every sealed task (purge-packages --sealed-all <the frozen
+        exam>, stage.cellpkg.sealed_all), never only the new exam's (--sealed-of): the remove run, then --verify; a dry
+        tick only says it."""
+        cmds = []
+
+        class Rec(L.World):
+            def now(self):
+                return 2_000_000_000.0
+
+            def sh(self, cmd, timeout, cwd=None, env=None, mutating=True):
+                cmds.append((cmd, mutating))
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        log = self.tmp / "freeze.log"
+        self.assertEqual(L.World.sealed_purge(Rec(dry=False, out=lambda m: None), 10, log), 0)
+        exam = str(L.LIVE / "pack/exams/lineage-10.json")
+        base = ["python3", "-m", "stage", "purge-packages", "--all", "--sealed-all", exam]
+        self.assertEqual(cmds, [(base, True), (base + ["--verify"], False)])
+        self.assertFalse(any("--sealed-of" in c for c, _ in cmds))
+        said = []
+        self.assertEqual(L.World.sealed_purge(Rec(dry=True, out=said.append), 10, log), 0)
+        self.assertEqual(len(cmds), 2)   # nothing run on a dry tick
+        self.assertIn(f"purge-packages --all --sealed-all {exam} (then --verify)", said[0])
+
     def test_d108_rule7_per_cell_exam_purges_old_bundles_once_before_the_start(self):
         """An exam with task_packages per_cell: the jh-l1 old-bundle purge (no --keep-want) runs once after the freeze,
         before the start; its rc never blocks."""
