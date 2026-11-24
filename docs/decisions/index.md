@@ -5932,6 +5932,31 @@ against the task (overseer, Nov 24 ~00:25Z; written before any use, and not fitt
   status, the bound) and `scripts/canary_log.py` (the rates), landed after lineage 9's freeze so that no lineage-9
   verdict is computed under two rules.
 
+**D99 implementation note 14: what the canary's refusals look like, and the replacement window draws all its
+frames afresh (Hegemon, Nov 24 ~01:00Z; measured on 602 stored runs before any use; worker era2-canary-void,
+`tasks/canary_refusals.py`, f713124).**
+- **Measured.** 39 % of canary calls are refused and 2.3 % of answers are lost after the re-asks. Per arm (calls
+  refused / answers lost): task 35 % / 2.0 %, dressed control 51 % / 4.5 %, undressed control 30 % / 0.6 %. Dim
+  rooms are a little worse for the task arm (40 % / 3.0 % against 29-36 %); boxes and other objects are alike.
+  19 of 272 windows would be void at the 10 % threshold; in Era 2, 2 of 52, both T938's.
+- **A refusal goes with the frames, not with chance.** The 12 fixed control frame sets, asked 155 times each,
+  range from 11 % to 66 % refused. A task frame set that lost an answer once lost again later in 29 of 44 cases,
+  against 20 of 604 for clean ones.
+- **A refused-then-answered probe does not doubt more.** Pooled it looks so (31 % against 17 %), but only because
+  refusals fall on the questions that draw doubt; within a question the rates match (Q1 41 against 43 %, Q2 54
+  against 56 %; Fisher p 0.37 to 1).
+- **Found in the code: the count was not fixed.** A probe set whose only failures were empty answers was run a
+  second time (up to 14 calls a question, only the second run's lost rate kept); it fired on 209 stored probe
+  sets in all arms. Note 13's rule removes it for lineage 10 on (exactly 7).
+- **Rule (lineage 10 on, with note 13).** The window that replaces a void window draws **every** task probe
+  frame afresh from the next pre-fixed validation offsets: the whole window, never only the refused set, and
+  nobody chooses frames by what the instrument answered. Reason: asking the same frames again mostly voids again
+  (above), and a fresh whole draw cannot favour the task, because being refused does not change how often a
+  probe doubts. A normal second window is drawn as before.
+- **Not changed.** The 12 control frame sets stay as they are, the badly refused ones included: retiring them
+  would change the yardstick every earlier verdict was read against. The dressed control's higher loss is
+  logged per window; if a control arm alone voids windows often, that is a separate note.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
