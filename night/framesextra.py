@@ -18,7 +18,8 @@ bench under the lab's dressing and the dropped first-time tasks' rooms), each wi
 Station ids are a fixed relabelling of the set's sources (never a task id, a seed, a condition or a scenario); a visit
 id is a hash of the episode; the frame index is the set's. Rooms are the task ledger's scene types. No dev, guard,
 held-out or first-time material can be in the set (data/multiscene/leak.py, re-run here: files by sha256, pools
-re-read; rows of a task that left the dropped pool are left out), and a station frame can only reach a GPU job through
+re-read; rows of a task that left the dropped pool, and P4a rows of a condition the exam cut (D106), are left out and
+counted in the record's `left_out`), and a station frame can only reach a GPU job through
 night/trainset.py's `stations` area, which accepts exactly this morning's station files.
 
 Without the key nothing here runs and the night is byte-identical.

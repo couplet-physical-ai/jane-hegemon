@@ -4,7 +4,8 @@ consumer when it reads the set (the look skill's data, the hand skill's archive,
     src = sources()                         # {"kit": {TID: dir}, "refused": {TID: why}}: pools re-read now
     check_plan(episodes, exam)              # every spec: an admitted source, a legal seed, no sealed path
     check_rows(rows, exam)                  # every set row (same rules) -> LeakError
-    keep, gone = admitted_rows(rows)        # at use time: rows of tasks no longer "dropped" are left out, never used
+    keep, gone = admitted_rows(rows)        # at use time: rows of tasks no longer "dropped" and P4a rows of a condition
+                                            # this exam cut (D106, seed checks still run) are left out, never used
     veil_problems(texts)                    # Veil hits in the texts a model is shown (work orders, step captions)
 
 Rules:
@@ -171,10 +172,48 @@ def check_rows(rows: list[dict], exam: dict, tasks_root: Path | None = None) -> 
             raise LeakError(why)
 
 
+CUT_CONDITION = "P4a condition not in this exam"
+
+
+def cut_condition(scenario: str, exam: dict) -> bool:
+    """True if `scenario` is a plain scenario of this exam's own task (task/condition/profile, no first-time or sealed
+    token) whose condition or profile is not in the exam's own lists (`conditions`, `profiles`: the lists
+    night.trainset.cell_problem and stage/round.py enumerate the exam's scenarios from). Structural: the scenario string
+    against the exam's lists, never an error text (D106: Era 2's step-1 exam cut the P4a conditions to 6)."""
+    from stage import firsttime as FT  # noqa: PLC0415
+    scen = str(scenario)
+    if FT.is_ft_token(scen) or "@" in scen or FT.tid_of(scen):
+        return False
+    parts = scen.split("/")
+    if len(parts) != 3 or parts[0] != "P4a" or parts[0] != exam.get("task"):
+        return False
+    _, cond, prof = parts
+    conds, profs = list(exam.get("conditions") or []), list(exam.get("profiles") or [])
+    return bool(conds) and bool(profs) and (cond not in conds or prof not in profs)
+
+
+def cut_seed_problem(scenario: str, seed: int, exam: dict) -> str | None:
+    """The seed checks of a row whose condition (or profile) this exam cut, so it is left out only if it would be a
+    clean train row were its condition in the exam. night/trainset.py is not edited (D106): cell_problem runs on the
+    same seed with a scenario this exam knows (its first condition, the row's profile if known) against a copy of the
+    exam without the per-cell block scheme, so every seed check runs (train split, not dev/guard/parity/held-out, no
+    forbidden block, not the Vault's held-out block, no first-time or sealed token); only the per-cell block check is
+    skipped, as the cut condition has no block in this exam. The multi-scene offset check (P4A_OFFSETS) runs as for
+    every P4a row."""
+    conds, profs = list(exam["conditions"]), list(exam["profiles"])
+    prof = scenario.split("/")[2]
+    known = f"{exam['task']}/{conds[0]}/{prof if prof in profs else profs[0]}"
+    seeds = {k: v for k, v in (exam.get("seeds") or {}).items() if k != "train"}
+    why = p4a_seed_problem(known, seed, {**exam, "seed_scheme": {**(exam.get("seed_scheme") or {}), "kind": "none"},
+                                          "seeds": seeds})
+    return f"{scenario} (seed checks as {known}): {why}" if why else None
+
+
 def admitted_rows(rows: list[dict], exam: dict, tasks_root: Path | None = None) -> tuple[list[dict], dict]:
     """At use time: (rows still admitted, {reason: n} of the rows left out). A task that left the dropped pool since
-    the set was built (re-validated into ready, or named by an exam) is never used again; every other problem is a
-    LeakError (the set itself is wrong)."""
+    the set was built (re-validated into ready, or named by an exam) is never used again; nor is a P4a row whose
+    condition (or profile) this exam cut (D106: counted under CUT_CONDITION, only after its seed passed every seed
+    check); every other problem is a LeakError (the set itself is wrong)."""
     kit = sources(tasks_root)["kit"]
     keep, gone = [], {}
     for r in rows:
@@ -183,6 +222,12 @@ def admitted_rows(rows: list[dict], exam: dict, tasks_root: Path | None = None) 
             gone[f"{task}: no longer a dropped task"] = gone.get(f"{task}: no longer a dropped task", 0) + 1
             continue
         why = row_problem(task, str(r["scenario"]), int(r["seed"]), exam, kit)
+        if why and task == "P4a" and cut_condition(str(r["scenario"]), exam):
+            seed_why = cut_seed_problem(str(r["scenario"]), int(r["seed"]), exam)
+            if seed_why:
+                raise LeakError(seed_why)
+            gone[CUT_CONDITION] = gone.get(CUT_CONDITION, 0) + 1
+            continue
         if why:
             raise LeakError(why)
         keep.append(r)

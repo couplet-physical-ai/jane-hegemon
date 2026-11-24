@@ -150,6 +150,86 @@ class Pools(unittest.TestCase):
             L.admitted_rows([{**rows[0], "seed": 960001}], L4, self.tmp / "tasks")
 
 
+L8 = json.loads((REPO / "pack" / "exams" / "lineage-8.json").read_text())
+L9 = json.loads((REPO / "pack" / "exams" / "lineage-9.json").read_text())
+REAL_SET = "bda3a832da8dc6ba7900f2a2230b31233911f465fbc250aedc4a024c1941f6b7"   # D68's hand set, lineages 4-9
+
+
+def p4a_rows(exam: dict, conds, offsets=(2, 9, 15)) -> list[dict]:
+    return [{"task": "P4a", "scenario": f"P4a/{c}/{p}", "seed": MS.p4a_seed(exam, c, p, o), "k": o, "id": f"{c}-{p}-{o}"}
+            for c in conds for p in MS.PROFILES for o in offsets]
+
+
+class CutConditions(unittest.TestCase):
+    """D106: a P4a row of a condition the exam cut (Era 2 step 1: 21 -> 6) is left out at use time, counted, never a
+    LeakError and never used; its seed checks still run; every other problem is still a LeakError."""
+    CUT = ("v1:light_change", "v2:hand_steal_relocate", "v2:hand_block_path")
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        fake_tasks(self.tmp / "tasks", self.tmp / "exams")
+        self.kit = [{"task": "T401", "scenario": "T401/nominal/reg", "seed": MS.kit_seed("T401", 0, "reg", 3)}]
+        self.rows = p4a_rows(L8, ("nominal",) + self.CUT) + self.kit   # built against lineage 8's 21 conditions
+
+    def test_cut_conditions_are_left_out_and_counted(self):
+        for c in self.CUT:
+            self.assertNotIn(c, L9["conditions"])
+            self.assertTrue(L.cut_condition(f"P4a/{c}/reg", L9))
+            self.assertFalse(L.cut_condition(f"P4a/{c}/reg", L8))
+        self.assertFalse(L.cut_condition("P4a/nominal/hard", L9))
+        self.assertFalse(L.cut_condition("T401/v1:light_change/reg", L9))
+        keep, gone = L.admitted_rows(self.rows, L9, self.tmp / "tasks")
+        self.assertEqual(gone, {L.CUT_CONDITION: 3 * 2 * len(self.CUT)})
+        self.assertEqual(sorted({r["scenario"].split("/")[1] for r in keep if r["task"] == "P4a"}), ["nominal"])
+        self.assertEqual(len(keep), 6 + 1)
+        with self.assertRaises(L.LeakError):     # building a set stays strict: check_rows still refuses them
+            L.check_rows(self.rows, L9, self.tmp / "tasks")
+
+    def test_every_other_problem_is_still_a_leak_error(self):
+        from stage import exam as EX
+        flo = EX.FORBIDDEN[0][0]
+        for c in self.CUT + ("nominal",):
+            good = p4a_rows(L8, (c,), (2,))[0]
+            base = good["seed"] - 2
+            for bad in ({**good, "seed": L9["seeds"]["dev_base"]},         # a dev seed
+                        {**good, "seed": 960012},                          # the dev split
+                        {**good, "seed": L9["seeds"]["guard_base"]},       # a guard seed
+                        {**good, "seed": flo},                             # a forbidden block
+                        {**good, "seed": base},                            # a lineage train-cell offset (0)
+                        {**good, "seed": base + 17},                       # the D41 reserve (16..19)
+                        {**good, "scenario": f"P4a@x/{c}/reg"},            # a sealed token
+                        {**good, "scenario": f"P4a/{c}"}):                 # not task/condition/profile
+                with self.assertRaises(L.LeakError, msg=(c, bad["seed"], bad["scenario"])):
+                    L.admitted_rows([bad], L9, self.tmp / "tasks")
+        with self.assertRaises(L.LeakError):     # a first-time task in a cut condition's clothes
+            L.admitted_rows([{"task": "P4a", "scenario": "T911/v1:light_change/reg", "seed": self.rows[0]["seed"]}], L9,
+                            self.tmp / "tasks")
+        with self.assertRaises(L.LeakError):     # a kept condition's seed off its own block (lineage 9 reordered)
+            L.admitted_rows(p4a_rows(L8, ("v1:pose_far",), (2,)), L9, self.tmp / "tasks")
+        with self.assertRaises(L.LeakError):     # a kit seed outside the block
+            L.admitted_rows([{**self.kit[0], "seed": 960001}], L9, self.tmp / "tasks")
+
+    def test_lineage_8_is_unchanged(self):
+        keep, gone = L.admitted_rows(self.rows, L8, self.tmp / "tasks")
+        self.assertEqual(gone, {})
+        self.assertEqual(json.dumps(keep, sort_keys=True), json.dumps(self.rows, sort_keys=True))
+
+    @unittest.skipUnless((MS.ROOT / "sets" / REAL_SET[:16] / "rows.jsonl").is_file(), "the real set is not on this box")
+    def test_the_real_set_against_lineage_9(self):
+        from night import framesextra as FX
+        d = MB.find_set(REAL_SET)
+        _, rows = MB.load_set(d, verify_files=False)
+        keep8, gone8 = L.admitted_rows(rows, L8)
+        self.assertEqual((len(keep8), gone8), (len(rows), {}))
+        keep, gone = L.admitted_rows(rows, L9)
+        self.assertEqual(set(gone), {L.CUT_CONDITION})
+        self.assertEqual(len(keep) + gone[L.CUT_CONDITION], len(rows))
+        self.assertEqual({r["scenario"].split("/")[1] for r in keep if r["task"] == "P4a"} - set(L9["conditions"]), set())
+        picked = FX.pick(keep, FX.check_key(L9["night"]["frames_extra"]))
+        self.assertGreaterEqual(len(picked), 1000)
+        self.assertEqual({r["labels"]["hand"] for r in picked}, {"yes", "no"})
+
+
 def write_episode(raw: Path, task: str, cond: str, seed: int, n: int, hand_every: int = 3) -> dict:
     d = raw / "b0" / "out" / task / cond.replace(":", "_") / "scripted" / f"s{seed}"
     (d / "ms" / "frames").mkdir(parents=True)
