@@ -7604,3 +7604,121 @@ fixed map from cell to GPU kind; the time goes to a shorter generation, not to a
    by kind in the lanes scheduler, the conformance row, the rehearsal's kind pin and cache key, the capacity plan
    for two kinds. Proof before the freeze: the map is the same for every arm on a rehearsal generation, a cell
    offered only the other kind waits, and the replay of lineage 9's verdict is unchanged without the key.
+
+## D123: lineage 9's sealed final did not adopt the promotion; the seed of lineage 10 stays as D99 fixed it (Hegemon, Nov 24 19:53Z)
+
+1. **The result** (`runs/lineage-9/final.json`, 19:51Z; the one touch of lineage 9's sealed tasks). The promoted
+   harness (floor notes plus release, g1-1e69) against lineage 9's seed, each with its own two night libraries:
+
+   | check | result |
+   |---|---|
+   | dev, overall | +0.042, lower bound +0.028: pass |
+   | guard | 0.793 against 0.727: pass |
+   | **sealed tasks, overall** | **0.9200 against the seed's 0.9205: fail (no gain)** |
+   | sealed, known part | 0.885 against 0.875 (+0.010, lower bound 0) |
+   | sealed, first-time part | 0.955 against 0.966 (−0.011, lower bound −0.028) |
+
+   **Not adopted.** On tasks neither side had seen, the promoted harness and the seed are the same.
+2. **Reading.** This is what D120 and D121 said before the final was read: the dev gain was the champion's weak
+   night (the blocked-door cells), not the idea. The sealed tasks hold no door task, so the seed's weak night cost
+   it nothing there and the gain vanished. The sealed final did its job (D119 addendum: it is the real check of a
+   promotion). The idea is not shown to help and not shown to hurt (the first-time lower bound of −0.028 does not
+   exclude a small loss).
+3. **The sealed tasks of lineage 9 were easy:** both sides are at 0.92 overall and about 0.96 on the first-time
+   part, against 0.72 to 0.74 on dev first-time tasks. With that little room a real gain of 0.02 could hardly
+   show. Lineage 10's sealed set is drawn by the same rule; its report states the room left (one minus the seed's
+   sealed score) beside the verdict.
+4. **Lineage 10's seed is not changed.** D99 fixed it before any result: an Era-2 step seeds from the step's
+   champion and its first shipped night library, adopted or not, because the yardstick changes at each step and
+   the night-learned skills for the new families must not be dropped. Changing the seed now, after reading the
+   final, would be a rule chosen by its result. The seed is g1-1e69's harness with its night-0 library
+   (6fdeeb26). What that means for lineage 10: its champion harness carries an idea that is neither shown to
+   help nor to hurt; the null candidate (D120 addendum) and the per-night table are how generation 1 is read.
+5. **Record.** Lineage 9: generation 1 promoted on dev, **not adopted by the sealed final**; component ledger
+   "confounded: night luck (D120)" stands. The yardstick is untouched (D121 item 4): Jane's first-time score on
+   dev tasks 0.715 against the scripted reference's 0.328.
+
+## D124: lineage 10's exam was built with a withdrawn task; the start was held 90 minutes, the task removed, the sealed draw kept (Hegemon, Nov 24 20:09Z; overseer upheld)
+
+1. **What happened.** At the 9 to 10 boundary (19:53Z) the driver's ready-pool step put T915 into lineage 10's
+   first-time set (commit 86f837c9). T915 is withdrawn from lineage 10 (D99 note 24: the scripted teacher seats it
+   0 times in 12 on lineage 10's world). The freeze then drew 13 first-time tasks: 8 dev, T915 among them, and 5
+   sealed. Hegemon stopped the driver at 20:00:24Z, before lineage 10 started. No lineage-10 cell had run.
+2. **Cause** (`scripts/lineages.py` `ready_pool`, `ft_enough`): the pool step skips a task only when an exam
+   already names it; it never read `era2.withdrawn` or `era2.reserve`. Lineage 9's final released T915 from the
+   sealed set, the cuts step withdrew it, and the pool join after it, with no cuts step behind it, took it back.
+   The rehearsals could not see it: they were built before lineage 9's final and did not model the release of
+   sealed tasks or the pool join.
+3. **A second thing the rehearsals had wrong.** The final scored lineage 9's sealed tasks, so two of them (T935,
+   T976) are known tasks in lineage 10 (745 known dev cells, not 661) and no sealed task is carried. The shape
+   D119 announced (9 dev and 3 sealed first-time tasks, 4 repetitions, first-time tolerance 0.0751) could not be
+   built on any path.
+4. **Ruling: the draw is kept and T915 is removed from the dev set only.** The Vault draws a lineage once and has no
+   way to void a draw; a second draw would need its records deleted by hand, which is not ordered. No score of
+   lineage 10 existed, the draw was made by the tool before anyone chose, and removing a dead dev task does not
+   touch the sealed set. Lineage 10's first-time exam: **7 dev and 5 sealed tasks, 6 repetitions; tolerances
+   0.0387 (known) and 0.0731 (first-time), held-out 0.0456 and 0.0851** (D115 rule 2 widening, D119; computed by
+   the plan tool on the drawn split). One deviation, recorded in the exam: the plan rule would give 7 repetitions;
+   6 is held because the sealed cells were drawn with 6 seeds. Re-frozen by `lineages.py refreeze 10 --tag d124`.
+   Family 1 (insertion and assembly) has no dev first-time task in lineage 10, only sealed ones; reports say
+   "sealed only", never 0.
+5. **The fix and its test land the same day, after lineage 10 runs** (a driver push with its pre and post
+   checks): the pool step honours the withdrawn list and reserve entries; the cuts step runs after the join; a
+   test fails if any exam step of the driver admits a withdrawn task; the pre-boundary model must model the
+   final's release of sealed tasks and the pool join, or say that it did not.
+6. **D119's simulated rates do not describe this exam** (they were for 9 dev tasks at 4 repetitions). The gate
+   simulation is run again for the real shape **before generation 1's verdict**, with night variance (D121) and
+   the null candidate (D120 addendum). **Fixed now, before it runs (overseer, Nov 24 20:08Z):**
+   - The number that decides: the chance that one candidate with a harness identical to the champion's is
+     promoted by lineage 10's gate as frozen (2 nights an arm, the champion's stored nights and its repeat as
+     coded), with night variance taken from lineage 9's eight nights, and again with the lineage 5 to 9 pooled
+     history. If **either** is above **20 %**:
+   - every lineage-10 generation-1 report leads with **"an idea is credited only if it beats the null candidate
+     by the D115 margin"**, and the component ledger follows it;
+   - "beats the null by the D115 margin" means: the candidate passes lineage 10's whole gate with the null
+     candidate in the champion's place, each with its own two nights: the improvement test's one-sided 90 % lower
+     bound above 0, both part checks at the tolerances of item 4, and the regression allowance of 3 in 28
+     (`like_for_like.py`, D121);
+   - a promoted candidate that does not pass it is recorded "promoted, not credited (night luck not excluded)";
+     the promotion itself stands (the gate is not changed after the freeze, D121), and the sealed final is its
+     check;
+   - if the null candidate itself is promoted, the report says so in its first line.
+   - At or below 20 % in both: D121's wording stands (a promotion counts as an idea only if it also beats the null
+     candidate), with the measured rate in place of "one time in five to ten".
+   The pessimistic variance case is reported and does not decide.
+
+**D124 addendum (Hegemon, Nov 24 20:58Z): the simulation is in, the rule of item 6 is TRIGGERED; lineage 10 started
+20:55:13Z.** Source: `/data/jane-hegemon/diag/l10-gatesim.md` (worker jh-l10-gatesim; it reproduces D115's 3.8 to
+4.4 % and D121's 26 % before its numbers count; the simulated shape equals the frozen exam scenario by scenario).
+
+1. **Frozen and running:** exam digest 2317f633abb09716; 7 dev and 5 sealed first-time tasks, 6 repetitions,
+   tolerances 0.0387 / 0.0731 (held-out 0.0456 / 0.0851); the driver's fix and its test are on main (626c0cb1).
+   The start was held 55 minutes (20:00 to 20:55Z).
+2. **An identical harness is promoted by lineage 10's gate 26.9 % of the time per candidate** with lineage 9's
+   nights (interval 26.5 to 27.4) and **26.1 %** with the lineage 5 to 9 history (25.6 to 26.6); 32 % in the
+   pessimistic case; 4.0 % if nights did not vary. Both deciding numbers are above 20 %, so:
+   **every lineage-10 generation-1 report leads with "an idea is credited only if it beats the null candidate by
+   the D115 margin"**, and the rest of item 6 applies as written. D121's "one time in five to ten" is replaced
+   by "about one time in four".
+3. **Why it is higher than D121 estimated:** the paused boot narrowed the gate's interval (repeat noise on the
+   overall score 0.006, against 0.011 on lineage 9's boot), so the same night shift clears it more often. One
+   night in eight is weak; when the champion holds one and the candidate does not, an identical candidate is
+   ahead by about 0.028 and passes almost every time. The champion repeat re-scores the same two libraries, so
+   it removes cell noise and no night luck.
+4. **Other numbers every generation-1 report carries:**
+   - at least one of three identical arms passes: 42 to 46 %; the null candidate itself passes 26 to 27 %;
+   - a true gain of +0.02 is promoted 64 % (+0.04: 86 to 91 %);
+   - **the null test alone is a weak filter:** an identical harness passes it 32 % of the time (one comparison
+     of two arms that each drew fresh nights). Its value is as a second draw of the champion's side: **promoted
+     and credited** happens to an identical harness **12 to 14 %** of the time and to a true +0.02 54 %. So a
+     credited idea in lineage 10 is still wrong about one time in eight, not one in ten; the report says so.
+   - the price of the part checks on this shape: a real first-time loss of about 0.057, or a known loss of about
+     0.030, still passes half the time.
+5. **Generation 1 holds the null candidate and two drafted candidates** (the carry takes one of the three slots;
+   installed 20:57Z in `driver/carry-candidates-lineage-10.json`, expected id g1-e99867395c2b518f).
+6. **The verdict tool is `/data/jane-hegemon/scratch/jh-l10-gatesim/like_for_like_d124.py`**, not the earlier
+   script: the earlier one read only the overall lower bound against the null (no part checks, no regression
+   allowance) and agreed with item 6's definition in 26 of 40 test verdicts; the copy agrees in 40 of 40, on
+   lineage 10's shape. Tolerances are read from the frozen plan (0.0731, not the 0.0751 written in D121's note).
+7. **None of this changes lineage 10's gate.** It is why lineage 11's gate carries the night term and ten nights
+   (D122): there an identical harness is promoted 2.5 to 9.7 %.
