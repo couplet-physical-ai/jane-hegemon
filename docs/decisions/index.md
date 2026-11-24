@@ -7572,3 +7572,35 @@ order is D121's addendum: power at least 75 % at a true +0.02, an identical harn
    void and arm rules for n nights; the explicit null entry (D120 addendum); per-arm night counts in the round;
    a cap on nights per night box; the "already in the champion" check for the base to stack on (D121, ledger).
    Each behind an exam key that lineage 10's exam does not carry; rehearsed on lineage 9's and 10's records.
+
+**D122 addendum (overseer's ask, Hegemon's decision, Nov 24 18:48Z): the RTX PRO 6000 boxes score in lineage 11, by a
+fixed map from cell to GPU kind; the time goes to a shorter generation, not to a second candidate.**
+
+1. **Scored cells on both kinds, the bias cancelled by design.** At lineage 11's freeze every scored cell (task,
+   scenario, seed, repetition, help on or off) gets one GPU kind from a map written into the exam: a hash of the
+   cell's key, with the 6000 share equal to that kind's share of lanes (8 of 80). The map does not depend on the
+   arm, the night, the generation or the hour, so the candidate, the champion's stored nights, the null
+   candidate, the champion repeat, the reference arm, the guard and the sealed final all run a given cell on the
+   same kind. A paired difference then never compares the two kinds. This replaces D114 rule 2 from lineage 11;
+   it does not wait for D114's way-back test, which still runs and is reported.
+2. **Fail closed.** A cell runs only on its kind. If that kind has no lane, the cell waits; it is never moved to
+   the other kind, and a conformance row refuses a scored row whose GPU model is not the map's (D114 rule 4,
+   generalised). The 6000 kind has two boxes: if both are lost for longer than the exam's wait limit, the
+   generation is void for want of valid cells (D113), not silently rebalanced.
+3. **What it buys: about one tenth.** 80 lanes against 72: a generation of one candidate at 10 nights goes from
+   about 19.4 to about 17.5 hours on the current cells, 13.5 to 12.4 hours with the lean night library. It does not
+   buy a second candidate: two candidates at 10 nights need 19 hours even lean on 80 lanes, and an identical
+   harness would then be promoted in 11 to 16 % of generations in two of the three variance cases, above the 10 %
+   order. **So the time goes to the shorter generation.** A second candidate needs twice the candidate cells, which
+   only more lanes of either kind or the night-repeatability trial (D122 item 5: fewer nights needed) can give.
+4. **Rehearsals: one GPU kind per night, fixed before the night.** A night's rehearsal runs both of its legs and
+   its cached baseline on one kind; the cache key includes the kind. The kind is set by the night's index from a
+   rule in the exam, the same indexes for every arm (so each arm has the same number of nights rehearsed on each
+   kind) and in proportion to the lanes. A night never changes kind after it starts; if its kind has no lane the
+   rehearsal waits inside the night's time cap.
+5. **Not in lineage 10.** Lineage 10's two 6000 boxes leave its lanes at the boundary (D114 hand-over); its
+   scored cells and rehearsals run on RTX PRO 4500 only.
+6. **Code** (added to D122 item 8, gate-critical where it touches a scored row): the map and its exam key, routing
+   by kind in the lanes scheduler, the conformance row, the rehearsal's kind pin and cache key, the capacity plan
+   for two kinds. Proof before the freeze: the map is the same for every arm on a rehearsal generation, a cell
+   offered only the other kind waits, and the replay of lineage 9's verdict is unchanged without the key.
