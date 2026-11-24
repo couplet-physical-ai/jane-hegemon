@@ -39,6 +39,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -309,6 +310,33 @@ def _alive(pid: int) -> bool:
         return False
 
 
+# Lineage 10+ (brief era2-freeze-l10 A2): the arm runs in its own transient user unit, so a pack restart (which stops
+# the lineage unit's cgroup) does not kill it, and a round after a restart re-adopts it: a live unit is left alone, a
+# dead arm without a result is started again (at most RESPAWN_MAX times; it re-runs its cells). Lineages 6-9 unchanged.
+UNIT_FROM_LINEAGE = 10
+RESPAWN_MAX = 3
+
+
+def unit_name(n: int) -> str:
+    return f"jh-refarm-lineage-{n}"
+
+
+def _unit_active(unit: str) -> bool:
+    try:
+        r = subprocess.run(["systemctl", "--user", "is-active", unit], capture_output=True, text=True, timeout=30,
+                           stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.stdout.strip() in ("active", "activating", "reloading")
+
+
+def _unit_argv(n: int, argv: list[str], env: dict, logf: Path) -> list[str]:
+    sets = [f"--setenv={k}={v}" for k, v in sorted(env.items()) if "\n" not in v and k and "=" not in k]
+    return ["systemd-run", "--user", f"--unit={unit_name(n)}", "--collect", "--quiet", f"--working-directory={REPO}",
+            "-p", "CPUQuota=100%", "-p", "MemoryMax=4G", f"--property=StandardOutput=append:{logf}",
+            f"--property=StandardError=append:{logf}", *sets, "--", *argv]
+
+
 def spawn(n: int, exam_path: str, ref: str | None = None, max_lanes: int | None = None,
           popen=subprocess.Popen) -> int | None:
     """A detached `run` for lineage n (its own session and log; stdin/stdout never the caller's), unless the result
@@ -324,11 +352,26 @@ def spawn(n: int, exam_path: str, ref: str | None = None, max_lanes: int | None 
         old = 0
     if old and _alive(old):
         return None
+    use_unit = n >= UNIT_FROM_LINEAGE and popen is subprocess.Popen and os.environ.get("JH_REFARM_UNIT", "1") != "0" \
+        and shutil.which("systemd-run") is not None
+    if n >= UNIT_FROM_LINEAGE and _unit_active(unit_name(n)):   # re-adopt: the arm's unit outlived a pack restart
+        return None
     lanes = int(max_lanes or os.environ.get(ENV_LANES) or LANES_IN_LINEAGE)
     argv = ["timeout", str(48 * 3600), sys.executable, "-m", "stage.refarm", "run", "--lineage", str(n), "--exam",
             str(exam_path), "--max-lanes", str(lanes)] + (["--ref", str(ref)] if ref else [])
     env = {k: v for k, v in os.environ.items() if k not in ("JH_GEN",)}
     env["PYTHONPATH"] = ":".join(filter(None, [str(REPO), env.get("PYTHONPATH")]))
+    if use_unit:
+        r = subprocess.run(_unit_argv(n, argv, env, work / "refarm.log"), capture_output=True, text=True, timeout=60,
+                           stdin=subprocess.DEVNULL)
+        if r.returncode:
+            raise OSError(f"systemd-run {unit_name(n)} rc {r.returncode}: {(r.stderr or r.stdout)[-200:]}")
+        q = subprocess.run(["systemctl", "--user", "show", "-p", "MainPID", "--value", unit_name(n)], capture_output=True,
+                           text=True, timeout=30, stdin=subprocess.DEVNULL)
+        pid = int((q.stdout or "0").strip() or 0)
+        pf.write_text(f"{pid} {iso()} {unit_name(n)}\n")
+        _ev(work, {"event": "reference-arm-spawned", "lineage": n, "pid": pid, "unit": unit_name(n), "max_lanes": lanes})
+        return pid
     with open(work / "refarm.log", "a") as lf:
         p = popen(argv, cwd=str(REPO), env=env, stdin=subprocess.DEVNULL, stdout=lf, stderr=lf, start_new_session=True,
                   close_fds=True)
@@ -348,8 +391,15 @@ def maybe_spawn(run: Path, gen: str | None, fake: bool = False, popen=subprocess
     try:
         ref = os.environ.get(ENV)
         n = lineage_of(run)
-        if not ref or fake or str(gen) != "0" or n is None or n < FROM_LINEAGE:
+        if not ref or fake or n is None or n < FROM_LINEAGE:
             return None
+        if str(gen) != "0":   # lineage 10+: a round after gen 0 re-adopts a dead arm (its unit gone, no result)
+            if n < UNIT_FROM_LINEAGE or results_path(n).exists() or not (work_dir(n) / "pid").exists():
+                return None
+            ev = work_dir(n) / "events.jsonl"
+            spawned = ev.read_text().count('"reference-arm-spawned"') if ev.exists() else 0
+            if spawned >= RESPAWN_MAX:
+                return None
         return spawn(n, os.environ.get("JH_EXAM", ""), ref, popen=popen)
     except Exception as e:  # noqa: BLE001 - the reporting arm never fails a round
         log(f"spawn skipped: {type(e).__name__}: {e}")

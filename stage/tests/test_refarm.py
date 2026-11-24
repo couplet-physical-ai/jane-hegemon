@@ -181,6 +181,31 @@ class Spawn(Base):
         self.assertNotIn("JH_GEN", p.kw["env"])
         self.assertNotEqual(p.kw["stdout"], None)
 
+    def test_lineage_10_runs_in_its_own_unit_and_is_readopted_after_a_restart(self):
+        """brief era2-freeze-l10 A2: the arm lives in its own user unit (a pack restart cannot kill it); a round after
+        gen 0 leaves a live unit alone and starts a dead arm without a result again, at most RESPAWN_MAX times."""
+        os.environ[RA.ENV] = str(self.ref)
+        run10, run9 = self.tmp / "runs" / "lineage-10", self.tmp / "runs" / "lineage-9"
+        argv = RA._unit_argv(10, ["timeout", "9", "python3"], {"JH_EXAM": "/x.json", "BAD": "a\nb"}, Path("/l.log"))
+        self.assertEqual(argv[:4], ["systemd-run", "--user", "--unit=jh-refarm-lineage-10", "--collect"])
+        self.assertIn("--setenv=JH_EXAM=/x.json", argv)
+        self.assertFalse(any(x.startswith("--setenv=BAD") for x in argv))
+        self.assertEqual(argv[argv.index("--") + 1:], ["timeout", "9", "python3"])
+        with mock.patch.object(RA, "_unit_active", lambda unit: False):
+            self.assertIsNone(RA.maybe_spawn(run10, "1", popen=Spawn.P))      # never spawned: gen 1 does not start it
+            self.assertIsNone(RA.maybe_spawn(run9, "1", popen=Spawn.P))       # lineage 9: unchanged
+            RA.maybe_spawn(run10, "0", popen=Spawn.P)
+            self.assertEqual(len(Spawn.calls), 1)
+            with mock.patch.object(RA, "_alive", lambda pid: False):         # the pack restart killed it
+                RA.maybe_spawn(run10, "1", popen=Spawn.P)
+                RA.maybe_spawn(run10, "2", popen=Spawn.P)
+                self.assertEqual(len(Spawn.calls), RA.RESPAWN_MAX)
+                self.assertIsNone(RA.maybe_spawn(run10, "3", popen=Spawn.P))  # capped
+        with mock.patch.object(RA, "_unit_active", lambda unit: True), mock.patch.object(RA, "_alive", lambda pid: False):
+            (RA.work_dir(10) / "events.jsonl").write_text("")
+            self.assertIsNone(RA.maybe_spawn(run10, "1", popen=Spawn.P))      # its unit is alive: re-adopted
+        self.assertEqual(len(Spawn.calls), RA.RESPAWN_MAX)
+
     def test_spawn_is_idempotent(self):
         os.environ[RA.ENV] = str(self.ref)
         run6 = self.tmp / "runs" / "lineage-6"
