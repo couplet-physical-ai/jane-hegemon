@@ -329,13 +329,18 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
     in_repo = {t: f"tasks/{t}" for t, d in tdirs.items() if Path(d).resolve() == (REPO / "tasks" / t).resolve()}
     outside = {t: Path(d) for t, d in tdirs.items() if t not in in_repo}
     paths = (*SRC_PATHS, *KIT_PATHS, *sorted(in_repo.values()))
+    from . import cellpkg as CP   # noqa: PLC0415
+    # D108 rule 7 (exam task_packages): the kit's tests (a fixture task package, ids in test data) and authoring notes
+    # (*.md) stay off the box; without the key the bundle is exactly as before
+    kit_lean = CP.on()
     if src_dir:
         src_dir = Path(src_dir)
         for rel in paths:
             s = src_dir / rel
             if s.is_dir():
                 shutil.copytree(s, out / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "tests", "build",
-                                                                           ".orb", "orb.state.json"))
+                                                                           ".orb", "orb.state.json",
+                                                                           *(("*.md",) if kit_lean and rel.startswith("tasks/") else ())))
             elif s.is_file():
                 (out / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(s, out / rel)
@@ -345,8 +350,9 @@ def build_src(ref: str = "origin/main", src_dir: Path | None = None, out: Path |
         have = run(["git", "-C", str(REPO), "ls-tree", "--name-only", full, "--", *paths], 30).stdout.split()
         if have:
             tar = out.parent / f"{out.name}.tar"
+            lean = [":(exclude)tasks/kit/tests", ":(exclude,glob)tasks/kit/**/*.md"] if kit_lean else []
             with open(tar, "wb") as f:
-                p = subprocess.run(["timeout", "120", "git", "-C", str(REPO), "archive", "--format=tar", full, "--", *have],
+                p = subprocess.run(["timeout", "120", "git", "-C", str(REPO), "archive", "--format=tar", full, "--", *have, *lean],
                                    stdout=f, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=150)
             if p.returncode != 0:
                 raise RuntimeError(f"git archive {ref}: {p.stderr.decode(errors='replace')[-300:]}")

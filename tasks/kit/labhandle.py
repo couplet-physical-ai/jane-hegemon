@@ -4,7 +4,7 @@
   size is the vial's diameter + 2 x clearance, the walls topped by 45-degree ridges (square bars turned 45 degrees about
   their length, diagonal = the wall): the chamfered lead-in a moulded block has, so a vial up to (pitch - diameter) / 2
   off a cell's centre is guided in by contact, never by a script. A 4 mm wall gave +-3 mm of capture: the pole camera's
-  oblique view puts a 20 mm vial's centre 2.5-3.5 mm off (T981 v1: every vial landed on a ridge and fell); 10 mm walls
+  oblique view puts a 20 mm vial's centre 2.5-3.5 mm off (a vial task, v1: every vial landed on a ridge and fell); 10 mm walls
   (32 mm pitch) give +-6 mm. Every wall and ridge is a collider (boxes: exact, no mesh approximation). `rack_cells(...)` gives the cell
   centres in the same frame (the place `spots`, the gt `slots`).
 - gt kind `in_slot` (tasks.kit.gt dispatches here): the object seated in one of `slots` ([x, y] stage frame): its
@@ -253,7 +253,7 @@ def _precise_class():
         def recentre(self, cfg: dict) -> None:
             """precise.recentre {tol_m, max}: centring on a flat place with no lead-in (a balance pan). The wrist camera
             looks straight down over the place; an item more than tol_m off its centre is lifted again and set down
-            again, centred anew (`gain` > 0 also takes a share of the seen offset off the release; 0 by default: on T983 the
+            again, centred anew (`gain` > 0 also takes a share of the seen offset off the release; 0 by default: on one task the
             offset did not repeat between grasps, 2-5 mm either way)."""
             import numpy as np   # noqa: PLC0415
 
@@ -304,7 +304,7 @@ def _precise_class():
 
         def plan_and_go(self, side, q_goal, **kw):
             """precise.settle_s: the arm holds still that long at the pre-release pose after the transport, before the
-            descent into the cell (T984: a tube held by its top 20 mm sometimes wedged tilted in the cell mouth; whether
+            descent into the cell (a tube task: a tube held by its top 20 mm sometimes wedged tilted in the cell mouth; whether
             a swing after the move causes it was not measured: this is a plain pause, off unless asked)."""
             r = super().plan_and_go(side, q_goal, **kw)
             s = float((self.rc.get("precise") or {}).get("settle_s") or 0.0)

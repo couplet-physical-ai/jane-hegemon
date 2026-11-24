@@ -270,13 +270,13 @@ def make_wipe():
                     cur = yaw
                 self.ex.settle(0.3)
                 d = np.array([b[0] - a[0], b[1] - a[1], 0.0])
-                # the pad lags the commanded slide (the arm yields to the pad's friction: T961 at 8 N, 20-40 mm short at
+                # the pad lags the commanded slide (the arm yields to the pad's friction: a wiping task at 8 N, 20-40 mm short at
                 # the far end of a row): the command runs `tail_m` past the row's end
                 Ld = float(np.linalg.norm(d))
                 if Ld > 1e-9:
                     d = d * (Ld + float(w.get("tail_m", 0.035))) / Ld
                 # max_depth: the commanded press runs ~2-3 mm into the compliant pad but 20-40 mm past the first touch
-                # (the arm's joint servo yields under the press; T961: 21 mm for 7.7 N at x 0.46, > 30 mm at x 0.52)
+                # (the arm's joint servo yields under the press; a wiping task: 21 mm for 7.7 N at x 0.46, > 30 mm at x 0.52)
                 res = FM.force_hold_move(self.ex, side, (0.0, 0.0, 1.0), d, force=float(w.get("force_n", 8.0)),
                                          speed=float(w.get("speed", 0.02)), approach_travel=hover + 0.03,
                                          lift=hover, tare=True, sensor=sensor, max_depth=float(w.get("max_depth", 0.07)))
@@ -472,7 +472,7 @@ def make_sweep():
                 y_back = max(p[1] for p in grp) + float(s.get("behind_m", 0.025))
                 # the stroke ends over the pan: its end x kept within the pan's mouth (`end_x`, stage x range); the lane
                 # itself is kept within `lane_x` (default end_x +- 2 cm: the blade's half width still covers the pieces
-                # beside it, and the arm reaches it; T962 v:strays: a lane at x 0.525 had no approach)
+                # beside it, and the arm reaches it; a sweeping task, v:strays: a lane at x 0.525 had no approach)
                 ex_rng = s.get("end_x")
                 xs_, xe = xc, xc
                 if ex_rng:
@@ -507,7 +507,7 @@ def make_sweep():
                 if not r.ok:
                     return r
                 # the push itself at the contact caps (slow): a stroke-speed push throws 0.15 g pieces over the pan's
-                # walls (T962 smoke: 4 of 30 beans ended on the floor, 2 over the back wall). With `lip_y` (stage y of the
+                # walls (a sweeping task's smoke: 4 of 30 beans ended on the floor, 2 over the back wall). With `lip_y` (stage y of the
                 # pan's front lip) the blade runs `contact_h` over the deck up to the lip (low enough that no piece
                 # wedges under its edge: a wedged 0.15 g bean is shot off the bench) and `contact_h_pan` over the pan's
                 # floor after it

@@ -412,3 +412,47 @@ class Conformance(Env):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KitLint(unittest.TestCase):
+    """D108 rule 7 (Hegemon 08:27Z): no kit file that a lineage-10 bundle carries names a task id. Under the key the bundle
+    leaves out tasks/kit/tests (a fixture package, ids in test data) and the kit's *.md notes; every other kit text file
+    (code, comments, docstrings, json) names no T### id."""
+
+    def test_no_task_id_in_bundled_kit_files(self):
+        bad = []
+        for p in sorted((REPO / "tasks" / "kit").rglob("*")):
+            rel = p.relative_to(REPO)
+            if not p.is_file() or "tests" in rel.parts or p.suffix in (".md",) or "__pycache__" in rel.parts:
+                continue
+            if p.suffix not in (".py", ".json", ".toml", ".txt", ".usda", ".yaml", ".yml", ".sh"):
+                continue   # binary assets (textures, hdr, usdc)
+            for i, line in enumerate(p.read_text(errors="replace").splitlines()):
+                if re.search(r"\bT\d{3}\b", line):
+                    bad.append(f"{rel}:{i + 1}")
+        init = REPO / "tasks" / "__init__.py"
+        if init.exists() and re.search(r"\bT\d{3}\b", init.read_text()):
+            bad.append("tasks/__init__.py")
+        self.assertEqual(bad, [], "a bundled kit file names a task id (D108 rule 7): write the kind of task instead")
+
+    def test_key_bundle_leaves_out_kit_tests_and_notes(self):
+        src = Path(tempfile.mkdtemp(prefix="jh-kitlean-"))
+        try:
+            for rel in ("tasks/__init__.py", "tasks/kit/__init__.py", "tasks/kit/notes.md", "tasks/kit/tests/test_x.py",
+                        "tasks/kit/tests/fixture/T399/task.json", "floor/__init__.py", "jane/AGENT.md"):
+                (src / rel).parent.mkdir(parents=True, exist_ok=True)
+                (src / rel).write_text("x\n")
+            os.environ["JH_STAGE_DIR"] = str(src / "stage")
+            os.environ.pop("JH_EXAM", None)
+            d0, _ = B.build_src(src_dir=src, out=src / "b0")
+            self.assertTrue((d0 / "tasks/kit/notes.md").exists())         # no key: as before (tests were never copied
+            e = src / "exam.json"                                          # from a src dir)
+            e.write_text(json.dumps({"task_packages": "per_cell"}))
+            os.environ["JH_EXAM"] = str(e)
+            d1, _ = B.build_src(src_dir=src, out=src / "b1")
+            self.assertFalse((d1 / "tasks/kit/notes.md").exists())
+            self.assertFalse((d1 / "tasks/kit/tests").exists())
+            self.assertTrue((d1 / "jane/AGENT.md").exists())               # only the kit's notes go
+        finally:
+            os.environ.pop("JH_EXAM", None)
+            shutil.rmtree(src, ignore_errors=True)

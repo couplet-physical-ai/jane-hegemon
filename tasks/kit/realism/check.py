@@ -1,6 +1,6 @@
 """Prove a task's level-2 realism layer is visual only (D55), on the composed episode stages, the D48 way.
 
-    python3 -m tasks.kit.realism.check T403 [T406 ...] [--lab /data/jane-hegemon/lab/cb81121] [--out f.json]
+    python3 -m tasks.kit.realism.check <TID> [<TID> ...] [--lab /data/jane-hegemon/lab/cb81121] [--out f.json]
 
 For each task, one episode stage per condition (seed offset +16, the D41 smoke block) is written at dressing level 1
 and at level 2 (tasks.kit.stage, the same writer the boxes use), and compared with veil.dressing.check.compare:
