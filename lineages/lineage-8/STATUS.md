@@ -30,3 +30,14 @@ Started Nov 23, 09:45Z by the lineage driver (`scripts/lineages.py`) from checko
 
 - gen 1: champion retained (best ΔO -0.027)
 <!-- /lineages.py: verdicts -->
+
+## Ended — Nov 24, 04:52Z: not adopted
+
+<!-- lineages.py: lineage-8 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **First-time score F** (tasks Jane never saw before; L2 off): held-out not scored (no final); dev: seed gen 0 0.851, final champion 0.851 (12 dev / 8 held-out task(s), R 7). F held-out by lineage: 7 0.909; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)
+- **Stop**: `operator: D99 era-2 step end rule (D99 step 1 (Era 2): lineage 8 ends at generation 1's verdict, the first generation verdict after the step-1 exam is ready (Era-2 tasks READY, Era-2 pack shipped, smoke green), promoted or not. Retained: no final (the held-out stays sealed), not adopted. Promoted: the unit stops (gen 2's draft is void), lineage 8's FINAL runs, adopted exactly as the final's normal test says. Either way lineage 9 seeds from lineage 8's champion: its harness and the library of its round's first night that shipped a new library (else the round's input library), adopted or not (scripts/lineages.py end_rule -> end_rule_retained; proved by scripts/tests/test_end_rule_l8.py). Written by Hegemon before gen 1's record.json exists.): lineage 8 gen 1 retained the champion -> lineage 8 ends at this verdict; lineage 9 seeds from lineage 8 champion g0-jane-harness-seed "seed" + its round's input library (no night shipped) `21ad94f6b78abe1e` (D99), adopted or not` after gen 1.
+- **Promotions**: none.
+- **Final**: not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed.
+- **Next**: lineage 9, frozen and started by the driver.

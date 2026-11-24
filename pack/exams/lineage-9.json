@@ -222,20 +222,20 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      6,
-      11
+      0,
+      5
      ],
      "guard": [
-      0,
-      3
+      4,
+      7
      ],
      "train": [
-      8,
-      9
+      10,
+      11
      ]
     },
     "pages": {
-     "dev": 2,
+     "dev": 3,
      "guard": 1
     },
     "family": 0
@@ -259,19 +259,46 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      8,
-      13
+      0,
+      5
      ],
      "guard": [
-      4,
-      7
+      8,
+      11
      ],
      "train": [
-      2,
-      3
+      4,
+      5
      ]
     },
-    "family": 0
+    "family": 0,
+    "pages": {
+     "dev": 1
+    },
+    "train_repair": {
+     "v:jam/reg": {
+      "1": {
+       "seed": 940875,
+       "was": 940145,
+       "status": "replaced",
+       "why": [
+        "pose screen: T461/v:jam/reg|940145 lays its box 3.0 mm short of the dock centre (>= 1.0 mm short, and shorter than any recorded success (-2.3 mm): predicted dead)"
+       ],
+       "draws": [
+        {
+         "seed": 940875,
+         "offset": 15,
+         "page": 6,
+         "pose_dx_mm": -0.07,
+         "ok": true
+        }
+       ],
+       "pose_screen": "pass",
+       "teacher": "pending (the scripted teacher runs in Isaac on a box; not run at the boundary)",
+       "rule": "D90"
+      }
+     }
+    }
    },
    "T501": {
     "conditions": [
@@ -290,16 +317,16 @@
     "was": "first-time-held-out",
     "offsets": {
      "dev": [
-      0,
-      5
+      6,
+      11
      ],
      "guard": [
-      0,
-      3
+      4,
+      7
      ],
      "train": [
-      0,
-      1
+      2,
+      3
      ]
     },
     "family": 0
@@ -319,7 +346,21 @@
     },
     "from_lineage": 8,
     "was": "first-time-dev",
-    "family": 0
+    "family": 0,
+    "offsets": {
+     "dev": [
+      7,
+      12
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
    },
    "T535": {
     "conditions": [
@@ -338,16 +379,16 @@
     "was": "first-time-held-out",
     "offsets": {
      "dev": [
-      0,
-      5
+      6,
+      11
      ],
      "guard": [
-      0,
-      3
+      4,
+      7
      ],
      "train": [
-      0,
-      1
+      2,
+      3
      ]
     },
     "family": 0
@@ -367,7 +408,21 @@
     },
     "from_lineage": 8,
     "was": "first-time-dev",
-    "family": 0
+    "family": 0,
+    "offsets": {
+     "dev": [
+      7,
+      12
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
    },
    "T911": {
     "conditions": [
@@ -1180,5 +1235,125 @@
     2
    ]
   }
+ },
+ "first_time_carry": {
+  "tasks": {
+   "T520": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T521": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T530": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T541": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T543": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T556": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T557": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
+   },
+   "T558": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   }
+  },
+  "since_lineage": 9,
+  "why": "D99: each family's first-time set is capped at its target at the 8 -> 9 boundary; these wait, unseen, for a later lineage"
  }
 }

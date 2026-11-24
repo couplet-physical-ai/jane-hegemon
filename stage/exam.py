@@ -56,6 +56,14 @@ FORBIDDEN = (
     (950000, 959999, "robo-novel proof"),
 )
 SEALED = (900000, 959999)          # robo-novel's whole block: only our train block 940100-940999 lives inside it
+# D99 implementation note 2 (lineage 9+, applied at the 8 -> 9 boundary from lineages/lineage-9/boundary.patch): two
+# more dev pages (966000-967999) and one more guard page (968000-968999), appended to the D81 pages above (the module
+# docstring's list predates them), once lineages 5-8 had used dev +0..+11 of 963000-964999 (no dev offsets left outside
+# D41's +16..+19) and guard +0..+11 of 965000-965999 (lineage 9 takes its +12..+15; lineage 10 the new page). Never used
+# by anyone (0 seeds in 966000-969999 in seeds/used.json at lineage 8's freeze and in a fresh scan of every run dir);
+# outside FORBIDDEN, parity, train, the Vault's held-out block 970000-979999 and robo-novel's sealed block.
+SPLIT_PAGES = {"dev": SPLIT_PAGES["dev"] + ((966000, 966999), (967000, 967999)),
+               "guard": SPLIT_PAGES["guard"] + ((968000, 968999),)}
 HELD_OUT_FAMILIES = ("physics", "compound")
 HOOK = "floor.hook:make_hook"
 CRYSTAL_DEFAULTS = {"log_frames": True, "log_side": 256, "log_l1_every": 6}
