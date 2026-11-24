@@ -1,4 +1,5 @@
-"""D99 notes 10-11 (era2-feed): lineage 10's pre-registered boundary patch (lineages/lineage-10/boundary.patch) applies
+"""D99 notes 10-11 (era2-feed): the imx678 feed patch (lineages/lineage-10/feed-imx678.patch; it was boundary.patch until
+Nov 24 07:30Z and is NOT in lineage 10 (D99 notes 21, 23): kept for lineage 11, renamed so the driver cannot apply it) applies
 to main's frozen floor/escalation.py (or, after the 9 -> 10 boundary, is applied), touches only frozen floor code, and
 with it the escalation hook runs veil/camera3.py under floor.camera.model "imx678-v1" while every other model is
 unchanged (the patched floor test suite passes on a copy).
@@ -17,7 +18,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-PATCH = REPO / "lineages/lineage-10/boundary.patch"
+PATCH = REPO / "lineages/lineage-10/feed-imx678.patch"   # renamed from boundary.patch (07:30Z): this test followed late
 
 try:
     import numpy  # noqa: F401
@@ -37,6 +38,17 @@ class Patch10Feed(unittest.TestCase):
         self.assertTrue(fs)
         self.assertTrue(all(f.startswith("floor/") for f in fs), fs)
         self.assertIn("floor/escalation.py", fs)
+
+    def test_parked_for_lineage_11_not_in_the_boundary(self):
+        """Decided state (D99 notes 21, 23; ef08076a, Nov 24 07:29Z): the feed patch exists, is NOT applied at 9 -> 10
+        (the driver applies only boundary.patch, which holds none of its files), and BOUNDARY.md says so."""
+        text = PATCH.read_text()
+        self.assertTrue(text.startswith("NOT in lineage 10"), text[:120])
+        boundary = REPO / "lineages/lineage-10/boundary.patch"
+        self.assertFalse(set(files(text)) & set(files(boundary.read_text())))
+        b = (REPO / "lineages/lineage-10/BOUNDARY.md").read_text()
+        self.assertIn("lineages/lineage-10/feed-imx678.patch", b)
+        self.assertIn("NOT in lineage 10 (D99 notes 21, 23)", b)
 
     def test_applies_or_is_applied(self):
         fwd = subprocess.run(["git", "apply", "--check", str(PATCH)], cwd=REPO, capture_output=True, text=True,
