@@ -6959,3 +6959,15 @@ invalid, no missing hook, no empty trace.
    recorded win turns up for a challenge condition on the new world. The in-hand family's challenge conditions come
    from the new tasks built on the non-latching routine (`tasks/kit/inhand2.py`).
 6. **The task files of lineage 9's exam are not edited.** A cut is an exam entry, not a change to a task.
+
+### D110, overseer's ruling (Nov 24 ~10:10Z): upheld; two items closed
+
+- **Keeping "digital twin" is accepted.** Felipe's rule is that the floor reads as real; a real lab that rehearses
+  on a digital twin is consistent with it.
+- **The clock mismatch is not left open (replaces ruling 6's second half).** Jane's twelve "the clock is simulated"
+  remarks are classified: about the night rig, or about the floor. If any is about the floor, making the night clock
+  and the shift logs agree is mandatory at lineage 11, and lands at lineage 10 if it is cheap. The classification
+  and the cost are recorded in `/data/jane-hegemon/diag/veil-words.md`.
+- **The checker module gets a neutral name at lineage 11 (replaces ruling 6's first half).** The old name stays as an
+  alias so code Jane wrote against it still runs; the alias is dropped once the library scan shows no shipped
+  library uses it.
