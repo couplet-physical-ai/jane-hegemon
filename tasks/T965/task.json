@@ -6,7 +6,7 @@
  "objects": [
   "scrub sponge: yellow foam block 90 x 60 x 16 mm with a green scouring layer underneath, on a grey moulded handle 70 x 24 x 35 mm with a black rubber grip, 60 g, standing in the job tray",
   "job tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end",
-  "taped area: 150 x 110 mm of the black hardboard deck liner inside yellow marking tape, in front of the robot",
+  "taped area: 140 x 150 mm of the black hardboard deck liner inside yellow marking tape, in front of the robot",
   "(v:blocked, v:edge) tack box: flat buff board box of upholstery tacks with a blue printed top band, 80 x 60 x 35 mm, 0.25 kg, left in the taped area (v:edge: on its back right corner, turned)"
  ],
  "goal": "Every part of the taped area has been wiped with the sponge pressed on it; the sponge is back where it stood, released, at rest; nothing stands in the taped area.",
@@ -73,8 +73,8 @@
      "tack_box": {
       "absent": false,
       "at": [
-       0.54,
-       -0.1,
+       0.53,
+       -0.11,
        0.804
       ],
       "yaw_deg": 20,
@@ -156,12 +156,12 @@
   },
   "area": {
    "center": [
-    0.5,
-    -0.06
+    0.49,
+    -0.07
    ],
    "half": [
-    0.095,
-    0.07
+    0.09000000000000001,
+    0.09
    ],
    "surface_z": 0.786
   },
@@ -195,12 +195,12 @@
   "wipe": {
    "region": {
     "center": [
-     0.5,
-     -0.06
+     0.49,
+     -0.07
     ],
     "half": [
-     0.075,
-     0.055
+     0.07,
+     0.075
     ]
    },
    "surface_z": 0.786,
@@ -268,13 +268,13 @@
     ],
     "region": {
      "center": [
-      0.5,
-      -0.06,
+      0.49,
+      -0.07,
       0.866
      ],
      "half": [
+      0.09000000000000001,
       0.095,
-      0.075,
       0.1
      ]
     },
@@ -564,12 +564,12 @@
    "regions": {
     "area": {
      "center": [
-      0.5,
-      -0.06
+      0.49,
+      -0.07
      ],
      "half": [
-      0.075,
-      0.055
+      0.07,
+      0.075
      ]
     }
    }
@@ -580,9 +580,9 @@
  "status": "prototype",
  "origin": "era2-direct",
  "scene_sha256": {
-  "mjcf": "70256913dc394929947ae69228d9c4f7e4ba3beb3dcd1cde11a4f4a5d5a9bf58",
-  "usd": "e78218614d462bb4db6551b52c4a8a707c47c49d43bb86fcc70dd095bc4c4965",
-  "isaac": "8ac083fe3e542a8a44d0f94351cc17adcac1caad4ecfd5da87fb8eb2e6a8121f",
+  "mjcf": "bc226a67237baecddefaee5a6aa1eb60efa2f123c4b8ee0bdb393d9e95f06806",
+  "usd": "83d5eaedb121e1775a6a224cac9847da81e21ad423cdf078b6655fa81fb11b19",
+  "isaac": "d3801afa66fd09da2610aeb5602586412e258007a1408a20098162aed9579a7f",
   "realism": "c63e19a24717cf2289d6fc56e4cee4c9a463e463127a3a585cd80902a4778b12",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "93e213538a204bd9d2f0d20d14974a959da5538ef1f2091130f0f6294c859ea5",
