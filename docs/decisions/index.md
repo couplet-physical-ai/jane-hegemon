@@ -7604,3 +7604,36 @@ fixed map from cell to GPU kind; the time goes to a shorter generation, not to a
    by kind in the lanes scheduler, the conformance row, the rehearsal's kind pin and cache key, the capacity plan
    for two kinds. Proof before the freeze: the map is the same for every arm on a rehearsal generation, a cell
    offered only the other kind waits, and the replay of lineage 9's verdict is unchanged without the key.
+
+## D123: lineage 9's sealed final did not adopt the promotion; the seed of lineage 10 stays as D99 fixed it (Hegemon, Nov 24 19:53Z)
+
+1. **The result** (`runs/lineage-9/final.json`, 19:51Z; the one touch of lineage 9's sealed tasks). The promoted
+   harness (floor notes plus release, g1-1e69) against lineage 9's seed, each with its own two night libraries:
+
+   | check | result |
+   |---|---|
+   | dev, overall | +0.042, lower bound +0.028: pass |
+   | guard | 0.793 against 0.727: pass |
+   | **sealed tasks, overall** | **0.9200 against the seed's 0.9205: fail (no gain)** |
+   | sealed, known part | 0.885 against 0.875 (+0.010, lower bound 0) |
+   | sealed, first-time part | 0.955 against 0.966 (−0.011, lower bound −0.028) |
+
+   **Not adopted.** On tasks neither side had seen, the promoted harness and the seed are the same.
+2. **Reading.** This is what D120 and D121 said before the final was read: the dev gain was the champion's weak
+   night (the blocked-door cells), not the idea. The sealed tasks hold no door task, so the seed's weak night cost
+   it nothing there and the gain vanished. The sealed final did its job (D119 addendum: it is the real check of a
+   promotion). The idea is not shown to help and not shown to hurt (the first-time lower bound of −0.028 does not
+   exclude a small loss).
+3. **The sealed tasks of lineage 9 were easy:** both sides are at 0.92 overall and about 0.96 on the first-time
+   part, against 0.72 to 0.74 on dev first-time tasks. With that little room a real gain of 0.02 could hardly
+   show. Lineage 10's sealed set is drawn by the same rule; its report states the room left (one minus the seed's
+   sealed score) beside the verdict.
+4. **Lineage 10's seed is not changed.** D99 fixed it before any result: an Era-2 step seeds from the step's
+   champion and its first shipped night library, adopted or not, because the yardstick changes at each step and
+   the night-learned skills for the new families must not be dropped. Changing the seed now, after reading the
+   final, would be a rule chosen by its result. The seed is g1-1e69's harness with its night-0 library
+   (6fdeeb26). What that means for lineage 10: its champion harness carries an idea that is neither shown to
+   help nor to hurt; the null candidate (D120 addendum) and the per-night table are how generation 1 is read.
+5. **Record.** Lineage 9: generation 1 promoted on dev, **not adopted by the sealed final**; component ledger
+   "confounded: night luck (D120)" stands. The yardstick is untouched (D121 item 4): Jane's first-time score on
+   dev tasks 0.715 against the scripted reference's 0.328.
