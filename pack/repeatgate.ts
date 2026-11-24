@@ -101,6 +101,8 @@ export interface VoidRecord {
   candidates: string[];
   carry: { gen: number; ids: string[]; skipped: { id: string; why: string }[] };
   core_records_void: boolean;
+  /** D122 (exam night_gate): the void is a drift trip of the stored nights; the next generation re-scores all of them */
+  drift?: boolean;
 }
 
 export function readVoid(runDir: string, gen: number): VoidRecord | null {

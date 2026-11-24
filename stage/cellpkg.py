@@ -987,17 +987,22 @@ def add_args(pp, purge_args: bool) -> None:
         pp.add_argument("--sealed-of", help="D108 rule 12: an exam json: remove only its sealed (held-out) tasks' dirs "
                         "and files, everywhere on the box (ids never printed)")
         pp.add_argument("--tids-file", help="as --sealed-of, the ids from a 0600 file (JSON list or one per line)")
-        pp.add_argument("--verify", action="store_true", help="with --sealed-of / --tids-file: only list; exit 1 if any is left")
+        pp.add_argument("--sealed-all", help="as --sealed-of, but every task ANY lineage exam holds sealed and none examined "
+                        "(sealed_all: the set a lane box's sealed gate removes), with this exam json added (ids never printed)")
+        pp.add_argument("--verify", action="store_true", help="with --sealed-of / --tids-file / --sealed-all: only list; exit 1 "
+                        "if any is left")
         pp.add_argument("--authoring", action="store_true", help="allow a real run on jh-era2-* boxes: bundles only, none "
                         "written after the box's oldest running job / booking - 30 min")
 
 
 def run_args(cmd: str, a) -> int:
     ids = None
-    if getattr(a, "sealed_of", None) or getattr(a, "tids_file", None):
+    if getattr(a, "sealed_all", None):   # Hegemon 20:58Z: the boundary purge of every lineage's sealed set
+        ids = sealed_all(a.sealed_all)
+    elif getattr(a, "sealed_of", None) or getattr(a, "tids_file", None):
         ids = sealed_tids(getattr(a, "sealed_of", None), getattr(a, "tids_file", None))
     elif getattr(a, "verify", False):
-        print("--verify needs --sealed-of or --tids-file", file=sys.stderr)
+        print("--verify needs --sealed-of, --tids-file or --sealed-all", file=sys.stderr)
         return 2
     return cli(cmd, a.box, a.campaign, getattr(a, "runs_age_h", 6.0), getattr(a, "dry_run", False),
                getattr(a, "keep", []), getattr(a, "keep_want", False), getattr(a, "verbose", False),

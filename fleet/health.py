@@ -39,7 +39,7 @@ def readpid(path):
     except Exception:
         return None
 def procs():
-    """pid -> (ppid, pgrp, sid, utime+stime ticks) for every process."""
+    """pid -> (ppid, pgrp, sid, utime+stime ticks, uid) for every process."""
     out = {}
     for d in os.listdir("/proc"):
         if not d.isdigit():
@@ -47,7 +47,7 @@ def procs():
         try:
             s = open("/proc/" + d + "/stat").read()
             f = s[s.rindex(")") + 2:].split()
-            out[int(d)] = (int(f[1]), int(f[2]), int(f[3]), int(f[11]) + int(f[12]))
+            out[int(d)] = (int(f[1]), int(f[2]), int(f[3]), int(f[11]) + int(f[12]), os.stat("/proc/" + d).st_uid)
         except Exception:
             pass
     return out
@@ -115,8 +115,23 @@ while changed:
 hz = os.sysconf("SC_CLK_TCK")
 dt = max(t1 - t0, 0.001)
 ncpu = out["ncpu"] or 1
+me = os.getuid()
 out["cpu"] = {"busy_vcpu": round((b1[1] - b0[1]) / max(b1[0] - b0[0], 1) * ncpu, 2),
-              "ours_vcpu": round(sum(max(0, v[3] - p0.get(p, (0, 0, 0, v[3]))[3]) for p, v in p1.items() if p in ours) / hz / dt, 2)}
+              "ours_vcpu": round(sum(max(0, v[3] - p0.get(p, (0, 0, 0, v[3]))[3]) for p, v in p1.items() if p in ours) / hz / dt, 2),
+              # the probe user's other processes (an Era-2 worker's own jobs outside our lane trees): not a tenant
+              "user_vcpu": round(sum(max(0, v[3] - p0.get(p, (0, 0, 0, v[3]))[3]) for p, v in p1.items()
+                                     if p not in ours and v[4] == me) / hz / dt, 2)}
+by_uid = {}
+for p, v in p1.items():
+    if p not in ours:
+        by_uid[v[4]] = by_uid.get(v[4], 0) + max(0, v[3] - p0.get(p, (0, 0, 0, v[3]))[3])
+def uname(u):
+    try:
+        return pwd.getpwuid(u).pw_name
+    except Exception:
+        return str(u)
+out["cpu"]["by_user"] = {uname(u): round(t / hz / dt, 2) for u, t in sorted(by_uid.items(), key=lambda x: -x[1])[:6]
+                         if t / hz / dt >= 0.05}
 out["ours_pids"] = len(ours)
 try:
     mi = {}
@@ -498,13 +513,18 @@ def activity(p: dict | None, gpu: bool = True) -> dict:
     utils = [g["util"] for g in p.get("gpus", []) if g.get("util") is not None]
     util = max(utils) if utils else (None if gpu else 0)
     ours_lanes = sum(1 for ln in p.get("lanes", []) if ln.get("alive"))
-    ours_active = bool(ours_lanes or p.get("jobs") or p.get("ours_pids") or mine or own_ptys)
+    cpu = p.get("cpu") or {}
+    # l10-tenant-rule: the ssh user's own processes outside our lane/job trees (an Era-2 worker's jobs, a parity run)
+    # are ours, as their GPU apps and ptys already are: their CPU is never "another tenant" (it deferred the lineage-
+    # first release at 01:12Z Nov 24), and it keeps the box from being idle. A probe from before the field: 0.
+    user_vcpu = float(cpu.get("user_vcpu") or 0) if p.get("user", config.BOX_USER) == config.BOX_USER else 0.0
+    mine_cpu = user_vcpu >= config.TENANT_BUSY_VCPU
+    ours_active = bool(ours_lanes or p.get("jobs") or p.get("ours_pids") or mine or own_ptys or mine_cpu)
     if p.get("pmon_rc") == 0:
         other_sm = sum(a.get("sm") or 0 for a in others)
     else:   # no per-process GPU util: unattributable util belongs to the tenant unless we run something
         other_sm = 0 if ours_active else (util or 0)
-    cpu = p.get("cpu") or {}
-    other_vcpu = max(0.0, (cpu.get("busy_vcpu") or 0) - (cpu.get("ours_vcpu") or 0))
+    other_vcpu = max(0.0, (cpu.get("busy_vcpu") or 0) - (cpu.get("ours_vcpu") or 0) - user_vcpu)
     tenant = []
     if ptys:
         tenant.append("ssh users " + ",".join(sorted({x["user"] for x in ptys})))
@@ -520,6 +540,8 @@ def activity(p: dict | None, gpu: bool = True) -> dict:
         why.append(f"{ours_lanes} of our lane(s)")
     if p.get("jobs"):
         why.append(f"{p['jobs']} controller job(s)")
+    if mine_cpu:
+        why.append(f"our user's own processes {user_vcpu:.1f} vCPU")
     if util is None:
         why.append("GPU util unknown")
     elif util >= config.IDLE_GPU_UTIL and not tenant and not ours_active:
