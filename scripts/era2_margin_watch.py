@@ -2,7 +2,7 @@
 """D102: the lineage always wins. Run every 2 min by the user timer jh-era2-margin.timer (scripts/systemd/,
 CPUQuota=20%). Two duties, both decided by pure, unit-tested functions (scripts/tests/test_era2_margin_watch.py):
 
-A. Lineage first (plan(), Hegemon Nov 23 ~22:00Z): when lineage 8 cannot top up because Era-2 boxes hold the G quota
+A. Lineage first (plan(), Hegemon Nov 23 ~22:00Z): when the active lineage (active_lineage(): 8 then 9 ...) cannot top up because Era-2 boxes hold the G quota
    it would use, release exactly the Era-2 capacity the lineage can use. Inputs: fleet status, the lineage's
    capacity.json (od_floor = floor, lanes_target = target), the warm pool's LAST attempt (the last `fleet up` block in
    fleet/warm.log: lanes wanted/existing/shortfall, `skip-start ... no G <market> headroom in <region>`, `up: no
@@ -61,6 +61,24 @@ RELEASED_FOR = "released for the lineage"
 HOLD_S = 35 * 60                     # scripts/lineages.py WARM_EVERY_S (30 min) + 5
 QUOTA_RE = re.compile(r"\b(?:Client\.)?(VcpuLimitExceeded|MaxSpotInstanceCountExceeded|InstanceLimitExceeded)\b")
 PROFILE = os.environ.get("AWS_PROFILE", "exowatt-sso")
+
+
+def active_lineage(runs: Path | None = None) -> int:
+    """The lineage the watch protects (Nov 24: it was hard-coded to lineage 8 after lineage 9 started, whose floor is
+    higher): the highest runs/lineage-N with ADOPTION-RULE.md that started (state.json or lineage.log) and has not ended;
+    else (a boundary) the highest with a capacity.json that has not ended, else the highest with a capacity.json (the
+    previous lineage's floor until the next one plans its own); else 8."""
+    runs = runs or DATA / "runs"
+    ns = sorted((int(m.group(1)), p) for p in runs.glob("lineage-*")
+                if (m := re.fullmatch(r"lineage-(\d+)", p.name)) and p.is_dir())
+    for ok in (lambda p: (p / "ADOPTION-RULE.md").exists() and not (p / "ended.json").exists()
+               and ((p / "state.json").exists() or (p / "lineage.log").exists()),
+               lambda p: (p / "capacity.json").exists() and not (p / "ended.json").exists(),
+               lambda p: (p / "capacity.json").exists()):
+        hit = [n for n, p in ns if ok(p)]
+        if hit:
+            return hit[-1]
+    return 8
 
 
 def paths(lineage: int = 8) -> dict:
@@ -170,7 +188,7 @@ def owner_of(box: dict) -> str:
     return c[3:] if c.startswith("jh-") else c
 
 
-def plan(status: dict, capacity: dict, warm: dict, bookings: list, st: dict, now: float) -> dict:
+def plan(status: dict, capacity: dict, warm: dict, bookings: list, st: dict, now: float, lineage: int = 8) -> dict:
     """The lineage-first decision. Pure. Returns {branch, msg, releases: [{box, region, market, owner, why}],
     note (episode line or None), stale}."""
     res = {"branch": "nothing", "msg": "", "releases": [], "note": None, "stale": False}
@@ -187,14 +205,14 @@ def plan(status: dict, capacity: dict, warm: dict, bookings: list, st: dict, now
     live = live_lanes(status)
     blocked = bool(warm.get("blocked"))
     if live >= floor + FLOOR_PLUS:
-        res["msg"] = f"nothing to do: lineage 8 at {live} of {target} lanes (floor {floor} + {FLOOR_PLUS})"
+        res["msg"] = f"nothing to do: lineage {lineage} at {live} of {target} lanes (floor {floor} + {FLOOR_PLUS})"
         if live < target and blocked:
-            res["note"] = (f"lineage 8 at {live} of {target} lanes, top-up blocked by quota held by Era-2 boxes; "
+            res["note"] = (f"lineage {lineage} at {live} of {target} lanes, top-up blocked by quota held by Era-2 boxes; "
                            f"no action above floor + {FLOOR_PLUS}")
             res["branch"] = "note"
         return res
     if not blocked:
-        res.update(branch="wait", msg=f"lineage 8 at {live} of {target} lanes (< floor {floor} + {FLOOR_PLUS}) but its "
+        res.update(branch="wait", msg=f"lineage {lineage} at {live} of {target} lanes (< floor {floor} + {FLOOR_PLUS}) but its "
                    f"last top-up was not blocked for quota ({warm.get('result') or 'no attempt found'}): no release")
         return res
     n_max = 2 if live < floor else 1
@@ -203,7 +221,7 @@ def plan(status: dict, capacity: dict, warm: dict, bookings: list, st: dict, now
     held = (last.get("sig") == warm.get("sig") and not last.get("lifted")) or \
         (now - float(last.get("ts") or 0) < RELEASE_EVERY_S)
     if held:
-        res.update(branch=branch + "-held", msg=f"lineage 8 at {live} of {target} (floor {floor}), top-up blocked; a box "
+        res.update(branch=branch + "-held", msg=f"lineage {lineage} at {live} of {target} (floor {floor}), top-up blocked; a box "
                    f"was released at {last.get('at')} ({', '.join(last.get('boxes') or [])}): waiting for the next "
                    "warm-pool attempt (and >= 6 min) to see whether it helped")
         return res
@@ -233,13 +251,13 @@ def plan(status: dict, capacity: dict, warm: dict, bookings: list, st: dict, now
                            "vcpu": vcpu_of(b.get("type")),
                            "campaign": b.get("campaign"), "bookings": [x.get("id") for x in bs],
                            "final_lanes": sum(int(x.get("lanes") or 0) for x in bs if x.get("final")),
-                           "why": f"lineage 8 at {live} of {target} lanes (floor {floor}); its warm-pool top-up was "
+                           "why": f"lineage {lineage} at {live} of {target} lanes (floor {floor}); its warm-pool top-up was "
                                   f"refused for {market} G quota in {region} ({warm.get('result')})"})
         if len(picked) >= n_max:
             break
     res["branch"] = branch
     res["releases"] = picked
-    res["msg"] = (f"lineage 8 at {live} of {target} (floor {floor}); top-up blocked "
+    res["msg"] = (f"lineage {lineage} at {live} of {target} (floor {floor}); top-up blocked "
                   f"(od {warm.get('od_refused')}, spot {warm.get('spot_refused')}, shortfall {warm.get('shortfall')}): "
                   + (f"release {', '.join(p['box'] + ' (' + p['campaign'] + ' ' + p['region'] + ' ' + p['market'] + ')' for p in picked)}"
                      if picked else f"no Era-2 box holds quota the lineage can use (wanted {wants})"))
@@ -256,23 +274,24 @@ def add_hold(data: dict, rel: dict, now: float) -> dict:
     return {"holds": holds}
 
 
-def decide(status: dict, capacity: dict, new_log_text: str, last_md: str, now: float) -> tuple[bool, str]:
+def decide(status: dict, capacity: dict, new_log_text: str, last_md: str, now: float,
+           lineage: int = 8) -> tuple[bool, str]:
     """D102 point 5 tripwire for jh-era2-final: (trip, why). Pure. A stale status no longer trips (lineage-first)."""
     age = now - float(status.get("ts") or 0)
     if age > STALE_S:
         return False, f"STALE fleet status ({int(age)} s > {STALE_S}): no action (not evidence the lineage needs quota)"
     floor = capacity.get("od_floor")
     if floor is None:
-        return True, "runs/lineage-8/capacity.json has no od_floor: the floor cannot be verified"
+        return True, f"runs/lineage-{lineage}/capacity.json has no od_floor: the floor cannot be verified"
     live = live_lanes(status)
     if live < int(floor) + FLOOR_PLUS:
-        return True, f"lineage 8 live lanes {live} < floor {int(floor)} + {FLOOR_PLUS}"
+        return True, f"lineage {lineage} live lanes {live} < floor {int(floor)} + {FLOOR_PLUS}"
     for src, text in (("lineage launch log", new_log_text), ("driver/LAST.md", last_md)):
         m = QUOTA_RE.search(text or "")
         if m:
             line = next((ln for ln in text.splitlines() if m.group(0) in ln), m.group(0)).strip()
             return True, f"a lineage launch was refused for quota ({src}: {line[:160]})"
-    return False, f"ok: lineage 8 live lanes {live} >= floor {int(floor)} + {FLOOR_PLUS}"
+    return False, f"ok: lineage {lineage} live lanes {live} >= floor {int(floor)} + {FLOOR_PLUS}"
 
 
 # ----------------------------------------------------------------------------------------------------- side effects
@@ -397,7 +416,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="D102: lineage-first release of Era-2 boxes + the jh-era2-final tripwire")
     ap.add_argument("--dry-run", action="store_true", help="print the decision; write, release and terminate nothing")
     a = ap.parse_args(argv)
-    P = paths()
+    n = active_lineage()
+    P = paths(n)
     st = jload(P["state"], {})
     offsets = st.setdefault("offsets", {})
     new = read_new(P["warm"], offsets) + read_new(P["lineage_log"], offsets)
@@ -426,8 +446,8 @@ def main(argv=None) -> int:
             lr["lifted"] = True
             st["excluded"] = sorted(set(st.get("excluded") or []) | set(still))[-20:]
     bookings = live_bookings(P["bookings"], now)
-    p = plan(status, cap, warm, bookings, st, now)
-    trip, why = decide(status, cap, new, last, now)
+    p = plan(status, cap, warm, bookings, st, now, lineage=n)
+    trip, why = decide(status, cap, new, last, now, lineage=n)
     boxes = final_boxes(status)
     lines = [f"{stamp} lineage-first [{p['branch']}]: {p['msg']}"]
     if p["note"] and st.get("noted") != warm.get("sig"):
@@ -473,7 +493,7 @@ def main(argv=None) -> int:
     if trip and boxes and not a.dry_run:
         with open(P["share"], "a") as f:
             f.write(f"{stamp} era2-spare margin tripwire: terminating {CAMPAIGN} "
-                    f"{', '.join(b['id'] for b in boxes)} (us-east-1 margin returns to lineage 8): {why}. "
+                    f"{', '.join(b['id'] for b in boxes)} (us-east-1 margin returns to lineage {n}): {why}. "
                     "Final bookings on it end now; re-book a US g7.8xlarge.\n")
         for b in boxes:
             if b["id"] in released:

@@ -347,3 +347,34 @@ class Source2(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ActiveLineage(unittest.TestCase):
+    """Nov 24 06:30Z: the watch protected lineage 8's floor (70) with lineage 9 running (floor 80): it said
+    "lineage 8 at 80 of 80 lanes (floor 70 + 6): nothing to do" while lineage 9 was at its floor."""
+
+    def test_follows_the_active_lineage_and_its_floor(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            runs = Path(d)
+            for n, ended, started in ((8, True, True), (9, False, True), (10, False, False)):
+                r = runs / f"lineage-{n}"
+                r.mkdir()
+                (r / "ADOPTION-RULE.md").write_text("x")
+                (r / "capacity.json").write_text(json.dumps({"od_floor": 70 + 10 * (n - 8), "lanes_target": 80}))
+                if ended:
+                    (r / "ended.json").write_text("{}")
+                if started:
+                    (r / "lineage.log").write_text("x")
+            self.assertEqual(W.active_lineage(runs), 9)
+            self.assertTrue(str(W.paths(9)["capacity"]).endswith("lineage-9/capacity.json"))
+            cap = json.loads((runs / "lineage-9" / "capacity.json").read_text())
+            trip, why = W.decide(fleet(80), cap, "", "", NOW, lineage=9)
+            self.assertTrue(trip)
+            self.assertEqual(why, "lineage 9 live lanes 80 < floor 80 + 6")
+            self.assertIn("lineage 9 at 80 of 80", W.plan(fleet(80), cap, {}, [], {}, NOW, lineage=9)["msg"])
+            (runs / "lineage-9" / "ended.json").write_text("{}")   # a boundary: the newest planned floor
+            self.assertEqual(W.active_lineage(runs), 10)
+            for n in (9, 10):
+                (runs / f"lineage-{n}" / "capacity.json").unlink()
+            self.assertEqual(W.active_lineage(runs), 8)
