@@ -143,9 +143,9 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 216 | 213.25 (214) | 6.09 (11) | 16.00 (74) | 7.83 (12) | 3.61 (4) | 7.37 (18) |
+| (a) every task ever authored | 217 | 214.25 (215) | 6.11 (11) | 16.09 (74) | 7.81 (12) | 3.61 (4) | 7.47 (18) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 48 | 45.31 (46) | 5.08 (6) | 8.59 (18) | 6.11 (9) | 3.34 (4) | 5.20 (6) |
-| (c) the ready pool | 48 | 48.00 (48) | 5.74 (8) | 4.92 (11) | 4.67 (5) | 2.72 (3) | 7.67 (11) |
+| (c) the ready pool | 49 | 49.00 (49) | 5.79 (8) | 5.20 (11) | 4.63 (5) | 2.71 (3) | 7.90 (11) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 8 | 5.66 (6) | 3.16 (4) | 5.74 (6) | 2.95 (3) | 2.93 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
@@ -176,7 +176,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 | batch: E2 step 1 in-hand | 5 | 5.00 (5) | 2.00 (2) | 1.96 (2) | 1.96 (2) | 1.00 (1) | 1.96 (2) |
 | batch: Era2 step 2 wiping prototypes | 2 | 2.00 (2) | 1.00 (1) | 4.00 (4) | 1.00 (1) | 2.00 (2) | 2.00 (2) |
 | batch: Era2 step 2 tool use | 2 | 2.00 (2) | 2.00 (2) | 2.83 (3) | 2.00 (2) | 1.00 (1) | 2.00 (2) |
-| batch: E2 step 1 articulated | 5 | 5.00 (5) | 1.94 (2) | 5.74 (6) | 1.96 (2) | 1.96 (2) | 2.87 (3) |
+| batch: E2 step 1 articulated | 6 | 6.00 (6) | 2.50 (3) | 5.75 (6) | 2.75 (3) | 1.89 (2) | 3.00 (3) |
 | batch: E2 step 1 lab handling | 4 | 4.00 (4) | 2.59 (3) | 2.83 (3) | 2.00 (2) | 2.00 (2) | 1.75 (2) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
