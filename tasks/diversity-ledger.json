@@ -6943,7 +6943,7 @@
    "family": "wiping-cleaning",
    "batch": "Era2 step 2 wiping prototypes",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "wipe"
    ],
