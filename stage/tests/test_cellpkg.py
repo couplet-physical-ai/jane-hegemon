@@ -456,3 +456,46 @@ class KitLint(unittest.TestCase):
         finally:
             os.environ.pop("JH_EXAM", None)
             shutil.rmtree(src, ignore_errors=True)
+
+
+class SealedGate(Env):
+    """D108 rule 12 under the key: a lane box runs nothing until the sealed purge + --verify passed there (once per box per
+    runner, in the background); without the key ensure_ready never checks."""
+
+    def ready_args(self):
+        probe = {"ready": {"ready": True, "lab_commit": "c1"}, "hydrated": True,
+                 "srcs": {"cw": {"lab_commit": "c1", "version": "cw:x", "imports": {}}}}
+        job = {"lab_commit": "c1", "src_content": "cw", "cells": [], "id": "j"}
+        return {"id": "i-1", "ip": "10.0.0.1", "name": "jh-1", "role": "own"}, job, probe
+
+    def wait(self, ops, box_id):
+        for _ in range(100):
+            v = ops.__dict__.get("_sealed", {}).get(box_id)
+            if v is not None and not hasattr(v, "is_alive"):
+                return
+            time.sleep(0.05)
+
+    def test_key_gate(self):
+        self.exam(True)
+        b, job, probe = self.ready_args()
+        for verdict in (True, False):
+            ops = L.BoxOps()
+            with mock.patch.object(CP, "sealed_gate", return_value=(verdict, "x")) as g, \
+                    mock.patch.object(B, "install_harness"):
+                self.assertFalse(ops.ensure_ready(b, job, probe))   # sits out while the check runs
+                self.wait(ops, "i-1")
+                self.assertEqual(ops.ensure_ready(b, job, probe), verdict)
+                self.assertEqual(g.call_count, 1)                    # once per box per runner
+
+    def test_no_key_no_gate(self):
+        self.exam(False)
+        b, job, probe = self.ready_args()
+        with mock.patch.object(CP, "sealed_gate", side_effect=AssertionError("called")), \
+                mock.patch.object(B, "install_harness"):
+            self.assertTrue(L.BoxOps().ensure_ready(b, job, probe))
+
+    def test_sealed_all(self):
+        ids = CP.sealed_all(str(L9))
+        cur = json.loads(L9.read_text())
+        self.assertGreaterEqual(len(ids), 4)                          # lineage 9's held-out at least (never printed)
+        self.assertFalse(set(ids) & (set(cur["first_time"]["dev"]) | set(cur["graduated"]["tasks"])))

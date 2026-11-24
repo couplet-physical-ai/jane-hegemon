@@ -679,6 +679,8 @@ class BoxOps:
         if bad == "stale":                                     # no import results: a re-sync re-imports
             self._sync_bg(box, want, None)
             return False
+        if CP.on() and not self._sealed_ok(box):   # D108 rule 12 (exam task_packages): no sealed task on a lane box
+            return False
         if bad:
             self._import_bad(box, job, bad)
             return False
@@ -709,6 +711,30 @@ class BoxOps:
                     B.install_skill(box, job["vlm_skill"])
                     self._installed.add(key)
         return True
+
+    def _sealed_ok(self, box: B.Box) -> bool:
+        """D108 rule 12, under the key: once per box per runner, in the background (the box sits out meanwhile), the
+        sealed purge + --verify (stage/cellpkg.py sealed_gate). A box that fails stays out for this runner."""
+        with self._lock:
+            st = self.__dict__.setdefault("_sealed", {})
+            v = st.get(box.id)
+            if v is not None and not isinstance(v, threading.Thread):
+                return bool(v)
+            if isinstance(v, threading.Thread) and v.is_alive():
+                return False
+
+            def go():
+                try:
+                    ok, why = CP.sealed_gate(box)
+                except Exception as e:  # noqa: BLE001 - a box that cannot be checked runs nothing
+                    ok, why = False, f"sealed check failed: {e!r}"[:300]
+                log(f"{box.name}: D108 rule 12 sealed check: {'ok' if ok else 'NOT OK'}: {why}")
+                with self._lock:
+                    st[box.id] = ok
+            t = threading.Thread(target=go, daemon=True)
+            st[box.id] = t
+            t.start()
+            return False
 
     def _import_bad(self, box: B.Box, job: dict, why: str) -> None:
         """The box sits out for this job; said once per (box, job, failure)."""
