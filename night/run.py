@@ -405,7 +405,7 @@ def night_rule(rule: dict | None) -> dict | None:
     if not rule:
         return None
     bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library",
-                              "rehearsal_backend", "vlm_refresh", "frames_extra", "local_end"})
+                              "rehearsal_backend", "vlm_refresh", "frames_extra", "local_end", "ship_style"})
     gpu = lib = vr = fx = None
     if "frames_extra" in rule:   # lineage 4+ (D68): frames from other lab stations in the workspace (night.framesextra)
         from night import framesextra as FX
@@ -457,6 +457,9 @@ def night_rule(rule: dict | None) -> dict | None:
     le = rule.get("local_end")
     if le is not None and not (le is True and tz is not None):   # D73: only meaningful with the night's own zone
         bad.append("local_end")
+    ss = rule.get("ship_style")
+    if ss is not None and ss != "refuse":   # D110 ruling 5 (lineage 10+): the only value
+        bad.append("ship_style")
     if bad or not 0 <= r <= 6 or not 0 <= f <= 168 or not isinstance(hc, bool):
         raise ValueError(f"exam night: {rule!r} (keys rerun_discordant 0-6, ship_floor 0-168, hard_cap true/false, "
                          f"defer_gate {{ratio 1-10, slack 0-50}}, tz an IANA zone such as America/New_York)")
@@ -464,7 +467,28 @@ def night_rule(rule: dict | None) -> dict | None:
             **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {}),
             **({"tz": tz} if tz is not None else {}), **({"gpu_train": gpu} if gpu is not None else {}),
             **({"library": lib} if lib is not None else {}), **({"vlm_refresh": vr} if vr is not None else {}),
-            **({"frames_extra": fx} if fx is not None else {}), **({"local_end": True} if le else {})}
+            **({"frames_extra": fx} if fx is not None else {}), **({"local_end": True} if le else {}),
+            **({"ship_style": "refuse"} if ss is not None else {})}
+
+
+def ship_style(rule: dict | None) -> bool:
+    """D110 ruling 5 (exam `night.ship_style: "refuse"`, lineage 10+): a library whose text files carry a vocabulary
+    word does not ship; the code gate refuses it at every offer (file and line, never the word), so the night can fix
+    it. False (no key, lineages 1-9): the night exactly as before (the hit is only reported)."""
+    return (rule or {}).get("ship_style") == "refuse"
+
+
+def report_allow(text: str, rules: list[tuple[str, str]] | None = None) -> str:
+    """D110 ruling 1: the night report with the night-output phrases of veil/allow.txt (prefix `night-output:`, the
+    one exemption list the inputs use too) blanked, so the sanctioned name of the rehearsal rig is not reported. No
+    such line (allow.txt before lineage 10's veil-scrub.patch): the text unchanged."""
+    for prefix, phrase in sorted(allow_rules() if rules is None else rules, key=lambda r: -len(r[1])):
+        if prefix == NIGHT_OUTPUT:
+            text = re.sub(rf"(?<![A-Za-z]){re.escape(phrase)}(?![A-Za-z])", "", text, flags=re.IGNORECASE)
+    return text
+
+
+NIGHT_OUTPUT = "night-output:"   # the pseudo path of Jane's night report in veil/allow.txt
 
 
 def vlm_refresh(rule: dict | None) -> dict | None:
@@ -1028,7 +1052,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                 ev.emit("code-gate", round=k_in, **{k: v for k, v in e.items() if k not in ("what", "text")})
 
             cgate = JL.CodeGate(key=lib_key, box_for=box_for, base=library_in, on_event=on_gate, log=log,
-                                tests_max_s=JL.tests_cap(recipe))
+                                tests_max_s=JL.tests_cap(recipe), **({"style": True} if ship_style(rule) else {}))
         svc.code_gate = cgate
     tsvc = None
     gpu_events: list = []
@@ -1161,6 +1185,10 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             r_ = runs[-1]
             why = (f"{why}: the last library offered failed the code checks"
                    f"{' at ' + str(r_.get('failed')) if r_.get('failed') else ''}: {r_.get('text') or r_.get('error')}")[:900]
+    if ok and ship_style(rule):   # D110 ruling 5: the gate refused such offers already; this is the backstop
+        sl = JL.style_lines(last.snapshot)
+        if sl:
+            ok, why = False, "the library's text does not follow the lab's house style: " + ", ".join(sl[:8])
     if ok and gpu:   # D53: the library ships to every lane box; its size is capped by the exam
         mb = GT.tree_bytes(last.snapshot) / 1e6
         if mb > float(gpu["max_library_mb"]):
@@ -1193,7 +1221,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     lint_lib = lint_tree(last.snapshot) if last is not None and last.snapshot else {}
     if lib_key and last is not None and last.snapshot:
         lint_lib.update(JL.lint_rust(last.snapshot))
-    lint_report = sorted({x.lower() for x in hits(report)}) if report else []
+    lint_report = sorted({x.lower() for x in hits(report_allow(report))}) if report else []
     if lint_lib or lint_report:
         ev.emit("veil-violation", surface="night-output", rule="vocabulary", where="jane-library+report",
                 words=sorted({w_ for v in lint_lib.values() for w_ in v} | set(lint_report))[:20],

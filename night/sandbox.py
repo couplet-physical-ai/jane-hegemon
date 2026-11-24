@@ -38,6 +38,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from night import rtscrub
 from stage.safekill import safe_kill
 from veil.code import code_hits, strip_source
 from veil.core import lint
@@ -136,7 +137,7 @@ OPENYAM_PREFIXES = ("openyam_bench/__init__.py", "openyam_bench/_version.py", "o
                     "openyam_bench/protocol.py", "openyam_bench/specs.py", "openyam_bench/types.py",
                     "openyam_bench/models/")
 R18 = "resnet18-f37072fd.pth"
-RUNTIME_VERSION = "rt-4"  # bump when the staging layout or the strip changes
+RUNTIME_VERSION = "rt-5"  # bump when the staging layout or the strip changes (rt-5: D110 ruling 2, night/rtscrub.py)
 
 
 @dataclass
@@ -197,7 +198,8 @@ def runtime_key(src: RuntimeSources) -> tuple[str, dict]:
     phi_v = (src.phi_dir / "phi-version.json").read_text() if (src.phi_dir / "phi-version.json").exists() else ""
     venv_m = str(int((src.venv / "lib").stat().st_mtime)) if (src.venv / "lib").exists() else "0"
     from veil import code as _vc  # the strip is part of the key
-    strip_sha = hashlib.sha256(Path(_vc.__file__).read_bytes()).hexdigest()[:8]
+    from night import rtscrub as _rs  # D110 ruling 2: so is the mirror's text scrub
+    strip_sha = hashlib.sha256(Path(_vc.__file__).read_bytes() + Path(_rs.__file__).read_bytes()).hexdigest()[:8]
     info = {"lab_commit": lab_sha, "openyam_commit": oy_sha, "phi": json.loads(phi_v or "{}").get("version"),
             "venv_mtime": venv_m, "strip": strip_sha, "layout": RUNTIME_VERSION}
     key = hashlib.sha256(json.dumps(info, sort_keys=True).encode()).hexdigest()[:12]
@@ -266,11 +268,16 @@ def _stage_lab(src: RuntimeSources, info: dict, lab: Path) -> dict:
         dst.parent.mkdir(parents=True, exist_ok=True)
         if rel.endswith(".py"):
             out = strip_source(data.decode())
+            out = rtscrub.scrub(rel, out) or out   # D110 ruling 2: description strings that say simulator
             dst.write_text(out)
             hits = code_hits(out)
         else:
-            dst.write_bytes(data)
-            hits = lint(data.decode(errors="ignore"))
+            text = rtscrub.scrub(rel, data.decode(errors="replace"))   # D110 ruling 2: XML comments
+            if text is None:
+                dst.write_bytes(data)
+            else:
+                dst.write_text(text)
+            hits = lint(text if text is not None else data.decode(errors="ignore"))
             hits = [(h.line, h.word, "") for h in hits]
         if hits:
             debt[f"vendor/{rel}"] = sorted({w.lower() for _, w, _ in hits})
