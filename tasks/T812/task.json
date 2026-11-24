@@ -1,0 +1,584 @@
+{
+ "id": "T812",
+ "title": "Put the deck winch's keyed drive pin away in its holder block",
+ "family": 1,
+ "origin": "first-time",
+ "setting": "Ship's chandlery stockroom at dusk, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a deck winch's spare drive pin (a red-painted square pin with a narrow key rib along one face and a white paint mark on its top) and its holder, a hardwood block with a square mortise and a keyway notch in one wall, screwed to a pine board on the deck's right end with a paper tag taped on its front, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of sail tape, a bundle of cable ties and a pick list on the deck's far half; steel shelving of boxed marine hardware, coils of rope on a pallet, a stand of rope reels, cartons of life jackets, a pallet of cartons of antifouling paint, a cutting bench with a pegboard of tools, an order board and two high windows in the back wall around it.",
+ "lighting": "Normal working light with dusk daylight: two 4000 K fluorescent troffers over the rack and the aisle, and the last blue daylight of dusk coming in through two high windows in the back wall, so the back of the stockroom and the rope coils are a little cooler than the rack.",
+ "objects": [
+  "winch pin: red-painted steel square pin 20 x 20 x 50 mm (its lower end worn bare) with a narrow key rib 4 mm wide and 6 mm deep along one face (from its top end down, the bottom 12 mm plain), a white paint mark on its top end over the rib, 0.16 kg",
+  "holder block: hardwood block 60.5 x 60.5 x 31 mm on a pine board, a square mortise 20.5 mm across and 25 mm deep with a 3 mm lead-in, a keyway notch 5 mm wide and 7 mm deep in its back wall (red index mark)"
+ ],
+ "goal": "The winch pin is fully seated in the holder block's mortise with its rib in the keyway (its end on the mortise's floor, upright), at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:reversed",
+   "what": "the pin stands with its rib facing the robot, the opposite way from the keyway: squared to the mortise as it stands, it goes in 12 mm and stops proud on its rib. It has to be turned half a turn to its rib (and, if it already stopped proud, taken back out, turned and put in again)."
+  },
+  {
+   "condition": "v:quarter",
+   "what": "the pin stands with its rib facing right, a quarter turn from the keyway: squared to the mortise as it stands, it stops proud on its rib. It has to be turned a quarter turn to its rib (and, if it already stopped proud, taken back out, turned and put in again)."
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:reversed",
+  "v:quarter"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:reversed": "isaac",
+  "v:quarter": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T812.routine:Routine",
+ "gt": "tasks.T812.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Ship's chandlery stockroom, wire rack: put the deck winch's spare drive pin away. The drive pin (a red square pin about 20 mm across and 50 mm long with a narrow key rib along one side, a white paint mark on its top over the rib) is standing on the top deck. Fit it all the way into the square mortise of the wooden holder block on the pine board at the right end of the deck, its rib in the mortise's keyway notch (red mark on the block), down on the mortise's floor, and let go of it.",
+ "station_label": "Exowatt Austin ship's chandlery stockroom, wire rack, winch parts holder",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "winch_pin": {
+    "at": [
+     0.46,
+     0.0,
+     0.811
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 10
+   }
+  },
+  "conditions": {
+   "v:reversed": {
+    "items": {
+     "winch_pin": {
+      "at": [
+       0.46,
+       0.0,
+       0.811
+      ],
+      "yaw_deg": 180,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   },
+   "v:quarter": {
+    "items": {
+     "winch_pin": {
+      "at": [
+       0.46,
+       0.0,
+       0.811
+      ],
+      "yaw_deg": -90,
+      "jitter_xy": [
+       0.01,
+       0.01
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "winch_pin",
+   "size": [
+    0.026,
+    0.02,
+    0.05
+   ],
+   "mass": 0.1642,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.465,
+    0.01
+   ],
+   "half": [
+    0.08,
+    0.08
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.002,
+    0.002
+   ],
+   "surface_z": 0.821,
+   "drop_clear": 0.004,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.42,
+    -0.34
+   ],
+   "half": [
+    0.05,
+    0.05
+   ],
+   "surface_z": 0.821
+  },
+  "fit": {
+   "name": "keyway bore",
+   "part": [
+    0.02,
+    0.02,
+    0.05
+   ],
+   "clearance": 0.0005,
+   "depth": 0.025,
+   "chamfer": 0.003,
+   "wall": 0.02,
+   "base": 0.006,
+   "symmetry_deg": 360.0,
+   "mouth": [
+    0.42,
+    -0.34,
+    0.821
+   ],
+   "mouth_yaw_deg": 0.0,
+   "key": {
+    "w": 0.004,
+    "d": 0.006,
+    "lift": 0.012,
+    "slot_w": 0.005,
+    "slot_d": 0.007
+   },
+   "approach_m": 0.004,
+   "enter_m": 0.0025,
+   "press_over_m": 0.0005,
+   "cam_tol_m": 0.004,
+   "presses": 2,
+   "press_step_m": 0.001,
+   "loose_m": 0.0015,
+   "follow_m": 0.022,
+   "turned_deg": 400
+  },
+  "grip_depth": 0.015,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "top_band": 0.004
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "winch_pin_seated",
+    "kind": "inserted",
+    "object": "winch_pin",
+    "fit": "routine_cfg",
+    "seat_tol_m": 0.001,
+    "max_tilt_deg": 2.0,
+    "yaw_tol_deg": 3.0,
+    "lat_tol_m": 0.0005
+   },
+   {
+    "name": "winch_pin_at_rest",
+    "kind": "at_rest",
+    "object": "winch_pin"
+   },
+   {
+    "name": "winch_pin_released",
+    "kind": "released",
+    "object": "winch_pin"
+   }
+  ]
+ },
+ "insertion": {
+  "items": [
+   "winch_pin",
+   "stock_rack"
+  ],
+  "contact_offset": 0.001,
+  "rest_offset": 0.0,
+  "fits": {
+   "winch_pin": "0.5 mm clearance pin, 1.0 mm rib in its keyway; enters at one turn only"
+  },
+  "physics_check": "tasks/kit/fits-check.json (tasks/kit/fits_phys.py on Isaac)"
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.05,
+   -0.75,
+   1.2
+  ],
+  "target": [
+   0.44,
+   -0.2,
+   0.82
+  ],
+  "hfov_deg": 45
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#c3c6c2"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#e9e6dc",
+    "#1f3a5f",
+    "#2c5d8f",
+    "#b3322c"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#7d8288"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#84837e"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e8e6de",
+    "#e2ddd0",
+    "#2a2c30",
+    "#2a2a2a"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a8322c",
+    "#d9661f",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#a3302a",
+    "#962b25"
+   ],
+   "roughness": 0.55,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#6f6a62"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8a6a44"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#8d9093"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#e9e5da"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b3261e"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#3f5878"
+   ],
+   "roughness": 0.08,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#d6d4cc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 8
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -1.6,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "authored_for": 10,
+ "notes": "era2-f1-s2b (Nov 24): KeyedFit (tasks/kit/fits_routine.py, unchanged), the vertical keyed fit that seats on lab 0c2757a (T914, T919); a family-1 first-time task for lineage 10 in a variable room (T552's chandlery re-lit at dusk with the barn's rig, as T575 re-lit T565's wool store; moved from the wool store at dusk, over the D88 cap, before any record). Differs from T919: another part and key (a narrow deep rib, 4 x 6 mm from 12 mm up, in a 5 x 7 mm keyway of a hardwood block) and v:quarter turned the other way (rib to the right).",
+ "scene_sha256": {
+  "mjcf": "d1391c59dc09c062961008f0ecdc01bee43efeb4a12c912ff9c2f3baf70bc121",
+  "usd": "da67ede209d1fd36a23579b5c23d097cc6365bb15a0c1adf3737b41ccd9bfec5",
+  "isaac": "b02dd296a3e664b22d021da4d2baa78bbb60dcffdaa71ae648b78fb525dd0459",
+  "realism": "03f836a14b3b1b334e680a721d808fe51123f7674ae568f69a0680a71d89376d",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "a0239d2cff7ce8a23e7667bb74097c358cf5d299048ca30e2a7aa6d21beca8cb",
+  "realism4": "d3f54396adf536d17f3dc9c87540ef94fa678eff24e2fb82d83552974828acdf"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T812/nominal/reg": 1.0,
+    "T812/nominal/hard": 1.0,
+    "T812/v:reversed/reg": 1.0,
+    "T812/v:reversed/hard": 0.75,
+    "T812/v:quarter/reg": 0.75,
+    "T812/v:quarter/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "7d8799b29114e666",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T812/20261124T1051Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T11:34Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T812/nominal/reg": 1.0,
+    "T812/nominal/hard": 1.0,
+    "T812/v:reversed/reg": 0.0,
+    "T812/v:reversed/hard": 0.0,
+    "T812/v:quarter/reg": 0.0,
+    "T812/v:quarter/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T812/reference/20261124T1114Z",
+   "box": "jh-jh-era2-f7-s2-1",
+   "lanes": 4,
+   "decision": "D83",
+   "at": "2026-11-24T11:34Z"
+  }
+ },
+ "records_lab": "0c2757a, standard boot (lane_boot not paused; D109 re-run under the paused key is the freeze worker's), records by era2-f1-s2b: checks 1,4,5 and the D83 reference on i-084fefa2de2af2f74 jh-jh-era2-f7-s2-1, g7.8xlarge us-east-1",
+ "jane_smoke": {
+  "run": "/data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f1-s2b-20261124T113453Z",
+  "lab": "0c2757a",
+  "box": "i-084fefa2de2af2f74 (jh-jh-era2-f7-s2-1, g7.8xlarge us-east-1)",
+  "v:reversed": "n 4: won with Jane calls 3, won with 0 calls 0, lost with calls 0, lost with 0 calls 1; Jane decided in 3: reaches Jane",
+  "v:quarter": "n 4: won with Jane calls 0, won with 0 calls 4: absorbed by the library (its L1 REGRASP restores kit:turn without asking Jane)"
+ },
+ "monitor": "wrist 7 N m monitor (frames over peak, trips.py): 0 cells of 24 teacher, 0 of 24 reference, 0 of 8 Jane-on; no torque/heat trip, pre-check refusal or timed-out move"
+}

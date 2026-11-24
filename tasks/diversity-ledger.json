@@ -7133,6 +7133,32 @@
    ],
    "source": "tasks/T811/task.json",
    "family": "insertion-assembly"
+  },
+  {
+   "task": "T812",
+   "title": "Put the deck winch's keyed drive pin away in its holder block",
+   "batch": "E2 step 2 insertion",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "pin",
+     "colour": "red paint, worn bare end, white mark over its key rib",
+     "material": "steel",
+     "state": "keyed deck-winch drive pin standing on its end on the deck, enters a hardwood holder block's mortise at one turn only; its rib toward the keyway (nominal), half a turn away (v:reversed) or a quarter turn to the right (v:quarter)"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "variable",
+   "challenge_recovery": "turn",
+   "challenge_recoveries": [
+    "turn"
+   ],
+   "source": "tasks/T812/task.json",
+   "family": "insertion-assembly"
   }
  ]
 }
