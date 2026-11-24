@@ -81,6 +81,19 @@ def active_lineage(runs: Path | None = None) -> int:
     return 8
 
 
+def margin_capacity(capacity: dict, plan_file: Path) -> dict:
+    """capacity.json with D102's floor: the lineage's pre-registered plan (lineages/lineage-N/capacity-plan.json)
+    `on_demand.margin_floor` when it has one (lineage 9: the on-demand fill goes to the target 80, od_floor 80, while
+    D102's margin keeps lineage 8's floor 70), else capacity.json's od_floor as before."""
+    try:
+        mf = (json.loads(plan_file.read_text()).get("on_demand") or {}).get("margin_floor")
+    except (OSError, ValueError, AttributeError):
+        mf = None
+    if mf is None or not capacity:
+        return capacity
+    return {**capacity, "od_floor": int(mf), "od_floor_fill": capacity.get("od_floor")}
+
+
 def paths(lineage: int = 8) -> dict:
     run = DATA / "runs" / f"lineage-{lineage}"
     return {"status": DATA / "fleet" / "status.json", "capacity": run / "capacity.json",
@@ -422,7 +435,7 @@ def main(argv=None) -> int:
     offsets = st.setdefault("offsets", {})
     new = read_new(P["warm"], offsets) + read_new(P["lineage_log"], offsets)
     status = jload(P["status"], {})
-    cap = jload(P["capacity"], {})
+    cap = margin_capacity(jload(P["capacity"], {}), REPO / "lineages" / f"lineage-{n}" / "capacity-plan.json")
     try:
         last = P["last"].read_text()
     except OSError:

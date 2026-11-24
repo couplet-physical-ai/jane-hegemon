@@ -378,3 +378,25 @@ class ActiveLineage(unittest.TestCase):
             for n in (9, 10):
                 (runs / f"lineage-{n}" / "capacity.json").unlink()
             self.assertEqual(W.active_lineage(runs), 8)
+
+
+class MarginFloor(unittest.TestCase):
+    def test_the_plans_margin_floor_wins_over_the_fill_floor(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            pf = Path(d) / "capacity-plan.json"
+            cap = {"od_floor": 80, "lanes_target": 80}
+            self.assertEqual(W.margin_capacity(cap, pf), cap)                       # no plan file: as before
+            pf.write_text(json.dumps({"on_demand": {"lanes_target": 80, "lanes_floor": 80}}))
+            self.assertEqual(W.margin_capacity(cap, pf), cap)                       # no margin_floor: as before
+            pf.write_text(json.dumps({"on_demand": {"lanes_target": 80, "lanes_floor": 80, "margin_floor": 70}}))
+            m = W.margin_capacity(cap, pf)
+            self.assertEqual((m["od_floor"], m["od_floor_fill"]), (70, 80))
+            self.assertEqual(W.decide(fleet(80), m, "", "", NOW, lineage=9), (False, "ok: lineage 9 live lanes 80 >= floor 70 + 6"))
+            self.assertEqual(W.margin_capacity({}, pf), {})                         # no capacity.json: no floor invented
+
+    def test_lineage_9s_plan_carries_it(self):
+        import json
+        plan = json.loads((Path(__file__).resolve().parents[2] / "lineages/lineage-9/capacity-plan.json").read_text())
+        self.assertEqual(plan["on_demand"]["margin_floor"], 70)
+        self.assertEqual(plan["on_demand"]["lanes_floor"], 80)

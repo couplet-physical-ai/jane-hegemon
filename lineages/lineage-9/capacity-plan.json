@@ -1,12 +1,13 @@
 {
- "_doc": "Lineage 9's pre-registered capacity plan (D101 addendum 1, ruling 1, Nov 23): the on-demand floor equals the target. Lineage 5's plan (which lineage 8 inherits) with lanes_floor 70 -> 80 = lanes_target; regions and override unchanged; its usd_h_cap_extra is dropped (no cap since D101: capacity_plan.py ignores it). Spot first toward lanes_target, then on-demand G in us-east-1/us-east-2 within today's on-demand quota up to lanes_target; the warm pool (scripts/lineages.py keep_warm) releases an idle on-demand box only when the live lanes exceed the plan, never for being above a lower floor. Read for lineage 9 (and later lineages without a plan of their own) only: pre_capacity_plan(n) looks at lineage n and earlier, so lineage 8 keeps lineage 5's plan (not re-planned mid-lineage).",
+ "_doc": "Lineage 9's pre-registered capacity plan (D101 addendum 1, ruling 1, Nov 23): the on-demand floor equals the target. Lineage 5's plan (which lineage 8 inherits) with lanes_floor 70 -> 80 = lanes_target; regions and override unchanged; its usd_h_cap_extra is dropped (no cap since D101: capacity_plan.py ignores it). Spot first toward lanes_target, then on-demand G in us-east-1/us-east-2 within today's on-demand quota up to lanes_target; the warm pool (scripts/lineages.py keep_warm) releases an idle on-demand box only when the live lanes exceed the plan, never for being above a lower floor. Read for lineage 9 (and later lineages without a plan of their own) only: pre_capacity_plan(n) looks at lineage n and earlier, so lineage 8 keeps lineage 5's plan (not re-planned mid-lineage). margin_floor 70 (Nov 24, Hegemon): D102's margin (scripts/era2_margin_watch.py: Era-2 boxes are released, jh-era2-final terminated, only below margin_floor + 6) keeps lineage 8's floor 70; the on-demand fill still goes to lanes_target 80 (capacity_plan.py ignores margin_floor).",
  "on_demand": {
   "lanes_target": 80,
   "regions": [
    "us-east-1",
    "us-east-2"
   ],
-  "lanes_floor": 80
+  "lanes_floor": 80,
+  "margin_floor": 70
  },
  "override": {}
 }
