@@ -1048,7 +1048,10 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
     /** D104: the exam's start libraries (a base the seed library already contains is no base) */
     startKey?: StartLibraryKey;
     /** D122 (exam ledger_base_in_champion): nor a base the champion already contains */
-    baseInChampion?: boolean } = {}): string[] {
+    baseInChampion?: boolean;
+    /** Hegemon's ruling 2 (exam candidates_tested): the previous lineage's never-tested ideas (priorIdeaIds), which a
+     * re-draft may repeat */
+    neverTested?: Set<string> } = {}): string[] {
   const champ = championDigest(champion);
   if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) {
     draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
@@ -1136,7 +1139,7 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
       // a candidate whose nights were cut off before any rehearsal finished was never measured: carrying it again is no
       // near-duplicate (Hegemon, Nov 18). D92: nor is a rig-voided one the operator ruled to carry
       untested: new Set([...(led?.candidates ?? []).filter((c) => c.effect.status === "not-measured").map((c) => c.id),
-        ...carryRuled(pri)]) });
+        ...carryRuled(pri), ...(opts.neverTested ?? [])]) });
   // first-time steering (overseer, Nov 19): one F candidate a generation (lineages with first-time tasks); the last slot
   // is sent back once none is, and the requirement is waived after F_MISSES_MAX refused attempts in a draft
   const isF = fTarget(files, champion);
@@ -1304,6 +1307,81 @@ export function queueSummary(rationale: string): string {
   while (paras.length > 1 && /^Carried by the /.test(paras[0].trim())) paras.shift();
   if (paras.length === 1 && /^Carried by the /.test(paras[0].trim())) return "";
   return safeSummary(paras.join("\n\n").replace(/\bg\d+-[0-9a-f]{4,16}\b/g, "an earlier candidate"), 300);
+}
+/** Hegemon's ruling 2 (Nov 24, era2-l11-wait-rule; exam candidates_tested): the deferred queue at the END of a lineage is
+ * not carried as candidates. The next lineage's first drafting dossier lists those ideas as untested ideas (label and the
+ * idea's own words, oldest first, no ids), the drafter may re-draft any of them (the novelty check does not refuse a
+ * re-draft as a repeat: priorIdeaIds), and the component ledger records them "never tested" (components.ts). At most
+ * PRIOR_IDEAS_MAX ideas, a label of at most PRIOR_IDEA_LABEL_MAX characters, the idea's own words at most
+ * PRIOR_IDEA_WORDS_MAX characters; the rest are counted, not listed. */
+export const PRIOR_IDEAS_MAX = 6;
+export const PRIOR_IDEA_LABEL_MAX = 80;
+export const PRIOR_IDEA_WORDS_MAX = 240;
+export interface PriorIdea { round: string; lineage: string; gen: number; label: string; words: string }
+/** The previous lineage's run dir: the one its seed-library.json names (`from_lineage`, written by the driver at the
+ * boundary), else lineage n-1, a sibling of `runDir` under the same runs root. Read only. */
+export function previousLineageDir(runDir: string): string | null {
+  const m = /^lineage-(\d+)$/.exec(basename(resolve(runDir)));
+  if (!m) return null;
+  let prev = Number(m[1]) - 1;
+  try {
+    const sl = JSON.parse(readFileSync(join(runDir, "seed-library.json"), "utf8")) as { from_lineage?: unknown };
+    if (Number.isInteger(sl.from_lineage)) prev = sl.from_lineage as number;
+  } catch {
+    // no seed record: lineage n-1
+  }
+  return prev >= 1 ? join(dirname(resolve(runDir)), `lineage-${prev}`) : null;
+}
+/** The ideas still in the previous lineage's persisted queue (candidate-queue.json `queue`, first in, first out) when it
+ * ENDED (ended.json): never tested there. [] when it has not ended, has no queue (lineages before 11), or cannot be
+ * read. Every idea, oldest first; the dossier caps the list. */
+export function priorLineageIdeas(runDir: string | null): PriorIdea[] {
+  if (!runDir) return [];
+  const prev = previousLineageDir(runDir);
+  if (!prev || !existsSync(join(prev, "ended.json"))) return [];
+  let queue: { round?: unknown }[] = [];
+  try {
+    queue = (JSON.parse(readFileSync(join(prev, "candidate-queue.json"), "utf8")) as { queue?: { round?: unknown }[] }).queue ?? [];
+  } catch {
+    return [];
+  }
+  const out: PriorIdea[] = [];
+  const seen = new Set<string>();
+  for (const q of queue) {
+    const round = typeof q?.round === "string" ? q.round : "";
+    const m = /^g(\d+)-[0-9A-Za-z-]+$/.exec(round);
+    if (!m) continue;
+    let meta: { label?: unknown; rationale?: unknown } = {};
+    try {
+      meta = JSON.parse(readFileSync(join(prev, "gens", `gen-${m[1]}`, "cands", round, "candidate.json"), "utf8")) as typeof meta;
+    } catch {
+      continue;
+    }
+    const label = safeSummary(String(meta.label ?? "").replace(/^(carried-)+/, "").replace(/\bg\d+-[0-9a-f]{4,16}\b/g, "an earlier candidate"),
+      PRIOR_IDEA_LABEL_MAX) || "an unlabelled idea";
+    if (seen.has(label)) continue;
+    seen.add(label);
+    const words = queueSummary(String(meta.rationale ?? ""));
+    out.push({ round, lineage: basename(prev), gen: Number(m[1]), label,
+      words: words.length > PRIOR_IDEA_WORDS_MAX ? safeSummary(words, PRIOR_IDEA_WORDS_MAX) : words });
+  }
+  return out;
+}
+/** The candidate ids of those ideas ("lineage-N/<id>" and the bare id): the novelty check's untested exemption, so a
+ * re-draft of one is not refused as a near-duplicate of an earlier candidate. */
+export function priorIdeaIds(runDir: string | null): Set<string> {
+  return new Set(priorLineageIdeas(runDir).flatMap((i) => [i.round, `${i.lineage}/${i.round}`]));
+}
+/** The dossier's paragraph on them (the first drafting generation of a lineage only; Veil-clean, no ids). */
+export function priorIdeasDossier(ideas: PriorIdea[]): string[] {
+  if (!ideas.length) return [];
+  const shown = ideas.slice(0, PRIOR_IDEAS_MAX);
+  return ["", "## Ideas drafted before this start and never tested (D122)", "",
+    `${ideas.length === 1 ? "One idea was" : `${ideas.length} ideas were`} drafted before this start and still waiting for a ` +
+      "test when the earlier run ended. They are not candidates here and nothing of them runs on its own. You may draft any " +
+      "of them again, written against the current champion: it is then one of your new candidates (the repeat check does " +
+      "not refuse it as a copy). Oldest first" + (ideas.length > shown.length ? ` (the first ${shown.length} of ${ideas.length})` : "") + ":",
+    ...shown.map((i, k) => `${k + 1}. ${i.label}${i.words ? `: ${i.words}` : ""}`)];
 }
 /** The dossier's paragraph (the null takes the first slot; Veil-clean, checked by pack/test/nullcand.test.ts). */
 export function nullDossier(count: number): string[] {
@@ -4183,7 +4261,10 @@ export default function janePack(): Pack {
               .sort((a, b) => queueOrder(a.o, b.o)).map(({ d, o }) => ({ label: d.label, gen: o.gen, rationale: queueSummary(d.rationale),
                 ...(d.note ? { note: d.note } : {}) })),
             context.generation) : [])
-          .map((l) => `\n${l}`).join("")}`;
+          .map((l) => `\n${l}`).join("")}` +
+        // Hegemon's ruling 2 (exam candidates_tested): the previous lineage's never-tested ideas, first drafting dossier only
+        `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null && context.generation === 1
+          ? priorIdeasDossier(priorLineageIdeas(context.runDir ?? null)) : []).map((l) => `\n${l}`).join("")}`;
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain, meta?: { label?: string; rationale?: string; fields?: Record<string, unknown> }) => {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
@@ -4206,6 +4287,9 @@ export default function janePack(): Pack {
             ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount(),
             ...(examFile.start_library ? { startKey: examFile.start_library } : {}),
             ...((examFile as { ledger_base_in_champion?: unknown }).ledger_base_in_champion === true ? { baseInChampion: true } : {}),
+            // Hegemon's ruling 2 (exam candidates_tested): the previous lineage's never-tested ideas may be re-drafted
+            ...(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null
+              ? { neverTested: priorIdeaIds(lastSeedRunDir()) } : {}),
             // a candidate refused by another check is not accepted: it never joins this draft's set (Nov 19: a slot refused
             // by the Veil was counted, so its own repair read as a near-duplicate of itself and as a third night candidate)
             commit: other.length === 0, firstTime: ftFrozen(examFile), ...(required ? { required: true } : {}),
