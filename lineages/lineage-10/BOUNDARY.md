@@ -232,8 +232,12 @@ to the exam or the digest.
   scoring-class boxes holding lineage 10's lab tree (`~/jh/lab/ff45e74`) beside their READY tree. The result
   (`/data/jane-hegemon/reference/results/lineage-10.json`) is due before generation 1's verdict.
 - **What the operator does before generation 0's round ends (best: before lineage 10 starts):**
-  1. book lanes on such boxes (`python3 scripts/era2_box.py book --worker hegemon --box <id> --lanes <n> --minutes 120
-     --lab-commit ff45e74 --purpose "lineage 10 reference arm"`, then `extend` until the result exists). The ff45e74 tree is
+  1. book lanes on such boxes, **held by the arm's unit** (jh-booking-renew, Nov 24: a plain booking ends 120 min after
+     its start, before generation 0's round is over): `python3 scripts/era2_box.py book --worker hegemon --box <id>
+     --lanes <n> --minutes 120 --hold-unit jh-refarm-lineage-10 --hold-ledger /data/jane-hegemon/reference/runs/lineage-10
+     --lab-commit ff45e74 --purpose "lineage 10 reference arm"`. It is renewed on every bookings call while it waits for
+     the unit to start and while the unit runs (at most 12 h after the booking), ends 10 min after the unit is gone, and is
+     kept as `overrun` (`list`) while an arm lane still runs on the box. No `extend` needed. The ff45e74 tree is
      beside READY on the US g7.8xlarge Era-2 boxes (RTX PRO 4500, D114: f3-s2-1, f1-known-1, f3-known-2, f7-known-1,
      f7-s2-1, f6-s2-1 at the time of writing; `scripts/era2_box.py list` shows "scoring class"). Never the Tokyo pool
      (L40S) and never the RTX PRO 6000 boxes until D114's way-back test has passed. Size: lineage 9's arm ran 49 cells in 33 min on 4 lanes; lineage 10's first-time dev block

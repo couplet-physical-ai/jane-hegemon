@@ -7,7 +7,8 @@ capacity, and a guest run checks the host's lab tree before it starts. Stdlib on
                                      [--final] [--lab-commit SHA | --task TID] [--purpose TEXT]
     python3 scripts/era2_box.py labcheck --box i-... (--lab-commit SHA | --task TID)
     python3 scripts/era2_box.py release (--id B | --worker W --box i-...)
-    python3 scripts/era2_box.py extend --id B --minutes M
+    python3 scripts/era2_box.py extend --id B --minutes M [--worker W]
+    python3 scripts/era2_box.py book ... --hold-unit U | --hold-pid P [--hold-ledger TAG]   (held while its job runs)
     python3 scripts/era2_box.py run --worker W --box i-... --lanes N [book flags] -- CMD ...
         CMD may use {box} {port0} {lanes} {ports} (or $ERA2_BOX $ERA2_PORT0 $ERA2_LANES, substituted literally too);
         the booking is released when CMD ends (any exit, SIGINT/SIGTERM/SIGHUP forwarded to CMD first).
@@ -16,6 +17,23 @@ State: /data/jane-hegemon/era2/bookings.json (ERA2_DIR overrides the dir), read-
 bookings.json.lock, atomic write (tmp + rename). Expired bookings are dropped on every call. A booking made by `run`
 records the wrapper's pid (+ its start time): it stays while that process lives (at most HARD_S past its start), so a
 long check never loses its lanes; a killed wrapper's booking ends at its expiry.
+
+Held bookings (jh-booking-renew, Nov 24): a booking may be held for as long as its job runs, at most HARD_S (12 h)
+after its start:
+- `book ... --hold-unit U` (a systemd user unit on this devbox) or `--hold-pid P` (a live pid here): every bookings
+  call renews it to now + 120 min while U is active / P lives; a unit that has not started yet holds it too (the
+  operator books before the job's unit exists: the reference arm, BOUNDARY.md); once U or P is gone it ends 10 min
+  later. A `run` booking (its wrapper's pid) is renewed the same way while the wrapper lives.
+- `extend --id B --minutes M --worker W` (the holder's name): renews past start + 120 min, each time at most 120 min
+  ahead, never past start + 12 h. Without --worker, extend is as before (at most start + 120 min).
+- A plain `book --minutes N` is as before: it ends at its expiry.
+Overrun: before a lapsed booking (past its expiry, or past 12 h) is dropped, the cheapest local evidence that its
+lanes still run is read: its holder pid/unit alive, or a lane in the fleet ledger (FLEET_DIR/stage-lanes.json) on its
+box whose runner lives on this host and that is the holder's (tag == --hold-ledger, e.g. a rehearsal's --out or the
+arm's work dir; runner in the holder unit's cgroup or the holder pid; or a lane on the booking's ports). Then it is
+kept, marked `overrun` (re-checked on every call), printed by `list`, and its slots stay taken (book refuses them).
+The stored `expiry` of a held or overrun booking is rolled forward, so older copies of this script (worktrees) keep it
+too (they still drop anything older than their own 6 h cap). FINAL bookings keep every protection they had.
 
 Rules (book refuses with exit 2 and one line):
 - era2 boxes only: fleet status campaign `jh-era2-*` (never jh-l1, jh-night, jh-mj, jh-parity), state running + ready;
@@ -64,7 +82,10 @@ PHYSICS_ONLY = ("p",)           # D102 point 6: P-class boxes (no RTX cores): ph
 PARTICLE_CAP = 3            # stage/laneweight.PARTICLE_CAP
 WORKER_CAP = 4
 DEFAULT_MIN, MAX_MIN = 30, 120
-HARD_S = 6 * 3600           # a live `run` pid holds its booking at most this long past its start
+HARD_S = 12 * 3600          # a held booking (`run` pid, --hold-unit/--hold-pid, extend --worker) renews at most this
+                            # long past its start (jh-booking-renew; 6 h before Nov 24)
+HOLD_GRACE_S = 10 * 60      # a holder gone: its booking ends this long after a call first saw it gone
+OVERRUN_GRACE_S = 10 * 60   # an overrun booking's stored expiry: rolled to now + this while its lanes still run
 STALE_S = 180
 STATUS_REFRESH_S = 240
 AUTO_PORT_FROM, AUTO_PORT_TO = 9000, 9999
@@ -202,10 +223,119 @@ def alive(b: dict) -> bool:
     return bool(pid) and _pid_start(int(pid)) is not None and _pid_start(int(pid)) == b.get("pid_start")
 
 
-def expired(b: dict, t: float) -> bool:
-    if t - b["start"] > HARD_S:
+_unit_probe = None          # tests: fn(unit) -> bool (is the systemd user unit active?)
+
+
+def unit_active(unit: str) -> bool:
+    """Is the systemd user unit active? When systemctl cannot tell (no user bus, timeout), True: a probe failure never
+    ends a booking (it stays bounded by HARD_S)."""
+    if _unit_probe is not None:
+        return bool(_unit_probe(unit))
+    try:
+        r = subprocess.run(["timeout", "10", "systemctl", "--user", "is-active", unit], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.SubprocessError):
         return True
-    return t > b["expiry"] and not alive(b)
+    st = r.stdout.strip()
+    if st in ("active", "activating", "reloading", "deactivating", "refreshing"):
+        return True
+    return st not in ("inactive", "failed", "unknown", "dead")   # anything else (empty: no bus): cannot tell
+
+
+def holder_alive(b: dict) -> bool:
+    """The booking's holder lives: its pid (a `run` wrapper or --hold-pid, same start time) or its --hold-unit."""
+    if b.get("hold_unit"):
+        return unit_active(str(b["hold_unit"]))
+    return alive(b)
+
+
+def ledger_path() -> Path:
+    return Path(os.environ.get("FLEET_DIR", "/data/jane-hegemon/fleet")) / "stage-lanes.json"
+
+
+def _in_unit(pid: int, unit: str) -> bool:
+    u = unit if "." in unit else unit + ".service"
+    try:
+        return any(line.rstrip().endswith("/" + u) or ("/" + u + "/") in line
+                   for line in Path(f"/proc/{pid}/cgroup").read_text().splitlines())
+    except OSError:
+        return False
+
+
+def lanes_in_use(b: dict) -> str | None:
+    """Local evidence (no ssh) that the booking's lanes still run: a lane in the fleet ledger on its box whose runner
+    lives on this host and is the holder's. -> one line, or None."""
+    try:
+        led = json.loads(ledger_path().read_text())
+    except (OSError, ValueError):
+        return None
+    import socket   # noqa: PLC0415
+    host, tag, ports = socket.gethostname(), b.get("hold_ledger"), ports_of(b)
+    for lane, e in sorted((led.get("lanes") or {}).items()):
+        if not isinstance(e, dict) or e.get("box") != b.get("box"):
+            continue
+        r = e.get("runner") or {}
+        try:
+            pid = int(r.get("pid") or 0)
+        except (TypeError, ValueError):
+            continue
+        if r.get("host") != host or pid <= 1 or _pid_start(pid) is None:
+            continue
+        if r.get("start") is not None and str(r.get("start")) != _pid_start(pid):
+            continue
+        why = None
+        if tag and any(isinstance(v, str) and (v == tag or v.endswith(":" + tag)) for v in e.values()):
+            why = f"tag {tag}"
+        elif b.get("hold_unit") and _in_unit(pid, str(b["hold_unit"])):
+            why = f"runner in unit {b['hold_unit']}"
+        elif b.get("pid") and int(b["pid"]) == pid:
+            why = "runner is the holder pid"
+        elif isinstance(e.get("port"), int) and e["port"] in ports:
+            why = f"port {e['port']} in the booked range"
+        if why:
+            return f"lane {lane} still running on {b['box']} (fleet ledger, runner pid {pid}: {why})"
+    return None
+
+
+def _judge(b: dict, t: float) -> bool:
+    """Renew / end / mark one booking in place (caller holds the lock or passes a copy). -> keep it?"""
+    start = float(b["start"])
+    hard = start + HARD_S
+    held = bool(b.get("hold_unit") or b.get("pid"))
+    live = holder_alive(b) if held else False
+    if b.get("hold_unit"):
+        if live:
+            b["hold_seen"], b["hold_gone"] = True, None
+        elif b.get("hold_seen") and not b.get("hold_gone"):
+            b["hold_gone"] = int(t)
+    pending = bool(b.get("hold_unit")) and not b.get("hold_seen")
+    if held and (live or pending) and t <= hard:
+        b.setdefault("expiry0", b["expiry"])
+        b["expiry"] = int(max(b["expiry"], min(t + MAX_MIN * 60, hard)))
+    elif held and not live and not pending:
+        if b.get("hold"):         # --hold-unit / --hold-pid: ends HOLD_GRACE_S after a call first saw it gone
+            gone = b.get("hold_gone") or int(t)
+            b["hold_gone"] = gone
+            b["expiry"] = int(min(b["expiry"], gone + HOLD_GRACE_S))
+        elif "expiry0" in b:      # a killed `run` wrapper: never shorter than the expiry it booked
+            b["expiry"] = int(min(b["expiry"], max(b["expiry0"], t + HOLD_GRACE_S)))
+    lapsed = bool(b.get("overrun")) or t > b["expiry"] or t > hard
+    if not lapsed:
+        return True
+    ev = (f"holder {'unit ' + str(b['hold_unit']) if b.get('hold_unit') else 'pid ' + str(b.get('pid'))} alive"
+          if live else lanes_in_use(b))
+    if not ev:
+        return False
+    if not b.get("overrun"):
+        b["overrun"], b["lapsed_at"] = True, int(min(b["expiry"], hard) if t > hard else b["expiry"])
+    b["evidence"], b["checked"] = ev, int(t)
+    b["expiry"] = int(max(b["expiry"], t + OVERRUN_GRACE_S))
+    return True
+
+
+def expired(b: dict, t: float) -> bool:
+    """Pure: would the next bookings call drop b at time t? (scripts/era2_margin_watch.py imports this.)"""
+    return not _judge(json.loads(json.dumps(b)), t)
 
 
 @contextlib.contextmanager
@@ -221,15 +351,24 @@ def locked():
         except FileNotFoundError:
             data = {"bookings": []}
         t = now()
-        data["bookings"] = [b for b in data.get("bookings", []) if not expired(b, t)]
-        yield data["bookings"]
-        data["schema"] = "jane-hegemon.era2.bookings/v1"
-        data["ts"] = int(now())
-        tmp = f"{p}.tmp.{os.getpid()}"
-        with open(tmp, "w") as f:
-            json.dump(data, f, indent=1, sort_keys=True)
-            f.write("\n")
-        os.replace(tmp, p)
+        data["bookings"] = [b for b in data.get("bookings", []) if _judge(b, t)]
+        try:
+            yield data["bookings"]
+        except Refused:   # a refusal changed nothing: the renewals / overrun marks / drops above are still written
+            _write(p, data)
+            raise
+        _write(p, data)
+
+
+def _write(p: Path, data: dict) -> None:
+    """Atomic write (tmp + rename); the caller holds the lock."""
+    data["schema"] = "jane-hegemon.era2.bookings/v1"
+    data["ts"] = int(now())
+    tmp = f"{p}.tmp.{os.getpid()}"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, p)
 
 
 def on_box(bookings: list, box_id: str) -> list:
@@ -278,9 +417,16 @@ def fits(bs: list, cap: int, lanes: int, weight: int) -> str | None:
 
 def make_booking(bookings: list, box: dict, worker: str, lanes: int, weight: int = 1, port0: int | None = None,
                  ports: int | None = None, minutes: int = DEFAULT_MIN, final: bool = False, purpose: str = "",
-                 pid: int | None = None, imported: bool = False) -> dict:
+                 pid: int | None = None, imported: bool = False, hold_unit: str | None = None,
+                 hold_pid: int | None = None, hold_ledger: str | None = None) -> dict:
     """Validate and append one booking (caller holds the lock). Raises Refused."""
     bid, cap = box["id"], capacity(box)
+    if hold_unit and (hold_pid or pid):
+        raise Refused("refused: --hold-unit and --hold-pid (or run) together: one holder per booking")
+    if hold_pid:
+        if int(hold_pid) <= 1 or _pid_start(int(hold_pid)) is None:
+            raise Refused(f"refused: --hold-pid {hold_pid} is not a live process on this host")
+        pid = int(hold_pid)
     if lanes < 1 or weight not in (1, 2):
         raise Refused("refused: --lanes >= 1 and --weight 1 or 2")
     if not imported and not available(box):
@@ -329,6 +475,11 @@ def make_booking(bookings: list, box: dict, worker: str, lanes: int, weight: int
          "weight": int(weight), "port0": int(port0), "ports": ports, "final": bool(final), "purpose": purpose,
          "start": int(t), "expiry": int(t + minutes * 60), "pid": pid,
          "pid_start": _pid_start(pid) if pid else None}
+    if hold_unit or hold_pid:
+        b.update(hold="unit" if hold_unit else "pid", hold_unit=hold_unit or None, hold_seen=False, hold_gone=None,
+                 hard_end=int(t + HARD_S))
+    if hold_ledger:
+        b["hold_ledger"] = str(hold_ledger)
     bookings.append(b)
     return b
 
@@ -444,10 +595,36 @@ def cmd_list(a) -> int:
               + (f"  {' '.join(tags)}" if tags else ""))
         for b in sorted(bs, key=lambda x: x["port0"]):
             left = int((b["expiry"] - t) // 60)
+            state = hold_state(b, t)
             print(f"    {b['id']}  {b['worker']}  {b['lanes']} lane(s) x{b['weight']}  ports {b['port0']}-"
-                  f"{b['port0'] + b['ports'] - 1}  {left} min left" + (" (run alive)" if alive(b) else "")
+                  f"{b['port0'] + b['ports'] - 1}  " + ("OVERRUN" if b.get("overrun") else f"{left} min left")
+                  + (" (run alive)" if alive(b) and not b.get("hold") else "") + (f" ({state})" if state else "")
                   + ("  FINAL" if b.get("final") else "") + (f"  {b['purpose']}" if b.get("purpose") else ""))
+    over = [b for b in bks if b.get("overrun")]
+    if over:
+        print("OVERRUN (lapsed, lanes still running by local evidence; kept, their slots stay taken): " + "; ".join(
+            f"{b['id']} {b['worker']} {b['lanes']} lane(s) on {b['box']} lapsed {utc(b.get('lapsed_at') or b['expiry'])}: "
+            f"{b.get('evidence')}" for b in over))
     return 0
+
+
+def hold_state(b: dict, t: float) -> str:
+    """What holds a booking, for list/show: '' for a plain booking."""
+    if b.get("overrun"):
+        return f"lapsed {utc(b.get('lapsed_at') or b['expiry'])}; {b.get('evidence')}"
+    end = f"renewable to {utc(float(b['start']) + HARD_S)}"
+    if b.get("hold_unit"):
+        u = b["hold_unit"]
+        if b.get("hold_gone"):
+            return f"unit {u} gone {utc(b['hold_gone'])}: ends {utc(b['expiry'])}"
+        return f"held by unit {u}, {end}" if b.get("hold_seen") else f"waiting for unit {u} to start, {end}"
+    if b.get("hold") == "pid":
+        if b.get("hold_gone"):
+            return f"pid {b.get('pid')} gone {utc(b['hold_gone'])}: ends {utc(b['expiry'])}"
+        return f"held by pid {b.get('pid')}, {end}"
+    if b.get("renewed_by"):
+        return f"renewed by {b['renewed_by']}, {end}"
+    return ""
 
 
 def _book(a, pid: int | None = None) -> dict:
@@ -461,9 +638,13 @@ def _book(a, pid: int | None = None) -> dict:
             raise Refused(f"refused: lab check failed for {box['id']}")
     with locked() as bookings:
         b = make_booking(bookings, box, a.worker, a.lanes, a.weight, a.port0, a.ports, a.minutes, a.final,
-                         a.purpose or "", pid=pid, imported=getattr(a, "imported", False))
+                         a.purpose or "", pid=pid, imported=getattr(a, "imported", False),
+                         hold_unit=getattr(a, "hold_unit", None), hold_pid=getattr(a, "hold_pid", None),
+                         hold_ledger=getattr(a, "hold_ledger", None))
     if os.environ.get("ERA2_TIE_SHUTOFF", "1") != "0":   # outside the lock: fleet extend is slow
-        print(tie_shutoff(box, b["expiry"]), file=sys.stderr)
+        # a held booking may run to its hard end (12 h; the fleet guard caps the tag at now + 12 h): the box must not
+        # power off under it (Addendum 1); a plain booking: its expiry, as before
+        print(tie_shutoff(box, b.get("hard_end") or b["expiry"]), file=sys.stderr)
     return b
 
 
@@ -510,7 +691,8 @@ def tie_shutoff(box: dict, expiry: float, runner=subprocess.run) -> str:
 def show(b: dict) -> str:
     return (f"booked {b['id']}: {b['worker']} {b['lanes']} lane(s) x{b['weight']} on {b['box']} ({b['type']}, "
             f"{b['region']}) ports {b['port0']}-{b['port0'] + b['ports'] - 1} (--port0 {b['port0']}) until "
-            f"{utc(b['expiry'])}" + (" FINAL" if b["final"] else ""))
+            f"{utc(b['expiry'])}" + (" FINAL" if b["final"] else "")
+            + (f" ({hold_state(b, now())}; ends 10 min after it is gone)" if b.get("hold") else ""))
 
 
 def cmd_book(a) -> int:
@@ -550,8 +732,25 @@ def cmd_extend(a) -> int:
         b = next((x for x in bookings if x["id"] == a.id), None)
         if b is None:
             raise Refused(f"refused: no live booking {a.id}")
-        b["expiry"] = int(min(max(b["expiry"], now()) + int(a.minutes) * 60, b["start"] + MAX_MIN * 60))
-    print(f"{b['id']} now ends {utc(b['expiry'])} (at most {MAX_MIN} min after its start {utc(b['start'])})")
+        t = now()
+        want = max(b["expiry"], t) + max(1, int(a.minutes)) * 60
+        if getattr(a, "worker", None):   # the holder renews: past start + 120 min, <= 120 min ahead, <= start + 12 h
+            if a.worker != b["worker"]:
+                raise Refused(f"refused: {a.id} is held by {b['worker']}, not {a.worker}: only its holder renews it")
+            if t > float(b["start"]) + HARD_S:
+                raise Refused(f"refused: {a.id} started {utc(b['start'])}: a booking is renewable at most "
+                              f"{HARD_S // 3600} h after its start; book again")
+            new = int(min(want, t + MAX_MIN * 60, float(b["start"]) + HARD_S))
+            b["expiry"], b["renewed_by"] = max(int(b["expiry"]) if not b.get("overrun") else 0, new), a.worker
+            for k in ("overrun", "lapsed_at", "evidence", "checked"):
+                b.pop(k, None)
+            note = (f"renewed by its holder: at most {MAX_MIN} min ahead, renewable to "
+                    f"{utc(float(b['start']) + HARD_S)} ({HARD_S // 3600} h after its start)")
+        else:
+            b["expiry"] = int(max(b["expiry"], min(want, b["start"] + MAX_MIN * 60)))
+            note = (f"at most {MAX_MIN} min after its start {utc(b['start'])}; its holder renews past that with "
+                    f"extend --id {b['id']} --minutes {MAX_MIN} --worker {b['worker']}")
+    print(f"{b['id']} now ends {utc(b['expiry'])} ({note})")
     if os.environ.get("ERA2_TIE_SHUTOFF", "1") != "0":
         with contextlib.suppress(Refused, KeyError, StopIteration):
             print(tie_shutoff(find_box(load_status(False), b["box"]), b["expiry"]), file=sys.stderr)
@@ -637,9 +836,16 @@ def parser() -> argparse.ArgumentParser:
         p.add_argument("--task", help="TID: the lab commit its stages need (task.json lab_commit, else by family)")
         p.add_argument("--purpose", default="")
         p.add_argument("--no-refresh", action="store_true")
+        p.add_argument("--hold-ledger", help="the holder's tag in the fleet ledger (a rehearsal's --out, the arm's "
+                       "work dir): its live lanes on the box keep a lapsed booking as overrun")
 
     bk = sub.add_parser("book")
     booking_args(bk)
+    hg = bk.add_mutually_exclusive_group()
+    hg.add_argument("--hold-unit", help=f"held while this systemd user unit runs (or until it starts), at most "
+                    f"{HARD_S // 3600} h; ends 10 min after it is gone")
+    hg.add_argument("--hold-pid", type=int, help=f"held while this pid (on this host) lives, at most {HARD_S // 3600} h; "
+                    "ends 10 min after it is gone")
     bk.add_argument("--imported", action="store_true", help=argparse.SUPPRESS)
     bk.set_defaults(fn=cmd_book)
     lc = sub.add_parser("labcheck")
@@ -656,6 +862,7 @@ def parser() -> argparse.ArgumentParser:
     ex = sub.add_parser("extend")
     ex.add_argument("--id", required=True)
     ex.add_argument("--minutes", type=int, required=True)
+    ex.add_argument("--worker", help="the holder's name: renew past start + 120 min (<= 120 min ahead, <= 12 h)")
     ex.set_defaults(fn=cmd_extend)
     rn = sub.add_parser("run")
     booking_args(rn)

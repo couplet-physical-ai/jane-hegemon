@@ -334,5 +334,175 @@ class ShutoffTie(Base):
         self.assertEqual(len(seen), 1)
 
 
+class HeldBookings(Base):
+    """jh-booking-renew (Nov 24): a booking held for as long as its job runs (12 h total), and a lapsed booking whose
+    lanes still run is kept as overrun instead of silently freeing its lanes."""
+
+    def setUp(self):
+        super().setUp()
+        self.units = {}
+        E._unit_probe = lambda u: self.units.get(u, False)
+        self.fleet = Path(self.tmp.name) / "fleet"
+        self.fleet.mkdir()
+        self.old_fleet = os.environ.get("FLEET_DIR")
+        os.environ["FLEET_DIR"] = str(self.fleet)
+
+    def tearDown(self):
+        E._unit_probe = None
+        if self.old_fleet is None:
+            os.environ.pop("FLEET_DIR", None)
+        else:
+            os.environ["FLEET_DIR"] = self.old_fleet
+        super().tearDown()
+
+    def data(self):
+        return json.loads((Path(self.env["ERA2_DIR"]) / "bookings.json").read_text())["bookings"]
+
+    def bid(self, out):
+        import re
+        return re.search(r"booked (b\d{4}-[0-9a-f]{4})", out).group(1)
+
+    def ledger(self, lanes):
+        (self.fleet / "stage-lanes.json").write_text(json.dumps({"lanes": lanes}))
+
+    def mylane(self, box, **kw):
+        import socket
+        return {"box": box, "port": 8901, "runner": {"host": socket.gethostname(), "pid": os.getpid(),
+                                                      "start": E._pid_start(os.getpid())}, **kw}
+
+    def test_plain_book_unchanged(self):
+        rc, out = self.book("a", US1, 6, "--minutes", "500")
+        self.assertEqual(rc, 0)
+        b = self.data()[0]
+        self.assertEqual(b["expiry"] - b["start"], 120 * 60)
+        self.assertNotIn("hold", b)
+        self.t += 121 * 60
+        self.assertEqual(self.book("b", US1, 6)[0], 0)      # lapsed, nothing runs: freed as before
+
+    def test_hold_unit_waits_for_start_renews_and_ends_10_min_after(self):
+        rc, out = self.book("hegemon", US1, 4, "--minutes", "120", "--hold-unit", "jh-refarm-lineage-10")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("waiting for unit jh-refarm-lineage-10", out)
+        self.t += 3 * 3600                                   # generation 0 runs long: the unit has not started
+        self.assertEqual(self.book("x", US1, 4)[0], 2)
+        self.assertIn("waiting for unit", self.run_cli("list", "--no-refresh")[1])
+        self.units["jh-refarm-lineage-10"] = True            # the arm starts
+        self.t += 2 * 3600
+        rc, out = self.run_cli("list", "--no-refresh")
+        self.assertIn("held by unit jh-refarm-lineage-10", out)
+        b = self.data()[0]
+        self.assertEqual(b["expiry"], int(self.t + 120 * 60))     # renewed: at most 120 min ahead
+        self.units["jh-refarm-lineage-10"] = False           # the arm ends
+        self.t += 60
+        self.assertEqual(self.book("x", US1, 4)[0], 2)      # still held for 10 min
+        self.assertIn("gone", self.run_cli("list", "--no-refresh")[1])
+        self.t += 10 * 60
+        self.assertEqual(self.book("x", US1, 4)[0], 0)
+        self.assertEqual([b["worker"] for b in self.data()], ["x"])
+
+    def test_hold_pid_and_hard_cap(self):
+        rc, out = self.book("w", US1, 2, "--hold-pid", str(os.getpid()))
+        self.assertEqual(rc, 0, out)
+        self.t += 11 * 3600
+        self.assertEqual(self.book("x", US1, 6)[0], 2)
+        self.t += 2 * 3600                                   # past 12 h, holder alive: overrun, never silently freed
+        rc, out = self.run_cli("list", "--no-refresh")
+        self.assertIn("OVERRUN", out)
+        self.assertEqual(self.book("x", US1, 6)[0], 2)
+        self.assertTrue(self.data()[0]["overrun"])
+        self.assertEqual(self.book("y", US1, 2, "--hold-pid", "999999999")[0], 2)   # no such pid: refused
+
+    def test_dead_hold_pid_ends(self):
+        p = subprocess.Popen(["sleep", "30"])
+        try:
+            self.assertEqual(self.book("w", US1, 6, "--hold-pid", str(p.pid))[0], 0)
+            self.t += 3 * 3600
+            self.assertEqual(self.book("x", US1, 1)[0], 2)
+        finally:
+            p.kill()
+            p.wait()
+        self.assertEqual(self.book("x", US1, 1)[0], 2)      # seen gone now: 10 min grace
+        self.t += 11 * 60
+        self.assertEqual(self.book("x", US1, 1)[0], 0)
+
+    def test_overrun_kept_from_ledger_then_dropped(self):
+        rc, out = self.book("r", US1, 6, "--minutes", "30", "--hold-ledger", "/x/rehearse-out")
+        self.ledger({"jh-1": self.mylane(US1, rehearsal="/x/rehearse-out"),
+                     "jh-2": self.mylane(US2, rehearsal="/x/rehearse-out")})
+        self.t += 40 * 60
+        self.assertEqual(self.book("x", US1, 1)[0], 2)      # lapsed but its lanes run: book refuses
+        b = self.data()[0]
+        self.assertTrue(b["overrun"])
+        self.assertIn("jh-1", b["evidence"])
+        out = self.run_cli("list", "--no-refresh")[1]
+        self.assertIn("OVERRUN", out)
+        self.assertTrue(E.expired({**b, "overrun": False, "expiry": self.t - 1, "hold_ledger": "other"}, self.t))
+        self.assertFalse(E.expired(b, self.t + 3600))      # pure: the margin watch sees it live while lanes run
+        self.ledger({"jh-2": self.mylane(US2, rehearsal="/x/rehearse-out")})   # its lane on US1 ended
+        self.assertEqual(self.book("x", US1, 1)[0], 0)
+
+    def test_refarm_tag_and_unit_cgroup_evidence(self):
+        self.book("hegemon", US1, 4, "--minutes", "30", "--hold-ledger", "/data/jane-hegemon/reference/runs/l10")
+        self.ledger({"jh-1": self.mylane(US1, refarm="refarm:/data/jane-hegemon/reference/runs/l10")})
+        self.t += 31 * 60
+        self.assertEqual(self.book("x", US1, 4)[0], 2)
+        self.assertTrue(self.data()[0]["overrun"])
+        other = self.mylane(US1)
+        other["runner"] = {**other["runner"], "start": "1"}                   # a reused pid: not evidence
+        self.ledger({"jh-1": other})
+        self.assertEqual(self.book("x", US1, 4)[0], 0)
+
+    def test_owner_lanes_on_other_ports_are_not_evidence(self):
+        self.book("a", US1, 2, "--minutes", "30")
+        self.ledger({"jh-1": self.mylane(US1)})              # an owner's unbooked lane on 8901, no tag
+        self.t += 31 * 60
+        self.assertEqual(self.book("x", US1, 6)[0], 0)
+
+    def test_extend_by_holder_past_120(self):
+        rc, out = self.book("a", US1, 2, "--minutes", "120")
+        bid = self.bid(out)
+        self.t += 110 * 60
+        self.assertEqual(self.run_cli("extend", "--id", bid, "--minutes", "60")[0], 0)   # as before: capped
+        self.assertEqual(self.data()[0]["expiry"] - self.data()[0]["start"], 120 * 60)
+        self.assertEqual(self.run_cli("extend", "--id", bid, "--minutes", "500", "--worker", "b")[0], 2)
+        rc, out = self.run_cli("extend", "--id", bid, "--minutes", "500", "--worker", "a")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.data()[0]["expiry"], int(self.t + 120 * 60))    # at most 120 min ahead
+        for _ in range(10):
+            self.t += 100 * 60
+            self.run_cli("extend", "--id", bid, "--minutes", "120", "--worker", "a")
+        self.assertNotIn(bid, [b["id"] for b in self.data()])                   # never past start + 12 h
+
+    def test_final_keeps_protection_and_old_records_readable(self):
+        old = {"id": "b0000-aaaa", "worker": "f", "box": US1, "box_name": "n", "type": "g7.8xlarge",
+               "region": "us-east-2", "lanes": 4, "weight": 1, "port0": 9000, "ports": 4, "final": True, "purpose": "",
+               "start": int(self.t), "expiry": int(self.t + 3600), "pid": None, "pid_start": None}
+        d = Path(self.env["ERA2_DIR"])
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "bookings.json").write_text(json.dumps({"bookings": [old]}))
+        rc, out = self.book("x", US1, 4, "--final")
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.data()[0], old)               # untouched by a call that does not change it
+        self.assertEqual(self.book("y", US1, 2, "--final", "--hold-unit", "u1")[0], 0)
+        self.assertEqual(self.book("z", US1, 1)[0], 2)
+
+    def test_run_booking_renewed_while_wrapper_lives(self):
+        with E.locked() as bs:
+            b = E.make_booking(bs, status(0)["boxes"][0], "r", 2, minutes=30, pid=os.getpid())
+        self.t += 7 * 3600                                   # past the old 6 h cap: still held
+        with E.locked() as bs:
+            self.assertEqual(bs[0]["id"], b["id"])
+            self.assertEqual(bs[0]["expiry"], int(self.t + 120 * 60))
+
+    def test_unit_probe_failure_never_ends_a_booking(self):
+        E._unit_probe = None
+        def fake(out):
+            return lambda argv, **kw: subprocess.CompletedProcess(argv, 1, out, "Failed to connect to bus")
+        with mock.patch.object(E.subprocess, "run", fake("")):
+            self.assertTrue(E.unit_active("jh-refarm-lineage-10"))
+        with mock.patch.object(E.subprocess, "run", fake("inactive\n")):
+            self.assertFalse(E.unit_active("jh-refarm-lineage-10"))
+
+
 if __name__ == "__main__":
     unittest.main()
