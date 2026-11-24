@@ -365,6 +365,11 @@ def exam_job_keys(exam: dict) -> dict:
     boot = exam_lane_boot(exam)
     if boot:
         out["lane_boot"] = boot
+    # D122 addendum item 8 (exam gpu_kinds, lineage 11+; era2-l11-gate-fix): the scheduler routes by the map of THIS exam,
+    # the one round.py labels rehearsals and names caches with (never stage/exam.py's pack/exam.json); absent: nothing
+    out.update(GK.job_keys(exam))
+    from stage import laneweight as LW  # noqa: PLC0415 - lane weights from the lineage's own exam, only with a key
+    out.update(LW.job_keys(exam))
     return out
 
 
@@ -1820,12 +1825,25 @@ def to_runscores(off_rows: list[dict], on_rows: list[dict], tag: str, overhead_u
     return out
 
 
-def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str, overhead_usd: float = 0.0) -> list[dict]:
+def night_gate_on() -> bool:
+    """Exam key `night_gate` (D122 items 3-4, lineage 11+): absent in lineages 1-10."""
+    return EXAM.get("night_gate") is not None
+
+
+def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str, overhead_usd: float = 0.0,
+                        night_ids: list[int] | None = None) -> list[dict]:
     """D27: one RunScore per cell over the candidate's independent nights. A cell is valid only when every night's
     library ran it validly (both arms of a comparison then see the same cells); its score, strict, L2-on success and
-    LLM calls are the means over the nights; `night_scores` keeps each night's outcome for the night-variance check."""
+    LLM calls are the means over the nights; `night_scores` keeps each night's outcome for the night-variance check.
+    `night_ids` (exam night_gate only; era2-l11-gate-fix, review item 2): the original night index of each entry of
+    night_scores, written as `metrics.night_ids`, so a stored night is addressed by its library, never by its place in a
+    kept list that a later D95 ruling can shift. None: the rows exactly as before."""
     if len(offs) == 1:
-        return to_runscores(offs[0], ons[0] if ons else [], tag, overhead_usd)
+        rows = to_runscores(offs[0], ons[0] if ons else [], tag, overhead_usd)
+        if night_ids is not None:
+            for r in rows:
+                r["metrics"] = {**(r.get("metrics") or {}), "night_ids": list(night_ids)}
+        return rows
     per = [to_runscores(o, ons[i] if i < len(ons) else [], tag) for i, o in enumerate(offs)]
     idx = [{(r["scenarioId"], r["rep"]): r for r in p} for p in per]
     n = max(1, len(per[0]))
@@ -1837,6 +1855,8 @@ def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str,
         valid = all(r is not None and r["valid"] for r in rs)
         m: dict = {"usd": round(sum(float(r["metrics"].get("usd") or 0) for r in rs if r) + overhead_usd / n, 4),
                    "nights": len(rs), "night_scores": [r["score"] if r and r["valid"] else None for r in rs]}
+        if night_ids is not None:
+            m["night_ids"] = list(night_ids)
         if valid:
             m["strict"] = avg([float(r["metrics"].get("strict") or 0) for r in rs])
             lat = [r["metrics"].get("l1_ms_p95") for r in rs if r["metrics"].get("l1_ms_p95") is not None]
@@ -1989,7 +2009,8 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
         offs = [[r for r in _arm_rows(rd, "dev-off", k) if r["scenario"] in want] for k in keep]
         lean = on_nights()   # D122 item 4: only the on-nights' help-on rows count (a speculative pair's extra is ignored)
         ons = [[r for r in _arm_rows(rd, "dev-on", k) if r["scenario"] in want] if lean is None or k in lean else [] for k in keep]
-        rows = mark_regression(to_runscores_nights(offs, ons, tag, float(state.get("overhead_usd") or 0))) if all(offs) else []
+        rows = mark_regression(to_runscores_nights(offs, ons, tag, float(state.get("overhead_usd") or 0),
+                                                   night_ids=keep if night_gate_on() else None)) if all(offs) else []
         if nc:
             event(run, {"event": "candidate-not-measured", "candidate": cand_id, "tag": tag, "reason": nc["reason"]})
             return no_change_rows(rows, scenarios, reps, tag, nc, float(state.get("overhead_usd") or 0))
@@ -2003,7 +2024,16 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
     libs = [(k, libs_all[k]) for k in keep]
     if split == "dev":  # champion re-score / final dev: same cells, the libraries its own nights produced
         xk = {"job_extra": {"lanes_first": True}} if lanes_first else {}   # D105: the champion repeat, first in line
-        if spec.get("night_positions") is not None:   # D122 (exam night_gate; pack.ts writes it): only these kept libraries
+        if spec.get("night_ids") is not None:   # D122 (exam night_gate; era2-l11-gate-fix, review item 2): the libraries the
+            ids = [int(p) for p in spec["night_ids"]]   # stored rows hold, by night id (never a kept-list place)
+            if not ids or any(p < 0 or p >= len(libs_all) or not libs_all[p] for p in ids) or len(set(ids)) != len(ids):
+                raise SystemExit(f"{cand_id} {tag}: night_ids {ids} do not name distinct libraries of {len(libs_all)}")
+            late = sorted(set(ids) - set(keep))
+            if late:   # a D95 ruling written after the stored rows were scored: the stored rows still hold these nights
+                event(run, {"event": "night-void-after-stored", "candidate": cand_id, "tag": tag, "nights": late,
+                            "reason": "re-scored as the stored rows hold them (D122: a later ruling never shifts the pool)"})
+            libs = [(k, libs_all[k]) for k in ids]
+        elif spec.get("night_positions") is not None:   # D122 (exam night_gate; pack.ts writes it): only these kept libraries
             pos = [int(p) for p in spec["night_positions"]]
             if not pos or any(p < 0 or p >= len(libs) for p in pos) or len(set(pos)) != len(pos):
                 raise SystemExit(f"{cand_id} {tag}: night_positions {pos} do not name distinct kept libraries of {len(libs)}")
@@ -2023,7 +2053,8 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
                              True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k), **xk)
                    if (on_cells or not rerun) and (lean is None or k in lean) else None
                    for k, lib in libs]   # (a rerun with no on cell left: no empty lane job)
-            return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() if f else [] for f in ons], tag))
+            return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() if f else [] for f in ons], tag,
+                                                       night_ids=[k for k, _ in libs] if night_gate_on() else None))
     if split in ("guard", "heldout"):
         cells = guard_cells(scenarios, reps) if split == "guard" else heldout_cells(run, scenarios, fake)
         if split == "guard":   # D63: an arm gen 0's round ran early is used only for exactly these cells

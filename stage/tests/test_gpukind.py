@@ -1,23 +1,37 @@
-"""D122 addendum item 8 (exam gpu_kinds, lineage 11+; worker era2-l11-gate): the fixed cell -> GPU kind map, routing by
-kind in the lanes scheduler (a cell runs only on its kind, waits otherwise), the refused row on the wrong model, and the
-night's rehearsal kind. Without the key nothing routes (today's behaviour)."""
+"""D122 addendum item 8 (exam gpu_kinds, lineage 11+; workers era2-l11-gate, era2-l11-gate-fix): the fixed cell -> GPU kind
+map, routing by kind in the lanes scheduler (a cell runs only on its kind, waits otherwise, and ends invalid "gpu kind
+unavailable" after gpu_kinds.max_wait_min with no lane of its kind), the refused row and the refused box on the wrong
+model, the conformance row, and the night's rehearsal kind. Without the key nothing routes (today's behaviour).
+
+era2-l11-gate-fix (review item 9): the scheduler reads the map from the JOB (stage/round.py exam_job_keys puts it there
+from the lineage exam, JH_EXAM), never stage/exam.py's pack/exam.json. No test here mocks that read: the end-to-end test
+builds the job through stage/round.py run_cells in a process whose JH_EXAM is an exam with the key. The GPU model
+strings are the real nvidia-smi names in lineage 9's rows (runs/lineage-9/rounds/*/arms/*.json `gpu`: 1963 / 289 rows
+in g1-1d1419c80b86abb7)."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from stage import gpukind as GK
+from stage import l11keys as LK
 from stage import lanes
+from stage import laneweight as LW
 from stage.tests.test_lanes import FakeFleet, FakeOps, box, spec
 
+REPO = Path(__file__).resolve().parents[2]
 M45, M60 = "NVIDIA RTX PRO 4500 Blackwell Server Edition", "NVIDIA RTX PRO 6000 Blackwell Server Edition"
 KEY = {"kinds": {"4500": {"types": ["g7.8xlarge"], "model": M45}, "6000": {"types": ["g7e.4xlarge"], "model": M60}},
        "default": "4500", "share": {"6000": 0.3}, "salt": "lineage-11", "rehearsal": {"6000": [3, 8]}}
 EX = {"gpu_kinds": KEY}
+L11 = {**KEY, "share": {"6000": 0.12}, "rehearsal": {}, "max_wait_min": 30}
 
 
 class Map(unittest.TestCase):
@@ -26,20 +40,34 @@ class Map(unittest.TestCase):
         self.assertIsNone(GK.kind_of_cell({}, "P4a/nominal/reg", 1, 0, False))
         self.assertIsNone(GK.kind_of_type({}, "g7.8xlarge"))
         self.assertIsNone(GK.rehearsal_kind({}, 3))
+        self.assertIsNone(GK.max_wait_s({}))
+        self.assertEqual(GK.job_keys({}), {})
+        self.assertIsNone(GK.of_job({"id": "x"}))
+        self.assertEqual(GK.box_kind({}, "g7.8xlarge", M60), (None, None))
 
     def test_malformed_refused(self):
         for bad in ({**KEY, "default": "x"}, {**KEY, "share": {"6000": 1.5}}, {**KEY, "salt": ""},
                     {**KEY, "kinds": {"4500": KEY["kinds"]["4500"]}}, {**KEY, "rehearsal": {"6000": [3, 3]}},
-                    {**KEY, "kinds": {**KEY["kinds"], "x": {"types": ["g7.8xlarge"], "model": "m"}}}):
+                    {**KEY, "kinds": {**KEY["kinds"], "x": {"types": ["g7.8xlarge"], "model": "m"}}},
+                    {**KEY, "max_wait_min": 0}, {**KEY, "max_wait_min": "2h"}):
             with self.assertRaises(ValueError):
                 GK.spec_of({"gpu_kinds": bad})
+
+    def test_rehearsal_map_refused_when_arms_differ_in_nights(self):
+        """Ruling (Hegemon, Nov 24): lineage 11 rehearses on the default kind only; {"6000": [9]} with a 10-night
+        candidate and a 2-night null cannot give every arm the same number of nights per kind (addendum item 4)."""
+        counts = {"candidate": 10, "champion_g0": 10, "null": 2}
+        with self.assertRaises(ValueError):
+            GK.spec_of({"gpu_kinds": {**KEY, "rehearsal": {"6000": [9]}}, "night_counts": counts})
+        ok = {"gpu_kinds": {**KEY, "rehearsal": {}}, "night_counts": counts}
+        self.assertEqual({GK.rehearsal_kind(ok, k) for k in range(10)}, {"4500"})
+        GK.spec_of({"gpu_kinds": KEY, "night_counts": {"candidate": 10, "champion_g0": 10, "null": 10}})   # equal: allowed
 
     def test_map_is_fixed_and_keyed_on_the_cell_only(self):
         k = [GK.kind_of_cell(EX, f"T9{i:02d}/c/p", 960000 + i, i % 4, i % 2 == 0) for i in range(4000)]
         self.assertEqual(k, [GK.kind_of_cell(EX, f"T9{i:02d}/c/p", 960000 + i, i % 4, i % 2 == 0) for i in range(4000)])
         share = k.count("6000") / len(k)
         self.assertAlmostEqual(share, 0.3, delta=0.03)
-        # help on/off and the repetition are part of the key; another salt is another map
         diff_on = sum(GK.kind_of_cell(EX, f"S{i}", i, 0, False) != GK.kind_of_cell(EX, f"S{i}", i, 0, True) for i in range(2000))
         self.assertGreater(diff_on, 600)
         other = {"gpu_kinds": {**KEY, "salt": "x"}}
@@ -55,6 +83,38 @@ class Map(unittest.TestCase):
         self.assertTrue(GK.gpu_matches(EX, "6000", " nvidia rtx pro 6000 blackwell server edition "))
         self.assertTrue(GK.gpu_matches(EX, "6000", "g7e.4xlarge"))
         self.assertFalse(GK.gpu_matches(EX, "4500", M60))
+        self.assertEqual(GK.max_wait_s(EX), 60.0 * GK.DEFAULT_MAX_WAIT_MIN)
+        self.assertEqual(GK.max_wait_s({"gpu_kinds": L11}), 1800.0)
+
+
+class BoxModel(unittest.TestCase):
+    """A box whose GPU model string is not the kind its type (and so its lanes) claims is refused, in the scheduler and
+    in the conformance row; the real nvidia-smi strings."""
+
+    def test_box_kind(self):
+        self.assertEqual(GK.box_kind(EX, "g7.8xlarge", M45), ("4500", None))
+        self.assertEqual(GK.box_kind(EX, "g7e.4xlarge", M60), ("6000", None))
+        self.assertEqual(GK.box_kind(EX, "g7.8xlarge", "g7.8xlarge"), ("4500", None))   # no model recorded: its type
+        self.assertEqual(GK.box_kind(EX, "g7.8xlarge", None), ("4500", None))
+        k, why = GK.box_kind(EX, "g7.8xlarge", M60)
+        self.assertIsNone(k)
+        self.assertIn("6000", why)
+        self.assertEqual(GK.box_kind(EX, "g6e.4xlarge", M45), (None, None))
+
+    def test_conformance_row(self):
+        self.assertTrue(GK.box_row(EX, "jh-1", "g7.8xlarge", M45)["ok"])
+        self.assertTrue(GK.box_row(EX, "jh-2", "g7e.4xlarge", M60 + "\n")["ok"])
+        self.assertIs(GK.box_row(EX, "jh-3", "g7.8xlarge", M60)["ok"], False)
+        self.assertIs(GK.box_row(EX, "jh-4", "g7e.4xlarge", M45)["ok"], False)
+        self.assertIs(GK.box_row(EX, "jh-5", "g7.8xlarge", "")["ok"], False)     # unreadable: refused (fail closed)
+        self.assertIsNone(GK.box_row(EX, "jh-6", "g6e.4xlarge", M45)["ok"])      # a type of no kind: a warning
+
+    def test_conformance_rows_from_a_box_probe(self):
+        from stage import box as B
+        out = {"10.0.0.1": (0, M45 + "\n", ""), "10.0.0.2": (0, M45 + "\n", "")}
+        with mock.patch.object(B, "bash", lambda bx, script, t: out[bx.ip]):
+            rows = GK.box_rows([{**box(1, 4), "type": "g7.8xlarge"}, {**box(2, 4), "type": "g7e.4xlarge"}], EX)
+        self.assertEqual([r["ok"] for r in rows], [True, False])
 
 
 class Routing(unittest.TestCase):
@@ -69,21 +129,19 @@ class Routing(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _run(self, exam_json, cells, boxes, gpu_of=None, **kw):
+        """The job carries the exam's keys exactly as stage/round.py exam_job_keys puts them (GK.job_keys)."""
         job = {"id": "run1-c1-dev-off-abc", "run_dir": str(self.tmp / "run"), "phase": "dev-off", "l2_on": False, "cells": cells,
                "out_dir": str(self.tmp / "out"), "events_path": str(self.tmp / "run" / "events.jsonl"), "candidate": "c1",
-               "split": "dev", "max_attempts": 2, "lab_commit": "cb81121", **kw}
+               "split": "dev", "max_attempts": 2, "lab_commit": "cb81121", **GK.job_keys(exam_json), **kw}
         ops = FakeOps(lambda: self.t[0])
         if gpu_of:
             ops.gpu = gpu_of
-        with mock.patch.object(lanes.exam, "exam_json", lambda: exam_json):
-            rows = lanes.run_job(job, fleet=FakeFleet(boxes), ops=ops, sleep=lambda s: self.t.__setitem__(0, self.t[0] + 60),
-                                 now=lambda: self.t[0])
+        rows = lanes.run_job(job, fleet=FakeFleet(boxes), ops=ops, sleep=lambda s: self.t.__setitem__(0, self.t[0] + 60),
+                             now=lambda: self.t[0])
         return rows, ops
 
     def boxes(self):
-        b45 = {**box(1, 4), "type": "g7.8xlarge"}
-        b60 = {**box(2, 4), "type": "g7e.4xlarge"}
-        return [b45, b60]
+        return [{**box(1, 4), "type": "g7.8xlarge"}, {**box(2, 4), "type": "g7e.4xlarge"}]
 
     def test_cells_run_only_on_their_kind(self):
         cells = [spec("nominal", 960000 + i, rep=i % 3) for i in range(24)]
@@ -91,7 +149,7 @@ class Routing(unittest.TestCase):
         rows, ops = self._run(EX, cells, self.boxes(), gpu_of=lambda b: gpu[b])
         self.assertEqual(len(rows), 24)
         self.assertTrue(all(r["valid"] for r in rows))
-        for name, bid, keys, _ in ops.launched:
+        for _name, bid, keys, _ in ops.launched:
             for k in keys:
                 s = next(c for c in cells if c["cell_key"] == k)
                 want = GK.kind_of_cell(EX, s["jh"]["scenario"], s["seed"], s["jh"]["rep"], False)
@@ -104,24 +162,186 @@ class Routing(unittest.TestCase):
         self.assertEqual(len(rows), 12)
         self.assertTrue(all(r["valid"] for r in rows))
 
+    def test_the_map_comes_from_the_job_never_from_pack_exam_json(self):
+        """Review item 9: stage/exam.py's exam_json() (pack/exam.json, lineage 1's) is not where the map comes from. Even
+        an exam_json() that HAD the key routes nothing for a job without it (a lineage 1-10 job), and a job with it routes
+        whatever exam_json() says."""
+        cells = [spec("nominal", 960000 + i) for i in range(12)]
+        job = {"id": "j", "cells": cells, "out_dir": str(self.tmp / "o"), "split": "dev", "phase": "dev-off", "l2_on": False}
+        with mock.patch.object(lanes.exam, "exam_json", lambda: EX):
+            self.assertIsNone(lanes.JobRun(dict(job), fleet=FakeFleet([]), ops=FakeOps(lambda: 0.0)).kinds)
+        with mock.patch.object(lanes.exam, "exam_json", lambda: {}):
+            jr = lanes.JobRun({**job, **GK.job_keys(EX)}, fleet=FakeFleet([]), ops=FakeOps(lambda: 0.0))
+        self.assertEqual(set(jr.kinds.values()) <= {"4500", "6000"}, True)
+        self.assertEqual(len(jr.kinds), 12)
+
     def test_forced_kind_for_a_rehearsal_job_and_a_wrong_model_is_refused(self):
         cells = [spec("nominal", 960000 + i) for i in range(6)]
-        gpu = {"i-1": M45, "i-2": M45}   # the 6000 box reports a 4500: every row it scores is refused
+        gpu = {"i-1": M45, "i-2": "g7e.4xlarge"}   # the 6000 box has no recorded model: its rows say its type
         rows, ops = self._run(EX, cells, self.boxes(), gpu_of=lambda b: gpu[b], gpu_kind="6000", phase="rehearse", split="train")
         self.assertEqual({bid for _, bid, _, _ in ops.launched}, {"i-2"})
-        self.assertTrue(all(not r["valid"] and str(r["invalid_reason"]).startswith("gpu kind: ran on") for r in rows))
+        self.assertTrue(all(r["valid"] for r in rows))
 
-    def test_a_cell_waits_when_its_kind_has_no_box(self):
+    def test_a_box_whose_model_is_not_its_kind_takes_no_cell(self):
+        """A g7e.4xlarge (kind 6000) whose nvidia-smi name is the 4500's: refused for every cell; its kind then has no
+        lane, so its cells end invalid after max_wait_min, never moved to the 4500 box."""
+        cells = [spec("nominal", 960000 + i) for i in range(40)]
+        gpu = {"i-1": M45, "i-2": M45}
+        rows, ops = self._run({"gpu_kinds": {**KEY, "max_wait_min": 30}}, cells, self.boxes(), gpu_of=lambda b: gpu[b])
+        self.assertEqual({bid for _, bid, _, _ in ops.launched}, {"i-1"})
+        ex = {"gpu_kinds": KEY}
+        kind = {c["cell_key"]: GK.kind_of_cell(ex, c["jh"]["scenario"], c["seed"], 0, False) for c in cells}
+        by = {r["cell_key"]: r for r in rows}
+        self.assertTrue(all(by[k]["valid"] for k in kind if kind[k] == "4500"))
+        bad = [by[k] for k in kind if kind[k] == "6000"]
+        self.assertTrue(bad and all(not r["valid"] and r["invalid_reason"].startswith("gpu kind unavailable") for r in bad))
+        ev = [json.loads(x) for x in (self.tmp / "run" / "events.jsonl").read_text().splitlines()]
+        self.assertTrue(any(e.get("event") == "gpu-kind-box-refused" and e.get("box") == "i-2" for e in ev))
+
+    def test_a_cell_waits_for_its_kind_then_ends_invalid_after_the_wait_limit(self):
         cells = [spec("nominal", 960000 + i) for i in range(40)]
         only45 = [{**box(1, 4), "type": "g7.8xlarge"}]
-        rows, ops = self._run(EX, cells, only45, gpu_of=lambda b: M45, timeout_s=20000)
+        t0 = self.t[0]
+        rows, ops = self._run({"gpu_kinds": {**KEY, "max_wait_min": 90}}, cells, only45, gpu_of=lambda b: M45)
         kind = {c["cell_key"]: GK.kind_of_cell(EX, c["jh"]["scenario"], c["seed"], 0, False) for c in cells}
         self.assertTrue(0 < sum(v == "6000" for v in kind.values()) < 40)
         launched = {k for _, _, keys, _ in ops.launched for k in keys}
         self.assertFalse(any(kind[k] == "6000" for k in launched))   # never moved to the other kind
         by = {r["cell_key"]: r for r in rows}
         self.assertTrue(all(by[k]["valid"] for k in kind if kind[k] == "4500"))
-        self.assertTrue(all(not by[k]["valid"] for k in kind if kind[k] == "6000" and k in by))
+        self.assertTrue(all(not by[k]["valid"] and "max_wait_min 90" in by[k]["invalid_reason"] for k in kind if kind[k] == "6000"))
+        self.assertGreaterEqual(self.t[0] - t0, 90 * 60)   # it waited the limit, not less
+
+    def test_no_wait_limit_while_the_kind_has_a_busy_lane(self):
+        """The clock runs only while the kind has NO lane: a 6000 box full of other work is a lane (the cell queues)."""
+        cells = [spec("nominal", 960000 + i) for i in range(12)]
+        b60 = {**box(2, 4), "type": "g7e.4xlarge", "lanes_ours": 4}   # busy (another job's lanes)
+        jr = lanes.JobRun({"id": "j", "cells": cells, "out_dir": str(self.tmp / "o"), "split": "dev", "phase": "dev-off",
+                           "l2_on": False, "events_path": str(self.tmp / "ev.jsonl"),
+                           **GK.job_keys({"gpu_kinds": {**KEY, "max_wait_min": 1}})},
+                          fleet=FakeFleet([b60]), ops=FakeOps(lambda: self.t[0]), now=lambda: self.t[0])
+        jr.ops.gpu = lambda b: M60
+        for _ in range(5):
+            jr.dispatch({b60["id"]: b60})
+            self.t[0] += 3600
+        six = [k for k, v in jr.kinds.items() if v == "6000"]
+        self.assertTrue(six)
+        self.assertFalse(any(jr.cells[k]["status"] == "done" for k in six))   # queued, never ended
+        self.assertTrue(all(jr.cells[k]["status"] == "done" for k, v in jr.kinds.items() if v == "4500"))   # no 4500 lane
+
+    def test_a_rehearsal_job_never_ends_on_the_wait_limit(self):
+        cells = [spec("nominal", 960000 + i) for i in range(6)]
+        jr = lanes.JobRun({"id": "j", "cells": cells, "out_dir": str(self.tmp / "o"), "split": "train", "phase": "rehearse",
+                           "l2_on": False, "gpu_kind": "6000", **GK.job_keys({"gpu_kinds": {**KEY, "max_wait_min": 1}})},
+                          fleet=FakeFleet([]), ops=FakeOps(lambda: self.t[0]), now=lambda: self.t[0])
+        b45 = {**box(1, 4), "type": "g7.8xlarge"}
+        for _ in range(4):
+            jr.dispatch({b45["id"]: b45})
+            self.t[0] += 3600
+        self.assertFalse(any(c["status"] == "done" for c in jr.cells.values()))
+
+
+class LaneWeights(unittest.TestCase):
+    """Review note to item 1: lanes' lane weights read pack/exam.json (lineage 1's); a lineage-11 job carries its own."""
+
+    def test_keyless_job_reads_as_before_and_keyed_job_reads_its_own_exam(self):
+        l10 = json.loads((REPO / "pack" / "exams" / "lineage-10.json").read_text())
+        self.assertEqual(LW.job_keys(l10), {})
+        self.assertEqual(GK.job_keys(l10), {})
+        l11 = {**l10, "gpu_kinds": L11, "families": sorted(set(l10["families"]) | {2})}
+        lx = LW.job_keys(l11)["lane_exam"]
+        self.assertEqual(lx["families"], l11["families"])
+        cells = [spec("nominal", 960000)]
+        jr = lanes.JobRun({"id": "j", "cells": cells, "out_dir": "/tmp/jh-lw-x", "split": "dev", "phase": "dev-off",
+                           "l2_on": False}, fleet=FakeFleet([]), ops=FakeOps(lambda: 0.0))
+        self.assertEqual((jr.cw, jr.pcap), ({}, None))   # pack/exam.json (lineage 1's): Era 1, no weights, exactly as before
+        jr = lanes.JobRun({"id": "j", "cells": cells, "out_dir": "/tmp/jh-lw-x", "split": "dev", "phase": "dev-off",
+                           "l2_on": False, **LW.job_keys(l11)}, fleet=FakeFleet([]), ops=FakeOps(lambda: 0.0))
+        self.assertEqual(jr.pcap, 3)
+        self.assertEqual(jr.cw, {cells[0]["cell_key"]: 1})   # P4a: family 0, weight 1
+
+
+class FromGen(unittest.TestCase):
+    """Review item 7b: night_gate, null_candidate and champion_repeat start in the same generation or the exam is refused."""
+
+    def test_from_gen(self):
+        base = {"night_gate": {"sigma_n": 0.02}, "champion_repeat": {"gate": True, "from_gen": 1}, "null_candidate": {"from_gen": 1}}
+        self.assertEqual(LK.from_gen_problems(base), [])
+        self.assertEqual(LK.from_gen_problems({}), [])
+        self.assertTrue(LK.from_gen_problems({**base, "champion_repeat": {"gate": True, "from_gen": 2}}))
+        self.assertTrue(LK.from_gen_problems({**base, "null_candidate": {"from_gen": 2}}))
+        self.assertTrue(LK.from_gen_problems({**base, "night_gate": {"sigma_n": 0.02, "from_gen": 3}}))
+        self.assertTrue(LK.from_gen_problems({**base, "champion_repeat": {"from_gen": 1}}))   # no gate
+        self.assertEqual(LK.from_gen_problems({**base, "night_gate": {"sigma_n": 0.02, "from_gen": 1}}), [])
+
+
+REAL_JOB_SCRIPT = r"""
+import json, os, sys
+from pathlib import Path
+from unittest import mock
+from stage import round as R
+from stage import gpukind as GK
+from stage import lanes
+from stage.tests.test_lanes import FakeFleet, FakeOps, box, spec
+M45, M60 = sys.argv[1], sys.argv[2]
+assert R.EXAM.get("gpu_kinds"), "JH_EXAM was not read"
+jobs = []
+cells = [{"scenario": "P4a/nominal/reg", "rep": i % 3, "seed": 960000 + i} for i in range(30)]
+compiled = [spec("nominal", c["seed"], rep=c["rep"]) for c in cells]
+tmp = Path(os.environ["JH_T"])
+with mock.patch("stage.lanes.run_job", lambda job: jobs.append(job) or []), \
+        mock.patch("stage.exam.compile_cells", lambda **kw: [dict(x) for x in compiled]), \
+        mock.patch.object(R, "boot_check", lambda job, rows: rows), mock.patch.object(R, "ctx", lambda: {}):
+    R.run_cells(tmp / "run", "c", "dev-off", "dev", cells, tmp / "lib", False, None, False, tmp / "out-dev")
+    gk = GK.rehearsal_kind(R.EXAM, 9)
+    R.run_cells(tmp / "run", "c", "rehearse", "train", [{"scenario": "P4a/nominal/reg", "rep": 0, "seed": 940100}],
+                tmp / "lib", False, None, False, tmp / "out-reh", job_extra={"gpu_kind": gk})
+t = [1_800_000_000.0]
+gpu = {"i-1": M45, "i-2": M60}
+out = {"keys": [sorted(j) for j in jobs], "rehearsal_kind": gk}
+for name, job in (("dev", jobs[0]), ("rehearse", jobs[1])):
+    ops = FakeOps(lambda: t[0]); ops.gpu = lambda b: gpu[b]
+    boxes = [{**box(1, 4), "type": "g7.8xlarge"}, {**box(2, 4), "type": "g7e.4xlarge"}]
+    jr = lanes.JobRun(job, fleet=FakeFleet(boxes), ops=ops, sleep=lambda s: t.__setitem__(0, t[0] + 60), now=lambda: t[0])
+    rows = jr.run()
+    out[name] = {"kinds": jr.kinds, "launched": [[bid, keys] for _, bid, keys, _ in ops.launched],
+                 "valid": sum(1 for r in rows if r["valid"]), "n": len(rows)}
+print("RESULT " + json.dumps(out))
+"""
+
+
+class RealJobThroughRunCells(unittest.TestCase):
+    """The scheduler sees the lineage exam's map on the real path: JH_EXAM -> stage/round.py EXAM -> run_cells ->
+    exam_job_keys -> the lane job -> lanes.JobRun._kinds. Nothing mocks the exam read (a fresh process reads JH_EXAM)."""
+
+    def test_run_cells_job_routes_by_the_lineage_exam(self):
+        tmp = Path(tempfile.mkdtemp(prefix="jh-gk-real-"))
+        try:
+            l10 = json.loads((REPO / "pack" / "exams" / "lineage-10.json").read_text())
+            l10.pop("lane_boot", None)   # the fake lanes report no boot (a paused-boot check is not what is tested here)
+            ex = {**l10, "gpu_kinds": {**L11, "share": {"6000": 0.3}},
+                  "night_counts": {"candidate": 10, "champion_g0": 10, "null": 2}}
+            ep = tmp / "lineage-11x.json"
+            ep.write_text(json.dumps(ex))
+            env = {**os.environ, "JH_EXAM": str(ep), "JH_T": str(tmp), "FLEET_DIR": str(tmp / "fleet"),
+                   "JH_STAGE_DIR": str(tmp / "stage"), "PYTHONPATH": str(REPO)}
+            p = subprocess.run([sys.executable, "-c", REAL_JOB_SCRIPT, M45, M60], cwd=str(REPO), env=env, capture_output=True,
+                               text=True, timeout=300)
+            line = next((x for x in p.stdout.splitlines() if x.startswith("RESULT ")), None)
+            self.assertIsNotNone(line, p.stderr[-3000:])
+            out = json.loads(line[len("RESULT "):])
+            self.assertTrue(all("gpu_kinds" in k and "lane_exam" in k for k in out["keys"]))
+            dev = out["dev"]
+            self.assertEqual(dev["valid"], 30, json.dumps(dev)[:3000] + p.stderr[-2000:])
+            self.assertEqual(set(dev["kinds"].values()), {"4500", "6000"})
+            for bid, keys in dev["launched"]:
+                for k in keys:
+                    self.assertEqual(dev["kinds"][k], "4500" if bid == "i-1" else "6000")
+            self.assertEqual(out["rehearsal_kind"], "4500")   # rehearsal {}: every night on the default kind
+            self.assertEqual({bid for bid, _ in out["rehearse"]["launched"]}, {"i-1"})
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

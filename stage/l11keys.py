@@ -1,0 +1,59 @@
+"""Lineage 11's gate keys at conformance (era2-l11-gate-fix, review items 7b and 9; nothing here runs without the keys).
+
+- `from_gen_problems`: the night gate (D122 items 3-4) judges a generation only from champion_repeat.from_gen on; the
+  null candidate enters from null_candidate.from_gen; `night_gate.from_gen` (optional) names the generation the night
+  gate starts. They must agree, else some generation would be judged by the old gate (no night term, no pooled
+  baseline) by accident: the exam is refused (pack.ts nightGateFromGen throws at load; this is the same rule as a
+  conformance row). Absent `night_gate`: [] (nothing to check).
+- `host_checks`: the conformance rows (stage/conformance.py host_checks) for the two keys.
+"""
+from __future__ import annotations
+
+
+def _gen(v, what: str) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+        raise ValueError(f"{what} {v!r}: want an integer >= 1")
+    return v
+
+
+def from_gen_problems(exam: dict) -> list[str]:
+    """[] when the night gate, the null candidate and the champion repeat start in the same generation; else why not."""
+    ng = exam.get("night_gate")
+    if ng is None:
+        return []
+    out: list[str] = []
+    cr = exam.get("champion_repeat") or {}
+    if not cr.get("gate"):
+        out.append("night_gate needs champion_repeat.gate (the same-generation repeat is part of the pooled baseline)")
+    try:
+        rep = _gen(cr.get("from_gen", 1), "champion_repeat.from_gen")
+    except ValueError as e:
+        return out + [str(e)]
+    gens = {"champion_repeat.from_gen": rep}
+    nc = exam.get("null_candidate")
+    try:
+        if nc is not None:
+            gens["null_candidate.from_gen"] = _gen((nc or {}).get("from_gen", 1), "null_candidate.from_gen")
+        if isinstance(ng, dict) and ng.get("from_gen") is not None:
+            gens["night_gate.from_gen"] = _gen(ng["from_gen"], "night_gate.from_gen")
+    except ValueError as e:
+        return out + [str(e)]
+    if len(set(gens.values())) > 1:
+        out.append("from_gen differs: " + ", ".join(f"{k} {v}" for k, v in gens.items()) +
+                   " (a generation would be judged without the night gate or without the null: refused)")
+    return out
+
+
+def host_checks(exam: dict) -> list[tuple]:
+    """(name, want, fn) rows, only with the keys: the from_gen agreement, and the lane job's GPU kind map = the exam's."""
+    rows: list[tuple] = []
+    if exam.get("night_gate") is not None:
+        rows.append(("night_gate / null_candidate / champion_repeat from_gen agree (D122, D113: no generation on the old "
+                     "gate)", [], lambda: from_gen_problems(exam)))
+    if exam.get("gpu_kinds") is not None:
+        def job_map():
+            from stage import round as R  # noqa: PLC0415
+            return R.exam_job_keys(R.EXAM).get("gpu_kinds")
+        rows.append(("round lane job gpu_kinds (the map the scheduler routes by, D122 addendum item 8)",
+                     exam.get("gpu_kinds"), job_map))
+    return rows

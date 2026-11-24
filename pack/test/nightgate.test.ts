@@ -2,16 +2,18 @@
 // baseline, the night term (hand-computed bounds), n != m, D113 for n nights (fail closed), the regression gate's mean form
 // and its equivalence with today's index pairing at n = m. Node >= 22.18, no deps; nothing here starts a round.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { PromotionRule, RunScore } from "../../../hegemon/core/pack.ts";
-import { armNights, baselineStatus, driftCheck, type NightGate, nightGateDecision, nightGateFor, nightTerm, nightVerdict, normInv,
-  pooledBaseline, repeatPositions } from "../nightgate.ts";
+import { compare } from "../../../hegemon/core/stats.ts";
+import { armNights, baselineStatus, compareRaw, driftCheck, type NightGate, nightGateDecision, nightGateFor, nightGateFromGenProblems,
+  nightTerm, nightVerdict, normInv, offsetOf, pooledBaseline, repeatPositions } from "../nightgate.ts";
 import { regressionAllowed, regressionGateFor, regressionNet } from "../pack.ts";
 
-const G: NightGate = { sigmaN: 0.02, repeatNights: 2, minBaselineNights: 4, minCandidateNights: 2, maxBaselineDrift: 0.05, driftVoid: false };
+const G: NightGate = { sigmaN: 0.02, repeatNights: 2, minBaselineNights: 4, minCandidateNights: 2, maxBaselineDrift: 0.05, driftVoid: false,
+  repeatAll: false };
 const RULE = { confidence: 0.9, resamples: 400, seed: 7, guardTol: 0.05, plateau: 3, paired: true, weighting: "scenario" } as PromotionRule;
 const close = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b} (±${eps})`);
 
@@ -51,7 +53,12 @@ test("exam key: absent = undefined (today); malformed = throw; defaults", () => 
   assert.throws(() => nightGateFor({ night_gate: { sigma_n: "0.02" } }), /not a number/);
   assert.throws(() => nightGateFor({ night_gate: { sigma_n: 0.02, drift_void: true } }), /max_baseline_drift/);
   assert.deepEqual(nightGateFor({ night_gate: { sigma_n: 0.02 } }),
-    { sigmaN: 0.02, repeatNights: 2, minBaselineNights: 10, minCandidateNights: 8, maxBaselineDrift: null, driftVoid: false });
+    { sigmaN: 0.02, repeatNights: 2, minBaselineNights: 10, minCandidateNights: 8, maxBaselineDrift: null, driftVoid: false, repeatAll: false });
+  // era2-l11-gate-fix (item 5, provisional ruling): repeat_nights "all" = every stored night re-scored every generation
+  const all = nightGateFor({ night_gate: { sigma_n: 0.02, repeat_nights: "all" } }) as NightGate;
+  assert.equal(all.repeatAll, true);
+  assert.deepEqual(repeatPositions(1, 10, all.repeatNights), [...Array(10).keys()]);
+  assert.throws(() => nightGateFor({ night_gate: { sigma_n: 0.02, repeat_nights: "some" } }), /not a number/);
 });
 
 test("repeat positions rotate with the generation, (k*g + i) mod stored; all after a drift void", () => {
@@ -119,7 +126,10 @@ test("n != m: the candidate's 10 nights against a 12-night pool (10 stored, 2 nu
   assert.equal(v.term?.n, 10);
   assert.equal(v.term?.m, 12);
   assert.deepEqual(v.reasons, []);
-  close(v.term?.lowerN as number, nightTerm(v.compare?.delta as number, v.compare?.lower as number, 10, 12, normInv(0.9), 0.02).lowerN, 1e-12);
+  // era2-l11-gate-fix (review item 3): the term is computed from the UNROUNDED delta and lower; the core's rounded ones are shown
+  close(v.term?.lowerN as number, nightTerm(v.raw?.delta as number, v.raw?.lower as number, 10, 12, normInv(0.9), 0.02).lowerN, 1e-12);
+  assert.equal(Math.round((v.raw?.delta as number) * 1000) / 1000, v.compare?.delta);
+  assert.equal(Math.round((v.raw?.lower as number) * 1000) / 1000, v.compare?.lower);
   // an identical-looking candidate fails on the night term
   const same = arm("g1-d-dev", many, 4, () => [...Array(10)].map(() => rb(0.7)));
   const w = nightVerdict(same, st, RULE, g, () => ["regression: x"]);
@@ -250,4 +260,90 @@ test("lean nights: help-on metrics pooled with the on-night weights (2 stored + 
   close(Number(p.rows[0].metrics?.strict), (0.5 * 10 + 1 * 2) / 12);
   const q = pooledBaseline(stored, repeat, [2, 3], nul, "t");
   close(Number(q.rows[0].metrics?.success_on), (0.5 * 10 + 1 * 2) / 12);
+});
+
+
+// ---------------------------------------------------------------------------------------- era2-l11-gate-fix
+const FIX = join(import.meta.dirname, "fixtures", "l9-gen1");
+const l9 = (f: string) => JSON.parse(readFileSync(join(FIX, f), "utf8")) as RunScore[];
+
+test("review item 3: compareRaw equals the core's compare() up to its rounding (lineage 9's g1-1e69 vs g0-dev and the repeat; synthetic arms)", () => {
+  const parts = { known: { weight: 0.5, tol: 0.0387 }, first_time: { weight: 0.5, tol: 0.0731 } };
+  const rules = [{ ...RULE, resamples: 4000 }, { ...RULE, resamples: 4000, parts }, { ...RULE, resamples: 1000, weighting: "cell" }] as PromotionRule[];
+  const r3 = (x: number) => Math.round(x * 1000) / 1000;
+  const g0 = l9("g0-dev.json"), cand = l9("g1-1e69-dev.json"), rep = l9("g1-champ-repeat.json");
+  for (const rule of rules) {
+    for (const [a, b] of [[cand, g0], [cand, rep], [rep, g0]]) {
+      const c = compare(a, b, rule);
+      const raw = compareRaw(a, b, rule);
+      assert.equal(r3(raw.delta), c.objective.delta);
+      assert.equal(r3(raw.lower), c.objective.lower);
+      assert.ok(raw.sdBoot > 0);
+    }
+  }
+  // the verdict is taken from the unrounded numbers: a hand pair where rounding moves the bound across 0 (review: rounding
+  // alone flips 0.14 to 0.70 % of verdicts); delta 0.0127 / lower 0.0004 -> rounded 0.013 / 0 gives a different lower_N
+  const t1 = nightTerm(0.0127, 0.0004, 10, 12, normInv(0.9), 0.02).lowerN;
+  const t2 = nightTerm(0.013, 0.000, 10, 12, normInv(0.9), 0.02).lowerN;
+  assert.notEqual(Math.sign(t1), 0);
+  assert.ok(Math.abs(t1 - t2) > 1e-4);
+});
+
+test("review item 2: the pool replaces stored values by night id; a request whose ids do not match the stored rows or the repeat's rows throws", () => {
+  const withIds = (rows: RunScore[], ids: number[]) => rows.map((r) => ({ ...r, metrics: { ...r.metrics, night_ids: ids as unknown as number } }));
+  // the stored rows were scored on nights 0-3; night 0 is voided later: the stored rows still hold ids [0, 1, 2, 3]
+  const stored = withIds(arm("g0-dev", SC, 2, () => [0.1, 0.2, 0.3, 0.4]), [0, 1, 2, 3]);
+  const repeat = withIds(arm("g1-champ-repeat", SC, 2, () => [0.5, 0.6]), [0, 1]);
+  const p = pooledBaseline(stored, repeat, [0, 1], [], "p", null, { ids: [0, 1] });
+  assert.deepEqual(p.rows[0].metrics?.night_scores, [0.5, 0.6, 0.3, 0.4]);
+  assert.throws(() => pooledBaseline(stored, repeat, [0, 1], [], "p", null, { ids: [1, 2] }), /asked for night ids 1, 2, the stored rows hold 0, 1/);
+  const shifted = withIds(arm("g1-champ-repeat", SC, 2, () => [0.5, 0.6]), [1, 2]);   // what the old kept-list lookup re-scored
+  assert.throws(() => pooledBaseline(stored, shifted, [0, 1], [], "p", null, { ids: [0, 1] }), /re-scored night ids 1, 2, not the requested 0, 1/);
+  // rows of a candidate whose own night 1 was voided: ids [0, 2, 3], n = 3 counted
+  const cand = withIds(arm("g1-c-dev", SC, 2, () => [0.1, 0.3, 0.4]), [0, 2, 3]);
+  assert.equal(armNights(cand, "c"), 3);
+});
+
+test("item 5 (repeat_nights \"all\"): the baseline is the re-scores (and the null) only; the stored rows' values and cells are not used", () => {
+  const gAll = { ...G, repeatAll: true, repeatNights: Number.MAX_SAFE_INTEGER, minBaselineNights: 4 };
+  // stored: cell a#0 invalid, values 0; the repeat: every cell valid, values 1
+  const stored = arm("g0-dev", SC, 2, (s, r) => (s === "a/x/reg" && r === 0 ? [null, 0, 0, 0] : [0, 0, 0, 0]), { strict: 0 });
+  const repeat = arm("g1-champ-repeat", SC, 2, () => [1, 1, 1, 1], { strict: 1 });
+  const nul = arm("g1-n-dev", SC, 2, () => [1, 1], { strict: 1 });
+  const st = baselineStatus(stored, repeat, [0, 1, 2, 3], nul, SC.length * 2, RULE, gAll, "p");
+  assert.equal(st.void, undefined);
+  assert.equal(st.pooled?.mode, "repeat+null");
+  assert.equal(st.pooled?.m, 6);
+  assert.equal(st.pooled?.rows.length, SC.length * 2);   // a#0 is in: the stored rows do not gate the cells
+  assert.ok(st.pooled?.rows.every((r) => r.score === 1 && r.metrics?.strict === 1));
+  // the default mode: stored nights with two re-scored in place; the stored cell a#0 drops out
+  const repeat2 = arm("g1-champ-repeat", SC, 2, () => [1, 1], { strict: 1 });
+  const st2 = baselineStatus(stored, repeat2, [0, 1], nul, SC.length * 2, RULE, { ...G, minBaselineNights: 4 }, "p");
+  assert.equal(st2.pooled?.mode, "stored+repeat+null");
+  assert.equal(st2.pooled?.rows.length, SC.length * 2 - 1);
+  assert.ok(st2.pooled?.rows.every((r) => Math.abs(r.score - 4 / 6) < 1e-12));
+  // "all" mode refuses a repeat that did not re-score every stored night
+  assert.throws(() => pooledBaseline(stored, repeat2, [0, 1], nul, "p", null, { repeatOnly: true }), /needs every stored night/);
+});
+
+test("item 5: the offset reading (re-score minus stored on the re-scored nights' common cells) with its SE", () => {
+  const stored = arm("g0-dev", SC, 4, (s, r) => [0.5, 0.5 + 0.01 * r, 0.4, 0.4]);
+  const repeat = arm("g1-champ-repeat", SC, 4, (s, r) => [0.52, 0.5 + 0.01 * r + (r % 2 ? 0.02 : 0)]);
+  const o = offsetOf(stored, repeat, [0, 1]);
+  assert.equal(o.cells, SC.length * 4);
+  close(o.mean as number, 0.015, 1e-12);   // ((0.02 + 0) + (0.02 + 0.02)) / 2 / 2 ... per cell: 0.01 or 0.02
+  close(o.se as number, Math.sqrt(0.005 ** 2 * (20 / 19)) / Math.sqrt(20), 1e-12);
+  // lineage 9's own generation 1: its repeat against its stored rows (both nights re-scored)
+  const l = offsetOf(l9("g0-dev.json"), l9("g1-champ-repeat.json"), [0, 1]);
+  assert.ok(l.cells > 400 && l.se !== null && (l.se as number) > 0);
+});
+
+test("review item 7b: night_gate, null_candidate and champion_repeat must start in the same generation", () => {
+  const base = { night_gate: { sigma_n: 0.02 }, champion_repeat: { gate: true, from_gen: 1 }, null_candidate: { from_gen: 1 } };
+  assert.deepEqual(nightGateFromGenProblems(base), []);
+  assert.deepEqual(nightGateFromGenProblems({}), []);
+  assert.match(nightGateFromGenProblems({ ...base, champion_repeat: { gate: true, from_gen: 2 } }).join(), /from_gen differs/);
+  assert.match(nightGateFromGenProblems({ ...base, null_candidate: { from_gen: 2 } }).join(), /from_gen differs/);
+  assert.match(nightGateFromGenProblems({ ...base, night_gate: { sigma_n: 0.02, from_gen: 2 } }).join(), /from_gen differs/);
+  assert.match(nightGateFromGenProblems({ ...base, champion_repeat: { from_gen: 1 } }).join(), /needs champion_repeat.gate/);
 });

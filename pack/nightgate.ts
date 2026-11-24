@@ -22,7 +22,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as coreLoop from "../../hegemon/core/loop.ts";
 import type { Pack, PromotionRule, RunScore } from "../../hegemon/core/pack.ts";
-import { compare, selectionGate } from "../../hegemon/core/stats.ts";
+import { compare, objective, pairByRep, seededRandom, selectionGate } from "../../hegemon/core/stats.ts";
 import { championOf, repeatTag } from "./pairing.ts";
 import { gateRows } from "./repeatgate.ts";
 
@@ -43,6 +43,11 @@ export interface NightGate {
   maxBaselineDrift: number | null;
   /** a drift trip voids the generation (default false: record and report only) */
   driftVoid: boolean;
+  /** the generation the night gate starts (optional; must equal champion_repeat.from_gen and null_candidate.from_gen) */
+  fromGen?: number;
+  /** repeat_nights "all" (era2-l11-gate-fix, review item 5, ruling provisional until lineage 11's freeze): every stored
+   * night is re-scored in every generation and the baseline is built from the re-scores (and the null) only */
+  repeatAll: boolean;
 }
 
 const num = (v: unknown, d: number): number => {
@@ -58,17 +63,45 @@ export function nightGateFor(exam: { night_gate?: unknown }): NightGate | undefi
   if (typeof g !== "object" || Array.isArray(g)) throw new Error("exam night_gate must be an object");
   const sigmaN = num(g.sigma_n, Number.NaN);
   if (!(sigmaN > 0)) throw new Error("exam night_gate.sigma_n must be a number > 0 (D122: 0.020)");
+  const all = g.repeat_nights === "all";
   const out: NightGate = {
     sigmaN,
-    repeatNights: num(g.repeat_nights, 2),
+    repeatAll: all,
+    repeatNights: all ? Number.MAX_SAFE_INTEGER : num(g.repeat_nights, 2),
     minBaselineNights: num(g.min_baseline_nights, 10),
     minCandidateNights: num(g.min_candidate_nights, 8),
     maxBaselineDrift: g.max_baseline_drift === undefined || g.max_baseline_drift === null ? null : num(g.max_baseline_drift, 0),
     driftVoid: g.drift_void === true,
   };
   if (g.z !== undefined) out.z = num(g.z, 0);
-  if (!Number.isInteger(out.repeatNights) || out.repeatNights < 1) throw new Error("exam night_gate.repeat_nights must be an integer >= 1");
+  if (g.from_gen !== undefined && g.from_gen !== null) out.fromGen = num(g.from_gen, 0);
+  if (!Number.isInteger(out.repeatNights) || out.repeatNights < 1) throw new Error("exam night_gate.repeat_nights must be an integer >= 1 or \"all\"");
   if (out.driftVoid && out.maxBaselineDrift === null) throw new Error("exam night_gate.drift_void needs max_baseline_drift");
+  return out;
+}
+
+/** era2-l11-gate-fix (review item 7b): the night gate judges from champion_repeat.from_gen, the null enters from
+ * null_candidate.from_gen and night_gate.from_gen (optional) names the start: they must agree, else some generation
+ * would be judged by the old gate (no night term, no null) by accident. [] = agree (or no night_gate); the same rule as
+ * stage/l11keys.py from_gen_problems (conformance). pack.ts refuses to load on any problem. */
+export function nightGateFromGenProblems(exam: { night_gate?: unknown; champion_repeat?: unknown; null_candidate?: unknown }): string[] {
+  const ng = exam.night_gate as Record<string, unknown> | undefined | null;
+  if (ng === undefined || ng === null) return [];
+  const out: string[] = [];
+  const cr = (exam.champion_repeat ?? {}) as { gate?: unknown; from_gen?: unknown };
+  if (cr.gate !== true) out.push("night_gate needs champion_repeat.gate (the same-generation repeat is part of the pooled baseline)");
+  const gen = (v: unknown, what: string): number | string => (Number.isInteger(v) && (v as number) >= 1 ? (v as number)
+    : `${what} ${JSON.stringify(v)}: want an integer >= 1`);
+  const gens: [string, number | string][] = [["champion_repeat.from_gen", gen(cr.from_gen ?? 1, "champion_repeat.from_gen")]];
+  const nc = exam.null_candidate as { from_gen?: unknown } | undefined | null;
+  if (nc !== undefined && nc !== null) gens.push(["null_candidate.from_gen", gen(nc.from_gen ?? 1, "null_candidate.from_gen")]);
+  if (typeof ng === "object" && ng.from_gen !== undefined && ng.from_gen !== null) gens.push(["night_gate.from_gen", gen(ng.from_gen, "night_gate.from_gen")]);
+  const bad = gens.filter(([, v]) => typeof v === "string");
+  if (bad.length) return [...out, ...bad.map(([, v]) => String(v))];
+  if (new Set(gens.map(([, v]) => v)).size > 1) {
+    out.push(`from_gen differs: ${gens.map(([k, v]) => `${k} ${v}`).join(", ")} (a generation would be judged without the night ` +
+      "gate or without the null: refused)");
+  }
   return out;
 }
 
@@ -131,12 +164,28 @@ const ON_METRICS: ReadonlySet<string> = new Set(["success_on", "llm_calls_on", "
 
 export interface Pooled {
   rows: RunScore[];
-  /** kept night libraries of the baseline: stored + null */
+  /** kept night libraries of the baseline: stored + null ("all" mode: re-scored + null) */
   m: number;
   stored: number;
   nul: number;
   positions: number[];
   cells: { stored: number; repeat: number; nul: number; pooled: number };
+  /** what the baseline is (era2-l11-gate-fix, item 5): "stored+repeat+null" (the stored nights, the re-scored ones in
+   * their place, the null's) or "repeat+null" (repeat_nights "all": the re-scores of every stored night and the null's;
+   * the stored rows are not used) */
+  mode: "stored+repeat+null" | "repeat+null";
+}
+
+/** The night ids (original night indexes, D95) of an arm's rows (`metrics.night_ids`, written by stage/round.py under
+ * night_gate): every valid row must carry the same list; null when none carries one (rows from before the key). */
+export function nightIdsOf(rows: RunScore[], what: string): number[] | null {
+  const lists = new Set(rows.filter((r) => r.valid).map((r) => JSON.stringify((r.metrics?.night_ids as unknown) ?? null)));
+  if (lists.size === 0) return null;
+  if (lists.size > 1) throw new Error(`D122: ${what} rows carry different night ids (${[...lists].join(" / ")}): not one arm`);
+  const v = JSON.parse([...lists][0]) as unknown;
+  if (v === null) return null;
+  if (!Array.isArray(v) || v.some((x) => !Number.isInteger(x))) throw new Error(`D122: ${what} rows' night_ids ${JSON.stringify(v)}`);
+  return v as number[];
 }
 
 /** The pooled baseline (D122 item 3). `stored`: the champion's stored rows (the core's state.championRuns); `repeat`:
@@ -144,7 +193,7 @@ export interface Pooled {
  * null candidate's dev rows ([] when the lineage has no null). A cell is in the pool only when it is valid in every
  * component. Throws when a component's rows are not one arm or the repeat does not cover `positions`. */
 export function pooledBaseline(stored: RunScore[], repeat: RunScore[], positions: number[], nul: RunScore[], tag: string,
-  onNights: number | null = null): Pooled {
+  onNights: number | null = null, opts: { ids?: number[] | null; repeatOnly?: boolean } = {}): Pooled {
   const S = armNights(stored, "the champion's stored");
   const N = armNights(nul, "the null candidate's");
   const R = armNights(repeat, "the champion repeat's");
@@ -152,16 +201,37 @@ export function pooledBaseline(stored: RunScore[], repeat: RunScore[], positions
     throw new Error(`D122: the champion repeat carries ${R} night(s), the gate replaces ${positions.length} (${positions.join(", ")})`);
   }
   if (positions.some((p) => p < 0 || p >= S)) throw new Error(`D122: repeat positions ${positions.join(", ")} outside the ${S} stored nights`);
+  // era2-l11-gate-fix (review item 2): a stored night is addressed by its id (the original night index of the library
+  // that scored it), never by its place in a kept list: the repeat must have re-scored exactly the libraries the stored
+  // rows hold at `positions` (a D95 void written after the stored rows were scored moves nothing)
+  if (opts.ids) {
+    const sids = nightIdsOf(stored, "the champion's stored");
+    const want = sids ? positions.map((p) => sids[p]) : positions;
+    if (JSON.stringify(want) !== JSON.stringify(opts.ids)) {
+      throw new Error(`D122: the repeat was asked for night ids ${opts.ids.join(", ")}, the stored rows hold ${want.join(", ")} at ` +
+        `positions ${positions.join(", ")}`);
+    }
+    const rids = nightIdsOf(repeat, "the champion repeat's");
+    if (rids && JSON.stringify(rids) !== JSON.stringify(opts.ids)) {
+      throw new Error(`D122: the champion repeat re-scored night ids ${rids.join(", ")}, not the requested ${opts.ids.join(", ")}`);
+    }
+  }
+  const repeatOnly = opts.repeatOnly === true;
+  if (repeatOnly && positions.length !== S) {
+    throw new Error(`D122: repeat_nights "all" needs every stored night re-scored (${positions.length} of ${S})`);
+  }
   const rep = new Map(repeat.filter((r) => r.valid).map((r) => [keyOf(r), r] as const));
   const nm = new Map(nul.filter((r) => r.valid).map((r) => [keyOf(r), r] as const));
   const rows: RunScore[] = [];
-  for (const s of stored.filter((r) => r.valid)) {
+  // "all" mode: the baseline's cells and values are the repeat's (every stored night re-scored) and the null's; the
+  // stored rows are not read for them (they still feed the core's own AND and the offset record)
+  for (const s of (repeatOnly ? repeat : stored).filter((r) => r.valid)) {
     const k = keyOf(s);
     const rr = rep.get(k);
     const nr = nm.get(k);
     if (positions.length && !rr) continue;
     if (N > 0 && !nr) continue;
-    const vals = nightsOf(s).slice();
+    const vals = repeatOnly ? Array<number | null>(S).fill(null) : nightsOf(s).slice();
     if (rr) nightsOf(rr).forEach((v, i) => { vals[positions[i]] = v; });
     if (nr) vals.push(...nightsOf(nr));
     if (vals.some((v) => v === null)) continue;
@@ -180,8 +250,82 @@ export function pooledBaseline(stored: RunScore[], repeat: RunScore[], positions
     rows.push({ scenarioId: s.scenarioId, rep: s.rep, runId: `${tag}:${k}`, score: avg(xs), valid: true, metrics,
       ...(s.part !== undefined ? { part: s.part } : {}) });
   }
-  return { rows, m: S + N, stored: S, nul: N, positions,
+  return { rows, m: S + N, stored: S, nul: N, positions, mode: repeatOnly ? "repeat+null" : "stored+repeat+null",
     cells: { stored: stored.filter((r) => r.valid).length, repeat: rep.size, nul: nm.size, pooled: rows.length } };
+}
+
+/** era2-l11-gate-fix (item 5): the offset reading for the freeze, every mode: re-score minus stored on the re-scored
+ * nights' common cells (a cell valid in both, each side the mean over those nights), its plain mean and SE (SD/sqrt of
+ * the cells; cells of one scenario are not independent, so the SE is a lower bound on the real one). */
+export interface Offset { cells: number; mean: number | null; se: number | null; positions: number[] }
+
+export function offsetOf(stored: RunScore[], repeat: RunScore[], positions: number[]): Offset {
+  const sub = new Map(storedAt(stored, positions).map((r) => [keyOf(r), r] as const));
+  const d: number[] = [];
+  for (const r of repeat.filter((x) => x.valid)) {
+    const s = sub.get(keyOf(r));
+    const rv = nightsOf(r);
+    if (!s || rv.some((v) => v === null)) continue;
+    d.push(avg(rv as number[]) - s.score);
+  }
+  if (!d.length) return { cells: 0, mean: null, se: null, positions };
+  const m = avg(d);
+  const sd = d.length > 1 ? Math.sqrt(d.reduce((a, x) => a + (x - m) ** 2, 0) / (d.length - 1)) : null;
+  return { cells: d.length, mean: m, se: sd === null ? null : sd / Math.sqrt(d.length), positions };
+}
+
+/** era2-l11-gate-fix (review item 3): the core's compare() objective delta and one-sided lower bound WITHOUT its
+ * 3-decimal rounding: the same resampling loop (the same seeded draws, the same pairing by rep), so r3 of these equal
+ * compare()'s numbers (tested), plus the SD of the bootstrap differences. The night term uses these, never the rounded
+ * ones (the core's are still shown). */
+export interface RawCompare { delta: number; lower: number; sdBoot: number; resamples: number }
+
+export function compareRaw(cand: RunScore[], champ: RunScore[], rule: PromotionRule): RawCompare {
+  const group = (runs: RunScore[]) => {
+    const by = new Map<string, RunScore[]>();
+    for (const r of runs) by.set(r.scenarioId, [...(by.get(r.scenarioId) ?? []), r]);
+    return by;
+  };
+  let cs = group(cand.filter((r) => r.valid));
+  let hs = group(champ.filter((r) => r.valid));
+  if (rule.paired) [cs, hs] = pairByRep(cs, hs);
+  const scenarios = [...cs.keys()].filter((s) => hs.has(s)).sort();
+  if (scenarios.length === 0) throw new Error("compareRaw: the two arms share no scored scenario");
+  const cap = rule.cap ?? Number.POSITIVE_INFINITY;
+  const w = rule.weighting ?? "cell";
+  const random = seededRandom(`${rule.seed}:${scenarios.join(",")}`);
+  const draw = (rows: RunScore[]) => rows.map(() => rows[Math.floor(random() * rows.length)]);
+  const parts = rule.parts && Object.keys(rule.parts).length > 0 ? rule.parts : undefined;
+  const diffs: number[] = [];
+  for (let i = 0; i < rule.resamples; i += 1) {
+    let a: RunScore[];
+    let b: RunScore[];
+    if (rule.paired) {
+      a = [];
+      b = [];
+      for (const s of scenarios) {
+        const ca = cs.get(s) ?? [];
+        const cb = hs.get(s) ?? [];
+        for (let j = 0; j < ca.length; j += 1) {
+          const k = Math.floor(random() * ca.length);
+          a.push(ca[k]);
+          b.push(cb[k]);
+        }
+      }
+    } else {
+      a = scenarios.flatMap((s) => draw(cs.get(s) ?? []));
+      b = scenarios.flatMap((s) => draw(hs.get(s) ?? []));
+    }
+    diffs.push(objective(a, cap, w, parts) - objective(b, cap, w, parts));
+  }
+  diffs.sort((x, y) => x - y);
+  const a = scenarios.flatMap((s) => cs.get(s) ?? []);
+  const b = scenarios.flatMap((s) => hs.get(s) ?? []);
+  const q = (p: number) => diffs[Math.floor(p * (diffs.length - 1))];
+  const mb = avg(diffs);
+  const sdBoot = diffs.length > 1 ? Math.sqrt(diffs.reduce((s, x) => s + (x - mb) ** 2, 0) / (diffs.length - 1)) : 0;
+  return { delta: objective(a, cap, w, parts) - objective(b, cap, w, parts), lower: q(1 - rule.confidence), sdBoot,
+    resamples: diffs.length };
 }
 
 /** The stored rows restricted to the re-scored libraries (score = their mean): the drift comparison's stored side. */
@@ -237,7 +381,8 @@ export interface BaselineStatus {
 /** D113 for n nights on the baseline side: the pool, its bars and the drift check. `expected`: the exam's expected dev
  * cells (the core's expectedRuns). `nulExpected` is null when the lineage has no null candidate. */
 export function baselineStatus(stored: RunScore[], repeat: RunScore[], positions: number[], nul: RunScore[] | null,
-  expected: number, rule: PromotionRule, g: NightGate, tag: string, onNights: number | null = null): BaselineStatus {
+  expected: number, rule: PromotionRule, g: NightGate, tag: string, onNights: number | null = null,
+  ids: number[] | null = null): BaselineStatus {
   const need = Math.ceil(0.9 * expected);
   if (nul !== null) {
     const v = nul.filter((r) => r.valid).length;
@@ -245,7 +390,7 @@ export function baselineStatus(stored: RunScore[], repeat: RunScore[], positions
       return { void: `the null candidate's dev arm is short: ${v} of ${expected} expected cells valid, needs ${need} (90 %)` };
     }
   }
-  const pooled = pooledBaseline(stored, repeat, positions, nul ?? [], tag, onNights);
+  const pooled = pooledBaseline(stored, repeat, positions, nul ?? [], tag, onNights, { ids, repeatOnly: g.repeatAll });
   if (pooled.m < g.minBaselineNights) {
     return { pooled, void: `the pooled baseline has ${pooled.m} kept night libraries (${pooled.stored} stored + ${pooled.nul} null), ` +
       `below the exam's ${g.minBaselineNights}` };
@@ -265,9 +410,11 @@ export function baselineStatus(stored: RunScore[], repeat: RunScore[], positions
 
 export interface NightVerdict {
   reasons: string[];
-  /** fewer than min_candidate_nights kept libraries: not judged, carried */
+  /** fewer than min_candidate_nights kept libraries: not judged (the generation is void: pack.ts voidGeneration) */
   notJudged?: string;
   term?: NightTerm;
+  /** the unrounded comparison the term is computed from (era2-l11-gate-fix, review item 3) */
+  raw?: RawCompare;
   compare?: { delta: number; lower: number; ci90: [number, number]; parts?: Record<string, { delta: number; lower: number }> };
 }
 
@@ -284,15 +431,19 @@ export function nightVerdict(cand: RunScore[], status: BaselineStatus, rule: Pro
   }
   const cmp = compare(cand, status.pooled.rows, rule);
   const z = zOf(g, rule);
-  const term = nightTerm(cmp.objective.delta, cmp.objective.lower, n, status.pooled.m, z, g.sigmaN);
+  // era2-l11-gate-fix (review item 3): the night term from UNROUNDED cell values (the same resamples as the core's
+  // compare, without its 3-decimal rounding); the core's rounded delta and lower are shown, never used for the verdict
+  const raw = compareRaw(cand, status.pooled.rows, rule);
+  const term = nightTerm(raw.delta, raw.lower, n, status.pooled.m, z, g.sigmaN);
   const sg = selectionGate(cmp, rule);
   const reasons = sg.reasons.filter((r) => !r.startsWith("objective lower bound "));
   if (!(term.lowerN > 0)) {
-    reasons.unshift(`objective lower bound with the night term ${r4(term.lowerN)} <= 0 (delta ${cmp.objective.delta}, ` +
-      `core lower ${cmp.objective.lower}, SE_cells ${r4(term.seCells)}, sigma_N ${g.sigmaN}, n ${n}, m ${status.pooled.m})`);
+    reasons.unshift(`objective lower bound with the night term ${r4(term.lowerN)} <= 0 (delta ${r4(raw.delta)}, ` +
+      `lower ${r4(raw.lower)} unrounded (core shows ${cmp.objective.delta} / ${cmp.objective.lower}), SE_cells ${r4(term.seCells)}, ` +
+      `sigma_N ${g.sigmaN}, n ${n}, m ${status.pooled.m})`);
   }
   reasons.push(...secondary(cand, status.pooled.rows));
-  return { reasons, term, compare: { delta: cmp.objective.delta, lower: cmp.objective.lower, ci90: cmp.objective.ci90,
+  return { reasons, term, raw, compare: { delta: cmp.objective.delta, lower: cmp.objective.lower, ci90: cmp.objective.ci90,
     ...(cmp.parts ? { parts: Object.fromEntries(Object.entries(cmp.parts).map(([k, v]) => [k, { delta: v.delta, lower: v.lower }])) } : {}) } };
 }
 
@@ -330,17 +481,27 @@ export function nightGateDecision(o: { runDir: string; gen: number; id: string; 
   const champId = championOf(runDir, gen) ?? "";
   const specPath = join(runDir, "rounds", champId, `${repeatTag(gen)}.scenarios.json`);
   let positions: number[];
+  let ids: number[] | null = null;
   try {
-    const spec = JSON.parse(readFileSync(specPath, "utf8")) as { night_positions?: number[] };
+    const spec = JSON.parse(readFileSync(specPath, "utf8")) as { night_positions?: number[]; night_ids?: number[] };
     positions = spec.night_positions ?? [...Array(armNights(o.inc, "the champion's stored")).keys()];
+    ids = Array.isArray(spec.night_ids) ? spec.night_ids : null;
   } catch {
     throw new Error(`D122/D113 rule 4: the champion repeat's request (${specPath}) is not there: the gate cannot tell which ` +
       "stored nights it re-scored");
   }
   const status = baselineStatus(o.inc, got.rows, positions, nul, coreLoop.expectedRuns(o.exam, "dev"), o.rule, g, `g${gen}-pooled`,
-    o.onNights ?? null);
-  const base = { stored: status.pooled?.stored ?? null, nul: status.pooled?.nul ?? null, m: status.pooled?.m ?? null, positions,
-    cells: status.pooled?.cells ?? null, drift: status.drift ?? null };
+    o.onNights ?? null, ids);
+  // era2-l11-gate-fix (item 5): the offset reading (re-score minus stored on the re-scored nights' common cells), every mode
+  let offset: Offset | { error: string };
+  try {
+    offset = offsetOf(o.inc, got.rows, positions);
+  } catch (e) {
+    offset = { error: e instanceof Error ? e.message : String(e) };
+  }
+  const base = { mode: status.pooled?.mode ?? (g.repeatAll ? "repeat+null" : "stored+repeat+null"), stored: status.pooled?.stored ?? null,
+    nul: status.pooled?.nul ?? null, m: status.pooled?.m ?? null, positions, night_ids: ids,
+    cells: status.pooled?.cells ?? null, drift: status.drift ?? null, offset };
   if (status.void) {
     return { reasons: [`generation ${gen} is void (D122/D113): ${status.void}: no selection`],
       void: { cause: status.void, drift: Boolean(status.drift?.trip) }, record: { void: status.void, baseline: base } };
@@ -351,7 +512,8 @@ export function nightGateDecision(o: { runDir: string; gen: number; id: string; 
   }
   const v = nightVerdict(o.cand, status, o.rule, g, o.secondary);
   return { reasons: v.reasons, ...(v.notJudged ? { notJudged: v.notJudged } : {}),
-    record: { reasons: v.reasons, term: v.term ?? null, compare: v.compare ?? null, baseline: base, ...(v.notJudged ? { not_judged: v.notJudged } : {}) } };
+    record: { reasons: v.reasons, term: v.term ?? null, raw: v.raw ?? null, compare: v.compare ?? null, baseline: base,
+      ...(v.notJudged ? { not_judged: v.notJudged } : {}) } };
 }
 
 function readRowsAt(p: string): RunScore[] | null {
