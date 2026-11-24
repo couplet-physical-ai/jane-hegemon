@@ -746,7 +746,11 @@ class Rehearsal:
         res = json.loads(gj.read_text()) if gj.exists() else {}
         shutil.copy2(gj, self.out / "night-gate.json") if gj.exists() else None
         steps = ", ".join(f"{s.get('step')} {'ok' if s.get('ok') else 'FAIL'}" for s in res.get("steps") or [])
-        shutil.rmtree(g, ignore_errors=True)
+        try:   # the gate's cache belongs to the build user: removed as the nights remove theirs (sudo, floor only)
+            from night import sandbox as SB  # noqa: PLC0415
+            SB.sudo_rm(g, timeout=600)
+        except Exception as e:  # noqa: BLE001 - a leftover scratch dir under /data/floor is not a failed stage
+            say(f"night-gate: {g} not removed: {e!r}")
         self.table.put("night-gate", "night.jlbuild gate run directly on the night's library_out (Jane's night ran no "
                        "gate: she did not rehearse)", (f"gate {'ok' if res.get('ok') else 'FAILED'}: {steps}" if res else
                                                      f"no gate.json (rc {r.returncode}: {(r.stderr or r.stdout)[-240:]})"),
