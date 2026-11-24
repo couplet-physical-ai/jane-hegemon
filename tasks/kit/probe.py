@@ -47,7 +47,7 @@ def main(argv=None) -> int:
         task = {**task, "dressing_level": a.level}
     kit = spec["params"]["kit"]
     if int(task.get("dressing_level") or 1) >= 3:
-        from .realism.level7 import task_key   # noqa: PLC0415  (levels 3-7)
+        from .realism.level8 import task_key   # noqa: PLC0415  (levels 3-8)
         kit = {**kit, "dressing": task_key(task)}
     from .dressing import ensure   # noqa: PLC0415
     ensure(td)
