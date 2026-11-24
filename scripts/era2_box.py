@@ -460,8 +460,51 @@ def _book(a, pid: int | None = None) -> dict:
         if not ok:
             raise Refused(f"refused: lab check failed for {box['id']}")
     with locked() as bookings:
-        return make_booking(bookings, box, a.worker, a.lanes, a.weight, a.port0, a.ports, a.minutes, a.final,
-                            a.purpose or "", pid=pid, imported=getattr(a, "imported", False))
+        b = make_booking(bookings, box, a.worker, a.lanes, a.weight, a.port0, a.ports, a.minutes, a.final,
+                         a.purpose or "", pid=pid, imported=getattr(a, "imported", False))
+    if os.environ.get("ERA2_TIE_SHUTOFF", "1") != "0":   # outside the lock: fleet extend is slow
+        print(tie_shutoff(box, b["expiry"]), file=sys.stderr)
+    return b
+
+
+# Addendum 1 to brief era2-freeze-l10 (Nov 24 10:36Z): four Era-2 boxes powered off on their 4 h shutoff tags while
+# bookings (two FINAL runs) were live. A booking now pushes its box's exowatt:shutoff-at to at least the booking's end +
+# SHUTOFF_PAD_S (python3 -m fleet extend --box, which tags, records and verifies), never shortening it and never past the
+# fleet guard's 12 h cap. A failure is a warning on stderr: the booking itself stands.
+SHUTOFF_PAD_S = 30 * 60
+SHUTOFF_CAP_S = 12 * 3600
+
+
+def shutoff_wanted(box: dict, expiry: float, t: float | None = None) -> float | None:
+    """Hours to pass `fleet extend --box` so the box's shutoff covers expiry + the pad, or None when its current
+    deadline already does (never shorten). Capped at the guard's 12 h from now."""
+    t = now() if t is None else t
+    want = min(float(expiry) + SHUTOFF_PAD_S, t + SHUTOFF_CAP_S)
+    have = box.get("deadline")
+    if isinstance(have, (int, float)) and have >= want:
+        return None
+    return max(round((want - t) / 3600, 3), 0.01)
+
+
+def tie_shutoff(box: dict, expiry: float, runner=subprocess.run) -> str:
+    """Push box's shutoff tag to cover the booking (see SHUTOFF_PAD_S). -> one line for the log."""
+    h = shutoff_wanted(box, expiry)
+    if h is None:
+        return f"shutoff tag of {box['id']} already covers the booking ({utc(box['deadline'])})"
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "AWS_PAGER": ""}
+    env.setdefault("AWS_PROFILE", "exowatt-sso")
+    try:
+        r = runner(["timeout", "300", sys.executable, "-m", "fleet", "extend", "--box", box["id"], "--hours", str(h)],
+                   cwd=str(REPO), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=330)
+        rc = r.returncode
+    except (OSError, subprocess.SubprocessError) as e:
+        rc, r = -1, None
+        print(f"warning: shutoff tag of {box['id']} not pushed: {type(e).__name__}: {e}", file=sys.stderr)
+    if rc:
+        tail = ((r.stderr or r.stdout) if r is not None else "")[-200:]
+        print(f"warning: shutoff tag of {box['id']} not pushed (fleet extend rc {rc}): {tail}", file=sys.stderr)
+        return f"shutoff tag of {box['id']}: NOT pushed (rc {rc})"
+    return f"shutoff tag of {box['id']} pushed to now + {h} h (booking end + {SHUTOFF_PAD_S // 60} min)"
 
 
 def show(b: dict) -> str:
@@ -509,6 +552,9 @@ def cmd_extend(a) -> int:
             raise Refused(f"refused: no live booking {a.id}")
         b["expiry"] = int(min(max(b["expiry"], now()) + int(a.minutes) * 60, b["start"] + MAX_MIN * 60))
     print(f"{b['id']} now ends {utc(b['expiry'])} (at most {MAX_MIN} min after its start {utc(b['start'])})")
+    if os.environ.get("ERA2_TIE_SHUTOFF", "1") != "0":
+        with contextlib.suppress(Refused, KeyError, StopIteration):
+            print(tie_shutoff(find_box(load_status(False), b["box"]), b["expiry"]), file=sys.stderr)
     return 0
 
 

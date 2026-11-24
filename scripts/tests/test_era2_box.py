@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -47,7 +48,8 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         d = Path(self.tmp.name)
         (d / "status.json").write_text(json.dumps(status(int(time.time()))))
-        self.env = {"ERA2_DIR": str(d / "era2"), "ERA2_STATUS": str(d / "status.json"), "ERA2_NO_REFRESH": "1"}
+        self.env = {"ERA2_DIR": str(d / "era2"), "ERA2_STATUS": str(d / "status.json"), "ERA2_NO_REFRESH": "1",
+                    "ERA2_TIE_SHUTOFF": "0"}
         self.old = {k: os.environ.get(k) for k in [*self.env, "JH_LAB_SRC"]}
         os.environ.update(self.env)
         self.t = time.time()
@@ -289,6 +291,44 @@ class Run(Base):
         self.t += 5 * 60
         with E.locked() as bs:
             self.assertEqual([x["id"] for x in bs], [b["id"]])
+
+
+
+class ShutoffTie(Base):
+    """Addendum 1 (Nov 24 10:36Z): a booking pushes its box's shutoff tag to >= its end + 30 min, never shortens it,
+    never past now + 12 h; a failed push is a warning and the booking stands."""
+
+    def test_wanted_never_shortens_and_caps_at_12h(self):
+        t = 1_000_000.0
+        self.assertEqual(E.shutoff_wanted({"deadline": t + 3 * 3600}, t + 3600, t), None)     # covers end + 30 min
+        self.assertEqual(E.shutoff_wanted({"deadline": t + 3600}, t + 3600, t), 1.5)          # end + 30 min = 1.5 h
+        self.assertEqual(E.shutoff_wanted({}, t + 3600, t), 1.5)
+        self.assertEqual(E.shutoff_wanted({"deadline": t}, t + 20 * 3600, t), 12.0)           # the guard's cap
+
+    def test_book_and_extend_call_fleet_extend(self):
+        calls = []
+
+        def runner(argv, **kw):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, "{}", "")
+        box = {"id": "i-x", "deadline": self.t + 600}
+        line = E.tie_shutoff(box, self.t + 3600, runner=runner)
+        self.assertIn("pushed", line)
+        self.assertEqual(calls[0][4:9], ["fleet", "extend", "--box", "i-x", "--hours"])
+        self.assertEqual(float(calls[0][9]), 1.5)
+        self.assertIn("already covers", E.tie_shutoff({"id": "i-x", "deadline": self.t + 9000}, self.t + 3600, runner=runner))
+        self.assertEqual(len(calls), 1)
+        fail = E.tie_shutoff(box, self.t + 3600, runner=lambda argv, **kw: subprocess.CompletedProcess(argv, 2, "", "no"))
+        self.assertIn("NOT pushed", fail)
+        seen = []
+        os.environ["ERA2_TIE_SHUTOFF"] = "1"
+        try:
+            with mock.patch.object(E, "tie_shutoff", lambda box, expiry: seen.append((box["id"], expiry)) or "x"):
+                rc, _ = self.book("w1", US1, 1)
+        finally:
+            os.environ["ERA2_TIE_SHUTOFF"] = "0"
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(seen), 1)
 
 
 if __name__ == "__main__":
