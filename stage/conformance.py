@@ -42,6 +42,8 @@ import sys
 import time
 from pathlib import Path
 
+from stage import viewspec as VS
+
 REPO = Path(__file__).resolve().parents[1]
 FLEET_STATUS = Path(os.environ.get("JH_FLEET_STATUS", "/data/jane-hegemon/fleet/status.json"))
 BOX_TIMEOUT_S = 120
@@ -85,10 +87,14 @@ def expected(exam: dict) -> dict:
     from stage import touchspec as TS  # noqa: PLC0415 - D99: an Era-2 exam adds floor.touch to every floor cell
     if TS.era(exam) >= 2:
         hooks |= {TS.TOUCH_HOOK}
+    if VS.view(exam) == "narrow":   # D108 rule 3: a narrow exam adds floor.view to every library cell
+        hooks |= {VS.VIEW_HOOK}
     rec = vla.get("record") or {}
     return {
         "lab_commit": str(exam.get("lab_commit") or ""),
         "hooks_allowed": sorted(hooks),
+        # D108 rule 3 (lineage 10+): only with the key, so a lineage without it reports exactly as before
+        **({"library_view": "narrow"} if VS.view(exam) == "narrow" else {}),
         "lab_dressing": R.exam_lab_dressing(exam),
         "lab_lighting": R.exam_lab_lighting(exam),
         "camera_model": R.exam_camera_model(exam),
@@ -260,6 +266,7 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
         ("compiled job backend", exp["backend"], lambda: dev().get("backend")),
         ("compiled hooks within the exam's", True,
          lambda: all(set(c.get("hooks") or []) <= allowed for c in dev()["cells"] + day()["cells"])),
+
         ("compiled P4a lab_dressing", exp["lab_dressing"],
          lambda: next((c.get("lab_dressing") for c in dev()["cells"] if c.get("task") == task), None)),
         ("compiled P4a lab_lighting", exp["lab_lighting"],
@@ -268,6 +275,11 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
          lambda: (lambda r: {"hz": r.get("hz"), "px": r.get("px")} if r else None)(
              (day()["cells"][0].get("floor") or {}).get("vla_record"))),
     ]
+    if exp.get("library_view"):   # D108 rule 3: every library cell carries the exam's view (crystal.view + floor.view first)
+        rows += [("compiled library view", {exp["library_view"]},
+                  lambda: {("narrow" if (c["crystal"].get("view") == "narrow" and
+                                         (c.get("hooks") or [""])[0] == VS.VIEW_HOOK) else "wide")
+                           for c in dev()["cells"] + day()["cells"] if isinstance(c.get("crystal"), dict)})]
     if ft:
         def kit():
             return next(((c.get("params") or {}).get("kit") or {} for c in dev()["cells"] if c.get("task") != task), {})
@@ -332,7 +344,7 @@ import json, os, glob, hashlib, subprocess, sys
 P = json.loads(sys.argv[1])
 H = os.path.expanduser("~")
 out = {"ready_lab": None, "lab_rev": None, "running_labs": [], "lanes": 0, "lane_labs": {}, "lane_srcs": {},
-       "hooks": {}, "dressing": {}, "lighting": {}, "camera": {}, "kit_restore": {}, "kit_dressing": {},
+       "hooks": {}, "dressing": {}, "lighting": {}, "camera": {}, "kit_restore": {}, "kit_dressing": {}, "library_view": {},
        "task_sha_bad": [], "vla_record": {}, "dress_batch_missing": 0, "layer_id": None, "errors": []}
 def bump(d, k):
     k = json.dumps(k, sort_keys=True) if not isinstance(k, str) else k
@@ -391,6 +403,9 @@ for plan in glob.glob(H + "/jh/runs/*/*/plan.json"):
                 continue
             for h in e.get("hooks") or []:
                 bump(out["hooks"], h)
+            if isinstance(e.get("crystal"), dict):   # D108 rule 3: the library view each lineage episode runs with
+                bump(out["library_view"], "narrow" if (e["crystal"].get("view") == "narrow" and
+                                                       (e.get("hooks") or [""])[0] == "floor.view:make_hook") else "wide")
             if e.get("task") == "P4a":
                 bump(out["dressing"], e.get("lab_dressing"))
                 bump(out["lighting"], e.get("lab_lighting"))
@@ -536,6 +551,10 @@ def box_checks(rep: dict, exp: dict, want_src: str | None) -> list[dict]:
         row("lineage lanes' bundle", {want_src: rep["lanes"]}, rep.get("lane_srcs"),
             set(rep.get("lane_srcs") or {}) == {want_src})
     row("hooks", exp["hooks_allowed"], rep.get("hooks"), set(rep.get("hooks") or {}) <= set(exp["hooks_allowed"]))
+    lv = rep.get("library_view") or {}
+    if exp.get("library_view") or "narrow" in lv:   # D108 rule 3: a lane whose view is not the exam's (only with the key)
+        row("lineage lanes' library view", exp.get("library_view") or "wide", lv,
+            set(lv) <= {exp.get("library_view") or "wide"})
     if rep.get("dressing"):
         want = exp["lab_dressing"] or "null"
         row("P4a lab_dressing", want, rep["dressing"], set(rep["dressing"]) == {want})
