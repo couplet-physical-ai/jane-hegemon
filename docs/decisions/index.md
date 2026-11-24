@@ -6720,3 +6720,17 @@ under the no-leak rule (D85), whether or not it has been used.
    package travels with the cell and is gone when the cell ends. If that cannot land by lineage 10's freeze, the
    scan (rule 1) covers the gap in lineage 10 and the reports say so, and per-cell packages are mandatory at
    lineage 11. It does not slip past lineage 11.
+8. **Audit result (08:00Z, `/data/jane-hegemon/diag/first-time-id-trace.md`).** No first-time, held-out or pool task
+   id, token or seed reached anything Jane read in lineages 3 to 9, lineage 7's sealed tasks included. 39 library
+   packages were scanned backwards, all clean: lineage 7's adopted library and the second-night library its sealed
+   final and the D97 rerun ran on, lineage 8's champion and its generation-1 libraries, lineage 9's seed, and every
+   night library of lineages 7 and 8. Lineages 1 and 2 were not classified. Two things do carry a task id today:
+   the library is handed its own cell's id (rule 3 closes it), and night orders name known tasks' ids (rule 3
+   closes it). So "nothing Jane receives carries a task id" is false until lineage 10.
+9. **T981 and T984** (this replaces rule 5): neither id was found anywhere Jane-side. They stay barred from
+   counting as first-time until the narrow view's proofs pass; from then they count like any other task.
+10. **Tasks whose frames Jane has trained on are never first-time.** The stored extra-frames set
+    (`bda3a832…`) holds camera frames of 23 pool tasks that were never in an exam (T401-T417, T420, T422-T426).
+    Those 23 ids may enter an exam only as known tasks. The exam builder refuses any first-time or held-out
+    task whose id appears in a frames set, a trainset or a model's training manifest that the exam names (check
+    added at the lineage-10 boundary).
