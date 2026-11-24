@@ -6078,6 +6078,24 @@ again; fixed at lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2
   past score is re-stated.
 - **Not confused with note 16.** The arm's own position error under load (about 2.7 mm at T985's grasp) is a
   separate effect; the pad worker's report gives both numbers apart.
+- **Result (era2-pads, Nov 24 ~02:10Z; lab 8c6d763, 8f26a40; jh 6a643b1, 49996c7; lab branch `pads-default`
+  25778ef, not merged).**
+  - **Whose bug:** ours. The light "find" before a force close is our controls code, not the gripper's firmware;
+    a real gripper sent the same commands would let go the same way. The second squeeze is deliberate and stays;
+    it now ramps up from the grip it already has. Nothing in the server or model changed; nothing is clamped.
+  - **Offset after the fix:** the pin moves 0.05 to 0.11 mm at the second squeeze (was 5.9 to 9.3 mm).
+  - **Past exposure: none.** 0 of 108,561 stored cells of lineages 1 to 8 and lineage 9's records ever squeezed a
+    held part again: the force path is off in every task so far. No past score carries this bug.
+  - **Component parity so far** (same box and seeds; the 96-cell run was not finished): rigid 40 of 48 and 36 of
+    47; compliant pads with the fix 22 of 27; difference to rigid 0.000, inside the rigid run-to-run range. In
+    pick-and-place a part is squeezed once, so the fix never engages there.
+  - **Force-reading noise** on pads with the fix: 1.0 to 1.6 N (rigid 2.6 to 3.6 N).
+  - **Carried tasks on the new default (of 12, against their records):** T911 11 (11), T914 12 (10), T981 12 (11).
+  - **Read-only answers:** PhysX's default link-speed ceilings cannot bind (joints peak at 7.5 rad/s against 50
+    to 100); peak joint torque in these runs was 20.5 N m, under the 28 N m of D103.
+  - **Still to do in the assembly:** the gating parity on the assembled world; the T911 search table again (5 of
+    its 6 misses were grasps with the hand turned about 180 degrees, where the part sat 2.7 mm off-centre at the
+    close: a grasp-position error, not the pads).
 
 **D99 implementation note 18: the camera feed measured against the real camera; alone it closes none of the
 canary gap, and Jane's brief describes the old feed (Hegemon, Nov 24 ~01:25Z; worker era2-feed, jh 63be60f,
