@@ -1,6 +1,6 @@
 # Lineage 10's freeze (Era 2 step 2)
 
-Written by era2-freeze-l10 for Hegemon, Nov 24 (P3, era2-freeze-l10). The exam: `pack/exams/lineage-10.json`; the rule: `pack/ADOPTION-RULE.lineage-10.md`; the boundary checklist: `BOUNDARY.md`; the working log: `/data/jane-hegemon/era2/freeze-l10.md`.
+Written by era2-freeze-l10 for Hegemon, Nov 24 (P3 at 14:51Z by era2-freeze-l10; rebuilt ~16:25Z by era2-freeze-l10b: D115 rule 1 and the eight carry tasks, Hegemon 15:19Z/15:25Z). The exam: `pack/exams/lineage-10.json`; the rule: `pack/ADOPTION-RULE.lineage-10.md`; the boundary checklist: `BOUNDARY.md`; the working log: `/data/jane-hegemon/era2/freeze-l10.md`.
 
 **FROZEN AND REHEARSED.** Exam digest `(computed at the freeze)`, lab pin `ff45e74`, families [0, 1, 3, 5, 7]. Cut-off: 14:13:52Z Nov 24 (Hegemon, box-share.txt: lineage 9's last generation-1 night ended).
 
@@ -29,7 +29,6 @@ Lineage 9's sealed held-out tasks: 3 carry over (counts only; T915 is withdrawn,
 
 ## What was cut, and why
 
-- Out of the exam, no condition with a recorded win on the new world by the cut-off (D111 strict): T520, T521, T530, T541, T543, T556, T557, T558.
 - T911: `nominal` (D111: no recorded win on the lineage's world by the cut-off (not in the records table)); `v:misaligned` (D111: no recorded win on the lineage's world by the cut-off (not in the records table)); `v:tight` (D111: no recorded win on the lineage's world by the cut-off (not in the records table))
 - T916: `v:occupied` (D111: no recorded win on the lineage's world (no recorded win on 0c2757a; routine fault: carries on: fits_routine.HangFit reports kit:clear and hangs over the o); `v:tip` (D111: no recorded win on the lineage's world (no recorded win on 0c2757a; routine fault: carries on: fits_routine.HangFit (as v:occupied) (D111)))
 - T972: `v:facing` (D111: no recorded win on the lineage's world (no recorded win on 0c2757a; routine fault: latch: inhand.FlipOver sets _flip_done on the first stop; later attempt); `v:blocked` (D111: no recorded win on the lineage's world (no recorded win on 0c2757a; routine fault: latch: inhand.FlipOver sets _flip_done on the first stop (D111)))
@@ -52,7 +51,9 @@ Lineage 9's sealed held-out tasks: 3 carry over (counts only; T915 is withdrawn,
 | `night.ship_style` | `"refuse"` |
 | `veil.shift_times` | `"staggered"` |
 | `era2.short_step` | `true` |
-| `era2.conditions_cut` | `13` |
+| `era2.conditions_cut` | `5` |
+| `first_time.power` | `{"budget_frac": 0.5}` |
+| `era2.record_pending` | `[]` |
 
 - NOT shipped: `jane_route`: no credential (jh-jane-route; lineage 11)
 - NOT shipped: `D114 rule 4 (a conformance row refusing a scored cell on another GPU model)`: needs per-cell validity in stage/lanes.py: lineage 11
@@ -98,6 +99,8 @@ Lineage 9's sealed held-out tasks: 3 carry over (counts only; T915 is withdrawn,
 - D113: l10-gate-closed (15fbabfd, jh-gate-review SHIP) is merged (main 9bd09885); the rule's Selection paragraph states D113 rules 2-4 and 8-11 as the gate enforces them (variant ship); exam champion_repeat.lanes "first". The hegemon core must be 78d374e5+ (void-generation hook): lineage 10's start waits for it.
 - D114: every scored cell on RTX PRO 4500 g7.8xlarge: lineages/lineage-10/capacity-plan.json = 72 lanes (the 10 h rule: 1.42 h a library pair, no reps cut); the two RTX PRO 6000 boxes go to the Era-2 pool at the boundary.
 - D112 rule 1: the paused boot is IN for lineage 10 (Hegemon 14:42Z, main f256bf38, from dry3's whole generation): exam lane_boot "paused", lab ff45e74. Fallback if the key fails on real lanes at the start: jh-noise-gate's "paused boot out" variant (not the plain gate on the standard boot).
+- D115 rule 1 (Hegemon, Nov 24 15:18Z): first-time scenarios run four times (D115): with two, a candidate truly equal to the champion would be promoted about 15 % of the time instead of 10 %. Exam key `first_time.power.budget_frac` 0.5 only (no `sd`, `se_k`, regression-gate change: those are the standard-boot fallback, D115 rule 2); the power plan gives R 4 on every possible family-stratified draw (k_F 54, tol_F 0.0374 instead of 0.053 at R 2; first-time dev cells per library 324 of the 330.5 the budget allows).
+- Lineage 9's eight unseen pick-and-place carry tasks (first_time_carry): 8 re-entered the first-time pool with a recorded win on the new world (all 17 conditions won, paused key, era2-l10-records-b by 16:00Z) (T520 T521 T530 T541 T543 T556 T557 T558); 0 were cut on no win; 0 are record-pending. The pool tasks wait unseen in lineage 10's first_time_carry (family 0's first-time set is its own T549, T563, T567): no cell of them runs in lineage 10, and the 10 -> 11 boundary merges them back.
 
 ## Open risks
 
