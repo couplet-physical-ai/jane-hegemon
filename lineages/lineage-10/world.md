@@ -145,10 +145,11 @@ its peak rating); the log never carried a trip in these runs. "Frames over the m
   `plug_released` and `plug_at_rest` true); on the old world it ends 23.9 mm home. The routine's seat check then sees
   nothing and its retry finds no item at the pick spot. **Which change (diagnosis, f1-known-1, scratch copies of T915,
   nominal x reg/hard x offsets 16-17, `scratch/era2-world-l10/t915/iso1`):** world-l10 as is 0 of 4; with `finger_pads
-  = rigid` asked 2 of 4 (both reg cells home, both hard cells out); with `actuators = ideal` asked 0 of 4. The compliant
-  pads are the main cause (the plug leaves the socket at the release); a second, smaller effect of the recorded
-  ceiling or the re-squeeze fix on the hard cells is not separated (the run with the fix off, `LAB_RESQUEEZE=0`, was
-  not made). Per D99 note 8 (3) T915 needs new records on this world; it is not re-authored here.
+  = rigid` asked 2 of 4 (both reg cells home, both hard cells out); with `actuators = ideal` asked 0 of 4. With the fix off
+  as well (`LAB_RESQUEEZE=0`, `t915/iso2nors`): compliant pads + ceiling 0 of 4, rigid pads + ceiling 3 of 4. So the
+  **compliant pads are the cause** (the plug leaves the socket at the release); the re-squeeze fix plays no part; the
+  ceiling with rigid pads loses 1 or 2 hard cells of 4 against b069f37's 4 of 4, which these few cells cannot tell
+  from noise. Per D99 note 8 (3) T915 needs new records on this world; it is not re-authored here.
 - **T937 and the wrist monitor:** 9 of 12 in both worlds (3 worse, 3 better, all failures the box tipping in the tray,
   its known defect). At b069f37, 11 of 12 cells had frames over the wrist monitor's 7 N m peak rating on the right J4,
   but none had the 3 consecutive frames that stop the arm; on world-l10 no cell went over it at all.
