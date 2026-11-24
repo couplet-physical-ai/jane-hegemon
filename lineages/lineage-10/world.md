@@ -102,7 +102,11 @@ its shutoff tag at 04:22Z before the arms finished, and the 01:22-01:44Z rows ar
 Actuators ideal vs recorded with the other two changes off (era2-actuator, 24 cells): 22 vs 20, no trips. The
 re-squeeze fix never engages in pick-and-place (a part is squeezed once).
 
-**The scripted teacher on the graduated pick-and-place tasks (report only):** TEACHER_PENDING
+**The scripted teacher on the graduated pick-and-place tasks (report only):** T306 T461 T501 T531 T535 T538, every condition x reg/hard, parity seeds 962800 + 5 j, 28 cells per arm in 4 slices of
+7, each slice's three arms side by side on one block's box after its P4a cells. In so far (05:45Z): slices K01 and K67,
+14 cells per arm: A1 13, A2 13, B 13 (strict 13 each), 0 flips in any pair, 0 trips, refusals or not-arrived; peak J2
+24.5 / 24.2 / 24.1 N m. Slices K45 and K23 were still running at hand-off (`summary-teacher.json` after
+`wl.py verdict`).
 
 Data: `scratch/era2-world-l10/parity/<block>/<arm>-<part>`, `summary-ref.json`, `summary-teacher.json`; driver `wl.py`.
 
