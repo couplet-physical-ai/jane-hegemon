@@ -587,5 +587,13 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "93e213538a204bd9d2f0d20d14974a959da5538ef1f2091130f0f6294c859ea5",
   "realism4": "49c2b4a989378619f12eadaab737bd773ddd0060e439811b6bb38f7596836fd0"
+ },
+ "jane_smoke": {
+  "lab": "0c2757a",
+  "library": "lineage 9 seed champion (runs/lineage-9/seed-harness + seed-library 4e311201), L2 on",
+  "script": "scripts/era2_jane_smoke.py",
+  "cells": "validation offsets +16,+17 x reg,hard per condition",
+  "v:blocked": "n 4: won with Jane calls 3, won with 0 calls 0, lost with calls 1, lost with 0 calls 0: reaches Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f6-s2-20261124T092127Z, box i-070eff6bb6e2f54d3)",
+  "v:edge": "n 4: won with Jane calls 4, won with 0 calls 0, lost with calls 0, lost with 0 calls 0: reaches Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f6-s2-20261124T092127Z, box i-070eff6bb6e2f54d3)"
  }
 }

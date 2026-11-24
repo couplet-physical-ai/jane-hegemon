@@ -6765,7 +6765,7 @@
    "title": "Fit the shear's keyed gauge pin into its holder block",
    "batch": "E2 step 2 insertion",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "insert"
    ],

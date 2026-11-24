@@ -32,6 +32,9 @@ Inert (nothing reads them automatically; each needs a human to land it):
   one `libscan` event (exit 0 / 3 / 4) and `RUN/libscan/<round>.{txt,json}`. Never fatal. Applied by hand, like
   world-marker.patch (it restarts the driver: Hegemon / jh-driver-fix). Until then Hegemon runs the scan after each
   night (docs/operations/lineages.md "The library scan"). Checked: `git apply --check` on main 4e849a8.
+- `lineages/lineage-10/sealed-purge.patch` (D108 rule 12, jh-cell-bundle): after `scripts/freeze.sh N` the driver runs
+  `stage purge-packages --all --sealed-of` + `--verify` over every running box; non-zero blocks the freeze. Applied by
+  hand like world-marker.patch. Checked: `stage.tests.test_cellpkg_purge.FreezeHook` (`git apply --check` on main).
 - `feed.md`, `render.md`, `floor.md`, `canary-v3.md`, `world.md`, `*-tools/`: records and tools only.
 - Render levels 7 and 8 (`kit7-b3315cb0`, `kit8-40ff1be5`): exam keys only. The step-2 builder copies lineage 9's look.
 
@@ -87,6 +90,71 @@ library 4e311201 runs unchanged.
 - **The rehearsal** (jh-rehearse) of lineage 10 must run: main + `boundary.patch` + `origin/l10-narrow` merged + the
   exam key. Proofs and numbers: `/data/jane-hegemon/era2/handoff-jh-id-close.md`.
 
+## D108 rule 7: per-cell task packages (jh-cell-bundle, Nov 24)
+
+A lane box holds only the task packages of the cells running on it NOW. The package travels with the lane and is gone
+when the lane ends. Today (lineage 9) every lane box holds every dev and graduated task's package (bundle `tasks/`,
+18 packages, 227 MB). Proofs and numbers: `/data/jane-hegemon/era2/handoff-jh-cell-bundle.md`.
+
+- **Exam key** (hand-written `pack/exams/lineage-10.json`): `"task_packages": "per_cell"`. When the key is absent,
+  lineage 9's behaviour stays byte for byte the same (tests on the branch): the same launch scripts (sha256 of 4 lane
+  shapes), the same bundle content id (lineage 9 at 4e849a8: `c9835e91f`), and the same stop and cleanup commands.
+- **Code: branch `l10-cell-bundle`** (origin; it touches orchestration files lineage 9 loads at its next box
+  prepare, so it stays OFF main while lineage 9 runs). Merge it at the boundary, before generation 0's freeze, after
+  `l10-narrow`. `git merge-tree` with `l10-narrow` is clean at 1c9b472; both branches touch stage/conformance.py,
+  and it auto-merges. What the branch changes:
+  - `stage/box.py`: the bundle carries no task package. It leaves out `tasks/kit/tests` (a fixture package and test
+    data that name tasks) and the kit's `*.md` notes, because one note and two tests named a lineage-9 sealed task.
+  - `stage/lanes.py`:
+    - a lane holds cells of one task;
+    - `BoxOps.launch` sends the lane's package as one ssh with a tar.gz to `~/jh/cells/<lane>/tasks/<TID>` (0700),
+      and `lane.sh` exports `JH_TASKS_DIRS` there;
+    - the package is removed when the lane ends: by trap (EXIT/TERM/HUP/INT), by stop, by cleanup (with the run
+      dir), and by a sweep at every lane start;
+    - `ensure_ready` runs the rule-12 sealed purge and `--verify` once per box per runner (below).
+  - `stage/conformance.py`: a box row "task packages outside the running cells", plus a warning row for finished
+    lanes' run dirs.
+  - `tasks/kit/*.py`: no comment or usage line names a task id. A lint test enforces this.
+- **On the night, after lineage 9 ends and before generation 0's gate:**
+  `python3 -m stage purge-packages --campaign jh-l1` (no `--keep-want`). Under the key, the conformance row
+  fails while any old bundle on a lane box still holds a package. The purge keeps whatever a live lane, process
+  or reserved lane names.
+- **Smoke:** Nov 24 09:21-09:46Z on era2 pool-2, 4 lanes. 24 cells of 4 known tasks (real compile path, lineage 9's seed library with L2 off, a spy hook in every episode) were run with the key and compared with the same 24 run without it (pool-1). 24/24 valid in both arms. 23/24 outcomes are equal; the one flip is T461 v:jam, a marginal condition whose next seed fails in both arms. All 24 inputs are identical (params_sha), and continuous metrics differ sub-mm in 23/24 cells, so the flip is run-to-run variation. What the spy saw in an episode: with the key, 0 other tasks registered and 0 other packages in its tasks package (without the key: 17 and 17); it could still see up to 3 packages of concurrent lanes on the box (the same-uid residue). The disk scans (32) found 0 packages outside a live lane, and 0 cells dirs were left after the run. The smoke found two faults before this run, both now fixed (see the handoff).
+- **Cost:** see the handoff, section "Measured".
+  - Lineage 9's generation-0 arms (day, dev-off, dev-on, guard) through the real dispatch: 0 extra lane launches.
+  - Each lane pays one extra ssh: 3.7 s measured to ap-northeast-1, about 0.3 s + 4.5 MB to a US box.
+- **Residue at lineage 10:** all lanes on a box run as one unix user. Library code in lane A can read the package
+  and run dir of lane B while B runs on the same box (another task's, for at most a few cells). Rule 1's scan
+  covers this at lineage 10. **Lineage 11 closes it:** per-episode bubblewrap (only the cell's package, lab tree and
+  library are visible). It is mandatory with this key at lineage 11.
+- **Rehearsal:** jh-rehearse's lineage-10 rehearsal must run main + `boundary.patch` + `l10-narrow` +
+  `l10-cell-bundle` + the key. If the rehearsal does not include this branch, the key stays off at lineage 10 and
+  ships at lineage 11 (it is mandatory there).
+
+## D108 rule 12: a freeze purges every box of the tasks it seals (jh-cell-bundle, Nov 24)
+
+- The tool is on main (since 9443262/3070ab1). This command removes every dir or file a sealed task names under
+  the box user's home, /tmp and /dev/shm, on every running box (lane and authoring; never night, MuJoCo or parity):
+  `python3 -m stage purge-packages --all --sealed-of pack/exams/lineage-N.json`
+  - `--verify` lists only, and exits 1 if anything is left.
+  - The ids come from the frozen exam's committed revisions and are never printed or put on a command line.
+  - On a lane box where a live process uses a sealed dir, the command refuses (exit 3).
+- **Freeze hook:** `lineages/lineage-10/sealed-purge.patch` (scripts/lineages.py, applied by hand, like
+  world-marker.patch). After `scripts/freeze.sh N` succeeds, it runs the purge and then `--verify` over every box.
+  A non-zero result blocks the freeze. Test: `stage.tests.test_cellpkg_purge.FreezeHook` (the patch applies).
+- **Lane boxes, under the key:** two places run the purge and `--verify`:
+  - `stage prepare`: READY.json's `ready` is false unless the check passes;
+  - `BoxOps.ensure_ready`: once per box per runner, in the background. The box runs nothing until the check passes.
+
+  The sealed set is every task any exam held out that no exam ever examined.
+- **Authoring boxes:** `scripts/era2_box.py` `labcheck`/`book` should call the same `--verify` before a booking
+  starts. Not built: that file belongs to the era2 tooling owners. Until then, the freeze hook's `--all` covers
+  authoring boxes.
+- **Lineage 9's 4 sealed tasks** (Nov 24 08:07-08:15Z):
+  - removed from the 4 era2 boxes that held them;
+  - `--verify` reads 0 on all 22 running boxes;
+  - table and process record: `/data/jane-hegemon/era2/l10-narrow-coord.md`, 08:20Z.
+
 ## The order on the night
 
 1. **Before lineage 9 ends (any time, the earlier the better):**
@@ -104,6 +172,7 @@ library 4e311201 runs unchanged.
 | b | `l10-conformance` | 804c183 | world rows at generation 0's gate (below) | no (checked) | yes: no `world_marker` in lineage 9's exam |
 | c | `l10-tenant-rule` | 33782ea | fleet: the ssh user's own CPU is ours, not a tenant's | no (checked) | **no**: the live controller uses it at the next tick. Overseer: boundary only |
 | d | `lineages/lineage-10/world-marker.patch` | (file on main) | `world_marker` in lineages.py `start_steps` | no | yes (no key), but it restarts the driver: Hegemon / jh-driver-fix |
+| e | `l10-cell-bundle` | 628b04e | D108 rule 7 per-cell task packages (exam key `task_packages: per_cell`) + rule 12 gate at prepare / ensure_ready; after `l10-narrow` | no (key absent: launch scripts, bundle id, stop/cleanup byte-identical, tests) | yes by test, kept off main by caution (lanes.py/box.py load at lineage 9's next prepare) |
 
    For (c), first repeat the dry run from a worktree at the branch (read-only: probes, never acts, never the
    jh-l1*, jh-night*, jh-mj, jh-parity boxes):
