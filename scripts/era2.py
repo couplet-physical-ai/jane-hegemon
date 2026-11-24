@@ -799,13 +799,32 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                  f"library, adopted or not. {FAMILY_SCORE_NOTE}"
                  + (" D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges "
                     "(era2.dollar_terms); only the time terms bind." if report["dollar_terms"] else ""))
-    report["problems"] = FAM.check_exam(e) + supersede_problems(e, tdir)
+    report["problems"] = FAM.check_exam(e) + supersede_problems(e, tdir) + reindex_problems(exam_m, e)
     report["problems"] += [f"sense_touch: no table for profile {p_}" for p_ in e["profiles"] if p_ not in e["sense_touch"]]
     sp = seed_pages(n, e)
     if sp:
         report["seed_pages"] = sp
         report["problems"] += [f"P4a {k} seeds {v['by']}" for k, v in sp.items() if v["by"].startswith("REFUSED")]
     return {"exam": e, "report": report}
+
+
+def reindex_problems(exam_m: dict, e: dict) -> list[str]:
+    """From step 2 on (lineage m already an era-2 exam): a kept base-task condition whose index, the profiles or the
+    train base moved. The per-cell train block is condition index x profiles + profile index from train_base
+    (night/trainset.py cell_problem, data/multiscene p4a_seed), so a move re-blocks every older train cell, the stored
+    multi-scene set's rows and carried shifts a second time (step 1's cut did it once: D106, the l10-vlm-cells sweep).
+    Step 1 (from an Era-1 exam) is the one accepted re-index."""
+    if not FAM.era2(exam_m):
+        return []
+    cm, ce = list(exam_m.get("conditions") or []), list(e.get("conditions") or [])
+    out = [f"P4a condition {c} re-indexed {cm.index(c)} -> {ce.index(c)}: its train block moves (older train cells, "
+           f"the multi-scene set, carried shifts)" for c in ce if c in cm and cm.index(c) != ce.index(c)]
+    if list(exam_m.get("profiles") or []) != list(e.get("profiles") or []):
+        out.append(f"P4a profiles changed {exam_m.get('profiles')} -> {e.get('profiles')}: every train block moves")
+    tb = lambda x: (x.get("seeds") or {}).get("train_base")   # noqa: E731
+    if tb(exam_m) != tb(e):
+        out.append(f"P4a train_base moved {tb(exam_m)} -> {tb(e)}: every train block moves")
+    return out
 
 
 def set_lab_pin(e: dict, commit: str, prev: str, lab_src: Path | None = None) -> dict:

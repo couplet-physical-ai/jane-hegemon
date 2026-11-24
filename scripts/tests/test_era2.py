@@ -592,6 +592,22 @@ class Supersedes(unittest.TestCase):
             self.assertEqual(E2.superseded_in(td, [t for t in ready if t not in (d1, f0)]), {})
 
 
+class Reindex(unittest.TestCase):
+    """From step 2 on, the plan names a kept base-task condition whose index (so its per-cell train block) moved."""
+
+    def test_reindex_named_from_step2_only(self):
+        e8 = {"conditions": ["nominal", "v1:a", "v1:b", "v2:a"], "profiles": ["reg", "hard"], "seeds": {"train_base": 940100}}
+        e9 = {**e8, "era": 2, "families": [0, 1], "conditions": ["nominal", "v1:b", "v2:a"]}
+        self.assertEqual(E2.reindex_problems(e8, e9), [])                 # step 1 from Era 1: the accepted cut
+        self.assertEqual(E2.reindex_problems(e9, dict(e9)), [])            # step 2 keeping the list: stable
+        e10 = {**e9, "conditions": ["nominal", "v2:a"]}
+        self.assertEqual(len(E2.reindex_problems(e9, e10)), 1)
+        self.assertIn("v2:a re-indexed 2 -> 1", E2.reindex_problems(e9, e10)[0])
+        self.assertIn("train_base moved", E2.reindex_problems(e9, {**e9, "seeds": {"train_base": 940200}})[0])
+        lin9 = json.loads((Path(__file__).resolve().parents[2] / "pack/exams/lineage-9.json").read_text())
+        self.assertEqual(E2.p4a_keep(list(lin9["conditions"]), 6), lin9["conditions"])   # step 2 keeps lineage 9's order
+
+
 if __name__ == "__main__":
     unittest.main()
 
