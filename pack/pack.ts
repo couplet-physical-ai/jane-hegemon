@@ -25,7 +25,7 @@ import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRe
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
 import { type Era2Exam, era2Dossier } from "./families.ts";
-import { type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
+import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(PACK_DIR, "..");
@@ -1462,7 +1462,7 @@ export function shortReason(reason: string): string {
 
 export interface CarryOutcome {
   /** in order of round id; each is a DraftedCandidate the core validates and lints like a draft */
-  drafts: (DraftedCandidate & { round: string; gen: number; merged?: string[] })[];
+  drafts: (DraftedCandidate & { round: string; gen: number; merged?: string[]; operator?: OperatorCarryNote })[];
   /** rulings for this generation that could not be carried because the current champion changed a file differently
    * (D92 addendum 2: and no clean 3-way merge, and no merge slot: opts.merge off, or a second such ruling) */
   conflicts: { round: string; gen: number; label: string; files: string[] }[];
@@ -1549,7 +1549,181 @@ export function carriedDrafts(generation: number, champion: Files, runDir: strin
     out.drafts.push({ label: `carried-${label}`, rationale, files, round: r.round, gen: r.gen,
       ...(opts.fields && combines ? { fields: { combines } } : {}), ...(merged ? { merged } : {}) });
   }
+  operatorCarries(generation, champion, runDir, slots, out, opts);   // D104 addendum: the operator's carry file
   return out;
+}
+
+// ---------------------------------------------------------------- D104 addendum: the operator's carry file
+// driver/carry-candidates-lineage-<n>.json (outside the digest, written by the operator):
+//   {"gen": 1, "why": "<the rationale's first words>", "decision": "D104" (optional),
+//    "carry": [{"from": "<abs source cand dir>", "base": "<abs dir of the harness it was drafted against>",
+//               "drop": ["start-library.json"], "label": "<optional>"}]}
+// Generation `gen` puts each source candidate in itself (after D78's start library and the D92 rulings, in file order),
+// as the current champion's files plus the source's own changes against its base (D92's rebase / 3-way merge / merge
+// slot), without the dropped files (a dropped file is the base's: unchanged). Without the file nothing changes.
+
+/** What the dossier says about an operator carry (D104 addendum). */
+export interface OperatorCarryNote { why: string; summary: string; from: string }
+
+export interface OperatorCarryEntry { from: string; base: string; drop: string[]; label?: string }
+export interface OperatorCarryFile { path: string; gen: number; why: string; decision: string; carry: OperatorCarryEntry[] }
+
+/** The operator's carry file of the run dir's lineage (runs/lineage-<n> -> <driver>/carry-candidates-lineage-<n>.json;
+ * JH_DRIVER_DIR, else /data/jane-hegemon/driver), parsed; null without it or when it is malformed (logged). */
+export function operatorCarryFile(runDir: string, env: NodeJS.ProcessEnv = process.env): OperatorCarryFile | null {
+  const n = /lineage-(\d+)$/.exec(resolve(runDir || "."))?.[1];
+  if (!n) return null;
+  const path = join(env.JH_DRIVER_DIR ?? "/data/jane-hegemon/driver", `carry-candidates-lineage-${n}.json`);
+  if (!existsSync(path)) return null;
+  let v: { gen?: unknown; why?: unknown; decision?: unknown; carry?: unknown };
+  try {
+    v = JSON.parse(readFileSync(path, "utf8")) as typeof v;
+  } catch {
+    console.error(`carry: ${path} is not JSON: no operator carry`);
+    return null;
+  }
+  if (!Number.isInteger(v.gen) || !Array.isArray(v.carry)) {
+    console.error(`carry: ${path} needs an integer gen and a carry list: no operator carry`);
+    return null;
+  }
+  const carry: OperatorCarryEntry[] = [];
+  for (const e of v.carry as { from?: unknown; base?: unknown; drop?: unknown; label?: unknown }[]) {
+    if (typeof e?.from !== "string" || typeof e.base !== "string" || !e.from.startsWith("/") || !e.base.startsWith("/")) {
+      console.error(`carry: ${path}: an entry without absolute from/base is skipped`);
+      continue;
+    }
+    carry.push({ from: e.from.replace(/\/+$/, ""), base: e.base.replace(/\/+$/, ""),
+      drop: Array.isArray(e.drop) ? e.drop.filter((x): x is string => typeof x === "string") : [],
+      ...(typeof e.label === "string" && e.label.trim() ? { label: e.label.trim() } : {}) });
+  }
+  return { path, gen: v.gen as number, decision: typeof v.decision === "string" && v.decision.trim() ? v.decision.trim() : "D104",
+    why: typeof v.why === "string" && v.why.trim() ? v.why.trim().replace(/[.\s]+$/, "") : "its mechanism was never tested", carry };
+}
+
+/** The marker an operator carry's rationale carries, by which a later generation knows it was carried already. */
+export const operatorCarryMarker = (id: string): string => `(operator carry of ${id})`;
+
+/** The source rationale without the sentences that build on a start library (the carry drops start-library.json, so
+ * its "Base: <start-library candidate>" and "carried as start-library ..." sentences no longer hold). */
+export function stripStartLibrarySentences(text: string): string {
+  const drop = /start[- ]library|\bhybrid\b|hybrid-rs|stand-in fix|\bthe base\b|\bbase's\b|^Base: |^Its only failure was/i;
+  return text.split(/\n\n+/).map((para) => {
+    if (/^\s*[-*] /m.test(para)) return para.split("\n").filter((l) => !drop.test(l)).join("\n");
+    return para.split(/(?<=[.!?])\s+(?=[A-Z*(])/).filter((x) => !drop.test(x)).join(" ");
+  }).filter((x) => x.trim()).join("\n\n");
+}
+
+/** A summary of a mechanism the drafter may read: the first sentences of `text` that carry no Veil word, task id or
+ * reserved number, at most `max` characters. */
+export function safeSummary(text: string, max = 420): string {
+  const out: string[] = [];
+  let n = 0;
+  const prose = text.split(/\n\n+/).filter((p) => !/^\s*[-*] /m.test(p) && !/:\s*$/.test(p.trim())).join(" ");
+  for (const sent of prose.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z(])/)) {
+    if (/\bT\d{3}\b|\bF[A-Za-z0-9]*-[0-9a-f]{8}\b|(?<![\w.])9\d{5}(?!\w)/.test(sent) || veilHits("jane/x.md", sent).length) continue;
+    if (n + sent.length > max) break;
+    out.push(sent);
+    n += sent.length + 1;
+  }
+  return out.join(" ");
+}
+
+/** D104 addendum: generation `generation` carries the operator file's source candidates (into `out`, sharing `slots`
+ * with the D92 carries before them). Each: the source's files (its dir but candidate.json) with the dropped files put
+ * back to the base's, rebased onto the current champion as D92 rebases a carry (clean, 3-way merged, or the drafter's
+ * merge slot with `opts.merge`); label `carried-<source label>` unless the file names one; rationale = the operator's
+ * prefix, the source, then the source's own rationale without its start-library sentences. Skipped (logged): a file
+ * for another generation, a source carried before in this run, a missing dir, a source that differs from its base
+ * outside its recorded changes, one that changes nothing, and any beyond `slots`. */
+export function operatorCarries(generation: number, champion: Files, runDir: string, slots: number, out: CarryOutcome,
+  opts: { fields?: boolean; log?: boolean; merge?: boolean; championId?: string; file?: OperatorCarryFile | null } = {}): void {
+  const f = opts.file !== undefined ? opts.file : operatorCarryFile(runDir);
+  if (!f || f.gen !== generation) return;
+  for (const e of f.carry) {
+    const id = basename(e.from);
+    const skip = (why: string) => {
+      out.skipped.push({ round: id, why });
+      if (opts.log !== false) console.error(`carry: generation ${generation} does not carry ${id} (operator file): ${why}`);
+    };
+    if (operatorCarriedBefore(runDir, id, generation)) { skip("an earlier generation carried it already"); continue; }
+    if (!existsSync(e.from) || !existsSync(e.base)) { skip(`${existsSync(e.from) ? e.base : e.from} does not exist`); continue; }
+    const src = readTree(e.from);
+    const base = readTree(e.base);
+    if (!Object.keys(src).length || !Object.keys(base).length) { skip("no files"); continue; }
+    let meta: { label?: unknown; rationale?: unknown; changed?: unknown; combines?: unknown } = {};
+    try {
+      meta = JSON.parse(readFileSync(join(e.from, "candidate.json"), "utf8")) as typeof meta;
+    } catch {
+      // label and rationale fall back below
+    }
+    const changed = Array.isArray(meta.changed) ? new Set(meta.changed.map(String)) : null;
+    const stray = Object.keys(src).filter((p) => src[p] !== base[p] && changed && !changed.has(p));
+    if (stray.length) { skip(`it differs from ${e.base} outside its recorded changes (${stray.join(", ")}): wrong base`); continue; }
+    const cand: Files = { ...src };
+    for (const d of e.drop) {
+      if (d in base) cand[d] = base[d];
+      else delete cand[d];
+    }
+    const srcLabel = typeof meta.label === "string" && meta.label.trim() ? meta.label.trim() : id;
+    let files: Files;
+    let merged: string[] | undefined;
+    let championId = "";
+    const rb = rebaseParts(cand, base, champion);
+    if (rb.conflicts.length) {
+      championId = opts.championId ?? currentChampionId(runDir, generation, champion) ?? "the current champion";
+      const m = threeWay(champion, base, cand, rb.conflicts);
+      const what = `it and the current champion both changed ${rb.conflicts.join(", ")} (from ${e.base}), differently`;
+      if (m.files) {
+        files = { ...rb.files, ...m.files };
+        merged = rb.conflicts;
+      } else if (opts.merge && !out.merges?.length && m.hunks > 0) {
+        out.merges = [{ round: id, gen: Number(/^g(\d+)-/.exec(id)?.[1] ?? 0), label: srcLabel,
+          reason: `${f.why} (${f.decision})`, baseId: e.base, championId, base, carried: cand, champion,
+          conflicts: rb.conflicts, rebased: rb.files, hunks: m.hunks }];
+        skip(`conflict: ${what}, ${m.hunks} conflicting hunk(s) in a 3-way merge: the drafter's merge slot (D92 addendum 2)`);
+        continue;
+      } else {
+        out.conflicts.push({ round: id, gen: Number(/^g(\d+)-/.exec(id)?.[1] ?? 0), label: srcLabel, files: rb.conflicts });
+        skip(`conflict: ${what}${m.error ? ` (3-way merge failed: ${m.error})` : `, ${m.hunks} conflicting hunk(s) in a 3-way merge`}`);
+        continue;
+      }
+    } else files = rb.files;
+    if (!Object.keys(files).some((p) => files[p] !== champion[p])) { skip("it changes nothing against the current champion"); continue; }
+    if (out.drafts.length >= slots) { skip(`no slot left (the drafter keeps at least one; ${Math.max(0, slots)} for carries)`); continue; }
+    const orig = typeof meta.rationale === "string" ? stripStartLibrarySentences(meta.rationale.trim()) : "";
+    const dropped = e.drop.filter((d) => src[d] !== base[d]);
+    const rationale = `Carried by the operator (${f.decision}): ${f.why} ${operatorCarryMarker(id)}. Its own changes ` +
+      `(${[...new Set(Object.keys(files).filter((p) => files[p] !== champion[p]))].sort().join(", ")}) ` +
+      `${merged ? `3-way merged onto champion ${championId}, no conflicting hunks (${merged.join(", ")})` : "rebased onto the current champion"}` +
+      `${dropped.length ? `, without ${dropped.join(", ")}: its day, nights and dev start from the current library` : ""}.` +
+      (orig ? `\n\n${orig}` : "");
+    const combines = Array.isArray(meta.combines) && meta.combines.every((x) => typeof x === "string")
+      ? (meta.combines as string[]).filter((c) => !e.drop.some((d) => c.endsWith(`/${areaOf(d)}`))) : undefined;
+    out.drafts.push({ label: e.label ?? `carried-${srcLabel}`, rationale, files, round: id,
+      gen: Number(/^g(\d+)-/.exec(id)?.[1] ?? 0),
+      ...(opts.fields && combines?.length ? { fields: { combines } } : {}), ...(merged ? { merged } : {}),
+      operator: { why: f.why, summary: safeSummary(orig), from: id } });
+  }
+}
+
+/** Did a generation of this run before `generation` carry the operator file's source `id` (its rationale's marker)? */
+export function operatorCarriedBefore(runDir: string, id: string, generation: number): boolean {
+  const gens = join(runDir, "gens");
+  if (!existsSync(gens)) return false;
+  const mark = operatorCarryMarker(id);
+  for (const g of readdirSync(gens).filter((d) => /^gen-\d+$/.test(d) && Number(d.slice(4)) < generation)) {
+    const cands = join(gens, g, "cands");
+    if (!existsSync(cands)) continue;
+    for (const c of readdirSync(cands)) {
+      try {
+        const meta = JSON.parse(readFileSync(join(cands, c, "candidate.json"), "utf8")) as { rationale?: unknown };
+        if (typeof meta.rationale === "string" && meta.rationale.includes(mark)) return true;
+      } catch {
+        // a half-written candidate dir carried nothing
+      }
+    }
+  }
+  return false;
 }
 
 /** The rounds whose carry is done (an earlier generation carried it) or happens in this generation (`now`): the
@@ -1566,6 +1740,15 @@ export function carryDossier(outcome: CarryOutcome, count: number, taken: number
   const lines: string[] = [];
   const k = Math.max(0, count - taken);
   for (const d of outcome.drafts) {
+    if (d.operator) {   // D104 addendum: an operator carry of a mechanism that was never tested
+      lines.push("", `## One slot of this generation is already taken: ${d.label} (operator carry)`, "",
+        `${d.label} was drafted in an earlier generation (${d.operator.from}) and never tested: that generation started ` +
+          "every candidate from a reset start library, so its score measured the reset, not this mechanism. The operator " +
+          "puts it in itself, on the current champion and the current library (its start library left out), unchanged " +
+          `otherwise${d.merged ? ` (merged onto the current champion: ${d.merged.join(", ")})` : ""}; you do not draft it.` +
+          (d.operator.summary ? ` What it does: ${d.operator.summary}` : ""));
+      continue;
+    }
     lines.push("", `## One slot of this generation is already taken: ${d.label} (D92)`, "",
       `${d.label} is carried after a rig defect voided it in generation ${d.gen} (${d.round}): its mechanism was never ` +
         `measured, so the operator puts it in itself, unchanged except ${d.merged ? "merged onto the current champion " +
@@ -1573,6 +1756,10 @@ export function carryDossier(outcome: CarryOutcome, count: number, taken: number
         `draft it. Draft the other ${k} slot${k === 1 ? "" : "s"}, each a different mechanism from it and from each other; ` +
         "do not resubmit it.");
   }
+  const ops = outcome.drafts.filter((x) => x.operator).length;
+  if (ops) lines.push("", `Draft the other ${k} slot${k === 1 ? "" : "s"}, ${k === 1 ? "a" : "each a"} different mechanism from ` +
+    `${ops > 1 ? `the ${ops} carried ones` : "the carried one"}${k > 1 ? " and from each other" : ""}; do not resubmit ` +
+    `${ops > 1 ? "them" : "it"} or a near-copy of ${ops > 1 ? "them" : "it"}.`);
   // D92 addendum 2: the merge slot (the drafter's first slot)
   for (const m of outcome.merges ?? []) lines.push(...mergeSlotDossier(m, count, taken));
   for (const c of outcome.conflicts) {
@@ -3011,10 +3198,14 @@ export default function janePack(): Pack {
       } else if (startLibraryOn(examFile) && examFile.start_library?.required && rctx.generation >= examFile.start_library.required.gen) {
         console.error(`D78: no required start-library candidate in generation ${rctx.generation}: ${why}`);
       }
-      for (const { round, gen: _g, merged, ...d } of plan.carry.drafts) {
+      for (const { round, gen: _g, merged, operator, ...d } of plan.carry.drafts) {
         pendRequired("carry", d.label, d.files, rctx.champion);
-        console.error(`D92: generation ${rctx.generation} carries "${d.label}" (round ${round}, voided for a rig defect` +
-          `${merged ? `; 3-way merged onto the champion: ${merged.join(", ")}` : ""})`);
+        console.error(operator
+          ? `D104: generation ${rctx.generation} carries "${d.label}" (operator carry of ${round}: ${operator.why}` +
+            `${merged ? `; 3-way merged onto the champion: ${merged.join(", ")}` : ""}; changes ` +
+            `${Object.keys(d.files).filter((p) => d.files[p] !== rctx.champion[p]).sort().join(", ")})`
+          : `D92: generation ${rctx.generation} carries "${d.label}" (round ${round}, voided for a rig defect` +
+            `${merged ? `; 3-way merged onto the champion: ${merged.join(", ")}` : ""})`);
         out.push(d);
       }
       // D92 addendum 2: no draft for a conflicting carry; the drafter's first slot is its merge (the lint holds the rest)
