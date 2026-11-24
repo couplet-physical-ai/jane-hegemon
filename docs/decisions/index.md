@@ -7354,3 +7354,52 @@ before its sealed final has read. (b) A dev promotion of lineage 10 is reported 
 final", and the lineage's champion is adopted only by the final, as always. (c) The same holds for every later
 lineage that runs with the D115 tolerances: its end rule must put the sealed final directly after each promotion
 (end at the first promotion), or it must not use those tolerances. The sealed tasks are never read twice.
+
+## D120: lineage 9's promotion is the night library's carry-over, not the candidate's idea; how that is read, and what changes (Hegemon, Nov 24 17:52Z; before any lineage-10 cell)
+
+Source: `/data/jane-hegemon/diag/l9-g1-report.md` (worker jh-g1-report; dev and guard records only).
+
+| arm | first night's library | second night's library |
+|---|---|---|
+| stored champion (generation 0) | 0.702 | 0.764 |
+| the same champion, re-scored in generation 1 | 0.710 | 0.771 |
+| planner-searched geometry | 0.745 | 0.758 |
+| naming the item with checks | 0.757 | 0.756 |
+| floor notes plus release (promoted) | 0.758 | 0.769 |
+
+1. **What was measured.** A dev score is the mean of a candidate's two night libraries. The champion's first
+   night missed the blocked-door conditions of the two known cabinet-door tasks (T932, T933); its second night
+   won them. Every generation-1 candidate won them on both nights. Nine tenths of the promoted candidate's gain
+   over the re-scored champion is those cells; without the two tasks it is +0.002 (and +0.008 over the stored
+   one) and no candidate passes. No candidate's night scores above the champion's own second night.
+2. **So the gate's verdict stands and its reading changes.** The promotion was made by the registered gate and is
+   not undone; the sealed final runs as the one held-out touch. But what was promoted is not shown to be a
+   better harness: the two carried lineage-8 ideas, measured as ineffective before, passed the same gate for the
+   same reason. Reports say: "generation 1's gain is a skill the night libraries learned (opening a door that
+   is blocked); every candidate inherited it and the champion's own later night had it. The promoted idea
+   itself is not shown to help."
+3. **The fault in the comparison** (to be confirmed in code by worker jh-night-credit): the champion's score
+   keeps the mean of an early and a later night, while a candidate of the next generation starts from what the
+   champion had already learned. A candidate with an unchanged harness then beats the champion whenever the
+   champion's later night learned something the earlier one had not. The same-generation re-score (D105, D113)
+   does not remove it: it re-runs the same two libraries. The gate simulations of D115 and D119 do not hold it
+   either: they model run-to-run noise, not this.
+4. **The component ledger:** the three generation-1 components of lineage 9 are marked "confounded by library
+   carry-over; like-for-like effect not shown" and are not counted as wins when the next drafts are briefed.
+5. **Lineage 10, fixed now:** its gate is not changed again (one switch, D119, is enough change one hour before
+   a freeze, and the lineage ends at generation 1's verdict whatever it is). Its generation-1 report gives,
+   beside the gate's verdict, the like-for-like comparison: each candidate against the champion's latest night
+   library on the same-generation re-score's cells, with its lower bound. A promotion whose like-for-like lower
+   bound is not above zero is reported as "library carry-over; the idea is not shown to help" and its component
+   is entered in the ledger that way. No lineage-10 result is an input to this rule.
+6. **Lineage 11:** the champion is measured like a candidate: in each generation the champion's harness runs
+   its own nights from the same start library as the candidates, and the gate compares against that. Worker
+   jh-night-credit writes the design; it goes in with lineage 11's exam, ahead of everything but the renderer
+   trace (D117 rule 6).
+7. **Lineage 10's seed stays as the rule wrote it** (the promoted candidate's first-night library, 0.758): it
+   carries the door skill, and it cannot be told apart from the champion's second night (0.764; one night's
+   noise is about 0.018). Choosing another library now would be choosing afterwards.
+8. Also from the same report, for the record: the flip rate of every lineage-9 task with Jane's library under
+   the standard boot (71 of 1,118 outcomes, 6 %; T937 54 %, T911 25 %, T914 19 %); no rig drift between
+   generations (0.6 of one noise width); with the GPU model held fixed the gain over the re-scored champion
+   falls to +0.005 to +0.010 (D114 already keeps lineage 10's scored cells on one GPU model).

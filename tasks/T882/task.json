@@ -1,0 +1,495 @@
+{
+ "id": "T882",
+ "title": "Stand the microfilm reel box in the scan cradle, barcode end to the reader",
+ "setting": "Records store, wire sorting rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a slim grey microfilm reel box with a blue flap standing on the deck, a pale grey scan cradle with a fixed-mount barcode reader on the deck left of the tray, a shallow grey re-file tray with a tray card on the deck's right end, a grey re-file tote on a stand to the left, two lower decks of archive boxes, a roll of box labels, a bundle of folder ties and a retrieval slip on the deck's far half; tall grey archive shelving full of white and kraft archive boxes with printed end labels, an aisle to the next row, a records trolley and a retention schedule on the wall around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows between the shelving rows.",
+ "objects": [
+  "carton: slim grey archival-board box of a microfilm reel, 46 x 12 x 55 mm, a blue printed flap on top at its barcode end and a barcode label on that end face, 35 g, standing on the rack's top deck",
+  "scan cradle: pale grey moulded polypropylene block with one plain slot 53 x 15 mm, 30 mm deep, chamfered, on the deck left of the tray, with a fixed-mount barcode reader just beyond the slot's far end, its window facing the slot"
+ ],
+ "goal": "The box stands all the way down in the cradle's slot with its barcode end at the reader (the slot's far end), upright, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:reversed",
+   "what": "the box stands turned end for end (its barcode end toward the robot): it would go into the slot as it is, but the reader reads only the barcode end, so the robot must notice and turn it half round on the way"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:reversed"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:reversed": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T882.routine:Routine",
+ "gt": "tasks.T882.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Records store, staging rack, returns scan: the slim grey microfilm reel box (about 46 mm by 12 mm and 55 mm tall, a blue flap on top at its barcode end) is standing on the top deck. Stand it all the way down in the slot of the pale grey scan cradle on the deck, left of the grey tray, so the reader logs the return. The slot takes the box either way round, but the reader sits at the far end of the slot and reads only the barcode end: the blue-flap barcode end must go to the far end, facing the reader.",
+ "station_label": "Exowatt Austin records store, sorting rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "carton": {
+    "at": [
+     0.46,
+     0.0,
+     0.8135
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 15
+   }
+  },
+  "conditions": {
+   "v:reversed": {
+    "items": {
+     "carton": {
+      "yaw_deg": 180
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "carton",
+   "size": [
+    0.046,
+    0.012,
+    0.055
+   ],
+   "mass": 0.035,
+   "mu": 0.45,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.46,
+    0.0
+   ],
+   "half": [
+    0.08,
+    0.1
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.43,
+    -0.15
+   ],
+   "half": [
+    0.001,
+    0.001
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.026
+  },
+  "place_check": {
+   "center": [
+    0.43,
+    -0.15
+   ],
+   "half": [
+    0.025,
+    0.009
+   ],
+   "surface_z": 0.79
+  },
+  "keyed": {
+   "key_rgb": [
+    31,
+    79,
+    160
+   ],
+   "key_yaw_deg": 0.0,
+   "grip_depth_seated": 0.016
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "movable": []
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "box_down_in_the_slot",
+    "kind": "in_slot",
+    "object": "carton",
+    "slots": [
+     [
+      0.43,
+      -0.15
+     ]
+    ],
+    "floor_z": 0.79,
+    "height": 0.055,
+    "tol_xy": 0.0045,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6
+   },
+   {
+    "name": "barcode_end_at_the_reader",
+    "kind": "face_up",
+    "object": "carton",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "toward": [
+     1,
+     0,
+     0
+    ],
+    "max_tilt_deg": 30
+   },
+   {
+    "name": "box_at_rest",
+    "kind": "at_rest",
+    "object": "carton"
+   },
+   {
+    "name": "box_released",
+    "kind": "released",
+    "object": "carton",
+    "opening_min": 0.016
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "scan_cradle"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "carton"
+   ],
+   "of_color": [
+    "#b9b4a6",
+    "#1f4fa0"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#cfccc4"
+   ],
+   "roughness": 0.9,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#8f9499",
+    "#a7acb1",
+    "#5b5e61",
+    "#3d4247"
+   ],
+   "roughness": 0.4,
+   "metallic": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#ece8de",
+    "#e6e1d5",
+    "#e9e4d9",
+    "#d9d3c4",
+    "#fbfaf6",
+    "#f2f2ee"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b39468"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#9a968c",
+    "#86827a"
+   ],
+   "roughness": 0.5,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#3a5f8c",
+    "#7a1c16"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_FileCabinet_01",
+   "at": [
+    -0.4,
+    -2.5,
+    0.0
+   ],
+   "yaw_deg": 90
+  },
+  {
+   "asset": "office:SM_Printer",
+   "at": [
+    0.0,
+    2.6,
+    0.0
+   ],
+   "yaw_deg": -90
+  },
+  {
+   "asset": "office:SM_PaperStack_A",
+   "at": [
+    0.9,
+    -2.3,
+    0.86
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    1.2,
+    0.0
+   ],
+   "yaw_deg": 180
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 11,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "family": 8,
+ "origin": "first-time",
+ "scene_sha256": {
+  "mjcf": "f212625ad9ec5a8bdb232b3bbc53a623c324b7ef4efe5805fd1a8eb0e39f7f9d",
+  "usd": "39ff502b226c4689c3e689a20d200717f5cebc93d4f08a5d3612f5567b6228b2",
+  "isaac": "1ecfaa733e6b71f98a2f3dadc9ec06354ec70a5a5e8cc75cbf6a77f2c4808902",
+  "realism": "5b31cd718c14357682051abdab5ed17bbfa303f1525917acc263738d7b4472e6",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "5ec6bb6953ed58bd78e74390053b115804e83d548a9f3f1e18166918e5fd4a2a",
+  "realism4": "6206f7b2f1fe403ad869e551b46e8033f2d4086cc50ad4347db5d5aa3d07f4c8"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 16,
+   "n": 16,
+   "success": 8,
+   "mean": 0.5,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T882/nominal/reg": 1.0,
+    "T882/nominal/hard": 1.0,
+    "T882/v:reversed/reg": 0.0,
+    "T882/v:reversed/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T882/reference/20261124T1715Z",
+   "box": "jh-jh-era2-f7-known-1",
+   "lanes": 2,
+   "decision": "D83",
+   "at": "2026-11-24T17:28Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T17:37Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T882/nominal/reg": 1.0,
+    "T882/nominal/hard": 1.0,
+    "T882/v:reversed/reg": 1.0,
+    "T882/v:reversed/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "1d03555669c723b6",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T882/20261124T1715Z"
+ },
+ "jane_smoke": {
+  "lab": "0c2757a",
+  "boot": "standard",
+  "library": "lineage 9 seed champion (runs/lineage-9/seed-harness + seed-library 4e311201), L2 on",
+  "script": "scripts/era2_jane_smoke.py",
+  "cells": "validation offsets +16,+17 x reg,hard per condition",
+  "made_by": "era2-f8-s3",
+  "run": "/data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f8-s3-20261124T164741Z",
+  "box": "i-0c7b4c12aa47986e6 (jh-jh-era2-pool-2, g6e.8xlarge ap-northeast-1)",
+  "v:reversed": "n 4: won with Jane calls 4, won with 0 calls 0, lost with calls 0, lost with 0 calls 0: reaches Jane"
+ },
+ "records": {
+  "lab": "0c2757a (standard boot)",
+  "teacher": "checks 1,4,5 on i-0996adfdaa0cda44a (jh-jh-era2-f7-known-1, g7.8xlarge, RTX PRO 4500, us-east-1), run T882/20261124T1715Z: 16/16",
+  "reference": "D83 reference on i-0996adfdaa0cda44a (same box), run T882/reference/20261124T1715Z: 8/16 = 0.50 (nominal 1.0/1.0; v:reversed 0/0). Exploratory pool-2 reference T882/reference/20261124T1655Z: 0.50",
+  "teacher_smoke": "pool-1, T882/smoke-20261124T164741Z: 4/4",
+  "canary": "NOT ASKED: unshown spare (Hegemon 17:05Z registration in era2/canary-log.md: shown only if T880 or T881 failed pooled; both passed)",
+  "d111": "nominal won by the teacher (8/8) and the reference (8/8); v:reversed won by the teacher (8/8) and after a Jane call (4/4)",
+  "note": "T882 carries T880's decision (barcode end to the reader) in another room (T519's records store). If it is ever admitted as direct-known, T880's challenge becomes a kind Jane trains on: the family's first-time score would then measure transfer of a known decision to a new job and room, not a new decision.",
+  "by": "era2-f8-s3"
+ },
+ "pool": "pending",
+ "spare": "era2-f8-s3, Nov 24: unshown spare candidate of family 8 (Hegemon 17:05Z: shown to the canary only if T880 or T881 failed pooled; both passed). Every record but the canary is made on lab 0c2757a."
+}
