@@ -88,8 +88,10 @@ interface ExamFile {
   start_library?: StartLibraryKey;
   /** lineage 10+ (D105 item 2, pre-registered): the champion is scored again in every generation from `from_gen` (default
    * 1) on the candidates' dev cells, interleaved with their dev arms; `gate: true` makes selection also require the
-   * candidate to pass the statistic against that same-generation score. Absent: lineages 1-9 exactly as before. */
-  champion_repeat?: { gate?: boolean; from_gen?: number; guard?: boolean };
+   * candidate to pass the statistic against that same-generation score. Absent: lineages 1-9 exactly as before.
+   * `lanes: "first"` (lineage 10+): the repeat's dev arms go first among scored arms for lanes and L2-on slots
+   * (stage/lanes.py `lanes_first`; a night's rehearsal stays ahead). Absent: the repeat competes as an ordinary arm. */
+  champion_repeat?: { gate?: boolean; from_gen?: number; guard?: boolean; lanes?: "first" };
 }
 
 /** D78: exam `start_library` (stage/startlib.py check_key has the schema). library_sha "" = not yet built. */
@@ -190,6 +192,16 @@ export function partsFor(exam: Pick<ExamFile, "first_time">): Record<string, { w
 export function guardRepeatOn(examFile: { lane_boot?: string; champion_repeat?: { guard?: boolean } }): boolean {
   // D109 rule 6 does not depend on the boot: champion_repeat.guard turns it on without lane_boot (D112 rule 1's fallback)
   return examFile.lane_boot === "paused" || examFile.champion_repeat?.guard === true;
+}
+
+/** D105 (exam champion_repeat.lanes = "first", lineage 10+): stage.round eval's extra arguments for the champion repeat:
+ * ["--lanes-first"] (its dev arms first among scored arms, stage/lanes.py `lanes_first`), else [] (as before). Any other
+ * value is refused when the pack loads. */
+export function repeatLaneArgs(examFile: { champion_repeat?: { lanes?: unknown } }): string[] {
+  const v = examFile.champion_repeat?.lanes;
+  if (v === undefined) return [];
+  if (v !== "first") throw new Error(`exam champion_repeat.lanes ${JSON.stringify(v)}: want "first" (or no key)`);
+  return ["--lanes-first"];
 }
 
 /** The guard repeat's tag (evals/<tag>.json, which the core never reads). */
@@ -3187,6 +3199,7 @@ export default function janePack(): Pack {
   // operator's switch; with gate: true the selection gate needs it (janeRepeatGate), so a candidate's dev evaluate waits for it
   const repeatGateFrom: number | null = examFile.champion_repeat ? Math.max(1, Number(examFile.champion_repeat.from_gen ?? 1)) : null;
   const repeatGate = Boolean(examFile.champion_repeat?.gate);
+  const repeatLanes = repeatLaneArgs(examFile);   // [] without champion_repeat.lanes: the old eval arguments exactly
   let lastRunDir: string | null = null;
   const REPEAT_POLL_MS = Number(process.env.JH_REPEAT_POLL_S ?? 60) * 1000;
   const championRepeat = (runDir: string, champion: CandidateRef, generation: number, ids: string[]): void => {
@@ -3203,8 +3216,8 @@ export default function janePack(): Pack {
         await event(runDir, { event: "champion-repeat", gen: generation, state: "started", champion: champion.id, tag, why: sw.why });
         const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
         await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps }));
-        const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "dev", "--tag", tag, "--scenarios", scenFile, ...(fake ? ["--fake"] : [])],
-          join(runDir, "rounds", champion.id, `${tag}.log`), generation);
+        const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "dev", "--tag", tag, "--scenarios", scenFile,
+          ...repeatLanes, ...(fake ? ["--fake"] : [])], join(runDir, "rounds", champion.id, `${tag}.log`), generation);
         const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
         await mkdir(join(runDir, "evals"), { recursive: true });
         await writeFile(`${cache}.tmp`, JSON.stringify(runs));
