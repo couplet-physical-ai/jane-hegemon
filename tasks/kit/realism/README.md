@@ -12,6 +12,7 @@ that make the layer: any change is a new key, and an existing task's layers and 
 | 4 | `level4.py` | `kit4-…` | the room's image-based light and RTX settings, photographed carton meshes for cartons |
 | 5, 6 | `level5.py`, `level6.py` (D79, D87) | `kit5-…`, `kit6-…` | experiments (authored heroes); not used by lineages 8-9 |
 | 7 | `level7.py` (D99 notes 10-11) | `kit7-…` | **lineage 10:** worn, finished objects for every object the kit builds |
+| 8 | `level8.py` (D99 note 20) | `kit8-…` | level 7 seen through the sensor's linear response instead of Kit's ACES film curve (candidate; no exam) |
 
 ## Level 7: worn, finished objects (lineage 10)
 
@@ -51,6 +52,18 @@ A task selects level 7 with `"dressing_level": 7`: `python3 -m tasks.kit.realism
 `isaac/realism7.usda` (+ `isaac/realism7/*.jpg`), pins `scene_sha256.realism7` and records `realism.l7_key`.
 `tasks.kit.stage` sublayers it over `realism4.usda` only when the episode's kit params carry that key. A level-2 task
 needs levels 3 and 4 built first (`python3 -m tasks.kit.realism.level3 <TID>`, `... .level4 <TID>`).
+
+## Level 8: the sensor's response (D99 note 20, candidate)
+
+Level 8 adds no layer: it is level 7's scene with one root render setting, `rtx:post:tonemap:op` 6 -> 1. lab-world
+tone-maps every camera with Kit's ACES filmic operator, which lifts middle grey by about 0.6 stop and rolls highlights
+off (scene-linear 1.0 -> 8-bit 233, 2.0 -> 247), so our frames almost never clip; a CMOS sensor is linear to
+saturation, and the camera's own curve comes afterwards from the camera model (veil/camera3.py). On real footage of
+the same arm pair and camera kit (another room, not our cell) clipped-per-near-white pixels are 0.41-0.67 in the top
+view against 0.04 on level 7 and 0.68 on level 8 (`lineages/lineage-10/render.md`). Select with
+`python3 -m tasks.kit.realism.level8 <TID> --select` after level 7; `--check` proves the composed stage is level 7's
+but that line. P4a stages take the same setting from the lab server (`LAB_RENDER_LOOK=sensor-linear-v1`,
+physical-ai-lab a74bcfb+). It costs nothing to render (the post pass runs one operator or the other).
 
 ### What makes a kit-built object look made (for authors)
 
