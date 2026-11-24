@@ -746,5 +746,19 @@
   "the routine's seated check is 0.2 mm too tight on width and missed 2 of 18 seated cells in the final teacher run (it errs toward reporting a failure, so it can only lower scores and trigger a needless recovery)",
   "the 3 cm descent into the holder's mouth at stroke speed overshoots up to 7.6 mm toward the notch mid-descent: 6 of 24 final teacher cells tipped that way (ground truth 18/24, robot-verified 16/24)",
   "nominal/reg is exactly at the 0.50 learnability floor (2 of 4)"
+ ],
+ "routine_history": [
+  {
+   "routine": "v1",
+   "commit": "895aa73",
+   "made": "every validation record in this file (lineage 9 attempt; dropped on the canary)"
+  },
+  {
+   "routine": "v2",
+   "made": "no record yet: lineage-10 routine (era2-f8-ft-2, Nov 24 ~00:40Z)",
+   "changes": "each steady-error reading 0.3 s after the last move (v1 read 0.15 s after a move and chased its tail); the last 3 cm into the holder's mouth at a quarter of the contact caps (2.1-2.2 s; v1's stroke speed overshot up to 7.6 mm toward the notch, the kit's contact timing still 5.6 mm, now <= 2.7 mm); the seated check's width bound 12 + 12 mm (v1's +8 mm missed 2 of 18 seated cells)",
+   "smoke": "12/12 (offsets +16/+17, every scenario) on pool-2 i-0c7b4c12aa47986e6 (g6e.8xlarge, iteration class, lab 936e765): sealed/ft-validate/T985/smoke-20261124T002724Z; the contact-timing variant before it 11/12 on pool-1 (the 1 miss: the 5.6 mm mid-descent overshoot)",
+   "lineage_10": "all records are made again on the lineage-10 world (compliant pads, the part-in-pad offset fix, the new look): handoff /data/jane-hegemon/era2/handoff-era2-f8-ft-2.md"
+  }
  ]
 }
