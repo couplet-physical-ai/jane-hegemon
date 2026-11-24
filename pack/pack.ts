@@ -3595,7 +3595,7 @@ export default function janePack(): Pack {
   if (repeatGate && repeatGateFrom !== null) {
     console.error(`D113: the selection gate reads the same-generation champion closed from generation ${repeatGateFrom} (rules 2-4); ` +
       (coreVoidHook() ? "this hegemon core records a void generation (Pack.voidGeneration)"
-        : "this hegemon core has NO Pack.voidGeneration: a void generation would be recorded as champion retained and move the streak (D113 rule 3 needs the core change)"));
+        : "this hegemon core has NO Pack.voidGeneration: a void generation would be recorded as champion retained and move the streak (D113 rule 3 needs hegemon PR #18, Pack.voidGeneration)"));
   }
   return pack;
 }

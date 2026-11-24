@@ -1,0 +1,153 @@
+D113 (the champion repeat first; the gate fails closed) for lineages/lineage-10/BOUNDARY.md and pack/ADOPTION-RULE.lineage-10.md:
+worker jh-gate-closed, Nov 24 2026. NOT for the driver (it applies only boundary.patch) and NOT applied to main by this
+worker: era2-freeze-l10 applies it by hand before the freeze (git apply --check, then git apply), AFTER
+lineages/lineage-10/repeat-first-BOUNDARY.patch (base: origin/main fdbfddf4's BOUNDARY.md with that patch applied, and
+origin/main's ADOPTION-RULE.lineage-10.md). The rule file is pre-registered: of the two Selection paragraphs this patch
+writes, keep exactly ONE before the freeze: the first if l10-gate-closed is merged (and hegemon PR #18 is in
+~/src/hegemon), the second (the D113 rule 7 interim) if it is not. No threshold beyond D113's 90 % and 6 h.
+Everything above the first --- line is ignored by git apply.
+
+diff --git a/lineages/lineage-10/BOUNDARY.md b/lineages/lineage-10/BOUNDARY.md
+index d788ea3..4a6fe02 100644
+--- a/lineages/lineage-10/BOUNDARY.md
++++ b/lineages/lineage-10/BOUNDARY.md
+@@ -289,18 +289,89 @@ cells) were ordinary jobs among every candidate's dev arms; lineage 10's selecti
+   (not pushed): their conflicts (pack/pack.ts, guardrepeat.test.ts; stage/lanes.py's cell-bundle hunks) are the
+   squash-merge duplicates only; resolved to the branch side, every file equals the branch (both are already on main).
+   Do not merge those two branch tips again.
+-- **What the D105 gate does if the repeat is unfinished (facts; NOT changed by this branch):** see
+-  `/data/jane-hegemon/era2/freeze-l10.md` "jh-repeat-first". In short: the candidate's dev evaluate waits for the
+-  repeat without its own bound (the eval's last-resort cap JH_ROUND_CAP_S = 36 h); a failed or missing repeat makes
+-  every candidate fail ("not measured: no selection"), the champion is retained and the plateau streak counts it; a
+-  partial repeat gates on its valid cells only (no 90 % rule); after a pack restart a candidate whose dev arm is
+-  already cached is judged with NO D105 gate (the gate needs `lastRunDir`, set only by evaluate). Hegemon decides.
++- **What the D105 gate does if the repeat is unfinished:** closed by `l10-gate-closed` (D113 section below), which
++  contains this branch: merge `l10-gate-closed` INSTEAD of `l10-repeat-first`.
+ - **A later dry run must cover** (dry3 runs without this): a generation >= 1 with `lanes: "first"` in the exam, on
+   shared lanes with candidates' dev arms: the `champion-repeat finished` event before every candidate's dev
+   `arm-complete`; `lanes-waiting` events with reason "champion repeat first" on candidate arms; an L2-on slot handed
+   to the repeat at the cap; the night rehearsals' timing unchanged; and a pack restart after one candidate's dev arm
+   is cached (the gate hole above).
+ 
++
++## D113: the gate fails closed (jh-gate-closed, Nov 24; branch `l10-gate-closed`, contains `l10-repeat-first`)
++
++D113 rules 2-4 (overseer + Hegemon, 13:01Z; rule 7 13:03Z). Only where the exam has `champion_repeat.gate` (lineage
++10's rule); without it every path is lineage 9's byte for byte.
++
++- **Merge `l10-gate-closed` INSTEAD of `l10-repeat-first`** (it is that branch plus D113), at the same place in P2.
++  **First, in `~/src/hegemon`: hegemon PR #18** (`d113-void-generation`: optional `Pack.voidGeneration`, the exported
++  arm bar). Absent hook = the core exactly as before, so it can land any time before lineage 10 starts; lineage 9 never
++  calls it. Without it the pack still fails closed, but a void generation is recorded by the core as "champion
++  retained" and moves the streak (the pack prints that at load and in the void's lineage.log line).
++  **And the driver patch** `lineages/lineage-10/gate-closed-driver.patch` (scripts/lineages.py, applied in Hegemon's
++  window; `git apply --check` clean on main): the era-2 step end rule treats a void generation as no verdict and applies
++  at the next generation's verdict; the verdict rows say "void". Without it a void generation 1 of lineage 10 ends the
++  lineage as if the champion were retained (`end_after_gen` 1) and its carried candidates never run.
++- **Exam keys:** none new. `"champion_repeat": {"gate": true, "from_gen": 1, "guard": true, "lanes": "first"}` as in
++  the repeat-first section; D113's 90 % and 6 h are code constants (the 90 % is the core's own arm bar).
++- **Rule 2:** the repeat counts only with at least 90 % of the dev split's expected runs valid (hegemon `armComplete`,
++  the bar a candidate's dev arm passes; with an older core the same inline expression, pinned by a test); the paired
++  comparison uses the cells valid on both sides (`compare`).
++- **Rule 3:** before any candidate is gated the pack settles the repeat (`pack/repeatgate.ts` `settleRepeat`, in the
++  pack's screen once every round has ended, and before a candidate's dev evaluate returns): complete -> no wait (the
++  normal case with `lanes: "first"`); still running -> wait; ended without its file -> run once more under its own tag
++  (stage keeps its finished arms); stored but short -> its cells that are not valid run once more under
++  `g<K>-champ-repeat-r1` (stage eval's new `cells` filter: only those cells, off and on, every kept night; stored
++  cells kept). Bound: 6 h after the last candidate's dev arm finished (newest `rounds/<id>/arms/dev-*.json`). Still
++  short after the one rerun, or at the bound -> **void**: `gens/gen-K/void.json` (cause, the repeat's valid / expected /
++  needed, the rerun, last arm, deadline, the candidates to carry), event `generation-void`, a lineage.log line
++  `gen K VOID (D113 rule 3): ...`, the repeat and guard-repeat runs of K stopped; every candidate's gate reason
++  "generation K is void (D113 rule 3): <cause>"; `Pack.voidGeneration` hands the cause to the core: record.json
++  `void`, no promotion, ledger `note` (no `champion-retained`), the streak unchanged, `state.gen` = K, and the loop
++  goes straight on to K+1. The candidates (but no-change ones and any with an operator ruling) get D92 rulings
++  `rounds/<id>/instrument-void.json` `carry: {gen: K+1}`: generation K+1 carries them like any D92 carry, at most
++  count - 1 (the drafter keeps a slot). Nothing waits for an operator; the only wait is that generation's verdict, at
++  most 6 h after its last candidate's dev arm.
++- **Rule 4:** under the key every dev selection call of a generation >= from_gen goes through the D105 gate (the old
++  `lastRunDir` condition is gone; the pack's screen records the run dir, so a restarted process with every dev arm
++  cached is gated). Rows it cannot find, no run dir, or a short repeat with no void decided -> the gate throws with the
++  reason (the core stops, the driver restarts it, a repeat failure blocks visibly); never a fallback to the stored
++  generation-0 cells, never a skip.
++- **Verdict paths under the key, each tested** (`pack/test/gate-closed.test.ts` unless named): fresh generation (path
++  1); restart / resumed after a crash with cached arms, the core's screen settling from disk (path 2; reproduced on
++  9d9c51e with `gate-closed-tools/repro-d.ts`: no D105 comparison at all; here a throw before screen, the comparison
++  after it); partial repeat -> rerun of exactly its missing cells -> verdict on merged rows (path 3); void at the
++  bound with an injected clock, and a restart after the void (path 4); a carried (D92) candidate; the guard (D109 rule
++  6: the guard repeat is measurement only, its absence neither voids nor blocks; the final and the guard gate are
++  untouched); the real core through a void generation 1 and generation 2's carries (`gate-closed-e2e.test.ts`, both
++  core flavours); the driver's end rule on a void (`scripts/tests/test_void_gen.py`, in the driver patch).
++- **Replay on a copy of lineage 9's live generation 1** (`gate-closed-tools/replay_setup.py` + `replay.ts`; the
++  champion repeat as it stood at 13:35:52Z: L2-off 259 and 295 of 559 cells per night, L2-on done, so 259 of 559 cells
++  valid on both nights; the candidates' dev arms are stand-ins because their nights still run; outputs in
++  `/data/jane-hegemon/era2/gate-closed-replay/`): the rerun asked for the 300 missing cells, then void at the injected
++  bound (record `void`, streak 0, 3 rulings; generation 2 would carry 2 of the 3, the third "no slot left"); the rerun
++  completed -> the normal D105 verdict; the same copy with 9d9c51e's pack: all three candidates judged with no D105
++  comparison at all.
++- **Lineage 9 unchanged:** digest acde8da4dc8fe2ab match + check-ready PASS from the branch (`push_digest.py`);
++  bundle content id c29d50327 = main; no lineage exam on main has the gate key besides lineage 10's.
++- **Interim (D113 rule 7), only if `l10-gate-closed` is NOT merged** (then merge `l10-repeat-first` alone and keep the
++  rule's interim paragraph): nothing in the code enforces it today; text alone would let the driver act on a
++  promotion. What must wait for Hegemon's hand-check entry, read from one operator file per lineage, e.g.
++  `driver/d113-handcheck-lineage-10.json` `{"gen": {"1": {"result": "confirmed"|"overturned", "decision": "<log
++  entry>"}}}` written when the entry is in the decisions log: (1) `scripts/lineages.py` `end_rule_retained` (the era-2
++  step's seed carry, "adopted or not"): a champion promoted at a generation >= from_gen with no confirmed entry seeds
++  nothing: lineage 11's override is written from the record's `championBefore` instead; (2) `end()`: `adopted` is
++  false while any promotion lacks a confirmed entry (`ended.json` says "adoption pending the D113 hand check"), so
++  `seed()` never takes its library; the final itself may run (it is a measurement); (3) `verdict_rows` / LAST.md / the
++  reports: "promoted (pending D113 hand check)", never "promoted". The pack needs nothing for it. A void generation
++  pauses promotion only: no wait anywhere. This is a driver patch of about 30 lines in Hegemon's window; not written
++  here (the ruling asks for it only without this branch).
++- **A dry run must show** (one generation >= 1 with the key): the line `D113: ... this hegemon core records a void
++  generation (Pack.voidGeneration)` at the pack's load; `champion-repeat` `accepted` (valid/expected) before the first
++  candidate's gate log line; no `generation-void`. If a box is free, a second run with the repeat's lanes cut short
++  must show `rerun-started` with the missing cells, then either `accepted` or `generation-void` + record `void` + the
++  end rule's "applies at gen K+1's verdict" line, and generation K+1 drafting with the carried candidates.
++
+ ## The order on the night
+ 
+ Rewritten by era2-freeze-l10 (Nov 24, ~11:10Z), line by line what happens; the working log with every result is
+@@ -318,7 +389,9 @@ Rewritten by era2-freeze-l10 (Nov 24, ~11:10Z), line by line what happens; the w
+    driver (it caches the module): without it the boundary would rotate with the old code (no cuts after graduation).
+ 3. **P2, right after P1:** `l10-narrow`, `l10-cell-bundle`, `l10-paused-boot` (code only, key-gated), the reference
+    arm in its own unit (lineage 10+), the night box's /usr sync fix, the kit's last sealed-id mentions, a test fix.
+-   Then `l10-repeat-first` (code only, key-gated: the champion repeat first among scored arms, D105 section above).
++   Then `l10-gate-closed` INSTEAD of `l10-repeat-first` (code only, key-gated: the champion repeat first among scored
++   arms, D105 section above, and the gate closed, D113 section above), after hegemon PR #18 in ~/src/hegemon; the
++   driver patch `gate-closed-driver.patch` in Hegemon's window.
+    After P1 lineage 9 reads none of it (lanes pinned 1ba3aae, final pinned, no night/ file, no runtime-key input).
+ 4. **The cut-off** (Hegemon: lineage 9's generation-1 nights have ended): tasks READY on main then are the exam's.
+    **P3:** `l10-veil-scrub` + the folded `boundary.patch` (vlm cells + narrow night order + D110's frozen veil hunks)
+diff --git a/pack/ADOPTION-RULE.lineage-10.md b/pack/ADOPTION-RULE.lineage-10.md
+index 7685dd2..a3d0179 100644
+--- a/pack/ADOPTION-RULE.lineage-10.md
++++ b/pack/ADOPTION-RULE.lineage-10.md
+@@ -286,9 +286,25 @@ As in lineage 2, the candidate must pass all of these:
+   libraries are run again on every dev cell (L2 off and L2 on, `evals/g<K>-champ-repeat.json`). These arms are started
+   with the generation's first candidate dev arm and run on the same lanes during the same hours, so rig drift between
+   generations cannot move a candidate's verdict. A candidate passes selection only if it passes both comparisons.
+-  If the same-generation score is missing (the repeat arm failed or did not finish), no candidate of that generation is
+-  selected. The generation is recorded as "the same-generation champion was not measured" and the plateau counter
+-  advances as for a generation without a winner. Among passing candidates, the winner is still the one with the
++  The repeat's arms take free lanes before the candidates' scored arms (exam `champion_repeat.lanes: "first"`). The
++  same-generation score counts only when at least 90 % of the champion's expected dev cells are valid in it, the same
++  bar a candidate's dev arm must pass; the paired comparison uses the cells valid on both sides. If, when the
++  candidates have been scored, the repeat is missing or below that bar, its missing cells are run once more (the cells
++  already measured are kept). If it is still below the bar after that, or 6 hours after the last candidate's dev arm
++  finished, whichever comes first, the generation is **void**: no candidate is promoted, the champion is not recorded as
++  retained, the plateau counter does not move, and the generation's candidates are carried into the next generation by
++  the carry path of D92 (as many as leave the drafter one slot). The generation's record, its events and lineage.log
++  name the void and its cause. A void generation is not a verdict for the step's end (`era2_step.end_after_gen`): the
++  lineage goes straight on and the end applies at the next verdict. The gate never judges a candidate without the
++  same-generation score: if it cannot find it (after a restart, a moved run directory, a stored arm), the lineage stops
++  with the reason; it never falls back to the stored cells and never skips the comparison.
++  *If the gate code of D113 rules 2 to 4 is not in this lineage, this paragraph replaces the one above (D113 rule 7):*
++  the repeat's arms take free lanes first and selection uses the same-generation score as written above, but no
++  promotion is final until Hegemon has checked the same-generation repeat by hand against D113 rules 2 and 3 (the
++  repeat's valid share per arm, the paired cells, and the verdict recomputed on them) and written that check into the
++  decisions log. Until that entry exists a promoted candidate is not adopted, seeds nothing and is not reported as
++  promoted. A void generation pauses promotion; it is not a hold on the lineage: the lineage goes straight on to the
++  next generation. Among passing candidates, the winner is still the one with the
+   largest objective delta against the stored cells. The drift (the same-generation score minus the stored cells,
+   paired, 90 % interval) and each candidate's delta against the same-generation score are reported beside the official
+   numbers (`gens/gen-K/pairing.json`, `generation-pairing` event). Neither is used for anything other than this gate.
