@@ -211,7 +211,8 @@ timeout 10800 python3 scripts/rehearse.py --exam pack/exams/lineage-10.json \
 | `usetime` | the night's use-time readers on the exam's real sets (D106: frames_extra admission and pick, trainset per-cell rule, vlm multiscene, vla key) | real |
 | `conformance-g0-boxes` | the box probe of the booked boxes, once the core's first lane is up (the bundle is on the box) | real, read-only |
 | `refarm` | D83 F_ref on the first-time dev cells (`stage.refarm run`, results in `OUT/refarm`) | capped (`--refarm-cap`, one per task first), 1 lane |
-| `gen0-day`, `gen0-night`, `gen0-dev-off`, `gen0-dev-on`, `gen0-guard`, `gen0-state` | the hegemon core (`cli.ts run --pack pack --domain harness --generations 1 --candidates 1 --drafter bedrock`, `JH_EXAM` = the exam, `--out OUT/run`): stage.round's day shift, Jane's real night (workspace, trainset, frames_extra, GPU train, VLM/VLA refresh, rehearsal cells, the Rust build and lab check, ship decision, library out under `OUT/libs/rounds/run/`), dev L2 off and on, guard (D63 guard-with-dev), the core's gen-0 record | every lane arm capped to a coverage subset (`--cap`, default 24); the night's wall cap at most `--night-min`; the night's sandbox in the `jh-rehearse.slice` (8G) |
+| `gen0-day`, `gen0-night`, `gen0-dev-off`, `gen0-dev-on`, `gen0-guard`, `gen0-state` | the hegemon core (`cli.ts run --pack pack --domain harness --generations 1 --candidates 1 --drafter bedrock`, `JH_EXAM` = the exam, `--out OUT/run`): stage.round's day shift, Jane's real night (workspace, trainset snapshot, frames_extra stations, and whatever she uses of rehearsals, GPU train, VLM refresh, the Rust code gate; the ship decision; library out under `OUT/libs/rounds/run/`), dev L2 off and on, guard (D63 guard-with-dev), the core's gen-0 record | every lane arm capped to a coverage subset (`--cap`, default 24); ONE night (`--nights`, the exam may ask 2); its wall cap at most `--night-min` (default 60: at 25 Jane judged no rehearsal could finish and shipped nothing, so the ship path went unexercised); the night's sandbox in `jh-rehearse.slice` (8G, 300% CPU); the night row says what Jane did NOT exercise |
+| `night-gate` | `night.jlbuild gate` (Rust build, clippy, tests, replay on the day's logs) on the night's library_out, when Jane's night ran no gate (work dir under `/data/floor`: the sandbox refuses /data/jane-hegemon) | real, direct |
 | `pack-side` | core `compare` + `selectionGate` + the pack's gate (families, regressions, first-time L2-on) on gen 0's dev arm self-paired (the code path, not a verdict), the per-family lines, the gen-1 dossier's sections, D83 F against F_ref | real; D105's pairing report needs gen 1's verdict and is listed as not run |
 | `gen1-required`, `gen1-draft`, `gen1-day-start` | the core's gen 1: required candidates, ONE real draft through the pack's lint (allowlist, Veil vocabulary, exam leaks, novelty), its round's day shift starts; then the rehearsal stops the core | real, stopped after the first gen-1 shift (or 10 min) |
 | `conformance-g1` | the same check again with the run's lanes on the boxes | real, read-only |
@@ -222,17 +223,22 @@ cells run), one per profile, condition family and part (known / graduated / firs
 L2-on arms pick the same cells. The core expects the capped counts (`pack.ts rehearseExpected`), so the rehearsal's
 exam digest differs from the lineage's (the preflight row prints both); nothing from it is a lineage number.
 
-The knobs (`JH_REHEARSE_CAP`, `JH_REHEARSE_NIGHT_MIN`, `JH_REHEARSE_LAB_COMMIT`, `JH_REHEARSE_BOXES`) are off unless
-`rehearse.py` sets them and **raise** when the run dir is under `/data/jane-hegemon/runs` or `JH_REHEARSE_OUT` holds
-no `REHEARSAL.json`. Lanes: `--book N` books through `scripts/era2_box.py` (held by an `era2_box.py run -- sleep`
-for the whole run, topped up as bookings free, at most 4 per box, a line in `era2/box-share.txt`), only on boxes
-whose `READY.json` lab is the lab the lanes run: a shared box is never re-prepared. `--boxes id:n,...` uses lanes the
-operator booked. Under `JH_REHEARSE_BOXES=@OUT/boxes.json` stage.lanes uses only those boxes, counts only the
-rehearsal's own ledger lanes against its booking, and never jh-l1 / jh-night / jh-mj / jh-parity.
-`--lab-commit SHA` (Hegemon, Nov 24: only when no spare box holds the exam's lab) runs the lanes on that lab tree;
-the table's first line and exit say `lab substituted …: pipeline faults caught, physics and scores not lineage N's`,
-and the conformance lab rows are listed as expected mismatches. An exam whose lab no spare box holds needs an owned
-box prepared to it (`python3 -m stage prepare`), not a shared one.
+The knobs (`JH_REHEARSE_CAP`, `JH_REHEARSE_NIGHT_MIN`, `JH_REHEARSE_NIGHTS`, `JH_REHEARSE_LAB_COMMIT`,
+`JH_REHEARSE_BOXES`) are off unless `rehearse.py` sets them and **raise** when the run dir is under
+`/data/jane-hegemon/runs` or `JH_REHEARSE_OUT` holds no `REHEARSAL.json`. Inside a rehearsal (`JH_REHEARSE_OUT` set)
+stage.round's held-out cells refuse (no Vault release, ever). One box bundle per run: `JH_SRC_REF` = the checkout's
+HEAD at the first launch (`OUT/src-ref`); the preflight row says when the checkout is dirty (the boxes then run HEAD,
+the devbox the working tree). Lanes: `--book N` books through `scripts/era2_box.py` (held by an `era2_box.py run --
+sleep` for the whole run, topped up as bookings free, at most 4 per box, a line in `era2/box-share.txt`), only on
+boxes whose `READY.json` lab is the lab the lanes run: a shared box is never re-prepared. `--lanes-campaign
+jh-era2-rehearse*` (only that name) uses an own campaign's boxes whole: stage.lanes prepares them to the exam's lab,
+which is how an exam whose lab no shared box holds is rehearsed. `--boxes id:n,...` uses lanes the operator booked.
+Under `JH_REHEARSE_BOXES=@OUT/boxes.json` stage.lanes uses only those boxes, counts only the rehearsal's own ledger
+lanes against its booking, and never jh-l1 / jh-night / jh-mj / jh-parity. `--lab-commit SHA` (Hegemon, Nov 24: only
+when no spare box holds the exam's lab) runs the lanes on that lab tree; the table's first line and exit say `lab
+substituted …: pipeline faults caught, physics and scores not lineage N's`, and the conformance lab rows are listed as
+expected mismatches. An exam whose lab no spare box holds needs an owned box prepared to it (`python3 -m stage
+prepare`), not a shared one.
 
 The end is `OUT/TABLE.md` (stage | ran real / shrunk how / skipped why | result | seconds) and exit 1 when a stage
 raised, was skipped without a reason, or produced an empty result (0 cells, no library, no draft).

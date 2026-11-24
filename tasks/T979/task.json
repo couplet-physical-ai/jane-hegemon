@@ -1,0 +1,545 @@
+{
+ "id": "T979",
+ "title": "Stand the wool wash box up green end on top in the job tray",
+ "setting": "Wool merchant's store at dusk, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a tall white boxed bottle of wool wash with a green end lying on its side on the deck, a shallow grey job tray with a tray card on the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of bale tags, a bundle of cotton ties and a pick list on the deck's far half; strapped hessian wool bales, a pallet of paper sacks of scoured wool, steel shelving of mixed cartons with cones of yarn, a pallet of cartons of yarn cones, a slatted grading table with a fleece on it, a bale scale, a pallet truck, empty pallets, an order board and two high windows in the back wall around it.",
+ "lighting": "Normal working light with dusk daylight: two 4000 K fluorescent troffers over the rack and the aisle, and the last blue daylight of dusk coming in through two high windows in the back wall, so the back of the store and the bales are a little cooler than the rack.",
+ "objects": [
+  "wool wash box: tall white printed board box of a bottle of wool wash with a green end panel at the top and a slate product label, 64 x 56 x 155 mm, 0.33 kg, lying on its side",
+  "job tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, with a tray card and a pick list, on the deck's right end"
+ ],
+ "goal": "The wool wash box stands upright with its green end on top, in the job tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:facing",
+   "what": "the box lies with its green end toward the robot, the way no hand can tip it up on its bottom edge from: it has to be turned end for end first (picked up, turned half round in the hand, set down lying in the middle of the deck), then stood up and put in the tray"
+  },
+  {
+   "condition": "v:facing_left",
+   "what": "the box lies on the left of the deck with its green end toward the robot and to the right: turned end for end via the middle of the deck first, then stood up and put in the tray"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:facing",
+  "v:facing_left"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:facing": "isaac",
+  "v:facing_left": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T979.routine:Routine",
+ "gt": "tasks.T979.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Wool merchant's store, wire rack: the boxed bottle of wool wash for the dispatch bench (tall white box with a green end, about 64 x 56 x 155 mm) is lying on its side on the top deck. Stand it upright with the green end on top in the shallow grey job tray on the right end of the deck.",
+ "station_label": "Exowatt Austin wool merchant's store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "wash_box": {
+    "at": [
+     0.5,
+     -0.1,
+     0.814
+    ],
+    "yaw_deg": 75,
+    "rpy_deg": [
+     90,
+     0,
+     0
+    ],
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 6
+   }
+  },
+  "conditions": {
+   "v:facing": {
+    "items": {
+     "wash_box": {
+      "at": [
+       0.46,
+       -0.06,
+       0.814
+      ],
+      "yaw_deg": 255,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   },
+   "v:facing_left": {
+    "items": {
+     "wash_box": {
+      "at": [
+       0.46,
+       0.04,
+       0.814
+      ],
+      "yaw_deg": 225,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "wash_box",
+   "size": [
+    0.064,
+    0.056,
+    0.155
+   ],
+   "mass": 0.33,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.03
+   ],
+   "half": [
+    0.13,
+    0.13
+   ],
+   "surface_z": 0.786
+  },
+  "retries": 2,
+  "wide_m": 0.04,
+  "look_height": 0.3,
+  "movable": [],
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.79
+  },
+  "lift_m": 0.1,
+  "reorient": {
+   "axis": "x",
+   "top_rgb": [
+    46,
+    125,
+    79
+   ]
+  },
+  "rest": {
+   "center": [
+    0.5,
+    -0.1
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.01
+  },
+  "end_for_end": {
+   "say": "the green end of the box points toward the robot: it cannot be stood up green end on top from this side",
+   "end_yaw_deg": -15,
+   "rest": "rest"
+  },
+  "grip_depth": 0.06
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "wash_box_in_the_job_tray",
+    "kind": "in_region",
+    "object": "wash_box",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.87
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "green_end_on_top",
+    "kind": "face_up",
+    "object": "wash_box",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "wash_box_at_rest",
+    "kind": "at_rest",
+    "object": "wash_box"
+   },
+   {
+    "name": "wash_box_released",
+    "kind": "released",
+    "object": "wash_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#e3c31f"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#3f5878"
+   ],
+   "roughness": 0.08,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#d6d4cc"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#bcb3a1"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#a3845a",
+    "#8f7048"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e3dccb",
+    "#c9a46e",
+    "#d6cdb6",
+    "#b8935f",
+    "#e4dccb",
+    "#d9d0bd"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8cfb8",
+    "#26344f",
+    "#8a3a22",
+    "#b8862e",
+    "#6f6a62",
+    "#2e4a36"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#2b4f7a"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7b766d"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#9a7f58",
+    "#7a6a52"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#1f3a5f",
+    "#2a2a2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#24508a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.45,
+    0.9,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 25
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -1.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.1,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 5
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "origin": "first-time",
+ "family": 7,
+ "scene_sha256": {
+  "mjcf": "44651b656fd39dca8c5eac5bab301a0fd0bb7097867a171360ccf9e6506ec244",
+  "usd": "03a6afa63e8c6573ffb13217af2930bc3c4d03ce61e03348f684b4009011cefc",
+  "isaac": "7cb52e1263882362b9c39eb6bd26819172287e613dee312b1d362bd2408dce3d",
+  "realism": "752ae5e3200e3038b3608f79017de14f6ab3613638e7bb9b440e4140832c490a",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "af004dc558f9c48eb2f66a7f03b84678871dd7782c1bde8b19be7ee94dfa69ea",
+  "realism4": "6a0db45452dee05d45296670bb758565ee30ce93b683dc37f3ae74aadfda4503"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T979/nominal/reg": 1.0,
+    "T979/nominal/hard": 1.0,
+    "T979/v:facing/reg": 0.0,
+    "T979/v:facing/hard": 0.0,
+    "T979/v:facing_left/reg": 0.0,
+    "T979/v:facing_left/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T979/reference/20261124T0842Z",
+   "box": "jh-jh-era2-f7-s2-1",
+   "lanes": 1,
+   "decision": "D83",
+   "at": "2026-11-24T09:22Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T09:22Z"
+ }
+}

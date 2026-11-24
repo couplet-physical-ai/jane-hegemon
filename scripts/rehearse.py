@@ -148,7 +148,8 @@ class Rehearsal:
         env = {"JH_EXAM": str(self.exam_path), "PYTHONPATH": str(self.repo), "JH_REHEARSE_OUT": str(self.out),
                "JH_DRIVER_DIR": str(self.out / "driver"), "JH_LIBS": str(self.out / "libs"),
                "JH_REFERENCE_RESULTS": str(self.out / "refarm" / "results"),
-               "JH_REFERENCE_WORK": str(self.out / "refarm" / "work")}
+               "JH_REFERENCE_WORK": str(self.out / "refarm" / "work"), "JH_MODELS_ROOT": str(self.out / "models"),
+               **({"JH_REHEARSE_LINEAGE": str(self.n)} if self.n is not None else {})}
         if self.lab:
             env["JH_LAB_COMMIT"] = self.lab
         env["JH_BASE_LIBRARY"] = str(self.out / "seed-library")
@@ -212,6 +213,11 @@ class Rehearsal:
         if not (self.run / "seed-library").exists():
             (self.run / "seed-library").symlink_to(self.out / "seed-library")
         (self.out / "driver").mkdir(exist_ok=True)
+        live = JH / "driver"   # read-only: the operator files the lineage itself will read at generation 1
+        if not self.a.no_live_operator_files and self.n is not None:
+            for name in (f"carry-candidates-lineage-{self.n}.json", f"champion-repeat-lineage-{self.n}.json"):
+                if (live / name).is_file() and not (self.out / "driver" / name).exists():
+                    shutil.copy2(live / name, self.out / "driver" / name)
         if self.a.carry:
             shutil.copy2(self.a.carry, self.out / "driver" / f"carry-candidates-lineage-{self.n}.json")
         if self.a.champion_repeat:
@@ -226,13 +232,15 @@ class Rehearsal:
                         env={**self.py_env(), **extra})
             dig[k] = (r.stdout.strip().splitlines() or [f"rc {r.returncode} {r.stderr[-200:]}"])[0]
         ok = all("exam " in v for v in dig.values())
+        dig["operator_files"] = sorted(p.name for p in (self.out / "driver").glob("*.json"))
         dirty = self.sh(["git", "status", "--porcelain", "--untracked-files=no"], 30).stdout.strip()
         dig["src_ref"] = self.src_ref() + (" (checkout DIRTY: the boxes run this commit's bundle, the devbox the "
                                            "working tree)" if dirty else "")
         sub = (f"lab substituted {self.sub} for {self.lab}: pipeline faults caught, physics and scores not lineage "
                f"{self.n}'s; " if self.sub else "")
         self.table.put("preflight", f"{sub}marker, scratch seed copies, no Vault/sealed/runs path",
-                       f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']} | box bundle at {dig['src_ref']}",
+                       f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']} | box bundle at {dig['src_ref']} | "
+                       f"operator files {dig['operator_files'] or 'none'}",
                        time.time() - t0, ok, dig)
 
     def required(self) -> None:
@@ -353,7 +361,7 @@ class Rehearsal:
             free = []
             for line in (r.stdout or "").splitlines():
                 m = re.match(r"(i-[0-9a-f]+)\s+(\S+)\s+(\S+)\s+(\S+)\s+available\s+capacity (\d+)\s+booked (\d+)\s+free (\d+)", line)
-                if m and "[final only]" not in line and int(m.group(7)) > 0:
+                if m and "[final only]" not in line and "[iteration only" not in line and int(m.group(7)) > 0:
                     free.append((int(m.group(7)), m.group(1), m.group(3)))
             free.sort(key=lambda t: (not t[2].startswith("g7"), -t[0]))
             left = self.a.book - sum(self.boxes.values())
@@ -438,7 +446,27 @@ class Rehearsal:
         m = re.search(r"^READY (\S+)", r.stdout or "", re.M)
         return m.group(1) if m and m.group(1) != "None" else None
 
+    def stop_lanes(self) -> None:
+        """Every lane this rehearsal still holds in the fleet ledger (tagged with its OUT): stopped on its box
+        (`fleet lanes-stop`: our lane processes only) and its reservation reaped. A stopped core leaves its lane jobs
+        running on the boxes otherwise."""
+        try:
+            led = json.loads((JH / "fleet" / "stage-lanes.json").read_text())
+        except (OSError, ValueError):
+            return
+        mine = [(k, v["box"]) for k, v in (led.get("lanes") or {}).items() if v.get("rehearsal") == str(self.out)]
+        for lane, box in mine:
+            self.sh(["python3", "-m", "fleet", "lanes-stop", "--box", box, "--lane", lane], 120,
+                    env={"AWS_PROFILE": os.environ.get("AWS_PROFILE", "exowatt-sso")})
+        if mine:
+            self.reap()
+            say(f"stopped {len(mine)} lane(s) still running: {[m[0] for m in mine]}")
+
     def release(self) -> None:
+        try:
+            self.stop_lanes()
+        except Exception as e:  # noqa: BLE001 - the bookings are released whatever happens here
+            say(f"stopping lanes failed: {e!r}")
         for b in self.bookings:
             pid = self.holders.get(b)
             if pid:
@@ -662,7 +690,7 @@ class Rehearsal:
         dr = g1 / "drafted.json"
         att = g1 / "draft-attempts.jsonl"
         attempts = [json.loads(x) for x in att.read_text().splitlines() if x.strip()] if att.exists() else []
-        probs = [p for a in attempts for p in (a.get("problems") or a.get("refused") or [])]
+        probs = [f"{a.get('kind')}: {p}" for a in attempts for ps in (a.get("errors") or {}).values() for p in ps]
         if dr.exists():
             ids = json.loads(dr.read_text())["ids"]
             self.table.put("gen1-draft", "the real drafter (Bedrock) for 1 slot, through the pack's lint (allowlist, Veil, "
@@ -676,7 +704,10 @@ class Rehearsal:
         self.table.put("gen1-day-start", "the drafted candidate's round: day shift started, then the rehearsal stops it",
                        (f"{g1day[0].get('candidate')}: day arm of {g1day[0].get('n')} cells started; stopped ({why})"
                         if g1day else f"not reached (core unit {unit_state}; {'; '.join(err[-2:])})"), 0, bool(g1day))
-        self.table.put("core", "hegemon core run (gen 0 + gen 1 start), real", f"unit ended {unit_state}; {why or 'cap'}",
+        self.table.put("core", "hegemon core run (gen 0 + gen 1 start), real; the lineage's speed levers except "
+                       "JH_TAIL_DUP=0 and JH_DEV_SPECULATE=0 (no duplicate or speculative lanes on shared boxes); the "
+                       "in-round conformance gate off (JH_CONFORMANCE=0: its repair re-stages boxes; the read-only check "
+                       "runs as conformance-*); F_ref as its own stage", f"unit ended {unit_state}; {why or 'cap'}",
                        wall, not err or bool(g1day), {"errors": err[-5:]})
 
     def night_gate(self) -> None:
@@ -715,7 +746,11 @@ class Rehearsal:
         res = json.loads(gj.read_text()) if gj.exists() else {}
         shutil.copy2(gj, self.out / "night-gate.json") if gj.exists() else None
         steps = ", ".join(f"{s.get('step')} {'ok' if s.get('ok') else 'FAIL'}" for s in res.get("steps") or [])
-        shutil.rmtree(g, ignore_errors=True)
+        try:   # the gate's cache belongs to the build user: removed as the nights remove theirs (sudo, floor only)
+            from night import sandbox as SB  # noqa: PLC0415
+            SB.sudo_rm(g, timeout=600)
+        except Exception as e:  # noqa: BLE001 - a leftover scratch dir under /data/floor is not a failed stage
+            say(f"night-gate: {g} not removed: {e!r}")
         self.table.put("night-gate", "night.jlbuild gate run directly on the night's library_out (Jane's night ran no "
                        "gate: she did not rehearse)", (f"gate {'ok' if res.get('ok') else 'FAILED'}: {steps}" if res else
                                                      f"no gate.json (rc {r.returncode}: {(r.stderr or r.stdout)[-240:]})"),
@@ -732,11 +767,14 @@ const cmp = compare(runs, runs, rule);
 const gate = selectionGate(cmp, rule);
 const extra = pack.gate ? pack.gate(runs, runs, { phase: "selection", split: "dev", rule }) : [];
 const { era2Dossier } = await import(process.env.JH_RH_FAMILIES);
+const { championRepeatSwitch } = await import(process.env.JH_RH_PAIRING);
+const rep = championRepeatSwitch(process.env.JH_RH_RUN);
 const exam = JSON.parse(readFileSync(process.env.JH_EXAM, "utf8"));
 const fam = era2Dossier(runs, exam);
 console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objective, parts: cmp.parts ?? null,
   passed: gate.passed && extra.length === 0, reasons: [...gate.reasons, ...extra],
-  families: fam.filter((l) => l.startsWith("| ") && !l.startsWith("| family") ), era2: fam.length > 0 }));
+  families: fam.filter((l) => l.startsWith("| ") && !l.startsWith("| family") ), era2: fam.length > 0,
+  repeat: rep ? { fromGen: rep.fromGen, path: rep.path } : null }));
 """
 
     def pack_side(self) -> None:
@@ -754,6 +792,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
                     env={**self.py_env(), "JH_RH_PACK": str(farm / "jh/pack/pack.ts"),
                          "JH_RH_STATS": str(farm / "hegemon/core/stats.ts"), "JH_RH_DEV": str(dev),
                          "JH_RH_FAMILIES": str(farm / "jh/pack/families.ts"),
+                         "JH_RH_PAIRING": str(farm / "jh/pack/pairing.ts"), "JH_RH_RUN": str(self.run),
                          "JH_REHEARSE_CAP": str(self.a.cap)})
         m = re.search(r"^JH-PACK (.*)$", r.stdout or "", re.M)
         parts = []
@@ -789,8 +828,11 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
                          f"{None if f is None or fr is None else round(f - fr, 3)})")
         else:
             parts.append("D83: no F_ref result (see refarm)")
-        parts.append("D105 pairing: not run (pairing.ts reports from gen 1's verdict; the rehearsal stops gen 1 at its day "
-                     "shift by design)")
+        if m and not r.returncode:
+            rp_ = json.loads(m.group(1)).get("repeat")
+            parts.append(f"D105 champion repeat: switch {'ON from gen ' + str(rp_['fromGen']) if rp_ else 'off'} (its arm "
+                         "starts with gen 1's first dev arm and its pairing report at gen 1's verdict: not reached, the "
+                         "rehearsal stops gen 1 at its day shift)")
         self.table.put("pack-side", "core compare + selectionGate + pack gate on gen 0's dev arm (self-paired: the code "
                        "path, not a verdict), families, dossier, D83", " | ".join(parts), time.time() - t0, ok)
 
@@ -803,6 +845,11 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
                                              "pack-side", "gen1-required", "gen1-draft", "gen1-day-start",
                                              "conformance-g1", "core"])}
         rows = sorted(rows, key=lambda r: order.get(r["stage"], 99))
+        have = {r["stage"] for r in rows}
+        for s in getattr(self, "requested", []):   # a requested stage with no row did not run (interrupted, raised early)
+            if s not in have:
+                rows.append({"stage": s, "how": "requested", "result": "DID NOT RUN (interrupted before its row)",
+                             "seconds": 0, "ok": False})
         lines = []
         if self.sub:
             lines.append(f"lab substituted {self.sub} for {self.lab}: pipeline faults caught, physics and scores not "
@@ -843,12 +890,14 @@ def main(argv=None) -> int:
     ap.add_argument("--night-min", type=int, default=60,
                     help="the night's wall cap (min); at 25 Jane declined to rehearse (lineage 9 rehearsal, Nov 24)")
     ap.add_argument("--nights", type=int, default=1, help="the round's nights, at most the exam's (D106: one night)")
-    ap.add_argument("--candidates", type=int, default=1)
+    ap.add_argument("--candidates", type=int, default=3, help="gen 1's slots, as the lineage (carries take slots)")
     ap.add_argument("--refarm-lanes", type=int, default=1)
     ap.add_argument("--refarm-cap", type=int, default=8, help="F_ref's cell cap (one per first-time task first)")
     ap.add_argument("--max-min", type=int, default=150, help="the core's wall cap (min)")
     ap.add_argument("--carry", default=None, help="an operator carry file (driver/carry-candidates-lineage-N.json form)")
     ap.add_argument("--champion-repeat", action="store_true")
+    ap.add_argument("--no-live-operator-files", action="store_true",
+                    help="do not mirror driver/{carry-candidates,champion-repeat}-lineage-N.json (default: mirrored)")
     ap.add_argument("--allow-start-library", action="store_true")
     ap.add_argument("--stage", nargs="*", default=None, choices=ALL)
     ap.add_argument("--resume", action="store_true", help="skip stages already in OUT/stages.json with ok")
@@ -861,6 +910,7 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGHUP, _term)
     R = Rehearsal(a)
     stages = a.stage or ALL
+    R.requested = [s for s in stages if s not in ("preflight",)]
     R.preflight() if "preflight" in stages or not R.table else None
     if a.lanes_campaign:
         if not a.lanes_campaign.startswith("jh-era2-rehearse"):

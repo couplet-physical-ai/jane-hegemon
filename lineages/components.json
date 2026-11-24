@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-24T06:52:58Z",
+ "built_at": "2026-11-24T09:42:22Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 57,
-  "components": 134,
+  "candidates": 60,
+  "components": 139,
   "promising": 23,
   "untested": 8
  },
@@ -3850,6 +3850,64 @@
     "l7/g3/day-answers-that-change-the-named-cause-never-early-give-up/start-library",
     "l7/g3/step-chooser-learned-over-typed-decisions-sure-or-silent/start-library"
    ]
+  },
+  {
+   "id": "g1-1d1419c80b86abb7",
+   "label": "name-the-item + cross-procedure checks combo (lineage 8 g1-b919)",
+   "lineage": 9,
+   "gen": 1,
+   "components": [
+    "l9/g1/name-the-item-cross-procedure-checks-combo-lineage-8-g1-b919/crystallizer-skill",
+    "l9/g1/name-the-item-cross-procedure-checks-combo-lineage-8-g1-b919/realtime-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l5/g1/combo-name-the-item-and-floor-notes/realtime-skill",
+    "l5/g1/combo-name-the-item-and-floor-notes/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g1-1e6933dc7fcfa331",
+   "label": "base-floor-notes-plus-release-the-routines-own-branch-first",
+   "lineage": 9,
+   "gen": 1,
+   "components": [
+    "l9/g1/base-floor-notes-plus-release-the-routines-own-branch-first/crystallizer-skill",
+    "l9/g1/base-floor-notes-plus-release-the-routines-own-branch-first/realtime-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/crystallizer-skill",
+    "l4/g1/base-hybrid-floor-diagnosis-to-generic-half/realtime-skill",
+    "l2/g2/open-groups-tried-on-twin/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g1-6d9924408f69acc4",
+   "label": "planner-searched geometry (lineage 8 g1-24e5)",
+   "lineage": 9,
+   "gen": 1,
+   "components": [
+    "l9/g1/planner-searched-geometry-lineage-8-g1-24e5/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "ablation",
+   "of": "g1-24e52c9ffeb41b3c",
+   "includes": [
+    "l8/g1/planner-searched-geometry-for-never-worked-groups/crystallizer-skill"
+   ]
   }
  ],
  "components": [
@@ -6991,6 +7049,138 @@
    "changed": {
     "added": 1,
     "removed": 0
+   }
+  },
+  {
+   "id": "l9/g1/name-the-item-cross-procedure-checks-combo-lineage-8-g1-b919/crystallizer-skill",
+   "candidate": "g1-1d1419c80b86abb7",
+   "label": "name-the-item + cross-procedure checks combo (lineage 8 g1-b919)",
+   "lineage": 9,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "How the library is built",
+    "The procedure",
+    "The generic half: every answer changes something",
+    "When the routine names what is wrong with the item",
+    "Check a generic skill on a procedure it was not written from",
+    "When nothing worked: change the geometry",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l9/g1/name-the-item-cross-procedure-checks-combo-lineage-8-g1-b919/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 96,
+    "removed": 41
+   }
+  },
+  {
+   "id": "l9/g1/name-the-item-cross-procedure-checks-combo-lineage-8-g1-b919/realtime-skill",
+   "candidate": "g1-1d1419c80b86abb7",
+   "label": "name-the-item + cross-procedure checks combo (lineage 8 g1-b919)",
+   "lineage": 9,
+   "gen": 1,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "How to decide",
+    "Shift summary (shift end)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l9/g1/name-the-item-cross-procedure-checks-combo-lineage-8-g1-b919/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 14,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l9/g1/base-floor-notes-plus-release-the-routines-own-branch-first/crystallizer-skill",
+   "candidate": "g1-1e6933dc7fcfa331",
+   "label": "base-floor-notes-plus-release-the-routines-own-branch-first",
+   "lineage": 9,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "What you may read",
+    "How the library is built",
+    "The procedure",
+    "What the routine already knows how to do",
+    "When nothing worked: change the geometry",
+    "Night time plan",
+    "Rules"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l9/g1/base-floor-notes-plus-release-the-routines-own-branch-first/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 100,
+    "removed": 42
+   }
+  },
+  {
+   "id": "l9/g1/base-floor-notes-plus-release-the-routines-own-branch-first/realtime-skill",
+   "candidate": "g1-1e6933dc7fcfa331",
+   "label": "base-floor-notes-plus-release-the-routines-own-branch-first",
+   "lineage": 9,
+   "gen": 1,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "The typed answers",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l9/g1/base-floor-notes-plus-release-the-routines-own-branch-first/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 38,
+    "removed": 2
+   }
+  },
+  {
+   "id": "l9/g1/planner-searched-geometry-lineage-8-g1-24e5/crystallizer-skill",
+   "candidate": "g1-6d9924408f69acc4",
+   "label": "planner-searched geometry (lineage 8 g1-24e5)",
+   "lineage": 9,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Ask the planner before the digital twin",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 84,
+    "removed": 35
    }
   }
  ]

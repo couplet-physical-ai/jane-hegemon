@@ -5809,6 +5809,18 @@ joint friction do nothing. The pads are on lab main as an opt-in that is off by 
   lineage 9 with dim tasks only (family 7 is the candidate), the report says so, and that family's next tasks are
   not dim until its share is at most half.
 
+**D99 implementation note 25: a family that misses the bright-or-variable rule still gets its new lit tasks
+(overseer ruling, Nov 24 ~09:40Z).**
+- **Case.** At step 2, articulated objects (family 3) has no bright or variable task: the one tried, T939, failed the
+  canary. Insertion (family 1) has one new task and it is dim.
+- **Ruling.** If a family still has no bright or variable task at lineage 10's cut-off, its new tasks that are not
+  dim go into the exam anyway, and the freeze report and every lineage-10 report state the miss for that family. A
+  lit task that passed the canary improves the mix; shutting it out would make the dim skew worse.
+- **Unchanged.** The family's lineage-9 tasks stay in the exam. No dim task is added to a family that is over half
+  dim (T938 passes its contract and stays held for that reason). A dropped task is not re-dressed to pass.
+- **The exam writer** (`scripts/era2.py plan --step 2`) holds such a family today; the freeze applies this note with
+  the override D107 gave it and records which families it was used for.
+
 **D99 implementation note 10: the lit-room trigger fired; the realism fix for lineage 10 is filed, and it is about
 the objects more than the light (Hegemon, Nov 23 ~23:20Z).** The canary log (8ed2702, `era2/canary-log.md`, 269
 windows with a verdict, 85% of all known) gives the numbers note 9 asked for.
@@ -6331,6 +6343,19 @@ world and is not changed for lineage 10 (Hegemon, Nov 24 ~08:10Z).**
   scored, its number is read beside the reference arm and flagged. No re-freeze.
 
 
+- **Result, 08:02Z (note 24 rule 3 applied): T915 fails on the lineage-10 world and is withdrawn from lineage 10's
+  sealed set.** The bar that decides is the first admission check: the scripted teacher must seat the plain case
+  in at least half its cells. It seated 0 of 12 plain cells on the new world (the two "plug already in" conditions
+  4 of 4 each). Lineage 10 carries three sealed tasks from lineage 9, not four; insertion's sealed evidence at
+  lineage 10 is then read as fewer tasks and said so. The sideways-push task T918 did not clear the bar in its
+  time-box either and waits for lineage 11.
+- **Lineage 9's own T915** (sealed, old world): repeats give 12 of 20 plain cells seated, against the recorded 6 of
+  8, and the same seed seats in one run and not in another. So that task's plain cells measure a push that works
+  about six times in ten whatever Jane decides. Lineage 9's report says so wherever T915 is scored. That one seed
+  gives two outcomes is itself a finding: episodes on the lanes are not exactly repeatable. It is being measured
+  across tasks as part of rule 7's fresh-seed re-check (same seed twice, every carried task).
+
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
@@ -6800,3 +6825,60 @@ until a listing of every running box shows none left.
 - **Still on boxes, to fix at the 9 to 10 boundary:** every bundle, lineage 9's lane bundle included, carries three
   kit files (one note, two tests) whose text names a sealed task's id. Text, not a package. The bundle will leave
   out tests and notes; changing it now would change lineage 9's bundle.
+
+## D109: the same cell run twice does not always give the same outcome; the cause is found, and lineage 10 starts every episode from the same state (Hegemon, Nov 24 ~09:30Z)
+
+**Found by** the insertion author (one seed of T915 seated in one run and not in the next), measured and traced by
+worker jh-repeat on the overseer's order. Report: `/data/jane-hegemon/diag/repeatability.md`.
+
+- **How big.** Over 7,149 scored cells of lineages 7 and 8 that were run more than once with the same library,
+  world and harness, without Jane's realtime help, a re-run gives the other outcome 3.3 % of the time (2.7 to 4.2 %
+  across four independent sources). 95 % of cells never flip. It is not the box or the GPU model, and it does not
+  drift from day to day.
+- **What it does to a score** at lineage 9's exam shape: about 0.004 on one arm's overall score and about 0.006 on
+  candidate minus champion (0.007 known, 0.010 first-time). The gate asks for a gain of about +0.014, so on
+  Era-1 rates **the spread is smaller than the gate's margin.** An identical candidate passes the improvement test
+  13 to 14 % of the time; the test's design is 10 %.
+- **Era 2 is not measured yet.** Insertion's chosen rehearsal cells flipped in half their pairs. If the whole
+  family did, the spread on first-time would be 0.030 and the spread on the overall score 0.016, which **is**
+  bigger than the margin. Every Era-2 dev cell of lineage 9 is being run three times outside the lineage to
+  replace this bound with a measurement, before generation 1's verdict.
+- **The cause.** The simulator's server starts running the physics by the wall clock as soon as it boots, until the
+  episode connects and pauses it. The reset that follows puts the objects back but not the arms. How long that
+  free run lasts depends on how busy the box is. So each run starts with the arms at a slightly different point
+  of settling (about a thousandth of a radian), and a marginal grasp or push goes one way or the other. In 249 of
+  256 stored pairs the start differs and the motion differs from the first frame; in the 7 pairs that happened to
+  start at the same step, 4 are identical to the last bit, across two boxes. Seeding, message order and state
+  carried between episodes were checked in the code and ruled out. A small remainder (differences of a ten-thousandth
+  of a radian appearing late) is left and is not explained yet.
+- **Noisy conditions.** The flips are spread over many seeds, not held in a few. In lineage 9's exam the noisy ones
+  are pick-and-place "target far" (17 %), "boat nudged" (10 %), "camera drop-outs" (12 %) and T461's jam
+  condition (17.5 %): 8 of the 76 known scenarios. Lineage 9's reports list them in their own table as noisy
+  conditions, not as Jane's skill.
+
+**Rulings.**
+
+1. **Lineage 9 is not touched.** Its world is frozen. Its generation-1 verdict is read against the measured spread;
+   the report gives both numbers side by side. The same-generation champion repeat (D105) already re-runs every dev
+   cell of the exam once.
+2. **From lineage 10 the lane server boots paused**, so the physics runs only the steps an episode asks for and
+   every run of a cell starts from the same state. This is a property of a correct rig, not a tuning: it costs no
+   lane time and changes no physics. It goes in behind an exam key (`lane_boot: "paused"`); without the key a lab
+   tree behaves exactly as today, so the records made on lab `0c2757a` stay records of that world.
+3. **Conditions for rule 2, all before the freeze:** the same cell run eight times gives the same outcome every
+   time on at least three tasks of different families; the cells with realtime help still work; the generation
+   rehearsal passes with the key; a conformance row checks it on every lane. If any fails, lineage 10 runs as
+   lineage 9 does and the fix moves to lineage 11.
+4. **Records under the key.** Every task entering lineage 10's exam is run once more with the key (its admission
+   cells, scripted teacher and reference) and must still meet its bar; the fresh-seed re-check of carried sealed
+   tasks (D107 rule 7) is run with the key; the pick-and-place parity run is repeated with the key and reported.
+   A task that no longer meets its bar leaves the exam with that reason. Nothing is tuned to keep it.
+5. **Reading scores after rule 2.** A marginal cell stops being a coin and becomes a fixed outcome for its seed.
+   The noise does not vanish, it moves from the run to the seed, where the exam already draws it. So a lineage-10
+   score is not more "true" per cell; what improves is the comparison between two arms on the same cells, which
+   then differs only where behaviour differs. Lineage 10's reports say this next to the first paired result.
+6. **From lineage 10 the champion repeat also covers the guard.** It adds about 16 lane-hours a generation.
+7. **Overseer, 09:30Z: rule 2 approved for lineage 10, under the same `world-l10` mark as the new physics.** One
+   break in comparability, not two; the mark's label names both changes. Rules 3 to 5 upheld. The small late
+   remainder in the GPU contact solve keeps being traced: it decides whether the same seed always gives the same
+   outcome on this simulator, and its size is reported with the proofs of rule 3.

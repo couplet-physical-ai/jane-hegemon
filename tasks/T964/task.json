@@ -703,8 +703,8 @@
   "sweep": {
    "surface_z": 0.786,
    "contact_h": 0.001,
-   "lip_y": -0.185,
-   "contact_h_pan": 0.0035,
+   "lip_y": -0.15,
+   "contact_h_pan": 0.005,
    "total_h": 0.065,
    "yaw_deg": [
     0.0,
@@ -1079,16 +1079,16 @@
  "family": 6,
  "pool": "prototype",
  "status": "prototype",
+ "origin": "first-time",
  "scene_sha256": {
-  "mjcf": "5e5ead9f3a8e60525abce3bfbf9c6cf641b0a03e88d332b85f9eb2c3414046fa",
-  "usd": "4af475606b7a2664cd28e6d81bb3721a4a9c4d89fb693d68a302fd5dbecd80d1",
-  "isaac": "af18cc244baf922e967e34a5f21f6439952412904eb14a54f8d9d554294d04d6",
+  "mjcf": "22a493bc86f50abe48f4f67b01e5adfe3ec40b3781aa7be4ab99806bf3c7e391",
+  "usd": "6e83efd6038ef9c89d8272a751c69bfed228f1bac5b7b97f4001162c07a16c9b",
+  "isaac": "bc0a3bebef1401c0e0b02a12519f062a533362d2b0f0bf52044c25b073ca3b15",
   "realism": "b0359e4b7ad594a13644fd9cad42183db64ac3d908fbf17c77a436222a8f1317",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "2d8788907596f3f29d501f17b45cf06b8754c07e15876bdb9f56a0e11449d85b",
   "realism4": "703e2f35b7eb2065624d0ec7b425f24f4251a49ff5103bd0edfd6a2bb32cb9db"
  },
- "origin": "first-time",
  "validation": {
   "seed_check": {
    "pass": true,
@@ -1102,9 +1102,23 @@
    "applicable": false,
    "note": "every condition runs on Isaac"
   },
-  "kit_sha": "20188c490a50b3cb",
-  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T964/20261124T0718Z",
+  "kit_sha": "dd1d1061f8bdd098",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T964/20261124T0815Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-24T07:27Z"
+  "at": "2026-11-24T09:03Z",
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T964/nominal/reg": 1.0,
+    "T964/nominal/hard": 1.0,
+    "T964/v:spread/reg": 1.0,
+    "T964/v:spread/hard": 1.0,
+    "T964/v:strays/reg": 1.0,
+    "T964/v:strays/hard": 1.0
+   },
+   "n_valid": 22,
+   "n": 24
+  }
  }
 }

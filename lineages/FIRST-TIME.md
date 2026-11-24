@@ -17,6 +17,7 @@ Jane meets the unknown, not one task set.
 | 6 | 11 / 8 (R 2) | 0.812 (cage-heavy, box heroes only) | 0.812 (gen 2, `g0-jane-harness-seed`) (cage-heavy, box heroes only) | 0.385 (96/96 cells; F − F_ref +0.427 champion, +0.427 seed) |  |  | **room-concentrated batch: 7 of 11 dev tasks (and 4 of 8 held-out) in one room, the electrical stores cage at night; every hero is a box mesh (the object axis is capped at boxes: procedural non-carton heroes fail the dressed canary, D87 tests authored props)**. driver-written (scripts/lineages.py) |
 | 7 | 12 / 8 (R 5) | 0.960 | 0.971 (gen 4, `g1-338a32324d4277b0`) | 0.479 (240/240 cells; F − F_ref +0.492 champion, +0.481 seed) | 0.909 (seed 0.879) | **≥ 0.90** | driver-written (scripts/lineages.py) |
 | 8 | 12 / 8 (R 7) | 0.851 | 0.851 (gen 1, `g0-jane-harness-seed`) |  |  |  | driver-written (scripts/lineages.py) |
+| 9 | 6 / 4 (R 4) | 0.715 | 0.715 (gen 0, `g0-jane-harness-seed`) |  |  |  | driver-written (scripts/lineages.py) |
 
 **F_ref (D83): the fixed yardstick.** F is scored on each lineage's own batch, so it moves with the batch. F_ref is
 the frozen reference library (`/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5`: r1-rs `2c7c6cb5` + lineage 4's seed
@@ -139,13 +140,13 @@ common values give k) and, in brackets, the number of distinct values. Computed 
 in `tasks/diversity-ledger.json` plus the sealed held-out supplement, never from a scored result; aggregate numbers only.
 Each task weighs 1 (`task` is therefore the task count); a task needing two verbs counts under both; `object` counts
 the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 12, lighting
-4, recovery 21.
+4, recovery 22.
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 236 | 233.24 (234) | 6.58 (11) | 17.53 (76) | 7.68 (12) | 3.71 (4) | 8.72 (19) |
+| (a) every task ever authored | 243 | 240.24 (241) | 6.52 (11) | 17.66 (76) | 7.61 (12) | 3.72 (4) | 9.23 (20) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 48 | 45.31 (46) | 5.08 (6) | 8.59 (18) | 6.11 (9) | 3.34 (4) | 5.20 (6) |
-| (c) the ready pool | 50 | 50.00 (50) | 5.98 (8) | 5.36 (11) | 4.60 (5) | 2.69 (3) | 8.05 (11) |
+| (c) the ready pool | 56 | 56.00 (56) | 6.44 (9) | 6.38 (14) | 4.43 (5) | 2.81 (3) | 9.93 (14) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: L3 batch | 8 | 5.66 (6) | 3.16 (4) | 5.74 (6) | 2.95 (3) | 2.93 (4) | 1.00 (1) |
 | batch: L4 batch 1 | 18 | 18.00 (18) | 2.96 (6) | 11.90 (15) | 5.78 (7) | 3.98 (4) | 1.00 (1) |
@@ -178,9 +179,10 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 | batch: Era2 step 2 tool use | 8 | 8.00 (8) | 2.00 (2) | 2.83 (3) | 2.65 (3) | 1.94 (2) | 2.00 (2) |
 | batch: E2 step 1 articulated | 6 | 6.00 (6) | 2.50 (3) | 5.75 (6) | 2.75 (3) | 1.89 (2) | 3.00 (3) |
 | batch: E2 step 1 lab handling | 4 | 4.00 (4) | 2.59 (3) | 2.83 (3) | 2.00 (2) | 2.00 (2) | 1.75 (2) |
-| batch: E2 step 2 lab handling | 2 | 2.00 (2) | 2.00 (2) | 2.00 (2) | 2.00 (2) | 2.00 (2) | 2.00 (2) |
-| batch: E2 step 2 insertion | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
+| batch: E2 step 2 lab handling | 4 | 4.00 (4) | 1.75 (2) | 2.83 (3) | 2.00 (2) | 2.00 (2) | 2.83 (3) |
+| batch: E2 step 2 insertion | 2 | 2.00 (2) | 1.00 (1) | 1.00 (1) | 2.00 (2) | 2.00 (2) | 2.00 (2) |
 | batch: E2 step 2 articulated | 3 | 3.00 (3) | 1.96 (2) | 3.46 (4) | 3.00 (3) | 1.89 (2) | 1.00 (1) |
+| batch: E2 step 2 in-hand | 4 | 4.00 (4) | 2.00 (2) | 1.00 (1) | 2.83 (3) | 2.00 (2) | 1.00 (1) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: lighting).

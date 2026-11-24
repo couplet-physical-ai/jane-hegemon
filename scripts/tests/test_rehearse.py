@@ -21,7 +21,8 @@ def args(out, **kw):
     a = dict(exam="pack/exams/lineage-9.json", seed_harness=str(L9 / "seed-harness"), seed_library=str(L9 / "seed-library"),
              out=str(out), repo=str(REPO), lanes_campaign=None, boxes=None, book=0, worker="t", lab_commit=None, cap=16,
              night_min=25, candidates=1, refarm_lanes=1, refarm_cap=8, max_min=10, carry=None, champion_repeat=False,
-             allow_start_library=False, stage=None, resume=False, min_lanes=3, wait_lanes=0)
+             allow_start_library=False, stage=None, resume=False, min_lanes=3, wait_lanes=0, no_live_operator_files=True,
+             nights=1)
     a.update(kw)
     return argparse.Namespace(**a)
 
@@ -57,6 +58,15 @@ class TableRule(unittest.TestCase):
             r.table.put("gen0-day", "x", "0 cells", 0, False)  # an empty result is a FAIL row
             self.assertEqual(r.report(), 1)
             self.assertIn("| gen0-day |", (out / "TABLE.md").read_text())
+
+    def test_a_requested_stage_without_a_row_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = RH.Rehearsal(args(Path(td)))
+            r.table = RH.Table(Path(td))
+            r.table.put("conformance-g0", "real", "ok", 1, True)
+            r.requested = ["conformance-g0", "core"]
+            self.assertEqual(r.report(), 1)
+            self.assertIn("| core | requested | FAIL: DID NOT RUN", (Path(td) / "TABLE.md").read_text())
 
     def test_night_gate_without_a_night_is_a_fail_row(self):
         with tempfile.TemporaryDirectory() as td:
