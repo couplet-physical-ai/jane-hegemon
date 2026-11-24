@@ -281,5 +281,117 @@ class TouchHook(unittest.TestCase):
         self.assertEqual(exp["hooks_allowed"], ["floor.liberrors:make_hook", "floor.vla:make_hook", "floor.vlm:make_hook"])
 
 
+WORLD_L10 = {"finger_pads": "compliant", "actuators": "recorded", "LAB_RESQUEEZE": "1"}
+
+
+def fake_lab(root: Path, pads: str, act: str | None, resq: str | None) -> Path:
+    """A lab tree with the cell's default world variants and the executor's LAB_RESQUEEZE default (as lab 0c2757a /
+    b069f37 write them)."""
+    (root / "robots/lab_autonomy").mkdir(parents=True)
+    (root / "robots/openyam_cell.usda").write_text(
+        "#usda 1.0\n(\n)\ndef Xform \"cell\" (\n    variants = {\n"
+        + (f'        string actuators = "{act}"\n' if act else "")
+        + f'        string finger_pads = "{pads}"\n    }}\n)\n{{\n    variantSet "finger_pads" = {{\n'
+          '        "rigid" { }\n        "compliant" { }\n    }\n}\n')
+    (root / "robots/lab_autonomy/executor.py").write_text(
+        f'import os\nRESQUEEZE = os.environ.get("LAB_RESQUEEZE", "{resq}") == "1"\n' if resq else "import os\n")
+    return root
+
+
+class World(unittest.TestCase):
+    """Lineage 10's world (lab world-l10 0c2757a: compliant pads, recorded actuators, LAB_RESQUEEZE default 1): with
+    `world_marker.values` in the exam, a lab tree with the old defaults, LAB_RESQUEEZE=0 in a lane or a running server,
+    or a task asking an old world value is a mismatch at generation 0's gate. Without the key (lineages 1-9): no rows."""
+    EX9 = REPO / "pack" / "exams" / "lineage-9.json"
+
+    def exam10(self):
+        e = json.loads(self.EX9.read_text())
+        return {**e, "lab_commit": "0c2757a", "world_marker": {"id": "world-l10", "values": dict(WORLD_L10)}}
+
+    def test_no_key_no_rows(self):
+        exp = C.expected(json.loads(self.EX9.read_text()))
+        self.assertIsNone(exp["world"])
+        rows = C.box_checks({"box": "b", "ready_lab": "b069f37", "lab_rev": "b069f37aa", "running_labs": [], "lanes": 0,
+                             "world_lab": {"finger_pads": "rigid"}}, exp, None)
+        self.assertFalse([r for r in rows if "world" in r["key"] or "RESQUEEZE" in r["key"]])
+
+    def test_lab_world_reads_the_defaults(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(C.lab_world(fake_lab(Path(d) / "new", "compliant", "recorded", "1")), WORLD_L10)
+            old = C.lab_world(fake_lab(Path(d) / "old", "rigid", None, None))
+            self.assertEqual((old["finger_pads"], old["actuators"]), ("rigid", None))
+            self.assertTrue(old["LAB_RESQUEEZE"].startswith("0"))
+        real = Path("/data/jane-hegemon/lab/0c2757a")
+        if real.is_dir():   # the real world-l10 tree on the devbox
+            self.assertEqual(C.lab_world(real), WORLD_L10)
+
+    def test_box_rows(self):
+        exp = C.expected(self.exam10())
+        self.assertEqual(exp["world"], WORLD_L10)
+        base = {"box": "b", "ready_lab": "0c2757a", "lab_rev": "0c2757a8575", "running_labs": ["0c2757a"], "lanes": 2,
+                "lane_labs": {"0c2757a": 2}, "lane_srcs": {"s": 2}, "hooks": {}, "camera": {"null": 2},
+                "world_lab": dict(WORLD_L10), "world_env": {"unset": 3}, "world_lane_env": {"unset": 2},
+                "world_kit": {}}
+        bad = lambda r: {x["key"] for x in C.box_checks(r, exp, "s") if x["ok"] is False}   # noqa: E731
+        self.assertEqual(bad(base), set())
+        self.assertEqual(bad({**base, "world_lab": {"finger_pads": "rigid", "actuators": None, "LAB_RESQUEEZE": "0"}}),
+                         {"lab tree world defaults (finger_pads, actuators, LAB_RESQUEEZE)"})
+        self.assertEqual(bad({**base, "world_env": {"unset": 2, "0": 1}}), {"running servers' LAB_RESQUEEZE"})
+        self.assertEqual(bad({**base, "world_lane_env": {"0": 1, "unset": 1}}), {"lineage lanes' LAB_RESQUEEZE (lane.sh)"})
+        self.assertEqual(bad({**base, "world_kit": {"finger_pads=rigid": 4}}),
+                         {"lineage lanes' task world keys (kit finger_pads / actuators / resqueeze)"})
+        self.assertEqual(bad({**base, "world_kit": {"finger_pads=compliant": 4, "resqueeze=True": 4}}), set())
+        # a box on the wrong lab commit: the lab rows catch it as before
+        self.assertIn("READY.json lab_commit", bad({**base, "ready_lab": "b069f37"}))
+
+    def test_host_rows(self):
+        exam = self.exam10()
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(C, "LAB_ROOT", Path(d)):
+            fake_lab(Path(d) / "0c2757a", "rigid", "ideal", "0")
+            with mock.patch.dict(os.environ, {"LAB_RESQUEEZE": "0"}):
+                rows = []
+                exp = C.expected(exam)
+                lab = exp["lab_commit"]
+                have = {k: v for k, v in C.lab_world(C.LAB_ROOT / lab).items() if k in C.WORLD_KEYS}
+                self.assertNotEqual(have, exp["world"])
+                self.assertFalse(os.environ.get("LAB_RESQUEEZE") in (None, exp["world"]["LAB_RESQUEEZE"]))
+        self.assertEqual(C.task_world_problems(exam, WORLD_L10), [])
+        with mock.patch.object(C, "REPO", Path(tempfile.mkdtemp())) as r:
+            try:
+                tid = sorted(exam["graduated"]["tasks"])[0]
+                (r / "tasks" / tid).mkdir(parents=True)
+                (r / "tasks" / tid / "task.json").write_text(json.dumps({"finger_pads": "rigid", "resqueeze": False}))
+                self.assertEqual(C.task_world_problems(exam, WORLD_L10), [f"{tid} finger_pads=rigid", f"{tid} resqueeze=False"])
+            finally:
+                shutil.rmtree(r, ignore_errors=True)
+
+    def test_box_script_reads_world(self):
+        home = Path(tempfile.mkdtemp())
+        try:
+            fake_lab(home / "jh/lab/0c2757a", "rigid", "ideal", "1")
+            (home / "jh/READY.json").write_text(json.dumps({"lab_commit": "0c2757a"}))
+            lane = home / "jh/runs/jh-ab/jh-ab-001"
+            lane.mkdir(parents=True)
+            (lane / "lane.sh").write_text("export LAB_RESQUEEZE=0; cd $HOME/jh/lab/0c2757a || exit 7\n")
+            ep = {"task": "T915", "jh": {"harness_dir": "/runs/lineage-10/x"},
+                  "params": {"kit": {"tid": "T915", "finger_pads": "rigid"}}}
+            (lane / "plan.json").write_text(json.dumps({"episodes": [ep]}))
+            params = {"lab": "0c2757a", "since": time.time() - 3600, "marker": "/runs/lineage-10/", "src": None,
+                      "dressing": None, "task_shas": {}, "world": WORLD_L10}
+            p = subprocess.run(["timeout", "60", "python3", "-", json.dumps(params)], input=C.BOX_PY, text=True,
+                               capture_output=True, env={**os.environ, "HOME": str(home)}, timeout=90)
+            r = json.loads(next(x for x in p.stdout.splitlines() if x.startswith("CONFORMANCE "))[len("CONFORMANCE "):])
+            self.assertEqual(r["world_lab"], {"finger_pads": "rigid", "actuators": "ideal", "LAB_RESQUEEZE": "1"})
+            self.assertEqual(r["world_lane_env"], {"0": 1})
+            self.assertEqual(r["world_kit"], {"finger_pads=rigid": 1})
+            exp = C.expected({**self.exam10()})
+            keys = {x["key"] for x in C.box_checks({"box": "fake", **r}, exp, None) if x["ok"] is False}
+            self.assertTrue({"lab tree world defaults (finger_pads, actuators, LAB_RESQUEEZE)",
+                             "lineage lanes' LAB_RESQUEEZE (lane.sh)",
+                             "lineage lanes' task world keys (kit finger_pads / actuators / resqueeze)"} <= keys, keys)
+        finally:
+            shutil.rmtree(home, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()
