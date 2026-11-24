@@ -1,5 +1,5 @@
 {
- "_doc": "D104: operator annotations of the component ledger (pack/components.ts readAnnotations; the ledger's generator reads this file on every build, so lineages/components.json and COMPONENTS.md carry it from the next rebuild on). candidates[\"lineage-K/<candidate id>\"] = {status, cause, note, carried?, retry?}: replaces the candidate's effect status; the generation record's numbers move to effect.recorded. Never edit lineages/components.json by hand.",
+ "_doc": "D104: operator annotations of the component ledger (pack/components.ts readAnnotations; the ledger's generator reads this file on every build, so lineages/components.json and COMPONENTS.md carry it from the next rebuild on). candidates[\"lineage-K/<candidate id>\"] = {status, cause, note, carried?, retry?}: replaces the candidate's effect status; the generation record's numbers move to effect.recorded. Never edit lineages/components.json by hand. D120: status \"confounded\" = measured, but the comparison cannot separate the idea from night luck (like-for-like effect not shown): never promising, never counted as a win, not offered as an untested retry.",
  "candidates": {
   "lineage-8/g1-e1787556e91e96dc": {
    "status": "not-measured",
@@ -18,6 +18,22 @@
    "cause": "start-library reset (D104)",
    "note": "ran on the raw start library f881c6c4 (reset, D104); its two drafted ideas were not measured",
    "carried": "lineage 9 gen 1"
+  },
+  "lineage-9/g1-1e6933dc7fcfa331": {
+   "status": "confounded",
+   "cause": "night luck (D120)",
+   "note": "D120 (correction c141a77b): every night of lineage 9 started from the seed 4e311201; the champion's first night was the one weak night of eight (48 min, 3 rehearsal orders won, dev O 0.702), and the gate compares two-night means, so every candidate beat it. Promoted by the registered gate (ΔO +0.030, lower +0.015 vs the stored champion); against the champion's better night ΔO -0.008 (lower -0.021): like-for-like effect not shown. It is lineage 9's champion and lineage 10's seed harness",
+   "retry": false
+  },
+  "lineage-9/g1-6d9924408f69acc4": {
+   "status": "confounded",
+   "cause": "night luck (D120)",
+   "note": "D120 (correction c141a77b): every night of lineage 9 started from the seed 4e311201; the champion's first night was the one weak night of eight (48 min, 3 rehearsal orders won, dev O 0.702), and the gate compares two-night means, so every candidate beat it. Passed the registered gate (ΔO +0.019, lower +0.006); against the champion's better night ΔO -0.020 (lower -0.034): like-for-like effect not shown"
+  },
+  "lineage-9/g1-1d1419c80b86abb7": {
+   "status": "confounded",
+   "cause": "night luck (D120)",
+   "note": "D120 (correction c141a77b): every night of lineage 9 started from the seed 4e311201; the champion's first night was the one weak night of eight (48 min, 3 rehearsal orders won, dev O 0.702), and the gate compares two-night means, so every candidate beat it. Passed the registered gate (ΔO +0.024, lower +0.011); against the champion's better night ΔO -0.014 (lower -0.030): like-for-like effect not shown"
   }
  }
 }

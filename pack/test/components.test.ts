@@ -483,3 +483,20 @@ test("D104: an annotation makes a measured loss untested (numbers kept as record
     rmSync(t, { recursive: true, force: true });
   }
 });
+
+// D120: an operator marks a measured candidate "confounded" (night luck): its numbers move to `recorded`, it is never
+// promising, never a win and never offered as an untested retry
+test("D120: a confounded annotation keeps the record as recorded and is no win and no retry", async () => {
+  const { annotate, effectCells } = await import("../components.ts");
+  const e = annotate({ status: "measured", dO: 0.03, ciO: [0.01, 0.049], lowerO: 0.015, dK: 0.037, lowerK: 0.03, dF: 0.023, lowerF: -0.004,
+    verdict: "PROMOTED", promoted: true, nights: [true, true] },
+  { status: "confounded", cause: "night luck (D120)", note: "against the champion's better night ΔO -0.008 (lower -0.021)", retry: false });
+  assert.equal(e.status, "confounded");
+  assert.equal(e.dO, undefined);
+  assert.equal(e.lowerK, undefined);
+  assert.deepEqual(e.recorded, { dO: 0.03, ciO: [0.01, 0.049], dK: 0.037, dF: 0.023, verdict: "PROMOTED" });
+  assert.equal(promisingWhy(e), null);
+  const cells = effectCells(e);
+  assert.equal(cells.k, "not shown");
+  assert.match(cells.verdict, /^confounded \(night luck \(D120\)\): like-for-like effect not shown, not counted as a win; the record's ΔO \+0\.030 \(PROMOTED\) is not the idea's \(against the champion's better night/);
+});
