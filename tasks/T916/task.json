@@ -916,6 +916,7 @@
   "lab_commit": "checks 687fe6d, reference cb81121",
   "checks_box": "i-0996adfdaa0cda44a (g7.8xlarge, us-east-1, lab 687fe6d)",
   "reference_box": "i-0da9f3b455e002e92 (g7.8xlarge, us-east-2, lab cb81121)",
-  "inert": "cb81121..eb78b70 adds force/wrist modules and particle tools this task never imports (no wrist.read, no force move), a 3-line serve_lab hook and the chaos hand exit fix (Hegemon ruling Nov 23 ~22:35Z); the reference record is at cb81121"
+  "inert": "cb81121..eb78b70 adds force/wrist modules and particle tools this task never imports (no wrist.read, no force move), a 3-line serve_lab hook and the chaos hand exit fix (Hegemon ruling Nov 23 ~22:35Z); the reference record is at cb81121",
+  "confirmed": "confirmed at 936e765 (= lab main b069f37 less docs; pool-2 i-0c7b4c12aa47986e6, g6e.8xlarge): 12/12 vs 12/12 at 687fe6d on the same seeds (nominal, v:occupied, v:tip x reg, hard x offsets 16, 17); non-gating"
  }
 }
