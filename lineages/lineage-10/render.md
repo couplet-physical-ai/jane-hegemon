@@ -11,7 +11,7 @@ real footage of the same arm pair and camera kit (another room): the wrist lens 
 our highlights roll off where the real camera clips (ACES), our deep shadows are about 3 stops too light, our rooms are
 high-key. One fix with a physical basis, **dressing level 8 `kit8-40ff1be5`** (the sensor's linear response; lab look
 `sensor-linear-v1`, a74bcfb), moves the highlight statistics into the real range at no render cost, keeps
-pick-and-place inside run-to-run (frozen reference 22/24 vs 22/24), and **does not pass note 20's canary bar**: the
+pick-and-place inside run-to-run (frozen reference 22/24 vs 22/24, teacher 23/24 vs 22/24), and **does not pass note 20's canary bar**: the
 dressed control is doubted 12 of 12 on the assembled look (B without it: 8 of 12). Recommendation: do not open the
 held-out acceptance; do not adopt level 8 without auto exposure acting before saturation (section 8).
 
@@ -182,10 +182,10 @@ post-pass setting); both arms on the same box and seeds.
 | arm | box | old look (usb-v1, ACES) | assembled look (imx678-v1 + level 8's setting) | paired flips |
 |---|---|---|---|---|
 | frozen reference (D83), all 24 | f7-known-1 g7.8xlarge, 3 + 3 lanes side by side | **22/24** (robot_verify_miss friction_low s962920, no_contact nominal s962902) | **22/24** (pushed_not_lifted friction_low s962920, no_contact nominal s962902) | **0** (the same two cells fail in both) |
-| scripted teacher (base-r1 library) | pool-2 g6e.8xlarge (Tokyo, iteration), 4 + 4 lanes | 23/24 (no_contact nominal s962902) | 20/22 at 04:47Z, 2 cells still running (no_contact nominal s962902; robot_verify_miss different_ball s962943) | 1 so far (different_ball s962943, the same cell era2-feed's imx678 arm flipped) |
+| scripted teacher (base-r1 library) | pool-2 g6e.8xlarge (Tokyo, iteration), 4 + 4 lanes | **23/24** (no_contact nominal s962902) | **22/24** (no_contact nominal s962902; robot_verify_miss different_ball s962943) | 1 (different_ball s962943, old only: the same cell era2-feed's imx678 arm flipped) |
 
-Run-to-run range: era2-contact's two identical rigid runs flip 3 of these 24. Both pairs are inside it. Final teacher
-numbers: `scratch/era2-render/pnp/T-*` once synced (handoff).
+Run-to-run range: era2-contact's two identical rigid runs flip 3 of these 24. Both pairs are inside it (records
+`scratch/era2-render/pnp/R-*`, `T-*`).
 
 ## 7. Canary (development set, canary v2, blind; plan filed before the first call: sealed/ft-validate/_render/plan.md)
 
