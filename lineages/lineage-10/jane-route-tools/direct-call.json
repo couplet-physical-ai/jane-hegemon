@@ -1,0 +1,55 @@
+{
+ "ms": 1408,
+ "sent": {
+  "modelId": "global.anthropic.claude-opus-5-5",
+  "system": [
+   {
+    "text": "You are a lab assistant answering a connectivity check."
+   }
+  ],
+  "messages": [
+   {
+    "role": "user",
+    "content": [
+     {
+      "text": "Reply with the single word: ready"
+     }
+    ]
+   }
+  ],
+  "inferenceConfig": {
+   "maxTokens": 8000
+  },
+  "additionalModelRequestFields": {
+   "thinking": {
+    "type": "adaptive"
+   },
+   "output_config": {
+    "effort": "high"
+   }
+  }
+ },
+ "resp": {
+  "output": {
+   "message": {
+    "role": "assistant",
+    "content": [
+     {
+      "text": "ready"
+     }
+    ]
+   }
+  },
+  "stopReason": "end_turn",
+  "usage": {
+   "inputTokens": 36,
+   "outputTokens": 4,
+   "totalTokens": 40,
+   "cacheReadInputTokens": 0,
+   "cacheWriteInputTokens": 0
+  },
+  "metrics": {
+   "latencyMs": 931
+  }
+ }
+}
