@@ -209,13 +209,16 @@ class StartLibrarySmoke(unittest.TestCase):
         # round.py calls stage/touchspec.py, keyed on exam `era`) e4b76ff7d4093b8b; D99 note 2's lineage 9 patch
         # (pages 966000-968999, at the 8 -> 9 boundary) 7bb227ff3fccd5f0; D103 (421650e: the opt-in `actuators` key in
         # sim/mujoco/{backend,model,serve}.py, frozen by lineage 3's `routing`; default "ideal" = the model as before)
-        # 71894d58fe17e25e without note 2's patch, 73ba584d042c6995 with it
+        # 71894d58fe17e25e without note 2's patch, 73ba584d042c6995 with it; D110: lineage 10's boundary patch (cde18cb3,
+        # at the 9 -> 10 boundary) adds 3 words to veil/vocabulary.txt, the `veil` instrument domain of every exam (that
+        # file alone moves it): 1000fde6facd3673 (73ba584d042c6995 verifies at 7d0bc680 = cde18cb3^)
         ex = (self.src / "stage/exam.py").read_text()
+        d110 = "\n\\bpxr\\b\n" in (self.src / "veil/vocabulary.txt").read_text()
         touch = "touchspec" in (self.src / "stage/round.py").read_text()
         act = "RECORDED_CEILING" in (self.src / "sim/mujoco/model.py").read_text()
         p9 = "966000" in ex
         d3 = ("e25720155a3f6551" if "SPLIT_PAGES" not in ex else "8f1ca15166a49c09" if not touch
-              else ("73ba584d042c6995" if p9 else "71894d58fe17e25e") if act
+              else (("1000fde6facd3673" if d110 else "73ba584d042c6995") if p9 else "71894d58fe17e25e") if act
               else "7bb227ff3fccd5f0" if p9 else "e4b76ff7d4093b8b")
         for n, digest in ((2, None), (3, d3)):
             env = {**self.env, "JH_EXAM": str(self.src / f"pack/exams/lineage-{n}.json")}

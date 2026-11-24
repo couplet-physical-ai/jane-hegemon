@@ -1522,15 +1522,18 @@ class World:
         return r.returncode
 
     def sealed_purge(self, n: int, log: Path) -> int:
-        """D108 rule 12: `stage purge-packages --all --sealed-of <the frozen exam>` from the live checkout, then the same
-        with --verify (exit 0 only when no running box holds a sealed task's dir or file). Lines appended to log."""
+        """D108 rule 12: `stage purge-packages --all --sealed-all <the frozen exam>` from the live checkout (every task any
+        lineage exam holds sealed and none examined, this exam's included; Hegemon 20:58Z (a)), then the same with
+        --verify (exit 0 only when no running box holds a sealed task's dir or file). Lines appended to log."""
         exam = LIVE / f"pack/exams/lineage-{n}.json"
         if self.dry:   # a dry tick only says it (the --verify listing would reach every running box)
-            self.out(f"  WOULD run: python3 -m stage purge-packages --all --sealed-of {exam} (then --verify)")
+            self.out(f"  WOULD run: python3 -m stage purge-packages --all --sealed-all {exam} (then --verify)")
             return 0
         rc = 0
         for extra in ([], ["--verify"]):
-            r = self.sh(["python3", "-m", "stage", "purge-packages", "--all", "--sealed-of", str(exam), *extra], 3600,
+            # Hegemon 20:58Z (a): every lineage's still-sealed tasks (stage.cellpkg.sealed_all, what a lane box's sealed
+            # gate removes), not only the new exam's (--sealed-of)
+            r = self.sh(["python3", "-m", "stage", "purge-packages", "--all", "--sealed-all", str(exam), *extra], 3600,
                         cwd=LIVE, mutating=not extra)
             with open(log, "a") as f:
                 f.write(f"{iso(self.now())} lineages: D108 rule 12 purge-packages {' '.join(extra) or '(remove)'} rc "
@@ -2704,7 +2707,7 @@ class Driver:
         b.update({"freeze_rc": 0, "frozen": iso(self.w.now()), "freeze_attempts": attempts + attempt + 1})
         save()
         # D108 rule 12: a freeze (or re-freeze) purges every running box, lane and authoring alike, of the tasks it seals,
-        # and is not done until a listing of every running box shows none left (stage purge-packages --sealed-of: the ids
+        # and is not done until a listing of every running box shows none left (stage purge-packages --sealed-all: the ids
         # come from the frozen exam's committed revisions and are never printed; a lane box where a live process uses
         # one refuses, rc 3)
         rc_s = self.w.sealed_purge(n, rn / "freeze.log")
