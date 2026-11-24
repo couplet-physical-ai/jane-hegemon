@@ -59,6 +59,15 @@ class TableRule(unittest.TestCase):
             self.assertEqual(r.report(), 1)
             self.assertIn("| gen0-day |", (out / "TABLE.md").read_text())
 
+    def test_a_requested_stage_without_a_row_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = RH.Rehearsal(args(Path(td)))
+            r.table = RH.Table(Path(td))
+            r.table.put("conformance-g0", "real", "ok", 1, True)
+            r.requested = ["conformance-g0", "core"]
+            self.assertEqual(r.report(), 1)
+            self.assertIn("| core | requested | FAIL: DID NOT RUN", (Path(td) / "TABLE.md").read_text())
+
     def test_night_gate_without_a_night_is_a_fail_row(self):
         with tempfile.TemporaryDirectory() as td:
             r = RH.Rehearsal(args(Path(td)))

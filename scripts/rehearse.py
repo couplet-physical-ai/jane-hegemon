@@ -845,6 +845,11 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
                                              "pack-side", "gen1-required", "gen1-draft", "gen1-day-start",
                                              "conformance-g1", "core"])}
         rows = sorted(rows, key=lambda r: order.get(r["stage"], 99))
+        have = {r["stage"] for r in rows}
+        for s in getattr(self, "requested", []):   # a requested stage with no row did not run (interrupted, raised early)
+            if s not in have:
+                rows.append({"stage": s, "how": "requested", "result": "DID NOT RUN (interrupted before its row)",
+                             "seconds": 0, "ok": False})
         lines = []
         if self.sub:
             lines.append(f"lab substituted {self.sub} for {self.lab}: pipeline faults caught, physics and scores not "
@@ -905,6 +910,7 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGHUP, _term)
     R = Rehearsal(a)
     stages = a.stage or ALL
+    R.requested = [s for s in stages if s not in ("preflight",)]
     R.preflight() if "preflight" in stages or not R.table else None
     if a.lanes_campaign:
         if not a.lanes_campaign.startswith("jh-era2-rehearse"):
