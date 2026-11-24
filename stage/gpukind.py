@@ -8,7 +8,8 @@ fixed map, the same for every arm.
       "share": {"6000": 0.10},                 # fraction of scored cells mapped to that kind (fixed at the freeze)
       "salt": "lineage-11",                    # fixed at the freeze
       "rehearsal": {},                        # night indexes whose rehearsals (both legs) run on a kind; others default
-      "max_wait_min": 120                     # a scored cell whose kind has no lane ends invalid after this (default 120)
+      "max_wait_min": 120,                    # no box of a kind alive/preparing/launching this long: alert, keep waiting
+      "void_after_min": 720                   # ... this long: its waiting cells end "gpu kind unavailable" (D113's 90 %)
     }
 
 Rulings (era2-l11-gate-fix, Nov 24): lineage 11's rehearsals all run on the default kind (`rehearsal: {}`): when the
@@ -67,26 +68,41 @@ def spec_of(exam: dict | None) -> dict | None:
         raise ValueError("exam gpu_kinds.rehearsal must be {} when the arms have different night counts (night_counts): "
                          "no night index set gives every arm the same number of nights rehearsed on each kind "
                          "(D122 addendum item 4; ruling: lineage 11 rehearses on the default kind only)")
-    mw = g.get("max_wait_min")
-    if mw is not None and (isinstance(mw, bool) or not isinstance(mw, (int, float)) or not mw > 0):
-        raise ValueError("exam gpu_kinds.max_wait_min must be a number of minutes > 0")
+    for name in ("max_wait_min", "void_after_min"):
+        mw = g.get(name)
+        if mw is not None and (isinstance(mw, bool) or not isinstance(mw, (int, float)) or not mw > 0):
+            raise ValueError(f"exam gpu_kinds.{name} must be a number of minutes > 0")
+    if float(g.get("void_after_min") or DEFAULT_VOID_AFTER_MIN) <= float(g.get("max_wait_min") or DEFAULT_MAX_WAIT_MIN):
+        raise ValueError("exam gpu_kinds.void_after_min must be longer than max_wait_min (the alert comes first)")
     return g
 
 
-DEFAULT_MAX_WAIT_MIN = 120   # see max_wait_s
+DEFAULT_MAX_WAIT_MIN = 120    # see max_wait_s
+DEFAULT_VOID_AFTER_MIN = 720  # see void_after_s
 
 
 def max_wait_s(exam: dict | None) -> float | None:
-    """How long a scored cell may wait while its kind has NO lane at all (no box of the kind present, or every one refused)
-    before it ends as an invalid row "gpu kind unavailable" (D122 addendum item 2: never moved to the other kind; D113's
-    90 % bar then decides whether the arm, and so the generation, is void). Default 120 min: the 6000 queue normally ends
-    at most ~40 min after the 4500 one at share 0.12 (scratch/era2-l11-gate/kindshare.out, pick-and-place medians), and
-    a lost box needs a relaunch, a lab prepare and a bundle sync before it takes a lane again; 120 min covers both, and is
-    well inside D113 rule 9's 6 h. None without the key."""
+    """The ALERT of a missing kind (Hegemon's ruling, Nov 24 23:40Z; replaces "ends as gpu kind unavailable after
+    max_wait_min"): the wait clock of a kind runs only while NO box of that kind is alive, preparing or launching (and
+    scored cells of it wait); at this many seconds the scheduler raises an alert (event `gpu-kind-unavailable` {alert,
+    waiting}, runs/<lineage>/GPU-KIND-WAITING) and KEEPS WAITING: no cell ends and none moves to the other kind. Default
+    120 min: a lost box's relaunch, lab prepare and bundle sync fit in it. None without the key."""
     g = spec_of(exam)
     if g is None:
         return None
     return 60.0 * float(g.get("max_wait_min") or DEFAULT_MAX_WAIT_MIN)
+
+
+def void_after_s(exam: dict | None) -> float | None:
+    """The end of a missing kind's wait (`gpu_kinds.void_after_min`, default 720): no D113 deadline covers a waiting shift
+    (D113 rule 3/9's 6 h, pack/repeatgate.ts REPEAT_BOUND_MS, starts only after every candidate's round has finished, and a
+    round whose cells wait never finishes), so after this much time with no box of the kind alive, preparing or launching
+    the shift ends its waiting cells as invalid "gpu kind unavailable" and D113's 90 % rule decides (void). Only while
+    another kind still has a box alive (a whole-fleet outage ends nothing). None without the key."""
+    g = spec_of(exam)
+    if g is None:
+        return None
+    return 60.0 * float(g.get("void_after_min") or DEFAULT_VOID_AFTER_MIN)
 
 
 def job_keys(exam: dict | None) -> dict:

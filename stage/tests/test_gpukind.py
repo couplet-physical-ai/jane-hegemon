@@ -41,6 +41,7 @@ class Map(unittest.TestCase):
         self.assertIsNone(GK.kind_of_type({}, "g7.8xlarge"))
         self.assertIsNone(GK.rehearsal_kind({}, 3))
         self.assertIsNone(GK.max_wait_s({}))
+        self.assertIsNone(GK.void_after_s({}))
         self.assertEqual(GK.job_keys({}), {})
         self.assertIsNone(GK.of_job({"id": "x"}))
         self.assertEqual(GK.box_kind({}, "g7.8xlarge", M60), (None, None))
@@ -49,7 +50,8 @@ class Map(unittest.TestCase):
         for bad in ({**KEY, "default": "x"}, {**KEY, "share": {"6000": 1.5}}, {**KEY, "salt": ""},
                     {**KEY, "kinds": {"4500": KEY["kinds"]["4500"]}}, {**KEY, "rehearsal": {"6000": [3, 3]}},
                     {**KEY, "kinds": {**KEY["kinds"], "x": {"types": ["g7.8xlarge"], "model": "m"}}},
-                    {**KEY, "max_wait_min": 0}, {**KEY, "max_wait_min": "2h"}):
+                    {**KEY, "max_wait_min": 0}, {**KEY, "max_wait_min": "2h"}, {**KEY, "void_after_min": 0},
+                    {**KEY, "void_after_min": 120}, {**KEY, "max_wait_min": 200, "void_after_min": 150}):
             with self.assertRaises(ValueError):
                 GK.spec_of({"gpu_kinds": bad})
 
@@ -85,6 +87,8 @@ class Map(unittest.TestCase):
         self.assertFalse(GK.gpu_matches(EX, "4500", M60))
         self.assertEqual(GK.max_wait_s(EX), 60.0 * GK.DEFAULT_MAX_WAIT_MIN)
         self.assertEqual(GK.max_wait_s({"gpu_kinds": L11}), 1800.0)
+        self.assertEqual(GK.void_after_s(EX), 60.0 * 720)
+        self.assertEqual(GK.void_after_s({"gpu_kinds": {**L11, "void_after_min": 600}}), 36000.0)
 
 
 class BoxModel(unittest.TestCase):
@@ -187,7 +191,8 @@ class Routing(unittest.TestCase):
         lane, so its cells end invalid after max_wait_min, never moved to the 4500 box."""
         cells = [spec("nominal", 960000 + i) for i in range(40)]
         gpu = {"i-1": M45, "i-2": M45}
-        rows, ops = self._run({"gpu_kinds": {**KEY, "max_wait_min": 30}}, cells, self.boxes(), gpu_of=lambda b: gpu[b])
+        rows, ops = self._run({"gpu_kinds": {**KEY, "max_wait_min": 30, "void_after_min": 60}}, cells, self.boxes(),
+                              gpu_of=lambda b: gpu[b])
         self.assertEqual({bid for _, bid, _, _ in ops.launched}, {"i-1"})
         ex = {"gpu_kinds": KEY}
         kind = {c["cell_key"]: GK.kind_of_cell(ex, c["jh"]["scenario"], c["seed"], 0, False) for c in cells}
@@ -198,19 +203,28 @@ class Routing(unittest.TestCase):
         ev = [json.loads(x) for x in (self.tmp / "run" / "events.jsonl").read_text().splitlines()]
         self.assertTrue(any(e.get("event") == "gpu-kind-box-refused" and e.get("box") == "i-2" for e in ev))
 
-    def test_a_cell_waits_for_its_kind_then_ends_invalid_after_the_wait_limit(self):
+    def test_a_cell_waits_for_its_kind_alerts_then_ends_invalid_only_at_void_after_min(self):
+        """Hegemon's wait rule (Nov 24 23:40Z): max_wait_min raises the alert and the cells keep waiting; only
+        void_after_min (no box of the kind alive, preparing or launching all along) ends them."""
         cells = [spec("nominal", 960000 + i) for i in range(40)]
         only45 = [{**box(1, 4), "type": "g7.8xlarge"}]
         t0 = self.t[0]
-        rows, ops = self._run({"gpu_kinds": {**KEY, "max_wait_min": 90}}, cells, only45, gpu_of=lambda b: M45)
+        rows, ops = self._run({"gpu_kinds": {**KEY, "max_wait_min": 90, "void_after_min": 150}}, cells, only45,
+                              gpu_of=lambda b: M45)
         kind = {c["cell_key"]: GK.kind_of_cell(EX, c["jh"]["scenario"], c["seed"], 0, False) for c in cells}
         self.assertTrue(0 < sum(v == "6000" for v in kind.values()) < 40)
         launched = {k for _, _, keys, _ in ops.launched for k in keys}
         self.assertFalse(any(kind[k] == "6000" for k in launched))   # never moved to the other kind
         by = {r["cell_key"]: r for r in rows}
         self.assertTrue(all(by[k]["valid"] for k in kind if kind[k] == "4500"))
-        self.assertTrue(all(not by[k]["valid"] and "max_wait_min 90" in by[k]["invalid_reason"] for k in kind if kind[k] == "6000"))
-        self.assertGreaterEqual(self.t[0] - t0, 90 * 60)   # it waited the limit, not less
+        self.assertTrue(all(not by[k]["valid"] and "void_after_min 150" in by[k]["invalid_reason"] for k in kind if kind[k] == "6000"))
+        self.assertGreaterEqual(self.t[0] - t0, 150 * 60)   # it waited void_after_min, not max_wait_min
+        ev = [json.loads(x) for x in (self.tmp / "run" / "events.jsonl").read_text().splitlines()]
+        al = [e for e in ev if e.get("event") == "gpu-kind-unavailable"]
+        self.assertEqual([(e["alert"], e["waiting"]) for e in al], [(True, True), (True, False)])
+        self.assertGreaterEqual(al[0]["absent_s"], 90 * 60)
+        self.assertLess(al[0]["absent_s"], 150 * 60)
+        self.assertFalse((self.tmp / "run" / "GPU-KIND-WAITING").exists())   # gone with the ended cells
 
     def test_no_wait_limit_while_the_kind_has_a_busy_lane(self):
         """The clock runs only while the kind has NO lane: a 6000 box full of other work is a lane (the cell queues)."""
@@ -218,7 +232,7 @@ class Routing(unittest.TestCase):
         b60 = {**box(2, 4), "type": "g7e.4xlarge", "lanes_ours": 4}   # busy (another job's lanes)
         jr = lanes.JobRun({"id": "j", "cells": cells, "out_dir": str(self.tmp / "o"), "split": "dev", "phase": "dev-off",
                            "l2_on": False, "events_path": str(self.tmp / "ev.jsonl"),
-                           **GK.job_keys({"gpu_kinds": {**KEY, "max_wait_min": 1}})},
+                           **GK.job_keys({"gpu_kinds": {**KEY, "max_wait_min": 1, "void_after_min": 2}})},
                           fleet=FakeFleet([b60]), ops=FakeOps(lambda: self.t[0]), now=lambda: self.t[0])
         jr.ops.gpu = lambda b: M60
         for _ in range(5):
@@ -230,16 +244,16 @@ class Routing(unittest.TestCase):
         self.assertTrue(all(jr.cells[k]["status"] == "done" for k, v in jr.kinds.items() if v == "4500"))   # no 4500 lane
 
     def test_a_fleet_outage_ends_nothing(self):
-        """No lane of any kind (every box gone): the job waits as before; the clock starts only once another kind is back."""
+        """No box of any kind (every box gone): the alert may fire, but nothing ends, even past void_after_min (only a
+        kind missing while another kind has a box alive ends its cells)."""
         cells = [spec("nominal", 960000 + i) for i in range(12)]
         jr = lanes.JobRun({"id": "j", "cells": cells, "out_dir": str(self.tmp / "o"), "split": "dev", "phase": "dev-off",
-                           "l2_on": False, **GK.job_keys({"gpu_kinds": {**KEY, "max_wait_min": 1}})},
+                           "l2_on": False, **GK.job_keys({"gpu_kinds": {**KEY, "max_wait_min": 1, "void_after_min": 2}})},
                           fleet=FakeFleet([]), ops=FakeOps(lambda: self.t[0]), now=lambda: self.t[0])
         for _ in range(5):
             jr.dispatch({})
             self.t[0] += 3600
         self.assertFalse(any(c["status"] == "done" for c in jr.cells.values()))
-        self.assertEqual(jr.kind_gone, {})
 
     def test_a_rehearsal_job_never_ends_on_the_wait_limit(self):
         cells = [spec("nominal", 960000 + i) for i in range(6)]
@@ -251,6 +265,142 @@ class Routing(unittest.TestCase):
             jr.dispatch({b45["id"]: b45})
             self.t[0] += 3600
         self.assertFalse(any(c["status"] == "done" for c in jr.cells.values()))
+
+
+class WaitRule(unittest.TestCase):
+    """Hegemon's wait rule (Nov 24 23:40Z; era2-l11-wait-rule): the clock of a kind runs only while no box of it is alive,
+    preparing or launching; max_wait_min alerts and the cells keep waiting; void_after_min ends them (D113's 90 % bar
+    then voids). Lineage 11's shape: 4500 boxes and two 6000 boxes, defaults 120 / 720 min."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="jh-waitrule-"))
+        self.env = mock.patch.dict(os.environ, {"FLEET_DIR": str(self.tmp / "fleet"), "JH_STAGE_DIR": str(self.tmp / "stage")})
+        self.env.start()
+        (self.tmp / "fleet").mkdir()
+        (self.tmp / "run").mkdir()
+        self.t = [1_800_000_000.0]
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run(self, boxes, script=None, n=60, gk=None):
+        """run_job on lineage 11's map; `script(minutes, fleet)` changes the fleet as fake time passes (each sleep 60 s)."""
+        cells = [spec("nominal", 960000 + i, rep=i % 3) for i in range(n)]
+        fleet = FakeFleet(boxes)
+        self.runs = getattr(self, "runs", 0) + 1   # a fresh job (its own state dir) per call
+        job = {"id": f"run{self.runs}-c1-dev-off-abc", "run_dir": str(self.tmp / "run"), "phase": "dev-off", "l2_on": False,
+               "cells": cells, "out_dir": str(self.tmp / f"out{self.runs}"), "events_path": str(self.tmp / "run" / "events.jsonl"),
+               "candidate": "c1", "split": "dev", "max_attempts": 2, "lab_commit": "cb81121",
+               **GK.job_keys({"gpu_kinds": gk or {**KEY, "share": {"6000": 0.12}, "rehearsal": {}}})}
+        ops = FakeOps(lambda: self.t[0])
+        ops.gpu = lambda b: M60 if b.startswith("i-60") else M45
+        t0 = self.t[0]
+        self.seen: dict[int, bool] = {}
+
+        def sleep(_s):
+            self.t[0] += 60
+            m = int((self.t[0] - t0) / 60)
+            self.seen[m] = (self.tmp / "run" / "GPU-KIND-WAITING").exists()
+            if script:
+                script(m, fleet)
+
+        rows = lanes.run_job(job, fleet=fleet, ops=ops, sleep=sleep, now=lambda: self.t[0])
+        ev = [json.loads(x) for x in (self.tmp / "run" / "events.jsonl").read_text().splitlines()] \
+            if (self.tmp / "run" / "events.jsonl").exists() else []
+        kind = {c["cell_key"]: GK.kind_of_cell({"gpu_kinds": job["gpu_kinds"]}, c["jh"]["scenario"], c["seed"], c["jh"]["rep"], False)
+                for c in cells}
+        return rows, ops, ev, kind, (self.t[0] - t0) / 60
+
+    @staticmethod
+    def b45(i):
+        return {**box(i, 6), "type": "g7.8xlarge"}
+
+    @staticmethod
+    def b60(i):
+        return {**box(600 + i, 4), "id": f"i-60{i}", "type": "g7e.4xlarge"}
+
+    def test_one_6000_box_lost_the_other_alive_nothing_ends_the_tail_grows(self):
+        both, _, _, kind, m_both = self._run([*map(self.b45, range(1, 11)), self.b60(1), self.b60(2)], n=400)
+        rows, ops, ev, kind, m_one = self._run([*map(self.b45, range(11, 21)), self.b60(3), self.b60(4)], n=400,   # fresh ids
+                                               script=lambda m, f: f.drop("i-604") if m == 3 and "i-604" in f._boxes else None)
+        self.assertTrue(sum(v == "6000" for v in kind.values()) >= 30)
+        self.assertEqual([(r["cell_key"], r.get("invalid_reason")) for r in rows if not r["valid"]], [])   # nothing ends
+        self.assertFalse([e for e in ev if e.get("event", "").startswith("gpu-kind-")])   # no alert: the kind is alive
+        self.assertGreater(m_one, m_both)                                   # the tail grows
+        self.assertFalse(any(self.seen.values()))
+
+    def test_both_6000_down_150_min_then_one_returns_alert_at_120_cells_run_nothing_void(self):
+        def script(m, f):
+            if m == 150:
+                f._boxes["i-601"] = self.b60(1)
+        rows, ops, ev, kind, mins = self._run([self.b45(1)], script=script)
+        self.assertTrue(all(r["valid"] for r in rows))                      # nothing void: every cell ran on its kind
+        six = {k for k, v in kind.items() if v == "6000"}
+        self.assertTrue(six)
+        self.assertEqual({bid for _, bid, keys, _ in ops.launched if set(keys) & six}, {"i-601"})
+        al = [e for e in ev if e.get("event") == "gpu-kind-unavailable"]
+        self.assertEqual(len(al), 1)
+        self.assertEqual((al[0]["alert"], al[0]["waiting"], al[0]["kind"]), (True, True, "6000"))
+        self.assertTrue(120 * 60 <= al[0]["absent_s"] < 125 * 60)          # the alert at 120 min
+        self.assertTrue(any(e.get("event") == "gpu-kind-returned" and e["kind"] == "6000" for e in ev))
+        self.assertFalse(any(v for m, v in self.seen.items() if m < 119))   # GPU-KIND-WAITING from the alert on ...
+        self.assertTrue(all(v for m, v in self.seen.items() if 122 <= m <= 149))
+        self.assertFalse((self.tmp / "run" / "GPU-KIND-WAITING").exists())  # ... removed when the kind is alive again
+        self.assertGreater(mins, 150)
+
+    def test_the_waiting_file_says_kind_since_cells_and_last_check(self):
+        lines = []
+
+        def script(m, f):
+            if m == 130:
+                lines.append((self.tmp / "run" / "GPU-KIND-WAITING").read_text())
+                f._boxes["i-601"] = self.b60(1)
+        self._run([self.b45(1)], script=script)
+        self.assertEqual(len(lines[0].splitlines()), 1)
+        self.assertRegex(lines[0], r"^gpu kind 6000: no box alive, preparing or launching since \S+Z \(1[23]\d min absent\); "
+                                   r"\d+ scored cells waiting in 1 arm job\(s\); last checked \S+Z")
+
+    def test_both_6000_down_past_void_after_min_cells_end_and_the_arm_misses_the_90_percent_bar(self):
+        rows, ops, ev, kind, mins = self._run([self.b45(1)])
+        six = {k for k, v in kind.items() if v == "6000"}
+        by = {r["cell_key"]: r for r in rows}
+        self.assertTrue(all(not by[k]["valid"] and "void_after_min 720" in by[k]["invalid_reason"] for k in six))
+        self.assertTrue(all(by[k]["valid"] for k in kind if k not in six))
+        self.assertGreaterEqual(mins, 720)
+        self.assertLess(sum(r["valid"] for r in rows), 0.9 * len(rows))   # the core's arm bar (D113 rule 2): void
+        al = [e for e in ev if e.get("event") == "gpu-kind-unavailable"]
+        self.assertEqual([(e["alert"], e["waiting"]) for e in al], [(True, True), (True, False)])
+        self.assertEqual(al[1]["ended"], len(six))
+
+    def test_a_box_preparing_or_launching_stops_the_clock(self):
+        """A 6000 box the fleet controller records as running but not yet ready (booting / preparing), or a launch in
+        flight, is a box of the kind: no alert and nothing ends while it is there, however long."""
+        st = {"version": 1, "boxes": {"i-69": {"campaign": "jh-l1", "type": "g7e.4xlarge", "state": "running",
+                                               "active": True, "ready": False}},
+              "pending": {}, "campaigns": {}, "guests": {}}
+        (self.tmp / "fleet" / "state.json").write_text(json.dumps(st))
+
+        def script(m, f):
+            if m == 400:   # the booting box is gone; a launch is in flight instead
+                st["boxes"] = {}
+                st["pending"] = {"tok": {"campaign": "jh-l1", "type": "g7e.4xlarge", "name": "jh-jh-l1-9"}}
+                (self.tmp / "fleet" / "state.json").write_text(json.dumps(st))
+            if m == 800:
+                f._boxes["i-601"] = self.b60(1)
+        rows, ops, ev, kind, mins = self._run([self.b45(1)], script=script)
+        self.assertTrue(all(r["valid"] for r in rows))
+        self.assertFalse([e for e in ev if e.get("event") == "gpu-kind-unavailable"])
+        self.assertGreater(mins, 800)
+
+    def test_another_campaigns_box_or_a_stopped_box_is_no_box_of_the_kind(self):
+        st = {"version": 1, "boxes": {"i-68": {"campaign": "jh-era2-pool6k", "type": "g7e.4xlarge", "state": "running"},
+                                      "i-69": {"campaign": "jh-l1", "type": "g7e.4xlarge", "state": "stopped"}},
+              "pending": {}, "campaigns": {}, "guests": {}}
+        (self.tmp / "fleet" / "state.json").write_text(json.dumps(st))
+        rows, ops, ev, kind, mins = self._run([self.b45(1)], gk={**KEY, "share": {"6000": 0.12}, "rehearsal": {},
+                                                                 "max_wait_min": 30, "void_after_min": 60})
+        self.assertTrue([e for e in ev if e.get("event") == "gpu-kind-unavailable" and e["waiting"] is False])
 
 
 class TailDuplicateKind(unittest.TestCase):
