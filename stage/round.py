@@ -1911,6 +1911,11 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
     libs = [(k, libs_all[k]) for k in keep]
     if split == "dev":  # champion re-score / final dev: same cells, the libraries its own nights produced
         xk = {"job_extra": {"lanes_first": True}} if lanes_first else {}   # D105: the champion repeat, first in line
+        if spec.get("night_positions") is not None:   # D122 (exam night_gate; pack.ts writes it): only these kept libraries
+            pos = [int(p) for p in spec["night_positions"]]
+            if not pos or any(p < 0 or p >= len(libs) for p in pos) or len(set(pos)) != len(pos):
+                raise SystemExit(f"{cand_id} {tag}: night_positions {pos} do not name distinct kept libraries of {len(libs)}")
+            libs = [libs[p] for p in pos]
         off_cells = dev_off_cells(scenarios, reps)
         on_cells = cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0]))
         rerun = spec.get("cells") is not None   # D113 rule 3: the champion repeat's one rerun runs only its missing cells

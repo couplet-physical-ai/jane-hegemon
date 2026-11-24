@@ -15,7 +15,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -28,6 +28,8 @@ import { type Era2Exam, era2Dossier } from "./families.ts";
 import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
 import { compare, selectionGate } from "../../hegemon/core/stats.ts";
 import { coreVoidHook, gateRows, lastArmAt, materializeVoidCarries, readVoid, repeatRows, rerunTag, type Settled, settleRepeat, voidCarriedInto, voidPath, type VoidRecord } from "./repeatgate.ts";
+import { candidateId } from "../../hegemon/core/drafter.ts";
+import { armNights, type NightGate, nightGateDecision, nightGateFor, repeatPositions } from "./nightgate.ts";
 import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -489,11 +491,21 @@ export interface RegressionGate {
   maxLostPer28: number;
   /** planned regression cell-nights per split (the gate applies only to these splits) */
   planned: Partial<Record<"dev" | "heldout", number>>;
+  /** D122 item 4 (exam `night_gate` only): the mean form in units of `unit` nights (2: today's scale). Per cell valid in
+   * both arms, net = unit x (incumbent's mean over its m nights - candidate's mean over its n nights); `planned` counts
+   * cells x unit. For n = m and 0/1 night values its verdict equals the index pairing exactly; it is defined for n != m.
+   * Absent: nights pair by index (lineages 3-10). */
+  unit?: number;
 }
 
 export function regressionGateFor(exam: ExamFile): RegressionGate | undefined {
   const reg = exam.dev_reps?.regression;
   if (!exam.regression_gate || !reg?.scenarios.length) return undefined;
+  if ((exam as { night_gate?: unknown }).night_gate !== undefined) {   // D122 item 4: the mean form, 2-night unit
+    const unit = 2;
+    return { scenarios: reg.scenarios, maxLostPer28: exam.regression_gate.max_lost_per_28, unit,
+      planned: { dev: reg.scenarios.length * reg.reps * unit, heldout: reg.scenarios.length * exam.reps * unit } };
+  }
   const nights = exam.nights ?? 1;
   return {
     scenarios: reg.scenarios,
@@ -507,11 +519,28 @@ const nightScores = (r: RunScore): number[] => {
   return Array.isArray(ns) ? (ns as number[]) : [r.score];
 };
 
-export function regressionNet(cand: RunScore[], inc: RunScore[], g: Pick<RegressionGate, "scenarios">) {
+export function regressionNet(cand: RunScore[], inc: RunScore[], g: Pick<RegressionGate, "scenarios" | "unit">) {
   const isReg = (r: RunScore) => g.scenarios.includes(r.scenarioId) || r.metrics?.regression === 1;
   const other = new Map(inc.filter((r) => r.valid && isReg(r)).map((r) => [key(r), r] as const));
   let lost = 0, won = 0, cellNights = 0;
   const lostIn = new Set<string>();
+  if (g.unit !== undefined) {   // D122 item 4: the mean form (exam night_gate only)
+    const u = g.unit;
+    for (const r of cand.filter((x) => x.valid && isReg(x))) {
+      const o = other.get(key(r));
+      if (!o) continue;
+      const a = nightScores(r).filter((x) => typeof x === "number"), b = nightScores(o).filter((x) => typeof x === "number");
+      if (!a.length || !b.length) continue;
+      const d = u * (mean(b) - mean(a));
+      cellNights += u;
+      if (d > 1e-12) {
+        lost += d;
+        lostIn.add(r.scenarioId);
+      } else if (d < -1e-12) won -= d;
+    }
+    const rd = (x: number) => Math.round(x * 1e9) / 1e9;   // float noise of the means never decides a verdict
+    return { lost: rd(lost), won: rd(won), net: rd(lost - won), cellNights, lostIn: [...lostIn].sort() };
+  }
   for (const r of cand.filter((x) => x.valid && isReg(x))) {
     const o = other.get(key(r));
     if (!o) continue;
@@ -3227,6 +3256,26 @@ export default function janePack(): Pack {
     if (!repeatAborts.has(generation)) repeatAborts.set(generation, new AbortController());
     return repeatAborts.get(generation)?.signal;
   };
+  // D122 items 3-4 (exam night_gate; pack/nightgate.ts): the selection gate is ONE comparison against the pooled baseline
+  // (the champion's stored nights, the repeat's re-scored ones in their place, the null candidate's fresh nights) with
+  // the night term. Without the key: nothing here runs and every call below is today's.
+  const nightGate: NightGate | undefined = nightGateFor(examFile as { night_gate?: unknown });
+  if (nightGate && !(repeatGate && repeatGateFrom !== null)) {
+    throw new Error("exam night_gate needs champion_repeat.gate (D122: the same-generation repeat is part of the pooled baseline)");
+  }
+  const nullKey = (examFile as { null_candidate?: { from_gen?: number } }).null_candidate;
+  const nullFrom = nullKey ? Math.max(1, Number(nullKey.from_gen ?? 1)) : null;
+  /** D120 addendum / D122: the null candidate's id in generation `gen` (the core's id of an empty change), or null. */
+  const nullIdOf = (gen: number): string | null => (nullFrom !== null && gen >= nullFrom ? candidateId(gen, {}) : null);
+  /** The champion's stored kept nights (the core's state.championRuns in state.json). */
+  const storedNights = (runDir: string): number => {
+    const st = JSON.parse(readFileSync(join(runDir, "state.json"), "utf8")) as { championRuns?: RunScore[] };
+    return armNights(st.championRuns ?? [], "the champion's stored");
+  };
+  /** The stored libraries the repeat re-scores (D122, Hegemon 19:06Z: (k*g + i) mod stored; every one after a drift
+   * void). null without night_gate: the repeat re-scores every kept library, as before. */
+  const repeatPositionsFor = (runDir: string, gen: number): number[] | null =>
+    nightGate ? repeatPositions(gen, storedNights(runDir), nightGate.repeatNights, Boolean(readVoid(runDir, gen - 1)?.drift)) : null;
   const championRepeat = (runDir: string, champion: CandidateRef, generation: number, ids: string[]): void => {
     if (repeats.has(generation) || generation < 1) return;
     const sw = repeatGateFrom !== null ? { fromGen: repeatGateFrom, why: "exam champion_repeat (D105 item 2, pre-registered)", path: "" }
@@ -3241,7 +3290,8 @@ export default function janePack(): Pack {
         const t0 = Date.now();
         await event(runDir, { event: "champion-repeat", gen: generation, state: "started", champion: champion.id, tag, why: sw.why });
         const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
-        await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps }));
+        const pos = repeatPositionsFor(runDir, generation);   // D122: only under night_gate
+        await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, ...(pos ? { night_positions: pos } : {}) }));
         const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "dev", "--tag", tag, "--scenarios", scenFile,
           ...repeatLanes, ...(fake ? ["--fake"] : [])], join(runDir, "rounds", champion.id, `${tag}.log`), generation,
           repeatSignal(generation));
@@ -3283,7 +3333,8 @@ export default function janePack(): Pack {
     try {
       const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
       await mkdir(dirname(scenFile), { recursive: true });
-      await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, cells }));
+      const pos = repeatPositionsFor(runDir, gen);   // D122: the rerun scores the same stored libraries as the repeat
+      await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, cells, ...(pos ? { night_positions: pos } : {}) }));
       const why = `D113 rule 3: the same-generation champion repeat is short; its ${cells.length} cells that are not valid run once more`;
       await event(runDir, { event: "champion-repeat", gen, state: "rerun-started", champion: champion.id, tag, cells: cells.length, why });
       await appendFile(join(runDir, "lineage.log"), `${new Date().toISOString()} gen ${gen} champion repeat rerun (D113 rule 3): ` +
@@ -3307,18 +3358,21 @@ export default function janePack(): Pack {
       }
     }
   };
-  const recordVoid = async (runDir: string, gen: number, ids: string[], s: Extract<Settled, { kind: "void" }>): Promise<VoidRecord> => {
+  const recordVoid = async (runDir: string, gen: number, ids: string[], s: Extract<Settled, { kind: "void" }>,
+    opts: { rule?: string; drift?: boolean } = {}): Promise<VoidRecord> => {
     repeatAborts.get(gen)?.abort();   // nothing of this generation's repeat is read any more
     const carry: string[] = [];
     const skipped: { id: string; why: string }[] = [];
+    const rule = opts.rule ?? "D113 rule 3";
     for (const id of ids) {
       const rd = join(runDir, "rounds", id);
-      if (existsSync(join(rd, "no-change.json"))) skipped.push({ id, why: "no change (D28): nothing of its own to measure" });
+      if (nullIdOf(gen) === id) skipped.push({ id, why: "the null candidate (D122): rebuilt in every generation" });
+      else if (existsSync(join(rd, "no-change.json"))) skipped.push({ id, why: "no change (D28): nothing of its own to measure" });
       else if (existsSync(join(rd, "instrument-void.json"))) skipped.push({ id, why: "an operator's instrument-void ruling governs it" });
       else carry.push(id);
     }
     const at = new Date().toISOString();
-    const rec: VoidRecord = { gen, void: true, rule: "D113 rule 3", cause: s.cause,
+    const rec: VoidRecord = { gen, void: true, rule, cause: s.cause, ...(opts.drift ? { drift: true } : {}),
       repeat: { tag: repeatTag(gen), found: s.rows.found, valid: s.rows.valid, expected: s.rows.expected, need: Math.ceil(0.9 * s.rows.expected),
         rerun: { tag: rerunTag(gen), ran: s.rows.rerun, cells: s.rerunCells } },
       last_arm_at: new Date(s.lastArmAt).toISOString(), deadline: new Date(s.deadline).toISOString(), decided_at: at,
@@ -3326,11 +3380,11 @@ export default function janePack(): Pack {
     await mkdir(dirname(voidPath(runDir, gen)), { recursive: true });
     await writeFile(`${voidPath(runDir, gen)}.tmp`, `${JSON.stringify(rec, null, 1)}\n`);
     await rename(`${voidPath(runDir, gen)}.tmp`, voidPath(runDir, gen));
-    await appendFile(join(runDir, "lineage.log"), `${at} gen ${gen} VOID (D113 rule 3): ${s.cause}; no promotion, the champion is not ` +
+    await appendFile(join(runDir, "lineage.log"), `${at} gen ${gen} VOID (${rule}): ${s.cause}; no promotion, the champion is not ` +
       `recorded as retained, the plateau count does not move${coreVoidHook() ? "" : " (NOT honoured by this hegemon core: it has no " +
         "Pack.voidGeneration and records the generation as champion retained)"}; carried to generation ${gen + 1}: ` +
       `${carry.join(", ") || "none"}${skipped.length ? `; not carried: ${skipped.map((x) => `${x.id} (${x.why})`).join(", ")}` : ""}\n`);
-    await event(runDir, { event: "generation-void", gen, rule: "D113 rule 3", cause: s.cause, repeat: rec.repeat, deadline: rec.deadline,
+    await event(runDir, { event: "generation-void", gen, rule, cause: s.cause, repeat: rec.repeat, deadline: rec.deadline,
       carry: rec.carry, core_records_void: rec.core_records_void });
     return rec;
   };
@@ -3404,6 +3458,46 @@ export default function janePack(): Pack {
       }
     });
     guardRepeats.set(generation, p);
+  };
+
+  // D122 items 3-4: the night gate's baseline per generation (decided once per process from the rows on disk; a void it
+  // finds is recorded by voidGeneration, which the core calls after every candidate's gate)
+  const nightVoids = new Map<string, { cause: string; drift: boolean }>();
+  const nightRecord = (runDir: string, gen: number, id: string, rec: Record<string, unknown>): void => {
+    try {   // gens/gen-K/night-gate.json: every judged row's numbers (reporting; never read by a gate)
+      const p = join(runDir, "gens", `gen-${gen}`, "night-gate.json");
+      const cur = existsSync(p) ? (JSON.parse(readFileSync(p, "utf8")) as { candidates?: Record<string, unknown> }) : {};
+      const next = { gen, rule: "D122 items 3-4", candidates: { ...(cur.candidates ?? {}), [id]: { ...rec, at: new Date().toISOString() } } };
+      writeFileSync(`${p}.tmp`, `${JSON.stringify(next, null, 1)}\n`);
+      renameSync(`${p}.tmp`, p);
+    } catch (e) {
+      console.error(`night-gate record gen ${gen}: ${e instanceof Error ? e.message : String(e)} (reporting only)`);
+    }
+  };
+  /** D122: a candidate with too few kept nights is not judged; it is carried by D92's ruling (never judged on few). */
+  const carryUnjudged = (runDir: string, id: string, gen: number, why: string): void => {
+    const f = join(runDir, "rounds", id, "instrument-void.json");
+    if (existsSync(f) || !existsSync(join(runDir, "rounds", id))) return;
+    writeFileSync(f, `${JSON.stringify({ reason: `D122: ${why}`, by: "pack (D122 min_candidate_nights)", ts: new Date().toISOString(),
+      carry: { gen: gen + 1, why: `generation ${gen} could not judge it on enough nights (D122)` } }, null, 1)}\n`);
+  };
+  const janeNightGate = (cand: RunScore[], inc: RunScore[], context: GateContext, g: NightGate): string[] => {
+    const m = /^g(\d+)-(.+)-dev$/.exec((cand[0]?.runId ?? "").split(":")[0]);
+    if (!m) {
+      throw new Error(`D122/D113 rule 4: the night gate cannot tell the generation and candidate of the rows (run id ` +
+        `${JSON.stringify(cand[0]?.runId ?? null)}): it does not judge without the pooled baseline`);
+    }
+    const gen = Number(m[1]);
+    const id = m[2];
+    if (gen < (repeatGateFrom as number)) return janeGate(cand, inc, context, { regression, ftL2On });
+    const runDir = lastRunDir;
+    if (!runDir) throw new Error(`D122/D113 rule 4: the night gate of generation ${gen} has no run directory: it does not judge`);
+    const d = nightGateDecision({ runDir, gen, id, nullId: nullIdOf(gen), cand, inc, exam, rule, g,
+      secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }) });
+    if (d.void) nightVoids.set(`${runDir}#${gen}`, d.void);
+    if (d.notJudged) carryUnjudged(runDir, id, gen, d.notJudged);
+    nightRecord(runDir, gen, id, d.record);
+    return d.reasons.map((r) => (r.startsWith("generation ") || r.startsWith("null candidate") ? r : `vs the pooled baseline (D122): ${r}`));
   };
 
   const pack: Pack = {
@@ -3590,9 +3684,12 @@ export default function janePack(): Pack {
     },
     // D113 rule 4: under the gate key every dev selection call of a generation >= from_gen goes through janeRepeatGate, with
     // or without a run directory in this process (none: it throws), never skipped
-    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => [...janeGate(cand, inc, context, { regression, ftL2On }),
-      ...(repeatGate && repeatGateFrom !== null && context.phase === "selection" && context.split === "dev"
-        ? janeRepeatGate(cand, lastRunDir, repeatGateFrom, rule, exam) : [])],
+    // D122 items 3-4 (exam night_gate): the dev selection gate is one comparison against the pooled baseline instead
+    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => (nightGate && context.phase === "selection" && context.split === "dev"
+      ? janeNightGate(cand, inc, context, nightGate)
+      : [...janeGate(cand, inc, context, { regression, ftL2On }),
+        ...(repeatGate && repeatGateFrom !== null && context.phase === "selection" && context.split === "dev"
+          ? janeRepeatGate(cand, lastRunDir, repeatGateFrom, rule, exam) : [])]),
     scriptedDraft,
     // D113 rule 3 (gate key only; hegemon core Pack.voidGeneration): a void generation is no verdict
     ...(repeatGate && repeatGateFrom !== null ? {
@@ -3600,7 +3697,18 @@ export default function janePack(): Pack {
         if (c.generation < (repeatGateFrom as number)) return null;
         lastRunDir = c.runDir;
         const s = await settleGen(c.runDir, c.generation);
-        if (s.kind !== "void") return null;
+        if (s.kind !== "void") {
+          // D122/D113 for n nights (exam night_gate): a baseline the gate found void (null short, pool short, too few
+          // nights, a drift trip with drift_void) is recorded as the repeat's void is
+          const nv = nightGate ? nightVoids.get(`${c.runDir}#${c.generation}`) : undefined;
+          if (!nv) return null;
+          const now = Date.now();
+          await recordVoid(c.runDir, c.generation, c.candidates, { kind: "void", rows: s.rows, cause: nv.cause,
+            lastArmAt: lastArmAt(c.runDir, c.candidates) ?? now, deadline: now, rerunCells: 0 },
+          { rule: "D122/D113 (pooled baseline)", drift: nv.drift });
+          materializeVoidCarries(c.runDir);
+          return `D122/D113: ${nv.cause}`;
+        }
         materializeVoidCarries(c.runDir);
         return `D113 rule 3: ${s.cause}`;
       } } : {}),
