@@ -40,6 +40,8 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `note` | `side, actor, summary` | core ledger `note` |
 | `spend-burn-alert` **new** (Nov 19) | `side: system, actor: spend-tracker, burn_usd_h, threshold_usd_h` (45), `window_h` (6), `fleet_usd_h, llm_usd_h, fleet_run_rate_usd_h, fleet_run_rate_by_campaign, days_to_stop, stop_eta, summary` (no `gen`, no `examDigest`) | `scripts/spend.py` → `scripts/runway.py`: once per crossing of $45/h by the 6 h burn of the honest total, in the running lineage's `events.jsonl` ([below](#spend-and-runway-nov-19)) |
 | `task-diversity` **new** (D60) | `ledgerSha, sets {all, in_exam, ready}, batches, weakest, target, sealedMerged, summary` ([below](#task-diversity-d60)) | `scripts/lineages.py` `task_diversity`, once per change of the task ledger's aggregates (`events.jsonl` of the running lineage) |
+| `champion-repeat` **new** (D105) | `state` (`started` \| `finished` \| `failed`), `champion, tag` (`g<K>-champ-repeat`), `why` (started), `n, valid, wall_s` (finished), `reason` (failed) ([below](#per-night-reporting-and-the-champion-repeat-d105)) | the Jane pack (`pack/pack.ts` `championRepeat`), only with the operator's switch `driver/champion-repeat-lineage-<n>.json` |
+| `generation-pairing` **new** (D105) | `champion, stored` (the champion's cells the gate used), `champion_nights[{night, library, shipped, O}]`, `noise` (night 1 - night 0 when both ran one library), `candidates[{id, label, official, nights[{night, library, shipped, O, delta, ci90}], base {id, shared, delta, ci90} \| null, vs_repeat?}]`, `repeat? {tag, status, n, drift, noise, unsafe}`, `unsafe?: "rig drift"`, `summary` | the Jane pack (`pack/pairing.ts`), once per generation when every candidate's dev arm (and the repeat, when on) is in; also `gens/gen-K/pairing.json` and a `gen K pairing` block in `lineage.log` |
 
 Every event also carries a stable `id` (dedupe key: the same id twice is one event). `phase` is one
 of `screen | day | dev-on | dev-off | guard | heldout` (the night is `dream-*`): **day** shifts are
@@ -369,3 +371,29 @@ lever's flag (lineage ≥ 4) or, for the driver's two, only for lineage ≥ 4. L
 The waiting rehearsals live in `fleet/rehearsal-waiting.json` (`JH_REHEARSAL_FIRST`), every waiting
 non-speculative job in `fleet/lanes-waiting.json` (`JH_DEV_SPECULATE`), and the night slots in
 `runs/lineage-N/night-slots.json`. None is an event stream.
+
+## Per-night reporting and the champion repeat (D105)
+
+Reporting only: nothing here is read by the core's `compare`, a gate or promotion (the gate keeps the champion's cells
+the registered rule names, `state.championRuns`: `g0-dev` or `g<K>-champ`).
+
+- **Per night.** A candidate's dev score is the mean of its nights (D27). `gens/gen-K/pairing.json` gives, per night,
+  the library that night's dev arms ran on (a shipped night: the library it shipped; a night that kept its input: the
+  input library, i.e. the seed library or the chosen start library), its objective, and its paired difference from the
+  champion beside the mean (the gate's number, from `record.json` when written). Lineage 8 generation 1: each
+  candidate's shipped night was level with the champion and its kept night (the raw start library) carried the loss.
+- **Repeat noise.** When the champion's two nights ran the same library, night 1 against night 0 is the noise of
+  measuring one configuration twice (`champion.noise`).
+- **Shared base.** When a candidate's every change is also in another candidate of the generation (a shared start
+  library, a carried component), the report pairs it with that base-only candidate (`base`).
+- **The champion repeat** (D105 item 1; operator switch `/data/jane-hegemon/driver/champion-repeat-lineage-<n>.json`
+  `{"from_gen": K, "why": "..."}`, off without it, read at every generation's start). From generation K on, once the
+  first candidate of the generation starts a dev arm, the pack runs the champion's own re-score path (`stage.round eval
+  --split dev`, tag `g<K>-champ-repeat`: arms `g<K>-champ-repeat-off`/`-on` per night, the champion's own libraries,
+  every dev cell, both L2 settings) on the same lanes and hours as the candidates' dev arms. Its runs land in
+  `evals/g<K>-champ-repeat.json` (the core never reads that tag). The report adds `repeat.drift` (the repeat against
+  the stored cells, paired, 90 % interval) and each candidate's `vs_repeat` beside its official delta; when the drift's
+  interval clears 0 by more than the repeat noise, the `gen K pairing` lines and the event carry `unsafe: rig drift`
+  and Hegemon decides before anything is adopted on that verdict. Resume-safe: finished arms are cached
+  (`rounds/<champion>/arms/`), a lane job resumes by id.
+

@@ -16,15 +16,16 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { examDigest } from "../../hegemon/core/fairness.ts";
-import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, RunScore } from "../../hegemon/core/pack.ts";
+import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, PromotionRule, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
 import { type Era2Exam, era2Dossier } from "./families.ts";
+import { championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
 import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -3052,6 +3053,101 @@ export default function janePack(): Pack {
     return p;
   };
 
+  // D105 items 3-4 (reporting only): gens/gen-K/pairing.json, refreshed as dev arms land; once the verdict exists (and the
+  // champion repeat, when the switch is on, is done) one lineage.log block and one `generation-pairing` event (marker
+  // gens/gen-K/.pairing-logged keeps them once across restarts). Fails open: reporting never stops a generation.
+  const rule = promotion as unknown as PromotionRule;
+  const pairingLogging = new Set<string>();   // in this process: once per generation, even while the marker is written
+  const pairingUpdate = async (runDir: string, gen: number, champion?: string): Promise<ReturnType<typeof pairingReport>> => {
+    try {
+      if (gen < 1 || !runDir) return null;
+      const sw = championRepeatSwitch(runDir);
+      const r = pairingReport(runDir, gen, rule, { ...(champion ? { champion } : {}), repeatOn: Boolean(sw && gen >= sw.fromGen) });
+      if (!r) return null;
+      writePairing(runDir, r);
+      const marker = join(runDir, "gens", `gen-${gen}`, ".pairing-logged");
+      if (r.complete && !existsSync(marker) && !pairingLogging.has(`${runDir}#${gen}`)) {
+        pairingLogging.add(`${runDir}#${gen}`);
+        const ts = new Date().toISOString();
+        await appendFile(join(runDir, "lineage.log"), pairingLines(r).map((l) => `${ts} ${l}\n`).join(""));
+        await event(runDir, { event: "generation-pairing", gen, champion: r.champion.id, stored: r.champion.stored,
+          champion_nights: r.champion.nights, noise: r.champion.noise,
+          candidates: r.candidates.map((c) => ({ id: c.id, label: c.label, official: c.official, nights: c.nights.map(({ vsChampion, ...n }) =>
+            ({ ...n, delta: vsChampion?.delta ?? null, ci90: vsChampion?.ci90 ?? null })), base: c.base ? { id: c.base.id, shared: c.base.shared,
+            delta: c.base.d?.delta ?? null, ci90: c.base.d?.ci90 ?? null } : null, ...(c.vsRepeat !== undefined ? { vs_repeat: c.vsRepeat } : {}) })),
+          ...(r.repeat ? { repeat: r.repeat } : {}), ...(r.unsafe ? { unsafe: r.unsafe } : {}),
+          summary: pairingLines(r)[0].slice(0, 600) });
+        await writeFile(marker, r.at);   // after the log and the event: a crash before it repeats them, never loses them
+      }
+      return r;
+    } catch (e) {
+      console.error(`pairing report gen ${gen}: ${e instanceof Error ? e.message : String(e)} (reporting only)`);
+      return null;
+    }
+  };
+  // D105 item 1 (measurement only; the operator's switch driver/champion-repeat-lineage-<n>.json {from_gen, why}): the
+  // champion's harness and libraries scored again on the same dev cells, both L2 settings, in the generation's own
+  // hours: started once the first candidate of the generation starts a dev arm, as the core's champion re-score runs
+  // (stage.round eval, tag g<K>-champ-repeat; its arms are cached, so a restarted unit runs only what is missing). Its
+  // runs go to evals/g<K>-champ-repeat.json, which the core never reads.
+  // once per generation and process: wait for the core's verdict (gens/gen-K/record.json `at`), then report. Polls with
+  // an unref'd timer (never keeps the process up), at most 24 h.
+  const sleep = (ms: number) => new Promise<void>((res) => { const t = setTimeout(res, ms); t.unref(); });
+  const watching = new Set<string>();
+  const VERDICT_POLL_MS = Number(process.env.JH_PAIRING_POLL_S ?? 30) * 1000;
+  const watchVerdict = (runDir: string, gen: number): void => {
+    const key = `${runDir}#${gen}`;
+    if (gen < 1 || watching.has(key) || existsSync(join(runDir, "gens", `gen-${gen}`, ".pairing-logged"))) return;
+    watching.add(key);
+    void (async () => {
+      const rp = join(runDir, "gens", `gen-${gen}`, "record.json");
+      for (let t = 0; t < 24 * 3600 * 1000; t += VERDICT_POLL_MS) {
+        try {
+          if ((JSON.parse(readFileSync(rp, "utf8")) as { at?: string }).at) break;
+        } catch {
+          // not written yet
+        }
+        await sleep(VERDICT_POLL_MS);
+      }
+      await pairingUpdate(runDir, gen);
+    })();
+  };
+  const repeats = new Map<number, Promise<void>>();
+  const REPEAT_POLL_MS = Number(process.env.JH_REPEAT_POLL_S ?? 60) * 1000;
+  const championRepeat = (runDir: string, champion: CandidateRef, generation: number, ids: string[]): void => {
+    if (repeats.has(generation) || generation < 1) return;
+    const sw = championRepeatSwitch(runDir);
+    if (!sw || generation < sw.fromGen) return;
+    const tag = repeatTag(generation);
+    const p = (async () => {
+      const cache = join(runDir, "evals", `${tag}.json`);
+      if (!existsSync(cache)) {
+        while (!devStarted(runDir, ids)) await sleep(REPEAT_POLL_MS);
+        const t0 = Date.now();
+        await event(runDir, { event: "champion-repeat", gen: generation, state: "started", champion: champion.id, tag, why: sw.why });
+        const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
+        await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps }));
+        const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "dev", "--tag", tag, "--scenarios", scenFile, ...(fake ? ["--fake"] : [])],
+          join(runDir, "rounds", champion.id, `${tag}.log`), generation);
+        const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
+        await mkdir(join(runDir, "evals"), { recursive: true });
+        await writeFile(`${cache}.tmp`, JSON.stringify(runs));
+        await rename(`${cache}.tmp`, cache);
+        await event(runDir, { event: "champion-repeat", gen: generation, state: "finished", champion: champion.id, tag, n: runs.length,
+          valid: runs.filter((r) => r.valid).length, wall_s: Math.round((Date.now() - t0) / 1000) });
+      }
+      await pairingUpdate(runDir, generation, champion.id);
+    })().catch(async (e) => {
+      console.error(`champion repeat gen ${generation}: ${e instanceof Error ? e.message : String(e)} (measurement only)`);
+      try {
+        await event(runDir, { event: "champion-repeat", gen: generation, state: "failed", champion: champion.id, tag, reason: String(e).slice(0, 300) });
+      } catch {
+        // reporting only
+      }
+    });
+    repeats.set(generation, p);
+  };
+
   const pack: Pack = {
     name: "jane",
     dir: PACK_DIR,
@@ -3104,6 +3200,8 @@ export default function janePack(): Pack {
         gen,
       );
       const runs = JSON.parse(out.trim().split("\n").pop() ?? "[]") as RunScore[];
+      // D105 (reporting only): a candidate's dev arm landed: its generation's report follows the core's verdict
+      if (isRoundDev && gen >= 1) watchVerdict(runDir, gen);
       return runs;
     },
 
@@ -3114,6 +3212,8 @@ export default function janePack(): Pack {
       await digest();
       await timingEvent(runDir, { event: "draft-finished", gen: generation, k: candidates.length });
       await event(runDir, { event: "generation-started", gen: generation, champion: champion.id, k: candidates.length, candidates: candidates.map((c) => c.id) });
+      championRepeat(runDir, champion, generation, candidates.map((c) => c.id));   // D105 item 1: off without the switch
+      watchVerdict(runDir, generation);   // D105: the generation's per-night report, once its verdict is written
       const results = await Promise.allSettled(candidates.map((c) => ensureRound(c, runDir, generation)));
       results.forEach((r, i) => {
         if (r.status === "rejected") void event(runDir, { event: "candidate-rejected", gen: generation, candidate: candidates[i].id, reason: String(r.reason).slice(0, 300) });
@@ -3134,7 +3234,10 @@ export default function janePack(): Pack {
       const text = await dossier(context, regression, plan && context.runDir ? carriedRounds(context.runDir, context.generation,
         [...plan.carry.drafts.map((d) => d.round), ...(plan.carry.merges ?? []).map((m) => m.round)]) : undefined)
         // D99 (exam `era: 2` only): per-family aggregates of the champion's dev runs
-        + era2Dossier(context.championRuns, examFile as Era2Exam).map((l) => `\n${l}`).join("");
+        + era2Dossier(context.championRuns, examFile as Era2Exam).map((l) => `\n${l}`).join("")
+        // D105 (reporting only): the last generation per night, its repeat noise, shared bases, the same-generation champion
+        + (context.runDir && context.generation >= 2 && context.domain?.name === "harness"
+          ? pairingDossier(await pairingUpdate(context.runDir, context.generation - 1)).map((l) => `\n${l}`).join("") : "");
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
         `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile), undefined, examFile.start_library).map((l) => `\n${l}`).join("")}` +
