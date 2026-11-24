@@ -207,11 +207,16 @@ class StartLibrarySmoke(unittest.TestCase):
         # Frozen-file edits after lineage 3 ended move its digest on main (D98's note), never its behaviour: D81's
         # lineage 5 patch (stage/exam.py SPLIT_PAGES) 8f1ca15166a49c09 (e25720155a3f6551 before it); b7a3537 (stage/
         # round.py calls stage/touchspec.py, keyed on exam `era`) e4b76ff7d4093b8b; D99 note 2's lineage 9 patch
-        # (pages 966000-968999, at the 8 -> 9 boundary) 7bb227ff3fccd5f0
+        # (pages 966000-968999, at the 8 -> 9 boundary) 7bb227ff3fccd5f0; D103 (421650e: the opt-in `actuators` key in
+        # sim/mujoco/{backend,model,serve}.py, frozen by lineage 3's `routing`; default "ideal" = the model as before)
+        # 71894d58fe17e25e without note 2's patch, 73ba584d042c6995 with it
         ex = (self.src / "stage/exam.py").read_text()
         touch = "touchspec" in (self.src / "stage/round.py").read_text()
+        act = "RECORDED_CEILING" in (self.src / "sim/mujoco/model.py").read_text()
+        p9 = "966000" in ex
         d3 = ("e25720155a3f6551" if "SPLIT_PAGES" not in ex else "8f1ca15166a49c09" if not touch
-              else "e4b76ff7d4093b8b" if "966000" not in ex else "7bb227ff3fccd5f0")
+              else ("73ba584d042c6995" if p9 else "71894d58fe17e25e") if act
+              else "7bb227ff3fccd5f0" if p9 else "e4b76ff7d4093b8b")
         for n, digest in ((2, None), (3, d3)):
             env = {**self.env, "JH_EXAM": str(self.src / f"pack/exams/lineage-{n}.json")}
             out = json.loads(sh(["node", "--input-type=module", "-e", probe], self.src, env).strip().splitlines()[-1])

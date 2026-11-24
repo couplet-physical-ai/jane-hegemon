@@ -121,10 +121,13 @@ test("lineage 2 is frozen: its instrument, frozen set, objective and lint are un
   // ~/src/jane-hegemon), held for as long as lineage 2 ran. Lineage 2 ended at 07:22:46Z Nov 18 (plateau; ended.json
   // keeps 8f733e677d6e442c) and can no longer restart; D47 then widened jane/AGENT.md, one of its frozen files, for
   // lineage 3: d2e8d794acc6ba20. D81: lineage 5's boundary patch (stage/exam.py SPLIT_PAGES, applied by the driver at
-  // the 4 -> 5 boundary, after lineage 4 ended) moves it to 5c0f5ff916674db2. Any other change here is a lineage-2 drift.
+  // the 4 -> 5 boundary, after lineage 4 ended) moves it to 5c0f5ff916674db2. D99 note 2: lineage 9's boundary patch
+  // (stage/exam.py dev pages 966000-967999, guard 968000-968999, da0ee7f at the 8 -> 9 boundary; D98's digest note)
+  // moves it to ce0b2a38c5d3b495. Any other change here is a lineage-2 drift.
   const { readFileSync } = await import("node:fs");
-  const d81 = readFileSync(join(here, "..", "..", "stage", "exam.py"), "utf8").includes("SPLIT_PAGES");
-  assert.equal(r.fingerprint, d81 ? "5c0f5ff916674db2" : "d2e8d794acc6ba20");
+  const ex = readFileSync(join(here, "..", "..", "stage", "exam.py"), "utf8");
+  const d81 = ex.includes("SPLIT_PAGES");
+  assert.equal(r.fingerprint, !d81 ? "d2e8d794acc6ba20" : ex.includes("966000") ? "ce0b2a38c5d3b495" : "5c0f5ff916674db2");
   assert.ok(!r.frozen.includes("floor/escalation.py"));
   assert.equal(r.objectiveIsBase, true);
   assert.equal(r.lintRepeat, 1, "repeat_family_after must stay 0 in lineage 2");

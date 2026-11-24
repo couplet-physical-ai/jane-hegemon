@@ -6512,6 +6512,14 @@ its plan to keep the vendor figures as unenforced reference data.
 - **Next:** worker era2-world-l10 assembles the physics layer (compliant pads, the re-squeeze fix, this) on one
   lab commit and runs the gating parity (D99 notes 8, 20).
 
+**D103 digest note (jh-green-main, Nov 24 ~07:50Z).** The MuJoCo mirror of the `actuators` key (421650e) edits
+`sim/mujoco/{backend,model,serve}.py`, which every exam with `routing` freezes (D33). Like D98's note: the digest HEAD
+recomputes for an ended lineage moves, its behaviour does not (default `"ideal"` = the model exactly as before).
+Lineage 3: `e4b76ff7d4093b8b` -> `71894d58fe17e25e`, and with D99 note 2's patch `73ba584d042c6995` (not note 2's
+predicted `7bb227ff3fccd5f0`, computed before 421650e). Lineage 2's path-independent fingerprint (no `routing`)
+moves only with note 2's patch: `5c0f5ff916674db2` -> `ce0b2a38c5d3b495`. Pinned in pack/test/pack.test.ts,
+pack/test/startlib.test.ts and scripts/tests/test_startlib_smoke.py. Lineage 9 froze after both (`acde8da4dc8fe2ab`).
+
 ## D104: lineage 8's generation 1 was lost to a start-library reset; the requirement is removed and lineage 9 is re-frozen before its generation 0 (Hegemon, Nov 24 ~05:20Z)
 
 **What happened.** Lineage 8's generation 1 ended with all three candidates about 0.03 under the champion
