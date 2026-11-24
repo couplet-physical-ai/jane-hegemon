@@ -176,6 +176,17 @@ def task_json_shas(exam: dict) -> dict:
 
 
 # --------------------------------------------------------------------------------------------- host half
+CORE_VOID_KEY = "hegemon core records a void generation (core/pack.ts VOID_GENERATION_HOOK; hegemon 78d374e5+, D113)"
+
+
+def core_void_hook() -> bool:
+    """D113 (lineage 10+): does the hegemon core the lineage runs (HEGEMON_CORE, as lineage.sh: ~/src/hegemon/core/cli.ts)
+    record a void generation (PR #18 = 78d374e5: `export const VOID_GENERATION_HOOK = true` in core/pack.ts)? An older
+    core records a void generation as "champion retained" and moves the streak."""
+    core = Path(os.environ.get("HEGEMON_CORE", str(Path.home() / "src/hegemon/core/cli.ts"))).parent
+    return bool(re.search(r"export\s+const\s+VOID_GENERATION_HOOK\s*=\s*true", (core / "pack.ts").read_text()))
+
+
 def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[dict]:
     """Each in-process reader of an exam key against the exam file. Never raises: a reader that fails is a mismatch."""
     exp = expected(exam)
@@ -205,6 +216,8 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
     from stage import bootconf as BC  # noqa: PLC0415 - D109 rule 2: rows only with the key `lane_boot`
     for name, want, fn in BC.host_checks(exp):
         chk(name, want, fn)
+    if (exam.get("champion_repeat") or {}).get("gate"):   # D113: the gate fails closed only on a core with the hook
+        chk(CORE_VOID_KEY, True, core_void_hook)   # (the boundary checklist: a mismatch = lineage n is not started)
     from stage import box as B  # noqa: PLC0415
     from night import jlbuild as JL  # noqa: PLC0415
     want_lib = JL.check_key(exp["night_library"]) if exp["night_library"] else None
