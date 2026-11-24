@@ -93,6 +93,8 @@ def expected(exam: dict) -> dict:
     return {
         "lab_commit": str(exam.get("lab_commit") or ""),
         "hooks_allowed": sorted(hooks),
+        # D108 rule 3 (lineage 10+): only with the key, so a lineage without it reports exactly as before
+        **({"library_view": "narrow"} if VS.view(exam) == "narrow" else {}),
         "lab_dressing": R.exam_lab_dressing(exam),
         "lab_lighting": R.exam_lab_lighting(exam),
         "camera_model": R.exam_camera_model(exam),
@@ -104,7 +106,6 @@ def expected(exam: dict) -> dict:
         "reflex_key": (exam.get("veil") or {}).get("reflex_key"),
         "night_library": night.get("library"),
         "night_gpu_train": night.get("gpu_train"),
-        "library_view": VS.view(exam),
     }
 
 
@@ -205,10 +206,7 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
         ("compiled job backend", exp["backend"], lambda: dev().get("backend")),
         ("compiled hooks within the exam's", True,
          lambda: all(set(c.get("hooks") or []) <= allowed for c in dev()["cells"] + day()["cells"])),
-        # D108 rule 3: every library cell carries the exam's view (narrow: crystal.view + floor.view first)
-        ("compiled library view", {exp["library_view"]},
-         lambda: {("narrow" if (c["crystal"].get("view") == "narrow" and (c.get("hooks") or [""])[0] == VS.VIEW_HOOK)
-                   else "wide") for c in dev()["cells"] + day()["cells"] if isinstance(c.get("crystal"), dict)}),
+
         ("compiled P4a lab_dressing", exp["lab_dressing"],
          lambda: next((c.get("lab_dressing") for c in dev()["cells"] if c.get("task") == task), None)),
         ("compiled P4a lab_lighting", exp["lab_lighting"],
@@ -217,6 +215,11 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
          lambda: (lambda r: {"hz": r.get("hz"), "px": r.get("px")} if r else None)(
              (day()["cells"][0].get("floor") or {}).get("vla_record"))),
     ]
+    if exp.get("library_view"):   # D108 rule 3: every library cell carries the exam's view (crystal.view + floor.view first)
+        rows += [("compiled library view", {exp["library_view"]},
+                  lambda: {("narrow" if (c["crystal"].get("view") == "narrow" and
+                                         (c.get("hooks") or [""])[0] == VS.VIEW_HOOK) else "wide")
+                           for c in dev()["cells"] + day()["cells"] if isinstance(c.get("crystal"), dict)})]
     if ft:
         def kit():
             return next(((c.get("params") or {}).get("kit") or {} for c in dev()["cells"] if c.get("task") != task), {})
@@ -431,8 +434,8 @@ def box_checks(rep: dict, exp: dict, want_src: str | None) -> list[dict]:
         row("lineage lanes' bundle", {want_src: rep["lanes"]}, rep.get("lane_srcs"),
             set(rep.get("lane_srcs") or {}) == {want_src})
     row("hooks", exp["hooks_allowed"], rep.get("hooks"), set(rep.get("hooks") or {}) <= set(exp["hooks_allowed"]))
-    if rep.get("library_view") or exp.get("library_view") == "narrow":   # D108 rule 3: a wide lane under a narrow exam
-        lv = rep.get("library_view") or {}
+    lv = rep.get("library_view") or {}
+    if exp.get("library_view") or "narrow" in lv:   # D108 rule 3: a lane whose view is not the exam's (only with the key)
         row("lineage lanes' library view", exp.get("library_view") or "wide", lv,
             set(lv) <= {exp.get("library_view") or "wide"})
     if rep.get("dressing"):

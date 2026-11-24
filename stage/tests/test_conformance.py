@@ -296,10 +296,10 @@ class LibraryView(unittest.TestCase):
 
     def test_lineage9_is_wide_and_unchanged(self):
         exp = C.expected(json.loads(self.EX9.read_text()))
-        self.assertEqual(exp["library_view"], "wide")
+        self.assertNotIn("library_view", exp)   # without the key: exactly the rows and values of before
         self.assertNotIn("floor.view:make_hook", exp["hooks_allowed"])
         rows = self.compiled(self.EX9)
-        self.assertTrue(rows["compiled library view"])
+        self.assertNotIn("compiled library view", rows)
         self.assertTrue(rows["compiled hooks within the exam's"])
 
     def test_narrow_exam_compiles_narrow(self):
