@@ -100,7 +100,59 @@ def expected(exam: dict) -> dict:
         "reflex_key": (exam.get("veil") or {}).get("reflex_key"),
         "night_library": night.get("library"),
         "night_gpu_train": night.get("gpu_train"),
+        "world": world_values(exam),
     }
+
+
+# The lineage-10 world (D99 notes 8, 17, 20; D103; lineages/lineage-10/world.md): lab world-l10 0c2757a makes these the
+# lab's defaults. An exam that names its world (`world_marker.values`) gets rows that catch a box or a lane running the
+# old values (a lab tree with the old cell defaults, LAB_RESQUEEZE=0 in a lane or a running server, a task asking a
+# world key with another value). Lineages 1-9 have no such key: no rows.
+WORLD_KEYS = ("finger_pads", "actuators", "LAB_RESQUEEZE")
+LAB_ROOT = Path(os.environ.get("JH_LAB_ROOT", "/data/jane-hegemon/lab"))
+CELL_DEFAULT = re.compile(r'^\s*string (finger_pads|actuators) = "([^"]*)"', re.M)
+RESQUEEZE_DEFAULT = re.compile(r'os\.environ\.get\("LAB_RESQUEEZE", "([^"]*)"\)')
+
+
+def world_values(exam: dict) -> dict | None:
+    """{finger_pads, actuators, LAB_RESQUEEZE} the exam's world asks for (`world_marker.values`), else None."""
+    v = ((exam.get("world_marker") or {}).get("values")) or None
+    return {k: (None if v.get(k) is None else str(v.get(k))) for k in WORLD_KEYS} if isinstance(v, dict) else None
+
+
+def lab_world(lab_dir: Path) -> dict:
+    """A lab tree's world defaults: the cell's default finger_pads / actuators variant selections
+    (robots/openyam_cell.usda) and the executor's LAB_RESQUEEZE default (robots/lab_autonomy/executor.py)."""
+    out: dict = {"finger_pads": None, "actuators": None, "LAB_RESQUEEZE": None}
+    try:
+        for k, v in CELL_DEFAULT.findall((Path(lab_dir) / "robots/openyam_cell.usda").read_text()):
+            out[k] = out[k] or v      # the first selection in the file is the cell's default
+    except OSError as e:
+        out["error"] = f"cell: {e!r}"[:200]
+    try:
+        m = RESQUEEZE_DEFAULT.search((Path(lab_dir) / "robots/lab_autonomy/executor.py").read_text())
+        out["LAB_RESQUEEZE"] = m.group(1) if m else "0 (no default: before the fix)"
+    except OSError as e:
+        out["error"] = f"executor: {e!r}"[:200]
+    return out
+
+
+def task_world_problems(exam: dict, want: dict) -> list[str]:
+    """Exam tasks whose task.json asks a world key with another value than the exam's world (tasks/kit/stage.py writes
+    finger_pads / actuators / resqueeze into the stage only when task.json has them)."""
+    bad = []
+    for blk in ("first_time", "graduated"):
+        for tid in sorted((exam.get(blk) or {}).get("tasks") or {}):
+            try:
+                tj = json.loads((REPO / "tasks" / tid / "task.json").read_text())
+            except (OSError, ValueError):
+                continue
+            for k, tk in (("finger_pads", "finger_pads"), ("actuators", "actuators")):
+                if tj.get(tk) is not None and str(tj[tk]) != want.get(k):
+                    bad.append(f"{tid} {tk}={tj[tk]}")
+            if "resqueeze" in tj and bool(tj["resqueeze"]) != (want.get("LAB_RESQUEEZE") == "1"):
+                bad.append(f"{tid} resqueeze={tj['resqueeze']}")
+    return bad
 
 
 def task_json_shas(exam: dict) -> dict:
@@ -156,6 +208,14 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
         lambda: SB.runtime_key(SB.RuntimeSources.from_settings(None))[1]["lab_commit"].startswith(exp["lab_commit"] or "~"))
     from veil import logs as VL  # noqa: PLC0415
     chk("veil.reflex_key (veil.logs)", exp["reflex_key"], VL.exam_reflex_key)
+    if exp["world"]:   # lineage 10+: the world the exam names (world_marker.values)
+        lab = exp["lab_commit"]
+        chk(f"lab tree world defaults (host {LAB_ROOT}/{lab})", exp["world"],
+            lambda: {k: v for k, v in lab_world(LAB_ROOT / lab).items() if k in WORLD_KEYS or k == "error"})
+        chk("LAB_RESQUEEZE in this process (absent = the lab's default)", True,
+            lambda: os.environ.get("LAB_RESQUEEZE") in (None, exp["world"]["LAB_RESQUEEZE"]))
+        chk("exam tasks' world keys (task.json finger_pads / actuators / resqueeze)", [],
+            lambda: task_world_problems(exam, exp["world"]))
     for name, want, fn in compiled_checks(exam, exp):
         chk(name, want, fn)
     return out
@@ -359,6 +419,48 @@ if P.get("dressing") and P.get("src"):
         out["layer_id"] = (r.stdout.strip() or ("error: " + r.stderr.strip()[-200:]))
     except Exception as e:
         out["layer_id"] = "error: %r" % e
+if P.get("world"):   # lineage 10+: the lab tree's world defaults, LAB_RESQUEEZE in running servers / episodes and lanes
+    import re
+    w = {"finger_pads": None, "actuators": None, "LAB_RESQUEEZE": None}
+    try:
+        for k, v in re.findall(r'^\s*string (finger_pads|actuators) = "([^"]*)"', open(H + "/jh/lab/%s/robots/openyam_cell.usda" % P["lab"]).read(), re.M):
+            w[k] = w[k] or v
+        m = re.search(r'os\.environ\.get\("LAB_RESQUEEZE", "([^"]*)"\)', open(H + "/jh/lab/%s/robots/lab_autonomy/executor.py" % P["lab"]).read())
+        w["LAB_RESQUEEZE"] = m.group(1) if m else "0 (no default: before the fix)"
+    except Exception as e:
+        out["errors"].append("world: %r" % e)
+    out["world_lab"] = w
+    envs = {}
+    for d in glob.glob("/proc/[0-9]*/cmdline"):
+        try:
+            cmd = open(d, "rb").read().split(b"\0")
+            if b"learning.eval.episode" not in cmd and not any(c.endswith(b"serve_eval.py") for c in cmd):
+                continue
+            env = dict(x.split(b"=", 1) for x in open(d.replace("cmdline", "environ"), "rb").read().split(b"\0") if b"=" in x)
+            bump(envs, (env.get(b"LAB_RESQUEEZE") or b"").decode() or "unset")
+        except Exception:
+            pass
+    out["world_env"] = envs
+    lane_env, kit_world = {}, {}
+    for plan in glob.glob(H + "/jh/runs/*/*/plan.json"):
+        try:
+            if os.path.getmtime(plan) < P["since"]:
+                continue
+            eps = json.load(open(plan)).get("episodes") or []
+            if not any(P["marker"] in json.dumps(e.get("jh") or {}) for e in eps):
+                continue
+            sh = open(os.path.join(os.path.dirname(plan), "lane.sh")).read()
+            vals = re.findall(r"LAB_RESQUEEZE=(\S*)", sh)
+            bump(lane_env, vals[-1].strip("'\";") if vals else "unset")
+            for e in eps:
+                kit = (e.get("params") or {}).get("kit") or {}
+                for k in ("finger_pads", "actuators", "resqueeze"):
+                    if k in kit:
+                        bump(kit_world, "%s=%s" % (k, kit[k]))
+        except Exception as e:
+            out["errors"].append("world %s: %r" % (plan[-60:], e))
+    out["world_lane_env"] = lane_env
+    out["world_kit"] = kit_world
 out["task_sha_bad"] = sorted(set(out["task_sha_bad"]))
 print("CONFORMANCE " + json.dumps(out))
 '''
@@ -412,8 +514,23 @@ def box_checks(rep: dict, exp: dict, want_src: str | None) -> list[dict]:
     row("lab tree REVISION", lab, (rep.get("lab_rev") or "")[:9], (rep.get("lab_rev") or "").startswith(lab))
     row("running episodes' lab", [lab] if rep.get("running_labs") else [], rep.get("running_labs"),
         set(rep.get("running_labs") or []) <= {lab})
+    w = exp.get("world")
+    if w:   # lineage 10+: the world the exam names
+        ok_env = {"unset", w["LAB_RESQUEEZE"]}
+        have = rep.get("world_lab")
+        row("lab tree world defaults (finger_pads, actuators, LAB_RESQUEEZE)", w, have,
+            isinstance(have, dict) and all(have.get(k) == w[k] for k in WORLD_KEYS))
+        row("running servers' LAB_RESQUEEZE", sorted(ok_env), rep.get("world_env"),
+            set(rep.get("world_env") or {}) <= ok_env)
     if not rep.get("lanes"):
         return rows
+    if w:
+        row("lineage lanes' LAB_RESQUEEZE (lane.sh)", sorted({"unset", w["LAB_RESQUEEZE"]}), rep.get("world_lane_env"),
+            set(rep.get("world_lane_env") or {}) <= {"unset", w["LAB_RESQUEEZE"]})
+        want_kit = {f"finger_pads={w['finger_pads']}", f"actuators={w['actuators']}",
+                    f"resqueeze={w['LAB_RESQUEEZE'] == '1'}"}
+        row("lineage lanes' task world keys (kit finger_pads / actuators / resqueeze)", sorted(want_kit),
+            rep.get("world_kit") or {}, set(rep.get("world_kit") or {}) <= want_kit)
     row("lineage lanes' lab", {lab: rep["lanes"]}, rep.get("lane_labs"), set(rep.get("lane_labs") or {}) == {lab})
     if want_src:
         row("lineage lanes' bundle", {want_src: rep["lanes"]}, rep.get("lane_srcs"),
@@ -474,7 +591,8 @@ def check(run: Path, tag: str, boxes: bool = True, exam_path: str | None = None)
     if boxes:
         n = lineage_of(run)
         params = {"lab": exp["lab_commit"], "since": since, "marker": f"/runs/lineage-{n}/" if n else str(run),
-                  "src": want_src, "dressing": exp["lab_dressing"], "task_shas": task_json_shas(exam)}
+                  "src": want_src, "dressing": exp["lab_dressing"], "task_shas": task_json_shas(exam),
+                  "world": exp["world"]}
         bl = campaign_boxes(run)
         with cf.ThreadPoolExecutor(max(1, min(12, len(bl)))) as ex:
             reps = list(ex.map(lambda b: probe_box(b, params), bl))
