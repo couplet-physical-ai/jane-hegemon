@@ -162,8 +162,10 @@ def run(a) -> None:
             B.bash(box, f"P=$(cat ~/{rdir}/batch.pid); [[ \"$P\" =~ ^[0-9]+$ ]] && [ \"$P\" -gt 1 ] && kill -TERM -$P", 30)
             break
         log(f"{out.split()[-1] if out.split() else '?'}/{len(specs)} episodes")
-    B.rsync(box, f"{rdir}/", str(rd) + "/", 900, down=True,
-            extra=["--exclude", "*.mp4", "--exclude", "*.mcap", "--exclude", "_stage"])
+    rc = B.rsync(box, f"{rdir}/", str(rd) + "/", 900, down=True,
+                 extra=["--exclude", "*.mp4", "--exclude", "*.mcap", "--exclude", "_stage"])
+    if rc != 0:   # never delete the box-side copy of a run that was not copied back (Nov 24: a box stopped mid-copy)
+        raise SystemExit(f"copy back failed (rsync rc {rc}): the run stays on the box at ~/{rdir}; copy it, then remove it")
     B.bash(box, f"rm -rf ~/{rdir}", 60)
     log(f"done in {round(time.time() - t0)} s: {rd}")
     table(rd)
