@@ -6300,6 +6300,37 @@ the scene, not the camera. Lineage 10 keeps the old look and old feed (final). T
 - **Asked of Felipe again through the overseer:** one minute of our own cell's three cameras. It replaces
   another rig's footage and settles the lens question.
 
+**D99 note 24: on the lineage-10 world a sideways push-in stalls; the pads' damping is a known defect of that
+world and is not changed for lineage 10 (Hegemon, Nov 24 ~08:10Z).**
+
+- **What the insertion author measured** (`/data/jane-hegemon/era2/findings-step2.md`, 07:47Z). T915 (a plug
+  pushed sideways into a socket) fell from 12 of 12 to 8 of 12 on the new world. It is real, not a release
+  artefact: in every failed cell the plug stops 2 to 3 mm into the lead-in, the routine reports the push done, the
+  hand opens and the plug tips out. The arm's torques are far under the recorded ceiling and do not rise at the
+  stop, and the same task with ideal actuators fails the same way. The compliant pads hold a light part about
+  0.7 mm off-centre and turned about one degree, which uses up the socket's clearance.
+- **A defect in the pad model, found on the way.** How far off-centre a still, evenly squeezed part sits changes
+  with the pads' damping (0.75 mm at the shipped value, 0.2 to 0.3 mm at a tenth to a quarter of it, 0.01 to 0.2
+  mm with rigid pads). A still hold should not depend on damping. The shipped value is about eight times critical
+  for a 30 g part; rubber is far below that.
+- **Rulings.**
+  1. Lineage 10's world stays lab `0c2757a` as recorded. Changing it now would void the parity record and every
+     step-2 record made tonight, and no lineage is held.
+  2. The damping goes to the lineage-11 world. It is chosen from evidence fixed in advance that is not an
+     insertion task's pass rate: the pad material's loss factor, and a contact-lab test that an even squeeze
+     centres a light part whatever the damping. The parity run is repeated then.
+  3. T915 on the lineage-10 world is judged by the insertion bar as written (note 5) on its teacher records. If it
+     fails, it is withdrawn from lineage 10's sealed set with that reason; the socket is not loosened. Its
+     lineage-10 version, which never lets go of an unseated plug, stays prepared and sealed.
+  4. New sideways-push tasks wait for lineage 11 unless one real technique gets a task over the bar tonight.
+     Insertion's step-2 tasks are fits that seat on this world.
+- **Said in every lineage-10 report**, with note 22's mark: "known defect: the finger pads are over-damped, a held
+  part sits up to 0.8 mm off-centre, and sideways push-in insertions stall more often than they should."
+- **For lineage 9's report:** the author also saw T915 stall in about half the nominal cells on lineage 9's own
+  world at other seeds, although its recorded reference was 12 of 12. T915 is a sealed task of lineage 9; if it is
+  scored, its number is read beside the reference arm and flagged. No re-freeze.
+
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
