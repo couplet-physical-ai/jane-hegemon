@@ -51,6 +51,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import random
 import re
 import sys
@@ -751,6 +752,21 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     return {"exam": e, "report": report}
 
 
+def set_lab_pin(e: dict, commit: str, prev: str, lab_src: Path | None = None) -> dict:
+    """The step exam's lab pin: `lab_commit` = commit (the short sha as given), refused unless the previous lineage's
+    pin is its ancestor in the lab repo (a pin moves forward only). Mutates e. -> {from, to, ancestor_checked}."""
+    import subprocess
+    src = Path(lab_src or os.environ.get("JH_LAB_SRC", str(Path.home() / "src/physical-ai-lab")))
+    if prev:
+        r = subprocess.run(["git", "-C", str(src), "merge-base", "--is-ancestor", prev, commit], capture_output=True,
+                           text=True, timeout=60, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        if r.returncode != 0:
+            raise SystemExit(f"refused: lab {commit} is not a descendant of lineage m's pin {prev} ({src}; rc "
+                             f"{r.returncode} {r.stderr.strip()[-200:]})")
+    e["lab_commit"] = str(commit)
+    return {"from": prev, "to": str(commit), "ancestor_checked": bool(prev)}
+
+
 def used_ids(exams_dir: Path, upto: int) -> set[str]:
     L = _lineages()
     used: set[str] = set()
@@ -805,6 +821,8 @@ def text_report(r: dict) -> str:
                    f"{v['seeds']} seeds {v['min']}-{v['max']}) compiled by {v['by']}")
     if r.get("problems"):
         out.append(f"  exam problems: {r['problems']}")
+    if r.get("lab_commit"):
+        out.append(f"  lab pin: lab_commit {r['lab_commit']['from']} -> {r['lab_commit']['to']} (descendant checked)")
     if r.get("lighting_mix"):
         out += DIV.lighting_text(r["lighting_mix"])
     for m_ in r.get("lighting_refused") or []:
@@ -833,13 +851,30 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--targets", default=None, help='JSON {"<family>": {"known": k, "first_time": f}}')
     p.add_argument("--cell-min", default=None, help='JSON {"<family>": Isaac lane-min a cell} (era2.cell_min; '
                                                     'family 9 long jobs, tasks/README.md)')
+    p.add_argument("--lab-commit", default=None,
+                   help="the step lineage's lab pin (exam key lab_commit; default: lineage m's). It must be a descendant "
+                        "of lineage m's pin (lab main never moves a running lineage; a pin only moves forward)")
     p.add_argument("--write", action="store_true", help="write pack/exams/lineage-<n>.json (never over an existing one)")
     p.add_argument("--json", action="store_true")
+    cr = sub.add_parser("check-ready", help="every READY Era-2 task (and --exam's tasks) compiles and dry-builds here "
+                                             "(scripts/era2_check.py)")
+    cr.add_argument("--exam", default=None, help="also every task of this exam, its hooks and its lab_commit")
+    cr.add_argument("--lab", default=None, help="lab commit of the stage texts and the dry build (default: the exam's)")
+    cr.add_argument("--tasks-dir", default=str(REPO / "tasks"))
+    cr.add_argument("--no-build", action="store_true", help="compile and stage texts only (no lab venv)")
+    cr.add_argument("tids", nargs="*")
+    cr.add_argument("--json", action="store_true")
     e1 = sub.add_parser("era1")
     e1.add_argument("--lineage", type=int, required=True)
     e1.add_argument("--exam", required=True)
     e1.add_argument("--runs", default="/data/jane-hegemon/runs")
     a = ap.parse_args(argv)
+    if a.cmd == "check-ready":
+        from scripts import era2_check as EC  # noqa: PLC0415 - only this command needs it
+        res = EC.check_ready(Path(a.tasks_dir), json.loads(Path(a.exam).read_text()) if a.exam else None, a.lab,
+                             a.tids, build=not a.no_build)
+        print(json.dumps(res, indent=1) if a.json else EC.text(res))
+        return 0 if res["ok"] and not res.get("build_missing") else (2 if res.get("build_missing") else 1)
     if a.cmd == "era1":
         res = era1_prev(Path(a.runs), a.lineage, json.loads(Path(a.exam).read_text()))
         print(json.dumps(res))
@@ -857,6 +892,8 @@ def main(argv: list[str] | None = None) -> int:
                     max_hours=a.max_hours, p4a_conditions=a.p4a_conditions, known_cap=a.known_cap, ft_split=split,
                     targets=json.loads(a.targets) if a.targets else None,
                     cell_min=json.loads(a.cell_min) if a.cell_min else None)
+    if a.lab_commit:   # the step lineage's lab pin (exam key lab_commit; lineage.sh JH_LAB_COMMIT, stage/conformance)
+        out["report"]["lab_commit"] = set_lab_pin(out["exam"], a.lab_commit, str(exam_m.get("lab_commit") or ""))
     print(json.dumps(out["report"], indent=1) if a.json else text_report(out["report"]))
     if a.write:
         if not out["report"].get("ready", True):
