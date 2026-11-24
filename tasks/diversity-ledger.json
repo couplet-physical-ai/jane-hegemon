@@ -6549,7 +6549,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "use a tool",
     "push/slide"
