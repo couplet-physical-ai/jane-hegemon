@@ -743,11 +743,14 @@ const cmp = compare(runs, runs, rule);
 const gate = selectionGate(cmp, rule);
 const extra = pack.gate ? pack.gate(runs, runs, { phase: "selection", split: "dev", rule }) : [];
 const { era2Dossier } = await import(process.env.JH_RH_FAMILIES);
+const { championRepeatSwitch } = await import(process.env.JH_RH_PAIRING);
+const rep = championRepeatSwitch(process.env.JH_RH_RUN);
 const exam = JSON.parse(readFileSync(process.env.JH_EXAM, "utf8"));
 const fam = era2Dossier(runs, exam);
 console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objective, parts: cmp.parts ?? null,
   passed: gate.passed && extra.length === 0, reasons: [...gate.reasons, ...extra],
-  families: fam.filter((l) => l.startsWith("| ") && !l.startsWith("| family") ), era2: fam.length > 0 }));
+  families: fam.filter((l) => l.startsWith("| ") && !l.startsWith("| family") ), era2: fam.length > 0,
+  repeat: rep ? { fromGen: rep.fromGen, path: rep.path } : null }));
 """
 
     def pack_side(self) -> None:
@@ -765,6 +768,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
                     env={**self.py_env(), "JH_RH_PACK": str(farm / "jh/pack/pack.ts"),
                          "JH_RH_STATS": str(farm / "hegemon/core/stats.ts"), "JH_RH_DEV": str(dev),
                          "JH_RH_FAMILIES": str(farm / "jh/pack/families.ts"),
+                         "JH_RH_PAIRING": str(farm / "jh/pack/pairing.ts"), "JH_RH_RUN": str(self.run),
                          "JH_REHEARSE_CAP": str(self.a.cap)})
         m = re.search(r"^JH-PACK (.*)$", r.stdout or "", re.M)
         parts = []
@@ -800,8 +804,11 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
                          f"{None if f is None or fr is None else round(f - fr, 3)})")
         else:
             parts.append("D83: no F_ref result (see refarm)")
-        parts.append("D105 pairing: not run (pairing.ts reports from gen 1's verdict; the rehearsal stops gen 1 at its day "
-                     "shift by design)")
+        if m and not r.returncode:
+            rp_ = json.loads(m.group(1)).get("repeat")
+            parts.append(f"D105 champion repeat: switch {'ON from gen ' + str(rp_['fromGen']) if rp_ else 'off'} (its arm "
+                         "starts with gen 1's first dev arm and its pairing report at gen 1's verdict: not reached, the "
+                         "rehearsal stops gen 1 at its day shift)")
         self.table.put("pack-side", "core compare + selectionGate + pack gate on gen 0's dev arm (self-paired: the code "
                        "path, not a verdict), families, dossier, D83", " | ".join(parts), time.time() - t0, ok)
 
