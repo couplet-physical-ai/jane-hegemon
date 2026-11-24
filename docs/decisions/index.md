@@ -7343,3 +7343,14 @@ second 4000 with the 17:02Z records agrees).
 6. **If the paused boot fails live** and D115 rule 2's fallback is used instead: it still holds its promises with
    T937 at the new 62 % (identical promoted 3.5 %, both checks 0.0 %, regression gate 2.1 %, power 71 % at +0.02).
 7. Reported in lineage 10's generation-0 report with this table and the paragraph in the source file.
+
+**D119 addendum (overseer, Nov 24 17:13Z): upheld; the sealed final is the real check of every lineage-10
+promotion.** D119 and the refusal of the narrower, after-the-result tolerances are upheld; the switch goes into
+the exam before the freeze if that is clean (one freeze), otherwise as the planned stop of D117 rule 3. Because
+the switched check lets a real first-time loss of up to about 0.07 pass on the dev tasks: (a) lineage 10 is an
+Era-2 step that ends at generation 1's verdict (`era2_step.end_after_gen` 1), so it can hold at most one
+promotion, and that promotion is followed at once by the sealed final; nothing is built on a lineage-10 promotion
+before its sealed final has read. (b) A dev promotion of lineage 10 is reported as "provisional until the sealed
+final", and the lineage's champion is adopted only by the final, as always. (c) The same holds for every later
+lineage that runs with the D115 tolerances: its end rule must put the sealed final directly after each promotion
+(end at the first promotion), or it must not use those tolerances. The sealed tasks are never read twice.
