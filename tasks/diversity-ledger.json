@@ -36,7 +36,8 @@
   "E2 step 1 lab handling",
   "E2 step 2 lab handling",
   "E2 step 2 insertion",
-  "E2 step 2 articulated"
+  "E2 step 2 articulated",
+  "E2 step 2 in-hand"
  ],
  "vocabulary": {
   "verbs": {
@@ -96,7 +97,8 @@
    "clear_landing": "kit:clear_landing: move an item off the spot where the worked item will land or be set, first",
    "unlatch": "kit:unlatch: draw back a bolt or latch that holds an articulated part shut, then open it (D99 family 3)",
    "hold": "kit:hold: hold a part (a spring catch, a door) with the second hand while the first works (D99 family 3)",
-   "alternate": "kit:alternate: the part is not where the job's step takes it from: take it from the second place the work order names (D99 family 9, tasks/kit/multistep.py)"
+   "alternate": "kit:alternate: the part is not where the job's step takes it from: take it from the second place the work order names (D99 family 9, tasks/kit/multistep.py)",
+   "end_for_end": "kit:end_for_end: a lying item's marked end points the way no hand can stand it up from: pick it up, turn it half round in the hand, set it down lying at a rest, then stand it up there (D99 family 7, tasks/kit/inhand2.py EndForEnd)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -134,7 +136,8 @@
    "E2 step 1 lab handling": "Era 2 step 1, family 8 precise lab handling, first-time tasks (D99; era2-f8-ft, from Nov 23 20:25Z): T981 graduated from prototype, then T985 (a ribbed cassette into a keyed holder that takes it one way round; tasks/kit/labhandle.py keyed_slot_orb), authored_for 9",
    "E2 step 2 lab handling": "D99 Era 2 step 2, family 8 precise lab handling (era2-f8-s2; Nov 24): first-time and direct-known tasks in already admitted lit rooms (the lighting gate, D99 note 9), records on lab 0c2757a; kit tasks/kit/labhandle.py",
    "E2 step 2 insertion": "D99 Era 2 step 2, family 1 insertion and assembly (era2-f1-s2; Nov 24): T911's lineage-10 successor T917 (fit.grasp_correct) and first-time tasks in already admitted rooms, records on lab 0c2757a; new kit file tasks/kit/fits_l10.py (default-off keys: fit.stall_check, fit.inch_m, fit.lead_mark)",
-   "E2 step 2 articulated": "Era 2 step 2 (lineage 10), family 3 articulated, first-time (era2-f3-s2, Nov 24): new mechanisms on the lineage-10 world (lab 0c2757a): close and lock a drawer, a slide gate set to a printed mark, a bolt then a hinged door; lit rooms first (variable, normal); box-mesh and steel-prop heroes; recovery unlatch (withheld)"
+   "E2 step 2 articulated": "Era 2 step 2 (lineage 10), family 3 articulated, first-time (era2-f3-s2, Nov 24): new mechanisms on the lineage-10 world (lab 0c2757a): close and lock a drawer, a slide gate set to a printed mark, a bolt then a hinged door; lit rooms first (variable, normal); box-mesh and steel-prop heroes; recovery unlatch (withheld)",
+   "E2 step 2 in-hand": "Era 2 step 2, family 7 in-hand reorienting, first-time (era2-f7-s2, Nov 24; lineage 10): lit rooms only (lineage 9's family-7 tasks are all dim); the challenge reaches Jane: a facing stop that never latches, restored by REGRASP only (tasks/kit/inhand2.py)"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -6446,7 +6449,7 @@
    "title": "Seat the locating pin in the assembly jig",
    "batch": "E2 step 2 insertion",
    "lineage": 10,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "insert"
    ],
@@ -6884,6 +6887,59 @@
     "alternate"
    ],
    "source": "tasks/T999/task.json"
+  },
+  {
+   "task": "T919",
+   "title": "Fit the shear's keyed gauge pin into its holder block",
+   "batch": "E2 step 2 insertion",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "pin",
+     "colour": "black oxide, orange mark over its key rib",
+     "material": "steel",
+     "state": "keyed gauge pin standing on its end on the deck, enters its holder block's bore at one turn only; its rib toward the keyway (nominal), turned half a turn (v:reversed) or a quarter turn (v:quarter) so it stops proud on its rib unless turned to it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "turn",
+   "challenge_recoveries": [
+    "turn"
+   ],
+   "source": "tasks/T919/task.json",
+   "family": "insertion-assembly"
+  },
+  {
+   "task": "T977",
+   "title": "Stand the spray box up red end on top in the job tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 2 in-hand",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, red end, navy label",
+     "material": "printed board",
+     "state": "spray box, closed, lying on its side; its marked end toward the robot (v:facing, v:facing_left)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "end_for_end",
+   "challenge_recoveries": [
+    "end_for_end"
+   ],
+   "source": "tasks/T977/task.json"
   }
  ]
 }

@@ -316,7 +316,7 @@ the library's unknown-cause ladder runs it by accident). `make_end_for_end()` (r
 end_yaw_deg, rest}` + a `rest` region, on top of `reorient`): the kit's pivot stands a lying box up marked end on top
 (the mainline); lying with its marked end the way no hand can pivot it from, the stop is withheld as
 `kit:end_for_end`; the recovery picks it top-down, turns it end for end in the hand, sets it down lying at the rest and
-pivots it there. `make_flip_over_l10()`: FlipOver with the same non-latching stop. T977 (Jane on, lineage 9's seed
+pivots it there. `make_flip_over_l10()`: FlipOver with the same non-latching stop (not yet run in the sim: no task uses it). T977 (Jane on, lineage 9's seed
 champion): v:facing 3 of 4 cells won after one Jane call (REGRASP), v:facing_left 4 of 4; 0 cells won or lost alone.
 
 ## Family 9: long multi-step jobs (D99; era2-multi, Nov 23)
