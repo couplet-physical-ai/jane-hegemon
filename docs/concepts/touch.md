@@ -82,9 +82,33 @@ release then leaves the pin on the jig's top, where it falls over (3 of the 3 re
 "finds" a hole on its own: leaning the hand sinks it 1.4-2.3 mm within 1-2 mm of spiral path, so its found test must
 take out the tilt's own sink first. Hard faults (bias, drift, noise, spikes, dropouts, 1-2 frame lag) cost nothing
 here (3/6 vs 3/6): the low-pass and the 3-frame confirmation ride over single-frame spikes. With the vendor's rigid
-pads and the same controls the pin went in 5/6 at 4.5 mm, but 3 of those 5 slid in during the guarded descent (the
-hand sank 29 mm, ~12 mm past where a firmly held pin could reach): the bouncing rigid grip lets the part shift, which a
-real rubber-padded grip does not.
+pads and the same controls the pin went in 5/6 at 4.5 mm (era2-contact read 3 of those 5 as slid in, the hand sinking
+29 mm; ground truth since shows a firmly held pin goes that far: see "The part in the pads" below).
+
+**The part in the pads (era2-pads, D99 note 8 condition 5; lab `robots/docs/contact.md`, tool
+`robots/tools/contact_lab/pad_offset.py`).** The "part sits ~9 mm lower in the pads than the grasp plans" was not the
+pads, the colliders, the TCP or the plan. Ground truth (the part's simulator pose in the measured TCP frame, against
+the plan's): the fingertips sit 23.0-23.6 mm below the TCP (spec 22.7); after close, lift, hold and carry the part sits
+where the plan puts it within 0.1-0.65 mm (carton, T981 vial, T911 pin; rigid and compliant). It was a **slip at the
+force path's second squeeze** (`fit.force` `force_grip_torque`, 1.6 N*m before the tare): the lab executor's force close
+restarted its light find on fingers that already held the part, and the squeeze fell from ~48 N to ~3 N (~12 N for
+0.1 s). The pin then slid down through the pads: T911 +5.9 to +9.3 mm on compliant pads (4 of 4), +7.0 mm on rigid
+pads with the 4.5 mm miss (0 of 2 nominal), +10.7 mm on the flat bench. The find phase is ours (the lab executor's
+force close, d26f32f), not the gripper's firmware: the real Anvil gripper runs the vendor law (PD on the finger position
+plus a closing feed-forward) on whatever target and torque it is sent, so given the same commands it lets go the same
+way. The bug is in our controls layer treating a held part as a new grasp; the routine's second, firmer squeeze is
+deliberate and stays. So it is real slip caused by our controls, not a model error (D99 note 17): the model is
+unchanged and the controls are fixed (lab `8c6d763`, `8f26a40`: a force close on a part already held ramps from the
+held grip). It is opt-in behind the lineage-10 world key: task.json `"resqueeze": true` (beside `"finger_pads":
+"compliant"`) writes `exowatt:resqueeze` into the episode stage; lab stages get it from the lab branch `pads-default`
+(cell default compliant + the fix on). Default = the old close, so nothing lineage 9 pins or freezes changes. After the
+fix: +0.05 to +0.11 mm on T911 after the second squeeze, the guarded descent sinks the 20 mm the plan expects.
+The rigid-pad "slid in" was the pin going in firmly held (+0.3 / +0.9 mm in the hand): a 38 mm grip on the 50 mm pin
+leaves 12 mm below the fingertips, so it enters ~13.6 mm before the fingertips land on the chamfer; the press seats it.
+Separate from the pads, the loaded arm itself sits off its command (PD sag of the vendor gains): 1-2 mm at the grasp,
+3-4 mm lifted or held, 4-5 mm carrying, ~6 mm pressing 5 N, T911 3.1 mm low over the hole. The part-in-hand numbers
+exclude it (measured TCP frame); the force path's estimate is immune to it (measured TCPs, before and after the
+descent); corrections from joint readings belong in the routines (the insertion's settle-and-correct, T985's grasp), and the arm's give itself is era2-sag's (D99 note 16).
 
 The section below is written for the library's code (the Veil applies to it: it is the text Jane's README can point to).
 

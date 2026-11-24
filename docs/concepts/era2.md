@@ -197,3 +197,9 @@ stand-in physics. Each is re-checked when PhysX, Isaac or the lab can model it f
 - **A MuJoCo mirror for cloth and cables:** none was shown faithful, so families 2 and 4 run on Isaac only.
 - **Liquid look:** if a liquid pour does not pass the realism canary by step 3, family 2 starts with granular tasks
   only, and liquid realism work continues for lineage 12.
+- **Contact (era2-contact, era2-pads; docs/concepts/touch.md):** a held part against a fixture is a rigid metal-on-metal
+  contact (only the finger pads are compliant), so a pressed part can still bounce on a jig; the force search's tilt
+  option reads false "found"s (the lean itself sinks the hand 1.4-2.3 mm), so it stays unused. The "part ~9 mm lower in
+  the pads" is not a model gap: it was a controls slip at a second squeeze, fixed in the lab together with the pad switch
+  (touch.md, "The part in the pads"); the loaded arm's own 1-6 mm tracking error is real and is corrected from joint
+  readings in the routines, never clamped.
