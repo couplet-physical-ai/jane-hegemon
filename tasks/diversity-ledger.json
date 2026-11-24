@@ -99,7 +99,8 @@
    "hold": "kit:hold: hold a part (a spring catch, a door) with the second hand while the first works (D99 family 3)",
    "alternate": "kit:alternate: the part is not where the job's step takes it from: take it from the second place the work order names (D99 family 9, tasks/kit/multistep.py)",
    "end_for_end": "kit:end_for_end: a lying item's marked end points the way no hand can stand it up from: pick it up, turn it half round in the hand, set it down lying at a rest, then stand it up there (D99 family 7, tasks/kit/inhand2.py EndForEnd)",
-   "take_out": "kit:unstack in a drawer teacher (T830): an item standing in an open drawer that is too tall to pass under the carcass's front top rail is lifted out and set aside before the drawer is pushed shut (D99 family 3)"
+   "take_out": "kit:unstack in a drawer teacher (T830): an item standing in an open drawer that is too tall to pass under the carcass's front top rail is lifted out and set aside before the drawer is pushed shut (D99 family 3)",
+   "shut_first": "kit:unlatch in tasks.kit.articulated's Sequence teacher, read along the closing direction: another drawer left standing open over the handle to be worked is pushed shut first, then the asked drawer is opened (D99 family 3)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -7194,6 +7195,39 @@
     "take_out"
    ],
    "source": "tasks/T830/task.json"
+  },
+  {
+   "task": "T831",
+   "title": "Open the bottom drawer of the sample chest",
+   "family": "articulated",
+   "batch": "E2 step 2 articulated",
+   "lineage": 10,
+   "status": "ready",
+   "verbs": [
+    "open/close",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "drawer",
+     "colour": "oak, brass handle",
+     "material": "oak front, plywood box",
+     "state": "the wide bottom drawer of a two-over-one chest, shut; pulled open about 100 mm by its handle"
+    },
+    {
+     "class": "drawer",
+     "colour": "oak, brass handle",
+     "material": "oak front, plywood box",
+     "state": "a small drawer above it left standing open over its handle (v:open 100 mm, v:ajar 70 mm): pushed shut first"
+    }
+   ],
+   "scene_type": "kitchen",
+   "lighting_label": "variable",
+   "challenge_recovery": "shut_first",
+   "challenge_recoveries": [
+    "shut_first"
+   ],
+   "source": "tasks/T831/task.json"
   }
  ]
 }
