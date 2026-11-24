@@ -21,7 +21,8 @@ def args(out, **kw):
     a = dict(exam="pack/exams/lineage-9.json", seed_harness=str(L9 / "seed-harness"), seed_library=str(L9 / "seed-library"),
              out=str(out), repo=str(REPO), lanes_campaign=None, boxes=None, book=0, worker="t", lab_commit=None, cap=16,
              night_min=25, candidates=1, refarm_lanes=1, refarm_cap=8, max_min=10, carry=None, champion_repeat=False,
-             allow_start_library=False, stage=None, resume=False, min_lanes=3, wait_lanes=0)
+             allow_start_library=False, stage=None, resume=False, min_lanes=3, wait_lanes=0, no_live_operator_files=True,
+             nights=1)
     a.update(kw)
     return argparse.Namespace(**a)
 

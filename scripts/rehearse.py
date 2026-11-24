@@ -212,6 +212,11 @@ class Rehearsal:
         if not (self.run / "seed-library").exists():
             (self.run / "seed-library").symlink_to(self.out / "seed-library")
         (self.out / "driver").mkdir(exist_ok=True)
+        live = JH / "driver"   # read-only: the operator files the lineage itself will read at generation 1
+        if not self.a.no_live_operator_files and self.n is not None:
+            for name in (f"carry-candidates-lineage-{self.n}.json", f"champion-repeat-lineage-{self.n}.json"):
+                if (live / name).is_file() and not (self.out / "driver" / name).exists():
+                    shutil.copy2(live / name, self.out / "driver" / name)
         if self.a.carry:
             shutil.copy2(self.a.carry, self.out / "driver" / f"carry-candidates-lineage-{self.n}.json")
         if self.a.champion_repeat:
@@ -226,13 +231,15 @@ class Rehearsal:
                         env={**self.py_env(), **extra})
             dig[k] = (r.stdout.strip().splitlines() or [f"rc {r.returncode} {r.stderr[-200:]}"])[0]
         ok = all("exam " in v for v in dig.values())
+        dig["operator_files"] = sorted(p.name for p in (self.out / "driver").glob("*.json"))
         dirty = self.sh(["git", "status", "--porcelain", "--untracked-files=no"], 30).stdout.strip()
         dig["src_ref"] = self.src_ref() + (" (checkout DIRTY: the boxes run this commit's bundle, the devbox the "
                                            "working tree)" if dirty else "")
         sub = (f"lab substituted {self.sub} for {self.lab}: pipeline faults caught, physics and scores not lineage "
                f"{self.n}'s; " if self.sub else "")
         self.table.put("preflight", f"{sub}marker, scratch seed copies, no Vault/sealed/runs path",
-                       f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']} | box bundle at {dig['src_ref']}",
+                       f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']} | box bundle at {dig['src_ref']} | "
+                       f"operator files {dig['operator_files'] or 'none'}",
                        time.time() - t0, ok, dig)
 
     def required(self) -> None:
@@ -353,7 +360,7 @@ class Rehearsal:
             free = []
             for line in (r.stdout or "").splitlines():
                 m = re.match(r"(i-[0-9a-f]+)\s+(\S+)\s+(\S+)\s+(\S+)\s+available\s+capacity (\d+)\s+booked (\d+)\s+free (\d+)", line)
-                if m and "[final only]" not in line and int(m.group(7)) > 0:
+                if m and "[final only]" not in line and "[iteration only" not in line and int(m.group(7)) > 0:
                     free.append((int(m.group(7)), m.group(1), m.group(3)))
             free.sort(key=lambda t: (not t[2].startswith("g7"), -t[0]))
             left = self.a.book - sum(self.boxes.values())
@@ -846,12 +853,14 @@ def main(argv=None) -> int:
     ap.add_argument("--night-min", type=int, default=60,
                     help="the night's wall cap (min); at 25 Jane declined to rehearse (lineage 9 rehearsal, Nov 24)")
     ap.add_argument("--nights", type=int, default=1, help="the round's nights, at most the exam's (D106: one night)")
-    ap.add_argument("--candidates", type=int, default=1)
+    ap.add_argument("--candidates", type=int, default=3, help="gen 1's slots, as the lineage (carries take slots)")
     ap.add_argument("--refarm-lanes", type=int, default=1)
     ap.add_argument("--refarm-cap", type=int, default=8, help="F_ref's cell cap (one per first-time task first)")
     ap.add_argument("--max-min", type=int, default=150, help="the core's wall cap (min)")
     ap.add_argument("--carry", default=None, help="an operator carry file (driver/carry-candidates-lineage-N.json form)")
     ap.add_argument("--champion-repeat", action="store_true")
+    ap.add_argument("--no-live-operator-files", action="store_true",
+                    help="do not mirror driver/{carry-candidates,champion-repeat}-lineage-N.json (default: mirrored)")
     ap.add_argument("--allow-start-library", action="store_true")
     ap.add_argument("--stage", nargs="*", default=None, choices=ALL)
     ap.add_argument("--resume", action="store_true", help="skip stages already in OUT/stages.json with ok")
