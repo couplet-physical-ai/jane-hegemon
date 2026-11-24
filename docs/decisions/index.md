@@ -6025,6 +6025,19 @@ lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2-sag).**
   A stiffness change moves every routine's reach accuracy, so the carried READY tasks' 12-episode confirmations
   are part of it; a routine that only worked because the arm was too stiff is reported, and re-made on the new
   world, never patched by stiffening the arm again.
+- **Result (era2-sag, Nov 24 ~01:35Z; lab 29d1904, jh 78eff1d, `docs/concepts/arm-give.md`).** Nothing to
+  model: read back from a live lane, the simulated arm already runs the real controller's recorded law and gains
+  (kp 40/65/65/25/12/12 N m/rad, gravity feed-forward for the arm's own links), in Isaac and in MuJoCo; the
+  ten-times-stiffer gains are an asset variant no lane selects. So no key and no change for this note.
+  - Measured give with 0.5 kg in the gripper: 27 / 33 / 41 mm at near / middle / far reach (the servo law alone
+    predicts 25 / 32 / 42). Stable at every load.
+  - T985's 2.7 mm was not load sag: it was read 0.05 s after a move, with the low-gain servo still settling and
+    held there by joint friction. The empty arm rests 1.2 mm from its command on average; all of it comes from
+    the friction value, which is inferred, not measured.
+  - Known gaps (not on record, not modelled): our arm's joint friction, backlash, gear and link stiffness, what
+    the real gravity model includes. The one-hour real-arm load test and the file the model would read are in
+    lab `robots/docs/arm-give-measurement.md`. Backlash, if ever measured, is not modelled with stops (D103).
+  - What the model did lack is a torque ceiling (drive max force 1e9): that is D103's work, worker era2-actuator.
 
 **D99 implementation note 17: the "9 mm part-in-pad offset" is the part slipping when the controls squeeze
 again; fixed at lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2-pads).**
