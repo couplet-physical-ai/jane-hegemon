@@ -6916,3 +6916,45 @@ for the third lineage running. Trace: `/data/jane-hegemon/diag/veil-words.md` (w
 6. **Not changed:** the checker module's name (renaming it breaks code she wrote against it), and the clock
    mismatch of D46, which is behavioural and stays on the list of known debts.
 7. **Each lineage's report carries one line:** how often Jane wrote that something was simulated, and about what.
+
+## D111: sixteen scenarios of lineage 9's exam cannot be won by any candidate; lineage 9 is read with that, lineage 10 admits no condition without a recorded win (Hegemon, Nov 24 ~10:30Z)
+
+**Found** in generation 0's scores (two groups of conditions at exactly 0 in every cell) and diagnosed read-only by
+worker jh-g0-diag: `/data/jane-hegemon/diag/l9-g0-zero-conditions.md`. No rig fault: 1,854 cells checked, none
+invalid, no missing hook, no empty trace.
+
+- **In-hand known tasks T972, T973, T974, both challenge conditions (12 of the 76 known scenarios).** The first stop
+  sets a latch in the task's own routine (`tasks/kit/inhand.py`), so the turn-over never runs again on a later
+  attempt. Jane's library picked the right recovery and still lost. Nothing a candidate writes can win these cells.
+  The first-time in-hand task T975 has no latch and scores 1.00.
+- **First-time T916, both challenge conditions (4 of the 32 first-time scenarios).** The stop is reported but the
+  routine carries on and hangs the part over the old one; its own check passes, the robot reports success, and
+  Jane is never asked. The referee fails the cell. Nothing a candidate writes changes it.
+- **Both are faults in tasks we wrote and admitted.** At step 1 a challenge condition did not have to show a win.
+- **What it costs.** Known drops from 0.909 to 0.751 and first-time from 0.840 to 0.715 in generation 0: about 0.14
+  of the overall score, the same for every candidate in every generation.
+- **Also found.** With realtime help on, the same cells were won 10 times and lost 21 of 280. Four to six of the
+  losses are Jane's own choices (giving up, a marginal re-grasp); the rest is run-to-run noise (D109). The help-on
+  arm runs one repetition only, so a help-on rate and a help-off rate of one condition are not like for like.
+
+**Rulings.**
+
+1. **Lineage 9 is not re-frozen.** The dead scenarios weigh the same on every candidate, so the comparison between
+   candidates and the gate stand. Lineage 9 ends after generation 1; a re-freeze would cost more lane time than
+   the lineage has left.
+2. **Every lineage-9 score is reported twice:** as scored, and without the 16 dead scenarios (generation 0: overall
+   0.875, known 0.909, first-time 0.840), with this sentence: "sixteen of the exam's 108 dev scenarios could not be
+   won by any candidate because of faults in the tasks; they are counted in the score as written and shown
+   separately." Family scores for in-hand and insertion carry the same note.
+3. **Lineage 9's sealed tasks** are checked for the same two faults when the Vault releases them at the final, by
+   reading their routines. The final's first-time score is then also reported twice. No sealed task is opened
+   before the final for this.
+4. **From lineage 10, no condition enters an exam without a recorded win on that condition** by a path open to a
+   candidate: the library's own recovery, or a Jane call followed by a success, on the lineage's world. This holds for
+   new tasks and for every carried task, known, first-time and sealed (sealed ones inside the Vault, with the
+   fresh-seed re-check of D107 rule 7). A condition without one is cut from the exam, and the cut is listed in the
+   freeze report. The task stays with its other conditions.
+5. **Lineage 10's exam** therefore carries T972, T973, T974 and T916 with their plain condition only, unless a
+   recorded win turns up for a challenge condition on the new world. The in-hand family's challenge conditions come
+   from the new tasks built on the non-latching routine (`tasks/kit/inhand2.py`).
+6. **The task files of lineage 9's exam are not edited.** A cut is an exam entry, not a change to a task.
