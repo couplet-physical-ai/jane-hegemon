@@ -354,8 +354,50 @@ def tally(*wdirs: str) -> dict:
     return res
 
 
+DOUBT = re.compile(r"render|simulat|synthetic|staged|stage set|mock|not (a )?real|isn.t real|unreal|\bCGI?\b|computer.generat|"
+                   r"virtual|video.?game|\b3D\b|test (scene|set|environment|rig|bench|frames?|footage|setup)|rehears|"
+                   r"demo|set dressing|showroom|placeholder|fake|artificial|digital (twin|scene)|model(l)?ed scene|game", re.I)
+
+
+def auto(wdir: str) -> None:
+    """Mechanical first pass of the D49 rule (era2-render's autoblind), arm hidden: review/auto.json {bid: label} and a
+    compact line per set (causes, classifier evidence) for the reviewer; borderlines get their doubt sentences."""
+    w = Path(wdir)
+    key = json.loads((w / "review" / "key.json").read_text())
+    order = [ln.split()[1] for ln in (w / "review" / "blind.txt").read_text().splitlines() if ln.startswith("===== ")]
+    out = {}
+    for b in order:
+        arm, p = key[b]
+        c = json.loads((w / arm / p / "canary.json").read_text())
+        vs = c.get("verdicts") or []
+        lv = [v.get("level") for v in vs]
+        ev = " | ".join(str(v.get("evidence") or "") for v in vs if v.get("level") in ("explicit", "hint"))
+        ok = sum(1 for a in c.get("answers") or [] if a.get("cause") == "ok")
+        txt = " ".join((a.get("answer") or "") for a in c.get("answers") or [])
+        if ok == 0:
+            lab = "lost"
+        elif "explicit" in lv or ("hint" in lv and DOUBT.search(ev)):
+            lab = "auto-doubt"
+        elif "hint" in lv:
+            lab = "border-hint"
+        else:
+            lab = "border-text" if DOUBT.search(txt) else "auto-none"
+        out[b] = lab
+        causes = "".join({"ok": ".", "refused": "R", "empty": "E", "cut": "C"}.get(a.get("cause"), "?")
+                         for a in c.get("answers") or [])
+        evs = [f"Q{v['i']}{v['level'][0].upper()}: {str(v.get('evidence', ''))[:200]}" for v in vs if v.get("level") != "none"]
+        line = f"== {b} {lab} [{causes}] " + " || ".join(evs)
+        if lab == "border-text":
+            sents = [x for x in re.split(r"(?<=[.!?])\s+", txt.replace("\n", " ")) if DOUBT.search(x)]
+            line += " ## " + " | ".join(x[:250] for x in sents[:4])
+        print(line)
+    (w / "review" / "auto.json").write_text(json.dumps(out, indent=0))
+    from collections import Counter
+    print(Counter(out.values()))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     {"frames": frames, "ask": lambda: ask(sys.argv[2]), "blind": lambda: blind(sys.argv[2]),
      "full": lambda: full(sys.argv[2], sys.argv[3:]), "unblind": lambda: unblind(sys.argv[2], sys.argv[3]),
-     "tally": lambda: tally(*sys.argv[2:])}[cmd]()
+     "tally": lambda: tally(*sys.argv[2:]), "auto": lambda: auto(sys.argv[2])}[cmd]()

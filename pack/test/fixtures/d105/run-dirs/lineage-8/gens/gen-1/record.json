@@ -1,0 +1,149 @@
+{
+ "gen": 1,
+ "championBefore": "g0-jane-harness-seed",
+ "candidates": [
+  {
+   "id": "g1-e1787556e91e96dc",
+   "label": "hybrid-start-library-2",
+   "passed": false,
+   "compare": {
+    "objective": {
+     "cand": 0.846,
+     "champ": 0.874,
+     "delta": -0.028,
+     "ci90": [
+      -0.035,
+      -0.021
+     ],
+     "lower": -0.034
+    },
+    "parts": {
+     "known": {
+      "cand": 0.889,
+      "champ": 0.897,
+      "delta": -0.009,
+      "ci90": [
+       -0.014,
+       -0.004
+      ],
+      "lower": -0.013,
+      "n": [
+       1225,
+       1225
+      ]
+     },
+     "first_time": {
+      "cand": 0.804,
+      "champ": 0.851,
+      "delta": -0.047,
+      "ci90": [
+       -0.06,
+       -0.034
+      ],
+      "lower": -0.057,
+      "n": [
+       406,
+       406
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "g1-24e52c9ffeb41b3c",
+   "label": "planner-searched-geometry-for-never-worked-groups",
+   "passed": false,
+   "compare": {
+    "objective": {
+     "cand": 0.847,
+     "champ": 0.874,
+     "delta": -0.027,
+     "ci90": [
+      -0.034,
+      -0.02
+     ],
+     "lower": -0.033
+    },
+    "parts": {
+     "known": {
+      "cand": 0.889,
+      "champ": 0.897,
+      "delta": -0.008,
+      "ci90": [
+       -0.014,
+       -0.003
+      ],
+      "lower": -0.012,
+      "n": [
+       1225,
+       1225
+      ]
+     },
+     "first_time": {
+      "cand": 0.805,
+      "champ": 0.851,
+      "delta": -0.046,
+      "ci90": [
+       -0.059,
+       -0.032
+      ],
+      "lower": -0.057,
+      "n": [
+       406,
+       406
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "g1-b91946183cbce709",
+   "label": "combo-name-the-item-day-and-night-cross-procedure-checks",
+   "passed": false,
+   "compare": {
+    "objective": {
+     "cand": 0.842,
+     "champ": 0.874,
+     "delta": -0.032,
+     "ci90": [
+      -0.04,
+      -0.025
+     ],
+     "lower": -0.039
+    },
+    "parts": {
+     "known": {
+      "cand": 0.877,
+      "champ": 0.897,
+      "delta": -0.02,
+      "ci90": [
+       -0.026,
+       -0.015
+      ],
+      "lower": -0.025,
+      "n": [
+       1225,
+       1225
+      ]
+     },
+     "first_time": {
+      "cand": 0.807,
+      "champ": 0.851,
+      "delta": -0.044,
+      "ci90": [
+       -0.059,
+       -0.03
+      ],
+      "lower": -0.057,
+      "n": [
+       406,
+       406
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "winner": null,
+ "at": "2026-11-24T04:49:20.777Z"
+}
