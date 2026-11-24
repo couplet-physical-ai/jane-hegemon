@@ -2940,7 +2940,7 @@
    "title": "Stack the file-tab box on the card box in the re-file tray",
    "batch": "L7 batch 8",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place",
     "stack"
@@ -2972,7 +2972,7 @@
    "title": "Seat the guide-card box in the card drawer insert",
    "batch": "L7 batch 8",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -3036,7 +3036,7 @@
    "title": "Stand the die box orange end up in the kit tray",
    "batch": "L7 batch 8",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -3372,7 +3372,7 @@
    "title": "Seat the wood-screw box in the counter drawer insert",
    "batch": "L7 batch 9",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -3609,7 +3609,7 @@
    "title": "Stack the plant-marker box on the glove box in the order tray",
    "batch": "L7 batch 10",
    "lineage": 7,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place",
     "stack"
@@ -3787,7 +3787,7 @@
    "title": "Stack the keg-seal box on the crown-cap box in the dispatch tray",
    "batch": "L7 batch 11",
    "lineage": 8,
-   "status": "ready",
+   "status": "graduated",
    "verbs": [
     "place",
     "stack"
@@ -3870,7 +3870,7 @@
    "title": "Stand the chain-lube box orange end up in the repair tray",
    "batch": "L7 batch 11",
    "lineage": 8,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -3896,7 +3896,7 @@
    "title": "Push the hop carton onto the taped spot",
    "batch": "L7 batch 11",
    "lineage": 8,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "push/slide"
    ],
@@ -3921,7 +3921,7 @@
    "title": "Seat the collar box in the counter drawer insert",
    "batch": "L7 batch 11",
    "lineage": 8,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -4061,7 +4061,7 @@
    "title": "Stand the hoof-oil box orange end up in the counter tray",
    "batch": "L8 batch 1",
    "lineage": 8,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -4087,7 +4087,7 @@
    "title": "Seat the nozzle box in the utensil drawer insert",
    "batch": "L8 batch 1",
    "lineage": 8,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -4151,7 +4151,7 @@
    "title": "Push the cat-treat carton onto the taped spot",
    "batch": "L8 batch 1",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -4348,7 +4348,7 @@
    "title": "Push the insulator carton onto the taped spot",
    "batch": "L8 batch 2",
    "lineage": 8,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "push/slide"
    ],
@@ -4463,7 +4463,7 @@
    "title": "Seat the burr box in the spares drawer insert",
    "batch": "L8 batch 3",
    "lineage": 8,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -4571,7 +4571,7 @@
    "title": "Stack the gimp-pin box on the spring box in the job tray",
    "batch": "L8 batch 4",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "place",
     "stack"
@@ -4686,7 +4686,7 @@
    "title": "Seat the needle box in the dispatch drawer insert",
    "batch": "L9 trickle 1",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -4946,7 +4946,7 @@
    "title": "Stand the leather-balm box orange end up in the kit tray",
    "batch": "L9 trickle 4",
    "lineage": 9,
-   "status": "ready",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -5458,7 +5458,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 1 in-hand",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -5774,7 +5774,7 @@
    "title": "Fit the keyed pin into the keyway jig",
    "batch": "E2 step 1 insertion",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -6059,7 +6059,7 @@
    "title": "Hang the pattern template on the pegboard peg",
    "batch": "E2 step 1 insertion",
    "lineage": 9,
-   "status": "ready",
+   "status": "graduated",
    "verbs": [
     "hang"
    ],
@@ -6125,7 +6125,7 @@
    "family": "articulated",
    "batch": "E2 step 1 articulated",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "open/close",
     "push/slide",
@@ -6397,7 +6397,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6437,7 +6437,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6557,7 +6557,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6669,7 +6669,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -6773,7 +6773,7 @@
    "title": "Fit the shear's keyed gauge pin into its holder block",
    "batch": "E2 step 2 insertion",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -6800,7 +6800,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7014,7 +7014,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7095,7 +7095,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7208,7 +7208,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "open/close",
     "push/slide"
