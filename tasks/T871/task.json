@@ -1,0 +1,490 @@
+{
+ "id": "T871",
+ "title": "Stand the dye box up purple end on top in the dispatch tray",
+ "setting": "Wool merchant's store, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a tall white boxed jar of wool dye with a purple end lying on its side on the deck, a shallow grey dispatch tray with an order card on the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of bale tags, a bundle of cotton ties and a pick list on the deck's far half; strapped hessian wool bales, a pallet of paper sacks of scoured wool, steel shelving of mixed cartons with cones of yarn, a pallet of cartons of yarn cones, a slatted grading table with a fleece on it, a bale scale, a pallet truck, empty pallets and an order board around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and between the bales.",
+ "objects": [
+  "dye box: tall white printed board box of a jar of wool dye with a purple end panel at the top and a moss green product label, 58 x 54 x 152 mm, 0.31 kg, lying on its side",
+  "dispatch tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end"
+ ],
+ "goal": "The dye box stands upright with its purple end on top, in the dispatch tray, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:facing",
+   "what": "the box lies with its purple end toward the robot, the way no hand can tip it up on its bottom edge from: it has to be turned end for end first (picked up, turned half round in the hand, set down lying in the middle of the deck), then stood up and put in the tray"
+  },
+  {
+   "condition": "v:facing_left",
+   "what": "the box lies on the left of the deck with its purple end toward the robot and to the right: turned end for end via the middle of the deck first, then stood up and put in the tray"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:facing",
+  "v:facing_left"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:facing": "isaac",
+  "v:facing_left": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T871.routine:Routine",
+ "gt": "tasks.T871.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Wool merchant's store, wire rack: the boxed jar of wool dye for the dispatch bench (tall white box with a purple end, about 58 x 54 x 152 mm) is lying on its side on the top deck. Stand it upright with the purple end on top in the shallow grey dispatch tray on the right end of the deck.",
+ "station_label": "Exowatt Austin wool merchant's store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "dye_box": {
+    "at": [
+     0.5,
+     -0.1,
+     0.813
+    ],
+    "yaw_deg": 75,
+    "rpy_deg": [
+     90,
+     0,
+     0
+    ],
+    "jitter_xy": [
+     0.006,
+     0.006
+    ],
+    "jitter_yaw_deg": 6
+   }
+  },
+  "conditions": {
+   "v:facing": {
+    "items": {
+     "dye_box": {
+      "at": [
+       0.46,
+       -0.06,
+       0.813
+      ],
+      "yaw_deg": 255,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   },
+   "v:facing_left": {
+    "items": {
+     "dye_box": {
+      "at": [
+       0.46,
+       0.04,
+       0.813
+      ],
+      "yaw_deg": 225,
+      "rpy_deg": [
+       90,
+       0,
+       0
+      ],
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "dye_box",
+   "size": [
+    0.058,
+    0.054,
+    0.152
+   ],
+   "mass": 0.31,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.03
+   ],
+   "half": [
+    0.13,
+    0.13
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.79
+  },
+  "reorient": {
+   "axis": "x",
+   "top_rgb": [
+    122,
+    62,
+    142
+   ]
+  },
+  "grip_depth": 0.06,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [],
+  "rest": {
+   "center": [
+    0.5,
+    -0.1
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.01
+  },
+  "end_for_end": {
+   "say": "the purple end of the box points toward the robot: it cannot be stood up purple end on top from this side",
+   "end_yaw_deg": -15,
+   "rest": "rest"
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "dye_box_in_the_dispatch_tray",
+    "kind": "in_region",
+    "object": "dye_box",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.87
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "purple_end_on_top",
+    "kind": "face_up",
+    "object": "dye_box",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "dye_box_at_rest",
+    "kind": "at_rest",
+    "object": "dye_box"
+   },
+   {
+    "name": "dye_box_released",
+    "kind": "released",
+    "object": "dye_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#bcb3a1"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#a3845a",
+    "#8f7048"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e3dccb",
+    "#c9a46e",
+    "#d6cdb6",
+    "#b8935f",
+    "#e4dccb",
+    "#d9d0bd"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8cfb8",
+    "#26344f",
+    "#8a3a22",
+    "#b8862e",
+    "#6f6a62",
+    "#2e4a36"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#2b4f7a"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7b766d"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#9a7f58",
+    "#7a6a52"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#1f3a5f",
+    "#2a2a2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.45,
+    0.9,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 25
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -1.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.1,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 5
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 10,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "origin": "era2-direct",
+ "family": 7,
+ "scene_sha256": {
+  "mjcf": "b311be16b275b3095dc976ec873c2b486786e93f190db857d993daf0b805dd8e",
+  "usd": "c1a71e7df158242e5d49d6f81755b11f9989126490f8b2f3ed1d237ab24c8895",
+  "isaac": "bc4049a57885876bd6593435e1ccec880e1c37e4fde6ab1525b7adc1c579bfe5",
+  "realism": "45a08d481848f99bc54f37c5732efad0391f2435879f75c503ec129e8cfe51e1",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "d9c360306377e7a724d1ff56683ca449243b501c388d3022cd5bbd3f7849a0d2",
+  "realism4": "169be6ef2ca7e8af2f246df459ee486e04e7cdc942c96f10b098b61840f3e229"
+ }
+}
