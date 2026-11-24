@@ -6541,3 +6541,21 @@ arms that happened to run side by side), but nothing guarantees that, and nothin
    beside its difference from the champion.
 5. **Lane time** of the champion repeat (one more library's dev cells per generation) is measured in lineage 9
    and reported; it is accepted as the price of a verdict that can be trusted.
+
+**D104 addendum (overseer, Nov 24 ~05:50Z): lineage 8's untested ideas are carried into lineage 9's generation 1.**
+Two of lineage 8's three generation-1 candidates were real ideas that the reset left unmeasured:
+`g1-24e52c9ffeb41b3c` (the night skill searches geometry with the planner for groups that never worked) and
+`g1-b91946183cbce709` (naming the item, day and night, with cross-procedure checks). The third was only the
+start library, which is the reset itself, and is not carried. The two are rebuilt on lineage 9's seed (its
+harness and its learned library, no start-library choice) and take two of generation 1's three slots through
+the operator carry path (D92's mechanism, extended to an operator file
+`driver/carry-candidates-lineage-9.json`); the drafter drafts the third, a different mechanism. They are
+measured on lineage 9's exam, so their result says nothing about lineage 8's.
+
+**Second miss of the same boundary (Nov 24 05:45Z).** Lineage 9 stopped itself at generation 0's apparatus
+check, before any cell ran: the check's list of allowed hooks had not been updated for Era 2 (every Era-2
+cell carries the wrist-reading hook). The check was right to stop; its list was wrong. Fixed in
+`stage/conformance.py` (outside the digest, no re-freeze). The boundary proof had run smoke cells but not
+this check. From the 9 to 10 boundary the driver's dry run runs the check's host rows on the next exam and
+prints generation 1's required candidates, and the boundary can be re-entered and re-frozen by one command
+with no hand steps (overseer).
