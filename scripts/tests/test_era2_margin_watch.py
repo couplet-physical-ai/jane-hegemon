@@ -321,6 +321,12 @@ class Release(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()) as out:
                     W.main([])
                     W.main([])                                   # same attempt: no second release
+                    # Nov 24: the hold waits for the stop: none while i-f1 is still running in the fleet status
+                    self.assertFalse((root / "fleet" / "lineage-hold.json").exists())
+                    st2 = json.loads((root / "fleet" / "status.json").read_text())
+                    st2["boxes"] = [x for x in st2["boxes"] if x["id"] != "i-f1"]   # terminated: gone from the status
+                    (root / "fleet" / "status.json").write_text(json.dumps(st2))
+                    W.main([])
             finally:
                 W.DATA = old
                 W.fleet_terminate, W.aws, W.terminate_final = orig
@@ -334,6 +340,7 @@ class Release(unittest.TestCase):
             hold = json.loads((root / "fleet" / "lineage-hold.json").read_text())["holds"]
             self.assertEqual((hold[0]["region"], hold[0]["market"]), ("us-east-2", "on-demand"))
             self.assertIn("near-floor-held", out.getvalue())
+            self.assertIn("hold recorded for the lineage: i-f1", out.getvalue())
 
 
 class Source2(unittest.TestCase):
@@ -400,3 +407,23 @@ class MarginFloor(unittest.TestCase):
         plan = json.loads((Path(__file__).resolve().parents[2] / "lineages/lineage-9/capacity-plan.json").read_text())
         self.assertEqual(plan["on_demand"]["margin_floor"], 70)
         self.assertEqual(plan["on_demand"]["lanes_floor"], 80)
+
+
+class PendingHolds(unittest.TestCase):
+    """Nov 24 01:12Z: a release deferred by the fleet's tenant rule left a 35-min hold on a box that never stopped."""
+
+    def test_hold_only_on_a_real_stop_deferral_logged_with_its_reason(self):
+        rel = {"box": "i-a", "region": "us-east-2", "market": "on-demand", "vcpu": 32, "ts": NOW - 60}
+        st = {"boxes": [{"id": "i-a", "state": "running"}]}
+        log = ("[01:12:12Z] down i-a: deferred: another tenant is working (other tenant CPU 8.1 vCPU); stopped 0 of our "
+               "lane process(es)\n")
+        keep, conf, dfr = W.settle_pending([rel], st, NOW, log)
+        self.assertEqual((len(keep), conf, dfr), (1, [], []))                      # within 6 min: wait
+        keep, conf, dfr = W.settle_pending([rel], st, NOW + W.RELEASE_EVERY_S, log)
+        self.assertEqual((keep, conf), ([], []))
+        self.assertIn("another tenant is working (other tenant CPU 8.1 vCPU)", dfr[0]["reason"])
+        for s_ in ("stopped", "shutting-down", "terminated"):
+            keep, conf, dfr = W.settle_pending([rel], {"boxes": [{"id": "i-a", "state": s_}]}, NOW, "")
+            self.assertEqual((keep, dfr, conf[0]["state"]), ([], [], s_))
+        keep, conf, dfr = W.settle_pending([rel], {"boxes": []}, NOW, "")
+        self.assertEqual(conf[0]["state"], "gone from the fleet status")

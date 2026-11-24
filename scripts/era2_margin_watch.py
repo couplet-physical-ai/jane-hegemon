@@ -277,6 +277,31 @@ def plan(status: dict, capacity: dict, warm: dict, bookings: list, st: dict, now
     return res
 
 
+GONE_STATES = ("stopping", "stopped", "shutting-down", "terminated")
+
+
+def settle_pending(pending: list, status: dict, now: float, log_text: str) -> tuple[list, list, list]:
+    """Releases waiting for proof (Nov 24 01:12Z: a release DEFERRED by the fleet's tenant rule left a 35-min hold on a
+    box that never stopped). -> (still pending, confirmed: the box is gone from the fleet status or stopping/stopped/
+    terminated -> its hold is recorded now, deferred: still up RELEASE_EVERY_S after the release -> no hold, logged
+    with the fleet's reason from its `down` output). Pure."""
+    states = {b.get("id"): b.get("state") for b in status.get("boxes") or []}
+    keep, confirmed, deferred = [], [], []
+    for r in pending or []:
+        st = states.get(r["box"])
+        if st is None or st in GONE_STATES:
+            confirmed.append({**r, "state": st or "gone from the fleet status"})
+        elif now - float(r.get("ts") or 0) >= RELEASE_EVERY_S:
+            m = None
+            for m in re.finditer(rf"{re.escape(r['box'])}[^\n]*?: deferred: ([^\n]*)", log_text or ""):
+                pass
+            deferred.append({**r, "state": st, "reason": m.group(1).strip()[:200] if m else "no deferral reason found in "
+                             "the fleet's down output (the box is still up)"})
+        else:
+            keep.append(r)
+    return keep, confirmed, deferred
+
+
 def add_hold(data: dict, rel: dict, now: float) -> dict:
     """fleet/lineage-hold.json after a release: the freed vCPU (region, G, market) stay out of every jh-era2-* plan
     (fleet.quota.lineage_holds) for HOLD_S, long enough for the driver's warm pool to retry (WARM_EVERY_S 30 min).
@@ -431,6 +456,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     n = active_lineage()
     P = paths(n)
+    pre: list[str] = []
     st = jload(P["state"], {})
     offsets = st.setdefault("offsets", {})
     new = read_new(P["warm"], offsets) + read_new(P["lineage_log"], offsets)
@@ -458,11 +484,24 @@ def main(argv=None) -> int:
         if still and not lr.get("lifted"):
             lr["lifted"] = True
             st["excluded"] = sorted(set(st.get("excluded") or []) | set(still))[-20:]
+    if st.get("pending_holds") and (not status.get("ts") or now - float(status["ts"]) <= STALE_S):
+        st["pending_holds"], confirmed, deferred = settle_pending(st["pending_holds"], status, now, tail_text(P["log"]))
+        for r in confirmed:
+            if not a.dry_run:
+                hold = add_hold(jload(P["hold"], {}), r, now)
+                tmp = P["hold"].with_suffix(".tmp")
+                tmp.write_text(json.dumps(hold, indent=1))
+                tmp.replace(P["hold"])
+            pre.append(f"{stamp} hold recorded for the lineage: {r['box']} ({r['region']} {r['market']}, "
+                       f"{r.get('vcpu')} vCPU) is {r['state']} (released {r.get('at')})")
+        for r in deferred:
+            pre.append(f"{stamp} deferred: {r['box']} ({r['region']} {r['market']}) still {r['state']} "
+                       f"{int((now - float(r['ts'])) / 60)} min after its release ({r['reason']}); no hold recorded")
     bookings = live_bookings(P["bookings"], now)
     p = plan(status, cap, warm, bookings, st, now, lineage=n)
     trip, why = decide(status, cap, new, last, now, lineage=n)
     boxes = final_boxes(status)
-    lines = [f"{stamp} lineage-first [{p['branch']}]: {p['msg']}"]
+    lines = pre + [f"{stamp} lineage-first [{p['branch']}]: {p['msg']}"]
     if p["note"] and st.get("noted") != warm.get("sig"):
         lines.append(f"{stamp} {p['note']}")
         if not a.dry_run:
@@ -488,10 +527,7 @@ def main(argv=None) -> int:
                     f"{r['market']}, {bk}) is terminated now: {r['why']}. The lineage wins (D102); a final run lost "
                     "this way is re-run.\n")
         ended = end_bookings(P["bookings"], r["box"], now)
-        hold = add_hold(jload(P["hold"], {}), r, now)
-        tmp = P["hold"].with_suffix(".tmp")
-        tmp.write_text(json.dumps(hold, indent=1))
-        tmp.replace(P["hold"])
+        st.setdefault("pending_holds", []).append({**r, "ts": now, "at": stamp})   # the hold waits for the stop
         msg = fleet_terminate(r["box"], P["log"])
         released.append(r["box"])
         lines.append(f"{stamp} released {r['box']} ({r['campaign']} {r['region']} {r['market']}; bookings ended "

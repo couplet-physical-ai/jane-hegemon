@@ -1,5 +1,5 @@
 [Unit]
-Description=jane-hegemon D102: us-east-1 margin tripwire (terminates jh-era2-final when lineage 8 needs the margin)
+Description=jane-hegemon D102: lineage-first margin watch (releases Era-2 boxes, terminates jh-era2-final, when the ACTIVE lineage needs the margin)
 
 [Service]
 Type=oneshot
