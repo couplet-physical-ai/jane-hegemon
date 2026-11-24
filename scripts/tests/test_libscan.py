@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -57,8 +58,9 @@ class Scan(unittest.TestCase):
         self.exam = exam(self.tmp)
         self.allow = self.tmp / "allow.json"
         self.allow.write_text(json.dumps({"allow": [
-            {"id": "procedure-p4a", "file": "library/r2.py", "rule": "the task id (sup.task)",
-             "match": r'task = getattr\(sup, "task", None\)$', "views": ["wide"], "reason": "test"}]}))
+            {"id": "procedure-p4a", "file": "library/r2.py", "sha256": [hashlib.sha256(CLEAN_R2.encode()).hexdigest()],
+             "rule": "the task id (sup.task)", "match": r'task = getattr\(sup, "task", None\)$', "views": ["wide"],
+             "reason": "test", "reviewer": "test"}]}))
 
     def tearDown(self):
         subprocess.run(["rm", "-rf", str(self.tmp)], check=False)
@@ -180,21 +182,65 @@ class Scan(unittest.TestCase):
         b = self.kinds(res, "b")
         self.assertTrue(any("outside the narrow view" in k for k in b), b)
 
+    # ---- the allow-list is bound to file content (overseer, Nov 24 08:08Z)
+    def test_same_name_changed_content_is_a_hit(self):
+        self.plant("library/r2.py", CLEAN_R2 + "\n# a later edit\n")
+        code, res = self.run_scan()
+        self.assertEqual(code, 3)
+        kinds = self.kinds(res, "b")
+        self.assertTrue(any("allow-list entry procedure-p4a stale: file changed" in k for k in kinds), kinds)
+
+    def test_new_name_reviewed_content_is_clear(self):
+        for n in ("r3.py", "r7.py"):   # a night ships its loader as r<N+1>.py, byte-identical
+            self.plant(f"library/{n}", CLEAN_R2)
+        code, res = self.run_scan()
+        self.assertEqual(code, 0, res)
+        self.assertEqual(sum(1 for h in res["hits"] if h["cat"] == "allowed"), 3)
+
+    def test_reviewed_line_in_a_changed_file_is_re_reported(self):
+        self.plant("library/r3.py", CLEAN_R2.replace("return (\"generic\", sup)", "return (\"generic\", sup, 1)"))
+        code, res = self.run_scan()
+        self.assertEqual(code, 3)
+        hit = next(h for h in res["hits"] if h["cat"] == "b")
+        self.assertTrue(hit["where"].startswith("library/r3.py:"), hit)
+        self.assertIn("stale: file changed", hit["kind"])
+
+    def test_loader_changed_is_listed(self):
+        self.plant("library/r3.py", CLEAN_R2.replace("HERE = ", "HERE  = "))
+        code, res = self.run_scan()
+        self.assertEqual(code, 3)   # its reviewed sup.task line is re-reported (other content), and it is listed
+        ch = [h for h in res["hits"] if h["kind"].startswith("loader changed")]
+        self.assertEqual(len(ch), 1)
+        self.assertIn("r3.py vs r2.py: 2 lines differ", ch[0]["kind"])
+
+    def test_loader_identical_to_the_base_is_not_listed(self):
+        base = self.tmp / "base"
+        (base / "library").mkdir(parents=True)
+        (base / "library" / "r2.py").write_text(CLEAN_R2)
+        self.plant("library/r3.py", CLEAN_R2)
+        code, res = self.run_scan("--base", str(base))
+        self.assertEqual(code, 0, res)
+        (base / "library" / "r2.py").write_text(CLEAN_R2 + "\n")
+        code, res = self.run_scan("--base", str(base))
+        self.assertEqual(code, 4)   # this package's loaders are the reviewed content; the base's differs: judged
+        self.assertTrue(any("input library" in h["kind"] for h in res["hits"]), res["hits"])
+
     def test_repo_allowlist_is_well_formed(self):
         a = json.loads(L.ALLOW.read_text())
         ids = [x["id"] for x in a["allow"]]
         self.assertEqual(len(ids), len(set(ids)))
         for x in a["allow"]:
             self.assertTrue(x.get("reason"), x["id"])
+            self.assertTrue(x.get("reviewer"), x["id"])
+            self.assertTrue(x.get("sha256") and all(len(h) == 64 for h in x["sha256"]), x["id"])
             self.assertTrue(set(x.get("views") or []) <= {"wide", "narrow"}, x["id"])
         wide = L.load_allow(L.ALLOW, "wide")
         narrow = L.load_allow(L.ALLOW, "narrow")
         self.assertLess(len(narrow), len(wide))   # the narrow view needs fewer exceptions
 
-    @unittest.skipUnless(os.environ.get("JH_REAL_LIBS") == "1", "set JH_REAL_LIBS=1 to scan lineage 9's seed library")
-    def test_lineage9_seed_library_clean(self):
-        lib = Path("/data/jane-hegemon/runs/lineage-9/seed-library")
-        code = L.main(["--library", str(lib), "--exam", str(REPO / "pack/exams/lineage-9.json")])
+    @unittest.skipUnless(os.environ.get("JH_REAL_LIBS") == "1", "set JH_REAL_LIBS=1 to scan lineage 9's libraries")
+    def test_lineage9_libraries_clean(self):
+        code = L.main(["--run", "/data/jane-hegemon/runs/lineage-9", "--exam", str(REPO / "pack/exams/lineage-9.json")])
         self.assertEqual(code, 0)
 
 

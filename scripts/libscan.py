@@ -30,9 +30,14 @@ reports:
     dev/guard cell's seed) is reported here too, to be judged.
 
 The allowlist (scripts/libscan-allow.json) names the reads the seed library legitimately does today, each with a
-reason and the views it holds under (`wide` = lineages up to 9: the library gets the supervisor and the task id;
-`narrow` = exam key `library_view: "narrow"`, lineage 10+: it gets a facade whose `task` is the kind token). An
-allowlisted line is listed with --show-allowed and never counts.
+reason, its reviewer and the views it holds under (`wide` = lineages up to 9: the library gets the supervisor and the
+task id; `narrow` = exam key `library_view: "narrow"`, lineage 10+: it gets a facade whose `task` is the kind token).
+An entry is bound to the CONTENT of the file it was reviewed in (`sha256`, overseer Nov 24 08:08Z), never to a path:
+it clears its line in any file with that content (a night renames its loader r<N+1>.py), and in a file with any other
+content the hit stands, marked "allow-list entry <id> stale: file changed", until a human reviews the new content and
+adds its hash. An allowlisted line is listed with --show-allowed and never counts. A loader (library/r<N>.py) that is
+not byte-identical to the loader before it (and, with --base or --run, to the input library's) is listed as "loader
+changed" (c) with its diff line count.
 
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
@@ -41,7 +46,7 @@ that is removed. Run it after each night (docs/operations/lineages.md "The libra
 from __future__ import annotations
 
 import argparse
-import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -207,19 +212,27 @@ def load_allow(path: Path | None, view: str) -> list[dict]:
     out = []
     for a in json.loads(Path(path).read_text()).get("allow") or []:
         if view in (a.get("views") or ["wide", "narrow"]):
-            out.append({**a, "_rx": re.compile(a["match"])})
+            out.append({**a, "_rx": re.compile(a.get("match") or ""), "_sha": set(a.get("sha256") or [])})
     return out
 
 
-def allowed(allow: list[dict], rel: str, kind: str, line: str) -> str | None:
+def file_sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def allowed(allow: list[dict], sha: str, kind: str, line: str) -> tuple[str | None, str | None]:
+    """(entry id that clears the line, entry id that would have but is stale). An entry clears a line only in a file
+    whose content sha256 is one it was reviewed in (`sha256`, any file name: a night renames its loader r<N+1>.py),
+    for its rule, when its regex matches. The same rule and regex in a file with other content: the hit stands and
+    the entry is named stale (the file changed since review; a human re-reviews and adds the new hash)."""
+    stale = None
     for a in allow:
-        if a.get("rule") not in (None, kind):
+        if a.get("rule") not in (None, kind) or not a["_rx"].search(line):
             continue
-        if not any(fnmatch.fnmatch(rel, g) for g in ([a["file"]] if isinstance(a["file"], str) else a["file"])):
-            continue
-        if a["_rx"].search(line):
-            return a["id"]
-    return None
+        if sha in a["_sha"]:
+            return a["id"], None
+        stale = stale or a["id"]
+    return None, stale
 
 
 # ------------------------------------------------------------------------------------------------ the scan
@@ -347,8 +360,8 @@ def binary_ids(p: Path, ex: Exam, rel: str) -> list[Hit]:
     return out
 
 
-def scan(root: Path, ex: Exam, allow: list[dict], view: str) -> dict:
-    hits: list[Hit] = []
+def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None = None) -> dict:
+    hits: list[Hit] = loader_hits(root, allow, base)
     nfiles = 0
     for p in files(root):
         rel = str(p.relative_to(root))
@@ -366,19 +379,66 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str) -> dict:
         text = raw.decode("utf-8", errors="replace")
         code = p.suffix in CODE_EXT or p.name == "build.rs"
         test = is_test(rel)
+        sha = hashlib.sha256(raw).hexdigest()
         prev = ""
+        fh: list[Hit] = []
         for i, line in enumerate(text.splitlines(), 1):
-            hits += literal_hits(ex, rel, i, line, numbers=True)
+            fh += literal_hits(ex, rel, i, line, numbers=True)
             if code:
-                hits += code_hits(rel, i, line, prev, view, test)
+                fh += code_hits(rel, i, line, prev, view, test)
             prev = (prev + "\n" + line)[-600:]
-    for h in hits:
-        if h.cat in ("a", "b", "c"):
-            rel, line = h.where.split(":", 1)[0], h.text
-            a = allowed(allow, rel, h.kind, line) or allowed(allow, rel, h.kind.split(" (")[0], line)
-            if a:
-                h.allow, h.cat = a, "allowed"
+        for h in fh:
+            if h.cat in ("a", "b", "c"):
+                a, stale = allowed(allow, sha, h.kind, h.text)
+                if a:
+                    h.allow, h.cat = a, "allowed"
+                elif stale:
+                    h.kind = f"{h.kind} [allow-list entry {stale} stale: file changed]"
+        hits += fh
     return {"files": nfiles, "hits": hits}
+
+
+# ------------------------------------------------------------------------------------------------ the loader
+LOADER = re.compile(r"library/r(\d+)\.py")
+
+
+def loaders(root: Path) -> dict[int, Path]:
+    return {int(m.group(1)): p for p in sorted((root / "library").glob("r*.py"))
+            if (m := LOADER.fullmatch(str(p.relative_to(root))))}
+
+
+def _changed(a: Path, b: Path, allow: list[dict]) -> tuple[int, int]:
+    """(lines that differ, of which outside the allowlist) between loader files a (before) and b (after)."""
+    import difflib  # noqa: PLC0415
+    la, lb = a.read_text(errors="replace").splitlines(), b.read_text(errors="replace").splitlines()
+    diff = [x for x in difflib.unified_diff(la, lb, lineterm="", n=0)
+            if x[:1] in "+-" and not x.startswith(("+++", "---"))]
+    outside = [x for x in diff if x[1:].strip() and not any(e.get("match") and e["_rx"].search(x[1:].strip())
+                                                           for e in allow)]
+    return len(diff), len(outside)
+
+
+def loader_hits(root: Path, allow: list[dict], base: Path | None = None) -> list[Hit]:
+    """A night ships its loader as library/r<N+1>.py, byte-identical to r<N>.py unless it changed the loader. Every
+    loader that is not byte-identical to the one before it (the package's r<N-1>.py; with a base package, also the
+    same file there and the base's newest loader for a new one) is listed as "loader changed" (judged, c)."""
+    out: list[Hit] = []
+    mine = loaders(root)
+    ks = sorted(mine)
+    pairs = [(mine[a], mine[b], f"r{b}.py vs r{a}.py") for a, b in zip(ks, ks[1:])]
+    if base is not None and (theirs := loaders(base)):
+        newest = theirs[max(theirs)]
+        for k, p in mine.items():
+            ref = theirs.get(k) or (newest if k > max(theirs) else None)
+            if ref is not None:
+                pairs.append((ref, p, f"r{k}.py vs the input library's {ref.name}"))
+    for a, b, what in pairs:
+        if a.read_bytes() == b.read_bytes():
+            continue
+        n, m = _changed(a, b, allow)
+        out.append(Hit("c", f"loader changed: {what}: {n} lines differ, {m} match no allow-list line",
+                       f"library/{b.name}:1", "(diff)"))
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ report
@@ -400,11 +460,11 @@ def table(src: str, ex: Exam, view: str, res: dict, show_allowed: bool) -> str:
             continue
         groups[(h.cat, h.kind)].append(h)
     lines = [f"libscan {src}  lineage {ex.n}  view {view}  files {res['files']}  -> exit {code}: {why}",
-             f"{'cat':7} {'n':>4}  {'what':66} first at"]
+             f"{'cat':7} {'n':>4}  {'what':96} first at"]
     order = {"a": 0, "b": 1, "c": 2, "allowed": 3}
     for (cat, kind), hs in sorted(groups.items(), key=lambda kv: (order.get(kv[0][0], 9), kv[0][1])):
         extra = f" [{hs[0].allow}]" if cat == "allowed" else ""
-        lines.append(f"{cat:7} {len(hs):>4}  {kind[:66]:66} {hs[0].where}{extra}")
+        lines.append(f"{cat:7} {len(hs):>4}  {kind[:96]:96} {hs[0].where}{extra}")
     na = sum(1 for h in hits if h.cat == "allowed")
     known = sorted({h.kind.split()[-1] for h in hits if h.cat == "info" and h.kind.startswith("known id")})
     lines.append(f"allowlisted lines: {na}; known ids present: {', '.join(known) or 'none'}")
@@ -423,19 +483,22 @@ def from_git(sha: str, libgit: Path) -> Path:
     return tmp
 
 
-def run_libraries(run: Path) -> list[tuple[str, Path]]:
+def run_libraries(run: Path) -> list[tuple[str, Path, Path | None]]:
     """A lineage run's libraries, read-only: the seed library, then every night library that shipped
-    (rounds/*/night/night.json `shipped` -> `library_out`), in round order."""
-    out: list[tuple[str, Path]] = []
+    (rounds/*/night/night.json `shipped` -> `library_out`, its input `library_in` as the loader base), in round
+    order."""
+    out: list[tuple[str, Path, Path | None]] = []
     if (run / "seed-library").is_dir():
-        out.append(("seed", run / "seed-library"))
+        out.append(("seed", run / "seed-library", None))
     for nj in sorted(run.glob("rounds/*/night/night.json")):
         try:
             d = json.loads(nj.read_text())
         except (OSError, ValueError):
             continue
         if d.get("shipped") and d.get("library_out") and Path(d["library_out"]).is_dir():
-            out.append((f"{nj.parent.parent.name} ({d.get('library_sha_out') or '?'})", Path(d["library_out"])))
+            base = Path(str(d.get("library_in") or ""))
+            out.append((f"{nj.parent.parent.name} ({d.get('library_sha_out') or '?'})", Path(d["library_out"]),
+                        base if d.get("library_in") and base.is_dir() else None))
     return out
 
 
@@ -449,6 +512,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--view", choices=("wide", "narrow"), help="default: the exam's library_view (absent = wide)")
     ap.add_argument("--allow", default=str(ALLOW))
     ap.add_argument("--libgit", default="/data/jane-hegemon/library.git")
+    ap.add_argument("--base", help="the library this one was made from (a night's input): loaders compared with it")
     ap.add_argument("--show-allowed", action="store_true")
     a = ap.parse_args(argv)
     exam_path = Path(a.exam)
@@ -464,8 +528,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         allow = load_allow(Path(a.allow) if a.allow else None, view)
         worst, rows = 0, []
-        for label, lib in libs:
-            res = scan(lib, ex, allow, view)
+        for label, lib, base in libs:
+            res = scan(lib, ex, allow, view, base)
             code, _why = verdict(res["hits"])
             worst = 3 if 3 in (worst, code) else max(worst, code)
             print(table(f"{label} {lib}", ex, view, res, a.show_allowed))
@@ -486,7 +550,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"libscan: no library dir {root}", file=sys.stderr)
         return 2
     try:
-        res = scan(root, ex, load_allow(Path(a.allow) if a.allow else None, view), view)
+        res = scan(root, ex, load_allow(Path(a.allow) if a.allow else None, view), view,
+                   Path(a.base) if a.base else None)
     finally:
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)

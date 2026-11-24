@@ -318,9 +318,16 @@ named, any other id or token is masked and only its file:line is given) or (b) (
 supervisor's settings, the routine's package fields, the environment, a module outside the library, or a file outside
 its own directory): that library's first-time scores are void for the generation and the generation report names
 the line; **4** = (c) only (behaviour keyed on a task id other than pick-and-place's, or a known task's eval seed):
-report it and judge. The seed library's legitimate reads are in `scripts/libscan-allow.json`, each with a reason;
-under an exam with `library_view: "narrow"` (lineage 10+) the scan uses the narrow view's shorter list. Write the
-table into the generation's notes (`/data/jane-hegemon/diag/libscan-lN.md`).
+report it and judge. The seed library's legitimate reads are in `scripts/libscan-allow.json`, each with a reason
+and a reviewer, **bound to the content (sha256) of the file it was reviewed in, never to a path** (overseer, Nov 24):
+a night's loader renamed `r<N+1>.py` with the reviewed content is cleared; a file with any other content has its
+hits stand, marked "allow-list entry <id> stale: file changed", until a human reviews it and adds the new hash. A
+loader that differs from the one before it (or the night's input library's) is listed as "loader changed" with its
+diff line count. Under an exam with `library_view: "narrow"` (lineage 10+) the narrow view's shorter list applies.
+Write the table into the generation's notes (`/data/jane-hegemon/diag/libscan-lN.md`).
+
+**Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
+with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 
 ### Voiding a round, and carrying it (D92)
 
