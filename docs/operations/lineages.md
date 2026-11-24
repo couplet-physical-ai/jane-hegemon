@@ -190,6 +190,57 @@ boundary freeze fields (`frozen`, `freeze_rc`, `live_commit`, …; copy `driver.
 note, and runs the boundary: live sync, checklist, freeze. It does not start the lineage: the driver's next tick
 verifies the digest and starts it. Same Vault draws (a lineage is drawn once), same seed.
 
+### Rehearsing a whole generation before the freeze (D106, `scripts/rehearse.py`)
+
+D106: no freeze before one whole generation has run on the new exam and seed, away from the lineage's lanes. The
+boundary checklist above is static (it reads code and sets); the rehearsal runs the lineage's own code paths for real,
+small, in scratch:
+
+```bash
+OUT=/data/jane-hegemon/scratch/rehearse-l10-$(date -u +%Y%m%dT%H%MZ)
+timeout 10800 python3 scripts/rehearse.py --exam pack/exams/lineage-10.json \
+    --seed-harness /data/jane-hegemon/runs/lineage-10/seed-harness --seed-library /data/jane-hegemon/runs/lineage-10/seed-library \
+    --out $OUT --book 6 [--carry FILE] [--champion-repeat]          # run it detached (systemd-run --user), poll $OUT/TABLE.md
+```
+
+| stage | what runs | real / shrunk |
+|---|---|---|
+| `preflight` | refuses an `--out` or seed under `vault/`, `sealed/`, `runs/`, `driver/`; copies the seed into `--out`; writes `REHEARSAL.json` (the marker every knob needs); `cli.ts domains` digest with and without the cap | real |
+| `required` | generation 1's required candidates, `Pack.requiredDrafts` on the exam and seed (the boundary checklist's snippet); a forced start library is a FAIL (D104) | real; `OUT/libs` = symlinks to every `/data/jane-hegemon/libs` entry except `rounds/` (a farm without the start-library packages hid the D104 fault: "its package is missing") |
+| `conformance-g0` | `stage/conformance.py check`: host rows (exam readers, compile path) | real, read-only (the in-round gate's repair re-stages boxes and is not run) |
+| `usetime` | the night's use-time readers on the exam's real sets (D106: frames_extra admission and pick, trainset per-cell rule, vlm multiscene, vla key) | real |
+| `conformance-g0-boxes` | the box probe of the booked boxes, once the core's first lane is up (the bundle is on the box) | real, read-only |
+| `refarm` | D83 F_ref on the first-time dev cells (`stage.refarm run`, results in `OUT/refarm`) | capped (`--refarm-cap`, one per task first), 1 lane |
+| `gen0-day`, `gen0-night`, `gen0-dev-off`, `gen0-dev-on`, `gen0-guard`, `gen0-state` | the hegemon core (`cli.ts run --pack pack --domain harness --generations 1 --candidates 1 --drafter bedrock`, `JH_EXAM` = the exam, `--out OUT/run`): stage.round's day shift, Jane's real night (workspace, trainset, frames_extra, GPU train, VLM/VLA refresh, rehearsal cells, the Rust build and lab check, ship decision, library out under `OUT/libs/rounds/run/`), dev L2 off and on, guard (D63 guard-with-dev), the core's gen-0 record | every lane arm capped to a coverage subset (`--cap`, default 24); the night's wall cap at most `--night-min`; the night's sandbox in the `jh-rehearse.slice` (8G) |
+| `pack-side` | core `compare` + `selectionGate` + the pack's gate (families, regressions, first-time L2-on) on gen 0's dev arm self-paired (the code path, not a verdict), the per-family lines, the gen-1 dossier's sections, D83 F against F_ref | real; D105's pairing report needs gen 1's verdict and is listed as not run |
+| `gen1-required`, `gen1-draft`, `gen1-day-start` | the core's gen 1: required candidates, ONE real draft through the pack's lint (allowlist, Veil vocabulary, exam leaks, novelty), its round's day shift starts; then the rehearsal stops the core | real, stopped after the first gen-1 shift (or 10 min) |
+| `conformance-g1` | the same check again with the run's lanes on the boxes | real, read-only |
+
+The coverage subset (`stage/rehearsecap.py trim`): one cell per task (profiles alternating, so touch faults on hard
+cells run), one per profile, condition family and part (known / graduated / first-time) across the arm, then more
+(task, family), (task, profile), (task, condition, profile) groups up to the cap; the lowest rep, so the L2-off and
+L2-on arms pick the same cells. The core expects the capped counts (`pack.ts rehearseExpected`), so the rehearsal's
+exam digest differs from the lineage's (the preflight row prints both); nothing from it is a lineage number.
+
+The knobs (`JH_REHEARSE_CAP`, `JH_REHEARSE_NIGHT_MIN`, `JH_REHEARSE_LAB_COMMIT`, `JH_REHEARSE_BOXES`) are off unless
+`rehearse.py` sets them and **raise** when the run dir is under `/data/jane-hegemon/runs` or `JH_REHEARSE_OUT` holds
+no `REHEARSAL.json`. Lanes: `--book N` books through `scripts/era2_box.py` (held by an `era2_box.py run -- sleep`
+for the whole run, topped up as bookings free, at most 4 per box, a line in `era2/box-share.txt`), only on boxes
+whose `READY.json` lab is the lab the lanes run: a shared box is never re-prepared. `--boxes id:n,...` uses lanes the
+operator booked. Under `JH_REHEARSE_BOXES=@OUT/boxes.json` stage.lanes uses only those boxes, counts only the
+rehearsal's own ledger lanes against its booking, and never jh-l1 / jh-night / jh-mj / jh-parity.
+`--lab-commit SHA` (Hegemon, Nov 24: only when no spare box holds the exam's lab) runs the lanes on that lab tree;
+the table's first line and exit say `lab substituted …: pipeline faults caught, physics and scores not lineage N's`,
+and the conformance lab rows are listed as expected mismatches. An exam whose lab no spare box holds needs an owned
+box prepared to it (`python3 -m stage prepare`), not a shared one.
+
+The end is `OUT/TABLE.md` (stage | ran real / shrunk how / skipped why | result | seconds) and exit 1 when a stage
+raised, was skipped without a reason, or produced an empty result (0 cells, no library, no draft).
+`--stage required conformance-g0 usetime --repo <checkout>` runs the static stages on another checkout's code (no
+lanes; seconds): on the three faults of lineage 9's boundary (Nov 24) it fails `usetime` at 71d8605 (the cut-condition
+rows, LeakError), `conformance-g0` at c552257^ (`compiled hooks within the exam`: the wrist hook unknown) and
+`required` at f641da8^ (the forced `hybrid-start-library-2`).
+
 ## Files
 
 | file | written by | what |

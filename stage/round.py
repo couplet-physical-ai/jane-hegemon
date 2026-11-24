@@ -318,6 +318,9 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
            "backend": EXAM.get("backend", "isaac"), **ctx()}
     if EXAM.get("lab_commit"):   # the lineage exam's lab, never stage/exam.py's pack/exam.json default (Nov 19 fix)
         job["lab_commit"] = str(EXAM["lab_commit"])
+        if os.environ.get("JH_REHEARSE_LAB_COMMIT"):   # scripts/rehearse.py only: refused on a lineage run (raises)
+            from stage import rehearsecap as RC  # noqa: PLC0415
+            job["lab_commit"] = RC.lab_commit(job["lab_commit"], run)
     from stage import rehearsalroute  # noqa: PLC0415
     routing = rehearsalroute.routing_for(EXAM, phase)
     if routing:   # lineage 3+ (D33): L2-off cells of gated conditions run on MuJoCo lanes (stage/routing.py); a rehearsal
@@ -652,6 +655,9 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     cache = rd / "arms" / f"{cache_name or phase}.json"
     if cache.exists():
         return json.loads(cache.read_text())
+    if os.environ.get("JH_REHEARSE_CAP"):   # scripts/rehearse.py only (D106): a coverage subset; refused on a lineage run
+        from stage import rehearsecap as RC  # noqa: PLC0415
+        cells = RC.maybe_trim(cells, run, EXAM)
     tags = arm_tags(phase, cache_name, night)
     groups = arm_backends(cells, l2_on, phase)
     for backend, cs in groups:

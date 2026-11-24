@@ -1,0 +1,823 @@
+#!/usr/bin/env python3
+"""One whole generation, offline, on a new exam and seed, before any freeze (D106 boundary rule).
+
+    python3 scripts/rehearse.py --exam pack/exams/lineage-N.json --seed-harness DIR --seed-library DIR \
+        --out /data/jane-hegemon/scratch/rehearse-lN-<ts> [--boxes i-a:4,i-b:2 | --book N] [--lanes-campaign C] \
+        [--lab-commit SHA] [--cap 24] [--night-min 25] [--carry FILE] [--champion-repeat] [--stage S ...] [--resume]
+
+A REAL, SMALL generation 0 and the start of generation 1, through the lineage's own code paths: the hegemon core
+(`cli.ts run --pack pack --domain harness`, JH_EXAM = the exam under test, --out OUT/run, --generations 1
+--candidates 1, the Bedrock drafter), the pack, stage.round (day, Jane's real night, dev L2 off/on, guard), the lanes
+and the night driver. What is shrunk is said in the table, never silently:
+- every lane arm runs a coverage subset (stage/rehearsecap.py, JH_REHEARSE_CAP): one cell per task, profile (reg/hard:
+  touch faults ride on hard cells), condition family and part (known / graduated / first-time), then more groups up to
+  --cap cells; the core expects the capped counts (pack.ts rehearseExpected);
+- the night's wall cap is at most --night-min minutes (JH_REHEARSE_NIGHT_MIN);
+- only the lanes booked through scripts/era2_box.py (JH_REHEARSE_BOXES), never jh-l1 / jh-night / jh-mj / jh-parity;
+- --lab-commit SHA: the lanes run that lab tree instead of the exam's (only when no spare box holds the exam's lab;
+  the table's first line says so and no score of the run is the lineage's);
+- the in-round conformance gate is off (its repair re-stages boxes; shared boxes are not ours to re-stage): the same
+  check (host rows + box probe, read-only) runs here at gen 0 and again after gen 1's day shift started.
+Never: the Vault, a held-out release, a sealed path, runs/, driver/. The knobs refuse to act on a lineage run dir.
+
+Stages: preflight, required, conformance-g0, usetime, refarm, core (gen0-day, gen0-night, gen0-dev, gen0-guard,
+gen0-state, gen1-required, gen1-draft, gen1-day-start), pack-side, conformance-g1. `--stage NAME` runs only those
+(e.g. `--stage required conformance-g0 usetime --repo <a checkout>` checks an older checkout's code statically).
+Exit 1 if any stage raised, was skipped without a reason or produced an empty result.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+CORE = Path(os.environ.get("HEGEMON_CORE", str(Path.home() / "src/hegemon/core/cli.ts")))
+JH = Path("/data/jane-hegemon")
+FORBIDDEN = (JH / "vault", JH / "sealed", JH / "runs", JH / "driver")
+LAB_KEYS = ("READY.json lab_commit", "lab tree REVISION", "running episodes' lab", "lineage lanes' lab",
+            "lab_commit (stage.exam.lab_commit, frozen)", "round job lab_commit", "compiled job lab_commit",
+            "night runtime lab_commit (night.sandbox)")
+ALL = ["preflight", "required", "conformance-g0", "usetime", "refarm", "core", "pack-side", "conformance-g1"]
+
+
+def now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def say(msg: str) -> None:
+    print(f"{now()} rehearse: {msg}", flush=True)
+
+
+def under(p: Path, root: Path) -> bool:
+    try:
+        Path(p).resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def lineages_mod():
+    """scripts/lineages.py's checklist snippets (REQUIRED_JS, CONFORMANCE_PY, USETIME_PY), read from THIS tool's repo,
+    so an older checkout is checked with today's checklist against its own code."""
+    spec = importlib.util.spec_from_file_location("jh_lineages_ro", HERE / "scripts" / "lineages.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class Table:
+    def __init__(self, out: Path):
+        self.path = out / "stages.json"
+        self.rows: list[dict] = json.loads(self.path.read_text()) if self.path.exists() else []
+
+    def get(self, stage: str) -> dict | None:
+        return next((r for r in self.rows if r["stage"] == stage), None)
+
+    def put(self, stage: str, how: str, result: str, seconds: float, ok: bool | None, detail: dict | None = None) -> dict:
+        r = {"stage": stage, "how": how, "result": result, "seconds": round(seconds, 1), "ok": ok, "at": now(),
+             **({"detail": detail} if detail else {})}
+        self.rows = [x for x in self.rows if x["stage"] != stage] + [r]
+        self.path.write_text(json.dumps(self.rows, indent=1, default=str) + "\n")
+        mark = {True: "ok", False: "FAIL", None: "skipped"}[ok]
+        say(f"[{mark}] {stage}: {how} | {result} | {r['seconds']} s")
+        return r
+
+
+class Rehearsal:
+    def __init__(self, a):
+        self.a = a
+        self.repo = Path(a.repo).resolve()
+        self.out = Path(a.out).resolve()
+        self.run = self.out / "run"
+        self.exam_path = (self.repo / a.exam).resolve() if not Path(a.exam).is_absolute() else Path(a.exam)
+        self.exam = json.loads(self.exam_path.read_text())
+        self.n = int(m.group(1)) if (m := re.search(r"lineage-(\d+)\.json$", self.exam_path.name)) else None
+        self.lab = str(self.exam.get("lab_commit") or "")
+        self.sub = a.lab_commit if a.lab_commit and a.lab_commit != self.lab else None
+        self.table = Table(self.out) if self.out.exists() else None
+        self.boxes: dict[str, int] = {}
+        self.bookings: list[str] = []
+        self.holders: dict[str, int] = {}
+        self._last_hold_out = ""
+        self.campaigns: set[str] = set()
+
+    # ------------------------------------------------------------------------------------------------ helpers
+    def sh(self, argv, timeout, cwd=None, env=None, check=False) -> subprocess.CompletedProcess:
+        e = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2",
+             "MKL_NUM_THREADS": "2", "NUMEXPR_NUM_THREADS": "2", **(env or {})}
+        r = subprocess.run(["timeout", str(int(timeout)), *map(str, argv)], cwd=str(cwd or self.repo), env=e,
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if check and r.returncode:
+            raise RuntimeError(f"{argv[0]} rc {r.returncode}: {(r.stderr or r.stdout)[-400:]}")
+        return r
+
+    def farm(self) -> Path:
+        """jh -> the checkout under test, hegemon -> the core: the pack imports ../../hegemon/core."""
+        f = self.out / "farm"
+        f.mkdir(parents=True, exist_ok=True)
+        for name, target in (("jh", self.repo), ("hegemon", CORE.resolve().parent.parent)):
+            p = f / name
+            if p.is_symlink() and p.resolve() != target.resolve():
+                p.unlink()
+            if not p.exists():
+                p.symlink_to(target)
+        return f
+
+    def libs_farm(self) -> Path:
+        """OUT/libs: every entry of /data/jane-hegemon/libs as a symlink (seeds, start-library packages, jl-touch grafts
+        are read exactly as the lineage reads them; a farm without them hid the D104 start library: 'its package is
+        missing'), except rounds/, a real dir: the rehearsal's night library outs stay in scratch."""
+        src, d = JH / "libs", self.out / "libs"
+        (d / "rounds").mkdir(parents=True, exist_ok=True)
+        for p in src.iterdir():
+            q = d / p.name
+            if p.name != "rounds" and not q.exists() and not q.is_symlink():
+                q.symlink_to(p)
+        return d
+
+    def py_env(self) -> dict:
+        env = {"JH_EXAM": str(self.exam_path), "PYTHONPATH": str(self.repo), "JH_REHEARSE_OUT": str(self.out),
+               "JH_DRIVER_DIR": str(self.out / "driver"), "JH_LIBS": str(self.out / "libs"),
+               "JH_REFERENCE_RESULTS": str(self.out / "refarm" / "results"),
+               "JH_REFERENCE_WORK": str(self.out / "refarm" / "work")}
+        if self.lab:
+            env["JH_LAB_COMMIT"] = self.lab
+        env["JH_BASE_LIBRARY"] = str(self.out / "seed-library")
+        env["JH_SEED_HARNESS"] = str(self.out / "seed-harness")
+        return env
+
+    def lane_env(self) -> dict:
+        env = {"JH_REHEARSE_CAP": str(self.a.cap), "JH_REHEARSE_BOXES": f"@{self.out / 'boxes.json'}",
+               "JH_LANE_CAMPAIGNS": ",".join(sorted(self.campaigns)), "JH_TRAIN_CAMPAIGNS": ",".join(sorted(self.campaigns)),
+               "JH_REHEARSE_NIGHT_MIN": str(self.a.night_min)}
+        if self.sub:
+            env["JH_REHEARSE_LAB_COMMIT"] = self.sub
+        return env
+
+    # ------------------------------------------------------------------------------------------------ stages
+    def preflight(self) -> None:
+        t0 = time.time()
+        for what, p in (("--out", self.out), ("--seed-harness", Path(self.a.seed_harness)),
+                        ("--seed-library", Path(self.a.seed_library)), ("--exam", self.exam_path)):
+            for bad in (JH / "vault", JH / "sealed"):
+                if under(p, bad):
+                    raise SystemExit(f"refused: {what} {p} is under {bad} (a rehearsal never reads the Vault or a sealed path)")
+        for bad in FORBIDDEN:
+            if under(self.out, bad):
+                raise SystemExit(f"refused: --out {self.out} is under {bad}")
+        if self.exam.get("heldout_tokens_file") and "vault" in str(self.exam.get("heldout_tokens_file")):
+            pass   # the tokens file is only a name in the exam; the rehearsal never releases held-out cells
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.table = self.table or Table(self.out)
+        marker = self.out / "REHEARSAL.json"
+        if not marker.exists():
+            marker.write_text(json.dumps({"exam": str(self.exam_path), "lab_commit": self.lab, "substituted": self.sub,
+                                          "seed_harness": self.a.seed_harness, "seed_library": self.a.seed_library,
+                                          "repo": str(self.repo), "started": now(), "by": "scripts/rehearse.py"},
+                                         indent=1) + "\n")
+        for name, src in (("seed-harness", Path(self.a.seed_harness)), ("seed-library", Path(self.a.seed_library))):
+            dst = self.out / name
+            if not dst.exists():
+                shutil.copytree(src, dst, symlinks=True)
+        sl = Path(self.a.seed_library).parent / "seed-library.json"   # the record the pack's ancestry reader follows
+        self.run.mkdir(parents=True, exist_ok=True)
+        for d in (self.run, self.out):
+            if sl.exists() and not (d / "seed-library.json").exists():
+                rec = json.loads(sl.read_text())
+                (d / "seed-library.json").write_text(json.dumps(rec, indent=1) + "\n")
+        if not (self.run / "seed-library").exists():
+            (self.run / "seed-library").symlink_to(self.out / "seed-library")
+        (self.out / "driver").mkdir(exist_ok=True)
+        if self.a.carry:
+            shutil.copy2(self.a.carry, self.out / "driver" / f"carry-candidates-lineage-{self.n}.json")
+        if self.a.champion_repeat:
+            (self.out / "driver" / f"champion-repeat-lineage-{self.n}.json").write_text(
+                json.dumps({"from_gen": 1, "why": "rehearsal: D105 champion repeat"}) + "\n")
+        farm = self.farm()
+        self.libs_farm()
+        dig = {}
+        for k, extra in (("exam", {}), ("rehearsal", {"JH_REHEARSE_CAP": str(self.a.cap)})):
+            r = self.sh(["node", "--preserve-symlinks", "--preserve-symlinks-main", farm / "hegemon/core/cli.ts",
+                         "domains", "--pack", farm / "jh/pack"], 180, cwd=farm / "jh",
+                        env={**self.py_env(), **extra})
+            dig[k] = (r.stdout.strip().splitlines() or [f"rc {r.returncode} {r.stderr[-200:]}"])[0]
+        ok = all("exam " in v for v in dig.values())
+        sub = (f"lab substituted {self.sub} for {self.lab}: pipeline faults caught, physics and scores not lineage "
+               f"{self.n}'s; " if self.sub else "")
+        self.table.put("preflight", f"{sub}marker, scratch seed copies, no Vault/sealed/runs path",
+                       f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']}", time.time() - t0, ok, dig)
+
+    def required(self) -> None:
+        """Generation 1's required candidates (the pack's requiredDrafts on the exam and the seed: D78/D104/D92)."""
+        t0 = time.time()
+        L = lineages_mod()
+        farm = self.farm()
+        champ = {str(p.relative_to(self.out / "seed-harness")): p.read_text()
+                 for p in sorted((self.out / "seed-harness").rglob("*")) if p.is_file()}
+        cf = self.out / "required-champion.json"
+        cf.write_text(json.dumps(champ))
+        r = self.sh(["node", "--preserve-symlinks", "--input-type=module", "-e", L.REQUIRED_JS], 240, cwd=farm / "jh",
+                    env={**self.py_env(), "JH_REQ_PACK": str(farm / "jh/pack/pack.ts"), "JH_REQ_CHAMPION": str(cf),
+                         "JH_REQ_RUN": str(self.run)})
+        m = re.search(r"^JH-REQUIRED (.*)$", r.stdout or "", re.M)
+        if r.returncode or not m:
+            self.table.put("required", "the pack's requiredDrafts, gen 1, real", f"FAILED TO RUN: {(r.stderr or r.stdout)[-300:]}",
+                           time.time() - t0, False)
+            return
+        req = json.loads(m.group(1))
+        starts = [x for x in req if x.get("start")]
+        res = "none" if not req else "; ".join(f"{x['label']} (start {x.get('start')}, changes {x['changed']})" for x in req)
+        ok = not starts or self.a.allow_start_library
+        self.table.put("required", "the pack's requiredDrafts for gen 1 on the exam and seed (D78/D104/D92 carries)",
+                       ("FORCED START LIBRARY at gen 1 (D104: it resets the seed's learned library): " if starts else "")
+                       + f"generation 1 required candidates: {res}", time.time() - t0, ok, {"required": req})
+
+    def conformance(self, tag: str, boxes: bool | None = None) -> None:
+        """stage/conformance.py check (host rows: readers + compile path; box probe of the booked boxes' campaigns),
+        read-only (never gate/remediate: that re-stages boxes). Gen 0's box half runs once the core's first lane is up
+        (the bundle the lanes run is synced to the box by then; before it, its readers cannot import)."""
+        t0 = time.time()
+        camps = sorted(self.campaigns) if boxes is not False else []
+        boxes = bool(camps)
+        rep = {"rows": [], "boxes": 0, "lanes_seen": 0}
+        env = {**self.py_env(), **(self.lane_env() if self.boxes else {})}
+        for i, camp in enumerate(camps or ["none-booked"]):   # campaign_boxes reads one campaign from capacity.json
+            (self.run / "capacity.json").write_text(json.dumps({"campaign": camp}) + "\n")
+            code = ("import json, sys\nfrom pathlib import Path\nfrom stage import conformance as C\n"
+                    f"rep = C.check(Path({str(self.run)!r}), {('rehearse-' + tag + '-' + camp)!r}, boxes={boxes!r}, exam_path={str(self.exam_path)!r})\n"
+                    "print('JH-CONF ' + json.dumps({k: rep[k] for k in ('ok', 'rows', 'boxes', 'lanes_seen')}, default=str))\n")
+            r = self.sh(["python3", "-c", code], 900, env=env)
+            m = re.search(r"^JH-CONF (.*)$", r.stdout or "", re.M)
+            if r.returncode or not m:
+                self.table.put(f"conformance-{tag}", "stage.conformance check (host + boxes), read-only",
+                               f"FAILED TO RUN: {(r.stderr or r.stdout)[-300:]}", time.time() - t0, False)
+                return
+            one = json.loads(m.group(1))
+            rep["rows"] += [x for x in one["rows"] if i == 0 or x["where"] != "host"]
+            rep["boxes"] += one["boxes"]
+            rep["lanes_seen"] += one["lanes_seen"]
+        exp_sub, shared, bad, warn = [], [], [], []
+        for row in rep["rows"]:
+            if row["ok"] is True:
+                continue
+            if row["ok"] is None:
+                warn.append(row)
+            elif self.sub and row["key"] in LAB_KEYS:   # Hegemon (Nov 24): under a substitution every lab row is
+                exp_sub.append(row)                       # an expected mismatch; every other row must pass
+            elif row["where"] != "host" and row["key"] == "running episodes' lab":
+                shared.append(row)   # another tenant's episodes on a shared box: not this run's
+            else:
+                bad.append(row)
+        res = (f"{len(rep['rows'])} rows, {rep['boxes']} boxes, {rep['lanes_seen']} rehearsal lanes; "
+               f"{len(bad)} mismatches" + (f": " + "; ".join(f"{b['where']}: {b['key']} want {json.dumps(b['want'], default=str)[:80]} have {json.dumps(b['have'], default=str)[:120]}" for b in bad[:6]) if bad else "")
+               + (f"; {len(exp_sub)} expected mismatch (substitution)" if exp_sub else "")
+               + (f"; {len(shared)} other tenants' episodes (shared box)" if shared else "")
+               + (f"; {len(warn)} warnings" if warn else ""))
+        how = "stage.conformance check, host rows + box probe" if boxes else "stage.conformance host rows (no box booked)"
+        self.table.put(f"conformance-{tag}", how + ", read-only (the in-round gate's repair is not run)", res,
+                       time.time() - t0, not bad, {"mismatches": bad, "substitution": exp_sub, "shared": shared,
+                                                   "warnings": warn})
+
+    def usetime(self) -> None:
+        """D106: the night's use-time checks on the sets the exam names, as the night and the skills' readers call them."""
+        t0 = time.time()
+        L = lineages_mod()
+        r = self.sh(["python3", "-c", L.USETIME_PY, self.exam_path], 900, env=self.py_env())
+        m = re.search(r"^JH-USETIME (.*)$", r.stdout or "", re.M)
+        if r.returncode or not m:
+            self.table.put("usetime", "the night's use-time readers on the exam's real sets",
+                           f"FAILED TO RUN: {(r.stderr or r.stdout)[-300:]}", time.time() - t0, False)
+            return
+        rows = json.loads(m.group(1))
+        bad = [x for x in rows if x["ok"] is not True]
+        self.table.put("usetime", "night.framesextra admission + pick, trainset per-cell rule, vlm multiscene, vla key "
+                       "(real sets, real readers)", "; ".join(f"{x['key'].split(' (')[0]}: {'ok' if x['ok'] else 'STOP'} "
+                                                               f"{str(x['have'])[:160]}" for x in rows) or "no use-time keys",
+                       time.time() - t0, not bad and bool(rows), {"rows": rows})
+
+    # ------------------------------------------------------------------------------------------------ lanes
+    def book(self) -> None:
+        """Lanes: --boxes id:n (already booked by the operator) or --book N (era2_box.py book on boxes whose READY.json
+        lab is exactly the lab the lanes will run; never re-prepare a shared box)."""
+        st = json.loads((JH / "fleet" / "status.json").read_text())
+        by_id = {b["id"]: b for b in st.get("boxes") or []}
+        if self.a.boxes:
+            for x in self.a.boxes.split(","):
+                k, v = x.split(":")
+                self.boxes[k] = int(v)
+        elif self.a.book:
+            end = time.time() + 60 * self.a.wait_lanes
+            while True:
+                self._book_once(by_id)
+                if sum(self.boxes.values()) >= min(self.a.book, self.a.min_lanes) or time.time() > end:
+                    break
+                say(f"lanes: {sum(self.boxes.values())} booked, want at least {min(self.a.book, self.a.min_lanes)}; "
+                    "retrying in 2 min (bookings free up as authors' runs end)")
+                time.sleep(120)
+                st = json.loads((JH / "fleet" / "status.json").read_text())
+                by_id = {b["id"]: b for b in st.get("boxes") or []}
+        self._campaigns(by_id)
+
+    def _book_once(self, by_id: dict) -> None:
+        if True:
+            want = self.sub or self.lab
+            r = self.sh(["python3", HERE / "scripts/era2_box.py", "list"], 180)
+            free = []
+            for line in (r.stdout or "").splitlines():
+                m = re.match(r"(i-[0-9a-f]+)\s+(\S+)\s+(\S+)\s+(\S+)\s+available\s+capacity (\d+)\s+booked (\d+)\s+free (\d+)", line)
+                if m and "[final only]" not in line and int(m.group(7)) > 0:
+                    free.append((int(m.group(7)), m.group(1), m.group(3)))
+            free.sort(key=lambda t: (not t[2].startswith("g7"), -t[0]))
+            left = self.a.book - sum(self.boxes.values())
+            for nfree, box, _typ in free:
+                if left <= 0:
+                    break
+                if box in self.boxes:
+                    continue
+                lab = self.ready_lab(by_id.get(box) or {})
+                if not lab or not lab.startswith(want[:7]):
+                    say(f"{box}: READY.json lab {lab} is not {want}: not used (a shared box is never re-prepared)")
+                    continue
+                n = min(left, nfree, 4)
+                hb = self.hold(box, n, want)
+                if hb is None:
+                    fr = re.search(r"(\d+) of \d+ slots free", self._last_hold_out)
+                    if fr and 0 < int(fr.group(1)) < n:   # someone booked meanwhile: what is left
+                        n = int(fr.group(1))
+                        hb = self.hold(box, n, want)
+                if hb is None:
+                    say(f"{box}: booking refused: {self._last_hold_out.strip()[-200:]}")
+                    continue
+                m = re.match(r"(.*)", hb)
+                self.bookings.append(m.group(1))
+                self.boxes[box] = n
+                left -= n
+                with open(JH / "era2" / "box-share.txt", "a") as f:
+                    f.write(f"{self.a.worker} ({now()[11:16]}Z): booked {n} lanes on {box} ({m.group(1)}) for the "
+                            f"whole-generation rehearsal of {self.exam_path.name} (stage.lanes ports 8900+, lab {want}); "
+                            "will give lanes back at once if a final run needs them (ask here).\n")
+
+    def _campaigns(self, by_id: dict) -> None:
+        for k in self.boxes:
+            c = (by_id.get(k) or {}).get("campaign")
+            if not c or not c.startswith("jh-era2-"):
+                raise SystemExit(f"refused: {k} is not an era2 box (campaign {c})")
+            self.campaigns.add(c)
+        self.write_boxes()
+
+    def write_boxes(self) -> None:
+        """OUT/boxes.json (JH_REHEARSE_BOXES=@file: stage.lanes re-reads it, so a booking added mid-run is used at once,
+        and one given back is dropped) + OUT/bookings.json."""
+        tmp = self.out / "boxes.json.tmp"
+        tmp.write_text(json.dumps(self.boxes) + "\n")
+        tmp.replace(self.out / "boxes.json")
+        (self.out / "bookings.json").write_text(json.dumps({"boxes": self.boxes, "bookings": self.bookings,
+                                                           "holders": self.holders, "campaigns": sorted(self.campaigns)},
+                                                          indent=1) + "\n")
+        say(f"lanes: {self.boxes} (campaigns {sorted(self.campaigns)}, bookings {self.bookings})")
+
+    def hold(self, box: str, n: int, want: str) -> str | None:
+        """A booking held by a live `era2_box.py run ... -- sleep` (its own session): it lasts while the holder lives
+        (era2_box HARD_S, 6 h), so a rehearsal longer than a plain booking's 120 min keeps its lanes; release() ends it
+        by the holder's exact process group. -> the booking id, or None (refused; the reason in _last_hold_out)."""
+        logp = self.out / f"hold-{box}.log"
+        lf = open(logp, "w")
+        pr = subprocess.Popen(["python3", str(HERE / "scripts/era2_box.py"), "run", "--worker", self.a.worker, "--box", box,
+                               "--lanes", str(n), "--minutes", "120", "--lab-commit", want, "--purpose",
+                               f"jh-rehearse: whole-generation rehearsal of {self.exam_path.name} (D106; stage.lanes ports "
+                               "8900+)", "--", "sleep", str(4 * 3600)], cwd=str(HERE), stdin=subprocess.DEVNULL,
+                              stdout=lf, stderr=lf, start_new_session=True,
+                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        for _ in range(60):
+            time.sleep(3)
+            txt = logp.read_text(errors="replace")
+            m = re.search(r"\b(b\d{4}-[0-9a-f]{4})\b", txt)
+            if pr.poll() is not None:
+                self._last_hold_out = txt
+                return None
+            if m:
+                self.holders[m.group(1)] = pr.pid
+                return m.group(1)
+        self._last_hold_out = logp.read_text(errors="replace")
+        os.killpg(pr.pid, signal.SIGTERM)
+        return None
+
+    def ready_lab(self, b: dict) -> str | None:
+        code = ("import json, sys\nfrom stage import box as B\nb = json.loads(sys.argv[1])\n"
+                "bx = B.Box(id=b['id'], ip=b.get('ip') or b.get('public_ip') or '', name=b.get('name') or '', region=b.get('region') or '')\n"
+                "print('READY ' + str((B.ready_info(bx) or {}).get('lab_commit')))\n")
+        r = self.sh(["python3", "-c", code, json.dumps(b)], 90, env={"PYTHONPATH": str(HERE)})
+        m = re.search(r"^READY (\S+)", r.stdout or "", re.M)
+        return m.group(1) if m and m.group(1) != "None" else None
+
+    def release(self) -> None:
+        for b in self.bookings:
+            pid = self.holders.get(b)
+            if pid:
+                try:
+                    os.killpg(pid, signal.SIGTERM)   # the holder's own session: its sleep ends, era2_box releases
+                except ProcessLookupError:
+                    pass
+            time.sleep(2)
+            self.sh(["python3", HERE / "scripts/era2_box.py", "release", "--id", b], 120)
+        if self.bookings:
+            with open(JH / "era2" / "box-share.txt", "a") as f:
+                f.write(f"{self.a.worker} ({now()[11:16]}Z): released {', '.join(self.bookings)} ({self.boxes}).\n")
+            say(f"released {self.bookings}")
+        self.bookings = []
+
+    # ------------------------------------------------------------------------------------------------ F_ref
+    def refarm(self) -> subprocess.Popen | None:
+        if not (self.exam.get("first_time") or {}).get("tasks"):
+            self.table.put("refarm", "D83 F_ref arm", "the exam has no first-time block", 0, None, {"reason": "no first_time"})
+            return None
+        ref = os.environ.get("JH_REFERENCE_ARM") or str(JH / "reference/ref-r1rs-2c7c6cb5")
+        log = open(self.out / "refarm.log", "a")
+        env = {**os.environ, **self.py_env(), **self.lane_env(), "OMP_NUM_THREADS": "2",
+               "JH_REHEARSE_CAP": str(self.a.refarm_cap)}
+        p = subprocess.Popen(["timeout", "7200", sys.executable, "-m", "stage.refarm", "run", "--lineage", str(self.n),
+                              "--exam", str(self.exam_path), "--max-lanes", str(self.a.refarm_lanes), "--ref", ref],
+                             cwd=str(self.repo), env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             start_new_session=True)
+        (self.out / "refarm.pid").write_text(f"{p.pid}\n")
+        self._refarm_t0 = time.time()
+        return p
+
+    def refarm_result(self, p: subprocess.Popen | None, wait_s: float) -> None:
+        if p is None:
+            return
+        try:
+            p.wait(timeout=max(1, wait_s))
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGTERM)   # its own session (exact pid group); nothing written
+            self.table.put("refarm", f"D83 F_ref arm on the first-time dev cells, capped (≤{self.a.refarm_lanes} lanes)",
+                           "not finished in the rehearsal's time; stopped", time.time() - self._refarm_t0, False)
+            return
+        rp = self.out / "refarm" / "results" / f"lineage-{self.n}.json"
+        if not rp.exists():
+            tail = (self.out / "refarm.log").read_text()[-300:]
+            self.table.put("refarm", "D83 F_ref arm", f"no result (rc {p.returncode}): {tail}", time.time() - self._refarm_t0, False)
+            return
+        r = json.loads(rp.read_text())
+        self.table.put("refarm", f"D83 F_ref arm on the first-time dev cells, capped (≤{self.a.refarm_cap} cells, "
+                       f"{self.a.refarm_lanes} lanes)", f"F_ref {r.get('f_ref')} ({r.get('valid')}/{r.get('cells')} valid)",
+                       time.time() - self._refarm_t0, bool(r.get("valid")), {"f_ref": r.get("f_ref")})
+
+    # ------------------------------------------------------------------------------------------------ the core
+    def core(self) -> None:
+        unit = f"jh-rehearse-{self.out.name}"[:80]
+        farm = self.farm()
+        path = f"{Path.home()}/.pi/agent/bin:{Path.home()}/.local/bin:{Path.home()}/.cargo/bin:/usr/local/bin:{os.environ.get('PATH', '')}"
+        env = {**self.py_env(), **self.lane_env(), "AWS_PROFILE": "exowatt-sso", "AWS_REGION": "us-east-1", "AWS_PAGER": "",
+               "GIT_TERMINAL_PROMPT": "0", "PATH": path, "HOME": str(Path.home()), "JH_PYTHON": "python3",
+               "JH_SRC_REF": self.sh(["git", "rev-parse", "HEAD"], 30).stdout.strip(),
+               "JH_NIGHT_SLICE": "jh-rehearse.slice", "JH_NIGHT_MEMORY_MAX": "3G", "JH_CONFORMANCE": "0",
+               "JH_REFERENCE_ARM": "", "JH_TIMING_EVENTS": "1", "JH_DEV_PER_NIGHT": "1", "JH_GUARD_WITH_DEV": "1",
+               "JH_NIGHT_SLOTS": "0", "JH_REHEARSAL_FIRST": "1", "JH_TAIL_PACK": "1", "JH_TAIL_DUP": "0",
+               "JH_DEV_SPECULATE": "0", "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2", "MKL_NUM_THREADS": "2",
+               "PYTHONPATH": str(farm / "jh")}
+        if (self.out / "seed-library.json").exists():
+            env["JH_SEED_LABEL"] = str(json.loads((self.out / "seed-library.json").read_text()).get("label") or "")
+        sets = [f"--setenv={k}={v}" for k, v in env.items()]
+        argv = ["systemd-run", "--user", f"--unit={unit}", "--collect", "--slice=jh-rehearse.slice",
+                f"--working-directory={farm / 'jh'}", *sets, "-p", "CPUQuota=150%", "-p", "MemoryMax=8G",
+                "-p", "OOMPolicy=continue", f"--property=StandardOutput=append:{self.run / 'core.log'}",
+                f"--property=StandardError=append:{self.run / 'core.log'}",
+                "node", "--preserve-symlinks", "--preserve-symlinks-main", str(farm / "hegemon/core/cli.ts"), "run",
+                "--pack", str(farm / "jh/pack"), "--domain", "harness", "--out", str(self.run), "--generations", "1",
+                "--candidates", str(self.a.candidates), "--drafter", "bedrock", "--effort", "high", "--bar", "0.95"]
+        active = self.sh(["systemctl", "--user", "is-active", unit], 20).stdout.strip() == "active"
+        if not active:
+            self.sh(["systemctl", "--user", "set-property", "jh-rehearse.slice", "CPUQuota=150%", "MemoryMax=8G"], 30)
+            r = self.sh(argv, 60)
+            if r.returncode:
+                raise RuntimeError(f"systemd-run: {r.stderr[-300:]}")
+        (self.out / "core.unit").write_text(unit + "\n")
+        say(f"core started as {unit} (log {self.run / 'core.log'})")
+        t0 = time.time()
+        deadline = t0 + 60 * self.a.max_min
+        seen_day, stop_at, why = None, None, ""
+        last_book = time.time()
+        while True:
+            time.sleep(30)
+            if self.a.book and sum(self.boxes.values()) < self.a.book and time.time() - last_book > 180:
+                last_book = time.time()
+                try:   # bookings free up as authors' runs end: top up to --book (never more)
+                    st0 = json.loads((JH / "fleet" / "status.json").read_text())
+                    self._book_once({b["id"]: b for b in st0.get("boxes") or []})
+                    self._campaigns({b["id"]: b for b in st0.get("boxes") or []})
+                except Exception as e:  # noqa: BLE001 - a failed top-up leaves the lanes as they are
+                    say(f"booking top-up failed: {e!r}")
+            ev = self.events()
+            st = self.sh(["systemctl", "--user", "is-active", unit], 20).stdout.strip()
+            g1day = next((e for e in ev if e.get("event") == "arm-started" and str(e.get("candidate", "")).startswith("g1-")
+                          and e.get("phase") == "day"), None)
+            if g1day and seen_day is None:
+                seen_day = time.time()
+                say(f"gen 1 day shift started ({g1day.get('candidate')}, {g1day.get('n')} cells)")
+            if self.campaigns and not self.table.get("conformance-g0-boxes") and any(
+                    e.get("event") == "shift-started" for e in ev):
+                try:   # the box half of gen 0's check, on the lanes the rehearsal's own runner just set up
+                    self.conformance("g0-boxes")
+                except Exception as e:  # noqa: BLE001
+                    self.table.put("conformance-g0-boxes", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
+            if seen_day is not None:
+                ran = [e for e in ev if e.get("event") in ("shift-started", "shift-scored", "lane-launched")
+                       and str(e.get("candidate", "")).startswith("g1-")]
+                if ran or time.time() - seen_day > 600:
+                    stop_at, why = time.time(), ("its first shift ran" if ran else "10 min after the day arm started")
+            if stop_at or st != "active" or time.time() > deadline:
+                break
+        if st == "active":
+            self.sh(["systemctl", "--user", "stop", unit], 120)
+            say(f"core stopped ({why or 'the rehearsal time cap'})")
+        self.reap()
+        self.core_rows(time.time() - t0, why, st)
+
+    def events(self) -> list[dict]:
+        p = self.run / "events.jsonl"
+        out = []
+        if p.exists():
+            for line in p.read_text(errors="replace").splitlines():
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    pass
+        return out
+
+    def reap(self) -> None:
+        """The stopped runners' lanes on the booked boxes (stage status --reap: dead runners' reservations)."""
+        r = self.sh(["python3", "-m", "stage", "status", "--reap"], 600, env={**self.py_env(), **self.lane_env(),
+                                                                          "AWS_PROFILE": "exowatt-sso"})
+        say(f"lanes reaped (rc {r.returncode})")
+
+    def core_rows(self, wall: float, why: str, unit_state: str) -> None:
+        ev = self.events()
+        seed = "g0-jane-harness-seed"
+        rd = self.run / "rounds" / seed
+        log_txt = (self.run / "core.log").read_text(errors="replace") if (self.run / "core.log").exists() else ""
+        err = re.findall(r"^hegemon: .*$|Error: .*$", log_txt, re.M)
+
+        def ts_of(kind, **kw):
+            xs = [e for e in ev if e.get("event") == kind and all(e.get(k) == v for k, v in kw.items())]
+            return xs
+
+        def span(phase, cand=seed):
+            a = [e for e in ev if e.get("candidate") == cand and e.get("phase") == phase and e.get("event") in ("arm-started", "arm-complete")]
+            if len(a) < 2:
+                return 0.0
+            t = [time.mktime(time.strptime(e["ts"][:19], "%Y-%m-%dT%H:%M:%S")) for e in a if e.get("ts")]
+            return max(t) - min(t) if t else 0.0
+
+        def arm_row(stage, name, how):
+            p = rd / "arms" / f"{name}.json"
+            if not p.exists():
+                self.table.put(stage, how, f"no arm ({'; '.join(err[-2:]) or 'not reached'})", span(name.split('.')[0]), False)
+                return []
+            rows = json.loads(p.read_text())
+            v = sum(1 for r in rows if r.get("valid"))
+            s = sum(1 for r in rows if r.get("valid") and r.get("success"))
+            tasks = sorted({str(r.get("scenario", "")).split("/")[0] for r in rows})
+            prof = sorted({str(r.get("scenario", "")).split("/")[-1] for r in rows})
+            self.table.put(stage, how, f"{len(rows)} cells, {v} valid, {s} success; {len(tasks)} tasks; profiles {prof}",
+                           span(rows[0].get("phase", name) if rows else name), v > 0, {"tasks": tasks})
+            return rows
+
+        cap = f"capped: coverage subset ≤{self.a.cap} cells (stage/rehearsecap.py)"
+        arm_row("gen0-day", "day", f"day shift, real lanes, L2 on, {cap}")
+        nj = rd / "night" / "night.json"
+        if nj.exists():
+            n = json.loads(nj.read_text())
+            nev = sorted({e.get("event") for e in ev if any(k in str(e.get("event")) for k in ("dream", "night", "gpu", "frames", "vlm", "jl", "train", "ship", "rehearsal"))})
+            lib = Path(n.get("library_out") or "")
+            ok = lib.exists() and any(lib.rglob("*"))
+            self.table.put("gen0-night", f"Jane's real night (devbox sandbox, slice 8G), wall cap ≤{self.a.night_min} min; "
+                           f"rehearsal arms {cap}", f"shipped {n.get('shipped')}, library_out {lib.name} "
+                           f"({'present' if ok else 'MISSING'}), rehearsal {n.get('rehearsal')}, wall {n.get('wall_s')} s; "
+                           f"events {nev}", float(n.get("wall_s") or 0), ok, {"night": {k: n.get(k) for k in ('shipped', 'rehearsal', 'usage')}})
+        else:
+            self.table.put("gen0-night", "Jane's real night", f"no night.json ({'; '.join(err[-2:]) or 'not reached'})", 0, False)
+        arm_row("gen0-dev-off", "dev-off", f"dev L2 off on the night's library, {cap}")
+        arm_row("gen0-dev-on", "dev-on", f"dev L2 on on the night's library, {cap}")
+        arm_row("gen0-guard", "g0-guard", f"guard (D63 guard-with-dev), {cap}")
+        sp = self.run / "state.json"
+        if sp.exists():
+            s = json.loads(sp.read_text())
+            line = next((x for x in log_txt.splitlines() if "gen 0 seed:" in x), "")
+            self.table.put("gen0-state", "the core's gen-0 record (state.json: dev + guard complete under the capped counts)",
+                           line.split("gen 0 seed:")[-1].strip() or f"champion {s.get('champion', {}).get('id')}", 0, True)
+        else:
+            self.table.put("gen0-state", "the core's gen-0 record", f"no state.json ({'; '.join(err[-2:]) or 'not reached'})", 0, False)
+        g1 = self.run / "gens" / "gen-1"
+        req = g1 / "required.json"
+        rq = json.loads(req.read_text()) if req.exists() else None
+        req_lines = re.findall(r"^.*(?:D78|D92|D104):.*$", log_txt, re.M)
+        self.table.put("gen1-required", "the core's requiredCandidates (pack.requiredDrafts: start library, D92/D104 carries)",
+                       (f"{len(rq['candidates'])} required: " + "; ".join(f"{c['label']} kept={c['kept']} {c['problems'][:1]}" for c in rq["candidates"])
+                        if rq else "none required") + (f" | {req_lines[-1][:160]}" if req_lines else ""), 0,
+                       None if not (g1 / "dossier.md").exists() else not (rq and any(json.dumps(c).count("start-library") for c in rq["candidates"])),
+                       {"reason": "gen 1 not reached"} if not (g1 / "dossier.md").exists() else None)
+        dr = g1 / "drafted.json"
+        att = g1 / "draft-attempts.jsonl"
+        attempts = [json.loads(x) for x in att.read_text().splitlines() if x.strip()] if att.exists() else []
+        probs = [p for a in attempts for p in (a.get("problems") or a.get("refused") or [])]
+        if dr.exists():
+            ids = json.loads(dr.read_text())["ids"]
+            self.table.put("gen1-draft", "the real drafter (Bedrock) for 1 slot, through the pack's lint (allowlist, Veil, "
+                           "exam leaks, novelty)", f"drafted {ids}; {len(attempts)} attempt(s), lint problems seen: "
+                           f"{[str(p)[:100] for p in probs[:4]]}", 0, bool(ids))
+        else:
+            self.table.put("gen1-draft", "the real drafter through the lint", f"no drafted.json ({len(attempts)} attempts; "
+                           f"{[str(p)[:100] for p in probs[:3]]}; {'; '.join(err[-2:])})", 0, False if (g1 / "dossier.md").exists() else None,
+                           None if (g1 / "dossier.md").exists() else {"reason": "gen 1 not reached"})
+        g1day = [e for e in ev if e.get("event") == "arm-started" and str(e.get("candidate", "")).startswith("g1-") and e.get("phase") == "day"]
+        self.table.put("gen1-day-start", "the drafted candidate's round: day shift started, then the rehearsal stops it",
+                       (f"{g1day[0].get('candidate')}: day arm of {g1day[0].get('n')} cells started; stopped ({why})"
+                        if g1day else f"not reached (core unit {unit_state}; {'; '.join(err[-2:])})"), 0, bool(g1day))
+        self.table.put("core", "hegemon core run (gen 0 + gen 1 start), real", f"unit ended {unit_state}; {why or 'cap'}",
+                       wall, not err or bool(g1day), {"errors": err[-5:]})
+
+    # ------------------------------------------------------------------------------------------------ the pack side
+    PACK_JS = r"""
+import { readFileSync, existsSync } from "node:fs";
+const pack = (await import(process.env.JH_RH_PACK)).default();
+const { compare, selectionGate } = await import(process.env.JH_RH_STATS);
+const runs = JSON.parse(readFileSync(process.env.JH_RH_DEV, "utf8")).filter((r) => r.valid);
+const cmp = compare(runs, runs, pack.promotion);
+const gate = selectionGate(cmp, pack.promotion);
+const extra = pack.gate ? pack.gate(runs, runs, { phase: "selection", split: "dev", rule: pack.promotion }) : [];
+console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objective, parts: cmp.parts ?? null,
+  passed: gate.passed && extra.length === 0, reasons: [...gate.reasons, ...extra] }));
+"""
+
+    def pack_side(self) -> None:
+        """The pack and the core on the gen-0 results: compare + selectionGate + the pack's gate (families, regression,
+        first-time L2-on) on a self-pairing of the seed's dev arm (delta 0 by construction: the code path, not a number),
+        the per-family lines, the gen-1 dossier's blocks, D83 F_ref next to F."""
+        t0 = time.time()
+        dev = self.run / "evals" / "g0-dev.json"
+        if not dev.exists():
+            self.table.put("pack-side", "compare/gates/families/dossier on gen 0", "no evals/g0-dev.json (gen 0 not complete)",
+                           0, False)
+            return
+        farm = self.farm()
+        r = self.sh(["node", "--preserve-symlinks", "--input-type=module", "-e", self.PACK_JS], 240, cwd=farm / "jh",
+                    env={**self.py_env(), "JH_RH_PACK": str(farm / "jh/pack/pack.ts"),
+                         "JH_RH_STATS": str(farm / "hegemon/core/stats.ts"), "JH_RH_DEV": str(dev),
+                         "JH_REHEARSE_CAP": str(self.a.cap)})
+        m = re.search(r"^JH-PACK (.*)$", r.stdout or "", re.M)
+        parts = []
+        ok = True
+        if r.returncode or not m:
+            parts.append(f"compare/gates FAILED TO RUN: {(r.stderr or r.stdout)[-240:]}")
+            ok = False
+        else:
+            p = json.loads(m.group(1))
+            parts.append(f"self-paired compare on {p['n']} runs: objective {p['objective'].get('cand')} (delta "
+                         f"{p['objective'].get('delta')}), gate {'pass' if p['passed'] else 'fail: ' + '; '.join(map(str, p['reasons']))[:200]}")
+        log_txt = (self.run / "lineage.log").read_text(errors="replace") if (self.run / "lineage.log").exists() else ""
+        fam = [x for x in log_txt.splitlines() if "g0-dev (dev" in x]
+        parts.append(f"per-family lines in lineage.log: {len(fam)}" + (f" ({fam[-1][fam[-1].find('g0-dev'):][:160]})" if fam else ""))
+        ok = ok and bool(fam) if self.exam.get("era") else ok
+        dz = self.run / "gens" / "gen-1" / "dossier.md"
+        if dz.exists():
+            t = dz.read_text(errors="replace")
+            heads = [h for h in re.findall(r"^## (.+)$", t, re.M)]
+            parts.append(f"gen-1 dossier: {len(t)} chars, {len(heads)} sections" + (
+                f", family block {'yes' if any('famil' in h.lower() for h in heads) else 'NO'}" if self.exam.get("era") else ""))
+            if self.exam.get("era") and not any("famil" in h.lower() for h in heads):
+                ok = False
+        else:
+            parts.append("gen-1 dossier: not written (gen 1 not reached)")
+            ok = False
+        rp = self.out / "refarm" / "results" / f"lineage-{self.n}.json"
+        if rp.exists():
+            L = lineages_mod()
+            f = L.ft_f(json.loads(dev.read_text()))
+            fr = json.loads(rp.read_text()).get("f_ref")
+            parts.append(f"D83: F {f if f is None else round(f, 3)} vs F_ref {fr} (F - F_ref "
+                         f"{None if f is None or fr is None else round(f - fr, 3)})")
+        else:
+            parts.append("D83: no F_ref result (see refarm)")
+        parts.append("D105 pairing: not run (pairing.ts reports from gen 1's verdict; the rehearsal stops gen 1 at its day "
+                     "shift by design)")
+        self.table.put("pack-side", "core compare + selectionGate + pack gate on gen 0's dev arm (self-paired: the code "
+                       "path, not a verdict), families, dossier, D83", " | ".join(parts), time.time() - t0, ok)
+
+    # ------------------------------------------------------------------------------------------------ the table
+    def report(self) -> int:
+        rows = self.table.rows if self.table else []
+        order = {s: i for i, s in enumerate(["preflight", "required", "conformance-g0", "usetime", "conformance-g0-boxes",
+                                             "refarm", "gen0-day",
+                                             "gen0-night", "gen0-dev-off", "gen0-dev-on", "gen0-guard", "gen0-state",
+                                             "pack-side", "gen1-required", "gen1-draft", "gen1-day-start",
+                                             "conformance-g1", "core"])}
+        rows = sorted(rows, key=lambda r: order.get(r["stage"], 99))
+        lines = []
+        if self.sub:
+            lines.append(f"lab substituted {self.sub} for {self.lab}: pipeline faults caught, physics and scores not "
+                         f"lineage {self.n}'s")
+        lines += ["| stage | ran real / shrunk how / skipped why | result | seconds |", "|---|---|---|---|"]
+        bad = []
+        for r in rows:
+            mark = {True: "", False: "FAIL: ", None: "SKIPPED: "}[r["ok"]]
+            why = (r.get("detail") or {}).get("reason") if r["ok"] is None else None
+            if r["ok"] is False or (r["ok"] is None and not why):
+                bad.append(r["stage"])
+            lines.append(f"| {r['stage']} | {r['how']}{f' (skipped: {why})' if why else ''} | {mark}{r['result']} | {r['seconds']} |")
+        lines.append("")
+        lines.append(("REHEARSAL FAILED: " + ", ".join(bad)) if bad else "REHEARSAL PASSED: every stage ran")
+        if self.sub:
+            lines.append(f"(lab substituted {self.sub} for {self.lab}: no score above is a lineage-{self.n} number)")
+        txt = "\n".join(lines) + "\n"
+        (self.out / "TABLE.md").write_text(txt)
+        print(txt)
+        return 1 if bad else 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--exam", required=True)
+    ap.add_argument("--seed-harness", required=True)
+    ap.add_argument("--seed-library", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--repo", default=str(HERE), help="the checkout whose code is rehearsed (default: this one)")
+    ap.add_argument("--lanes-campaign", default=None, help="an own campaign's boxes (all lanes); else --boxes / --book")
+    ap.add_argument("--boxes", default=None, help="i-a:4,i-b:2: lanes already booked through era2_box.py")
+    ap.add_argument("--book", type=int, default=0, help="book this many lanes through era2_box.py (at most 4 per box)")
+    ap.add_argument("--worker", default="jh-rehearse")
+    ap.add_argument("--min-lanes", type=int, default=3, help="with --book: wait until at least this many are booked")
+    ap.add_argument("--wait-lanes", type=int, default=45, help="with --book: minutes to wait for --min-lanes")
+    ap.add_argument("--lab-commit", default=None, help="run the lanes on this lab tree instead of the exam's (printed)")
+    ap.add_argument("--cap", type=int, default=24)
+    ap.add_argument("--night-min", type=int, default=25)
+    ap.add_argument("--candidates", type=int, default=1)
+    ap.add_argument("--refarm-lanes", type=int, default=1)
+    ap.add_argument("--refarm-cap", type=int, default=8, help="F_ref's cell cap (one per first-time task first)")
+    ap.add_argument("--max-min", type=int, default=150, help="the core's wall cap (min)")
+    ap.add_argument("--carry", default=None, help="an operator carry file (driver/carry-candidates-lineage-N.json form)")
+    ap.add_argument("--champion-repeat", action="store_true")
+    ap.add_argument("--allow-start-library", action="store_true")
+    ap.add_argument("--stage", nargs="*", default=None, choices=ALL)
+    ap.add_argument("--resume", action="store_true", help="skip stages already in OUT/stages.json with ok")
+    a = ap.parse_args(argv)
+    R = Rehearsal(a)
+    stages = a.stage or ALL
+    R.preflight() if "preflight" in stages or not R.table else None
+    if a.lanes_campaign:
+        R.campaigns.add(a.lanes_campaign)
+    lanes_needed = any(s in stages for s in ("refarm", "core", "conformance-g0", "conformance-g1"))
+    if lanes_needed and (a.boxes or a.book):
+        R.book()
+    done = lambda s: a.resume and (r := R.table.get(s)) is not None and r["ok"]  # noqa: E731
+    rc = 1
+    ref = None
+    try:
+        for s in ("required", "conformance-g0", "usetime"):
+            if s in stages and not done(s):
+                try:
+                    R.required() if s == "required" else R.conformance("g0", boxes=False) if s == "conformance-g0" else R.usetime()
+                except Exception as e:  # noqa: BLE001 - a stage that raises is a FAIL row, never a silent pass
+                    R.table.put(s, "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
+        if "refarm" in stages and not done("refarm"):
+            if R.boxes or a.lanes_campaign:
+                ref = R.refarm()
+            else:
+                R.table.put("refarm", "D83 F_ref arm", "no lanes booked", 0, None, {"reason": "no lanes (--book/--boxes)"})
+        if "core" in stages and not done("core"):
+            if R.boxes or a.lanes_campaign:
+                try:
+                    R.core()
+                except Exception as e:  # noqa: BLE001
+                    R.table.put("core", "hegemon core run", f"raised {type(e).__name__}: {e}"[:300], 0, False)
+            else:
+                R.table.put("core", "hegemon core run", "no lanes booked", 0, None, {"reason": "no lanes (--book/--boxes)"})
+        if ref is not None:
+            R.refarm_result(ref, 1800 if "core" not in stages else 900)
+        if "pack-side" in stages and not done("pack-side"):
+            try:
+                R.pack_side()
+            except Exception as e:  # noqa: BLE001
+                R.table.put("pack-side", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
+        if "conformance-g1" in stages and not done("conformance-g1"):
+            try:
+                R.conformance("g1")
+            except Exception as e:  # noqa: BLE001
+                R.table.put("conformance-g1", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
+    finally:
+        R.release()
+        rc = R.report()
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

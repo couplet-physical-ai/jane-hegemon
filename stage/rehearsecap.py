@@ -1,0 +1,180 @@
+"""The whole-generation rehearsal's shrink knobs (D106 boundary rule; scripts/rehearse.py). Orchestration only: never
+an exam key, never in the exam digest, OFF unless the rehearsal sets them, and refused anywhere near a live lineage.
+
+    JH_REHEARSE_OUT=DIR          the rehearsal's --out dir; it must hold REHEARSAL.json (the marker rehearse.py writes)
+    JH_REHEARSE_CAP=N            every lane arm (day, night rehearsals, dev L2 off/on, guard, F_ref) runs a coverage
+                                 subset of its cells: one per task, per profile (reg/hard: touch faults ride on hard
+                                 cells), per condition family and per part (known / graduated / first-time) always, then
+                                 more distinct (task, condition, profile) groups up to N cells
+    JH_REHEARSE_LAB_COMMIT=SHA   the lanes' job runs this lab tree instead of the exam's (Hegemon, Nov 24: only when no
+                                 spare box holds the exam's lab; printed as a substitution on the first line of the table)
+    JH_REHEARSE_NIGHT_MIN=M      the night's wall cap (night/run.py cap_min) at most M minutes
+
+Each knob raises (plain message) when the run dir is under /data/jane-hegemon/runs or the marker is missing, so a live
+lineage can never run shrunk or on a substituted lab. `python3 -m stage.rehearsecap expected` prints the counts the
+core must expect of gen 0's dev and guard arms under the cap (pack/pack.ts reads it when JH_REHEARSE_CAP is set).
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+RUNS = Path("/data/jane-hegemon/runs")
+MARKER = "REHEARSAL.json"
+KNOBS = ("JH_REHEARSE_CAP", "JH_REHEARSE_LAB_COMMIT", "JH_REHEARSE_NIGHT_MIN")
+
+
+class RehearsalRefused(RuntimeError):
+    pass
+
+
+def _under(p: Path, root: Path) -> bool:
+    try:
+        Path(p).resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def guard(run: Path | None, knob: str) -> None:
+    """Raise unless this process is a rehearsal: JH_REHEARSE_OUT names a dir with REHEARSAL.json, and `run` (when given)
+    is not a live run dir under /data/jane-hegemon/runs."""
+    out = os.environ.get("JH_REHEARSE_OUT")
+    if run is not None and _under(Path(run), RUNS):
+        raise RehearsalRefused(f"{knob} is set but the run dir {run} is under {RUNS}: a rehearsal knob never acts on a "
+                               "lineage's run (unset it)")
+    if not out or not (Path(out) / MARKER).is_file():
+        raise RehearsalRefused(f"{knob} is set but JH_REHEARSE_OUT ({out or 'unset'}) holds no {MARKER}: only "
+                               "scripts/rehearse.py sets the rehearsal knobs (unset it)")
+    if _under(Path(out), RUNS):
+        raise RehearsalRefused(f"{knob}: JH_REHEARSE_OUT {out} is under {RUNS}")
+
+
+def cap(run: Path | None = None) -> int | None:
+    v = os.environ.get("JH_REHEARSE_CAP", "").strip()
+    if not v:
+        return None
+    guard(run, "JH_REHEARSE_CAP")
+    return max(1, int(v))
+
+
+def lab_commit(exam_commit: str, run: Path | None) -> str:
+    v = os.environ.get("JH_REHEARSE_LAB_COMMIT", "").strip()
+    if not v:
+        return exam_commit
+    guard(run, "JH_REHEARSE_LAB_COMMIT")
+    return v
+
+
+def night_min(cap_min: int, round_dir: Path | None = None) -> int:
+    v = os.environ.get("JH_REHEARSE_NIGHT_MIN", "").strip()
+    if not v:
+        return cap_min
+    guard(round_dir, "JH_REHEARSE_NIGHT_MIN")
+    return max(5, min(int(cap_min), int(v)))
+
+
+# ------------------------------------------------------------------------------------------------ the coverage subset
+def parts_of(c: dict) -> tuple[str, str, str, str]:
+    """(task, condition, condition family, profile) of a cell's scenario ("P4a/v2:missing_object/hard" -> P4a,
+    v2:missing_object, v2, hard; a first-time token keeps its id as the task)."""
+    s = str(c.get("real_scenario") or c["scenario"])
+    bits = s.split("/")
+    task = bits[0]
+    cond = bits[1] if len(bits) > 1 else "nominal"
+    prof = bits[2] if len(bits) > 2 else "reg"
+    return task, cond, cond.split(":")[0], prof
+
+
+def _part(c: dict, exam: dict | None) -> str:
+    try:
+        from stage import firsttime as FT  # noqa: PLC0415
+        task = parts_of(c)[0]
+        if exam is not None and task in set(FT.graduated_tids(exam)):
+            return "graduated"
+        if exam is not None and task in ((exam.get("first_time") or {}).get("tasks") or {}):
+            return "first_time"
+    except Exception:  # noqa: BLE001 - a part is a coverage hint only
+        pass
+    return "known"
+
+
+def trim(cells: list[dict], n: int, exam: dict | None = None) -> list[dict]:
+    """A deterministic coverage subset of `cells` (order kept). Always: one cell per task (its profiles alternate so
+    reg and hard both appear), and one per (part), profile and condition family across the arm. Then distinct
+    (task, condition family), (task, profile), (task, condition, profile) groups until `n` cells. Within a group the
+    lowest (rep, seed) cell, so a dev L2-off and L2-on arm pick the same cells where both have them."""
+    if len(cells) <= n:
+        return list(cells)
+    order = sorted(range(len(cells)), key=lambda i: (int(cells[i].get("rep") or 0), int(cells[i].get("seed") or 0),
+                                                       str(cells[i]["scenario"])))
+    keep: list[int] = []
+    have: set = set()
+
+    def take(i: int) -> None:
+        if i in keep:
+            return
+        keep.append(i)
+        t, cond, fam, prof = parts_of(cells[i])
+        have.update({("task", t), ("tp", t, prof), ("tf", t, fam), ("tcp", t, cond, prof), ("prof", prof),
+                     ("fam", fam), ("part", _part(cells[i], exam))})
+
+    # 1. one per task, alternating the profile across tasks (reg, hard, reg, ...)
+    tasks = sorted({parts_of(c)[0] for c in cells})
+    for k, t in enumerate(tasks):
+        mine = [i for i in order if parts_of(cells[i])[0] == t]
+        want = ("reg", "hard")[k % 2]
+        take(next((i for i in mine if parts_of(cells[i])[3] == want), mine[0]))
+    # 2. every profile, condition family and part across the arm
+    for key_of in (lambda c: ("prof", parts_of(c)[3]), lambda c: ("fam", parts_of(c)[2]),
+                   lambda c: ("part", _part(c, exam))):
+        for i in order:
+            if key_of(cells[i]) not in have:
+                take(i)
+    # 3. more groups, up to n
+    for key_of in (lambda c: ("tf", parts_of(c)[0], parts_of(c)[2]), lambda c: ("tp", parts_of(c)[0], parts_of(c)[3]),
+                   lambda c: ("tcp", parts_of(c)[0], parts_of(c)[1], parts_of(c)[3])):
+        for i in order:
+            if len(keep) >= n:
+                break
+            if key_of(cells[i]) not in have:
+                take(i)
+    return [cells[i] for i in sorted(keep)]
+
+
+def maybe_trim(cells: list[dict], run: Path | None, exam: dict | None = None) -> list[dict]:
+    """The arm's cells under JH_REHEARSE_CAP (unchanged when it is unset)."""
+    n = cap(run)
+    return cells if n is None else trim(cells, n, exam)
+
+
+def expected(exam: dict, n: int) -> dict:
+    """The core's complete-arm counts of gen 0 under the cap: the dev L2-off arm (known + graduated + first-time dev)
+    and the guard arm, each trimmed as stage/round.py trims them."""
+    from stage import firsttime as FT  # noqa: PLC0415
+    from stage import round as R  # noqa: PLC0415
+    dev = R.dev_off_cells(R.known_scenarios("dev", exam), exam["reps"], exam) + (FT.dev_off_cells(exam) if FT.frozen(exam) else [])
+    guard_s = R.known_scenarios("guard", exam)
+    guard = R.guard_cells(guard_s, exam["reps"])
+    return {"dev": len(trim(dev, n, exam)), "guard": len(trim(guard, n, exam)), "dev_full": len(dev),
+            "guard_full": len(guard)}
+
+
+def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] != ["expected"]:
+        print(__doc__)
+        return 2
+    n = cap(None)
+    if n is None:
+        print(json.dumps({}))
+        return 0
+    exam = json.loads(Path(os.environ["JH_EXAM"]).read_text())
+    print(json.dumps(expected(exam, n)))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
