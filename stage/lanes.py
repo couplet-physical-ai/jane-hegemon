@@ -597,7 +597,7 @@ def launch_script(lane: dict) -> str:
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
     spec_file = lane.get("spec_file") or "spec.json"
     if lane.get("cellpkg"):   # D108 rule 7 (exam task_packages): the lane's package only, gone when the lane ends
-        env = env + "\n" + CP.lane_lines(name, lane.get("lab_commit")).rstrip("\n")
+        env = env + "\n" + CP.lane_lines(name, lane.get("lab_commit"), lane.get("src_content")).rstrip("\n")
     sweep = CP.sweep_lines(name) if lane.get("cellpkg") else ""
     return f"""set -u
 L={run}; D=~/jane-lanes/{name}

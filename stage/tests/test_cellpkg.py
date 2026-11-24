@@ -572,3 +572,31 @@ class PrepareGate(Env):
         self.exam(False)
         rep, n = self.run_prepare(False)
         self.assertEqual((rep["ready"], "sealed" in rep, n), (True, False, 0))
+
+
+class LaneImports(Env):
+    def test_tasks_package_is_the_lanes(self):
+        """In lane.sh under the key: `import tasks.<TID>.routine` finds the cell's package, `tasks.kit` the bundle's kit
+        (ROOT = the bundle's tasks/, no packages), and the task's `../../kit/...` asset path resolves (smoke Nov 24)."""
+        home = self.tmp / "home"
+        src = home / "jh/srcs/cabc/tasks"
+        (src / "kit/realism").mkdir(parents=True)
+        (src / "__init__.py").write_text('"""tasks"""\n')
+        (src / "kit/__init__.py").write_text("from pathlib import Path\nROOT = Path(__file__).resolve().parents[1]\n")
+        (src / "kit/realism/tex.jpg").write_text("x")
+        cell = home / "jh/cells/lane-a/tasks/T001"
+        (cell / "isaac").mkdir(parents=True)
+        (cell / "__init__.py").write_text("")
+        (cell / "routine.py").write_text("class Routine:\n    pass\n")
+        py = ("import tasks, tasks.kit, os; from tasks.T001.routine import Routine; "
+              "print('ROOT', tasks.kit.ROOT); print('TEX', os.path.exists(os.path.join(os.path.dirname(tasks.T001.__file__), 'isaac', '../../kit/realism/tex.jpg'))); "
+              "print('OWN', sorted(x for x in os.listdir(os.path.dirname(tasks.__file__)) if x.startswith('T')))")
+        script = (f"export PYTHONPATH={src.parent}\n" + CP.lane_lines("lane-a", "b069f37", "cabc") +
+                  f"cd /; {sys.executable} -c \"{py}\"\nexit 0\n")
+        r = subprocess.run(["timeout", "30", "bash", "-c", script], env={"HOME": str(home), "PATH": os.environ["PATH"]},
+                           capture_output=True, text=True)
+        self.assertIn(f"ROOT {src}", r.stdout, r.stderr)
+        self.assertIn("TEX True", r.stdout)
+        self.assertIn("OWN ['T001']", r.stdout)
+        self.assertFalse((home / "jh/cells/lane-a").exists())          # trap EXIT
+        self.assertTrue((src / "kit/realism/tex.jpg").exists())        # the bundle's kit untouched by the trap

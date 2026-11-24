@@ -225,12 +225,23 @@ def put(box, name: str, specs: list[dict], ref: str | None = None, allowed: dict
     return {"tids": tids, "bytes": raw, "gz": len(data), "s": round(time.time() - t0, 2), "task_json_sha256": shas}
 
 
-def lane_lines(name: str, lab_commit: str | None) -> str:
+def lane_lines(name: str, lab_commit: str | None, src_content: str | None = None) -> str:
     """lane.sh lines (after the env): the lane's tasks root, and the package (+ the lane's episode stages) removed
-    however the lane ends (normal exit, TERM from the runner's stop, HUP, INT)."""
+    however the lane ends (normal exit, TERM from the runner's stop, HUP, INT).
+
+    The lane's `tasks` Python package is ~/jh/cells/<lane>/tasks (first on PYTHONPATH): the cell's package dir +
+    symlinks to every non-task entry of the bundle's tasks/ (__init__.py, kit, ...). Task code is imported as
+    `tasks.<TID>.routine` and a task's USD names the kit's textures as `../../kit/...`, so both must resolve beside
+    the package (smoke Nov 24: without this, ModuleNotFoundError tasks.<TID> and missing dressing textures).
+    `tasks.kit.ROOT` resolves the symlink to the bundle's tasks/ (no packages under the key)."""
+    from stage import box as B   # noqa: PLC0415
     d = lane_dir(name)
+    src = B.src_home(src_content) if src_content is not None else "$HOME/jh/src"
     gen = f" $HOME/jh/lab/{lab_commit}/learning/eval/_gen/{name}" if lab_commit and re.match(r"^[A-Za-z0-9._-]+$", lab_commit) else ""
     return (f"# D108 rule 7 (exam task_packages): this lane's task package only; removed when the lane ends\n"
+            f"for x in {src}/tasks/* {src}/tasks/.[!.]*; do n=${{x##*/}}; case $n in T[0-9][0-9][0-9]|'*'|'.[!.]*') ;; "
+            f"*) [ -e \"$x\" ] && ln -sfn \"$x\" {d}/tasks/\"$n\";; esac; done\n"
+            f"export PYTHONPATH={d}${{PYTHONPATH:+:$PYTHONPATH}}\n"
             f"export JH_TASKS_DIRS={d}/tasks\n"
             f"gone() {{ rm -rf {d}{gen}; }}\n"
             "trap gone EXIT\ntrap 'gone; exit 143' TERM\ntrap 'gone; exit 129' HUP\ntrap 'gone; exit 130' INT\n")
