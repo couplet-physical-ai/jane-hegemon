@@ -142,3 +142,23 @@ class TestPackages(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JobReason(unittest.TestCase):
+    """routine_cfg chain.job_reason (opt-in): a withheld chain branch's step reports the job-level fact."""
+
+    def test_off_keeps_the_stage_text(self):
+        self.assertEqual(M.job_reason({}, "alternate", "item not found at the pick spot"), "item not found at the pick spot")
+        self.assertEqual(M.job_reason({"job_reason": False}, "redo", "x"), "x")
+
+    def test_on_reports_the_job(self):
+        self.assertEqual(M.job_reason({"job_reason": True}, "alternate", "item not found"), M.JOB_REASON["alternate"])
+        self.assertEqual(M.job_reason({"job_reason": True}, "redo", "item not found"), M.JOB_REASON["redo"])
+        self.assertEqual(M.job_reason({"job_reason": True}, None, "item not found"), "item not found")
+
+    def test_job_text_is_veil_clean(self):
+        import re
+        pats = [ln.strip() for ln in (ROOT.parent / "veil" / "vocabulary.txt").read_text().splitlines()
+                if ln.strip() and not ln.startswith("#")]
+        for t in M.JOB_REASON.values():
+            self.assertFalse([p for p in pats if re.search(p, t, re.I)], t)

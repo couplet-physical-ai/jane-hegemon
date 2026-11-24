@@ -534,7 +534,8 @@
      ]
     }
    ],
-   "retry": 1
+   "retry": 1,
+   "job_reason": true
   },
   "movable": [
    "sensor_box",

@@ -6844,6 +6844,46 @@
     "unlatch"
    ],
    "source": "tasks/T930/task.json"
+  },
+  {
+   "task": "T999",
+   "title": "Put the clip and gimp-pin cartons away in the notions drawer and close it",
+   "family": "long-multi-step",
+   "batch": "E2 step 2 multi-step",
+   "lineage": 10,
+   "status": "pending",
+   "verbs": [
+    "open/close",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "closed drawer of a bench cabinet on a prismatic slide"
+    },
+    {
+     "class": "carton",
+     "colour": "kraft, white printed label",
+     "material": "cardboard",
+     "state": "on the deck in front of the kit tray"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "in the kit tray (v:stacked: on the clip carton; v:missing: on the deck's left end)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "alternate",
+   "challenge_recoveries": [
+    "unstack",
+    "alternate"
+   ],
+   "source": "tasks/T999/task.json"
   }
  ]
 }
