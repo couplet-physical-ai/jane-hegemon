@@ -1004,7 +1004,9 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
     /** internal (the merge gate's look at a refused slot): no merge gate, no slot-count steering, nothing committed */
     probe?: boolean;
     /** D104: the exam's start libraries (a base the seed library already contains is no base) */
-    startKey?: StartLibraryKey } = {}): string[] {
+    startKey?: StartLibraryKey;
+    /** D122 (exam ledger_base_in_champion): nor a base the champion already contains */
+    baseInChampion?: boolean } = {}): string[] {
   const champ = championDigest(champion);
   if (now - draftSeen.at > DRAFT_WINDOW_MS || draftSeen.champion !== champ) {
     draftSeen = { at: now, champion: champ, changes: [], kinds: [], comboMisses: 0, fCands: [], fMisses: 0 };
@@ -1079,7 +1081,10 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   let baseLines: Set<string> | undefined;
   try {
     // the base to stack on (overseer, Nov 19); fails open to none. D104: never a base the seed library already contains
-    const skip = led && opts.startKey ? containedBases(led, pri, opts.startKey, seedLibraryDir()).skip : undefined;
+    let skip = led && opts.startKey ? containedBases(led, pri, opts.startKey, seedLibraryDir()).skip : undefined;
+    if (led && opts.baseInChampion) {   // D122 (exam ledger_base_in_champion): nor one the champion already contains
+      skip = new Set([...(skip ?? []), ...championContainedBases(led, pri, champion, skip).skip]);
+    }
     baseLines = stackBaseLines(led, pri, champion, skip);
   } catch {
     baseLines = undefined;
@@ -2683,11 +2688,59 @@ export function containedBases(led: Ledger, prior: PriorCandidate[], key: StartL
   return { skip, notes };
 }
 
+/** D122 item 8.5 (exam key `ledger_base_in_champion: true`, lineage 11+; lineages/diagnosis.md's hand note for lineage
+ * 10): a ledger candidate whose every changed line the current champion already has (each added line present in the
+ * same file of the champion, each removed line absent from it) is in the champion: never the base to stack on, and the
+ * dossier never calls it "not in the champion". Returns the skip set and one note for each such candidate that would
+ * otherwise have been the base (followed down the stackBase chain, as D104's containedBases). */
+export function championContainedBases(led: Ledger, prior: PriorCandidate[], champion: Files, skip0: ReadonlySet<string> = new Set()): ContainedBases {
+  const champLines = new Map<string, Set<string>>();
+  const linesOf = (path: string): Set<string> => {
+    if (!champLines.has(path)) champLines.set(path, new Set(normLines(champion[path] ?? "")));
+    return champLines.get(path) as Set<string>;
+  };
+  const inChampion = (p: PriorCandidate): number => {   // the number of changed lines, all in the champion; 0: not contained
+    const cs = changeSet(p.files, p.base ?? {});
+    if (!cs.size) return 0;
+    for (const sig of cs) {
+      const m = /^(.*?):([+-])(.*)$/s.exec(sig);
+      if (!m) return 0;
+      const has = linesOf(m[1]).has(m[3]);
+      if ((m[2] === "+") !== has) return 0;
+    }
+    return cs.size;
+  };
+  // the champion's ancestors: prior candidates all of whose changed lines the champion has; what they declared they
+  // combine (candidate.json `combines`: candidate ids or component ids) is in the champion too, even where the text
+  // was carried into another skill's own words (a Rust library's crystallizer, D56)
+  const ancestors = prior.filter((p) => inChampion(p) > 0);
+  const declared = new Map<string, string>();
+  for (const a of ancestors) for (const x of a.combines ?? []) if (!declared.has(x)) declared.set(x, a.id);
+  const skip = new Set<string>();
+  const notes: string[] = [];
+  const seen = new Set<string>(skip0);
+  const f3 = (x?: number) => (typeof x === "number" ? `${x >= 0 ? "+" : ""}${x.toFixed(3)}` : "-");
+  for (let b = stackBase(led, seen); b; b = stackBase(led, seen)) {
+    const p = prior.find((x) => x.id === b.id && x.lineage === `lineage-${b.lineage}`) ?? prior.find((x) => x.id === b.id);
+    const n = p ? inChampion(p) : 0;
+    const comps = led.components.filter((c) => c.candidate === b.id).map((c) => c.id);
+    const by = declared.get(b.id) ?? (comps.length && comps.every((c) => declared.has(c)) ? declared.get(comps[0]) : undefined);
+    if (!n && !by) break;
+    seen.add(b.id);
+    skip.add(b.id);
+    notes.push(`${b.id} "${b.label}" (lineage ${b.lineage}, gen ${b.gen}: ΔO ${f3(b.effect.dO)}) is already in the current ` +
+      `champion: ${n ? `all ${n} of its changed lines are in the champion's files` : `the champion's own ancestor ${by} ` +
+        "combined it (its declaration), and the champion has all of that ancestor's changed lines"}. It is not a base to ` +
+      "stack on; start from the champion's files, and do not re-draft its components.");
+  }
+  return { skip, notes };
+}
+
 /** D62: the dossier's component ledger section (and the pack's snapshot <runDir>/components.json). Fails open: a
  * ledger that cannot be built leaves a one-line note, never a failed generation. `startKey` (D104): the exam's start
  * libraries, so a base the seed library already contains is not offered as the base. */
 export function componentsSection(runDir: string, champion: Files, allowed: string[], runsRoot?: string, startKey?: StartLibraryKey,
-  carriedNow: ReadonlySet<string> = new Set()): string[] {
+  carriedNow: ReadonlySet<string> = new Set(), inChampionCheck = false): string[] {
   let led: Ledger;
   try {
     led = ledgerFor(runsRoot, Date.now(), true);
@@ -2707,6 +2760,15 @@ export function componentsSection(runDir: string, champion: Files, allowed: stri
       contained = startKey ? containedBases(led, pri, startKey, seedLibraryDir(runDir), runsRoot) : undefined;
     } catch {
       contained = undefined;
+    }
+    if (inChampionCheck) {   // D122 (exam ledger_base_in_champion): a base the champion already contains is no base
+      try {
+        const cc = championContainedBases(led, pri, champion, contained?.skip);
+        contained = { skip: new Set([...(contained?.skip ?? []), ...cc.skip]), notes: [...(contained?.notes ?? []), ...cc.notes],
+          ...(contained?.carriedNow ? { carriedNow: contained.carriedNow } : {}) };
+      } catch {
+        // fails open: the D104 set alone
+      }
     }
     const b = stackBase(led, contained?.skip);
     baseFiles = b ? pri.find((p) => p.id === b.id)?.files : undefined;
@@ -3761,7 +3823,8 @@ export default function janePack(): Pack {
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
         `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile), undefined, examFile.start_library,
-          new Set((plan?.carry.drafts ?? []).map((d) => d.round))).map((l) => `\n${l}`).join("")}` +
+          new Set((plan?.carry.drafts ?? []).map((d) => d.round)),
+          (examFile as { ledger_base_in_champion?: unknown }).ledger_base_in_champion === true).map((l) => `\n${l}`).join("")}` +
         `${diagnosisDossier(readDiagnosis()).map((l) => `\n${l}`).join("")}` +
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
         `${(context.runDir ? timeBudgetDossier(context.runDir, 120, vlmOn(examFile) && vlmRefreshOn(examFile)
@@ -3795,6 +3858,7 @@ export default function janePack(): Pack {
             // D62: the component ledger (combinations / ablations are novel; one combination a generation)
             ledger: () => ledgerFor(), allowed: harnessFiles(examFile), count: draftCount(),
             ...(examFile.start_library ? { startKey: examFile.start_library } : {}),
+            ...((examFile as { ledger_base_in_champion?: unknown }).ledger_base_in_champion === true ? { baseInChampion: true } : {}),
             // a candidate refused by another check is not accepted: it never joins this draft's set (Nov 19: a slot refused
             // by the Veil was counted, so its own repair read as a near-duplicate of itself and as a third night candidate)
             commit: other.length === 0, firstTime: ftFrozen(examFile), ...(required ? { required: true } : {}),
