@@ -6024,6 +6024,23 @@ lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2-sag).**
   are part of it; a routine that only worked because the arm was too stiff is reported, and re-made on the new
   world, never patched by stiffening the arm again.
 
+**D99 implementation note 17: the "9 mm part-in-pad offset" is the part slipping when the controls squeeze
+again; fixed at lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2-pads).**
+- **Cause (era2-pads, measured).** Not the pads and not the model. When a routine asks the gripper to close
+  with force on a part it already holds, the controls start the close from the beginning: the light search for
+  contact runs again, and while it runs the squeeze falls from about 46 N to about 3 N. The part slides in the
+  fingers. Note 8's condition 5 called this an offset of the grasp plan; it is a controls bug.
+- **Ruling.** Fixed in the controls layer (a close on a held part keeps its squeeze), behind the lineage-10
+  world key, inside the same world change as the pads, the arm's give and the look (notes 8, 10, 11, 16), under
+  the one assembled parity run and the one lifetime-chart marker. Lineage 9 and everything it freezes stay as
+  they are: its records were made with the bug and are scored with it.
+- **How much past scores carry it.** The pad worker counts, from stored records, the cells of lineages 1 to 8
+  and of lineage 9's final records in which a close with force ran on a part already held, per lineage, per
+  task family and per routine, and how many of those cells failed against the rest. Reported with the fix; no
+  past score is re-stated.
+- **Not confused with note 16.** The arm's own position error under load (about 2.7 mm at T985's grasp) is a
+  separate effect; the pad worker's report gives both numbers apart.
+
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 
 - **What changes:** the agent in charge (the phi session that runs the loop, makes the rulings and writes the
