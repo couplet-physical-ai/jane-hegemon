@@ -89,7 +89,7 @@ interface ExamFile {
   /** lineage 10+ (D105 item 2, pre-registered): the champion is scored again in every generation from `from_gen` (default
    * 1) on the candidates' dev cells, interleaved with their dev arms; `gate: true` makes selection also require the
    * candidate to pass the statistic against that same-generation score. Absent: lineages 1-9 exactly as before. */
-  champion_repeat?: { gate?: boolean; from_gen?: number };
+  champion_repeat?: { gate?: boolean; from_gen?: number; guard?: boolean };
 }
 
 /** D78: exam `start_library` (stage/startlib.py check_key has the schema). library_sha "" = not yet built. */
@@ -187,8 +187,9 @@ export function partsFor(exam: Pick<ExamFile, "first_time">): Record<string, { w
 /** Hegemon core `Pack.frozenRoots` for the exam: only when the exam opts in (absent = legacy absolute-path digest, which
  * keeps lineages 1-2 byte-identical). */
 /** D109 rule 6: under the exam key `lane_boot` the champion repeat also scores the guard (its own tag, measurement only). */
-export function guardRepeatOn(examFile: { lane_boot?: string }): boolean {
-  return examFile.lane_boot === "paused";
+export function guardRepeatOn(examFile: { lane_boot?: string; champion_repeat?: { guard?: boolean } }): boolean {
+  // D109 rule 6 does not depend on the boot: champion_repeat.guard turns it on without lane_boot (D112 rule 1's fallback)
+  return examFile.lane_boot === "paused" || examFile.champion_repeat?.guard === true;
 }
 
 /** The guard repeat's tag (evals/<tag>.json, which the core never reads). */
@@ -3332,7 +3333,7 @@ export default function janePack(): Pack {
       await timingEvent(runDir, { event: "draft-finished", gen: generation, k: candidates.length });
       await event(runDir, { event: "generation-started", gen: generation, champion: champion.id, k: candidates.length, candidates: candidates.map((c) => c.id) });
       championRepeat(runDir, champion, generation, candidates.map((c) => c.id));   // D105 item 1: off without the switch
-      championRepeatGuard(runDir, champion, generation);   // D109 rule 6: its guard, only with the exam key lane_boot
+      championRepeatGuard(runDir, champion, generation);   // D109 rule 6: its guard (exam lane_boot or champion_repeat.guard)
       watchVerdict(runDir, generation);   // D105: the generation's per-night report, once its verdict is written
       const results = await Promise.allSettled(candidates.map((c) => ensureRound(c, runDir, generation)));
       results.forEach((r, i) => {
