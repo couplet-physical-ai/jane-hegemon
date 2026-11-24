@@ -16,7 +16,8 @@ const dossier = await pack.dossier!({ generation, domain: harness, champion: { i
   championRuns: [], memory: [], runDir });
 const req = pack.requiredDrafts!({ generation, domain: harness, champion, runDir }) as { label: string; rationale: string; files: Files }[];
 const lintRequired = req.map((d) => pack.lint!(changed(d.files), champion, harness));
-// after the null was taken: the same empty change again (a drafter that copies the champion) is not exempt
-const lintAgain = req.length ? pack.lint!({}, champion, harness) : null;
+// after the null was taken: the SAME change again (a drafter that copies the null: the champion + one line break) is not
+// exempt: the lint must refuse it (era2-l11-gate-fix, review item 13: the old check linted {} and asserted nothing)
+const lintAgain = req.length ? pack.lint!(changed(req[0].files), champion, harness) : null;
 console.log(JSON.stringify({ required: req.map((d) => ({ label: d.label, changed: Object.keys(changed(d.files)), rationale: d.rationale })),
   lintRequired, lintAgain, dossier }));

@@ -55,7 +55,7 @@ test("pack object: the null is the first required draft, settings.json + one lin
   assert.deepEqual(r.required[0].changed, [NULL_FILE]);
   assert.deepEqual(r.lintRequired[0], []);
   assert.match(r.dossier, /## One slot of this generation is the null candidate \(D120, D122\)/);
-  assert.ok(Array.isArray(r.lintAgain));
+  assert.ok(Array.isArray(r.lintAgain) && r.lintAgain.length > 0, `the null's change a second time is linted: ${JSON.stringify(r.lintAgain)}`);
   const none = packRun(L10, 1);
   assert.ok(!none.required.some((d: { label: string }) => d.label === NULL_LABEL));
   assert.doesNotMatch(none.dossier, /null candidate/);
@@ -110,7 +110,9 @@ test("candidates_tested: absent = every candidate (today); malformed throws; the
   assert.throws(() => candidatesTestedOf({ candidates_tested: 0 }), /integer >= 1/);
   assert.throws(() => candidatesTestedOf({ candidates_tested: "1" }), /integer >= 1/);
   for (const t of testedDossier(1)) assert.deepEqual(veilHits("pack/dossier", t), [], t);
-  assert.match(testedDossier(1).join("\n"), /list your first choice first/);
+  assert.match(testedDossier(1).join("\n"), /first in, first out/);
+  assert.match(testedDossier(1).join("\n"), /first_choice \(yes\)/);
+  assert.match(testedDossier(1, [{ round: "g1-aaaa", gen: 1, label: "idea A" }]).join("\n"), /1 kept idea has no slot .* idea A \(generation 1\)/);
 });
 
 test("a deferred candidate (rounds/<id>/deferred.json) is carried into the next generation once, oldest first then rank; its ledger status says so", () => {
@@ -140,10 +142,17 @@ test("a deferred candidate (rounds/<id>/deferred.json) is carried into the next 
     assert.ok(c.drafts[0].rationale.startsWith(`${deferredRationalePrefix("g1-bbbb")} (one candidate per generation; the drafter's choice #2 of generation 1)`),
       c.drafts[0].rationale);
     assert.doesNotMatch(c.drafts[0].rationale, /rig defect/);
-    assert.deepEqual(carriedDrafts(3, BASE, run, 2, { log: false }).drafts, []);   // only the generation it names
+    // era2-l11-gate-fix (review item 8b): an idea not carried in the generation it names (no slot) stays in the queue and
+    // is offered again in the next one, first in, first out; never dropped
+    const one = carriedDrafts(2, BASE, run, 1, { log: false, championId: "g0-seed" });
+    assert.deepEqual(one.drafts.map((d) => d.round), ["g1-bbbb"]);
+    assert.deepEqual(one.waiting?.map((w) => w.round), ["g1-aaaa"]);
+    assert.match(one.skipped.find((x) => x.round === "g1-aaaa")?.why as string, /queued: no slot left .* stays in the queue/);
+    assert.deepEqual(carriedDrafts(3, BASE, run, 2, { log: false }).drafts.map((d) => d.round), ["g1-bbbb", "g1-aaaa"]);
     // once carried (a generation-2 candidate with the prefix), never again
     put(join(run, "gens", "gen-2", "cands", "g2-bbbb"), { ...BASE, "candidate.json": JSON.stringify({ rationale: c.drafts[0].rationale }) });
     assert.equal(carriedBefore(run, "g1-bbbb", 3), true);
+    assert.deepEqual(carriedDrafts(3, BASE, run, 2, { log: false }).drafts.map((d) => d.round), ["g1-aaaa"]);
     assert.equal(candidateEffect(run, 1, "g1-aaaa").status, "screened");
     assert.match(candidateEffect(run, 1, "g1-aaaa").note as string, /deferred untested \(D122/);
   } finally {
