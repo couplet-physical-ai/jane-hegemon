@@ -48,8 +48,7 @@
  "blowup": "invalid",
  "veil": {
   "reflex_key": "plan",
-  "lab_dressing": "p4a-6bdcf7b1",
-  "shift_times": "staggered"
+  "lab_dressing": "p4a-6bdcf7b1"
  },
  "escalation_triggers": [
   "repeat_family"
@@ -85,8 +84,7 @@
   },
   "library": {
    "lang": "rust"
-  },
-  "ship_style": "refuse"
+  }
  },
  "dev_reps": {
   "default": 6,
