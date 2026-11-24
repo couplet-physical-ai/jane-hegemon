@@ -103,10 +103,10 @@ Actuators ideal vs recorded with the other two changes off (era2-actuator, 24 ce
 re-squeeze fix never engages in pick-and-place (a part is squeezed once).
 
 **The scripted teacher on the graduated pick-and-place tasks (report only):** T306 T461 T501 T531 T535 T538, every condition x reg/hard, parity seeds 962800 + 5 j, 28 cells per arm in 4 slices of
-7, each slice's three arms side by side on one block's box after its P4a cells. In so far (06:00Z): slices K01, K45 and K67, 21 cells per arm: A1 20, A2 20, B 20 (strict 20 each; the one failure in
-every arm is the same cell, `shampoo_box_in_the_order_tray`), 0 flips in any pair, 0 trips, refusals or not-arrived;
-peak J2 24.5 / 24.2 / 24.1 N m. Slice K23 (7 cells per arm) was still running at hand-off (`summary-teacher.json`
-after `wl.py verdict`).
+7, each slice's three arms side by side on one block's box after its P4a cells. All 28 cells per arm: A1 25, A2 24, B 24 (strict the same; 0 invalid). Flips: A1-A2 1 / 0, A1-B 1 / 0 (the same
+cell, T461 nominal s962835), A2-B 0 / 0. The rule computed for the record: |B - mean(A)| = 0.018 <= 0.06, and B - A1 =
+-0.036 [-0.106, +0.034] contains 0: both hold. Failures: `pack_seated` 2 / 3 / 3, `shampoo_box_in_the_order_tray` 1 / 1 /
+1. 0 trips, refusals or not-arrived; peak J2 24.5 / 24.2 / 24.1 N m.
 
 Data: `scratch/era2-world-l10/parity/<block>/<arm>-<part>`, `summary-ref.json`, `summary-teacher.json`; driver `wl.py`.
 
