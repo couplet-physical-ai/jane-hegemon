@@ -7250,3 +7250,30 @@ involved: what flips is the simulator and its rig.
 5. **The cause is open and owned:** worker era2-l10-records-b traces the first step at which two runs of one
    seed on one box differ. The camera renderer's remainder (D112) is the suspect; a fix is lineage-11 work with
    the pad-damping fix (note 24), because both touch the contact tasks.
+
+## D117: lineage 10's tolerances switch by a rule fixed now, not by any lineage-10 result (overseer, Nov 24 16:14Z; registered before any lineage-10 cell)
+
+D116 is upheld: the paused boot stays in. Worker jh-noise-paused simulates lineage 10's gate under the measured
+paused-boot flip rates (`/data/jane-hegemon/diag/l10-noise-paused.md`, due about 17:45Z on Nov 24).
+
+1. **The trigger.** If that simulation shows the paused-boot gate above its design, lineage 10 switches to D115
+   rule 2's tolerances before generation 1's verdict reads. "Above design" is either of: an identical candidate
+   is promoted more than 10 % of the time; an identical candidate fails the first-time non-inferiority check
+   more than 1 % of the time.
+2. **Which numbers decide** (fixed here so that nobody chooses afterwards): the simulation's **mid** scenario
+   (measured tasks at their measured rate; unmeasured first-time tasks of the contact families at the mean of the
+   measured paused rates of T937, T914 and T917; pick-and-place and in-hand at 0), on lineage 10's exam as frozen,
+   generations after 0 with the champion repeat, point estimates, with the flip rates measured up to the worker's
+   final run. The low and high scenarios are reported beside it and do not decide.
+3. **What the switch is:** the non-inferiority tolerances of D115 rule 2 (`first_time.power.sd` 0.431, `se_k`
+   0.0151, `se_k_heldout` 0.0178, giving tol_K 0.0387 and tol_F 0.0751) and its regression-gate allowance (three
+   lost cell-nights in 28). The boot stays paused, the repetitions stay four, the tasks, seeds, sealed draw and
+   every cell stay as frozen. It is applied once, as a planned stop between generation 0 and generation 1's
+   verdict, and the change of the exam digest is recorded with this decision's number.
+4. **No lineage-10 result is an input.** Nobody looks at a lineage-10 score, delta or flip to decide; the switch
+   is settled by the simulation alone, and it is settled either way: if the trigger is not met the tolerances
+   stay as frozen for the whole lineage, whatever generation 1 shows.
+5. **Reported in generation 0:** which way it went, the deciding numbers, all three scenarios, and (if switched)
+   the price already stated in D115 rule 2: a real first-time loss of up to about 0.07 would pass.
+6. **Lineage 11, first in line:** the trace of why one seed on one box still differs under the paused boot (the
+   camera renderer is the suspect), ahead of the pad-damping fix and the scene look.
