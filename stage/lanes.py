@@ -602,6 +602,7 @@ def launch_script(lane: dict) -> str:
     batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
     spec_file = lane.get("spec_file") or "spec.json"
+    boot = boot_line(lane)
     return f"""set -u
 L={run}; D=~/jane-lanes/{name}
 mkdir -p "$L" "$D"
@@ -612,7 +613,7 @@ cat > "$L/lane.sh" <<'JH_LANE_EOF'
 #!/bin/bash
 # one jane-hegemon lane (stage/lanes.py): the setsid session leader; batch + progress loop are its children
 L={run}; D=~/jane-lanes/{name}
-{keys}{env}
+{keys}{env}{boot}
 prog() {{ n=$(find "$L" -name result.json 2>/dev/null | wc -l); printf '{{"units": %s, "unit": "episode", "expected_per_h": %s, "ts": %s}}\\n' "$n" {lane["expected_per_h"]:.3f} "$(date +%s)" > "$D/progress.tmp" && mv "$D/progress.tmp" "$D/progress"; }}
 # stall watchdog: an episode whose log has not moved for STALL_S is wedged (Nov 17: a sim hung 30 min at t=30 s with a
 # 60 min episode cap). Kill that episode (the batch's own child, by exact pid); the batch re-attempts it, then scores it
@@ -942,6 +943,33 @@ def _hook_parts(res: dict) -> tuple[dict, dict]:
 
 BLOWUP_INVALID = "apparatus: physics blow-up"
 LOOK_INVALID = "apparatus: look skill unavailable"   # D76: a VLM arm's cell that ran without its look skill
+BOOT_INVALID = "apparatus: lane boot"   # D109 rule 2: a cell whose server did not boot as the exam asks
+LANE_BOOTS = ("paused",)   # the lab's learning/eval/batch.py boot_args (LAB_BOOT) accepts exactly these
+
+
+def boot_line(lane: dict) -> str:
+    """D109 rule 2 (exam `lane_boot`, job key): the lane.sh line that asks the lab for that server boot (LAB_BOOT,
+    learning/eval/batch.py boot_args); "" without the key, so every other lane script is exactly as before."""
+    v = lane.get("lane_boot")
+    if not v:
+        return ""
+    if v not in LANE_BOOTS:
+        raise ValueError(f"lane_boot {v!r}: want one of {list(LANE_BOOTS)}")
+    return f"\nexport LAB_BOOT={v}"
+
+
+def boot_problem(want: str | None, res: dict | None) -> str | None:
+    """D109 rule 2: why a cell's result does not show the boot its job asked for (None when it does, or when nothing
+    was asked). The lab writes `lane_boot` (what LAB_BOOT said) and `boot_steps` (the physics steps the server ran
+    before the episode paused it) only under LAB_BOOT; a paused boot runs none."""
+    if not want or res is None or res.get("backend") == "mujoco":   # sim/mujoco/serve.py always boots paused
+        return None
+    got = res.get("lane_boot")
+    if got != want:
+        return f"asked {want}, result says {got}"
+    if want == "paused" and res.get("boot_steps") != 0:
+        return f"paused boot but {res.get('boot_steps')} physics steps ran before the episode's pause"
+    return None
 
 
 def look_problem(spec: dict, res: dict | None) -> str | None:
@@ -1019,10 +1047,15 @@ def blowup_final(res: dict | None, blowup: str | None) -> bool:
     return blowup == "invalid" and physics_blowup(res)
 
 
-def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = None) -> dict:
+def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = None, boot: str | None = None) -> dict:
     """One row per cell. `blowup` is the exam's `blowup` key: None (lineages 1-2) keeps the lab's BAKEOFF A3 scoring (a
-    second blow-up is a valid failure); "invalid" marks any blow-up row invalid (apparatus, not the robot's failure)."""
+    second blow-up is a valid failure); "invalid" marks any blow-up row invalid (apparatus, not the robot's failure).
+    `boot` is the job's `lane_boot` (D109 rule 2): a result that does not show that boot is apparatus (invalid,
+    retried); None (lineages 1-9) changes nothing."""
     jh = spec.get("jh") or {}
+    bp = boot_problem(boot, res) if res else None
+    if bp and not meta.get("invalid_reason"):
+        meta = {**meta, "invalid_reason": f"{BOOT_INVALID}: {bp}"}
     res = res or {}
     if blowup_final(res, blowup) and not meta.get("invalid_reason"):
         meta = {**meta, "invalid_reason": BLOWUP_INVALID}
@@ -1083,6 +1116,9 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         # D99 family 9 (tasks.kit.multistep): a multi-goal task's partial credit (sub-goals reached in order), reported
         # beside the all-or-nothing success; no other task's row has it
         **({"subgoals": subgoals_row(res)} if valid and subgoals_row(res) else {}),
+        # D109 rule 2: the server's boot and the policy's start step, as the lab records them under LAB_BOOT (lineage
+        # 10+); a result without them (lineages 1-9) leaves the row unchanged
+        **({k: res[k] for k in ("lane_boot", "boot_steps", "t0_steps") if k in res} if "lane_boot" in res else {}),
     }
 
 
@@ -1240,7 +1276,8 @@ class JobRun:
             c = self.cells[k]
             c["attempts"] = max(c["attempts"], 1)
             if res.get("valid") or c["attempts"] >= self.job["max_attempts"] or blowup_final(res, self.job.get("blowup")):
-                self.rows[k] = rows.get(k) or build_row(self.specs[k], res, {"attempts": c["attempts"]}, self.job.get("blowup"))
+                self.rows[k] = rows.get(k) or build_row(self.specs[k], res, {"attempts": c["attempts"]}, self.job.get("blowup"),
+                                                            self.job.get("lane_boot"))
                 self.rows[k].setdefault("backend", self.job.get("backend") or "isaac")
                 c["status"] = "done"
         done = sum(1 for c in self.cells.values() if c["status"] == "done")
@@ -1522,7 +1559,7 @@ class JobRun:
         slots = max(1, int(b.get("lanes_fit") or 0), self.ledger.box_lanes(b["id"]))
         meta = {"lane_s": lane_s, "usd_h": b.get("usd_h"), "lanes_on_box": slots,
                 "box": b.get("name") or b["id"], "gpu": self.ops.gpu(b["id"]) or b.get("type"), "attempts": c["attempts"]}
-        row = build_row(self.specs[k], res, meta, self.job.get("blowup"))
+        row = build_row(self.specs[k], res, meta, self.job.get("blowup"), self.job.get("lane_boot"))
         row["box_id"] = b["id"]
         row["backend"] = self.job.get("backend") or "isaac"
         if str(row.get("invalid_reason") or "").startswith(LOOK_INVALID):   # D76: counted per cell, kept on its row
@@ -1827,6 +1864,7 @@ class JobRun:
                 "episode_timeout": int(self.job["episode_timeout"])}
         lane.update(self._look_lane(lane["specs"]))
         lane.update(self._warm_lane([k]))
+        lane.update(self._boot_lane())
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001
@@ -1921,6 +1959,7 @@ class JobRun:
                 "episode_timeout": int(self.job["episode_timeout"])}
         lane.update(self._look_lane(lane["specs"]))
         lane.update(self._warm_lane(keys))
+        lane.update(self._boot_lane())
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001 - the cells stay queued; the box sits out 5 min
@@ -1945,6 +1984,10 @@ class JobRun:
         if w == 1:
             return {}
         return {"weight": w, "particle_cap": self.pcap if cap else None}
+
+    def _boot_lane(self) -> dict:
+        """D109 rule 2: {"lane_boot": ...} when the job asks for a server boot (exam `lane_boot`); {} otherwise."""
+        return {"lane_boot": self.job["lane_boot"]} if self.job.get("lane_boot") else {}
 
     def _warm_lane(self, keys: list[str]) -> dict:
         """Era 2: {"warm": True} for a lane of weight > 1 (lane.sh warms the box's particle shader cache first); {}

@@ -108,6 +108,18 @@ def champion_specs(td: Path, t: dict, lib: Path | None = None, harness: Path | N
 
 
 # ------------------------------------------------------------------------------------------------ the box
+def boot_export() -> str:
+    """D109 rule 4 (admission records under lineage 10's `lane_boot` key): JH_LANE_BOOT=paused in this process makes the
+    box's batch export LAB_BOOT=paused (the lab's learning/eval/batch.py boot_args: the server boots paused; every
+    result.json then says lane_boot / boot_steps). Unset: "" (the command exactly as before)."""
+    v = os.environ.get("JH_LANE_BOOT") or ""
+    if not v:
+        return ""
+    if v != "paused":
+        raise SystemExit(f"JH_LANE_BOOT={v!r}: want 'paused' or unset")
+    return f"; export LAB_BOOT={v}"
+
+
 class Boxed:
     """Our bundle (with this task's package), the champion's library and harness, and a kit batch run on one box."""
 
@@ -158,7 +170,7 @@ class Boxed:
             raise RuntimeError(f"mkdir {rdir}: {err[-200:]}")
         if B.rsync(box, str(local / "plan.json"), f"{rdir}/plan.json", 120) != 0:
             raise RuntimeError("rsync plan")
-        cmd = (f"{B.env_prelude(self.commit, self.content)}; timeout {budget_s} python -u -m tasks.kit.batch "
+        cmd = (f"{B.env_prelude(self.commit, self.content)}{boot_export()}; timeout {budget_s} python -u -m tasks.kit.batch "
                f"--plan ~/{rdir}/plan.json --out ~/{rdir}/out --lanes {lanes} --port0 {port0} --episode-timeout 2400")
         start = (f"nohup setsid bash -c {shlex.quote(cmd)} > ~/{rdir}/batch.log 2>&1 < /dev/null & "
                  f"echo $! > ~/{rdir}/batch.pid; echo started")

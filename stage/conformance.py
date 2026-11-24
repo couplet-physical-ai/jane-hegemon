@@ -97,10 +97,16 @@ def expected(exam: dict) -> dict:
         "vla_record": {"hz": rec.get("hz"), "px": rec.get("px")} if rec.get("train_cells") else None,
         "blowup": exam.get("blowup"),
         "backend": exam.get("backend", "isaac"),
+        **_boot_expected(exam),   # D109 rule 2 (stage/bootconf.py): only with the key `lane_boot`
         "reflex_key": (exam.get("veil") or {}).get("reflex_key"),
         "night_library": night.get("library"),
         "night_gpu_train": night.get("gpu_train"),
     }
+
+
+def _boot_expected(exam: dict) -> dict:
+    from stage import bootconf as BC  # noqa: PLC0415
+    return BC.expected(exam)
 
 
 def task_json_shas(exam: dict) -> dict:
@@ -141,6 +147,9 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
     chk("round job lab_commit", exp["lab_commit"], lambda: str(R.EXAM.get("lab_commit") or X.lab_commit()))
     chk("round job blowup", exp["blowup"], lambda: R.exam_job_keys(R.EXAM).get("blowup", R.EXAM.get("blowup")))
     chk("round job backend", exp["backend"], lambda: R.EXAM.get("backend", "isaac"))
+    from stage import bootconf as BC  # noqa: PLC0415 - D109 rule 2: rows only with the key `lane_boot`
+    for name, want, fn in BC.host_checks(exp):
+        chk(name, want, fn)
     from stage import box as B  # noqa: PLC0415
     from night import jlbuild as JL  # noqa: PLC0415
     want_lib = JL.check_key(exp["night_library"]) if exp["night_library"] else None
@@ -198,6 +207,7 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
         ("compiled job lab_commit", exp["lab_commit"], lambda: dev().get("lab_commit")),
         ("compiled job blowup", exp["blowup"], lambda: dev().get("blowup")),
         ("compiled job backend", exp["backend"], lambda: dev().get("backend")),
+        *__import__("stage.bootconf", fromlist=["compiled_rows"]).compiled_rows(exp, dev),   # D109 rule 2, key only
         ("compiled hooks within the exam's", True,
          lambda: all(set(c.get("hooks") or []) <= allowed for c in dev()["cells"] + day()["cells"])),
         ("compiled P4a lab_dressing", exp["lab_dressing"],
@@ -480,6 +490,9 @@ def check(run: Path, tag: str, boxes: bool = True, exam_path: str | None = None)
             reps = list(ex.map(lambda b: probe_box(b, params), bl))
         for r in reps:
             rows += box_checks(r, exp, want_src)
+        if exp.get("lane_boot"):   # D109 rule 2 (stage/bootconf.py): one more bounded probe per box, only with the key
+            from stage import bootconf as BC  # noqa: PLC0415
+            rows += BC.box_rows(bl, exp, params)
     bad = [r for r in rows if r["ok"] is False]
     warn = [r for r in rows if r["ok"] is None]
     out = {"ts": iso(), "tag": tag, "run": str(run), "exam": str(ep), "expected": exp, "bundle": want_src,
@@ -506,6 +519,7 @@ def summary(rep: dict) -> str:
 
 # rows that describe the apparatus NOW (repairable) vs lanes and nights that already ran (history)
 STATE_KEYS = ("READY.json lab_commit", "lab tree REVISION", "running episodes' lab", "dressing layer id in the box bundle")
+STATE_KEYS += ("lab tree boot flag (learning/eval/batch.py boot_args)", "running servers' boot (LAB_BOOT -> --mode)")   # D109
 
 
 def live_rows(rep: dict) -> list[dict]:
