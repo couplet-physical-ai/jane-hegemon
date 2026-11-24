@@ -91,6 +91,40 @@ class Stage(unittest.TestCase):
             self.assertIn('string finger_pads = "compliant"\n            string lift_height = "max"', txt)
             self.assertEqual(txt.replace('\n            string finger_pads = "compliant"', ""), plain)
 
+    def test_actuators_variant_only_when_asked(self):
+        """task.json actuators selects the cell's actuators variant on /World/Bench (D103); absent, the text is unchanged;
+        a lab pin whose cell has no actuators variant set, or an unknown value, is refused."""
+        with tempfile.TemporaryDirectory() as d:
+            lab = Path(d) / "lab"
+            (lab / "scenes" / "stage").mkdir(parents=True)
+            (lab / KS.LAB_STAGE).write_text('#usda 1.0\n(\n    customLayerData = {\n        dictionary renderSettings = {\n'
+                                            '        }\n    }\n)\ndef PhysicsScene "PhysicsScene" (\n)\n{\n}\n')
+            (lab / KS.CELL).parent.mkdir(parents=True, exist_ok=True)
+            (lab / KS.CELL).write_text('#usda 1.0\ndef Xform "OpenYAMCell" (\n)\n{\n    variantSet "finger_pads" = {\n    }\n}\n')
+            setting = Path(d) / "setting.usda"
+            setting.write_text("#usda 1.0\n")
+            kit = {"condition": "nominal", "seed": 1, "layout": {"items": {}, "lights": {}, "joints": {}}}
+            plain = KS.stage_text({"id": "T999"}, setting, kit, lab)
+            self.assertNotIn("actuators", plain)
+            with self.assertRaises(ValueError):   # an old lab pin: the selection would be ignored silently
+                KS.stage_text({"id": "T999", "actuators": "recorded"}, setting, kit, lab)
+            (lab / KS.CELL).write_text('#usda 1.0\ndef Xform "OpenYAMCell" (\n)\n{\n    variantSet "actuators" = {\n    }\n}\n')
+            with self.assertRaises(ValueError):   # the first build (lab 68cf311): no drive envelope
+                KS.stage_text({"id": "T999", "actuators": "recorded"}, setting, kit, lab)
+            (lab / KS.CELL).write_text('#usda 1.0\ndef Xform "OpenYAMCell" (\n)\n{\n    variantSet "actuators" = {\n'
+                                       '        "recorded" {\n            over "j" (\n                prepend apiSchemas = '
+                                       '["PhysxDrivePerformanceEnvelopeAPI:angular"]\n            ) {\n            }\n'
+                                       '        }\n    }\n}\n')
+            with self.assertRaises(ValueError):
+                KS.stage_text({"id": "T999", "actuators": "stiff"}, setting, kit, lab)
+            self.assertEqual(KS.stage_text({"id": "T999"}, setting, kit, lab), plain)
+            txt = KS.stage_text({"id": "T999", "actuators": "recorded"}, setting, kit, lab)
+            self.assertIn('variants = {\n            string actuators = "recorded"\n            string lift_height = "max"', txt)
+            self.assertEqual(txt.replace('\n            string actuators = "recorded"', ""), plain)
+            both = KS.stage_text({"id": "T999", "actuators": "recorded", "finger_pads": "compliant"}, setting, kit, lab)
+            self.assertIn('string actuators = "recorded"\n            string finger_pads = "compliant"\n'
+                          '            string lift_height = "max"', both)
+
     def test_resqueeze_world_key_only_when_asked(self):
         """task.json resqueeze: true writes the lineage-10 world key (D99 note 17) into the root layer; absent, unchanged."""
         with tempfile.TemporaryDirectory() as d:
