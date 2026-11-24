@@ -433,3 +433,53 @@ test("D95: a night voided for a rig fault (night-void.json) is left out of the c
   assert.deepEqual(after.nightsVoided, [1]);
   assert.equal(after.outOfTime, undefined);
 });
+
+// D104: the operator's annotations and the start-library offset (real lineage 6-8 records are not needed: a run dir in tmp)
+test("D104: an annotation makes a measured loss untested (numbers kept as recorded); retry/carried; the shared offset note", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { annotate, buildLedger, effectCells, untested } = await import("../components.ts");
+  const e = annotate({ status: "measured", dO: -0.028, ciO: [-0.035, -0.021], lowerO: -0.034, dK: -0.01, dF: -0.05, verdict: "not promoted", nights: [true, false] },
+    { status: "not-measured", cause: "start-library reset (D104)", note: "ran on the raw start library f881c6c4 (reset, D104); its two drafted ideas were not measured", carried: "lineage 9 gen 1" });
+  assert.equal(e.status, "not-measured");
+  assert.equal(e.dO, undefined);
+  assert.deepEqual(e.recorded, { dO: -0.028, ciO: [-0.035, -0.021], dK: -0.01, dF: -0.05, verdict: "not promoted" });
+  assert.match(effectCells(e).verdict, /^not measured \(start-library reset \(D104\)\): untested, not weak: ran on the raw start library f881c6c4 .*; carried into lineage 9 gen 1 \(the record's ΔO -0\.028 measured the reset, not the idea\)$/);
+  // a run with one generation whose two candidates both started from a start library the champion did not
+  const t = mkdtempSync(join(tmpdir(), "jh-annot-"));
+  try {
+    const run = join(t, "lineage-8");
+    const put = (p: string, v: unknown) => { mkdirSync(join(run, p, ".."), { recursive: true }); writeFileSync(join(run, p), typeof v === "string" ? v : JSON.stringify(v)); };
+    put("seed/settings.json", "{}\n");
+    put("seed/candidate.json", JSON.stringify({ id: "g0-jane-harness-seed" }));
+    put("rounds/g0-jane-harness-seed/round.json", { library_in: join(run, "seed-library") });
+    put("seed-library.json", { library_sha: "21ad94f6" });
+    const sl = '{"start":"hybrid-rs-2"}\n';
+    for (const [id, extra] of [["g1-aaaaaaaaaaaaaaaa", {}], ["g1-bbbbbbbbbbbbbbbb", { "skills/realtime/SKILL.md": "Name the item before you agree to a new target.\n" }]] as const) {
+      put(`gens/gen-1/cands/${id}/candidate.json`, { id, label: id.slice(0, 6), changed: Object.keys({ "start-library.json": 1, ...extra }) });
+      put(`gens/gen-1/cands/${id}/settings.json`, "{}\n");
+      put(`gens/gen-1/cands/${id}/start-library.json`, sl);
+      for (const [p, v] of Object.entries(extra)) put(`gens/gen-1/cands/${id}/${p}`, v);
+      put(`rounds/${id}/round.json`, { start_library: { library_sha: "f881c6c47fa3d3c6" }, nights: [{ shipped: true }, { shipped: false }] });
+    }
+    put("gens/gen-1/record.json", { gen: 1, championBefore: "g0-jane-harness-seed", at: "x", winner: null, candidates: ["g1-aaaaaaaaaaaaaaaa", "g1-bbbbbbbbbbbbbbbb"].map((id) => ({ id, label: id.slice(0, 6), passed: false,
+      compare: { objective: { cand: 0.84, champ: 0.87, delta: -0.03, ci90: [-0.04, -0.02], lower: -0.04 }, categories: {}, score: { cand: 0, champ: 0, delta: 0 }, scenarios: [], n: [1, 1] } })) });
+    const { priorCandidates } = await import("../pack.ts");
+    const plain = buildLedger(priorCandidates(t), t, {});
+    for (const c of plain.candidates) {
+      assert.equal(c.effect.status, "measured");
+      assert.match(effectCells(c.effect).verdict, /all 2 candidates of the generation started from the start library f881c6c4; the champion's cells ran on its library 21ad94f6 \(D104: a shared start-library offset/);
+    }
+    const ann = buildLedger(priorCandidates(t), t, {
+      "lineage-8/g1-aaaaaaaaaaaaaaaa": { status: "not-measured", cause: "start-library reset (D104)", note: "the reset itself", retry: false },
+      "lineage-8/g1-bbbbbbbbbbbbbbbb": { status: "not-measured", cause: "start-library reset (D104)", note: "ran on the raw start library" } });
+    assert.deepEqual(ann.candidates.map((c) => c.effect.status), ["not-measured", "not-measured"]);
+    // retriable: the realtime idea; never the start-library component or the reset candidate itself
+    const files = ["settings.json", "skills/realtime/SKILL.md", "start-library.json"];
+    assert.deepEqual(untested(ann, { "settings.json": "{}\n" }, files).map((c) => c.file), ["skills/realtime/SKILL.md"]);
+    assert.deepEqual(untested(ann, { "settings.json": "{}\n" }, files, new Set(["g1-bbbbbbbbbbbbbbbb"])), []);   // carried this generation
+  } finally {
+    rmSync(t, { recursive: true, force: true });
+  }
+});

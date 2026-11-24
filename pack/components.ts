@@ -16,7 +16,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Files, RunScore } from "../../hegemon/core/pack.ts";
 import { championEvalsAt, changeSet, layerOf, type PriorCandidate, priorCandidates, veilHits } from "./pack.ts";
@@ -177,6 +177,16 @@ export interface Effect {
   categories?: Record<string, { d: number; n: number }>;
   /** L2-on LLM calls per shift, paired dev-on cells (known scenarios) */
   dCalls?: number; nCalls?: number;
+  /** D104: what an operator annotation (lineages/component-annotations.json) replaced: the numbers the generation's
+   * record gave, kept for the record; never read as this candidate's effect */
+  recorded?: { dO?: number; ciO?: [number, number]; dK?: number; dF?: number; verdict?: string };
+  /** D104: a later generation carries it (an operator carry), e.g. "lineage 9 gen 1" */
+  carried?: string;
+  /** D104: false = not offered as a retry (e.g. the start-library reset itself); absent = retriable when untested */
+  retry?: boolean;
+  /** D104: its round started from a start library the champion's cells did not run on (a shared offset when every
+   * candidate of the generation did): "start library <sha> vs the champion's <sha>" */
+  startOffset?: string;
   /** per night: did it ship a library */
   nights?: boolean[];
   /** secondary gates it failed, by kind ("LLM calls", "regression", ...) */
@@ -433,7 +443,50 @@ const lineageNum = (s: string) => Number(/(\d+)$/.exec(s)?.[1] ?? 0);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "candidate";
 
 /** Every earlier candidate's components, with its effect, oldest first (lineage, then generation, then id). */
-export function buildLedger(prior: PriorCandidate[], runsRoot: string): Ledger {
+/** D104: the operator's annotations of the ledger (lineages/component-annotations.json, in the repo, outside the
+ * digest): `candidates["lineage-K/<id>"] = {status, cause, note, carried?, retry?}` replaces a candidate's effect status
+ * (its record's numbers move to `recorded`). The generator reads it on every build; a missing file changes nothing. */
+export interface Annotation { status?: Effect["status"]; cause?: string; note?: string; carried?: string; retry?: boolean }
+export const ANNOTATIONS = join(dirname(fileURLToPath(import.meta.url)), "..", "lineages", "component-annotations.json");
+export function readAnnotations(path = process.env.JH_COMPONENT_ANNOTATIONS ?? ANNOTATIONS): Record<string, Annotation> {
+  const v = readJson<{ candidates?: Record<string, Annotation> }>(path);
+  return v?.candidates && typeof v.candidates === "object" ? v.candidates : {};
+}
+
+export function annotate(e: Effect, a: Annotation | undefined): Effect {
+  if (!a) return e;
+  const out: Effect = { ...e };
+  if (a.status && a.status !== e.status) {
+    if (e.status === "measured") {
+      out.recorded = { ...(e.dO !== undefined ? { dO: e.dO, ciO: e.ciO } : {}), ...(e.dK !== undefined ? { dK: e.dK } : {}),
+        ...(e.dF !== undefined ? { dF: e.dF } : {}), ...(e.verdict ? { verdict: e.verdict } : {}) };
+      for (const k of ["dO", "ciO", "lowerO", "dK", "ciK", "lowerK", "dF", "ciF", "lowerF", "categories", "dCalls", "nCalls", "gates",
+        "regressionFailed", "guardFailed"] as const) delete out[k];
+    }
+    out.status = a.status;
+  }
+  if (a.cause) out.cause = a.cause;
+  if (a.note) out.note = a.note;
+  if (a.carried) out.carried = a.carried;
+  if (a.retry === false) out.retry = false;
+  return out;
+}
+
+/** D104: the start library a round started from that the champion's round did not (the reset offset), or null. */
+export function startOffset(runDir: string, id: string, champion: string | undefined): string | null {
+  if (!champion || champion === id) return null;
+  type R = { library_in?: string; start_library?: { library_sha?: string } };
+  const r = readJson<R>(join(runDir, "rounds", id, "round.json"));
+  const sha = r?.start_library?.library_sha?.slice(0, 8);
+  if (!sha) return null;
+  const c = readJson<R>(join(runDir, "rounds", champion, "round.json"));
+  const csha = c?.start_library?.library_sha?.slice(0, 8) ??
+    readJson<{ library_sha?: string }>(`${(c?.library_in ?? "").replace(/\/+$/, "")}.json`)?.library_sha?.slice(0, 8);
+  if (csha && csha === sha) return null;
+  return `started from the start library ${sha}; the champion's cells ran on ${csha ? `its library ${csha}` : "its own library"}`;
+}
+
+export function buildLedger(prior: PriorCandidate[], runsRoot: string, annotations: Record<string, Annotation> = readAnnotations()): Ledger {
   const sorted = [...prior].sort((a, b) => lineageNum(a.lineage) - lineageNum(b.lineage) || a.gen - b.gen || a.id.localeCompare(b.id));
   const led: Ledger = {
     version: 1,
@@ -444,7 +497,14 @@ export function buildLedger(prior: PriorCandidate[], runsRoot: string): Ledger {
   const usedIds = new Set<string>();
   for (const p of sorted) {
     const lin = lineageNum(p.lineage);
-    const effect = candidateEffect(join(runsRoot, p.lineage), p.gen, p.id, p.verdict);
+    const effect = annotate(candidateEffect(join(runsRoot, p.lineage), p.gen, p.id, p.verdict), annotations[`${p.lineage}/${p.id}`]);
+    try {
+      const off = startOffset(join(runsRoot, p.lineage), p.id, effect.champion ??
+        readJson<{ championBefore?: string }>(join(runsRoot, p.lineage, "gens", `gen-${p.gen}`, "record.json"))?.championBefore);
+      if (off) effect.startOffset = off;
+    } catch {
+      // a note only
+    }
     const base = p.base ?? {};
     // what it was: classified against the components of every earlier candidate, with its own lineage's seed as base
     const earlier = led.components.filter((c) => c.lineage < lin || (c.lineage === lin && c.gen < p.gen));
@@ -483,6 +543,15 @@ export function buildLedger(prior: PriorCandidate[], runsRoot: string): Ledger {
     // a combination or ablation: its components stay out of matching (their lines are the constituents'), but its
     // effect is the evidence for the stack; record it on the ledger row above
     if (cls.kind !== "new") led.components.push(...comps.map((c) => ({ ...c, promising: null, adds: [], removes: [] })));
+  }
+  // D104: a generation whose every candidate started from a start library its champion's cells did not run on shares
+  // that offset: its deltas against the champion all carry it (compare them with each other, not with the champion)
+  const byGen = new Map<string, LedgerCandidate[]>();
+  for (const c of led.candidates) byGen.set(`${c.lineage}/${c.gen}`, [...(byGen.get(`${c.lineage}/${c.gen}`) ?? []), c]);
+  for (const cs of byGen.values()) {
+    if (cs.length < 2 || !cs.every((c) => c.effect.startOffset)) continue;
+    for (const c of cs) c.effect.startOffset = `all ${cs.length} candidates of the generation ${c.effect.startOffset} (D104: a shared ` +
+      "start-library offset: compare them with each other, not with the champion)";
   }
   return led;
 }
@@ -647,7 +716,9 @@ export function effectCells(e: Effect): { k: string; f: string; cats: string; ca
   if (e.status === "not-measured")
     return { k: "untested", f: "untested", cats: "-", calls: "-", nights, verdict: e.cause === "lane-starved nights"
       ? "not measured, lane-starved: untested (lane-starved nights), deserves a fair retry"
-      : `not measured (${e.cause ?? "?"}): untested, not weak` };
+      : `not measured (${e.cause ?? "?"}): untested, not weak${e.note && e.recorded ? `: ${e.note}` : ""}` +
+        `${e.carried ? `; carried into ${e.carried}` : ""}${e.retry === false ? "; not a retry" : ""}` +
+        `${e.recorded?.dO !== undefined ? ` (the record's ΔO ${sgn(e.recorded.dO)} measured the reset, not the idea)` : ""}` };
   if (e.status !== "measured") return { k: "-", f: "-", cats: "-", calls: "-", nights, verdict: `${e.status}${e.note ? `: ${e.note}` : ""}` };
   const cats = Object.entries(e.categories ?? {})
     .filter(([, v]) => Math.abs(v.d) >= 0.05)
@@ -662,6 +733,7 @@ export function effectCells(e: Effect): { k: string; f: string; cats: string; ca
     calls: typeof e.dCalls === "number" ? sgn(e.dCalls, 2) : "-",
     nights,
     verdict: `${e.promoted ? "promoted" : (e.verdict ?? "measured")}${e.gates?.length ? `; failed: ${e.gates.join(", ")}` : ""}` +
+      (e.startOffset ? `; ${e.startOffset}` : "") +
       (e.outOfTime?.some(Boolean) ? `; ${e.outOfTime.filter(Boolean).length} of ${e.outOfTime.length} nights ran out of time` +
         (e.laneStarved ? " (lane-starved: the night outcome says nothing about the idea; the dev delta vs the same-generation champion stands)" : "") : ""),
   };
@@ -717,7 +789,9 @@ function carriesStartLibrary(led: Ledger, c: LedgerCandidate): boolean {
 /** D104: bases the lineage's current library already contains (pack.ts containedBases: a candidate whose only change is
  * a start library whose design the seed library descends from): `skip` are never the base; `notes` say why for each
  * one that would otherwise have been it. */
-export interface ContainedBases { skip: ReadonlySet<string>; notes: string[] }
+export interface ContainedBases { skip: ReadonlySet<string>; notes: string[];
+  /** D104 addendum: candidates this generation's operator carries already (not offered again as untested retries) */
+  carriedNow?: ReadonlySet<string> }
 const NO_CONTAINED: ContainedBases = { skip: new Set(), notes: [] };
 
 export function stackBase(led: Ledger, skip: ReadonlySet<string> = new Set()): LedgerCandidate | null {
@@ -763,7 +837,7 @@ export function stackBaseDossier(led: Ledger, champion: Files, allowed?: string[
   const ci = (x?: [number, number]) => (x ? ` (CI90 ${f3(x[0])}, ${f3(x[1])})` : "");
   const what = b.kind === "combination" && b.includes?.length ? `a combination of ${b.includes.join(" + ")}` :
     b.kind === "ablation" ? "an ablation" : "a new mechanism";
-  const unt = [...new Set(untested(led, champion, allowed).map((c) => c.id.split("/").slice(0, 3).join("/")))];
+  const unt = [...new Set(untested(led, champion, allowed, contained.carriedNow).map((c) => c.id.split("/").slice(0, 3).join("/")))];
   const lines = [
     ...was,
     "", "## The base to stack on: the strongest partial win so far (overseer, Nov 19)", "",
@@ -924,7 +998,17 @@ export function componentsDossier(led: Ledger, champion: Files, allowed?: string
     lines.push("", "### Promising components: their changed lines (`+` added, `-` removed, against that lineage's seed harness)", "");
     render(shown, true);
   }
-  const unt = untested(led, champion, allowed);
+  const allUnt = untested(led, champion, allowed, contained.carriedNow);
+  const reset = allUnt.filter((c) => /start-library reset/.test(c.effect.cause ?? ""));
+  const unt = allUnt.filter((c) => !reset.includes(c));
+  if (reset.length) {
+    lines.push("", "### Untested components (measured on a reset start library, D104): untested, not weak", "",
+      "These candidates started from a raw start library instead of the current library, so their score measured that " +
+        "reset, not their idea (every candidate of that generation lost about the same). Their effect is unknown, not " +
+        "zero. A later candidate may carry one on the current library, without start-library.json (a re-run of it is " +
+        "not a near-duplicate).", "");
+    render(reset, false);
+  }
   if (unt.length) {
     lines.push("", "### Untested components (their nights ran out of time): untested, not weak", "",
       "These candidates' nights all hit the wall cap before any rehearsal finished, so nothing could ship and dev never " +
@@ -942,14 +1026,15 @@ export function componentsDossier(led: Ledger, champion: Files, allowed?: string
 
 /** Components never measured because their nights were cut off (Effect status not-measured), not already in the
  * champion, in files this lineage's candidates may change. */
-export function untested(led: Ledger, champion: Files, allowed?: string[]): Component[] {
+export function untested(led: Ledger, champion: Files, allowed?: string[], carriedNow: ReadonlySet<string> = new Set()): Component[] {
   const champ = entriesOf(champion);
   const inChamp = (sig: string) => {
     const i = sig.indexOf(":+");
     return champ.get(sig.slice(0, i))?.has(sig.slice(i + 2)) ?? false;
   };
-  return led.components.filter((c) => c.effect.status === "not-measured" && c.adds.length &&
-    (!allowed || allowed.includes(c.file)) && c.adds.some((x) => !inChamp(x)));
+  return led.components.filter((c) => c.effect.status === "not-measured" && c.effect.retry !== false && !carriedNow.has(c.candidate) &&
+    !(c.file === "start-library.json" && /start-library reset/.test(c.effect.cause ?? "")) &&   // D104: the reset is no idea
+    c.adds.length && (!allowed || allowed.includes(c.file)) && c.adds.some((x) => !inChamp(x)));
 }
 
 /** The ledger as JSON (lineages/components.json, <runDir>/components.json): no signatures, no raw lines. */
@@ -981,9 +1066,14 @@ export function ledgerMarkdown(led: Ledger, at = new Date().toISOString()): stri
     `Rule: promising = measured, no regression- or guard-gate failure, and a CI-positive or point-positive ΔK or ΔF ` +
       `(or a CI-positive objective), or a condition category up by >= ${CATEGORY_MIN} on >= ${CATEGORY_CELLS} paired cells.`, "",
     `**${led.components.length} components from ${led.candidates.length} candidates; ${promising.length} promising; ` +
-      `${led.components.filter((c) => c.effect.status === "not-measured").length} untested (night cutoff).**`, "",
+      `${led.components.filter((c) => c.effect.status === "not-measured").length} untested (night cutoff` +
+      `${led.components.some((c) => /start-library reset/.test(c.effect.cause ?? "")) ? " or start-library reset" : ""}).**`, "",
     "Status `not-measured (night cutoff)`: every night hit its wall cap before any rehearsal finished, so nothing could " +
-      "ship and dev never ran (D28). Untested, not weak: never read it as a zero effect.", "",
+      "ship and dev never ran (D28). Status `not-measured (start-library reset (D104))`: an operator annotation " +
+      "(lineages/component-annotations.json): the candidate ran on a raw start library instead of its lineage's library, so " +
+      "its delta measured the reset, not the idea. Untested, not weak: never read it as a zero effect. A row noting a shared " +
+      "start-library offset (D104): every candidate of that generation started from a start library the champion's cells " +
+      "did not run on; compare them with each other, not with the champion.", "",
     "| component | lineage, gen | layer | verdict | ΔK (CI90) | ΔF (CI90) | categories Δ (cells) | Δ LLM calls/shift | nights shipped | promising |",
     "|---|---|---|---|---|---|---|---|---|---|",
   ];

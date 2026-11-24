@@ -1,0 +1,23 @@
+{
+ "_doc": "D104: operator annotations of the component ledger (pack/components.ts readAnnotations; the ledger's generator reads this file on every build, so lineages/components.json and COMPONENTS.md carry it from the next rebuild on). candidates[\"lineage-K/<candidate id>\"] = {status, cause, note, carried?, retry?}: replaces the candidate's effect status; the generation record's numbers move to effect.recorded. Never edit lineages/components.json by hand.",
+ "candidates": {
+  "lineage-8/g1-e1787556e91e96dc": {
+   "status": "not-measured",
+   "cause": "start-library reset (D104)",
+   "note": "ran on the raw start library f881c6c4 (reset, D104); its two drafted ideas were not measured. This candidate is the reset itself: lineage 8's seed library already descends from hybrid-rs-2",
+   "retry": false
+  },
+  "lineage-8/g1-24e52c9ffeb41b3c": {
+   "status": "not-measured",
+   "cause": "start-library reset (D104)",
+   "note": "ran on the raw start library f881c6c4 (reset, D104); its two drafted ideas were not measured",
+   "carried": "lineage 9 gen 1"
+  },
+  "lineage-8/g1-b91946183cbce709": {
+   "status": "not-measured",
+   "cause": "start-library reset (D104)",
+   "note": "ran on the raw start library f881c6c4 (reset, D104); its two drafted ideas were not measured",
+   "carried": "lineage 9 gen 1"
+  }
+ }
+}

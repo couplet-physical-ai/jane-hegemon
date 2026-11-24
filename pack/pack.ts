@@ -2463,7 +2463,8 @@ export function containedBases(led: Ledger, prior: PriorCandidate[], key: StartL
 /** D62: the dossier's component ledger section (and the pack's snapshot <runDir>/components.json). Fails open: a
  * ledger that cannot be built leaves a one-line note, never a failed generation. `startKey` (D104): the exam's start
  * libraries, so a base the seed library already contains is not offered as the base. */
-export function componentsSection(runDir: string, champion: Files, allowed: string[], runsRoot?: string, startKey?: StartLibraryKey): string[] {
+export function componentsSection(runDir: string, champion: Files, allowed: string[], runsRoot?: string, startKey?: StartLibraryKey,
+  carriedNow: ReadonlySet<string> = new Set()): string[] {
   let led: Ledger;
   try {
     led = ledgerFor(runsRoot, Date.now(), true);
@@ -2490,7 +2491,7 @@ export function componentsSection(runDir: string, champion: Files, allowed: stri
     baseFiles = undefined;
   }
   try {
-    return componentsDossier(led, champion, allowed, baseFiles, contained);
+    return componentsDossier(led, champion, allowed, baseFiles, { skip: new Set(), notes: [], ...contained, carriedNow });
   } catch {
     return ["", "## Component ledger (D62)", "", "Not available this generation (the section could not be written)."];
   }
@@ -3240,7 +3241,8 @@ export default function janePack(): Pack {
           ? pairingDossier(await pairingUpdate(context.runDir, context.generation - 1)).map((l) => `\n${l}`).join("") : "");
       if (!noveltyOn() || context.domain?.name !== "harness") return text;
       return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
-        `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile), undefined, examFile.start_library).map((l) => `\n${l}`).join("")}` +
+        `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile), undefined, examFile.start_library,
+          new Set((plan?.carry.drafts ?? []).map((d) => d.round))).map((l) => `\n${l}`).join("")}` +
         `${diagnosisDossier(readDiagnosis()).map((l) => `\n${l}`).join("")}` +
         `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
         `${(context.runDir ? timeBudgetDossier(context.runDir, 120, vlmOn(examFile) && vlmRefreshOn(examFile)
