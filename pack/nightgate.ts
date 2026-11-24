@@ -278,7 +278,9 @@ export function offsetOf(stored: RunScore[], repeat: RunScore[], positions: numb
  * 3-decimal rounding: the same resampling loop (the same seeded draws, the same pairing by rep), so r3 of these equal
  * compare()'s numbers (tested), plus the SD of the bootstrap differences. The night term uses these, never the rounded
  * ones (the core's are still shown). */
-export interface RawCompare { delta: number; lower: number; sdBoot: number; resamples: number }
+export interface RawCompare { delta: number; lower: number; sdBoot: number; resamples: number;
+  /** each rule part's delta and one-sided lower bound, unrounded (the same resamples) */
+  parts?: Record<string, { delta: number; lower: number }> }
 
 export function compareRaw(cand: RunScore[], champ: RunScore[], rule: PromotionRule): RawCompare {
   const group = (runs: RunScore[]) => {
@@ -296,6 +298,7 @@ export function compareRaw(cand: RunScore[], champ: RunScore[], rule: PromotionR
   const random = seededRandom(`${rule.seed}:${scenarios.join(",")}`);
   const draw = (rows: RunScore[]) => rows.map(() => rows[Math.floor(random() * rows.length)]);
   const parts = rule.parts && Object.keys(rule.parts).length > 0 ? rule.parts : undefined;
+  const partDiffs: Record<string, number[]> = Object.fromEntries(Object.keys(parts ?? {}).map((p) => [p, [] as number[]]));
   const diffs: number[] = [];
   for (let i = 0; i < rule.resamples; i += 1) {
     let a: RunScore[];
@@ -317,15 +320,24 @@ export function compareRaw(cand: RunScore[], champ: RunScore[], rule: PromotionR
       b = scenarios.flatMap((s) => draw(hs.get(s) ?? []));
     }
     diffs.push(objective(a, cap, w, parts) - objective(b, cap, w, parts));
+    for (const p of Object.keys(partDiffs)) {
+      partDiffs[p].push(objective(a.filter((r) => r.part === p), cap, w) - objective(b.filter((r) => r.part === p), cap, w));
+    }
   }
   diffs.sort((x, y) => x - y);
   const a = scenarios.flatMap((s) => cs.get(s) ?? []);
   const b = scenarios.flatMap((s) => hs.get(s) ?? []);
   const q = (p: number) => diffs[Math.floor(p * (diffs.length - 1))];
+  const rawParts: Record<string, { delta: number; lower: number }> = {};
+  for (const [p, d] of Object.entries(partDiffs)) {
+    d.sort((x, y) => x - y);
+    rawParts[p] = { delta: objective(a.filter((r) => r.part === p), cap, w) - objective(b.filter((r) => r.part === p), cap, w),
+      lower: d[Math.floor((1 - rule.confidence) * (d.length - 1))] };
+  }
   const mb = avg(diffs);
   const sdBoot = diffs.length > 1 ? Math.sqrt(diffs.reduce((s, x) => s + (x - mb) ** 2, 0) / (diffs.length - 1)) : 0;
   return { delta: objective(a, cap, w, parts) - objective(b, cap, w, parts), lower: q(1 - rule.confidence), sdBoot,
-    resamples: diffs.length };
+    resamples: diffs.length, ...(parts ? { parts: rawParts } : {}) };
 }
 
 /** The stored rows restricted to the re-scored libraries (score = their mean): the drift comparison's stored side. */
@@ -436,7 +448,14 @@ export function nightVerdict(cand: RunScore[], status: BaselineStatus, rule: Pro
   const raw = compareRaw(cand, status.pooled.rows, rule);
   const term = nightTerm(raw.delta, raw.lower, n, status.pooled.m, z, g.sigmaN);
   const sg = selectionGate(cmp, rule);
-  const reasons = sg.reasons.filter((r) => !r.startsWith("objective lower bound "));
+  // the parts' non-inferiority from the unrounded part bounds too (the core's rounded ones shown in compare)
+  const reasons = sg.reasons.filter((r) => !r.startsWith("objective lower bound ") && !/^part \S+( lower bound|: no paired runs)/.test(r));
+  for (const [name, p] of Object.entries(rule.parts ?? {})) {
+    if (p.tol === undefined) continue;
+    const c = raw.parts?.[name];
+    if (!c) reasons.push(`part ${name}: no paired runs`);
+    else if (!(c.lower > -p.tol)) reasons.push(`part ${name} lower bound ${r4(c.lower)} <= -${p.tol} (delta ${r4(c.delta)}, unrounded)`);
+  }
   if (!(term.lowerN > 0)) {
     reasons.unshift(`objective lower bound with the night term ${r4(term.lowerN)} <= 0 (delta ${r4(raw.delta)}, ` +
       `lower ${r4(raw.lower)} unrounded (core shows ${cmp.objective.delta} / ${cmp.objective.lower}), SE_cells ${r4(term.seCells)}, ` +

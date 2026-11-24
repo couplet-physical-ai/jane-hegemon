@@ -125,9 +125,8 @@ test("first in, first out across generations: a carried idea is tested before th
     assert.deepEqual(req3.map((r) => r.label), ["null-candidate", "carried-idea C"]);
     const c3 = JSON.parse(readFileSync(join(run, "gens", "gen-3", "carries.json"), "utf8"));
     assert.deepEqual(c3.waiting.map((w: { round: string }) => w.round), ["g2-dddddddddddddddd"]);
-    const dossier = await pack.dossier!({ generation: 3, domain: harness, champion: { ...seed, files: SEEDF }, championRuns: [], memory: [],
-      runDir: run });
-    void dossier;   // the waiting line is in the dossier only with the novelty dossier on (JH_NOVELTY); its text: testedDossier
+    // the dossier's D122 paragraph names it (testedDossier with plan.carry.waiting; the sections after the core dossier
+    // appear with the novelty dossier on, as in a live lineage: its text is checked in the last test)
     // the core's generation 3 runs C (carried); generation 4 offers D again (not carried in 3): never dropped
     const c3id = Object.keys(c3.carried)[0];
     generation(run, 3, [{ id: "g3-0000000000000000", label: "null-candidate", required: true, line: "" },
