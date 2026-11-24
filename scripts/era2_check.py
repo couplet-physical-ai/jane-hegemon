@@ -184,6 +184,10 @@ def check_ready(tasks_dir: Path = REPO / "tasks", exam: dict | None = None, lab:
                 res["tasks"][tid]["build"] = sw.get(tid) or {"errors": ["no dry-build result"]}
                 res["tasks"][tid]["errors"] += [f"build: {e}" for e in res["tasks"][tid]["build"].get("errors") or []]
     res["ok"] = all(not r["errors"] for r in res["tasks"].values())
+    if exam:   # a task and the task that supersedes it (task.json `supersedes`) never in one exam
+        from scripts import era2 as E2  # noqa: PLC0415
+        res["supersede"] = E2.supersede_problems(exam, tasks_dir)
+        res["ok"] = res["ok"] and not res["supersede"]
     return res
 
 
@@ -195,6 +199,8 @@ def text(res: dict) -> str:
                    f"{r['stages']}" + (f", accessors {len(b.get('called') or [])} called / {len(b.get('skipped') or [])} "
                                       f"skipped" if b else "")
                    + ("".join(f"\n      {e}" for e in r["errors"])))
+    for x in res.get("supersede") or []:
+        out.append(f"  FAIL {x}")
     if res.get("build_missing"):
         out.append(f"  dry build NOT run: {res['build_missing']}")
     out.append("check-ready: " + ("PASS" if res["ok"] and not res.get("build_missing") else "FAIL"))

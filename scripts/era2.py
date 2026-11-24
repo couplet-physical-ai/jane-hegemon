@@ -328,6 +328,11 @@ def trim_first_time(exam_n: dict, merged: dict, n: int) -> tuple[dict, dict]:
     if not tasks:
         return e, {"carry": []}
     own = set(((exam_n.get("first_time") or {}).get("tasks")) or {})
+    sup = {t: r["superseded_by"] for t, r in (((e.get("era2") or {}).get("reserve")) or {}).items()
+           if isinstance(r, dict) and r.get("superseded_by")}
+    gone = sorted(t for t in tasks if t in sup and t not in own)
+    for t in gone:   # superseded (scripts/era2.py plan: task.json `supersedes`): its successor takes its place
+        tasks.pop(t)
     fams = FAM.families(e)
     keep, out = {}, {}
     by: dict[int, list[str]] = {}
@@ -339,7 +344,9 @@ def trim_first_time(exam_n: dict, merged: dict, n: int) -> tuple[dict, dict]:
         for i, t in enumerate(order):
             (keep if i < k else out)[t] = tasks[t]
     info = {"kept": {str(f): sum(1 for t in keep if (FAM.spec_family(keep[t]) or 0) == f) for f in sorted(by)},
-            "carry": sorted(out)}
+            "carry": sorted(out), **({"superseded": gone} if gone else {})}
+    if gone and not out:
+        e["first_time"] = {**ft, "tasks": dict(sorted(keep.items()))}
     if not out:
         return e, info
     e["first_time"] = {**ft, "tasks": dict(sorted(keep.items()))}
@@ -417,6 +424,40 @@ def p4a_keep(conditions: list[str], k: int, seed: str = ERA2_SEED) -> list[str]:
             if groups[g] and len(pick) < k:
                 pick.append(groups[g].pop(0))
     return [c for c in conditions if c in pick]
+
+
+TID_RE = re.compile(r"^T\d{3}$")
+
+
+def supersedes_of(tj: dict | None) -> list[str]:
+    """The TIDs a task.json says it replaces (`"supersedes": "T911"` or a list): a re-authored task (new records on a new
+    world, a fixed defect) takes the old one's place; one exam never holds both."""
+    s = (tj or {}).get("supersedes")
+    return [str(x) for x in (s if isinstance(s, list) else [s] if s else []) if TID_RE.match(str(x))]
+
+
+def superseded_in(tasks_dir: Path, tids) -> dict[str, str]:
+    """{old: new} for every `new` of tids whose tasks/<new>/task.json supersedes `old` (first one wins, sorted)."""
+    out: dict[str, str] = {}
+    for t in sorted(tids):
+        for old in supersedes_of(jload(Path(tasks_dir) / t / "task.json", {})):
+            out.setdefault(old, t)
+    return out
+
+
+def exam_ids(exam: dict) -> set[str]:
+    """Every task id an exam names (scripts/lineages.py exam_task_ids): first_time tasks and dev, graduated,
+    first_time_carry."""
+    ft = exam.get("first_time") or {}
+    return (set(ft.get("tasks") or {}) | set(ft.get("dev") or []) | set((exam.get("graduated") or {}).get("tasks") or {})
+            | set((exam.get("first_time_carry") or {}).get("tasks") or {}))
+
+
+def supersede_problems(exam: dict, tasks_dir: Path) -> list[str]:
+    """A task and the task that supersedes it named in one exam (graduated, first-time or first_time_carry)."""
+    ids = exam_ids(exam)
+    return [f"{new} supersedes {old}: both are named in the exam (one exam never holds both)"
+            for old, new in sorted(superseded_in(tasks_dir, ids).items()) if old in ids]
 
 
 def ready_tasks(tasks_dir: Path, used: set[str], n: int, ledger: dict) -> dict[str, dict]:
@@ -659,6 +700,21 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     if rule_a:   # D99 note 9: the step fails on rule A
         report["ready"] = False
         report["lighting_refused"] = rule_a
+    # superseded tasks (task.json `supersedes`): a new task in this exam retires the old one to the reserve, so neither
+    # this plan nor the driver's graduation and rotation (rotate_graduation: a reserve task never comes back) nor the
+    # first-time trim (trim_first_time) puts both in one exam
+    sup = {o: t for o, t in superseded_in(tdir, list(known_new) + list(ft_new)).items()}
+    ftm_tasks = (ft_m.get("tasks") or {}) if ft_m else {}
+    for old, new in sorted(sup.items()):
+        fam_old = next((FAM.spec_family(x.get(old)) for x in (grad_m, ftm_tasks, known_new, ft_new) if old in x), None)
+        keep0 = [t for t in keep0 if t != old]
+        known_new.pop(old, None)
+        ft_new.pop(old, None)
+        reserve[old] = {"family": int(fam_old if fam_old is not None else (known_new.get(new) or ft_new.get(new) or {}).get("family") or 0),
+                        "out_at": n, "superseded_by": new, "from_lineage": (grad_m.get(old) or {}).get("from_lineage"),
+                        "why": f"superseded by {new} (its task.json `supersedes`) at the {m} -> {n} boundary: one exam "
+                               f"never holds both"}
+    report["superseded"] = dict(sorted(sup.items()))
     # the exam
     e = json.loads(json.dumps(exam_m))
     for k in ("first_time_carry",):
@@ -743,7 +799,7 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                  f"library, adopted or not. {FAMILY_SCORE_NOTE}"
                  + (" D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges "
                     "(era2.dollar_terms); only the time terms bind." if report["dollar_terms"] else ""))
-    report["problems"] = FAM.check_exam(e)
+    report["problems"] = FAM.check_exam(e) + supersede_problems(e, tdir)
     report["problems"] += [f"sense_touch: no table for profile {p_}" for p_ in e["profiles"] if p_ not in e["sense_touch"]]
     sp = seed_pages(n, e)
     if sp:
@@ -797,6 +853,8 @@ def text_report(r: dict) -> str:
             continue
         out.append(f"  family {f} ({h['short']}): {h['direct']} direct-known, {h['first_time']} first-time READY: below "
                    f"the minimum {h['min']['known']} + {h['min']['first_time']}, held to the next step")
+    for o, t in (r.get("superseded") or {}).items():
+        out.append(f"  superseded: {o} -> reserve ({t} supersedes it; one exam never holds both)")
     out.append(f"  shortfall (the step waits for these; never faked): {r['shortfall'] or 'none'}")
     c = r.get("cells_per_library") or {}
     out.append(f"  dev cells per library: {c.get('total')} (known {c.get('known')}, first-time {c.get('first_time')} at R "
