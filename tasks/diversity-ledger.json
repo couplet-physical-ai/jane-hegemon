@@ -5908,7 +5908,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 1 lab handling",
    "lineage": 9,
-   "status": "pending",
+   "status": "dropped",
    "verbs": [
     "place"
    ],
@@ -6093,6 +6093,45 @@
    ],
    "source": "tasks/T916/task.json",
    "family": "insertion-assembly"
+  },
+  {
+   "task": "T938",
+   "title": "Hold the spring catch and open the notions drawer",
+   "family": "articulated",
+   "batch": "E2 step 1 articulated",
+   "lineage": 9,
+   "status": "dropped",
+   "verbs": [
+    "push/slide",
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "catch",
+     "colour": "zinc, brass knob",
+     "material": "zinc-plated steel, brass",
+     "state": "spring catch: set back (nominal); engaged, held drawn back with one hand while the other pulls (v:caught, v:loaded)"
+    },
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "closed drawer pulled open with the other hand while the catch is held"
+    },
+    {
+     "class": "tin",
+     "colour": "steel grey, yellow label",
+     "material": "steel",
+     "state": "1.5 kg tin of upholstery nails in the drawer, the slide dragging harder (v:loaded)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "dim",
+   "challenge_recovery": "hold",
+   "challenge_recoveries": [
+    "hold"
+   ],
+   "source": "tasks/T938/task.json"
   }
  ]
 }

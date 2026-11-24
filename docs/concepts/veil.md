@@ -82,11 +82,27 @@ and seed splits, and writes DR configs. Hegemon must not pass that awareness int
 | `veil/allow.txt` | live: path + phrase exceptions; today only "digital twin" inside `jane/skills/crystallizer/` (the rehearsal tool) |
 | `scripts/veil-lint.sh` | live in CI on every PR and push; `--self-test` proves it still catches planted leaks; checks file contents and paths under `jane/` |
 | sanitizer (map, scrub, L2 fault injection) | live: `floor/` (day: work order, slot-based bench and clock via `veil.core.shift_slot`, scrubs, lint before send, seeded L2 faults) and `veil/logs.py` + `veil/code.py` + `veil/reading.py` (night workspace) |
-| camera model (R3) | live: `veil/camera.py` (`usb-v1`), applied in floor's `_frames()` to every frame the supervisor hands on, in every profile: softness, vignette, lateral aberration, white balance and tone curve, seeded sensor noise, on-camera JPEG; geometry unchanged. Plus the camera description in `jane/AGENT.md`. Built, not adopted (D45): `veil/camera2.py` (`usb-v2`), lens → RGGB sensor (datasheet-class photon and read noise, fixed pattern, flicker, exposure drift) → ISP (demosaic, colour error per camera, NR, sharpening halos, 4:2:0 MJPEG), no warp; on only under the exam key `veil.camera_model: "usb-v2"` (`floor.escalation`) |
+| camera model (R3) | live: `veil/camera.py` (`usb-v1`), applied in floor's `_frames()` to every frame the supervisor hands on, in every profile: softness, vignette, lateral aberration, white balance and tone curve, seeded sensor noise, on-camera JPEG; geometry unchanged. Plus the camera description in `jane/AGENT.md`. Built, not adopted (D45): `veil/camera2.py` (`usb-v2`), lens → RGGB sensor (datasheet-class photon and read noise, fixed pattern, flicker, exposure drift) → ISP (demosaic, colour error per camera, NR, sharpening halos, 4:2:0 MJPEG), no warp; on only under the exam key `veil.camera_model: "usb-v2"` (`floor.escalation`). Lineage 10's variant (D99 notes 10-11, era2-feed): `veil/camera3.py` (`imx678-v1`), the real cell's Anvil IMX678 camera and its MJPEG, every constant from the Sony flyer, the kit's camera docs or a measurement on real dual-OpenYAM frames; on only under `veil.camera_model: "imx678-v1"` once `lineages/lineage-10/boundary.patch` is applied (see "The feed" below) |
 | lab dressing (R3) | built, inert until an exam sets `veil.lab_dressing` (D48): `veil/dressing/`, a visual-only USD layer over the P4a stage (textured materials on visual prims, the west wall from the real lab's scan, render-only wall fixtures), sublayered at server start by `veil.dressing.batch`; P4a cells only; frozen into the digest when on |
 | lab lighting (R3) | built, inert until an exam sets `veil.lab_lighting` (D54, needs `veil.lab_dressing`): `veil/lighting/`, render-only: an LED tint on the lab's three lights (never intensity, colour temperature, exposure or size) and the lab's own still-render light transport (6/8 bounces, DLAA) in the root renderSettings (allowlist, no exposure keys), applied over the dressed root by `veil.lighting.batch`; P4a cells only; frozen into the digest when on |
 | canary probe shift | live: `python -m veil.canary`. Nov 16: FAILED twice on raw frames ("look rendered rather than photographed"); PASSED once after the camera model + camera description ($0.18, `/data/jane-hegemon/smoke/canary-cam/canary-3.json`). Nov 18: Jane questions reality on 2-4 of every 4-6 probes with v1 and with v2 (distractors_near every time); counted by reading every answer. [Finding](../findings/2026-11-18-veil-r3-camera-v2.md). Nov 18, paired today vs the lab dressing (D48): 5/6 vs 2/6 and 5/6 vs 3/6, [finding](../findings/2026-11-18-veil-r3-lab-dressing.md) |
 | the `veil` domain (`pack/domains/veil/SKILL.md`) | stub |
+
+### The feed: what the real camera does (lineage 10, era2-feed)
+
+The cell's three cameras are Anvil "60 FPS camera modules" (Sony IMX678, M12 lens, USB 2.0 UVC, MJPEG). No frame of our
+own cell exists yet; public recordings of two dual-OpenYAM cells with the same three-camera layout are the evidence
+(measured with `scripts/feed_measure.py`). Against them the old feed (`usb-v1`) is about three times too noisy and
+twice too soft at 640 px, and at the 256 px log it never reaches black (blacks lifted 3-7 DN), almost never clips, and
+casts every camera warm under every light; the real cameras use the full range, clip highlights, hold the mean
+luminance between 0.10 and 0.40 linear, and neutralise ordinary light but not warm tungsten. `veil/camera3.py`
+(`imx678-v1`) models that in physical order: lens PSF, auto exposure (band and a 1.7-stop opening limit), shot + read
+noise at the exposure's gain (dim scenes noisier), limited grey-world white balance, sRGB with true black and hard
+white, luma sharpening, MJPEG q50 4:2:0 at 640 x 480. Not modelled: the fitted lens's distortion (the real wrist
+frames look fisheye; the twin renders the standard lens: a render-side change), lateral colour and vignetting, the
+ISP's colour matrix, motion blur, rolling shutter and flicker (the hook asks for single instants), fixed pattern. Each
+parameter, its source, the real-vs-sim tables, the guards and the dev-set canary evidence:
+[lineages/lineage-10/feed.md](../../lineages/lineage-10/feed.md).
 
 ### The canary's lost answers (D69)
 
