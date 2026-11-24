@@ -144,6 +144,19 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     # robots/openyam_cell.usda, robots/docs/contact.md; absent = the cell's default). Absent: the stage text is unchanged.
     pads = task.get("finger_pads")
     pads_line = f'\n            string finger_pads = "{pads}"' if pads else ""
+    # task.json "actuators" (D103, lineage-10 world key beside finger_pads): the cell's actuators variant ("recorded" =
+    # each arm drive's maxForce = the real motor's recorded torque ceiling, bounding drive + feed-forward through PhysX's
+    # drive envelope: physical-ai-lab b36dd39+ robots/openyam_cell.usda + lab_autonomy/actuators.py + robots/docs/
+    # actuators.md; absent = the cell's default, "ideal"). Absent: the stage text is unchanged. A lab pin whose cell has
+    # no such variant (USD would ignore the selection without a word) or only the first build (68cf311, no envelope) is
+    # refused.
+    act = task.get("actuators")
+    if act and act not in ("ideal", "recorded"):
+        raise ValueError(f"{task['id']}: actuators = {act!r}: the cell's variants are ideal | recorded")
+    if act and not all(s in cell.read_text() for s in ('variantSet "actuators"', "PhysxDrivePerformanceEnvelopeAPI")):
+        raise ValueError(f"{task['id']}: actuators = {act!r} needs a lab pin whose robots/openyam_cell.usda has the "
+                         f"actuators variant set with the drive envelope (physical-ai-lab b36dd39 or later)")
+    pads_line = (f'\n            string actuators = "{act}"' if act else "") + pads_line
     props = []
     jov = {}
     if lay.get("joints"):   # D99 family 3: a condition's joint drive changes (tasks.kit.articulated); none = as before

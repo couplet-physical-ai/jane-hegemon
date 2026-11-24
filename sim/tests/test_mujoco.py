@@ -123,6 +123,31 @@ class TestModel(unittest.TestCase):
         for body in (M.BALL, M.DISH, M.BOAT, "bench_mobile_3"):
             self.assertIn(body, [b.model.body(i).name for i in range(b.model.nbody)])
 
+    def test_actuators_recorded_bounds_only_the_motor_torque(self):
+        """D103: default build has no actuator-force range anywhere; actuators="recorded" bounds each arm joint's total
+        actuator torque (gravity compensation routed through the actuator) at its motor's recorded ceiling and adds no
+        joint range, ctrl range or actuator force range."""
+        from sim.mujoco import model as M
+
+        self.assertEqual(M.model_report(M.build())["actfrclimited_joints"], [])
+        with self.assertRaises(ValueError):
+            M.build(actuators="stiff")
+        b = M.build(actuators="recorded")
+        rep = M.model_report(b)
+        self.assertEqual(rep["limited_joints"], [])
+        self.assertEqual(rep["ctrllimited_actuators"], [])
+        self.assertEqual(rep["forcelimited_actuators"], [])
+        self.assertEqual(len(rep["actfrclimited_joints"]), 14)
+        m = b.model
+        for side in ("l", "r"):
+            pre = f"bench/{'left' if side == 'l' else 'right'}_arm/follower_{side}_"
+            for k in range(1, 7):
+                j = m.joint(pre + f"joint{k}")
+                self.assertEqual(list(m.jnt_actfrcrange[j.id]), [-M.RECORDED_CEILING[k], M.RECORDED_CEILING[k]])
+                self.assertTrue(m.jnt_actgravcomp[j.id])
+            self.assertEqual(list(m.jnt_actfrcrange[m.joint(pre + "finger_joint1").id]), [-571.6, 571.6])
+        self.assertEqual(b.meta["applied"]["actuators"]["variant"], "recorded")
+
     def test_missing_object_removes_bodies_and_their_meshes(self):
         from sim.mujoco import model as M
 

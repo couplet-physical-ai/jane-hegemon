@@ -67,14 +67,14 @@ def install_ops(server) -> None:
 
 
 def make_server(port: int, params: dict | None = None, overrides: dict | None = None, scene_xml=None, contact=None,
-                host: str = "127.0.0.1"):
+                host: str = "127.0.0.1", actuators: str = "ideal"):
     from openyam_bench.description import default_description
     from openyam_bench.server.core import BenchServer
 
     from .backend import MuJoCoBackend
 
     desc = default_description("mujoco")
-    be = MuJoCoBackend(desc, scene_xml=scene_xml, params=params, overrides=overrides, contact=contact)
+    be = MuJoCoBackend(desc, scene_xml=scene_xml, params=params, overrides=overrides, contact=contact, actuators=actuators)
     plugins = []
     try:  # chaos v2 control stalls (chaos.stall_hold / stall_release): backend-agnostic, they act on the BenchServer's
         # arm controllers (the trajectory clock), not on the sim; passive unless a temporal scenario calls them
@@ -108,11 +108,13 @@ def main(argv=None) -> int:
     ap.add_argument("--params")
     ap.add_argument("--overrides")
     ap.add_argument("--scene")
+    ap.add_argument("--actuators", default="ideal", choices=("ideal", "recorded"),
+                    help="D103: recorded = the motors' recorded torque ceilings (default ideal = as before)")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     params = json.loads(Path(a.params).read_text()) if a.params else None
     ov = json.loads(Path(a.overrides).read_text()) if a.overrides else None
-    srv = make_server(a.port, params=params, overrides=ov, scene_xml=a.scene, host="127.0.0.1")
+    srv = make_server(a.port, params=params, overrides=ov, scene_xml=a.scene, host="127.0.0.1", actuators=a.actuators)
     srv.run(serve_network=True)
     return 0
 

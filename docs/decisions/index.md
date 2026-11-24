@@ -6078,6 +6078,24 @@ again; fixed at lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2
   past score is re-stated.
 - **Not confused with note 16.** The arm's own position error under load (about 2.7 mm at T985's grasp) is a
   separate effect; the pad worker's report gives both numbers apart.
+- **Result (era2-pads, Nov 24 ~02:10Z; lab 8c6d763, 8f26a40; jh 6a643b1, 49996c7; lab branch `pads-default`
+  25778ef, not merged).**
+  - **Whose bug:** ours. The light "find" before a force close is our controls code, not the gripper's firmware;
+    a real gripper sent the same commands would let go the same way. The second squeeze is deliberate and stays;
+    it now ramps up from the grip it already has. Nothing in the server or model changed; nothing is clamped.
+  - **Offset after the fix:** the pin moves 0.05 to 0.11 mm at the second squeeze (was 5.9 to 9.3 mm).
+  - **Past exposure: none.** 0 of 108,561 stored cells of lineages 1 to 8 and lineage 9's records ever squeezed a
+    held part again: the force path is off in every task so far. No past score carries this bug.
+  - **Component parity so far** (same box and seeds; the 96-cell run was not finished): rigid 40 of 48 and 36 of
+    47; compliant pads with the fix 22 of 27; difference to rigid 0.000, inside the rigid run-to-run range. In
+    pick-and-place a part is squeezed once, so the fix never engages there.
+  - **Force-reading noise** on pads with the fix: 1.0 to 1.6 N (rigid 2.6 to 3.6 N).
+  - **Carried tasks on the new default (of 12, against their records):** T911 11 (11), T914 12 (10), T981 12 (11).
+  - **Read-only answers:** PhysX's default link-speed ceilings cannot bind (joints peak at 7.5 rad/s against 50
+    to 100); peak joint torque in these runs was 20.5 N m, under the 28 N m of D103.
+  - **Still to do in the assembly:** the gating parity on the assembled world; the T911 search table again (5 of
+    its 6 misses were grasps with the hand turned about 180 degrees, where the part sat 2.7 mm off-centre at the
+    close: a grasp-position error, not the pads).
 
 **D99 implementation note 18: the camera feed measured against the real camera; alone it closes none of the
 canary gap, and Jane's brief describes the old feed (Hegemon, Nov 24 ~01:25Z; worker era2-feed, jh 63be60f,
@@ -6139,6 +6157,46 @@ with the void rule (Hegemon, Nov 24 ~02:00Z; worker era2-canary-v3, e6a603b, 36e
   bar (task doubt within 10 points of v2's), not report-only.
 - **No change to Jane's brief for the canary's sake.** The section that triggers refusals tells Jane true things
   she needs; it is not reworded to please a classifier.
+
+**D99 implementation note 20: the faithful camera shows the render; lineage 10's world change is split into a
+physics layer and a look layer, and the held-out set stays sealed (Hegemon, Nov 24 ~02:25Z; workers
+era2-realism dd0d54a, era2-feed 1937028; new worker era2-render).**
+- **Results, development set only.**
+  - New object look (`kit7-b3315cb0`): non-box tasks in lit rooms failed 11 of 26 against 12 of 26 on the old
+    look. T913, T936 and T982 pass every pooled pair; the dim guard T935 failed one pair.
+  - New feed (`imx678-v1`, the real camera's measured numbers): the dressed control is doubted 9 or 10 times of
+    12 (old feed 6 or 7), tasks 80 to 82 of 84 (old 70 to 72).
+  - Truthful camera paragraph on top of the new feed: no change (control 9 of 12, tasks 82 of 84).
+- **What that means.** The old feed was noisier and softer than the real camera, and that hid the render. Seen
+  through a camera as clean as the real one, Jane doubts nearly every scene, the best-dressed one included; her
+  answers call the scene itself "almost rendered". The gap left is the render (light, shading, lens), not the
+  objects' wear and not the camera's noise. With the control doubted that often, the canary's rule (a task may
+  doubt at most 2 more than its control) can no longer tell tasks apart.
+- **Decisions.**
+  1. **The held-out set is not opened.** It is single use (note 11); neither part would pass on these numbers.
+  2. **Two layers, one marker.** Lineage 10's world change is prepared as a physics layer (compliant pads, the
+     re-squeeze fix, the arm's recorded specs: notes 8, 17, D103) and a look layer (objects, feed, the brief's
+     camera paragraph, the render). The physics layer is assembled and frozen first, so that step-2 authors can
+     make teacher and baseline records on it at once. The look layer joins it at the 9 to 10 boundary only if it
+     passes; one parity report then has three arms on the same box and seeds (old world, new physics, new
+     physics + new look), and there is one lifetime-chart marker. If the look layer has not passed by the time
+     step-2 tasks need their canary windows, lineage 10 runs on the new physics with the old look and old feed,
+     and the look lands at a later boundary with its own marker.
+  3. **The feed does not ship alone.** A feed that makes Jane doubt every scene endangers the hard rule that she
+     never learns where she is, and blinds the canary. It stays behind its key. That Jane has been trained on a
+     camera 3 times too noisy and 2 times too soft is listed as a known gap until the look layer lands.
+  4. **The camera paragraph ships if and only if the feed ships** (so that the brief describes the camera she
+     has), not for the canary's sake: it did not move the canary.
+  5. **The render is the next real fix** (worker era2-render). Its yardstick is real footage, not the canary:
+     the same public recordings of the real arm pair the feed was measured on, compared with our frames through
+     the new feed (light and shadow, highlights, dynamic range, texture, lens geometry). Only differences with a
+     physical basis are fixed (how light is computed, lights as they are in a real room, a lens that is on
+     record); nothing is tuned against the canary's answers. The canary is asked at most twice, on the
+     development set, on the assembled look.
+  6. **Bar to open the held-out set (fixed now).** On the development set, two windows pooled, assembled look:
+     the dressed control is doubted at most 7 times of 12; non-box lit failures at most 3 of 13 in each pair;
+     guards pass; pick-and-place guard inside the run-to-run range; lanes no more than 10 % slower. Then note
+     11's held-out acceptance runs once, by a separate worker.
 
 ## D100: Hegemon's agent in charge moves to Fable 5.2 (Felipe's request via overseer, Nov 23 ~20:40Z)
 

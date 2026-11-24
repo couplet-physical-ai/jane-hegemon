@@ -22,6 +22,8 @@ What is added on top of Orb's MJCF (all world-side; the robot keeps NO limits, N
   arm's metal) gets an explicit ``<pair>`` with the PhysX average, and its body pair is excluded from dynamic contacts;
 - rolling + torsional resistance for the faceted densetone (orb/lab-p4a contact_model "densetone"), condim 6 on its pairs;
 - stiff contacts (solref timeconst 2 dt: PhysX contacts are rigid), the pads 4 ms;
+- opt-in ``actuators="recorded"`` (D103; default ``"ideal"`` = none of this): each arm joint's total actuator torque
+  (drive + gravity compensation through the actuator) bounded by its motor's recorded ceiling (``RECORDED_CEILING``);
 - the robot's cameras (top, wrist_l, wrist_r) at the openyam_bench description's optical frames, 640x480, hFOV 82 deg
   (Isaac's USD cameras; _align_camera moves them to the same spec frames); near clip 20 mm (Isaac's wrist near clip).
 
@@ -147,13 +149,25 @@ def materials(scene_xml: Path) -> dict:
             for k, p in (d.get("parts") or {}).items() if "mu_static" in p}
 
 
+# D103 actuators as recorded (opt-in, the lab cell's `actuators` variant mirrored): each arm joint's total actuator torque
+# (drive + feed-forward, gravity compensation routed through the actuator: actgravcomp) is bounded by its motor's
+# recorded ceiling, the lower of the motor's peak and the driver's MIT torque range (openyam-bench specs/motors.md):
+#   J1-J3 DM-J4340P-2EC: TMAX 28 N*m (factory MIT range, Seeed/Damiao; i2rt +-28), peak 40 (V1.1; V1.0 27) -> 28
+#   J4-J6 DM-J4310-2EC:  TMAX 10 N*m, peak 12.5 (V1.2; V1.1 7) -> 10
+#   gripper DM-J4310-2EC: TMAX 10 N*m / r 0.0174949 m/rad (Anvil SDK) = 571.6 N on finger_joint1
+# Physics, not a limit: no joint range, no ctrl range, no speed bound (physical-ai-lab robots/docs/actuators.md).
+ACTUATORS = ("ideal", "recorded")
+RECORDED_CEILING = {1: 28.0, 2: 28.0, 3: 28.0, 4: 10.0, 5: 10.0, 6: 10.0, "finger_joint1": 571.6}
+
+
 def effective_params(params: dict | None, overrides: dict | None) -> dict:
     """learning.data.randomize.stage_text's rule: the stage uses {**params, **overrides}."""
     return {**(params or {}), **(overrides or {})}
 
 
 def build(scene_xml: str | Path | None = None, params: dict | None = None, overrides: dict | None = None,
-          contact: ContactModel | None = None, cameras: dict | None = None, extra_bodies: list | None = None) -> Built:
+          contact: ContactModel | None = None, cameras: dict | None = None, extra_bodies: list | None = None,
+          actuators: str = "ideal") -> Built:
     """Compile the episode's model. ``params`` = learning.data.randomize.sample("T1", seed, level) (None = nominal),
     ``overrides`` = a chaos scenario's server_overrides(params). ``cameras`` = {name: (mount body, optical pose 4x4 in the
     mount body's frame, width, height, hfov_deg)} from the openyam_bench description."""
@@ -269,6 +283,23 @@ def build(scene_xml: str | Path | None = None, params: dict | None = None, overr
         f1 = spec.joint(pre + ("follower_l_" if "left" in pre else "follower_r_") + "finger_joint1")
         f2 = spec.joint(pre + ("follower_l_" if "left" in pre else "follower_r_") + "finger_joint2")
         f2.armature = f1.armature
+    if actuators not in ACTUATORS:
+        raise ValueError(f"actuators {actuators!r}: one of {ACTUATORS}")
+    if actuators == "recorded":   # D103 (see RECORDED_CEILING); "ideal" = the model exactly as before
+        rec = {}
+        for pre in ARM_PREFIXES:
+            fl = "follower_l_" if "left" in pre else "follower_r_"
+            for k in range(1, 7):
+                j = spec.joint(pre + fl + f"joint{k}")
+                j.actfrclimited = mujoco.mjtLimited.mjLIMITED_TRUE
+                j.actfrcrange = [-RECORDED_CEILING[k], RECORDED_CEILING[k]]
+                j.actgravcomp = 1   # the gravity feed-forward is part of the motor's torque (Isaac: folded into the drive)
+                rec[j.name] = RECORDED_CEILING[k]
+            jf = spec.joint(pre + fl + "finger_joint1")
+            jf.actfrclimited = mujoco.mjtLimited.mjLIMITED_TRUE
+            jf.actfrcrange = [-RECORDED_CEILING["finger_joint1"], RECORDED_CEILING["finger_joint1"]]
+            rec[jf.name] = RECORDED_CEILING["finger_joint1"]
+        meta["applied"]["actuators"] = {"variant": "recorded", "ceilings": rec}
     have = {(e.bodyname1, e.bodyname2) for e in spec.excludes} | {(e.bodyname2, e.bodyname1) for e in spec.excludes}
     for bs in arm_bodies.values():
         names = [b.name for b in bs]

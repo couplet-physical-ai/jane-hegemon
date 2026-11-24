@@ -84,8 +84,16 @@ class MuJoCoBackend(Backend):
     capabilities = frozenset({"sim", "world", "depth", "effort", "velocity"})
 
     def __init__(self, description, *, scene_xml=None, params: dict | None = None, overrides: dict | None = None,
-                 contact: M.ContactModel | None = None, physics_hz: float = 240.0, start_q: np.ndarray | None = None):
+                 contact: M.ContactModel | None = None, physics_hz: float = 240.0, start_q: np.ndarray | None = None,
+                 actuators: str = "ideal"):
         super().__init__(description)
+        if actuators not in M.ACTUATORS:
+            raise ValueError(f"actuators {actuators!r}: one of {M.ACTUATORS}")
+        # D103, opt-in: "recorded" = the motors' recorded torque ceilings (model.RECORDED_CEILING) on the joints' total
+        # actuator torque; the velocity target and the gripper's closing feed-forward then go into the actuator's
+        # target (kp (q* + kd dq*/kp - q) = kp (q* - q) + kd dq*) so the ceiling bounds the motor's whole MIT torque, as
+        # the lab's Isaac server does. "ideal" = exactly as before.
+        self.actuators = actuators
         self.scene_xml, self.params, self.overrides = scene_xml, params, overrides
         self.contact = contact or M.ContactModel()
         description.control_hz = physics_hz
@@ -135,7 +143,8 @@ class MuJoCoBackend(Backend):
 
     def _build(self, keep_state: bool = False) -> None:
         mj = self._mj
-        b = M.build(self.scene_xml, self.params, self.overrides, self.contact, cameras=self._cams, extra_bodies=self._spawned)
+        b = M.build(self.scene_xml, self.params, self.overrides, self.contact, cameras=self._cams, extra_bodies=self._spawned,
+                    actuators=self.actuators)
         old = (self.m, self.data) if keep_state else None
         self.built, self.m, self.meta = b, b.model, b.meta
         self.data = mj.MjData(self.m)
@@ -228,6 +237,9 @@ class MuJoCoBackend(Backend):
             # projected joint forces report (at rest ~ the gravity torque; robots/lab_autonomy/capacity.py)
             tau = (d.actuator_force[a.act] + d.qfrc_applied[a.vadr] + d.qfrc_gravcomp[a.vadr]).astype(float)
             gf = float(d.actuator_force[a.g_act] + d.qfrc_applied[a.g_vadr])
+            if self.actuators == "recorded":   # the motor's torque as delivered (actuator + gravity comp., bounded)
+                tau = (d.qfrc_actuator[a.vadr] + d.qfrc_applied[a.vadr]).astype(float)
+                gf = float(d.qfrc_actuator[a.g_vadr] + d.qfrc_applied[a.g_vadr])
             gt = gf * self.description.arms[side].gripper.m_per_rad
             out[side] = JointReading(q, dq, tau, float(d.qpos[a.g_qadr]), float(d.qvel[a.g_vadr]), gt)
         return out
@@ -248,18 +260,30 @@ class MuJoCoBackend(Backend):
                         self._set_gains(a.act[k], 0.0, 0.0)
                     a.effort_mode = True
                 d.ctrl[a.act] = d.qpos[a.qadr]
-                d.qfrc_applied[a.vadr] += np.asarray(c.tau, float)
+                if self.actuators == "recorded":   # commanded torque + gravity comp. within the ceiling
+                    lim = np.array([M.RECORDED_CEILING[k + 1] for k in range(6)])
+                    g = d.qfrc_gravcomp[a.vadr]
+                    d.qfrc_applied[a.vadr] += np.clip(np.asarray(c.tau, float) + g, -lim, lim) - np.clip(g, -lim, lim)
+                else:
+                    d.qfrc_applied[a.vadr] += np.asarray(c.tau, float)
             else:
                 if a.effort_mode:
                     for k in range(6):
                         self._set_gains(a.act[k], a.kp[k], a.kd[k])
                     a.effort_mode = False
                 d.ctrl[a.act] = np.asarray(c.q, float)  # exactly as given
-                d.qfrc_applied[a.vadr] += a.kd * np.asarray(c.dq, float)  # PhysX drive velocity target: kd * dq*
+                if self.actuators == "recorded":   # the velocity target inside the actuator (bounded with it)
+                    d.ctrl[a.act] += a.kd * np.asarray(c.dq, float) / a.kp
+                else:
+                    d.qfrc_applied[a.vadr] += a.kd * np.asarray(c.dq, float)  # PhysX drive velocity target: kd * dq*
             d.ctrl[a.g_act] = float(c.gripper_q)
             g = self.description.arms[side].gripper
-            d.qfrc_applied[a.g_vadr] += gripper_feedforward(float(d.qpos[a.g_qadr]), float(c.gripper_q), float(c.gripper_torque),
-                                                            g.force_per_torque, g.error_threshold)
+            ff = gripper_feedforward(float(d.qpos[a.g_qadr]), float(c.gripper_q), float(c.gripper_torque), g.force_per_torque,
+                                     g.error_threshold)
+            if self.actuators == "recorded" and a.grip_kp > 0:
+                d.ctrl[a.g_act] += ff / a.grip_kp
+            else:
+                d.qfrc_applied[a.g_vadr] += ff
 
     def tick(self) -> None:
         mj = self._mj
