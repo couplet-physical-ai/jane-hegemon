@@ -13,7 +13,7 @@ the rest of the lifecycle only changes storage class. See [Lifecycle](#lifecycle
 | | |
 |---|---|
 | Bucket | `s3://exowatt-jane-hegemon-archive` (versioned, private, TLS only, SSE-S3) |
-| Script | `scripts/archive.sh` (`sync --lane fast\|slow\|all`, `sync --lineage L`, `lag`, `compare`, `restore`, `verify`, `ensure-bucket`, `lifecycle-check`, `sources`) |
+| Script | `scripts/archive.sh` (`sync --lane fast\|slow\|all`, `sync --lineage L`, `lag`, `compare`, `parse-check`, `restore`, `verify`, `ensure-bucket`, `lifecycle-check`, `sources`) |
 | Units | `scripts/systemd/jh-archive-fast-lane.{service,timer}` (15 min), `scripts/systemd/jh-archive-slow.{service,timer}` (6 h), `scripts/systemd/jh-archive-boundary@.{path,service}` |
 | Log | `/data/jane-hegemon/archive/archive.log` (copied to `meta/archive.log` by every slow pass and boundary) |
 | Index | `INDEX.json` + `INDEX.md` at the bucket root, refreshed by every pass of either lane |
@@ -78,11 +78,33 @@ synced every 15 minutes whatever the slow lane is doing.
 
 - **How the fast lane stays fast.** Each fast prefix keeps a manifest of what it uploaded
   (`archive/manifests/<prefix>.tsv`: path, size, mtime). A pass walks the tree (metadata only), uploads the files
-  that are new or changed against the manifest (symlinked into `archive/staging/` and sent with one
+  that are new or changed against the manifest (hard-linked into `archive/staging/` and sent with one
   `aws s3 cp --recursive`; no S3 listing), and on success the walk becomes the new manifest. A file that vanished
   meanwhile (a worker removing old files) is skipped, never an error. A **full compare** (`aws s3 sync`, which lists
   the prefix) runs when a prefix has no manifest, every 6 h (`JH_ARCHIVE_FULL_EVERY`), at every boundary, and with
   `sync --lane fast --full`. The result is the same set of objects as a full sync.
+- **Whole files** (Nov 25). aws takes a file's size when it lists the upload and reads the bytes later. Through a
+  symlink stage, a file replaced by tmp + rename in between (`_lanes/state.json`, every few seconds) went up as the
+  NEW bytes cut to the OLD size, with aws exit 0 (reproduced with aws-cli 2.37.10 against a local endpoint; 15 of 105
+  versions of lineage 11's `_lanes/state.json` were cut off, 1 of them current). Now:
+  - The stage holds **hard links** (the stage and the run dirs are both on `/data`): a hard link is the old file,
+    frozen and whole, so a tmp + rename writer can no longer be cut off; a file appended in place (`*.jsonl`, logs)
+    goes up as a whole beginning. Across filesystems (`notes/hegemon`, `vault/digests` live under `~`) the stage
+    falls back to symlinks and the log says so. `rm -rf --one-file-system` of the stage removes the links only (the
+    source keeps its data; its link count returns to 1). A link bumps the source's ctime, so `lag` and `compare`
+    count the files of the last pass as written after it.
+  - **Same-pass size check**: after a prefix's upload, every uploaded `*.json` whose file changed during the upload
+    (stat now differs from the stat at link time; full mode: from the walk) gets one `head-object` (8 at a time,
+    60 s per prefix, `JH_ARCHIVE_HEAD_CAP`); if S3's size differs from the file's size now it is uploaded again from a
+    fresh hard link, once. If it differs again, or S3 gave no answer, it is left out of the manifest (the next pass
+    takes it). The pass line shows `reup=N still=M`.
+  - **`archive.sh parse-check <prefix> [--fix]`**: the `*.json` keys with more than one version in S3 (only a
+    rewritten file can be cut off; one `list-object-versions`), the CURRENT version of each read (one capped
+    `s3 cp --recursive` per directory group 4 levels down, the fast lane's bandwidth) and parsed. Exit 1 if one is cut off or unread. A
+    file whose local copy is not json either is listed, not failed. On a running lineage a failure on a file changed
+    in the last 20 min is `live`, not a failure. The end-of-lineage sync (`sync --reason lineage-N-end`) runs it with
+    `--fix` after the upload (failures re-uploaded from a fresh hard link, checked once more) and records the result
+    in the log and in the boundary's INDEX entry (`parse_check`).
 - **"As it is written"** means: a file the running lineage writes is in S3 within about 15 minutes plus one pass
   (a pass starts every 15 min; worst case about 30 min). A full compare of a lineage's run dir near its end
   (about 700k files) takes 20+ minutes; that pass is longer, and the lag stays under the 45-minute check.
@@ -111,7 +133,9 @@ synced every 15 minutes whatever the slow lane is doing.
   `timeout`.
 - The units run the **newer (mtime)** of the live checkout's `~/src/jane-hegemon/scripts/archive.sh` and the pinned
   copy `/data/jane-hegemon/archive/bin/archive.sh`. **Re-pin** a fix at once, without touching the live checkout:
-  `install -m755 scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh` (from a worktree at the fixed commit);
+  `cp scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh.new && chmod 755 /data/jane-hegemon/archive/bin/archive.sh.new && mv -f /data/jane-hegemon/archive/bin/archive.sh.new /data/jane-hegemon/archive/bin/archive.sh`
+  (from a worktree at the fixed commit; a new file renamed over the old one, so a pass that is running keeps
+  reading its own copy: bash reads a script as it runs);
   the live checkout takes over again when it pulls a newer copy at a boundary. Note: lineages.py starts
   `sync --reason lineage-N-end` from the live checkout's copy, so until the live checkout has pulled this version, a
   lineage end runs the old full pass (it shares `sync.lock` with the slow lane).
