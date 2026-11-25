@@ -33,6 +33,20 @@ REPO = Path(__file__).resolve().parents[2]
 FIX = Path(__file__).resolve().parent / "fixtures" / "d104"
 EXAM8 = (REPO / "pack/exams/lineage-8.json").read_text()
 EXAM9 = (REPO / "pack/exams/lineage-9.json").read_text()      # frozen: the Vault-split exam lineage 9 runs on
+
+
+def missing_real(*need: str) -> str | None:
+    """Checklist's real-pack tests read the machine, not fixtures: `node` + the hegemon core (L.CORE, ~/src/hegemon),
+    /data/jane-hegemon/{libs,lab} and ~/src/physical-ai-lab. Why not here (CI's container has none of them), or None."""
+    have = {"node": shutil.which("node") is not None, "core": L.CORE.exists(),
+            "libs": Path("/data/jane-hegemon/libs").is_dir(), "lab": Path("/data/jane-hegemon/lab").is_dir(),
+            "labsrc": Path(os.environ.get("JH_LAB_SRC", str(Path.home() / "src/physical-ai-lab"))).is_dir()}
+    names = {"node": "node", "core": f"the hegemon core ({L.CORE})", "libs": "/data/jane-hegemon/libs",
+             "lab": "the lab tree /data/jane-hegemon/lab", "labsrc": "~/src/physical-ai-lab"}
+    miss = [names[k] for k in need if not have[k]]
+    return f"needs {', '.join(miss)} (absent here); runs on the devbox" if miss else None
+
+
 FT9 = (REPO / "vault/digests/lineage-9.ft.json").read_text()
 RULE9 = (REPO / "pack/ADOPTION-RULE.lineage-9.md").read_text()
 SEED_HARNESS = {"settings.json": "{}\n", "skills/crystallizer/SKILL.md": "---\nlibrary: rust\n---\nc\n",
@@ -367,6 +381,9 @@ class Checklist(TL.World_):
     def test_the_pack_itself_answers(self):
         """The real pack: lineage 8's exam requires hybrid-rs-2 at generation 1 for a champion without it (D104's
         cause); lineage 9's exam (D104: required removed) requires nothing."""
+        why = missing_real("node", "core", "libs", "labsrc")
+        if why:
+            self.skipTest(why)
         seed = {"harness_dir": None}
         for exam, want in (("lineage-8.json", ["hybrid-rs-2"]), ("lineage-9.json", [])):
             got, err = self.d.gen1_required(9, REPO, REPO / "pack/exams" / exam, seed)
@@ -374,6 +391,9 @@ class Checklist(TL.World_):
             self.assertEqual([x["start"] for x in got], want)
 
     def test_conformance_host_rows_of_lineage_9(self):
+        why = missing_real("libs", "lab", "labsrc")
+        if why:
+            self.skipTest(why)
         rows, err = self.d.conformance_rows(9, REPO, REPO / "pack/exams/lineage-9.json")
         self.assertIsNotNone(rows, err)
         self.assertTrue(any(r["key"].startswith("compiled hooks") for r in rows))
@@ -431,6 +451,9 @@ class Checklist(TL.World_):
 
     def test_the_pack_answers_from_a_checkout_without_a_hegemon_sibling(self):
         """06:41Z: in /data/jane-hegemon/driver-checkout the pack's ../../hegemon/core import did not resolve."""
+        why = missing_real("node", "core", "libs", "labsrc")
+        if why:
+            self.skipTest(why)
         lone = self.tmp / "nosibling" / "jh"   # a real pack/ (so node's realpath stays here), the rest linked
         lone.mkdir(parents=True)
         shutil.copytree(REPO / "pack", lone / "pack", ignore=shutil.ignore_patterns("test", "node_modules"))
