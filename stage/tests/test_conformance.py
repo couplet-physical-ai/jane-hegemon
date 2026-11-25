@@ -16,6 +16,20 @@ from stage import conformance as C
 
 REPO = Path(__file__).resolve().parents[2]
 EX4 = REPO / "pack" / "exams" / "lineage-4.json"
+
+
+def no_compile_inputs(exam_path: Path) -> str | None:
+    """Why the round's compile path (C.compiled_checks: stage/round.py run_cells, lanes stubbed) cannot run here, or
+    None: it reads the exam's lab tree (JH_LAB_DIR, else JH_LAB_ROOT or /data/jane-hegemon/lab, /<lab_commit>) and
+    the base library (JH_BASE_LIBRARY, else conformance's default /data/jane-hegemon/libs/jl-seed-f21cf688-hybrid-rs),
+    which the devbox has and CI's container does not."""
+    commit = str(json.loads(Path(exam_path).read_text()).get("lab_commit"))
+    lab = Path(os.environ.get("JH_LAB_DIR") or Path(os.environ.get("JH_LAB_ROOT", "/data/jane-hegemon/lab")) / commit)
+    lib = Path(os.environ.get("JH_BASE_LIBRARY") or "/data/jane-hegemon/libs/jl-seed-f21cf688-hybrid-rs")
+    miss = [str(p) for p in (lab, lib) if not p.is_dir()]
+    if miss:
+        return f"needs the lab tree and base library (/data): absent here: {', '.join(miss)}; runs on the devbox"
+    return None
 EXAM4 = json.loads(EX4.read_text())
 
 
@@ -303,6 +317,9 @@ class TouchHook(unittest.TestCase):
     def test_era2_allows_touch_and_compiled_hooks_pass(self):
         exp = C.expected(json.loads(self.EX9.read_text()))
         self.assertIn("floor.touch:make_hook", exp["hooks_allowed"])
+        why = no_compile_inputs(self.EX9)      # the expected() half above ran everywhere
+        if why:
+            self.skipTest(why)
         code = ("import json; from stage import conformance as CF; p,e=CF.load_exam(%r); x=CF.expected(e); "
                 "print(json.dumps([(n, w == f()) for n,w,f in CF.compiled_checks(e,x)]))" % str(self.EX9))
         out = subprocess.run(["python3", "-c", code], cwd=REPO, capture_output=True, text=True, timeout=300,
@@ -434,6 +451,9 @@ class LibraryView(unittest.TestCase):
     EX9 = REPO / "pack" / "exams" / "lineage-9.json"
 
     def compiled(self, exam_path: Path) -> dict:
+        why = no_compile_inputs(exam_path)
+        if why:
+            self.skipTest(why)
         code = ("import json; from stage import conformance as CF; p,e=CF.load_exam(%r); x=CF.expected(e); "
                 "print(json.dumps([(n, w == f()) for n,w,f in CF.compiled_checks(e,x)]))" % str(exam_path))
         out = subprocess.run(["python3", "-c", code], cwd=REPO, capture_output=True, text=True, timeout=300,

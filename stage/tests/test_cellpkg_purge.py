@@ -18,6 +18,19 @@ from pathlib import Path
 from stage import cellpkg as CP
 
 
+def no_history() -> str | None:
+    """Why this checkout cannot answer sealed_tids from history (it reads every committed revision of an exam on
+    origin/main), or None. CI's ci-dagger container has no .git at all; the devbox checkouts do."""
+    try:
+        r = subprocess.run(["git", "-C", str(CP.REPO), "rev-parse", "-q", "--verify", "origin/main^{commit}"],
+                           capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"needs git history (origin/main): git unavailable here ({type(e).__name__}); runs on the devbox"
+    if r.returncode:
+        return "needs git history (origin/main): this checkout has none (CI: ci-dagger never mounts .git); runs on the devbox"
+    return None
+
+
 class Purge(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp(prefix="jh-purge-"))
@@ -239,6 +252,9 @@ class Sealed(unittest.TestCase):
             CP.sealed_tids(tids_file=str(f))
         os.chmod(f, 0o600)
         self.assertEqual(CP.sealed_tids(tids_file=str(f)), ["T901", "T902"])
+        why = no_history()      # the tids-file half above ran everywhere; the exam half reads git history
+        if why:
+            self.skipTest(why)
         ids = CP.sealed_tids(exam_path=str(Path(CP.REPO) / "pack/exams/lineage-9.json"))
         self.assertEqual(len(ids), 4)          # lineage 9's held-out (never printed)
 

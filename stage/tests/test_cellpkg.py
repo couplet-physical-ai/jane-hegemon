@@ -507,6 +507,10 @@ class SealedGate(Env):
             self.assertTrue(L.BoxOps().ensure_ready(b, job, probe))
 
     def test_sealed_all(self):
+        from stage.tests.test_cellpkg_purge import no_history   # noqa: PLC0415
+        why = no_history()      # sealed_all reads every exam's committed revisions
+        if why:
+            self.skipTest(why)
         ids = CP.sealed_all(str(L9))
         cur = json.loads(L9.read_text())
         self.assertGreaterEqual(len(ids), 4)                          # lineage 9's held-out at least (never printed)
