@@ -115,7 +115,7 @@
    },
    "status": {
     "as_of": 11,
-    "state": "manual",
+    "state": "NOT met at the freeze",
     "evidence": "lineage 11: pool-1 still held 15 items of 5 sealed tasks after the draw, purged 14:0xZ (state 14:1xZ); purge-packages --authoring --dry-run deleted for real (bug, fix waits on branch jh-trace-gap)"
    },
    "signed": null
@@ -212,8 +212,8 @@
    },
    "status": {
     "as_of": 11,
-    "state": "manual",
-    "evidence": "lineage 11 froze with kit comment lines naming task ids (gap procedure ruling 8); branch jh-kit-lint-gap waits for the gap"
+    "state": "NOT met",
+    "evidence": "on-box package text of first-time dev tasks names 2 of lineage 11's 7 sealed tasks (jh-sealed-text 16:20Z; overseer 16:26Z: exposed); lineage 11 froze with kit comment lines naming task ids (gap procedure ruling 8); branch jh-kit-lint-gap waits for the gap"
    },
    "signed": null
   },
@@ -1004,8 +1004,8 @@
    },
    "status": {
     "as_of": 11,
-    "state": "manual",
-    "evidence": "lineage 11: the freeze plan never checked that rehearsals fit inside the night cap (12 nights shipped nothing, Nov 25)"
+    "state": "NOT met",
+    "evidence": "lineage 11: gen 0 nights on three boxes at once was never run before the freeze (D129 'Not proven'); the freeze plan never checked that rehearsals fit inside the night cap (12 nights shipped nothing, Nov 25)"
    },
    "signed": null
   },
@@ -1149,7 +1149,7 @@
    },
    "status": {
     "as_of": 11,
-    "state": "manual",
+    "state": "not shown",
     "evidence": "no record of the classification's outcome found in D111-D130"
    },
    "signed": null
@@ -1218,7 +1218,7 @@
    },
    "status": {
     "as_of": 11,
-    "state": "manual",
+    "state": "not shown",
     "evidence": ""
    },
    "signed": null
@@ -1311,7 +1311,7 @@
    },
    "status": {
     "as_of": 11,
-    "state": "manual",
+    "state": "not shown",
     "evidence": "D129 gap 8 records R 2 and the tolerances"
    },
    "signed": null
@@ -2340,6 +2340,448 @@
     "as_of": 11,
     "state": "not due at 11",
     "evidence": "built on branch jh-episode-sandbox-gap (lint last, lineage 12)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D99-n23-look",
+   "source": {
+    "ref": "D99 note 23 (overseer rulings on the canary; look work)",
+    "file": "docs/decisions/index.md:6307"
+   },
+   "quote": "**Next look work (lineage 11, not before):** the order of work is what Jane named, in the scene first",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "next look work at lineage 11: the real camera's lens, uneven light, printed and worn surfaces (in the scene first)",
+   "proof": {
+    "kind": "manual",
+    "show": "the lab commit of this lineage's world with the look changes, and its canary/parity record"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met",
+    "evidence": "lineage 11's world is lab ff45e74 (lineage 10's world + paused boot; D127/D129): no look change"
+   },
+   "signed": null
+  },
+  {
+   "id": "D99-n24-damp",
+   "source": {
+    "ref": "D99 note 24 ruling 2 (+ D116 rule 5, D118 ruling 2)",
+    "file": "docs/decisions/index.md:6331"
+   },
+   "quote": "The damping goes to the lineage-11 world.",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "once",
+   "what": "the pads' damping goes to the lineage-11 world, chosen from evidence fixed in advance; the parity run repeated",
+   "proof": {
+    "kind": "manual",
+    "show": "the lab commit with the new pad damping, its evidence (loss factor, centring test) and the repeated parity run"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met",
+    "evidence": "lineage 11's world is lab ff45e74 (no pad change); D117 rule 6 put the renderer trace ahead of it"
+   },
+   "signed": null
+  },
+  {
+   "id": "D99-ramp11",
+   "source": {
+    "ref": "D99 addendum 1 (overseer, size) + the D99 'When' plan",
+    "file": "docs/decisions/index.md:5374"
+   },
+   "quote": "Step 1 = lineage 9, step 2 = lineage 10, step 3 = lineage 11.",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "step 3 = lineage 11: 86 tasks (7+3 per family for 1, 3, 7, 8; 5+3 for 5, 6, 9; 3+3 for 2 and 4)",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 11's exam task counts per family against the step-3 column"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met (short step)",
+    "evidence": "lineage 11: 16 known + 9 dev + 7 sealed first-time (+P4a), families 2 and 4 absent; a short step is allowed by D107 rule 2 and D127 ruling 8 (no lineage waits for authoring)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D99-ramp12",
+   "source": {
+    "ref": "D99 addendum 1 (overseer, size)",
+    "file": "docs/decisions/index.md:5469"
+   },
+   "quote": "The steady state is therefore\n  about **10 tasks per family, ~100 in total: 7 known + 3 first-time per family**",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "lineage 12 steady state: about 100 tasks, 7 known + 3 first-time per family; about 40 first-time tasks per lineage from then on",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 12's exam task counts per family against the 'L12 (steady)' column, or a ruling that replaces it"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "lineage 11 reached about a third of step 3's size: a ruling is needed before lineage 12's freeze"
+   },
+   "signed": null,
+   "also_quotes": [
+    "L12 ~40 first-time tasks per lineage from then on"
+   ]
+  },
+  {
+   "id": "D99-n9-light",
+   "source": {
+    "ref": "D99 note 9 (lighting rules)",
+    "file": "docs/decisions/index.md:5808"
+   },
+   "quote": "Its freeze reports the lighting mix per family beside the scores.",
+   "who": "overseer",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "over the Era-2 tasks of a step's exam dim is at most half; a family qualifies only with a READY task that is not dim; the freeze reports the lighting mix",
+   "proof": {
+    "kind": "manual",
+    "show": "the plan's lighting table for this exam (era2.py plan output) and the freeze report's lighting mix per family"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": "lineage 11: family 7 entered short of rule C by --allow-short with its reason (D129 item 22)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D99-n1-boundary",
+   "source": {
+    "ref": "D99 implementation note 1",
+    "file": "docs/decisions/index.md:5520"
+   },
+   "quote": "At a boundary into an era-2 exam, the known set is capped per family",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "at a boundary into an era-2 exam the known set is capped per family; the ready pool joins family-balanced",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'known_cap' scripts/era2.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/era2.py known cap per family"
+   },
+   "signed": null
+  },
+  {
+   "id": "D37-D44-vault",
+   "source": {
+    "ref": "D37, D44 (Vault)",
+    "file": "docs/decisions/index.md:722"
+   },
+   "quote": "The Vault draws a fresh held-out set at freeze.",
+   "who": "Hegemon",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "the Vault draws a fresh held-out set at every freeze and the first-time split (held-out tasks sealed, R and tolerances fixed by plan_power)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'vault draw' scripts/freeze.sh && timeout 30 grep -q 'vault ft-draw' scripts/freeze.sh",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/freeze.sh steps 0a and 1"
+   },
+   "signed": null,
+   "also_quotes": [
+    "R and the tolerances from power, fixed at the freeze"
+   ]
+  },
+  {
+   "id": "D44-final",
+   "source": {
+    "ref": "D44, D72",
+    "file": "docs/decisions/index.md:1060"
+   },
+   "quote": "The final releases them once",
+   "who": "Hegemon",
+   "due": "before every final",
+   "scope": "from",
+   "what": "the final releases the sealed first-time tasks once (vault ft-release), the release record first",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'ft-release' vault/cli.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "vault/cli.py ft-release"
+   },
+   "signed": null
+  },
+  {
+   "id": "D41-offsets",
+   "source": {
+    "ref": "D41",
+    "file": "docs/decisions/index.md:854"
+   },
+   "quote": "refuses a lineage exam whose `owned` offsets intersect +16..+19",
+   "who": "Hegemon",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "offsets +16..+19 of every block are smoke/test offsets no lineage owns; the seed check refuses an exam that owns them",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'RESERVED_OFFSETS' stage/seedcheck.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "stage/seedcheck.py RESERVED_OFFSETS"
+   },
+   "signed": null
+  },
+  {
+   "id": "D42-deadline",
+   "source": {
+    "ref": "D42",
+    "file": "docs/decisions/index.md:895"
+   },
+   "quote": "Every rehearsal job ends by D, the first pass included.",
+   "who": "Hegemon",
+   "due": 3,
+   "scope": "from",
+   "what": "one deadline per night: every rehearsal job ends by it; a rehearsal not in by it ends cutoff",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'def _cutoff' night/spool.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met (D131 will amend item 8)",
+    "evidence": "night/spool.py _cutoff; overseer 16:27Z: D131 amends D42 item 8 so a decided rehearsal is not lost at the cap"
+   },
+   "signed": null
+  },
+  {
+   "id": "D47-tasks",
+   "source": {
+    "ref": "D47, D52 (Felipe's standing duty)",
+    "file": "docs/decisions/index.md:1186"
+   },
+   "quote": "Felipe's standing duty asks for 6-10 new tasks per lineage",
+   "who": "Felipe",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "new tasks every lineage (6-10, at least 4 validated before they enter); the boundary never waits for tasks",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json first_time.tasks --len-ge 4",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-11.json first_time.tasks has more than 4 tasks"
+   },
+   "signed": null,
+   "also_quotes": [
+    "lineages never wait for tasks"
+   ]
+  },
+  {
+   "id": "D52-nohold",
+   "source": {
+    "ref": "D52",
+    "file": "docs/decisions/index.md:1395"
+   },
+   "quote": "D50's wait is removed, and `driver/HOLD-boundary` is in no plan",
+   "who": "Felipe",
+   "due": "every boundary",
+   "scope": "once",
+   "what": "no wait anywhere: driver/HOLD-boundary is in no plan",
+   "proof": {
+    "kind": "manual",
+    "show": ""
+   },
+   "status": {
+    "as_of": 11,
+    "state": "superseded",
+    "evidence": "",
+    "superseded_by": "D129 item 28 and the gap procedures (a capped HOLD-boundary while the exam is written; it never waits for tasks)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D62-ledger",
+   "source": {
+    "ref": "D62",
+    "file": "docs/decisions/index.md:2419"
+   },
+   "quote": "rebuilds and pushes them when a candidate, verdict or screen lands",
+   "who": "Hegemon",
+   "due": 3,
+   "scope": "from",
+   "what": "the component ledger is rebuilt and pushed when a candidate, verdict or screen lands",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'def components_ledger' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py components_ledger"
+   },
+   "signed": null
+  },
+  {
+   "id": "D81-patch",
+   "source": {
+    "ref": "D81",
+    "file": "docs/decisions/index.md:4027"
+   },
+   "quote": "applies it on origin/main after lineage N-1 ended",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "the boundary patch step (3b) applies a queued patch after the old lineage ends and before the new exam is written",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'def boundary_patch' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py boundary_patch"
+   },
+   "signed": null
+  },
+  {
+   "id": "D83-ref",
+   "source": {
+    "ref": "D83",
+    "file": "docs/decisions/index.md:4187"
+   },
+   "quote": "The ready pool (task.json pool: \"ready\", D52) admits a task only if the reference's mean success",
+   "who": "overseer",
+   "due": 6,
+   "scope": "from",
+   "what": "reference rule: admission at most 0.60 for tasks entering lineage 6 or later; F_ref reported every lineage from 6 (reference arm)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'JH_REFERENCE_ARM' scripts/lineage.sh",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineage.sh JH_REFERENCE_ARM for N >= 6"
+   },
+   "signed": null
+  },
+  {
+   "id": "D88-cap",
+   "source": {
+    "ref": "D88",
+    "file": "docs/decisions/index.md:4649"
+   },
+   "quote": "A boundary joins at most 20 first-time tasks in total",
+   "who": "Hegemon",
+   "due": 7,
+   "scope": "from",
+   "what": "a boundary joins at most 20 first-time tasks, room-balanced (fixed seed)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'D88_CAP = 20' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py D88_CAP = 20"
+   },
+   "signed": null
+  },
+  {
+   "id": "D89-headroom",
+   "source": {
+    "ref": "D89",
+    "file": "docs/decisions/index.md:4700"
+   },
+   "quote": "At each generation boundary from now on, a read-only script measures each library_in",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "at each generation boundary a read-only script measures each library_in's night headroom",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -f scripts/nightheadroom.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met (tool exists; per-generation runs not checked)",
+    "evidence": "scripts/nightheadroom.py"
+   },
+   "signed": null
+  },
+  {
+   "id": "D90-repair",
+   "source": {
+    "ref": "D90",
+    "file": "docs/decisions/index.md:4818"
+   },
+   "quote": "At each boundary, a train cell is unreachable by construction when",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "train cells unreachable by construction are repaired at each boundary (never dev, guard, held-out or first-time)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'trainrepair' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py d90_repair"
    },
    "signed": null
   }

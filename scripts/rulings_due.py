@@ -244,7 +244,8 @@ def check(n: int, at: str, reg_path: Path, log_path: Path, run=True, repo: Path 
 
 def probe(argv: list[str]) -> int:
     """Read-only helpers for proof commands (so a proof needs no `>` and no inline code):
-      probe key FILE DOTTED.PATH (--exists | --absent | --eq JSON | --in JSON-LIST | --ge NUM)
+      probe key FILE DOTTED.PATH (--exists | --absent | --eq JSON | --in JSON-LIST | --ge NUM | --len-ge NUM)
+      probe ft-routines EXAM
     Exit 0 when it holds, 1 when not (or the file is missing). Prints the value found (redacted)."""
     if argv[:1] == ["ft-routines"] and len(argv) == 2:
         # D99 note 7: from lineage 12 a first-time task's package carries no routine code of its own. Counts the
@@ -280,12 +281,14 @@ def probe(argv: list[str]) -> int:
     ok = {"--exists": lambda: found, "--absent": lambda: not found,
           "--eq": lambda: found and v == json.loads(arg),
           "--in": lambda: found and v in json.loads(arg),
-          "--ge": lambda: found and isinstance(v, (int, float)) and v >= float(arg)}.get(op)
+          "--ge": lambda: found and isinstance(v, (int, float)) and v >= float(arg),
+          "--len-ge": lambda: found and hasattr(v, "__len__") and len(v) >= int(arg)}.get(op)
     if ok is None:
         print(f"probe: unknown op {op}", file=sys.stderr)
         return 2
     res = ok()
-    print(redact(f"{f}:{path} = {json.dumps(v)[:160] if found else '(absent)'} -> {'holds' if res else 'does not hold'}"))
+    shown = (f"{type(v).__name__} of {len(v)}" if isinstance(v, (dict, list)) else json.dumps(v)[:160]) if found else "(absent)"
+    print(redact(f"{f}:{path} = {shown} -> {'holds' if res else 'does not hold'}"))
     return 0 if res else 1
 
 
