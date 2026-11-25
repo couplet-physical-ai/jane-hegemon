@@ -3,7 +3,8 @@
 
 Derives stage intervals for every lineage run dir from what the run already records, and (with --write) appends them
 to RUN/timing.jsonl, the one file under runs/ this script writes (append-only; the Ansible publisher tails it like
-events.jsonl). docs/concepts/observability.md "Generation timing" is the schema the console reads.
+events.jsonl). An ended lineage gets one final pass, recorded in
+/data/jane-hegemon/timing/final-pass.jsonl, and no write after it (see "ended lineages"). docs/concepts/observability.md "Generation timing" is the schema the console reads.
 
 Sources, by provenance (every interval says which):
   event     events.jsonl: generation-started, arm-started/-complete, shift-started/-scored, dream-started/-finished,
@@ -823,12 +824,19 @@ def generation_summary(run: Run, g: int, w: dict, ivs: list[dict]) -> dict:
 def records(d: dict) -> list[dict]:
     """The stage-timing records of one derivation, each with a stable `key` (the same interval keeps its key across
     runs). No `id`: the reader gives every line its own (the publisher: <run>:timing.jsonl:<offset>), and a key's
-    newest `rev` wins."""
+    newest `rev` wins.
+    Two intervals can share every key field (lineage 2: an arm logged twice with the same start; lineage 4: two
+    rehearsal passes with the same start and another n). The first keeps the plain key, the next ones get `#2`, `#3`
+    (in derivation order), so no key is shared: a shared key made write() re-append one of the pair at every run."""
     out = []
     ln = d["lineage"]
+    used: dict[str, int] = {}
     for iv in d["intervals"]:
         key = "|".join(str(iv.get(k, "")) for k in ("stage", "gen", "candidate", "arm", "backend", "night", "repeat", "attempt"))
         key += f"|{int(iv['start'])}"
+        used[key] = used.get(key, 0) + 1
+        if used[key] > 1:
+            key += f"#{used[key]}"
         rec = {"event": "stage-timing", "schema": SCHEMA, "lineage": ln, **{k: v for k, v in iv.items() if k not in ("start", "end")},
                "start": iso(iv["start"]), "end": iso(iv["end"]),
                "wall_s": round(iv["end"] - iv["start"], 1) if iv["end"] is not None else None}
@@ -845,9 +853,42 @@ def body_sha(rec: dict) -> str:
     return hashlib.sha256(json.dumps({k: v for k, v in rec.items() if k not in ("ts", "rev")}, sort_keys=True).encode()).hexdigest()[:16]
 
 
+# ---------------------------------------------------------------------------------------------------- ended lineages
+# An ended lineage (runs/lineage-N/ended.json) gets exactly ONE final pass: the first `write` pass that STARTS after
+# ended.json exists (it closes the last generation: ok / stopped). The pass is recorded in the job's own state file,
+# one JSON line per lineage; after that line, nothing writes into that run dir again (the seed check caches an ended
+# dir by its files' stats). When the state file does not exist yet, every lineage already ended is recorded as done
+# (`bootstrap: true`) and gets no pass at all. A pass that started before ended.json appeared writes nothing if
+# ended.json exists when it is about to write (the next pass is the final one).
+STATE = Path(os.environ.get("JH_TIMING_STATE", "/data/jane-hegemon/timing/final-pass.jsonl"))
+
+
+def final_state(state: Path) -> dict[str, dict] | None:
+    """lineage name -> its final-pass line; None when the state file does not exist."""
+    if not state.exists():
+        return None
+    return {r["lineage"]: r for r in read_jsonl(state) if r.get("lineage")}
+
+
+def record_final(state: Path, rec: dict) -> None:
+    state.parent.mkdir(parents=True, exist_ok=True)
+    with open(state, "a") as f:
+        f.write(json.dumps(rec, separators=(",", ":")) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def ended_ns(path: Path) -> int | None:
+    try:
+        return (path / "ended.json").stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
+
+
 def write(run: Run, d: dict) -> int:
     """Append the records that are new or changed since the last line with their key (rev + 1); a key no longer
-    derived gets one `void` line. Returns the number of lines appended."""
+    derived gets one `void` line. Returns the number of lines appended. Which passes may write into an ended lineage:
+    write_passes() (this function does not look at ended.json)."""
     p = run.path / "timing.jsonl"
     have: dict[str, tuple[int, str, bool]] = {}
     for r in read_jsonl(p):
@@ -953,27 +994,63 @@ def selftest() -> int:
     return 0
 
 
+def write_passes(root: Path, dirs: list[Path], state: Path) -> int:
+    """One `write` pass over `dirs` (see "ended lineages" above for which run dirs it may write)."""
+    t0 = time.time()
+    started_ended = {p.name: ended_ns(p) for p in dirs}          # what had ended when this pass STARTED
+    st = final_state(state)
+    if st is None:   # first run with this rule: every lineage already ended is done, no pass at all
+        st = {}
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.touch()
+        for p in sorted((q for q in root.glob("lineage-*") if re.match(r"lineage-\d+$", q.name)),
+                        key=lambda q: int(q.name.split("-")[1])):
+            e = ended_ns(p)
+            if e is not None:
+                st[p.name] = {"lineage": p.name, "bootstrap": True, "pass_start": iso(t0), "ended_mtime": iso(e / 1e9),
+                              "lines": 0, "at": iso(time.time())}
+                record_final(state, st[p.name])
+    for p in dirs:
+        if p.name in st:
+            print(f"{p.name}: ended, final pass done ({'bootstrap' if st[p.name].get('bootstrap') else st[p.name].get('pass_start')}); not read, not written")
+            continue
+        if not (p / "events.jsonl").exists():
+            continue
+        e0 = started_ended[p.name]
+        d = derive(Run(p))
+        if e0 is None and ended_ns(p) is not None:
+            print(f"{p.name}: ended during this pass; nothing written (the next pass is its final one)")
+            continue
+        n = write(Run(p), d)
+        if e0 is not None:
+            record_final(state, {"lineage": p.name, "bootstrap": False, "pass_start": iso(t0), "ended_mtime": iso(e0 / 1e9),
+                                 "lines": n, "at": iso(time.time())})
+            print(f"{p.name}: final pass (ended): {n} line(s) appended to timing.jsonl; no write after this")
+        else:
+            print(f"{p.name}: {n} line(s) appended to timing.jsonl")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["show", "json", "write", "selftest"])
     ap.add_argument("--runs", default=str(RUNS))
     ap.add_argument("--lineage", type=int, action="append", help="lineage number(s); default: every runs/lineage-N")
+    ap.add_argument("--state", default=str(STATE), help="the final-pass state file (one line per ended lineage)")
     a = ap.parse_args(argv)
     if a.cmd == "selftest":
         return selftest()
     root = Path(a.runs)
     dirs = [root / f"lineage-{n}" for n in a.lineage] if a.lineage else sorted(
         (p for p in root.glob("lineage-*") if re.match(r"lineage-\d+$", p.name)), key=lambda p: int(p.name.split("-")[1]))
+    if a.cmd == "write":
+        return write_passes(root, dirs, Path(a.state))
     ds = [derive(Run(p)) for p in dirs if (p / "events.jsonl").exists()]
     if a.cmd == "show":
         show(ds)
     elif a.cmd == "json":
         json.dump([{**d, "intervals": [{**iv, "start": iso(iv["start"]), "end": iso(iv["end"])} for iv in d["intervals"]]}
                    for d in ds], sys.stdout, indent=1, default=str)
-    else:
-        for p, d in zip([p for p in dirs if (p / "events.jsonl").exists()], ds):
-            n = write(Run(p), d)
-            print(f"{p.name}: {n} line(s) appended to timing.jsonl")
     return 0
 
 

@@ -279,6 +279,14 @@ runs it every 5 min from its own detached checkout of origin/main (`/data/jane-h
 are backfilled and the running lineage stays current. Re-running it with nothing new appends nothing. The Ansible
 publisher tails the file like `events.jsonl`.
 
+An **ended** lineage (`ended.json`) gets exactly one more pass, the first that *starts* after `ended.json` exists (it
+closes the last generation as `ok` / `stopped`); the job records it as one line in its own state file
+`/data/jane-hegemon/timing/final-pass.jsonl` (`lineage, pass_start, ended_mtime, lines`) and never writes into that run
+directory again (the seed check caches an ended run directory by its files' stats). Lineages that had ended before this
+rule (Nov 25) are recorded `bootstrap: true` and got no pass. Two intervals that share every key field (lineage 2: an arm
+logged twice with the same start; lineage 4: two rehearsal passes) get distinct keys (the second hashes `<fields>#2`);
+before, the shared key made every run re-append one of the pair (lineage 2's `rev` reached 1945).
+
 Each line is one record; `key` is stable across runs, `rev` grows when an interval changes (an open interval closing, a
 generation finishing). **The newest `rev` of a key wins**; `void: true` retires a key that is no longer derived. Lines
 carry no `id`: the publisher gives each line its own (`<run>:timing.jsonl:<byte offset>`), as for `events.jsonl`.

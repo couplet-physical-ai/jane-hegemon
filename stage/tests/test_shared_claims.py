@@ -285,9 +285,17 @@ class Key(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 R.shared_claims({"shared_claims": bad})
 
-    def test_inert_on_every_exam_on_main(self):
-        for p in sorted((REPO / "pack" / "exams").glob("lineage-*.json")):
-            self.assertIsNone(R.shared_claims(json.loads(p.read_text())), p.name)
+    def test_inert_on_every_exam_on_main_that_does_not_set_the_key(self):
+        """Inert on every exam without `shared_claims`; lineage 11 sets {stale_s: 600} by ruling (D129's key table)
+        and reads as 600 s."""
+        exams = sorted((REPO / "pack" / "exams").glob("lineage-*.json"))
+        self.assertTrue(exams)
+        for p in exams:
+            e = json.loads(p.read_text())
+            if "shared_claims" not in e:
+                self.assertIsNone(R.shared_claims(e), p.name)
+        l11 = REPO / "pack" / "exams" / "lineage-11.json"
+        self.assertEqual(R.shared_claims(json.loads(l11.read_text())), {"stale_s": 600.0})
 
 
 class ArmLaneDir(unittest.TestCase):
