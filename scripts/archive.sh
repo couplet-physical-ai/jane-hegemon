@@ -10,7 +10,8 @@
 #                                                recorded; no slow sources (`--reason lineage-N-end` implies L)
 #   archive.sh lag                               age of each fast prefix's last sync + local files newer than it;
 #                                                exit 1 when the running lineage's run dir is > 45 min behind
-#   archive.sh compare <local-dir> <prefix>      listing proof: local files (no symlinks, no exclusions) vs S3, sizes
+#   archive.sh compare <local-dir> <prefix>      listing proof: local files (no symlinks, no exclusions) vs S3, sizes;
+#                                                files written after the prefix's last sync walk count as live, not gaps
 #   archive.sh restore <prefix> <dest>           download a prefix (and recreate its symlinks); never vault-sealed/
 #   archive.sh verify <local-dir> <prefix> [--quick] [--keep DIR]
 #                                                sha256 of every local file vs a fresh restore (default), or
@@ -286,8 +287,10 @@ elif cmd == "lag":                # state max_min running_prefix  then prefix=sr
     print("\n".join(rows))
     sys.exit(1 if worst else 0)
 
-elif cmd == "compare":            # local prefix s3-ls-file excluded-files... -> counts and bytes both ways
-    local, prefix, listing, xfiles = a[0], a[1].rstrip("/"), a[2], a[3:]
+elif cmd == "compare":            # local prefix s3-ls-file cutoff excluded-files... -> counts and bytes both ways
+    # cutoff (epoch, 0 = none): the walk time of the prefix's last successful sync. A file missing or of another size
+    # whose mtime and ctime are after it was written since that sync (live), not a gap; only older ones fail.
+    local, prefix, listing, cutoff, xfiles = a[0], a[1].rstrip("/"), a[2], float(a[3]), a[4:]
     s3 = {}
     for l in lines(listing):
         p = l.split(None, 3)
@@ -307,7 +310,7 @@ elif cmd == "compare":            # local prefix s3-ls-file excluded-files... ->
             s = de.stat(follow_symlinks=False)
         except OSError:
             continue
-        loc[r] = (s.st_size, s.st_mtime)
+        loc[r] = (s.st_size, max(s.st_mtime, s.st_ctime))
     missing = sorted(r for r in loc if r not in s3)
     sizediff = sorted(r for r in loc if r in s3 and s3[r] != loc[r][0])
     only_s3 = [r for r in s3 if r not in loc]
@@ -316,9 +319,16 @@ elif cmd == "compare":            # local prefix s3-ls-file excluded-files... ->
            "local_in_s3_same_size": len(loc) - len(missing) - len(sizediff),
            "local_missing_in_s3": len(missing), "local_size_differs": len(sizediff),
            "s3_only_objects": len(only_s3), "s3_only_bytes": sum(s3[r] for r in only_s3),
-           "excluded_local_files": skipped, "missing_sample": missing[:20], "size_differs_sample": sizediff[:20]}
+           "excluded_local_files": skipped}
+    gap = [r for r in missing + sizediff if not cutoff or loc[r][1] <= cutoff]
+    live = [r for r in missing + sizediff if cutoff and loc[r][1] > cutoff]
+    if cutoff:
+        res["last_sync_walk"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(cutoff))
+        res["written_since_last_sync"] = {"files": len(live), "bytes": sum(loc[r][0] for r in live)}
+    res["gaps_older_than_last_sync"] = len(gap)
+    res["gap_sample"], res["live_sample"] = gap[:20], live[:5]
     print(json.dumps(res, indent=1))
-    sys.exit(0 if not missing and not sizediff else 1)
+    sys.exit(1 if gap else 0)
 PY
 pyh() { python3 -c "$PYH" "$@"; }
 
@@ -807,7 +817,11 @@ cmd_compare() {
   local dir=${1%/} prefix=${2%/} s ls rc
   s=$(safe "$prefix"); ls=$(mktemp -p "$ADIR/staging" compare.XXXXXX)
   T=2400 aws_ s3 ls --recursive "s3://$BUCKET/$prefix/" > "$ls" 2>>"$LOG" || { rm -f "$ls"; die "compare: listing $prefix failed"; }
-  timeout 1200 nice -n 19 python3 -c "$PYH" compare "$dir" "$prefix" "$ls" "$ADIR/excluded/$s.txt" "$ADIR/excluded/$s.build.txt"; rc=$?
+  local cutoff; cutoff=$(python3 -c 'import calendar,json,sys,time
+try: ts = json.load(open(sys.argv[1]))["prefixes"][sys.argv[2]].get("synced_through")
+except Exception: ts = None
+print(calendar.timegm(time.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")) if ts else 0)' "$STATE" "$prefix")
+  timeout 1200 nice -n 19 python3 -c "$PYH" compare "$dir" "$prefix" "$ls" "$cutoff" "$ADIR/excluded/$s.txt" "$ADIR/excluded/$s.build.txt"; rc=$?
   rm -f "$ls"
   return $rc
 }

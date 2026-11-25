@@ -269,10 +269,17 @@ class ArchiveLanes(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         res = json.loads(r.stdout)
         self.assertEqual((res["local_files"], res["s3_objects"], res["local_missing_in_s3"]), (2, 2, 0))
-        w(self.root / "runs/lineage-3/rounds/r3.json", "r3")
+        time.sleep(1.1)
+        w(self.root / "runs/lineage-3/rounds/r4.json", "r4")             # written after the last sync: live
+        r = self.run_sh("compare", str(self.root / "runs/lineage-3"), "runs/lineage-3")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(json.loads(r.stdout)["written_since_last_sync"]["files"], 1)
+        st = self.state()                                                   # pretend the last sync walk was later
+        st["prefixes"]["runs/lineage-3"]["synced_through"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 5))
+        (self.adir / "index-state.json").write_text(json.dumps(st))
         r = self.run_sh("compare", str(self.root / "runs/lineage-3"), "runs/lineage-3")
         self.assertEqual(r.returncode, 1)
-        self.assertEqual(json.loads(r.stdout)["missing_sample"], ["rounds/r3.json"])
+        self.assertEqual(json.loads(r.stdout)["gap_sample"], ["rounds/r4.json"])
 
 
 if __name__ == "__main__":
