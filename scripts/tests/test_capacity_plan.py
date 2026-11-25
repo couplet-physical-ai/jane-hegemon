@@ -424,6 +424,15 @@ class NightModelAndFit(unittest.TestCase):
         self.assertAlmostEqual(CP.wave_fit(w, 4, 84)["margin"], 0.30, delta=0.01)
         self.assertFalse(CP.wave_fit(w, 4, 78)["ok"])
 
+    def test_lineage11_plan_three_at_once(self):
+        # overseer, Nov 25: 3 at once throughout (g0 re-run and g1); the fallback 2 is a hand edit of the run file
+        plan = json.loads((REPO / "lineages/lineage-11/capacity-plan.json").read_text())
+        self.assertEqual(plan["override"]["nights_max"], 3)
+        w = CP.night_model(self.EXAM11, measured={"send_min": 31.0})
+        self.assertAlmostEqual(CP.wave_fit(w, 3, 84)["margin"], 0.73, delta=0.01)
+        self.assertTrue(CP.wave_fit(w, 2, 72)["ok"])
+        self.assertEqual(CP.main(["11", "--fit", "3", "--lanes", "84", "--send-min", "31"]), 0)
+
     def test_orders_bounded_by_the_recipe_and_the_day(self):
         self.assertEqual(CP.night_model(self.EXAM11, max_cells=40)["orders"], 40.0)
         self.assertEqual(CP.night_model(self.EXAM11, orders=84)["first_pass_cells"], 84.0)
