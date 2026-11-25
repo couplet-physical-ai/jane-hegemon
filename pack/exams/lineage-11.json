@@ -224,21 +224,53 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      6,
-      11
+      0,
+      5
      ],
      "guard": [
-      12,
-      15
+      0,
+      3
      ],
      "train": [
-      6,
-      7
+      8,
+      9
      ]
     },
     "family": 0,
     "pages": {
-     "dev": 1
+     "dev": 2,
+     "guard": 1
+    },
+    "train_repair": {
+     "v:jam/hard": {
+      "1": {
+       "seed": 940882,
+       "was": 940169,
+       "status": "replaced",
+       "why": [
+        "pose screen: T461/v:jam/hard|940169 lays its box 3.5 mm short of the dock centre (>= 1.0 mm short, and shorter than any recorded success (-2.2 mm): predicted dead)"
+       ],
+       "draws": [
+        {
+         "seed": 940883,
+         "offset": 3,
+         "page": 6,
+         "pose_dx_mm": -3.71,
+         "ok": false
+        },
+        {
+         "seed": 940882,
+         "offset": 2,
+         "page": 6,
+         "pose_dx_mm": 2.24,
+         "ok": true
+        }
+       ],
+       "pose_screen": "pass",
+       "teacher": "pending (the scripted teacher runs in Isaac on a box; not run at the boundary)",
+       "rule": "D90"
+      }
+     }
     }
    },
    "T535": {
@@ -258,16 +290,16 @@
     "was": "first-time-held-out",
     "offsets": {
      "dev": [
-      0,
-      5
-     ],
-     "guard": [
-      8,
+      6,
       11
      ],
+     "guard": [
+      12,
+      15
+     ],
      "train": [
-      4,
-      5
+      6,
+      7
      ]
     },
     "family": 0,
@@ -290,7 +322,21 @@
     },
     "family": 0,
     "from_lineage": 10,
-    "was": "first-time-dev"
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
    },
    "T576": {
     "conditions": [
@@ -310,24 +356,24 @@
     "was": "first-time-dev",
     "offsets": {
      "dev": [
-      4,
-      9
+      10,
+      15
      ],
      "guard": [
-      0,
-      3
+      4,
+      7
      ],
      "train": [
-      0,
-      1
+      2,
+      3
      ]
     }
    },
-   "T965": {
+   "T831": {
     "conditions": [
      "nominal",
-     "v:edge",
-     "v:blocked"
+     "v:open",
+     "v:ajar"
     ],
     "profiles": [
      "reg",
@@ -335,16 +381,16 @@
     ],
     "backend": {
      "nominal": "isaac",
-     "v:edge": "isaac",
-     "v:blocked": "isaac"
+     "v:open": "isaac",
+     "v:ajar": "isaac"
     },
-    "family": 6,
-    "origin": "era2-direct",
-    "authored_for": 11,
+    "family": 3,
+    "from_lineage": 10,
+    "was": "first-time-dev",
     "offsets": {
      "dev": [
-      0,
-      5
+      6,
+      11
      ],
      "guard": [
       0,
@@ -438,6 +484,275 @@
      "v:turned": "isaac"
     },
     "family": 8,
+    "origin": "era2-direct",
+    "authored_for": 11,
+    "offsets": {
+     "dev": [
+      0,
+      5
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   },
+   "T914": {
+    "conditions": [
+     "nominal",
+     "v:reversed",
+     "v:quarter"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:reversed": "isaac",
+     "v:quarter": "isaac"
+    },
+    "family": 1,
+    "from_lineage": 9,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      10,
+      15
+     ],
+     "guard": [
+      4,
+      7
+     ],
+     "train": [
+      2,
+      3
+     ]
+    },
+    "train_repair": {
+     "v:reversed/hard": {
+      "0": {
+       "seed": 940882,
+       "was": 940162,
+       "status": "replaced",
+       "why": [
+        "dead in lineage 10's train block: T914/v:reversed/hard|940160 9/9 valid episodes release_unreachable, 6 libraries (lineages 9-10)"
+       ],
+       "draws": [
+        {
+         "seed": 940882,
+         "offset": 2,
+         "page": 6,
+         "pose_dx_mm": null,
+         "ok": true
+        }
+       ],
+       "pose_screen": "n/a (not a jam cell or no task package)",
+       "teacher": "pending (the scripted teacher runs in Isaac on a box; not run at the boundary)",
+       "rule": "D90"
+      },
+      "1": {
+       "seed": 940887,
+       "was": 940163,
+       "status": "replaced",
+       "why": [
+        "dead in lineage 10's train block: T914/v:reversed/hard|940161 11/11 valid episodes release_unreachable, 8 libraries (lineages 9-10)"
+       ],
+       "draws": [
+        {
+         "seed": 940887,
+         "offset": 7,
+         "page": 6,
+         "pose_dx_mm": null,
+         "ok": true
+        }
+       ],
+       "pose_screen": "n/a (not a jam cell or no task package)",
+       "teacher": "pending (the scripted teacher runs in Isaac on a box; not run at the boundary)",
+       "rule": "D90"
+      }
+     }
+    }
+   },
+   "T917": {
+    "conditions": [
+     "nominal",
+     "v:misaligned",
+     "v:tight"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:misaligned": "isaac",
+     "v:tight": "isaac"
+    },
+    "family": 1,
+    "origin": "era2-direct",
+    "authored_for": 10,
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      4,
+      7
+     ],
+     "train": [
+      2,
+      3
+     ]
+    },
+    "train_repair": {
+     "v:misaligned/reg": {
+      "0": {
+       "seed": 940862,
+       "was": 940142,
+       "status": "replaced",
+       "why": [
+        "dead in lineage 10's train block: T917/v:misaligned/reg|940140 9/9 valid episodes release_unreachable, 6 libraries (lineages 9-10)"
+       ],
+       "draws": [
+        {
+         "seed": 940862,
+         "offset": 2,
+         "page": 6,
+         "pose_dx_mm": null,
+         "ok": true
+        }
+       ],
+       "pose_screen": "n/a (not a jam cell or no task package)",
+       "teacher": "pending (the scripted teacher runs in Isaac on a box; not run at the boundary)",
+       "rule": "D90"
+      }
+     }
+    }
+   },
+   "T932": {
+    "conditions": [
+     "nominal",
+     "v:blocked",
+     "v:blocked_low"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:blocked": "isaac",
+     "v:blocked_low": "isaac"
+    },
+    "family": 3,
+    "origin": "era2-direct",
+    "authored_for": 9,
+    "offsets": {
+     "dev": [
+      0,
+      5
+     ],
+     "guard": [
+      8,
+      11
+     ],
+     "train": [
+      4,
+      5
+     ]
+    },
+    "pages": {
+     "dev": 1
+    }
+   },
+   "T937": {
+    "conditions": [
+     "nominal",
+     "v:bolted",
+     "v:half"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:bolted": "isaac",
+     "v:half": "isaac"
+    },
+    "family": 3,
+    "from_lineage": 9,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      10,
+      15
+     ],
+     "guard": [
+      4,
+      7
+     ],
+     "train": [
+      2,
+      3
+     ]
+    }
+   },
+   "T953": {
+    "conditions": [
+     "nominal",
+     "v:tool_moved",
+     "v:blocked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tool_moved": "isaac",
+     "v:blocked": "isaac"
+    },
+    "family": 5,
+    "origin": "era2-direct",
+    "authored_for": 10,
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      4,
+      7
+     ],
+     "train": [
+      2,
+      3
+     ]
+    }
+   },
+   "T965": {
+    "conditions": [
+     "nominal",
+     "v:edge",
+     "v:blocked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:edge": "isaac",
+     "v:blocked": "isaac"
+    },
+    "family": 6,
     "origin": "era2-direct",
     "authored_for": 11,
     "offsets": {
@@ -557,6 +872,20 @@
      "v:tipped": "isaac"
     },
     "family": 0
+   },
+   "T557": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    }
    },
    "T562": {
     "conditions": [
@@ -845,12 +1174,252 @@
    }
   },
   "reserve": {
+   "T302": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 3,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T303": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 4,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T306": {
+    "family": 0,
+    "out_at": 10,
+    "from_lineage": 3,
+    "why": "D99 step 2: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T308": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 5,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T419": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 4,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T429": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 5,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T430": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 4,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T444": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 4,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T456": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T457": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T458": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 5,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T459": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 5,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T462": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T463": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T464": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T469": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T474": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T475": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T478": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T482": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T483": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T490": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T491": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 6,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T498": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
    "T501": {
     "family": 0,
     "out_at": 11,
     "why": "reserve: saturated (Hegemon 05:20Z ruling b): lineage 10 g0 dev, help off, won 48/48 cells of every condition: no information; to the reserve",
     "retention": true,
     "left": "graduated"
+   },
+   "T502": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T503": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T504": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T506": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T507": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T509": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T510": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T511": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T514": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T515": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T517": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T519": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T522": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T523": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T525": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T526": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
    },
    "T531": {
     "family": 0,
@@ -859,6 +1428,12 @@
     "retention": true,
     "left": "graduated"
    },
+   "T532": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
    "T533": {
     "family": 0,
     "out_at": 11,
@@ -866,11 +1441,65 @@
     "retention": true,
     "left": "graduated"
    },
+   "T536": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 7,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T537": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T538": {
+    "family": 0,
+    "out_at": 10,
+    "from_lineage": 8,
+    "why": "D99 step 2: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T540": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T544": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T545": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T553": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
+   "T559": {
+    "family": 0,
+    "out_at": 9,
+    "from_lineage": 8,
+    "why": "D99 step 1: the pick-and-place retirement (P4a + 6 graduated kept)"
+   },
    "T563": {
     "family": 0,
     "out_at": 11,
     "why": "reserve: saturated (Hegemon 05:20Z ruling b): lineage 10 g0 dev, help off, won 48/48 cells of every condition: no information; to the reserve",
     "retention": true
+   },
+   "T580": {
+    "family": 0,
+    "out_at": 10,
+    "from_lineage": 9,
+    "why": "D99 known cap 7 per family: rotated out at the 9 -> 10 boundary"
    },
    "T871": {
     "family": 7,
@@ -884,6 +1513,19 @@
     "out_at": 11,
     "why": "reserve: to the reserve, scored for retention (D127 ruling 11), by D127 ruling 6's principle (overseer + Hegemon 10:2xZ Nov 25): with v:turned cut (3 flips in 24 same-seed teacher pairs, diag/t517-lamp-room.md) T891 has nominal only, which the seed wins 4 of 4 with help off and which carries no decision; ruling 6 as written names known tasks on 72 cells of lineage 10's generation 0, T891 is a first-time multi-step task on 4 calibration cells",
     "retention": true
+   },
+   "T911": {
+    "family": 1,
+    "out_at": 10,
+    "superseded_by": "T917",
+    "from_lineage": null,
+    "why": "superseded by T917 (its task.json `supersedes`) at the 9 -> 10 boundary: one exam never holds both"
+   },
+   "T915": {
+    "family": 1,
+    "out_at": 10,
+    "why": "withdrawn: D99 note 24 (rule 3 applied 08:02Z): the scripted teacher seated 0 of 12 plain cells on the lineage-10 world; withdrawn from the sealed set, the socket is not loosened",
+    "left": "graduated"
    },
    "T916": {
     "family": 1,
@@ -924,6 +1566,24 @@
     "out_at": 11,
     "why": "reserve: saturated (Hegemon 05:20Z ruling b): lineage 10 g0 dev, help off, won 72/72 cells of every condition: no information; to the reserve",
     "retention": true
+   },
+   "T972": {
+    "family": 7,
+    "out_at": 11,
+    "why": "withdrawn: D111 ruling 5 + D127 (Hegemon 02:52Z route B): replaced by T872 (the same package, its challenges restored on FlipOverL10)",
+    "left": "graduated"
+   },
+   "T973": {
+    "family": 7,
+    "out_at": 11,
+    "why": "withdrawn: D111 ruling 5 + D127 (Hegemon 02:52Z route B): replaced by T873 (the same package, its challenges restored on FlipOverL10)",
+    "left": "graduated"
+   },
+   "T974": {
+    "family": 7,
+    "out_at": 10,
+    "why": "withdrawn: D99 notes 9+25, Hegemon's dim ruling (Nov 24 11:58Z): family 7 over half dim counting its sealed carried tasks; a carried public dim task with no challenge condition left (D111), highest id first",
+    "left": "graduated"
    },
    "T975": {
     "family": 7,
@@ -1295,5 +1955,192 @@
    0,
    1
   ]
+ },
+ "first_time_carry": {
+  "since_lineage": 11,
+  "why": "D99: each family's first-time set is capped at its target at the 10 -> 11 boundary; these wait, unseen, for a later lineage",
+  "tasks": {
+   "T520": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T521": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T530": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T541": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T543": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T549": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    }
+   },
+   "T556": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T558": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    }
+   },
+   "T919": {
+    "conditions": [
+     "nominal",
+     "v:reversed",
+     "v:quarter"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:reversed": "isaac",
+     "v:quarter": "isaac"
+    },
+    "family": 1
+   },
+   "T934": {
+    "conditions": [
+     "nominal",
+     "v:pinned",
+     "v:half"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:pinned": "isaac",
+     "v:half": "isaac"
+    },
+    "family": 3
+   },
+   "T955": {
+    "conditions": [
+     "nominal",
+     "v:tool_moved",
+     "v:blocked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tool_moved": "isaac",
+     "v:blocked": "isaac"
+    },
+    "family": 5
+   },
+   "T977": {
+    "conditions": [
+     "nominal",
+     "v:facing",
+     "v:facing_left"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:facing": "isaac",
+     "v:facing_left": "isaac"
+    },
+    "family": 7
+   }
+  }
  }
 }
