@@ -15,15 +15,16 @@ Started Nov 24, 20:54Z by the lineage driver (`scripts/lineages.py`) from checko
 ## First-time score F (D44; updated every generation by the driver)
 
 - After gen 0: champion `g0-jane-harness-seed` F dev **0.976**; the seed's gen-0 F dev 0.976 (7 first-time-dev task(s) x R 6, 5 sealed for the final). Aggregate only: no task or scenario.
+- **F_ref 0.346** (D83: the frozen reference r1-rs 2c7c6cb5 + lineage 4's seed harness, L2 off, on the same first-time dev cells; 228/228 valid): F − F_ref +0.629 (champion), +0.629 (seed gen 0). The yardstick for cross-lineage claims; never read by the core, the gate, the dossier or the drafter.
 - **Era 2** (D99): O 0.951 (K 0.926, F 0.976); family mean O 0.960. Families are reporting, not gates.
 
 | family | K | F | O | F_ref (D83) | direct-known reference mean (scored/tasks; admitted <= 0.90) | known scenarios | first-time scenarios |
 |---|---|---|---|---|---|---|---|
-| pick-and-place | 0.917 | 0.917 | 0.917 | - | - | 38 | 8 |
+| pick-and-place | 0.917 | 0.917 | 0.917 | 0.417 | - | 38 | 8 |
 | insertion and assembly | 0.839 | - | - | - | 0.625 (1/1) | 14 | 0 |
-| articulated objects | 0.892 | 0.972 | 0.932 | - | 0.333 (2/2) | 24 | 6 |
-| tool use | 0.986 | 1.000 | 0.993 | - | 0.333 (2/2) | 12 | 12 |
-| in-hand reorienting | 1.000 | 0.993 | 0.997 | - | 0.333 (3/3) | 22 | 12 |
+| articulated objects | 0.892 | 0.972 | 0.932 | 0.333 | 0.333 (2/2) | 24 | 6 |
+| tool use | 0.986 | 1.000 | 0.993 | 0.333 | 0.333 (2/2) | 12 | 12 |
+| in-hand reorienting | 1.000 | 0.993 | 0.997 | 0.319 | 0.333 (3/3) | 22 | 12 |
 
 A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion (D99 notes 6-7).
 
