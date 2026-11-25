@@ -7415,7 +7415,7 @@
    "family": "articulated",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "open/close"
    ],
@@ -7454,7 +7454,7 @@
    "family": "articulated",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "push/slide",
     "open/close"
