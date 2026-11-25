@@ -4,7 +4,7 @@
  "setting": "Music shop back room, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a rectangle of yellow marking tape on the deck liner in front, a shallow black tray on the deck's right end where the blue bench wiper is kept, a narrow deep grey caddy for pads and brushes beside it at the deck's right edge, a grey tote on a stand to the left, two lower decks of boxed stock, a coil of instrument cable, a bundle of cable ties and a repair ticket on the deck's far half; stacked speaker cabinets with an amp head, instrument hard cases stood on end, steel shelving of boxed stock, drum cases, a pallet of keyboard cartons, a repair bench with a pegboard and a ticket board around it.",
  "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows behind the cabinets.",
  "objects": [
-  "bench wiper: blue microfibre pad over white foam, 100 x 54 x 14 mm, on a black moulded handle 80 x 22 x 36 mm with a grey thumb grip, 70 g, lying in its tray with its handle running front to back (v:in_caddy: dropped into the narrow caddy beside the tray; v:turned: turned a quarter round in its tray)",
+  "bench wiper: blue microfibre pad over white foam, 100 x 54 x 14 mm, on a black moulded handle 80 x 22 x 36 mm with a grey thumb grip, 70 g, lying in its tray with its handle running front to back (v:turned: turned a quarter round in its tray)",
   "wiper tray: shallow black moulded tray, 150 x 110 mm inside, 25 mm rim, on the deck's right end",
   "caddy: narrow deep grey caddy for pads and brushes, 116 x 66 mm inside, walls 38 mm high, beside the tray",
   "taped area: 140 x 150 mm of the black hardboard deck liner inside yellow marking tape, in front of the robot"
@@ -12,17 +12,12 @@
  "goal": "Every part of the taped area has been wiped with the wiper pressed on it; the wiper is in its tray, released, at rest.",
  "challenges": [
   {
-   "condition": "v:in_caddy",
-   "what": "the wiper is not in its tray: someone dropped it into the narrow caddy beside it, where only the top of its handle shows above the rim and there is no room for the fingers round it; the robot has to lift it out by the top of the handle into its tray, take it properly, wipe and put it back"
-  },
-  {
    "condition": "v:turned",
    "what": "the wiper was put back in its tray turned a quarter round, its handle running across the deck; taken like that, the strokes would twist it between the fingers, so the robot has to set it square first, then wipe and put it back"
   }
  ],
  "conditions": [
   "nominal",
-  "v:in_caddy",
   "v:turned"
  ],
  "profiles": [
@@ -31,7 +26,6 @@
  ],
  "backend": {
   "nominal": "isaac",
-  "v:in_caddy": "isaac",
   "v:turned": "isaac"
  },
  "orb": "scene.orb",
@@ -65,23 +59,6 @@
    }
   },
   "conditions": {
-   "v:in_caddy": {
-    "items": {
-     "wiper": {
-      "at": [
-       0.43,
-       -0.39,
-       0.816
-      ],
-      "yaw_deg": 0,
-      "jitter_xy": [
-       0.002,
-       0.002
-      ],
-      "jitter_yaw_deg": 1
-     }
-    }
-   },
    "v:turned": {
     "items": {
      "wiper": {
@@ -564,6 +541,9 @@
   ],
   "note": "room copied from T525/T530's admitted music shop back room (room part, site, lights, rack template and dressing inputs unchanged); deck contents new"
  },
+ "cut_before_admission": {
+  "v:in_caddy": "era2-l11h-f6 07:45Z under Hegemon's 06:14Z line (option B's teacher >= 6/8 by 08:00Z, else option A, no third try): the lift-out out of the caddy did not reach a teacher record in time. Layout 1 (tray + caddy on the deck's left half): the left arm cannot reach the taped area (0/12). Layout 2 (caddy at x 0.58): the stop fired, the lift-out failed at the right arm's reach (transport: cartesian IK failed, 0/4). Layout 3 (caddy at (0.43, -0.39), this scene): the pole camera's support fit inside the caddy put the wiper's seen height 10.7 mm under its item master, so the caddy look matched nothing and the stop never fired (0/8). The caddy stays in the scene (same for A and B); the routine's caddy branch (find_auto, deep) is inert with the wiper in its tray. A candidate for lineage 12."
+ },
  "scene_sha256": {
   "mjcf": "0518cbddfd9452a914467d23d6a5c05357cfd5f847f0a38a032092b6184f36ac",
   "usd": "26001e674572795baee26720dfe47eaefa073899f59ecdcb71f59bef41893da9",
@@ -572,5 +552,39 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "56ddc58ce582bcbcc90966b9cfbbdd0bde5b35583fd8bd57c5de94f01732f704",
   "realism4": "02d41503f6d2ebab2fa67d42966b431b4653f2b15c5cdd93ad02498b955af3d9"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T861/nominal/reg": 1.0,
+    "T861/nominal/hard": 1.0,
+    "T861/v:in_caddy/reg": 0.0,
+    "T861/v:in_caddy/hard": 0.0,
+    "T861/v:turned/reg": 0.0,
+    "T861/v:turned/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T861/reference/20261125T0723Z",
+   "box": "jh-jh-era2-f3-known-2",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-25T07:42Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-25T07:42Z"
  }
 }

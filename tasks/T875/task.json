@@ -165,14 +165,14 @@
   "movable": [],
   "flip": {
    "label_rgb": [
-    31,
-    79,
-    143
+    229,
+    238,
+    240
    ],
    "plain_rgb": [
-    236,
-    235,
-    229
+    246,
+    243,
+    239
    ],
    "steps": 9,
    "grip_from_top": 0.035,
@@ -381,6 +381,15 @@
    ],
    "roughness": 0.45,
    "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#ecebe5",
+    "#1f4f8f",
+    "#3a3a3c"
+   ],
+   "roughness": 0.75,
+   "texture": "fibre"
   }
  ],
  "dressing": [
@@ -450,12 +459,71 @@
   "what": "room copied from T537 (room, stock, dressing, finishes, light rig exactly as admitted); hero item, work order, title, objects, routine and conditions new (Hegemon 06:09Z: a new first-time task, not a re-issue)"
  },
  "scene_sha256": {
-  "mjcf": "707750f5cd1444e30feb7fb4f6cc098a8ba1d61cfe00d382c97820547e1dd6d8",
-  "usd": "96c9f828f4293875ab95f5ccb383570863028697a6b47965aef165b0216d8a87",
-  "isaac": "723b87c423fea3abeb4a356f9030eac24f0fdb01b9b7727d8b2ae89f4de2b6ec",
+  "mjcf": "6fe54794639257542f9370f9fd1b184f69aebef13b7e79db476c97eaee14c0c1",
+  "usd": "852f3e75acc6799cd4a8050822bd77e440da38b72cb826e472f91fbed727c319",
+  "isaac": "8c26186d060f23a30c71bf71ffcd87ffb15581c2ead3cbe66d1669e098ece6f5",
   "realism": "f0a5f875025e46b3ef48cbc821f52b1cc4f05caabcc8ede10d7e7ee6fef968f3",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "a5645bc1897b489141df6968370826c7218ed9abeb2e69a2f82f9f8ca744eb40",
   "realism4": "dd2d8cb5b741414f89a0eba8a2797d91479a776420e273dd738f02d98b95bace"
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": false,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T875/nominal/reg": 1.0,
+    "T875/nominal/hard": 1.0,
+    "T875/v:face_down/reg": 1.0
+   },
+   "n_valid": 9,
+   "n": 9
+  },
+  "kit_sha": "88d5142d371898aa",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T875/20261125T0647Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-25T07:22Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T875/nominal/reg": 1.0,
+    "T875/nominal/hard": 1.0,
+    "T875/v:face_down/reg": 0.0,
+    "T875/v:face_down/hard": 0.0,
+    "T875/v:face_down_reversed/reg": 0.0,
+    "T875/v:face_down_reversed/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T875/reference/20261125T0712Z",
+   "box": "jh-jh-era2-l11h-f7-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-25T07:22Z"
+  }
  }
 }
