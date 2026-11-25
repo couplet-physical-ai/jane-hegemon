@@ -177,7 +177,24 @@ figure is the night slice's `MemoryPeak` (3G cap) and includes page cache.
   the stamp moved.
 - A new Rust runtime key (a `Cargo.lock` change) still builds its warm cache on the devbox once (`warm_with`), then
   syncs.
-- One box serves every night of the campaign. Losing it fails every night running on it.
+- Each box serves the nights placed on it (one box: every night). Losing it fails every night running on it.
+
+## Several night boxes: placements (Nov 25, jh-l11-nights)
+
+A generation's nights start in the same second and each picks its box (`pick_host`, in `RemoteIsolation.prepare`)
+minutes before its agent runs. Counting live agents only, every night saw 0 everywhere and went to the first box
+(14 of 14 with 3 boxes). With two or more boxes answering, a pick now counts, per box, the larger of its live agents
+and the nights this devbox placed there and has not cleaned up: `/data/floor/.night-picks.json`
+({night dir: box, round pid, until}), flock'd and shared by every round process. Ties go to the lowest box id. 16 nights
+on 3 boxes land 6/5/5, 14 land 5/5/4, 12 land 4/4/4. The night's cleanup (and a failed prepare) releases its entry; an
+entry whose round process is gone, or older than the night's cap + 30 min, drops out. Each pick is one log line with
+the counts it saw, and night.json `remote.pick` holds the same. The file is driver-side: no sandbox binds the floor's
+root, the Veil does not read it, and no box sync copies it.
+
+- **One box:** exactly as before. No file is read or written, and night.json has no `pick`.
+- **Pinned (`JH_NIGHT_BOX`):** the same.
+- **Fails open:** the file unreadable or unparseable, or its lock not taken in 10 s: that night picks by live agents
+  only (one log line). A night is never refused for it.
 
 ## Fallback when the night box fails (Nov 21, overseer)
 

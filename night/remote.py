@@ -744,8 +744,88 @@ def host_for(box_id: str) -> Host:
         return h
 
 
-def pick_host() -> Host:
-    """JH_NIGHT_BOX, else the running arm64 box of the night campaign(s) with the fewest nights on it right now."""
+# ---------------------------------------------------------------------------------------------------- placements
+# jh-l11-nights (Hegemon 08:04Z Nov 25): a generation's nights start in the same second (stage/round.py runs them in one
+# thread pool) and pick their box minutes before their agents run, so "the fewest live agents" saw 0 on every box and
+# sent every night to the first one. With two or more night boxes, a pick also counts the nights this devbox has placed
+# on each box and not yet cleaned up: one flock'd JSON file shared by every round process (candidate, null, champion
+# re-score). Driver-side only: it lives at the floor's root, which no sandbox binds (night/sandbox.py binds the night's
+# own dirs and the runtime trees), the Veil never reads, and no box sync copies (only rt/<key> trees and n-<id> paths).
+# Fails open: unreadable, unparseable or not locked within PICK_LOCK_S -> the pick is today's (live agents only).
+PICKS_NAME = ".night-picks.json"
+PICK_LOCK_S = 10.0
+PICK_CAP_MIN_MAX = 240   # night/run.py: a night's cap is at most 240 min; an entry without its own cap keeps this
+PICK_SLACK_S = 30 * 60   # an entry is dropped this long after its night's cap, whatever its round process does
+
+
+def _picks_path() -> Path:
+    return SB.FLOOR / PICKS_NAME
+
+
+def _pid_alive(pid) -> bool:
+    try:
+        p = int(pid)
+        if p <= 1:
+            return False
+        os.kill(p, 0)
+        return True
+    except PermissionError:
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+@contextlib.contextmanager
+def _placements(write: bool):
+    """-> {night dir: {box, pid, ts, until}} without the entries whose round process is gone or whose `until` has
+    passed, under the file's lock; written back (atomically) when `write`. Raises OSError / ValueError / TimeoutError for
+    the caller to fail open."""
+    path = _picks_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(str(path) + ".lock", "a") as lk:
+        t_end = time.time() + PICK_LOCK_S
+        while True:
+            try:
+                fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() >= t_end:
+                    raise TimeoutError(f"{path}.lock not taken in {PICK_LOCK_S:g} s") from None
+                time.sleep(0.05)
+        try:
+            raw = path.read_text()
+        except FileNotFoundError:
+            raw = "{}"
+        d = json.loads(raw)
+        if not isinstance(d, dict):
+            raise ValueError(f"{path}: not an object")
+        now = time.time()
+        d = {k: v for k, v in d.items() if isinstance(v, dict) and _pid_alive(v.get("pid"))
+             and float(v.get("until") or 0) > now}
+        yield d
+        if write:
+            tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}.{threading.get_ident()}")
+            tmp.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
+            tmp.replace(path)
+
+
+def release_pick(night: str | None) -> None:
+    """The night's placement ends (its cleanup, or a failed prepare). Idempotent; never raises (an entry it cannot
+    remove ends with its round process or its `until`)."""
+    if not night or not _picks_path().exists():
+        return
+    try:
+        with _placements(write=True) as d:
+            d.pop(str(night), None)
+    except (OSError, ValueError, TimeoutError) as e:
+        log(f"night placement of {Path(str(night)).name} not released ({e}); it ends with its round process or its cap")
+
+
+def pick_host(night: str | None = None, cap_min: float | None = None, info: dict | None = None) -> Host:
+    """JH_NIGHT_BOX, else the running arm64 box of the night campaign(s) with the fewest nights on it right now: its
+    live agents, and, with two or more boxes, at least the nights this devbox placed there and has not cleaned up yet
+    (`_placements`); ties go to the lowest box id. `night` (the night dir) records the placement (released by
+    RemoteIsolation.cleanup); `info` gets what the pick saw. One box answering: that box, no file read or written."""
     from fleet import config as fconfig
     from fleet import state as fstate
     want = os.environ.get(BOX_ENV)
@@ -754,22 +834,44 @@ def pick_host() -> Host:
     cands = sorted(iid for iid, rec in ((fstate.load().get("boxes") or {}).items())
                    if rec.get("campaign") in campaigns() and rec.get("active", True) and rec.get("state") == "running"
                    and rec.get("ip") and fconfig.cpu_arch(rec.get("type")) == "arm64")
-    best, best_n = None, None
+    live: dict[str, tuple[Host, int]] = {}
     for iid in cands:
         try:
             h = host_for(iid)
             out = h.bash("n=0; for f in /data/floor/n-*/.agent/pid; do [ -f \"$f\" ] || continue; P=$(cat \"$f\"); "
                          f"{_guard_pid('P')} && kill -0 \"$P\" 2>/dev/null && n=$((n+1)); done; echo nights=$n", 30)
-            n = int(_kv(out, "nights") or 0)
+            live[iid] = (h, int(_kv(out, "nights") or 0))
         except (RemoteError, SystemExit, ValueError) as e:
             log(f"night box {iid} skipped: {e}")
             continue
-        if best_n is None or n < best_n:
-            best, best_n = h, n
-    if best is None:
+    if not live:
         raise RemoteError(f"no running night box (arm64) in campaign(s) {','.join(sorted(campaigns()))}: bring one up "
                           "with `python -m fleet up --class cpu --type m8gd.4xlarge --type m8g.4xlarge --campaign jh-night`")
-    return best
+    if len(live) == 1:   # one box: exactly as before (no placements file)
+        return next(iter(live.values()))[0]
+    counts = {i: n for i, (_, n) in live.items()}
+    placed: dict[str, int] = {}
+    try:
+        with _placements(write=bool(night)) as d:
+            for v in d.values():
+                placed[str(v.get("box"))] = placed.get(str(v.get("box")), 0) + 1
+            iid = min(sorted(live), key=lambda i: (max(counts[i], placed.get(i, 0)), i))
+            if night:
+                now = time.time()
+                cap = float(cap_min) if cap_min else float(PICK_CAP_MIN_MAX)
+                d[str(night)] = {"box": iid, "pid": os.getpid(), "ts": round(now, 1),
+                                 "until": round(now + 60 * cap + PICK_SLACK_S, 1)}
+        how = "placements"
+    except (OSError, ValueError, TimeoutError) as e:
+        iid = min(sorted(live), key=lambda i: (counts[i], i))
+        how = "live agents only"
+        log(f"night placements not used ({type(e).__name__}: {e}); picking by live agents only")
+    seen = {i: {"live": counts[i], "placed": placed.get(i, 0)} for i in sorted(live)}
+    if info is not None:
+        info.update(box=iid, by=how, seen=seen)
+    log(f"night {Path(str(night)).name if night else '-'}: box {iid} by {how}; "
+        + ", ".join(f"{i} live {s['live']} placed {s['placed']}" for i, s in seen.items()))
+    return live[iid][0]
 
 
 # ---------------------------------------------------------------------------------------------------- the night
@@ -830,9 +932,12 @@ class RemoteIsolation(BwrapIsolation):
     remote = True
     pushes_prompt = True   # D94: handover sends <night dir>/prompt (the system prompt Jane's sandbox binds read-only)
 
-    def __init__(self, rt: Path, network: bool = True, test_cmd: list[str] | None = None, host: Host | None = None):
+    def __init__(self, rt: Path, network: bool = True, test_cmd: list[str] | None = None, host: Host | None = None,
+                 cap_min: float | None = None):
         super().__init__(rt, network=network, test_cmd=test_cmd)
         self.host = host
+        self.cap_min = cap_min   # the night's cap: how long its box placement may stand (pick_host)
+        self.pick: dict = {}
         self.proc: RemoteProc | None = None
         self.lost = False
         self.box_slice: str | None = None
@@ -853,13 +958,17 @@ class RemoteIsolation(BwrapIsolation):
         super().prepare(night_dir)
         t0 = time.time()
         if self.host is None:
-            self.host = pick_host()
-        self.host.prepare(self.rt)
-        me = f"{os.getuid()}:{os.getgid()}"
-        self.host.bash(f"set -e\nsudo -n mkdir -p {_q(night_dir)}/.agent {_q(night_dir)}/.stage\n"
-                       f"sudo -n chown {me} {_q(night_dir)}\nsudo -n chmod 755 {_q(night_dir)}\n"
-                       f"sudo -n chmod 1777 {_q(night_dir)}/.agent\nsudo -n chmod 755 {_q(night_dir)}/.stage\n", 60,
-                       what="night dir")
+            self.host = pick_host(night=str(night_dir), cap_min=self.cap_min, info=self.pick)
+        try:
+            self.host.prepare(self.rt)
+            me = f"{os.getuid()}:{os.getgid()}"
+            self.host.bash(f"set -e\nsudo -n mkdir -p {_q(night_dir)}/.agent {_q(night_dir)}/.stage\n"
+                           f"sudo -n chown {me} {_q(night_dir)}\nsudo -n chmod 755 {_q(night_dir)}\n"
+                           f"sudo -n chmod 1777 {_q(night_dir)}/.agent\nsudo -n chmod 755 {_q(night_dir)}/.stage\n",
+                           60, what="night dir")
+        except BaseException:
+            release_pick(str(night_dir))   # run_night's failure path has no isolation yet: free the placement here
+            raise
         self.t["prepare_s"] = round(time.time() - t0, 1)
         log(f"night {night_dir.name} on {self.host.box.name or self.host.id} ({self.host.box.type}, {self.host.box.ip})")
 
@@ -1260,6 +1369,7 @@ class RemoteIsolation(BwrapIsolation):
         if self._cleaned:
             return
         self._cleaned = True
+        release_pick(str(getattr(self, "dir", "") or ""))
         self.stop_mirror()
         relay = self.relay
         super().cleanup()
@@ -1299,7 +1409,7 @@ class RemoteIsolation(BwrapIsolation):
                 "region": b.region if b else None, "usd_h": b.usd_h if b else None, "slice": self.box_slice,
                 "memory_peak_bytes": self.mem_peak, "argv_sha": getattr(self, "argv_sha", None), "lost": self.lost,
                 "times": dict(self.t), "ssh": dict(self.host.stats) if self.host else None,
-                "gate_calls": self.gate.calls if self.gate else 0}
+                "gate_calls": self.gate.calls if self.gate else 0, **({"pick": dict(self.pick)} if self.pick else {})}
 
 
 def land_file(dst: Path, data: bytes, mode: int, uid: int, gid: int, inbox: Path) -> None:

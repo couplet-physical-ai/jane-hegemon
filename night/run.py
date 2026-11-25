@@ -963,7 +963,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         # driver force_local: stage/round.py's devbox fallback after a lost or unreachable night box
         if os.environ.get("JH_NIGHT_REMOTE") == "1" and not drv.get("force_local"):   # sandbox + code gate on a night box
             from night.remote import RemoteIsolation   # docs/operations/remote-nights.md; unset: never imported
-            isolation = RemoteIsolation(rt, network=bool(drv.get("network", True)), test_cmd=drv.get("test_cmd"))
+            isolation = RemoteIsolation(rt, network=bool(drv.get("network", True)), test_cmd=drv.get("test_cmd"),
+                                        cap_min=cap_min)   # how long the night's box placement may stand
         raw_root = rt / "src-raw"
     else:
         raw_root = Path(drv["raw_root"]) if drv.get("raw_root") else None
