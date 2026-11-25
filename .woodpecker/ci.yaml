@@ -1,139 +1,258 @@
-# Roadrunner CI (Woodpecker + Dagger, https://cicd.apps.exowatt.com).
-# - veil-lint: nothing under jane/ (every byte Jane can read) may carry the forbidden vocabulary in
-#   veil/vocabulary.txt (scripts/veil-lint.sh; its --self-test proves the lint still catches a leak).
-# - fleet-tests: the GPU fleet controller's unit tests (mocked AWS + ssh, stdlib only, no network).
-# - stage-tests: the exam compiler + lane runner unit tests (fake plan builder, fleet and box ops; no network).
-# - tasks-tests: the first-time task kit (tasks/kit: base_episode's contract with stage/ftexam.py, layouts, seeds, the
-#   episode stage text, the work orders' Veil lint); stdlib only, no lab tree, no Isaac.
-# - vault-tests: the held-out Vault's unit tests (mocked AWS + openssl, stdlib only, no network).
-# - floor-tests: the box-side hook's unit tests (seeded faults, Jane realtime, Veil fail-closed; fakes, a local
-#   fake gateway, no key; numpy-only cases skip when the image has no numpy).
-# - night-tests: the Veil's shift-log / code scrubs and the crystallizer night driver (sandbox command, rehearse
-#   spool, ship rule, whole fake nights with a fake agent), and the night-library git history (scripts/libhistory.py;
-#   skips without git); stdlib only, no sudo, no network.
-# - vla-tests: the hand skill (D59): the exam key / candidate config schema, the train-only data checks, the
-#   network and the job plumbing (stdlib cases always; numpy / torch cases skip when the image lacks them).
-# - data-tests: the multi-scene train-only set (D68: data/multiscene): its seed block against every other seed range,
-#   the pool re-check, the plan / row checks and the set build (stdlib; the box hook's geometry with numpy).
-# - vlm-tests: the look skill (D61): the exam key / candidate config / question enum, the train-only data checks, the
-#   SageMaker pipeline against fakes (no AWS), the job plumbing (stdlib cases always; torch cases skip without it).
-# - sim-tests: sim/ (MuJoCo backend, D24): routing + the no-limits guard on the .orb robot sources, stdlib only
-#   (the MuJoCo model / backend cases skip without mujoco and the Orb build; they run on the parity boxes).
+# Roadrunner CI (Woodpecker + Dagger, https://cicd.apps.exowatt.com). Every suite is its own step and reports
+# whether or not another one is red (jh-ci-green, Nov 25 2026):
+# - every step has `when: status: [success, failure]`, so a red step never skips the steps after it; the pipeline is
+#   red when any step is red;
+# - every step has `depends_on: []`: all start together after the clone (Woodpecker runs a DAG level in parallel and
+#   waits for the whole level before the next, so chained lanes only added the slowest step of each level), and the
+#   wall time is the longest suite (night);
+# - every suite runs through ci/suite.py <suite>, which prints each test, then one summary block per suite:
+#   "SUITE <name>: ran / passed / failed / errors / skipped", "skipped: N, reasons: ..." (every skipped sealing or
+#   conformance test named), the tests not run in CI (they need git history, the lab tree, /data or $HOME state,
+#   which a ci-dagger container never has: ci-dagger loads the source without .git), and every red test by name;
+# - collect: the discovery rule (diag/suites-main-1125.md): a test directory or self-test no step runs, a suite that
+#   collects 0 tests, or an import error is red. JH_CI_SUITES below must list every `ci/suite.py <suite>` step.
+# Suites:
+#   night: the crystallizer night driver (sandbox command, rehearse spool, whole fake nights)
+#   tasks: tasks/tests (packages, diversity ledger, references)
+#   vault: the held-out Vault (mocked AWS + openssl)
+#   data: the multi-scene train-only set (D68)
+#   sim: sim/ (MuJoCo backend, D24): routing + the no-limits guard
+#   scripts: every scripts/tests file (45; CI ran 10 of them before)
+#   vla: the hand skill (D59)
+#   vlm: the look skill (D61)
+#   stage: the exam compiler + lane runner (fake plan builder, fleet and box ops)
+#   tasks-kit: the first-time task kit tasks/kit
+#   fleet: the GPU fleet controller (mocked AWS + ssh, stdlib only, no network)
+#   floor: the box-side hook (seeded faults, Jane realtime, Veil fail-closed; numpy cases skip without numpy)
+#   veil: the Veil's scrubs and lint
+#   pack: pack/test (node --test; files that load the sibling ../hegemon core skip, named by count)
+#   collect: the collection check (ci/suite.py collect)
+#   timing-selftest: python3 scripts/timing.py selftest
+#   veil-lint: nothing under jane/ carries the forbidden vocabulary (scripts/veil-lint.sh, with its --self-test)
 # - docs-build: the mkdocs site builds strictly (no key, nothing published) on pull requests.
 # Every PR step is a ci-dagger call (PR host guard). `$$` escapes `$` for Woodpecker.
-# Docs: https://cicd.docs.exowatt.com/roadrunner/
+# Pushes run on main, and on jh-ci-* branches (proof runs of a CI change before it goes to main: a pull request
+# runs the base branch's config, not its own). Docs: https://cicd.docs.exowatt.com/roadrunner/
 labels:
   tier: "0"
 when:
   - event: pull_request
   - event: [push, manual]
-    branch: main
+    branch: [main, "jh-ci-*"]
 steps:
-  - name: veil-lint
-    image: bash
-    environment:
-      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
-      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
-    commands:
-      - >-
-        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='bash scripts/veil-lint.sh --self-test && bash scripts/veil-lint.sh'
-  - name: fleet-tests
-    image: bash
-    environment:
-      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
-      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
-    commands:
-      - >-
-        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s fleet/tests -t . -v'
-  - name: vault-tests
-    image: bash
-    environment:
-      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
-      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
-    commands:
-      - >-
-        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s vault/tests -t . -v'
-  - name: floor-tests
-    image: bash
-    environment:
-      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
-      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
-    commands:
-      - >-
-        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s floor/tests -t . -v'
-  - name: stage-tests
-    image: bash
-    environment:
-      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
-      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
-    commands:
-      - >-
-        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s stage/tests -t . -v'
-  - name: tasks-tests
-    image: bash
-    environment:
-      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
-      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
-    commands:
-      - >-
-        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s tasks/kit/tests -t . -v && python -m unittest discover -s tasks/tests -t . -v'
   - name: night-tests
     image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
     environment:
       OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
       OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
     commands:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s veil/tests -t . -v && python -m unittest discover -s night/tests -t . -v && python -m unittest discover -s scripts/tests -p test_libhistory.py -v && python -m unittest discover -s scripts/tests -p test_timing.py -v && python -m unittest discover -s scripts/tests -p test_lineages.py -v && python -m unittest discover -s scripts/tests -p test_seed_override.py -v && python -m unittest discover -s scripts/tests -p test_seed_text_fix.py -v && python -m unittest discover -s scripts/tests -p test_jlseed.py -v && python -m unittest discover -s scripts/tests -p test_capacity_plan.py -v && python -m unittest discover -s scripts/tests -p test_capacity_check.py -v && python -m unittest discover -s scripts/tests -p test_runway.py -v && python -m unittest discover -s scripts/tests -p test_startlib_smoke.py -v'
-  - name: vla-tests
+        --run='python ci/suite.py night'
+  - name: tasks-tests
     image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
     environment:
       OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
       OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
     commands:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s vla/tests -t . -v'
+        --run='python ci/suite.py tasks'
+  - name: vault-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py vault'
   - name: data-tests
     image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
     environment:
       OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
       OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
     commands:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s data/multiscene/tests -t . -v'
-  - name: vlm-tests
-    image: bash
-    environment:
-      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
-      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
-    commands:
-      - >-
-        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s vlm/tests -t . -v'
+        --run='python ci/suite.py data'
   - name: sim-tests
     image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
     environment:
       OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
       OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
     commands:
-      # stdlib only: routing + the no-limits guard on every .orb robot source; the MuJoCo model / backend tests
-      # skip here (no mujoco wheel, no Orb build) and run on the parity boxes (sim/README.md "Tests")
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python -m unittest discover -s sim/tests -t . -v'
+        --run='python ci/suite.py sim'
+  - name: scripts-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --apt=ripgrep,patch --run='python ci/suite.py scripts'
+  - name: vla-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py vla'
+  - name: vlm-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py vlm'
+  - name: stage-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py stage'
+  - name: tasks-kit-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py tasks-kit'
+  - name: fleet-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py fleet'
+  - name: floor-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py floor'
+  - name: veil-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py veil'
+  - name: pack-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 container-run --src=. --repo="$${CI_REPO_NAME,,}"
+        --image=public.ecr.aws/docker/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+        --setup='python3 -c "import urllib.request as u; u.urlretrieve(\"https://nodejs.org/dist/v26.10.0/node-v26.10.0-linux-x64.tar.gz\", \"/tmp/node.tgz\")" && echo "cb5c9ce9c80d7b8821e3a258543c71b939138cf17c74d5cc44bbe85d6dbc5ad8  /tmp/node.tgz" | sha256sum -c - && tar -xzf /tmp/node.tgz -C /opt && ln -s /opt/node-v26.10.0-linux-x64/bin/node /usr/local/bin/node && rm /tmp/node.tgz'
+        --apt=libatomic1 --shell=bash --run='python ci/suite.py pack'
+  - name: collect
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --env='JH_CI_SUITES=night tasks vault data sim scripts vla vlm stage tasks-kit fleet floor veil pack timing-selftest veil-lint'
+        --run='python ci/suite.py collect'
+  - name: timing-selftest
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py timing-selftest'
+  - name: veil-lint
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py veil-lint'
   - name: docs-build
     image: bash
+    depends_on: []
     when:
       - event: pull_request
+        status: [success, failure]
         path:
           include: ["docs/**", "mkdocs.yml", "docs-requirements.txt", ".woodpecker/*.yaml"]
     environment:
