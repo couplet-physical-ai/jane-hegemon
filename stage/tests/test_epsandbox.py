@@ -126,7 +126,10 @@ class LaneScript(Env):
     def test_key_script(self):
         s = L.launch_script(lane_dict([kit_spec("T001", 960000)], epsb=True))
         lane_sh = s.split("JH_LANE_EOF")[1]
-        self.assertIn("python -u -m floor.epsandbox tasks.kit.batch --plan \"$L/plan.json\"", lane_sh)
+        self.assertIn(f"python -u $HOME/jh/epsb-bin/{ES.source_sha()}.py tasks.kit.batch --plan \"$L/plan.json\"", lane_sh)
+        pre = s.split("JH_LANE_EOF")[0]
+        self.assertIn(f"cat > $HOME/jh/epsb-bin/{ES.source_sha()}.py.tmp.$$ <<'JH_EPSB_EOF'", pre)
+        self.assertIn(Path(ES.__file__).read_text().rstrip("\n") + "\nJH_EPSB_EOF\n", pre)
         self.assertIn(f"export {ES.CFG_ENV}='" + json.dumps({"l2": False, "lane": LANE, "v": 1}, sort_keys=True) + "'",
                       lane_sh)
         self.assertLess(lane_sh.index(ES.CFG_ENV), lane_sh.index("timeout "))
@@ -141,7 +144,7 @@ class LaneScript(Env):
         with mock.patch.object(B, "bash", fake_bash), mock.patch.object(B, "want_src", lambda: "cabc12345"), \
                 mock.patch.object(L.CP, "on", lambda *a: False):
             L.BoxOps().launch({"id": "i-x", "name": "b", "ip": "10.0.0.1"}, lane_dict([kit_spec("T001", 960000)]))
-        self.assertIn("-m floor.epsandbox tasks.kit.batch", calls[-1])
+        self.assertIn(f"jh/epsb-bin/{ES.source_sha()}.py tasks.kit.batch", calls[-1])
 
     def test_key_refuses_a_lane_with_its_own_batch(self):
         with self.assertRaises(ES.SandboxError):
@@ -179,7 +182,8 @@ class Argv(Env):
     def plan(self, l2=False, **kw):
         x = layout(self.tmp)
         p = ES.plan_for({"lane": LANE, "l2": l2}, x["argv"], x["spec"], home=str(x["H"]), env=x["env"], lab=str(x["lab"]),
-                        src=str(x["src"]), scratch=str(x["H"] / "jh/epsb/1-1"), **kw)
+                        src=str(x["src"]), scratch=str(x["H"] / "jh/epsb/1-1"),
+                        launcher=str(x["src"] / "floor" / "epsandbox.py"), **kw)
         return x, p
 
     def test_episode_argv(self):
@@ -209,6 +213,15 @@ class Argv(Env):
         self.assertEqual(a[-5:], [sys.executable, "-m", "tasks.kit.episode", "--spec", str(x["ep"] / "spec.json")])
         self.assertLess(a.index("--tmpfs", a.index(str(x["lab"]))), a.index(p["gen_own"]))
 
+    def test_launcher_must_be_the_bundle_or_the_lane_copy(self):
+        x, p = self.plan()
+        for bad in ("/tmp/epsandbox.py", str(x["H"] / "jh/epsb-bin/evil.py")):
+            q = {**p, "launcher": bad}
+            with self.assertRaises(ES.SandboxError, msg=bad):
+                ES.check_argv(ES.sandbox_argv(q, ["timeout", "1"]), q)
+        q = {**p, "launcher": str(x["H"] / "jh/epsb-bin" / ("0" * 16 + ".py"))}
+        ES.check_argv(ES.sandbox_argv(q, ["timeout", "1"]), q)
+
     def test_l2_lane_adds_exactly_the_gateway_and_jev(self):
         _, p = self.plan(l2=True)
         self.assertEqual(p["fwd"], {18790: ["127.0.0.1", 18790], 18443: ["127.0.0.1", 18443], 443: ["api.typesafe.ai", 443]})
@@ -216,7 +229,8 @@ class Argv(Env):
 
     def test_plan_refuses(self):
         x = layout(self.tmp)
-        kw = dict(home=str(x["H"]), lab=str(x["lab"]), src=str(x["src"]), scratch=str(x["H"] / "jh/epsb/1-1"))
+        kw = dict(home=str(x["H"]), lab=str(x["lab"]), src=str(x["src"]), scratch=str(x["H"] / "jh/epsb/1-1"),
+                  launcher=str(x["src"] / "floor" / "epsandbox.py"))
         bad_specs = [{**x["spec"], "crystal": {"library": "os.path"}},
                      {**x["spec"], "crystal": {"library": "jhlib_aaaaaaaa.library.r1"}},   # not installed
                      {**x["spec"], "target": "ws://10.0.0.5:8790"}]
@@ -362,6 +376,8 @@ class Live(Env):
         for p in ("tasks/__init__.py", "tasks/kit/__init__.py"):
             (x["lab"] / p).write_text("")
         (x["lab"] / "tasks/kit/episode.py").write_text(PROBE)
+        (x["H"] / "jh/epsb-bin").mkdir(parents=True)   # the lane script's copy of the launcher (bin_lines)
+        shutil.copy2(REPO / "floor" / "epsandbox.py", x["H"] / "jh/epsb-bin" / (ES.source_sha() + ".py"))
         srv = socket.socket()
         srv.bind(("127.0.0.1", 0))
         srv.listen(4)
@@ -387,7 +403,8 @@ class Live(Env):
                 mock.patch.object(ES, "_real", lambda p: os.path.realpath(os.path.expanduser(p))):
             orig = ES.plan_for
             with mock.patch.object(ES, "plan_for", lambda cfg, a, s, **k: orig(
-                    cfg, a, s, **{**k, "lab": str(x["lab"]), "src": str(x["src"]), "home": str(x["H"])})):
+                    cfg, a, s, **{**k, "lab": str(x["lab"]), "src": str(x["src"]), "home": str(x["H"]),
+                                  "launcher": str(x["H"] / "jh/epsb-bin" / (ES.source_sha() + ".py"))})):
                 r = ES.run(argv, env=env, capture_output=True, text=True, timeout=200)
         rp = x["ep"] / "result.json"
         self.assertTrue(rp.exists(), (r.returncode, r.stdout[-2000:], r.stderr[-2000:]))

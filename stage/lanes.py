@@ -685,15 +685,17 @@ def launch_script(lane: dict) -> str:
     env = lane.get("env") or B.env_prelude(lane["lab_commit"])
     batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
-    if lane.get("epsb"):   # D108 rule 11(b) (exam episode_sandbox / JH_EPISODE_SANDBOX): each episode in bubblewrap
-        if lane.get("batch"):
-            raise ES.SandboxError(f"lane {name}: the episode sandbox covers Isaac lanes only, not {lane['batch'][:60]!r}")
-        batch = batch.replace("python -u -m ", "python -u -m floor.epsandbox ", 1)
-        env = env + "\n" + ES.lane_env(name, lane["l2_on"]).rstrip("\n")
-    spec_file = lane.get("spec_file") or "spec.json"
     if lane.get("cellpkg"):   # D108 rule 7 (exam task_packages): the lane's package only, gone when the lane ends
         env = env + "\n" + CP.lane_lines(name, lane.get("lab_commit"), lane.get("src_content")).rstrip("\n")
     sweep = CP.sweep_lines(name) if lane.get("cellpkg") else ""
+    if lane.get("epsb"):   # D108 rule 11(b) (exam episode_sandbox / JH_EPISODE_SANDBOX): each episode in bubblewrap
+        if lane.get("batch"):
+            raise ES.SandboxError(f"lane {name}: the episode sandbox covers Isaac lanes only, not {lane['batch'][:60]!r}")
+        bin_sh, bin_path = ES.bin_lines()
+        batch = batch.replace("python -u -m ", f"python -u {bin_path} ", 1)
+        env = env + "\n" + ES.lane_env(name, lane["l2_on"]).rstrip("\n")
+        sweep = sweep + bin_sh
+    spec_file = lane.get("spec_file") or "spec.json"
     return f"""set -u
 L={run}; D=~/jane-lanes/{name}
 mkdir -p "$L" "$D"

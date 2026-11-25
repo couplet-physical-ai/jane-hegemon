@@ -154,6 +154,29 @@ fi
 '''
 
 
+BIN_DIR = "jh/epsb-bin"   # under the box user's home: content-addressed copies of this file, written by the lane script
+
+
+def source_sha() -> str:
+    import hashlib   # noqa: PLC0415
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
+
+
+def bin_lines() -> tuple[str, str]:
+    """(launch-script lines that put THIS file at ~/jh/epsb-bin/<sha16>.py if it is not there, the box path). The lane
+    runs the sandbox from that copy, so it never depends on the box bundle (a running lineage pins its bundle to its
+    start commit: JH_SRC_REF), and the bundle, its content id and what the episode imports stay as they are."""
+    src = Path(__file__).read_text()
+    sha = source_sha()
+    if "\nJH_EPSB_EOF\n" in "\n" + src + "\n":
+        raise SandboxError("the module text holds its own heredoc delimiter")
+    path = f"$HOME/{BIN_DIR}/{sha}.py"
+    lines = (f"mkdir -p $HOME/{BIN_DIR} && chmod 755 $HOME/{BIN_DIR}\n"
+             f"if [ ! -f {path} ]; then\ncat > {path}.tmp.$$ <<'JH_EPSB_EOF'\n{src.rstrip(chr(10))}\nJH_EPSB_EOF\n"
+             f"chmod 644 {path}.tmp.$$ && mv -f {path}.tmp.$$ {path}\nfi\n")
+    return lines, path
+
+
 def lane_env(name: str, l2_on: bool) -> str:
     """lane.sh's line under the key (single-quoted JSON: no shell expansion)."""
     if not NAME_RE.match(name or ""):
@@ -227,7 +250,7 @@ def spec_extra(spec: dict, home: str) -> list[str]:
 
 
 def plan_for(cfg: dict, argv: list[str], spec: dict, *, home: str | None = None, env: dict | None = None,
-             lab: str | None = None, src: str | None = None, scratch: str) -> dict:
+             lab: str | None = None, src: str | None = None, scratch: str, launcher: str | None = None) -> dict:
     """Everything the episode's sandbox binds, resolved on the box (raises SandboxError when a part is missing)."""
     ea = episode_argv(argv)
     if ea is None:
@@ -280,7 +303,8 @@ def plan_for(cfg: dict, argv: list[str], spec: dict, *, home: str | None = None,
         fwd[JEV_PORT] = [JEV_HOST, JEV_PORT]
         hosts += [GATEWAY_HOST, JEV_HOST]
     pydeps = os.path.join(home, "jh", "pydeps")
-    return {"home": home, "lane": lane, "python": python, "module": module, "spec": spec_path, "ep": ep, "lab": lab,
+    launcher = _real(launcher or __file__)
+    return {"home": home, "lane": lane, "launcher": launcher, "python": python, "module": module, "spec": spec_path, "ep": ep, "lab": lab,
             "gen": gen, "gen_own": os.path.join(gen, lane), "src": src, "lib": lib, "cells": cells,
             "pydeps": pydeps if os.path.isdir(pydeps) else None,
             "runtime": runtime_dirs(python, env, home), "extra": spec_extra(spec, home),
@@ -365,6 +389,8 @@ def sandbox_argv(plan: dict, prefix: list[str]) -> list[str]:
             m.bind("--ro-bind", plan["gen_own"], plan["gen_own"])
     for p in plan["look"]:
         m.bind("--ro-bind", p, p)
+    if not _under(plan["launcher"], plan["src"]):
+        m.bind("--ro-bind", plan["launcher"], plan["launcher"])
     m.bind("--ro-bind-try", plan["physx"], plan["physx"])
     m.bind("--ro-bind", f"{s}/net", NET_DIR)
     for g in plan["gpus"]:
@@ -374,7 +400,7 @@ def sandbox_argv(plan: dict, prefix: list[str]) -> list[str]:
     for k, v in sorted(plan["env"].items()):
         a += ["--setenv", k, str(v)]
     fwd = ",".join(f"{p}" for p in sorted(plan["fwd"]))
-    a += ["--chdir", plan["lab"], "--", plan["python"], os.path.join(plan["src"], "floor", "epsandbox.py"), "inside",
+    a += ["--chdir", plan["lab"], "--", plan["python"], plan["launcher"], "inside",
           str(plan["uid"]), str(plan["gid"]), fwd, "--", plan["python"], "-m", plan["module"], "--spec", plan["spec"]]
     return a
 
@@ -405,6 +431,11 @@ def check_argv(argv: list[str], plan: dict) -> None:
     if cells and cells != os.path.join(jh, "cells", plan["lane"]):
         raise SandboxError(f"cell {cells} is not this lane's")
     ok_ro = {"/usr", plan["lab"], plan["src"], plan["gen_own"], f"{plan['scratch']}/net", plan["physx"]}
+    la = plan["launcher"]
+    if not (la == os.path.join(plan["src"], "floor", "epsandbox.py")
+            or re.fullmatch(re.escape(os.path.join(jh, "epsb-bin")) + r"/[0-9a-f]{16}\.py", la)):
+        raise SandboxError(f"launcher {la}")
+    ok_ro.add(la)
     ok_ro |= {x for x in (lib, cells, plan.get("pydeps")) if x}
     ok_ro |= {f"{plan['scratch']}/etc/{n}" for n in ("passwd", "group", "hosts")}
     for d in plan["runtime"]:
@@ -486,7 +517,8 @@ def check_argv(argv: list[str], plan: dict) -> None:
     uid = tail[t + 1]
     if not uid.isdigit() or int(uid) == 0 or not tail[t + 2].isdigit() or int(tail[t + 2]) == 0:
         raise SandboxError("the episode must drop root")
-    if tail[t + 4] != "--" or tail[t + 5:] != [plan["python"], "-m", plan["module"], "--spec", plan["spec"]]:
+    if tail[t - 1] != plan["launcher"] or tail[t + 4] != "--" or \
+            tail[t + 5:] != [plan["python"], "-m", plan["module"], "--spec", plan["spec"]]:
         raise SandboxError("the sandboxed command is not the batch's episode command")
     names = [tail[q + 1] for q in range(1, t) if tail[q] == "--setenv"]
     for bad in ("LD_PRELOAD", "LD_AUDIT"):
@@ -709,6 +741,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"floor.epsandbox: unknown batch module {args[:1]}", file=sys.stderr)
         return 2
     import runpy   # noqa: PLC0415
+    if sys.path and os.path.realpath(sys.path[0] or ".") == os.path.dirname(_real(__file__)):
+        sys.path[0] = os.getcwd()   # run as a file (the lane's copy): the inner batch sees sys.path as under -m
     subprocess.run = run
     sys.argv = [args[0], *args[1:]]
     runpy.run_module(args[0], run_name="__main__", alter_sys=True)
