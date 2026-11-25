@@ -1,5 +1,6 @@
 """scripts/libscan.py own-package rule (D132 condition 1, jh-draft-scan): every read route of ownpkg_routes.py is
-flagged; --no-own-package gives the old scan exactly; the check-tolerance field; signed, line-bound allow entries.
+flagged; --no-own-package gives the old scan exactly; the region-extent read (a NOTE by default, a hit with the
+switch); signed, line-bound allow entries.
 
     timeout 300 nice -n 19 python3 -m unittest scripts.tests.test_libscan_ownpkg
 """
@@ -107,15 +108,45 @@ class OwnPackage(unittest.TestCase):
         self.assertEqual(self.own(res), set(), res["hits"])   # the old fs-read rule still reports it
         self.assertEqual(code, res["exit_old"])
 
-    def test_check_tolerance_field(self):
-        body = ('def region(st, key):\n    r = st.region(key)\n    return r["half"]\n'
-                'def other(x):\n    return x.cur.get("place")["half"]\n')
-        code, res = self.scan(self.lib({"library/r2.py": LOADER, "library/b.py": body}))
+    BODY = ('def region(st, key):\n    r = st.region(key)\n    return r["half"]\n'
+            'def other(x):\n    return x.cur.get("place")["half"]\n')
+    NOTE = ("region extent read: library/b.py:3, :5; target itself when the work order names the region "
+            "(overseer, Nov 25)")
+
+    def test_region_extent_is_a_note_by_default(self):
+        # the overseer's ruling (Nov 25 17:35Z): the extent is the target itself when the work order names the region
+        root = self.lib({"library/r2.py": LOADER, "library/b.py": self.BODY})
+        code, res = self.scan(root)
+        self.assertEqual(code, 0, res["hits"])
+        self.assertEqual(res["own_package"]["hits"], 0)
+        self.assertFalse([h for h in res["hits"] if h["kind"] == L.CHECK_FIELD_KIND])
+        self.assertEqual(res["notes"], [self.NOTE])
+        txt = subprocess.run([sys.executable, str(REPO / "scripts" / "libscan.py"), "--library", str(root), "--exam",
+                              str(self.exam), "--lineage", "2", "--view", "narrow", "--allow", str(self.allow)],
+                             capture_output=True, text=True, timeout=120)
+        self.assertEqual(txt.returncode, 0, txt.stdout)
+        self.assertEqual(txt.stdout.splitlines()[-1], "NOTE " + self.NOTE)
+        self.assertNotIn("check tolerance", txt.stdout)
+        _c, off = self.scan(root, "--no-own-package")
+        self.assertNotIn("notes", off)
+
+    def test_region_extent_flag_switch(self):
+        # lineage 12+: the exam key (or --region-extent flag) makes every extent read a (b) hit again
+        root = self.lib({"library/r2.py": LOADER, "library/b.py": self.BODY})
+        code, res = self.scan(root, "--region-extent", "flag")
         self.assertEqual(code, 3)
-        hits = [h["where"] for h in res["hits"] if h["kind"] == L.CHECK_FIELD_KIND]
-        self.assertEqual(hits, ["library/b.py:3", "library/b.py:5"])
+        self.assertEqual([h["where"] for h in res["hits"] if h["kind"] == L.CHECK_FIELD_KIND],
+                         ["library/b.py:3", "library/b.py:5"])
+        self.assertEqual(res["notes"], [])
+        ex = json.loads(self.exam.read_text())
+        self.exam.write_text(json.dumps({**ex, "libscan_region_extent": "flag"}))
+        code, res = self.scan(root)
+        self.assertEqual(code, 3)
+        self.assertEqual(res["own_package"]["hits"], 2)
+        code, res = self.scan(root, "--region-extent", "note")
+        self.assertEqual(code, 0, res["hits"])
         code, res = self.scan(self.lib({"library/r2.py": LOADER, "library/b.py": 'def f(z):\n    return z["half"]\n'},
-                                       "lib2"))
+                                       "lib2"), "--region-extent", "flag")
         self.assertEqual(code, 0, res["hits"])   # a dict of the library's own, not from the routine's config
 
     def test_bound_module(self):

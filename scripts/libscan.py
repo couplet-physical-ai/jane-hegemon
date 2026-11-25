@@ -58,9 +58,14 @@ changed" (c) with its diff line count.
     hit: machine code is never read line by line, only through its source). An allow-list entry clears an own-package
     hit only when its `rule` names that own-package kind, it is signed (`signed`: true, `reviewer`), and it is bound
     to the file's content (`sha256`) and to the exact line (`line_sha256`): an entry reviewed under an old rule never
-    clears one (Hegemon, Nov 25 17:16Z). A routine_cfg field outside the work order that the check uses as a pass
-    tolerance (place.half, CHECK_FIELD_KIND) is flagged on any name and never allow-listed. These hits are
-    category b (exit 3) and are reported in their own group; the JSON adds `exit_old` (the verdict without them).
+    clears one (Hegemon, Nov 25 17:16Z). These hits are category b (exit 3) and are reported in their own group; the
+    JSON adds `exit_old` (the verdict without them).
+    A read of a region's extent (place.half, CHECK_FIELD_KIND, on any name) is NOT a hit by default: the overseer's
+    ruling (Nov 25 17:35Z) is that the extent is the target itself when the work order names the region and the
+    scene marks it. It is kept as a NOTE (txt: a `NOTE region extent read: ...` line; JSON: `notes`), never
+    counted, never changing the exit code. The switch: the exam key `"libscan_region_extent": "flag"` (lineage 12+,
+    for extents the work order does not name) or `--region-extent flag` makes every such read a (b) hit again,
+    never allow-listed; default `note`.
 
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
@@ -188,12 +193,19 @@ FROM_INCLUDED = re.compile(r"\binclude_str!\(\s*\"([^\"]+)\"")
 RUNCODE_OWN_KIND = "own package: code built at run time"
 # The overseer's line (Nov 25, lineage 11 tonight): st.rc / st.cur / st.steps (the task's goal) stay readable, but a
 # routine_cfg field that is NOT in the work order text and that the check code uses as a pass THRESHOLD or TOLERANCE
-# (not the target itself) is flagged, on any variable name. Found over lineage 11's known and first-time dev tasks
+# (not the target itself) was flagged, on any variable name (until the ruling below). Found over lineage 11's known and first-time dev tasks
 # (tasks/kit/gt.py in_region checks against task.json gt_cfg; jh-draft-scan fields.py): `place.half` equals the check
 # region's half size (the pass tolerance) in 2 of 22 task-steps that carry it, and no work order states it. Every
 # other field the 13 libraries read (place / place_check / pick / aside centre, their halves but place's, grip_depth,
 # target.faces, steps) is the target itself or unused by the check.
+# The overseer's ruling (Nov 25 17:35Z, binding for lineage 11): a region's extent (place.half, any region's half-size)
+# is the TARGET ITSELF when the work order names that region and the scene marks it visibly, so it is not flagged
+# tonight: a read is a NOTE (never counted, never changing the exit code). Lineage 12 (the builder refuses a check
+# region the work order does not name) turns the flag on with the exam key "libscan_region_extent": "flag" (or
+# --region-extent flag): every extent read is then a (b) hit, never allow-listed. Default: "note".
 CHECK_FIELD_KIND = "own package: check tolerance field read (place.half)"
+REGION_EXTENT = {"mode": "note"}   # main() sets it from --region-extent / the exam's libscan_region_extent
+REGION_EXTENT_NOTE = "region extent read: {where}; target itself when the work order names the region (overseer, Nov 25)"
 CHECK_FIELD_READ = re.compile(r"\[\s*[\"']half[\"']\s*\]|\.get\(\s*[\"']half[\"']|\.(?:get_item|getattr|get)\(\s*\"half\"")
 RC_SRC = re.compile(r"\.region\(|\.rc\b|\.cur\b|\.steps\b|\brouting_cfg\b|\broutine_cfg\b|\b_region\(|\b_place_of\("
                     r"|\.getattr\(\s*\"(?:rc|cur|steps|region)\"|call_method1?\(\s*\"region\"")
@@ -521,7 +533,7 @@ def own_hits(root: Path, rel: str, i: int, line: str, recent: list[str], names: 
     rcn = {n[4:] for n in names if n.startswith("\0rc:")}
     from_rc = bool(RC_SRC.search(line)) or any(re.search(rf"(?<![.\w]){re.escape(n)}\b", line) for n in rcn)
     if CHECK_FIELD_READ.search(line) and (from_rc or line.rstrip().endswith(".rs") or rel.endswith(".rs")):
-        out.append(Hit("b", CHECK_FIELD_KIND, where, s[:180]))
+        out.append(Hit("b" if REGION_EXTENT["mode"] == "flag" else "note", CHECK_FIELD_KIND, where, s[:180]))
     if d:
         (names.add if RC_SRC.search(d.group(2)) or (from_rc and not CHECK_FIELD_READ.search(d.group(2)))
          else names.discard)(f"\0rc:{d.group(1)}")
@@ -780,7 +792,18 @@ def own_extra(hits: list[Hit]) -> dict:
     bind = [h.kind for h in hits if h.cat == "info" and h.kind.startswith("compiled module")]
     return {"exit_old": verdict(old)[0], "own_package": {"hits": len(own),
                                                         "first": [f"{h.kind} at {h.where}" for h in own[:20]],
-                                                        "compiled": bind or None}}
+                                                        "compiled": bind or None},
+            "notes": extent_notes(hits)}
+
+
+def extent_notes(hits: list[Hit]) -> list[str]:
+    """The region-extent reads (overseer, Nov 25 17:35Z): one NOTE line, never counted, never in the exit code."""
+    by: dict[str, list[str]] = defaultdict(list)
+    for h in hits:
+        if h.cat == "note" and h.kind == CHECK_FIELD_KIND:
+            f, ln = h.where.rsplit(":", 1)
+            by[f].append(ln)
+    return [REGION_EXTENT_NOTE.format(where=", ".join(f"{f}:{', :'.join(ls)}" for f, ls in by.items()))] if by else []
 
 
 def table(src: str, ex: Exam, view: str, res: dict, show_allowed: bool) -> str:
@@ -788,7 +811,7 @@ def table(src: str, ex: Exam, view: str, res: dict, show_allowed: bool) -> str:
     code, why = verdict(hits)
     groups: dict[tuple[str, str], list[Hit]] = defaultdict(list)
     for h in hits:
-        if h.cat == "info" or (h.cat == "allowed" and not show_allowed):
+        if h.cat in ("info", "note") or (h.cat == "allowed" and not show_allowed):
             continue
         groups[(h.cat, h.kind)].append(h)
     lines = [f"libscan {src}  lineage {ex.n}  view {view}  files {res['files']}  -> exit {code}: {why}",
@@ -800,6 +823,7 @@ def table(src: str, ex: Exam, view: str, res: dict, show_allowed: bool) -> str:
     na = sum(1 for h in hits if h.cat == "allowed")
     known = sorted({h.kind.split()[-1] for h in hits if h.cat == "info" and h.kind.startswith("known id")})
     lines.append(f"allowlisted lines: {na}; known ids present: {', '.join(known) or 'none'}")
+    lines += [f"NOTE {x}" for x in extent_notes(hits)]
     return "\n".join(lines)
 
 
@@ -849,6 +873,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show-allowed", action="store_true")
     ap.add_argument("--no-own-package", action="store_true",
                     help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly")
+    ap.add_argument("--region-extent", choices=("note", "flag"),
+                    help="a region-extent read (place.half): a NOTE (default; the overseer's ruling, Nov 25) or a (b) "
+                         "hit; default: the exam's libscan_region_extent, absent = note")
     a = ap.parse_args(argv)
     OWN_ON["on"] = not a.no_own_package
     allow_files = [Path(x) for x in (a.allow or [str(ALLOW), str(ALLOW_OWN)]) if x]
@@ -856,7 +883,9 @@ def main(argv: list[str] | None = None) -> int:
     if not exam_path.is_file():
         print(f"libscan: no exam {exam_path}", file=sys.stderr)
         return 2
-    view = a.view or ("narrow" if json.loads(exam_path.read_text()).get("library_view") == "narrow" else "wide")
+    exam_d = json.loads(exam_path.read_text())
+    view = a.view or ("narrow" if exam_d.get("library_view") == "narrow" else "wide")
+    REGION_EXTENT["mode"] = a.region_extent or ("flag" if exam_d.get("libscan_region_extent") == "flag" else "note")
     ex = load_exam(exam_path, a.lineage)
     if a.run:
         libs = run_libraries(Path(a.run))
@@ -871,7 +900,7 @@ def main(argv: list[str] | None = None) -> int:
             worst = 3 if 3 in (worst, code) else max(worst, code)
             print(table(f"{label} {lib}", ex, view, res, a.show_allowed))
             rows.append({"label": label, "library": str(lib), "exit": code, "files": res["files"],
-                         "hits": [h.__dict__ for h in res["hits"] if h.cat != "info"],
+                         "hits": [h.__dict__ for h in res["hits"] if h.cat not in ("info", "note")],
                          **(own_extra(res["hits"]) if OWN_ON["on"] else {})})
         if a.json_out:
             Path(a.json_out).write_text(json.dumps({"run": a.run, "exam": str(exam_path), "lineage": ex.n,
@@ -899,7 +928,7 @@ def main(argv: list[str] | None = None) -> int:
         Path(a.json_out).write_text(json.dumps({
             "library": a.library, "exam": str(exam_path), "lineage": ex.n, "view": view, "exit": code, "verdict": why,
             "files": res["files"],
-            "hits": [h.__dict__ for h in res["hits"] if h.cat != "info"],
+            "hits": [h.__dict__ for h in res["hits"] if h.cat not in ("info", "note")],
             "known_ids": sorted({h.kind.split()[-1] for h in res["hits"] if h.kind.startswith("known id")}),
             **(own_extra(res["hits"]) if OWN_ON["on"] else {})}, indent=1))
     return code
