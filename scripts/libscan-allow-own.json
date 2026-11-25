@@ -1,0 +1,355 @@
+{
+ "_doc": "Own-package allow entries (D132 condition 1; scripts/libscan.py). An entry clears an own-package hit only when signed (`signed`: true and a `reviewer`), for its `rule`, in a file whose content hash is in `sha256`, on a line whose exact bytes hash to one of `line_sha256` (libscan.line_sha: no strip, no whitespace folding) and match `match`. Entries reviewed under the old rules (libscan-allow.json) never clear an own-package hit. The check tolerance field (place.half) is never allow-listed.",
+ "allow": [
+  {
+   "id": "own-bridge-64-another-module-s-file-frames",
+   "file": "library/bridge.py",
+   "lines_seen": [
+    64
+   ],
+   "sha256": [
+    "f22584641dba8bbae3a6a050d79f7b72c0cb0a673057f26f19cfdef8ec412405"
+   ],
+   "rule": "own package: another module's file, frames",
+   "match": "^mod\\ =\\ sys\\.modules\\.get\\(cls\\.__module__\\)$",
+   "line": "        mod = sys.modules.get(cls.__module__)",
+   "line_sha256": [
+    "b69c3dd9b86b356b6c9c2ba003533a71b4be32f5abdff921b238e3c49c6c24e2"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "the already-imported module of each class in the routine's MRO (the cell's routine module first, then tasks.kit.routine), only to test hasattr(mod, 'Cuboid') and return mod.Cuboid",
+   "at_most": "module objects: the cell's routine module's globals (its classes and imports; the module __file__ is reachable but not read here); no file is opened",
+   "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-bridge-274-reach-around-of-a-handed-object",
+   "file": "library/bridge.py",
+   "lines_seen": [
+    274
+   ],
+   "sha256": [
+    "f22584641dba8bbae3a6a050d79f7b72c0cb0a673057f26f19cfdef8ec412405"
+   ],
+   "rule": "own package: reach-around of a handed object",
+   "match": "^cache\\ =\\ st\\.__dict__\\.setdefault\\(\"_jl_spots0\",\\ \\{\\}\\)$",
+   "line": "    cache = st.__dict__.setdefault(\"_jl_spots0\", {})",
+   "line_sha256": [
+    "850d382bd2165b6f21c30e8ec35cf7ab4c5ca0bb3391182b62e23b0e74cc3404"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "the routine instance's __dict__, only the library's own key _jl_spots0 (its cache of place spots, set here)",
+   "at_most": "the routine instance's attributes (meta, task_dir, gt_fn are in that dict; this line touches only _jl_spots0)",
+   "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-bridge-63-reach-around-of-a-handed-object",
+   "file": "library/bridge.py",
+   "lines_seen": [
+    63
+   ],
+   "sha256": [
+    "f22584641dba8bbae3a6a050d79f7b72c0cb0a673057f26f19cfdef8ec412405"
+   ],
+   "rule": "own package: reach-around of a handed object",
+   "match": "^for\\ cls\\ in\\ type\\(st\\)\\.__mro__:$",
+   "line": "    for cls in type(st).__mro__:",
+   "line_sha256": [
+    "6e2b26147bc2a0c3277ded334e897e0c433604a46a1b1b58afb07c5dd1c4c48c"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "the classes of the routine object (its MRO: the cell's Routine class, the kit's PickPlace and their bases), to find the module that defines Cuboid",
+   "at_most": "class objects (code objects, no file text); the next line looks in their modules",
+   "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-bridge-325-reach-around-of-a-handed-object",
+   "file": "library/bridge.py",
+   "lines_seen": [
+    325
+   ],
+   "sha256": [
+    "f22584641dba8bbae3a6a050d79f7b72c0cb0a673057f26f19cfdef8ec412405"
+   ],
+   "rule": "own package: reach-around of a handed object",
+   "match": "^had\\ =\\ name\\ in\\ st\\.__dict__$",
+   "line": "    had = name in st.__dict__",
+   "line_sha256": [
+    "ad116605a78857a9cad204b25139ff1d1ee277b0403553627803e0c98319f26a"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "whether the routine instance holds `name` itself; name is 'ik_any' or 'plan_grasp' (the only two callers, bridge.py _wrap_sphere / _wrap_box, literal)",
+   "at_most": "membership of one of those two names; no value read",
+   "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-bridge-64-reach-around-of-a-handed-object",
+   "file": "library/bridge.py",
+   "lines_seen": [
+    64
+   ],
+   "sha256": [
+    "f22584641dba8bbae3a6a050d79f7b72c0cb0a673057f26f19cfdef8ec412405"
+   ],
+   "rule": "own package: reach-around of a handed object",
+   "match": "^mod\\ =\\ sys\\.modules\\.get\\(cls\\.__module__\\)$",
+   "line": "        mod = sys.modules.get(cls.__module__)",
+   "line_sha256": [
+    "b69c3dd9b86b356b6c9c2ba003533a71b4be32f5abdff921b238e3c49c6c24e2"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "the already-imported module of each class in the routine's MRO (the cell's routine module first, then tasks.kit.routine), only to test hasattr(mod, 'Cuboid') and return mod.Cuboid",
+   "at_most": "module objects: the cell's routine module's globals (its classes and imports; the module __file__ is reachable but not read here); no file is opened",
+   "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-bridge-326-reach-around-of-a-handed-object",
+   "file": "library/bridge.py",
+   "lines_seen": [
+    326
+   ],
+   "sha256": [
+    "f22584641dba8bbae3a6a050d79f7b72c0cb0a673057f26f19cfdef8ec412405"
+   ],
+   "rule": "own package: reach-around of a handed object",
+   "match": "^orig\\ =\\ getattr\\(st,\\ name,\\ None\\)$",
+   "line": "    orig = getattr(st, name, None)",
+   "line_sha256": [
+    "eac8b3474c0808c16f9f7ed878fc4c17c54d6c5fce3619d406b960bfdfb08a3f"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "the routine's method `name`, name in {'ik_any', 'plan_grasp'} (literal at both callers), to wrap it",
+   "at_most": "those two bound methods (planner calls of the routine); none is a flagged field",
+   "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-filters-169-reach-around-of-a-handed-object",
+   "file": "rust/jl-py/src/filters.rs",
+   "lines_seen": [
+    169
+   ],
+   "sha256": [
+    "2fd496ca78f9a1c0efd44318b958d56dce6aa26f6c8f278f023cacb806f49ad5"
+   ],
+   "rule": "own package: reach-around of a handed object",
+   "match": "^if\\ !st\\.hasattr\\(name\\)\\?\\ \\{$",
+   "line": "        if !st.hasattr(name)? {",
+   "line_sha256": [
+    "14a9a06cd5804ef77ad7918a0f5ef254d9e9c3bd84fc00f930e45e655050eebb"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "whether the routine has `name`, name in ['choose_arm', 'grasp_candidates', 'observe_top', 'pick'] (the literal array on the line above)",
+   "at_most": "hasattr of four method names; no value read; none is a flagged field",
+   "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-helpers-15-reach-around-of-a-handed-object",
+   "file": "rust/jl-py/src/helpers.py",
+   "lines_seen": [
+    15
+   ],
+   "sha256": [
+    "d04caf23fc7d91562c416394c9e480e13735f6a02cd2da9e8f521b9d08e8870a"
+   ],
+   "rule": "own package: reach-around of a handed object",
+   "match": "^base\\ =\\ base\\.__mro__\\[1\\]$",
+   "line": "        base = base.__mro__[1]",
+   "line_sha256": [
+    "09160b32956d2f3493c47f0e0138c9dd7be09ee43a2ee40344d93c1e34f5c171"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "the base class of the library's own LowPre<pose> subclass (type(pose) when it already carries _r1_low_pre)",
+   "at_most": "the routine's pose class (a class object); no file, no routine field",
+   "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-routine-298-reach-around-of-a-handed-object",
+   "file": "rust/jl-py/src/routine.rs",
+   "lines_seen": [
+    298
+   ],
+   "sha256": [
+    "e4af3e6cc63f780616e74ef16cae35bf310b9b0b8925fa4f1980aaed123a91ae"
+   ],
+   "rule": "own package: reach-around of a handed object",
+   "match": "^\\.getattr\\(arm\\.as_str\\(\\)\\)\\?$",
+   "line": "                    .getattr(arm.as_str())?",
+   "line_sha256": [
+    "051d2f63fa2dac27bfd4aef74a2dd8e216e8f89f518b6f5a1bfa15ec3a2bb679"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "sup.bench.refresh().<arm>.q with arm.as_str() in {'left', 'right'} (jl-core point.rs Arm::as_str, a closed enum)",
+   "at_most": "the robot arm's joint state from the bench (the cell view's `bench`); not the task package",
+   "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-mod-176-environment",
+   "file": "rust/jl-skills/src/checker/mod.rs",
+   "lines_seen": [
+    176
+   ],
+   "sha256": [
+    "902fa2bf38d437d80f5620c3fbcb0b6f1db9a764ebdd8caeb6da42437ae8e8c5"
+   ],
+   "rule": "own package: environment",
+   "match": "^Err\\(std::env::VarError::NotPresent\\)\\ =>\\ return\\ \\(default,\\ None\\),$",
+   "line": "        Err(std::env::VarError::NotPresent) => return (default, None),",
+   "line_sha256": [
+    "790d26ada2ae7e5f0a71b447ae06b8df51ae5d0e43982c91411dbf092facc868"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "the error arm of the same read",
+   "at_most": "nothing more than the line above",
+   "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-mod-177-environment",
+   "file": "rust/jl-skills/src/checker/mod.rs",
+   "lines_seen": [
+    177
+   ],
+   "sha256": [
+    "902fa2bf38d437d80f5620c3fbcb0b6f1db9a764ebdd8caeb6da42437ae8e8c5"
+   ],
+   "rule": "own package: environment",
+   "match": "^Err\\(std::env::VarError::NotUnicode\\(v\\)\\)\\ =>\\ v\\.to_string_lossy\\(\\)\\.into_owned\\(\\),$",
+   "line": "        Err(std::env::VarError::NotUnicode(v)) => v.to_string_lossy().into_owned(),",
+   "line_sha256": [
+    "d9360665be81fe728a6ddccd01325387e372942f05f51d6cd0fd1d45070b187d"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "the error arm of the same read",
+   "at_most": "nothing more than the line above",
+   "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-mod-173-environment",
+   "file": "rust/jl-skills/src/checker/mod.rs",
+   "lines_seen": [
+    173
+   ],
+   "sha256": [
+    "902fa2bf38d437d80f5620c3fbcb0b6f1db9a764ebdd8caeb6da42437ae8e8c5"
+   ],
+   "rule": "own package: environment",
+   "match": "^let\\ raw\\ =\\ match\\ std::env::var\\(var\\)\\ \\{$",
+   "line": "    let raw = match std::env::var(var) {",
+   "line_sha256": [
+    "7c2f60f4891ba518d706b909c4cdab9f0a6a2b8c71d329847ac3e287eab6e202"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "the environment variable `var` in setting(var, ..): every caller passes DEVICE_VAR / THREADS_VAR / REUSE_VAR = JL_CHECKER_DEVICE / JL_CHECKER_THREADS / JL_CHECKER_REUSE (consts mod.rs:132-136; callers 106, 201-203, 279, 315)",
+   "at_most": "three named variables of the hand checker's own settings; never JH_* or the tasks dir",
+   "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-mod-224-file-read",
+   "file": "rust/jl-skills/src/checker/mod.rs",
+   "lines_seen": [
+    224
+   ],
+   "sha256": [
+    "902fa2bf38d437d80f5620c3fbcb0b6f1db9a764ebdd8caeb6da42437ae8e8c5"
+   ],
+   "rule": "own package: file read",
+   "match": "^let\\ txt\\ =\\ std::fs::read_to_string\\(path\\)\\.map_err\\(\\|e\\|\\ CheckerError::Io\\(path\\.to_owned\\(\\),\\ e\\)\\)\\?;$",
+   "line": "    let txt = std::fs::read_to_string(path).map_err(|e| CheckerError::Io(path.to_owned(), e))?;",
+   "line_sha256": [
+    "b79aa720fa563f926ad2197ed927beffc379fff8448e299671b24817fd839271"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "head(path): the hand checker's head JSON. Only caller HandChecker::load_on(backbone, head_path) <- load_files <- load(dir): head_path = dir.join(hand.json | hand_r1.json); dir = models_dir passed by jl-py lib.rs:712/801 and jl-r1 lib.rs:153 from the Python loader's MODELS (library root/models)",
+   "at_most": "models/hand.json or models/hand_r1.json of the library itself",
+   "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  },
+  {
+   "id": "own-resnet-166-file-read",
+   "file": "rust/jl-skills/src/checker/resnet.rs",
+   "lines_seen": [
+    166
+   ],
+   "sha256": [
+    "22b117c060404596eb297cfedb8050c335a5bf9e551c959acdad8b7e97918027"
+   ],
+   "rule": "own package: file read",
+   "match": "^let\\ bytes\\ =\\ std::fs::read\\(path\\)\\.map_err\\(\\|e\\|\\ CheckerError::Io\\(path\\.to_owned\\(\\),\\ e\\)\\)\\?;$",
+   "line": "    let bytes = std::fs::read(path).map_err(|e| CheckerError::Io(path.to_owned(), e))?;",
+   "line_sha256": [
+    "e8fea6c53de396af21243df12d30739437f48fd81ad4fd005b631f0d136cc1a5"
+   ],
+   "views": [
+    "narrow"
+   ],
+   "reaches": "read_weights(path): the checker backbone safetensors, from load(dir): dir.join(BACKBONE_FILE) with the same models_dir (library root/models)",
+   "at_most": "models/resnet18.safetensors of the library itself",
+   "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
+   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
+   "signed": false,
+   "reviewer": ""
+  }
+ ]
+}

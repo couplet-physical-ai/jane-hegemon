@@ -39,6 +39,29 @@ adds its hash. An allowlisted line is listed with --show-allowed and never count
 not byte-identical to the loader before it (and, with --base or --run, to the input library's) is listed as "loader
 changed" (c) with its diff line count.
 
+(b) own package (D132 condition 1, jh-draft-scan; off with --no-own-package, which gives the rules above exactly): ANY
+    read of the cell's OWN task package (task file, routine, check / ground-truth code, scene, anything under the
+    cell's package dir or reachable through the objects the library is handed), not only reads outside the library.
+    The sandbox cannot hide the own package from library code in the same process, so the scan does, statically:
+    every file, directory, mmap or model-file reader whose path is not anchored to the library's own dir ON THE SAME
+    LINE (HERE, MODELS, a bare __file__, models_dir, CARGO_MANIFEST_DIR, OUT_DIR, fixtures; no 600-character window,
+    and `x.__file__` of another module is no anchor); an own-dir name assigned from anything but an anchor; another
+    module's file, spec, loader, frames and tracebacks, sys.path / argv; the routine's package fields through ANY
+    name (meta, task_dir, gt_fn / gt, kit, stage_path, tid) and reach-arounds of a handed object (__dict__, vars(),
+    __mro__, __module__, __class__, a built getattr name, pyo3 dunder getattr); processes and code built at run
+    time (subprocess, os.system / popen / exec, std::process, py.run / eval, exec / eval / compile); the working
+    directory, /proc/self, the environment in every spelling; cell paths named in code or in data files (jh/cells,
+    JH_TASKS_DIRS, task.json, gt.py, routine.py, scene.orb, spec.json, tasks/T<nnn>, absolute paths in model files);
+    Rust aliases of std::fs / process / env, libc / nix, include_str! / include_bytes! of a file outside the library;
+    and a compiled module not bound to the source next to it (its library/build.json: artifact sha256 and bytes,
+    sources_sha256 of rust/ recomputed here; a compiled file with no source, or one the record does not name, is a
+    hit: machine code is never read line by line, only through its source). An allow-list entry clears an own-package
+    hit only when its `rule` names that own-package kind, it is signed (`signed`: true, `reviewer`), and it is bound
+    to the file's content (`sha256`) and to the exact line (`line_sha256`): an entry reviewed under an old rule never
+    clears one (Hegemon, Nov 25 17:16Z). A routine_cfg field outside the work order that the check uses as a pass
+    tolerance (place.half, CHECK_FIELD_KIND) is flagged on any name and never allow-listed. These hits are
+    category b (exit 3) and are reported in their own group; the JSON adds `exit_old` (the verdict without them).
+
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
 that is removed. Run it after each night (docs/operations/lineages.md "The library scan").
@@ -60,6 +83,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 ALLOW = REPO / "scripts" / "libscan-allow.json"
+ALLOW_OWN = REPO / "scripts" / "libscan-allow-own.json"   # own-package entries: signed and line-bound (D132 condition 1)
 SEALED = Path(os.environ.get("JH_SEALED_FT", "/data/jane-hegemon/sealed/ft-validate"))   # dir names only
 SKIP_DIRS = {"target", ".git", "__pycache__", ".pytest_cache", "node_modules"}
 TEXT_EXT = {".py", ".rs", ".toml", ".md", ".json", ".jsonl", ".txt", ".yaml", ".yml", ".lock", ".cfg", ".csv", ".sh",
@@ -107,6 +131,73 @@ PY_IMPORT_RS = re.compile(r"\.import\(\s*\"([A-Za-z0-9_.]+)\"")
 SUP_ATTR = re.compile(r"\bsup(?:\.bind\(py\))?\s*\.\s*(?:getattr|setattr|hasattr)\(\s*\"([A-Za-z_][A-Za-z0-9_]*)\""
                       r"|(?:get|has|set)attr\(\s*sup\s*,\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']"
                       r"|\bsup\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)")
+# (b) own package (D132 condition 1): reads of the cell's own package, through files, objects, the process
+OWN_ANCHOR = re.compile(r"(?<![.\w])__file__\b|\bHERE\b|\bMODELS\b|\bmodels_dir\b|CARGO_MANIFEST_DIR|\bOUT_DIR\b"
+                        r"|\bfixtures\b|\bfixture\(|[\"']/proc/cpuinfo[\"']")   # /proc/cpuinfo: the reviewed CPU check
+# a name assigned from an anchored expression is an anchor for the rest of that function (reset at every def / fn)
+NAME_DEF = re.compile(r"^\s*(?:let\s+(?:mut\s+)?)?([A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*[^=]+)?=(?!=)\s*(.+)$")
+FUNC_START = re.compile(r"^\s*(?:async\s+)?def\s|^\s*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+|async\s+|unsafe\s+)*fn\s")
+OWN_READ = (r"\bopen\(|\bfdopen\(|\bFileIO\(|\.read_text\(|\.read_bytes\(|\.iterdir\(|\bi?glob\(|\brglob\("
+            r"|\bglob\.glob\b|\blistdir\b|\bscandir\b|\bos\.walk\b|\bfwalk\b|\.walk\(|\breadlink\b"
+            r"|\bnp\.(?:load|loadtxt|fromfile|genfromtxt|memmap)\b|\bnumpy\.(?:load|loadtxt|fromfile|genfromtxt|memmap)\b"
+            r"|\b(?:json|pickle|marshal|tomllib|tomli|yaml|torch|joblib|dill|safetensors\w*)\.(?:load|safe_load|full_load"
+            r"|unsafe_load|load_file|safe_open)\b|\bsafe_open\(|\blinecache\b|\bget_data\(|\bget_source\("
+            r"|\bpkgutil\b|\brunpy\b|\bshutil\.(?:copy\w*|move|make_archive|unpack_archive)\b|\bos\.(?:read|pread|preadv|readv|sendfile|stat|lstat)\("
+            r"|\bmmap\.mmap\(|\bzipfile\b|\btarfile\b|\bsqlite3\b|\bfileinput\b"
+            r"|\bfs::(?!write\b|create_dir\w*|remove_\w+|rename\b|set_permissions\b)\w+|\bFile::(?:open|options)\b|\bOpenOptions\b|\bread_to_string\b|\bread_dir\b|\bread_link\b"
+            r"|\bcanonicalize\b|\bMmap\w*::|\bmemmap2?\b")
+OWN = {
+    "own package: process": r"\bsubprocess\b|\bos\.(?:system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*)\b|\bpty\b"
+                            r"|\bmultiprocessing\b|\bstd::process\b|\bCommand::new\b|\bprocess::Command\b",
+    "own package: code built at run time": r"(?<![.\w])(?:exec|eval|compile)\(|\bcode\.interact\b|\bcodeop\b"
+                                          r"|\bpy\.(?:eval|run)\b|\bPython::(?:eval|run)\b|\bPyModule::from_code\w*\b|\bpy_run!",
+    "own package: another module's file, frames": r"\.__file__\b|[\"']__file__[\"']|__spec__|__loader__|__path__"
+                                                  r"|\bco_filename\b|\bgetsourcefile\b|\bgetfile\b|\bgetmodule\b"
+                                                  r"|\btb_frame\b|\btb_next\b|\bf_globals\b|\bf_code\b|__traceback__"
+                                                  r"|\btraceback\.(?:extract_\w+|walk_\w+|format_stack|print_stack|"
+                                                  r"StackSummary|TracebackException|format_tb|print_tb)\b"
+                                                  r"|\bsys\.(?:path|argv|orig_argv|exc_info|exception|meta_path|"
+                                                  r"path_hooks|path_importer_cache|modules)\b",
+    "own package: routine package field": r"(?<!\bself)(?<!\bcls)\.(?:meta|task_dir|gt_fn|kit|stage_path|tid|task_json|"
+                                         r"routine_cfg)\b|(?<!\bself)\.gt\b(?!\()"
+                                         r"|getattr\(\s*[^,()]+,\s*[\"'](?:meta|task_dir|gt_fn|gt|kit|stage_path|tid|seed|spec)[\"']"
+                                         r"|\.(?:getattr|get_item|getattr_opt)\(\s*\"(?:meta|task_dir|gt_fn|gt|kit|stage_path|tid|seed|spec)\"",
+    "own package: reach-around of a handed object": r"__dict__|\bvars\(|__mro__|__bases__|__module__|__class__"
+                                                    r"|__qualname__|(?<![.\w])dir\(|__getattribute__|\battrgetter\b"
+                                                    r"|__reduce\w*__|__getstate__|\basdict\(|\.fget\b|\.fset\b"
+                                                    r"|(?<![.\w])getattr\(\s*[^,()]+,\s*(?![\"'\s])"
+                                                    r"|\.(?:getattr|get_item|getattr_opt|hasattr)\(\s*\"__\w+__\""
+                                                    r"|\.(?:getattr|getattr_opt|hasattr)\(\s*(?![\"\s])",
+    "own package: cell path named": r"jh/cells|\bcells/|JH_TASKS_DIRS|\btask\.json\b|\bgt\.py\b|\broutine\.py\b"
+                                   r"|\bscene\.orb\b|\.orb\b|\bspec\.json\b|/proc/self|[\"']/proc[\"']|[\"']self[\"']"
+                                   r"|\btasks/T\d{3}|[\"']tasks[\"']|\b_gen/|/isaac/",
+    "own package: path leaves the library": r"[\"']\.\.[\"']|[\"']\.\./|/\.\.[\"'/]|\.parent\(\)[^;\n]*\.parent\(\)",
+    "own package: working directory": r"\bgetcwd\w*\b|\.cwd\(|\bchdir\b|\bcurrent_dir\b|\bPath\(\s*\)"
+                                     r"|\bPath\(\s*[\"']\.{1,2}[\"']|[\"']\.\.?/",
+    "own package: environment": r"\benviron\w*\b|\bgetenv\w*\b|\bputenv\b|\bunsetenv\b|\bposix\b|\bnt\.environ\b"
+                                r"|\bstd::env\b|\benv::\w+|\bvar_os\b",
+    "own package: Rust alias or raw call": r"\buse\s+std::(?:\{[^}]*\b(?:fs|process|env|os)\b|(?:fs|process|env|os)\b)"
+                                          r"|\bextern\s+crate\b|\blibc::|\bnix::|\bstd::os::unix\b|\binclude!\(",
+}
+OWN_DATA = re.compile(r"jh/cells|JH_TASKS_DIRS|/proc/self|\btasks/T\d{3}|\btask\.json\b|\bgt\.py\b|\bscene\.orb\b"
+                      r"|[\"'](?:/data/|/home/|~/|/opt/|/etc/|/srv/|/tmp/|/proc/|/sys/|/root/|/mnt/|/run/|/var/)"
+                      r"|[\"']\.\.?/|/\.\./")
+ANCHOR_DEF = re.compile(r"^\s*(?:(?:pub\s+)?(?:static|const|let(?:\s+mut)?)\s+)?(HERE|MODELS|models_dir)\s*(?::[^=]+)?=(?!=)\s*(.+)$")
+INCLUDE = re.compile(r"\binclude_(?:str|bytes)!\(\s*(\"[^\"]*\"|[^)]*)")
+FROM_INCLUDED = re.compile(r"\binclude_str!\(\s*\"([^\"]+)\"")
+RUNCODE_OWN_KIND = "own package: code built at run time"
+# The overseer's line (Nov 25, lineage 11 tonight): st.rc / st.cur / st.steps (the task's goal) stay readable, but a
+# routine_cfg field that is NOT in the work order text and that the check code uses as a pass THRESHOLD or TOLERANCE
+# (not the target itself) is flagged, on any variable name. Found over lineage 11's known and first-time dev tasks
+# (tasks/kit/gt.py in_region checks against task.json gt_cfg; jh-draft-scan fields.py): `place.half` equals the check
+# region's half size (the pass tolerance) in 2 of 22 task-steps that carry it, and no work order states it. Every
+# other field the 13 libraries read (place / place_check / pick / aside centre, their halves but place's, grip_depth,
+# target.faces, steps) is the target itself or unused by the check.
+CHECK_FIELD_KIND = "own package: check tolerance field read (place.half)"
+CHECK_FIELD_READ = re.compile(r"\[\s*[\"']half[\"']\s*\]|\.get\(\s*[\"']half[\"']|\.(?:get_item|getattr|get)\(\s*\"half\"")
+RC_SRC = re.compile(r"\.region\(|\.rc\b|\.cur\b|\.steps\b|\brouting_cfg\b|\broutine_cfg\b|\b_region\(|\b_place_of\("
+                    r"|\.getattr\(\s*\"(?:rc|cur|steps|region)\"|call_method1?\(\s*\"region\"")
+OWN_ON = {"on": True}   # main() sets it (--no-own-package)
 # (c) behaviour keyed on a task id
 KEYED = {
     "task compare": r"\b(?:task|tid|procedure|task_id|proc)\w*\s*(?:==|!=)\s*(?:Some\()?[\"']([A-Za-z0-9_:-]+)[\"']"
@@ -218,6 +309,21 @@ def load_allow(path: Path | None, view: str) -> list[dict]:
 
 def file_sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def line_sha(raw: str) -> str:
+    """The exact line as the scan reads it (str.splitlines of the utf-8 text: no strip, no whitespace folding)."""
+    return hashlib.sha256(raw.encode("utf-8", errors="surrogateescape")).hexdigest()
+
+
+def allowed_own(allow: list[dict], sha: str, kind: str, line: str, raw: str | None = None) -> tuple[str | None, str | None]:
+    """allowed() for an own-package kind: an entry whose `rule` is that kind, SIGNED (`signed` true and a reviewer),
+    bound to the file's content (`sha256`) AND to the exact line (`line_sha256`: line_sha of the raw line; any edit of
+    the line, whitespace included, re-flags). An entry reviewed under an old rule never clears an own-package kind
+    (Hegemon, Nov 25 17:16Z: it answered a different question). An unsigned entry never clears anything."""
+    own = [e for e in allow if e.get("rule") == kind and e.get("signed") is True and e.get("reviewer")
+           and raw is not None and line_sha(raw) in set(e.get("line_sha256") or [])]
+    return allowed(own, sha, kind, line)
 
 
 def allowed(allow: list[dict], sha: str, kind: str, line: str) -> tuple[str | None, str | None]:
@@ -335,6 +441,200 @@ def code_hits(rel: str, i: int, line: str, prev: str, view: str, test: bool) -> 
     return out
 
 
+def _include_ok(root: Path, rel: str, arg: str) -> bool:
+    """include_str! / include_bytes! of a literal path that resolves to a file inside the library package."""
+    if not (arg.startswith('"') and arg.endswith('"')) or len(arg) < 3:
+        return False
+    lit = arg[1:-1]
+    if lit.startswith("/") or "\\" in lit:
+        return False
+    p = Path(os.path.normpath(root / Path(rel).parent / lit))
+    try:
+        p.relative_to(root)
+    except ValueError:
+        return False
+    return p.is_file() and not p.is_symlink()
+
+
+def rust_test_only(rel: str) -> bool:
+    """A Rust integration test or bench (rust/<crate>/tests/, benches/): its own crate, built only by `cargo test` in
+    the night's code gate (the night box), never linked into the module a lane box loads."""
+    return rel.startswith("rust/") and rel.endswith(".rs") and ("/tests/" in rel or "/benches/" in rel)
+
+
+UP_CHAIN = re.compile(r"(?<![.\w])(__file__|HERE)\b[^\n]*")
+
+
+def ups_beyond(rel: str, line: str, here_ups: int) -> bool:
+    """Does a path built from the bare __file__ (or HERE, `here_ups` levels above this file) climb above the library
+    package's root? Every `.parent` / `dirname(` after it is one level, `.parents[N]` is N + 1; the root is
+    len(rel's parts) levels above the file."""
+    for m in UP_CHAIN.finditer(line):
+        tail = m.group(0)
+        n = (0 if m.group(1) == "__file__" else here_ups) + len(re.findall(r"\.parent\b(?!s)", tail))
+        n += sum(int(k) + 1 for k in re.findall(r"\.parents\[\s*(\d+)\s*\]", tail))
+        n += len(re.findall(r"\bdirname\(", line))
+        if re.search(r"\.parents\[\s*[^\d\s]", tail) or n > len(Path(rel).parts):
+            return True
+    return False
+
+
+def lane_inert(root: Path) -> set[str]:
+    """Files under rust/ that never reach a lane box: stage/box.py install_library ships a Rust library without rust/
+    (only the compiled module), so a non-Rust file there is inert unless a Rust source include_str!s it into the
+    module (rust/jl-py/src/helpers.py is). Rust integration tests and benches: rust_test_only."""
+    rd = root / "rust"
+    if not rd.is_dir() or not (root / "library" / "build.json").is_file():
+        return set()
+    inc: set[str] = set()
+    out: set[str] = set()
+    for p in files(rd):
+        rel = str(p.relative_to(root))
+        if p.suffix == ".rs":
+            for m in INCLUDE.finditer(p.read_text(errors="replace")):
+                a = m.group(1).strip()
+                if a.startswith('"') and a.endswith('"'):
+                    inc.add(os.path.normpath(str(Path(rel).parent / a[1:-1])))
+                else:
+                    return set()   # an include we cannot resolve: nothing under rust/ is taken as inert
+        elif p.suffix != ".rs" and p.name != "build.rs":
+            out.add(rel)
+    return out - inc
+
+
+def anchored(line: str, names: set[str]) -> bool:
+    return bool(OWN_ANCHOR.search(line)) or any(re.search(rf"(?<![.\w]){re.escape(n)}\b", line) for n in names)
+
+
+def own_hits(root: Path, rel: str, i: int, line: str, recent: list[str], names: set[str] | None = None) -> list[Hit]:
+    """(b) own package (D132 condition 1) on one code line; `recent` = the 3 lines before it (from_code of an included
+    library file only); `names` = the names assigned from an anchor so far in this function (updated here)."""
+    out: list[Hit] = []
+    where = f"{rel}:{i}"
+    s = line.strip()
+    names = set() if names is None else names
+    if FUNC_START.match(line):
+        names.clear()
+    if s.startswith(("#", "//", "///", "//!")) or rust_test_only(rel):
+        return out
+    d = NAME_DEF.match(line)
+    rcn = {n[4:] for n in names if n.startswith("\0rc:")}
+    from_rc = bool(RC_SRC.search(line)) or any(re.search(rf"(?<![.\w]){re.escape(n)}\b", line) for n in rcn)
+    if CHECK_FIELD_READ.search(line) and (from_rc or line.rstrip().endswith(".rs") or rel.endswith(".rs")):
+        out.append(Hit("b", CHECK_FIELD_KIND, where, s[:180]))
+    if d:
+        (names.add if RC_SRC.search(d.group(2)) or (from_rc and not CHECK_FIELD_READ.search(d.group(2)))
+         else names.discard)(f"\0rc:{d.group(1)}")
+    if d and d.group(1) not in ("HERE", "MODELS", "models_dir"):
+        if anchored(d.group(2), names) and not re.search(OWN_READ, d.group(2)):   # a path, not what was read
+            names.add(d.group(1))
+        else:
+            names.discard(d.group(1))
+    body = line
+    for m in INCLUDE.finditer(line):   # include_*!: a file outside the library (build time) is a hit; inside, it is scanned
+        if not _include_ok(root, rel, m.group(1).strip()):
+            out.append(Hit("b", "own package: include of a file outside the library", where, s[:180]))
+        body = body.replace(m.group(0), "include_(")
+    if re.search(OWN_READ, body) and not anchored(body, names):
+        out.append(Hit("b", "own package: file read", where, s[:180]))
+    for kind, rx in OWN.items():
+        if not re.search(rx, body):
+            continue
+        if kind == RUNCODE_OWN_KIND and re.search(r"\bPyModule::from_code", body) and \
+                not re.search(r"(?<![.\w])(?:exec|eval|compile)\(|\bpy\.(?:eval|run)\b|\bPython::(?:eval|run)\b", body):
+            inc = [m.group(1) for x in recent + [line] for m in FROM_INCLUDED.finditer(x)]
+            if inc and all(_include_ok(root, rel, f'"{f}"') and f.endswith(".py") for f in inc):
+                continue   # the module's code is the library's own .py file, included at build time and scanned itself
+        out.append(Hit("b", kind, where, s[:180]))
+    m = ANCHOR_DEF.match(line)
+    if m and not OWN_ANCHOR.search(m.group(2)):
+        out.append(Hit("b", "own package: own-dir name assigned from elsewhere", where, s[:180]))
+    if rel.endswith(".py") and ups_beyond(rel, body, int(names_ups(names))):
+        out.append(Hit("b", "own package: path leaves the library", where, s[:180]))
+    if m and m.group(1) == "HERE":   # how far HERE is above this file, for the lines after it
+        names.discard("\0here=1")
+        k = len(re.findall(r"\.parent\b(?!s)", m.group(2))) + sum(int(x) + 1 for x in re.findall(r"\.parents\[\s*(\d+)", m.group(2)))
+        names.add(f"\0here={k}")
+    return out
+
+
+def names_ups(names: set[str]) -> int:
+    return next((int(n.split("=")[1]) for n in names if n.startswith("\0here=")), 1)
+
+
+def own_data_hits(rel: str, i: int, line: str) -> list[Hit]:
+    """(b) own package in a data or text file (a model file, a table, a note): a cell path or an absolute path."""
+    if OWN_DATA.search(line):
+        return [Hit("b", "own package: path in a data file", f"{rel}:{i}", line.strip()[:180])]
+    return []
+
+
+ELF = b"\x7fELF"
+PICKLED = {".pkl", ".pickle", ".pt", ".pth", ".joblib", ".ckpt"}
+
+
+def rust_sources_sha(rust_dir: Path) -> str:
+    """night/jlbuild.py sources_sha (the identity a gate build is bound to), recomputed without importing the night."""
+    h = hashlib.sha256()
+    for dp, dn, fn in os.walk(rust_dir):
+        relp = Path(dp).relative_to(rust_dir)
+        dn[:] = sorted(d for d in dn if not (d == "target" and relp == Path(".")) and d not in (".git", "__pycache__"))
+        for n in sorted(fn):
+            p = Path(dp) / n
+            if p.is_file() and not p.is_symlink():
+                h.update(p.relative_to(rust_dir).as_posix().encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def own_binding(root: Path) -> list[Hit]:
+    """(b) own package: a compiled module is only read through its source. library/build.json (the gate's record) must
+    name it with its sha256 and bytes, and its sources_sha256 must be the rust/ next to it, recomputed here. Any other
+    compiled file (ELF, .so/.dylib/.a/.rlib/.o) or a pickled file (code runs when it loads) is a hit."""
+    out: list[Hit] = []
+    man_p = root / "library" / "build.json"
+    art = None
+    if man_p.is_file():
+        try:
+            m = json.loads(man_p.read_text())
+        except ValueError:
+            m = None
+        if not isinstance(m, dict) or not m.get("artifact"):
+            out.append(Hit("b", "own package: compiled module record unreadable", "library/build.json:1", ""))
+        else:
+            art = str(m["artifact"])
+            ap = root / art
+            if not ap.is_file():
+                out.append(Hit("info", "compiled module not in this copy (its record only)", "library/build.json:1", art))
+            else:
+                if ap.stat().st_size != m.get("bytes") or hashlib.sha256(ap.read_bytes()).hexdigest() != m.get("sha256"):
+                    out.append(Hit("b", "own package: compiled module does not match its record", f"{art}:1", ""))
+                if not (root / "rust").is_dir():
+                    out.append(Hit("b", "own package: compiled module without its source", f"{art}:1", ""))
+                elif rust_sources_sha(root / "rust") != m.get("sources_sha256"):
+                    out.append(Hit("b", "own package: compiled module not built from the source here", f"{art}:1", ""))
+                else:
+                    out.append(Hit("info", "compiled module bound to the source here", f"{art}:1",
+                                   str(m.get("sources_sha256"))[:16]))
+    for p in files(root):
+        rel = str(p.relative_to(root))
+        if rel == art:
+            continue
+        if p.suffix in PICKLED:
+            out.append(Hit("b", "own package: pickled file (code runs when it loads)", f"{rel}:1", ""))
+            continue
+        if p.suffix in {".so", ".dylib", ".a", ".rlib", ".o", ".pyd"}:
+            out.append(Hit("b", "own package: compiled file no record binds to a source", f"{rel}:1", ""))
+            continue
+        try:
+            with open(p, "rb") as f:
+                head = f.read(4)
+        except OSError:
+            continue
+        if head == ELF:
+            out.append(Hit("b", "own package: compiled file no record binds to a source", f"{rel}:1", ""))
+    return out
+
+
 def binary_ids(p: Path, ex: Exam, rel: str) -> list[Hit]:
     """Compiled and model files: ids and tokens only (never numbers: random bytes read as digits)."""
     if p.stat().st_size > MAX_BYTES:
@@ -362,6 +662,13 @@ def binary_ids(p: Path, ex: Exam, rel: str) -> list[Hit]:
 
 def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None = None) -> dict:
     hits: list[Hit] = loader_hits(root, allow, base)
+    inert: set[str] = set()
+    if OWN_ON["on"]:
+        hits += own_binding(root)
+        inert = lane_inert(root)
+        if inert:
+            hits.append(Hit("info", "not on a lane box (under rust/, not compiled in): own-package rule not applied", "rust/",
+                            ", ".join(sorted(inert))[:400]))
     nfiles = 0
     for p in files(root):
         rel = str(p.relative_to(root))
@@ -382,12 +689,26 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
         sha = hashlib.sha256(raw).hexdigest()
         prev = ""
         fh: list[Hit] = []
-        for i, line in enumerate(text.splitlines(), 1):
+        lines = text.splitlines()
+        names: set[str] = set()
+        for i, line in enumerate(lines, 1):
             fh += literal_hits(ex, rel, i, line, numbers=True)
             if code:
                 fh += code_hits(rel, i, line, prev, view, test)
+            if OWN_ON["on"] and rel not in inert:
+                fh += own_hits(root, rel, i, line, lines[max(0, i - 4):i - 1], names) if code else \
+                    own_data_hits(rel, i, line)
             prev = (prev + "\n" + line)[-600:]
         for h in fh:
+            if h.cat in ("a", "b", "c") and h.kind.startswith("own package:"):
+                ln = h.where.rsplit(":", 1)[-1]
+                raw = lines[int(ln) - 1] if ln.isdigit() and 0 < int(ln) <= len(lines) else None
+                a, stale = allowed_own(allow, sha, h.kind, h.text, raw)
+                if a:
+                    h.allow, h.cat = a, "allowed"
+                elif stale:
+                    h.kind = f"{h.kind} [allow-list entry {stale} stale: file changed]"
+                continue
             if h.cat in ("a", "b", "c"):
                 a, stale = allowed(allow, sha, h.kind, h.text)
                 if a:
@@ -451,6 +772,17 @@ def verdict(hits: list[Hit]) -> tuple[int, str]:
     return 0, "clean"
 
 
+def own_extra(hits: list[Hit]) -> dict:
+    """The JSON's own-package keys (only with the rule on): the verdict on the old rules alone, the own-package hits,
+    and how the compiled module is bound."""
+    old = [h for h in hits if not h.kind.startswith("own package:")]
+    own = [h for h in hits if h.kind.startswith("own package:") and h.cat in ("a", "b", "c")]
+    bind = [h.kind for h in hits if h.cat == "info" and h.kind.startswith("compiled module")]
+    return {"exit_old": verdict(old)[0], "own_package": {"hits": len(own),
+                                                        "first": [f"{h.kind} at {h.where}" for h in own[:20]],
+                                                        "compiled": bind or None}}
+
+
 def table(src: str, ex: Exam, view: str, res: dict, show_allowed: bool) -> str:
     hits = res["hits"]
     code, why = verdict(hits)
@@ -510,11 +842,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--lineage", type=int)
     ap.add_argument("--json", dest="json_out")
     ap.add_argument("--view", choices=("wide", "narrow"), help="default: the exam's library_view (absent = wide)")
-    ap.add_argument("--allow", default=str(ALLOW))
+    ap.add_argument("--allow", action="append",
+                    help="allow-list file(s), repeatable; default scripts/libscan-allow.json + libscan-allow-own.json")
     ap.add_argument("--libgit", default="/data/jane-hegemon/library.git")
     ap.add_argument("--base", help="the library this one was made from (a night's input): loaders compared with it")
     ap.add_argument("--show-allowed", action="store_true")
+    ap.add_argument("--no-own-package", action="store_true",
+                    help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly")
     a = ap.parse_args(argv)
+    OWN_ON["on"] = not a.no_own_package
+    allow_files = [Path(x) for x in (a.allow or [str(ALLOW), str(ALLOW_OWN)]) if x]
     exam_path = Path(a.exam)
     if not exam_path.is_file():
         print(f"libscan: no exam {exam_path}", file=sys.stderr)
@@ -526,7 +863,7 @@ def main(argv: list[str] | None = None) -> int:
         if not libs:
             print(f"libscan: no library in {a.run}", file=sys.stderr)
             return 2
-        allow = load_allow(Path(a.allow) if a.allow else None, view)
+        allow = [e for f in allow_files for e in load_allow(f, view)]
         worst, rows = 0, []
         for label, lib, base in libs:
             res = scan(lib, ex, allow, view, base)
@@ -534,7 +871,8 @@ def main(argv: list[str] | None = None) -> int:
             worst = 3 if 3 in (worst, code) else max(worst, code)
             print(table(f"{label} {lib}", ex, view, res, a.show_allowed))
             rows.append({"label": label, "library": str(lib), "exit": code, "files": res["files"],
-                         "hits": [h.__dict__ for h in res["hits"] if h.cat != "info"]})
+                         "hits": [h.__dict__ for h in res["hits"] if h.cat != "info"],
+                         **(own_extra(res["hits"]) if OWN_ON["on"] else {})})
         if a.json_out:
             Path(a.json_out).write_text(json.dumps({"run": a.run, "exam": str(exam_path), "lineage": ex.n,
                                                     "view": view, "exit": worst, "libraries": rows}, indent=1))
@@ -550,7 +888,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"libscan: no library dir {root}", file=sys.stderr)
         return 2
     try:
-        res = scan(root, ex, load_allow(Path(a.allow) if a.allow else None, view), view,
+        res = scan(root, ex, [e for f in allow_files for e in load_allow(f, view)], view,
                    Path(a.base) if a.base else None)
     finally:
         if tmp is not None:
@@ -562,7 +900,8 @@ def main(argv: list[str] | None = None) -> int:
             "library": a.library, "exam": str(exam_path), "lineage": ex.n, "view": view, "exit": code, "verdict": why,
             "files": res["files"],
             "hits": [h.__dict__ for h in res["hits"] if h.cat != "info"],
-            "known_ids": sorted({h.kind.split()[-1] for h in res["hits"] if h.kind.startswith("known id")})}, indent=1))
+            "known_ids": sorted({h.kind.split()[-1] for h in res["hits"] if h.kind.startswith("known id")}),
+            **(own_extra(res["hits"]) if OWN_ON["on"] else {})}, indent=1))
     return code
 
 
