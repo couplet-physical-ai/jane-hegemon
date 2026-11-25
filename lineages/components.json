@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-24T20:56:16Z",
+ "built_at": "2026-11-25T01:44:00Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 60,
-  "components": 139,
+  "candidates": 63,
+  "components": 142,
   "promising": 23,
   "untested": 8
  },
@@ -3963,6 +3963,51 @@
    "includes": [
     "l8/g1/planner-searched-geometry-for-never-worked-groups/crystallizer-skill"
    ]
+  },
+  {
+   "id": "g1-72d856c484e257d3",
+   "label": "combo-generic-answers-carry-code-and-name-the-item",
+   "lineage": 10,
+   "gen": 1,
+   "components": [
+    "l10/g1/combo-generic-answers-carry-code-and-name-the-item/crystallizer-skill",
+    "l10/g1/combo-generic-answers-carry-code-and-name-the-item/realtime-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l5/g1/combo-name-the-item-and-floor-notes/realtime-skill"
+   ]
+  },
+  {
+   "id": "g1-e99867395c2b518f",
+   "label": "null candidate (champion's harness; settings.json re-serialised, same content)",
+   "lineage": 10,
+   "gen": 1,
+   "components": [],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-fd0bc38327173333",
+   "label": "finish-the-days-groups-before-shipping",
+   "lineage": 10,
+   "gen": 1,
+   "components": [
+    "l10/g1/finish-the-days-groups-before-shipping/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -7236,6 +7281,81 @@
    "changed": {
     "added": 84,
     "removed": 35
+   }
+  },
+  {
+   "id": "l10/g1/combo-generic-answers-carry-code-and-name-the-item/crystallizer-skill",
+   "candidate": "g1-72d856c484e257d3",
+   "label": "combo-generic-answers-carry-code-and-name-the-item",
+   "lineage": 10,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "How the library is built",
+    "The procedure",
+    "The generic code: every answer changes something",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l10/g1/combo-generic-answers-carry-code-and-name-the-item/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 64,
+    "removed": 22
+   }
+  },
+  {
+   "id": "l10/g1/combo-generic-answers-carry-code-and-name-the-item/realtime-skill",
+   "candidate": "g1-72d856c484e257d3",
+   "label": "combo-generic-answers-carry-code-and-name-the-item",
+   "lineage": 10,
+   "gen": 1,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "How to decide"
+   ],
+   "tags": [],
+   "bundle": [
+    "l10/g1/combo-generic-answers-carry-code-and-name-the-item/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 12,
+    "removed": 1
+   }
+  },
+  {
+   "id": "l10/g1/finish-the-days-groups-before-shipping/crystallizer-skill",
+   "candidate": "g1-fd0bc38327173333",
+   "label": "finish-the-days-groups-before-shipping",
+   "lineage": 10,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "Crystallizer: growing the robot's library from the day's decisions",
+    "What you may read",
+    "Finish the day's list before you polish one item",
+    "The procedure",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 71,
+    "removed": 38
    }
   }
  ]
