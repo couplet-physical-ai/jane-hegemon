@@ -8223,6 +8223,15 @@ the two rates are not comparable with any dev number, and both reports say so.
 - **That the hardened exam reads the sealed tasks better** (D127): not before the sealed final. The reserve's
   retention reading on the seed is running (worker jh-l11-retention).
 
+**Addendum (14:04Z Nov 25): two rulings of the overseer made after this decision was pushed (13:35Z).**
+- **(a) The night gate's minimums, 12 for the baseline and 10 for the candidate, are the overseer's ruling** (about
+  13:52Z). They were Hegemon's scaling of D127's 10 and 8 at the freeze; the key table above says so.
+- **(b) The day-log rule.** The day-to-day term is measured on lineage 9's and lineage 10's stored nights before
+  lineage 11's generation-1 verdict; if the night term 0.021 does not cover it, an idea is credited against the null
+  only if it also clears the arm that shares its day log. The frozen exam is unchanged: it is a rule of the report.
+  The measurement is done (`/data/jane-hegemon/diag/day-term.md`: 0.0010, 90 % interval 0 to 0.0065, 6 days) and
+  cannot say the term is covered, so the rule applies without its condition. D130 holds the rule in full.
+
 ## D130: how lineage 11's generation-1 verdict is read: whether the change acted, and which day it learned from (Hegemon, Nov 25 14:02Z, with the overseer's rule added 14:03Z; set before generation 0 ended and before any generation-1 draft existed)
 
 **Why.** Lineage 10's first draft scored above the null candidate by the gate's margin although its one rule never
