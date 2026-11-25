@@ -34,6 +34,12 @@
    "status": "confounded",
    "cause": "night luck (D120)",
    "note": "D120 (correction c141a77b): every night of lineage 9 started from the seed 4e311201; the champion's first night was the one weak night of eight (48 min, 3 rehearsal orders won, dev O 0.702), and the gate compares two-night means, so every candidate beat it. Passed the registered gate (ΔO +0.024, lower +0.011); against the champion's better night ΔO -0.014 (lower -0.030): like-for-like effect not shown"
+  },
+  "lineage-10/g1-fd0bc38327173333": {
+   "status": "not-measured",
+   "cause": "its rule never acted",
+   "note": "its one change, a rule against shipping from a short first rehearsal round, did not act in either of its two nights (both night reports: \"coverage rule: not fired\"; the first rounds re-ran 68 and 84 orders and covered every listed group), so its nights did what the champion's nights do and its numbers are the champion's with another night's luck (recorded: ΔO +0.001, lower -0.001 against the stored champion; +0.005, lower +0.001 against the null candidate, whose nights learned from another day log). Neither shown to help nor shown to fail (reports/l10-g1.md, Hegemon Nov 25). Not offered as a retry as written: with nights as they are the rule would not act again",
+   "retry": false
   }
  }
 }
