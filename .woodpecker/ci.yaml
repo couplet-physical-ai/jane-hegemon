@@ -2,8 +2,9 @@
 # whether or not another one is red (jh-ci-green, Nov 25 2026):
 # - every step has `when: status: [success, failure]`, so a red step never skips the steps after it; the pipeline is
 #   red when any step is red;
-# - the steps run in 4 lanes (depends_on chains; Woodpecker runs each DAG level in parallel) to keep the wall time
-#   near the longest suite;
+# - every step has `depends_on: []`: all start together after the clone (Woodpecker runs a DAG level in parallel and
+#   waits for the whole level before the next, so chained lanes only added the slowest step of each level), and the
+#   wall time is the longest suite (night);
 # - every suite runs through ci/suite.py <suite>, which prints each test, then one summary block per suite:
 #   "SUITE <name>: ran / passed / failed / errors / skipped", "skipped: N, reasons: ..." (every skipped sealing or
 #   conformance test named), the tests not run in CI (they need git history, the lab tree, /data or $HOME state,
@@ -53,7 +54,7 @@ steps:
         --run='python ci/suite.py night'
   - name: tasks-tests
     image: bash
-    depends_on: [night-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -65,7 +66,7 @@ steps:
         --run='python ci/suite.py tasks'
   - name: vault-tests
     image: bash
-    depends_on: [tasks-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -77,7 +78,7 @@ steps:
         --run='python ci/suite.py vault'
   - name: data-tests
     image: bash
-    depends_on: [vault-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -89,7 +90,7 @@ steps:
         --run='python ci/suite.py data'
   - name: sim-tests
     image: bash
-    depends_on: [data-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -110,10 +111,10 @@ steps:
     commands:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --run='python ci/suite.py scripts'
+        --apt=ripgrep,patch --run='python ci/suite.py scripts'
   - name: vla-tests
     image: bash
-    depends_on: [scripts-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -125,7 +126,7 @@ steps:
         --run='python ci/suite.py vla'
   - name: vlm-tests
     image: bash
-    depends_on: [vla-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -149,7 +150,7 @@ steps:
         --run='python ci/suite.py stage'
   - name: tasks-kit-tests
     image: bash
-    depends_on: [stage-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -161,7 +162,7 @@ steps:
         --run='python ci/suite.py tasks-kit'
   - name: fleet-tests
     image: bash
-    depends_on: [tasks-kit-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -173,7 +174,7 @@ steps:
         --run='python ci/suite.py fleet'
   - name: floor-tests
     image: bash
-    depends_on: [fleet-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -185,7 +186,7 @@ steps:
         --run='python ci/suite.py floor'
   - name: veil-tests
     image: bash
-    depends_on: [floor-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -208,10 +209,10 @@ steps:
         ci-dagger v0.14.1 container-run --src=. --repo="$${CI_REPO_NAME,,}"
         --image=public.ecr.aws/docker/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
         --setup='python3 -c "import urllib.request as u; u.urlretrieve(\"https://nodejs.org/dist/v26.10.0/node-v26.10.0-linux-x64.tar.gz\", \"/tmp/node.tgz\")" && echo "cb5c9ce9c80d7b8821e3a258543c71b939138cf17c74d5cc44bbe85d6dbc5ad8  /tmp/node.tgz" | sha256sum -c - && tar -xzf /tmp/node.tgz -C /opt && ln -s /opt/node-v26.10.0-linux-x64/bin/node /usr/local/bin/node && rm /tmp/node.tgz'
-        --shell=bash --run='python ci/suite.py pack'
+        --apt=libatomic1 --shell=bash --run='python ci/suite.py pack'
   - name: collect
     image: bash
-    depends_on: [pack-tests]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -224,7 +225,7 @@ steps:
         --run='python ci/suite.py collect'
   - name: timing-selftest
     image: bash
-    depends_on: [collect]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
@@ -236,7 +237,7 @@ steps:
         --run='python ci/suite.py timing-selftest'
   - name: veil-lint
     image: bash
-    depends_on: [timing-selftest]
+    depends_on: []
     when:
       - status: [success, failure]
     environment:
