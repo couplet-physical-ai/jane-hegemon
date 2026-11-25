@@ -39,7 +39,7 @@ def az_order(region: str, itype: str, market: str, spot: dict) -> list[tuple[str
 def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by_region: dict,
               regions=None, types=None, allow_od: bool = False, spot_type: str = "persistent",
               guests: list[dict] | None = None, cpu_per_lane: int | None = None,
-              od_usd_h_cap: float | None = None, od_regions=None) -> dict:
+              od_usd_h_cap: float | None = None, od_regions=None, only_types=None) -> dict:
     """own: the campaign's controller-owned boxes (normalized + 'lanes' = what fits now); headroom: {(region,
     class, market): vCPU}; spot_by_region: {region: {(az, type): usd_h}}; guests: guest-pool boxes with spare
     capacity [{name, region, lanes_free}] — used before anything is started or launched (no AWS action).
@@ -47,8 +47,13 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
     od_regions (D64 on-demand fill, with allow_od): on-demand rungs only in these regions, cheapest per lane first.
     od_usd_h_cap: an optional $/h ceiling on the campaign's on-demand boxes (running ones included) at list price; no
     caller in this repo passes one since D101 (no budget). Neither: on-demand as before (every region, region then
-    type)."""
+    type).
+    only_types (an explicit `fleet up --type`, e.g. the warm pool restoring one GPU kind, D122 addendum item 2): the
+    lanes must come from boxes of these types, so neither a guest box nor a stopped box of another type is used. None:
+    as before."""
     head = dict(headroom)
+    if only_types:
+        guests = []
     od_fill = od_usd_h_cap is not None or od_regions is not None   # D64 on-demand fill (regions, lane-price order)
     items, have = [], 0
     od_used = 0.0
@@ -82,7 +87,8 @@ def make_plan(lanes: int, hours: float, own: list[dict], headroom: dict, spot_by
 
     # 1. restart our own stopped boxes first (they keep their disks; start costs quota like a launch), cheapest $/lane
     #    first; --region restricts restarts too (a stopped box in a region left out is not started)
-    stopped = [b for b in own if b["state"] == "stopped" and (not regions or b["region"] in regions)]
+    stopped = [b for b in own if b["state"] == "stopped" and (not regions or b["region"] in regions)
+               and (not only_types or b["type"] in only_types)]
     stopped.sort(key=lambda b: (start_price(b) / max(1, config.lanes_for(b["type"], b.get("vcpu"), cpu_per_lane)),
                                 b["region"], b["id"]))
     for b in stopped:

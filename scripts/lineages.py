@@ -207,6 +207,20 @@ def void_lines(runs: Path | None = None) -> list[str]:
     return out
 
 
+def gpu_kind_lines(runs: Path | None = None) -> list[str]:
+    """D122 addendum item 2, Hegemon's wait rule (lineage 11+, exam gpu_kinds): the lanes scheduler writes
+    RUN/GPU-KIND-WAITING once a GPU kind has had no box alive, preparing or launching for gpu_kinds.max_wait_min while
+    scored cells of it wait (rewritten each check, removed when a box of the kind is alive again). One `GPU:` line per
+    line of it, no hold: the cells keep waiting. Without the file (every lineage before 11): nothing."""
+    out = []
+    for f in sorted((runs or RUNS).glob("lineage-*/GPU-KIND-WAITING")):
+        if (f.parent / "ended.json").exists():
+            continue
+        with contextlib.suppress(OSError):
+            out += [f"GPU: {f.parent.name} {ln.strip()[:320]}" for ln in f.read_text(errors="replace").splitlines() if ln.strip()]
+    return out
+
+
 def verdict_rows(run: Path) -> list[dict]:
     """[{gen, decided, decision, class, line, candidates}] from gens/gen-*/record.json and components.json (effects)."""
     led = jload(run / "components.json", {}) or {}
@@ -1593,6 +1607,21 @@ class World:
                      "--hours", str(WARM_HOURS), "--approve", *odargs], 60)
         return f"started {unit}" if r.returncode == 0 else f"{unit} failed to start: {(r.stderr or r.stdout)[-300:]}"
 
+    def warm_up_types(self, n: int, campaign: str, lanes: int, types: list[str], kind: str) -> str:
+        """D122 addendum item 2 (gpu_kinds): `fleet up` restricted to one GPU kind's instance types (`--type`), so the
+        boxes it starts are of that kind; `lanes` = the campaign's lanes now + the kind's missing lanes (fleet up's
+        --lanes is the campaign's total). Its own transient unit, spot only, the fleet's own rules (as warm_up)."""
+        unit = f"jh-warm-lineage-{n}-kind-{kind}"
+        log = FLEET_DIR / "warm.log"
+        r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--collect", "--quiet", f"--working-directory={LIVE}",
+                     "-p", "CPUQuota=100%", "-p", "MemoryMax=1G", "-p", "Nice=10",
+                     f"--property=StandardOutput=append:{log}", f"--property=StandardError=append:{log}",
+                     f"--setenv=PATH={os.environ.get('PATH', '')}", f"--setenv=HOME={HOME}",
+                     "--setenv=AWS_PROFILE=exowatt-sso", "--setenv=AWS_PAGER=", "--setenv=GIT_TERMINAL_PROMPT=0",
+                     "timeout", "2400", "python3", "-m", "fleet", "up", "--campaign", campaign, "--lanes", str(lanes),
+                     *[x for t in types for x in ("--type", t)], "--hours", str(WARM_HOURS), "--approve"], 60)
+        return f"started {unit}" if r.returncode == 0 else f"{unit} failed to start: {(r.stderr or r.stdout)[-300:]}"
+
     def fleet_reach_od(self, campaign: str, lanes: int, regions) -> tuple:
         """D64: (spot lanes, {lanes_on_demand, usd_h_on_demand}, source) toward `lanes` (`fleet plan`, read-only)."""
         return _capacity_plan().fleet_reach_od(campaign, lanes, tuple(regions), cwd=LIVE)
@@ -1702,6 +1731,7 @@ class Driver:
             if isinstance(rc, dict) and rc.get("at") and t - parse_iso(rc["at"]) < 24 * 3600:
                 lines += [f"REPEAT: lineage {rc.get('lineage')}: {x}" for x in rc.get("lines") or []]
         lines += void_lines()   # D113 rule 11: a void generation (the pack's gens/gen-K/void.json); Hegemon reads it here
+        lines += gpu_kind_lines()   # D122 addendum item 2 (gpu_kinds, lineage 11+): a GPU kind missing while cells wait
         if lines:
             lines.append("")
         lines += ["# Lineage driver (scripts/lineages.py, unit jane-lineages)", "",
@@ -3922,6 +3952,8 @@ class Driver:
                 return
             have = _capacity_plan().live_lanes(st, camp)
             w = d.setdefault("warm", {})
+            if self.restore_kinds(n, d, w, camp, st):   # gpu_kinds (lineage 11+): a missing kind first, by type
+                return
             keep = want if od_floor is None else min(want, od_floor)
             if od_fill and have > keep:
                 self.release_on_demand(n, d, f"{have} live lanes over the plan's {want}" if od_floor is None else
@@ -3950,6 +3982,56 @@ class Driver:
             self.did(f"warm pool: lineage {n} {camp} {have} of {want} lanes live; fleet up to {up_to} ({msg})")
         except Exception as e:  # noqa: BLE001 - the warm pool never breaks the driver
             self.say(f"warm pool: lineage {n}: skipped ({e!r})")
+
+    def restore_kinds(self, n: int, d: dict, w: dict, camp: str, st: dict) -> bool:
+        """D122 addendum item 2, Hegemon's wait rule (only when lineage n's exam has `gpu_kinds`; lineages 1-10: False at
+        once, the warm pool exactly as before). A kind whose scored cells wait with no box of it (RUN/GPU-KIND-WAITING.json,
+        the lanes' entries) or that has fewer boxes up (fleet status: running or pending, any readiness) than
+        $FLEET_DIR/launch-types.json plans for its types ({"plan": {campaign: {type: boxes}}}) is restored FIRST, by
+        type: `fleet up --type <its types>` for its missing boxes (at least one while cells wait for it), at most every
+        WARM_EVERY_S per kind. The lane-count top-up (the type ladder, which starts the first type, never the missing
+        kind) waits while a kind restore is in flight. True = a kind restore ran or is in flight (the top-up waits)."""
+        exam = jload(LIVE / "pack" / "exams" / f"lineage-{n}.json", {}) or {}
+        gk = exam.get("gpu_kinds") if isinstance(exam, dict) else None
+        if not isinstance(gk, dict) or not isinstance(gk.get("kinds"), dict):
+            return False
+        lt = jload(FLEET_DIR / "launch-types.json", {}) or {}
+        plan = ((lt.get("plan") or {}).get(camp) or {}) if isinstance(lt, dict) else {}
+        ent = jload(run_dir(n) / "GPU-KIND-WAITING.json", {}) or {}
+        waiting = {str(v.get("kind")) for v in ent.values() if isinstance(v, dict)}
+        boxes = [b for b in st.get("boxes") or [] if b.get("campaign") == camp and b.get("state") in ("pending", "running")]
+        lanes_now = sum(int(b.get("lanes") or 0) for b in boxes)
+        ku = w.setdefault("kind_up", {})
+        busy = False
+        for kind, spec in sorted(gk["kinds"].items()):
+            types = [str(t) for t in (spec or {}).get("types") or []]
+            if not types:
+                continue
+            up = [b for b in boxes if b.get("type") in types]
+            want = sum(int(plan.get(t) or 0) for t in types)
+            missing = max(want - len(up), 1 if kind in waiting and not up else 0)
+            if self.w.unit_active(f"jh-warm-lineage-{n}-kind-{kind}"):
+                busy = True
+                continue
+            if missing <= 0:
+                ku.pop(kind, None)
+                continue
+            if ku.get(kind) and self.w.now() - parse_iso(ku[kind]) < WARM_EVERY_S:
+                busy = True
+                continue
+            per = int(fconfig_lanes(types[0]))
+            msg = self.w.warm_up_types(n, camp, lanes_now + missing * per, types, kind)
+            ku[kind] = iso(self.w.now())
+            busy = True
+            self.save_dj(n, d)
+            why = "scored cells wait for it with no box of it" if kind in waiting and not up else \
+                f"{len(up)} of {want} planned boxes up"
+            self.event(n, {"event": "warm-pool", "side": "system", "actor": "lineages", "campaign": camp, "kind": kind,
+                           "types": types, "boxes_up": len(up), "boxes_planned": want, "missing": missing,
+                           "summary": f"warm pool: GPU kind {kind} first ({why}): fleet up --type {' --type '.join(types)} "
+                                      f"for {missing} box(es) ({msg})"})
+            self.did(f"warm pool: lineage {n} GPU kind {kind} restored first ({why}; {msg})")
+        return busy
 
     def release_on_demand(self, n: int, d: dict, why: str, keep: int | None = None) -> list[str]:
         """D64: on-demand boxes go first. Stop the lineage campaign's running on-demand boxes that run none of our lanes
@@ -4401,6 +4483,21 @@ def _capacity_plan():
     mod = importlib.util.module_from_spec(spec_)
     spec_.loader.exec_module(mod)
     return mod
+
+
+def fconfig_lanes(itype: str) -> int:
+    """Lanes per box of an instance type: fleet/config.py lanes_for (this checkout's fleet package, loaded by path as
+    _capacity_plan is); 4 if it cannot be read (a kind restore then asks for at least one box)."""
+    try:
+        import sys  # noqa: PLC0415
+
+        root = Path(__file__).resolve().parent.parent
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        from fleet import config as fc  # noqa: PLC0415
+        return max(1, int(fc.lanes_for(itype)))
+    except Exception:  # noqa: BLE001
+        return 4
 
 
 def final_summary(final: dict) -> str:
