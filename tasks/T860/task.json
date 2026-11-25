@@ -1,0 +1,561 @@
+{
+ "id": "T860",
+ "title": "Wipe the taped area of the rack deck with the scrub sponge and put it back in its tray",
+ "setting": "Wool merchant's store, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a rectangle of yellow marking tape on the deck liner in front, a shallow grey tray with a card on the deck's right end, where the scrub sponge on its grey handle is kept, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of bale tags, a bundle of cotton ties and a pick list on the deck's far half; strapped hessian wool bales, a pallet of paper sacks of scoured wool, steel shelving of mixed cartons with cones of yarn, a pallet of cartons of yarn cones, a slatted grading table with a fleece on it, a bale scale, a pallet truck, empty pallets and an order board around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and between the bales.",
+ "objects": [
+  "scrub sponge: yellow foam block 90 x 60 x 16 mm with a green scouring layer underneath, on a grey moulded handle 70 x 24 x 35 mm with a black rubber grip, 60 g, standing in its tray with its handle running front to back (v:crosswise: turned a quarter round in its tray; v:crosswise_moved: standing turned on the deck's left half)",
+  "sponge tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end",
+  "taped area: 140 x 150 mm of the black hardboard deck liner inside yellow marking tape, in front of the robot"
+ ],
+ "goal": "Every part of the taped area has been wiped with the sponge pressed on it; the sponge is in its tray, released, at rest.",
+ "challenges": [
+  {
+   "condition": "v:crosswise",
+   "what": "the sponge was dropped back in its tray turned a quarter round, its handle running across the deck; taken like that, the strokes would twist it between the fingers, so the robot has to set it square first, then wipe and put it back"
+  },
+  {
+   "condition": "v:crosswise_moved",
+   "what": "the sponge is not in its tray: someone left it on the deck's left half, beside the taped area, turned crosswise; the robot has to find it, set it square, wipe with it and put it back in its tray"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:crosswise",
+  "v:crosswise_moved"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:crosswise": "isaac",
+  "v:crosswise_moved": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T860.routine:Routine",
+ "gt": "tasks.T860.gt:score",
+ "horizon_s": 300.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Wool merchant's store, wire rack: weekly clean of the top deck. Wipe the whole area inside the yellow marking tape with the scrub sponge (yellow, on a grey handle), pressing it firmly onto the deck liner as you go. The sponge is kept in the grey tray on the right end of the deck, its handle running front to back; put it back in that tray when you are done.",
+ "station_label": "Exowatt Austin wool merchant's store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "sponge": {
+    "at": [
+     0.45,
+     -0.3,
+     0.818
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.01,
+     0.01
+    ],
+    "jitter_yaw_deg": 10
+   }
+  },
+  "conditions": {
+   "v:crosswise": {
+    "items": {
+     "sponge": {
+      "at": [
+       0.45,
+       -0.3,
+       0.818
+      ],
+      "yaw_deg": 90,
+      "jitter_xy": [
+       0.008,
+       0.008
+      ],
+      "jitter_yaw_deg": 8
+     }
+    }
+   },
+   "v:crosswise_moved": {
+    "items": {
+     "sponge": {
+      "at": [
+       0.4,
+       0.1,
+       0.8135
+      ],
+      "yaw_deg": 90,
+      "jitter_xy": [
+       0.008,
+       0.008
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "sponge",
+   "size": [
+    0.07,
+    0.024,
+    0.05500000000000001
+   ],
+   "mass": 0.06,
+   "mu": 0.6,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.09,
+    0.08
+   ],
+   "surface_z": 0.79
+  },
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.006
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.09,
+    0.08
+   ],
+   "surface_z": 0.79
+  },
+  "area": {
+   "center": [
+    0.49,
+    -0.07
+   ],
+   "half": [
+    0.09000000000000001,
+    0.09
+   ],
+   "surface_z": 0.786
+  },
+  "grip_depth": 0.016,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.08,
+  "look_height": 0.3,
+  "movable": [],
+  "wipe": {
+   "region": {
+    "center": [
+     0.49,
+     -0.07
+    ],
+    "half": [
+     0.07,
+     0.075
+    ]
+   },
+   "surface_z": 0.786,
+   "axis": "y",
+   "pad": [
+    0.09,
+    0.06
+   ],
+   "over_m": 0.01,
+   "tail_m": 0.035,
+   "force_n": 5.0,
+   "speed": 0.02,
+   "hover_m": 0.015,
+   "total_h": 0.05500000000000001,
+   "clear": true,
+   "find": true,
+   "square": {
+    "yaw_deg": 0.0,
+    "tol_deg": 45.0
+   }
+  },
+  "search": {
+   "center": [
+    0.42,
+    0.1
+   ],
+   "half": [
+    0.09,
+    0.075
+   ],
+   "surface_z": 0.786
+  },
+  "turn": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.006,
+   "item_yaw_deg": [
+    0.0
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "taped_area_wiped",
+    "kind": "wiped",
+    "surface": "stock_rack",
+    "region": "area",
+    "min_force_n": 2.0,
+    "min_steps": 3,
+    "min_coverage": 0.85
+   },
+   {
+    "name": "sponge_in_its_tray",
+    "kind": "in_region",
+    "object": "sponge",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.8175
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "sponge_at_rest",
+    "kind": "at_rest",
+    "object": "sponge"
+   },
+   {
+    "name": "sponge_released",
+    "kind": "released",
+    "object": "sponge"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.47,
+   -0.12,
+   0.8
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#bcb3a1"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#a3845a",
+    "#8f7048"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#e3dccb",
+    "#c9a46e",
+    "#d6cdb6",
+    "#b8935f",
+    "#e4dccb",
+    "#d9d0bd"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8cfb8",
+    "#26344f",
+    "#8a3a22",
+    "#b8862e",
+    "#6f6a62",
+    "#2e4a36"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e6e1d4",
+    "#8a6a44",
+    "#e2ddd0",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#2a2c30",
+    "#2b4f7a"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7b766d"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#9a7f58",
+    "#7a6a52"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#7a2a1e",
+    "#2e5a3a",
+    "#1f3a5f",
+    "#2a2a2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.6,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c0392b",
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    -0.45,
+    0.9,
+    0.0
+   ],
+   "yaw_deg": 15
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 25
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -1.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    1.1,
+    -1.0,
+    0.0
+   ],
+   "yaw_deg": 5
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 11,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "wiping": {
+  "wipers": [
+   {
+    "item": "sponge",
+    "pad_compliance": {
+     "stiffness": 3000.0,
+     "damping": 30.0,
+     "mu_static": 0.7,
+     "mu_dynamic": 0.6
+    }
+   }
+  ],
+  "surface": {
+   "prim": "/World/Setting/stock_rack",
+   "z": 0.786,
+   "cell": 0.005,
+   "regions": {
+    "area": {
+     "center": [
+      0.49,
+      -0.07
+     ],
+     "half": [
+      0.07,
+      0.075
+     ]
+    }
+   }
+  }
+ },
+ "family": 6,
+ "origin": "first-time",
+ "derived_from": {
+  "task": "T966",
+  "by": "era2-l11h-f6",
+  "at": "2026-11-25",
+  "why": "lineage 11 hardening, family 6 (Hegemon 05:15Z brief era2-l11-harden-authoring; 05:44Z ruling: a re-issue of T966): T966's admitted room, scene and dressing (scene.orb and isaac/ byte-identical) with new challenges whose restoring decision is not on the fast layer's ladder (kit:square_up, REGRASP only). The same scene is never in one exam twice: if T860 is READY at lineage 11's freeze, T966 is withdrawn from lineage 11; if not, T966 stays and T860 is out.",
+  "jane_visible_identical": [
+   "setting",
+   "lighting",
+   "station_label",
+   "scene.orb",
+   "isaac/"
+  ],
+  "reissue_of": "T966"
+ },
+ "pool": "prototype",
+ "scene_sha256": {
+  "mjcf": "1f75aa8e3f529e1490800c779392279fcc908f1d423028bd25f62d07c8410a7f",
+  "usd": "27a9a7320aab96e85fbf343a1ff9edc5ce381963e847fc1ff0ac665799dbd79f",
+  "isaac": "33dab7434a0dc06b8e876b0ba30ccbc1aa0cef47b59aa98c60319c409e48d925",
+  "realism": "3affe8f52b3d6260f7143a7910f69189961d3de55ae34880eeb03f508c04b7cb",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "db1dbcf8118fccf4bda88819ba9b801ae54f0b235f637dcc33e8318643eabd39",
+  "realism4": "adc310d0fab4058912275b369497f2275ecdfffcba4988378cc528d57f38635a"
+ }
+}

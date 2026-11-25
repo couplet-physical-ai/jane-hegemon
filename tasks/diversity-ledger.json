@@ -104,7 +104,9 @@
    "alternate": "kit:alternate: the part is not where the job's step takes it from: take it from the second place the work order names (D99 family 9, tasks/kit/multistep.py)",
    "end_for_end": "kit:end_for_end: a lying item's marked end points the way no hand can stand it up from: pick it up, turn it half round in the hand, set it down lying at a rest, then stand it up there (D99 family 7, tasks/kit/inhand2.py EndForEnd)",
    "take_out": "kit:unstack in a drawer teacher (T830): an item standing in an open drawer that is too tall to pass under the carcass's front top rail is lifted out and set aside before the drawer is pushed shut (D99 family 3)",
-   "shut_first": "kit:unlatch in tasks.kit.articulated's Sequence teacher, read along the closing direction: another drawer left standing open over the handle to be worked is pushed shut first, then the asked drawer is opened (D99 family 3)"
+   "shut_first": "kit:unlatch in tasks.kit.articulated's Sequence teacher, read along the closing direction: another drawer left standing open over the handle to be worked is pushed shut first, then the asked drawer is opened (D99 family 3)",
+   "square_up": "kit:square_up (lineage 11 hardening, family 6): the wiper stands crosswise where it is kept; taken like that the strokes would twist it between the fingers: take it and set it down square where it stood, then the job (tasks/T860, T861 routine files; REGRASP only)",
+   "lift_out": "kit:lift_out (lineage 11 hardening, family 6): the wiper was dropped into a narrow deep caddy and too little of its handle shows above the rim for the normal hold: lift it out by the top of the handle into its tray, then take it properly (tasks/T861 routine file; REGRASP only)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -7347,6 +7349,61 @@
     "clear_landing"
    ],
    "source": "tasks/T873/task.json"
+  },
+  {
+   "task": "T860",
+   "title": "Wipe the taped area of the rack deck with the scrub sponge and put it back in its tray",
+   "family": "wiping-cleaning",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "prototype",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "sponge",
+     "colour": "yellow, green scouring layer, grey handle",
+     "material": "foam on a moulded plastic handle",
+     "state": "kept in its tray with its handle front to back (v:crosswise: turned a quarter round in the tray; v:crosswise_moved: left turned on the deck's left half); pressed and slid over the taped area, then put back in its tray"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "square_up",
+   "challenge_recoveries": [
+    "square_up",
+    "find_tool"
+   ],
+   "source": "tasks/T860/task.json"
+  },
+  {
+   "task": "T861",
+   "title": "Wipe the taped area of the rack deck with the bench wiper and put it back in its tray",
+   "family": "wiping-cleaning",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "prototype",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "wiper",
+     "colour": "blue pad, black handle",
+     "material": "microfibre over foam on a moulded plastic handle",
+     "state": "kept in its tray with its handle front to back (v:in_caddy: dropped into the narrow deep caddy beside the tray; v:turned: turned a quarter round in its tray); pressed and slid over the taped area, then put back in its tray"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "lift_out",
+   "challenge_recoveries": [
+    "lift_out",
+    "find_tool",
+    "square_up"
+   ],
+   "source": "tasks/T861/task.json"
   }
  ]
 }
