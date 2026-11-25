@@ -8289,6 +8289,15 @@ jh-day-term measured the day term on stored runs and put it through the freeze's
    bound is above zero against the champion's re-score (the arm on its day) as well as against the null. For a
    candidate on its own day no arm shares its day; the lower bound at 0.0065 of ruling 3 takes that place. This is
    a rule of the report; the frozen exam is unchanged.
+   **Which bounds, exactly (Hegemon, 14:55Z Nov 25, set while the report tool was being built and before generation
+   0 ended).** The grades above are computed on the constants of ruling 3 against the gate's own comparison (the
+   pooled baseline). The overseer's rule uses, for each of its two comparisons (against the champion's re-score,
+   against the null), the night gate's lower bound with that comparison's own night counts and the frozen night
+   term 0.021; a bound from the cells alone is printed beside it and decides nothing (against the null's 2 nights
+   it is the reading that credited noise in lineage 10). The report prints, for each comparison, the smallest
+   delta O it can credit. A promoted candidate on the champion's day whose change acted and whose bound at 0.0065
+   is above zero, but which is not above zero against one of those two arms, is "promoted; credit open to the day
+   term", with the arm named. A change whose acting could not be determined counts as one that did not act.
 5. **Each generation's report also prints the day contrast it gets for nothing:** the champion's 12 re-scored
    nights (day A) against the null's 2 (its own day), and the candidate's day against both when it has its own.
    These add days to the estimate above; the report restates the estimate with them.
