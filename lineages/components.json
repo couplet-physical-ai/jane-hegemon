@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-25T13:15:29Z",
+ "built_at": "2026-11-25T21:52:22Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -11,8 +11,8 @@
  "totals": {
   "candidates": 63,
   "components": 142,
-  "promising": 24,
-  "untested": 8
+  "promising": 23,
+  "untested": 9
  },
  "candidates": [
   {
@@ -4118,7 +4118,7 @@
     "l10/g1/finish-the-days-groups-before-shipping/crystallizer-skill"
    ],
    "effect": {
-    "status": "measured",
+    "status": "not-measured",
     "verdict": "not promoted",
     "nights": [
      true,
@@ -4126,57 +4126,19 @@
     ],
     "champion": "g0-jane-harness-seed",
     "promoted": false,
-    "dO": 0.001,
-    "ciO": [
-     -0.002,
-     0.005
-    ],
-    "lowerO": -0.001,
-    "dK": 0.005,
-    "ciK": [
-     -0.001,
-     0.011
-    ],
-    "lowerK": 0,
-    "dF": -0.002,
-    "ciF": [
-     -0.007,
-     0
-    ],
-    "lowerF": -0.004,
-    "gates": [
-     "other"
-    ],
-    "regressionFailed": false,
-    "guardFailed": false,
-    "categories": {
-     "camera/light": {
-      "d": 0,
-      "n": 2
-     },
-     "moved/reach": {
-      "d": 0,
-      "n": 12
-     },
-     "nominal": {
-      "d": 0,
-      "n": 2
-     },
-     "nudge": {
-      "d": 0,
-      "n": 12
-     },
-     "object": {
-      "d": 0,
-      "n": 19
-     },
-     "other tasks": {
-      "d": 0.005,
-      "n": 588
-     }
+    "recorded": {
+     "dO": 0.001,
+     "ciO": [
+      -0.002,
+      0.005
+     ],
+     "dK": 0.005,
+     "dF": -0.002,
+     "verdict": "not promoted"
     },
-    "dCalls": 0.018,
-    "nCalls": 110
+    "cause": "its rule never acted",
+    "note": "its one change, a rule against shipping from a short first rehearsal round, did not act in either of its two nights (both night reports: \"coverage rule: not fired\"; the first rounds re-ran 68 and 84 orders and covered every listed group), so its nights did what the champion's nights do and its numbers are the champion's with another night's luck (recorded: ΔO +0.001, lower -0.001 against the stored champion; +0.005, lower +0.001 against the null candidate, whose nights learned from another day log). Neither shown to help nor shown to fail (reports/l10-g1.md, Hegemon Nov 25). Not offered as a retry as written: with nights as they are the rule would not act again",
+    "retry": false
    },
    "kind": "new"
   }
@@ -7523,7 +7485,7 @@
     "learned-model"
    ],
    "bundle": [],
-   "promising": "ΔK +0.005",
+   "promising": null,
    "changed": {
     "added": 71,
     "removed": 38
