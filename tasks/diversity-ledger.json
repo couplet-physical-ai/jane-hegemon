@@ -110,7 +110,8 @@
    "lay_flat": "kit:lay_flat: the box to be turned in the hand stands upright on one of its ends: tip it over flat where it stands (grasped at its top, turned over its bottom edge past balance), then the turn (D99 family 7, tasks/kit/inhand3.py LayFlatTurn)",
    "turn_over": "kit:turn_over: the carton lies label face down: turn it over end over end where it lies (stand it up on one end by a pivot, tip it on over the same way), then the pick and place (D99 family 7, tasks/kit/inhand3.py TurnOver)",
    "open_other_first": "kit:other_door in tasks.kit.articulated2's DoorFirst: the other leaf of a pair of doors, whose lapping strip holds this door's edge, is swung open first by its own handle, then the asked door (D99 family 3, lineage 11; restored by REGRASP only)",
-   "hold_back": "kit:hold_back in tasks.kit.articulated2's HoldL11: a spring catch that has snapped in is held drawn with one hand while the other pulls (D99 family 3, lineage 11; kit:hold's motion, restored by REGRASP only)"
+   "hold_back": "kit:hold_back in tasks.kit.articulated2's HoldL11: a spring catch that has snapped in is held drawn with one hand while the other pulls (D99 family 3, lineage 11; kit:hold's motion, restored by REGRASP only)",
+   "turn_tool": "kit:turn_tool: the tool lies on its rest the wrong way round (its head toward the robot): lift it by its grip, turn it half round about the vertical, set it down on its rest the right way, then take it again (D99 family 5, tasks/kit/tooluse2.py)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -7534,6 +7535,80 @@
     "hold_back"
    ],
    "source": "tasks/T833/task.json"
+  },
+  {
+   "task": "T850",
+   "title": "Push the eyelet box into the order bay with the push stick",
+   "family": "tool-use",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "push stick",
+     "colour": "grey plate, green grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:reversed, v:reversed_in_front: laid back the wrong way round, plate toward the robot)"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, dark blue band",
+     "material": "printed board",
+     "state": "in the middle of the deck; pushed with the stick into a bay beyond the arms' reach, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "white, ochre band",
+     "material": "printed board",
+     "state": "lying right in front of the first box (v:reversed_in_front), pushed back with it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "turn_tool",
+   "challenge_recoveries": [
+    "turn_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T850/task.json"
+  },
+  {
+   "task": "T851",
+   "title": "Rake the webbing-clip box to the front, print toward the aisle",
+   "family": "tool-use",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "use a tool",
+    "push/slide",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "rake",
+     "colour": "black head, olive grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, navy printed front",
+     "material": "printed board",
+     "state": "at the back of the deck, out of reach; drawn forward with the rake, printed front to the aisle (v:turned: printed front to the back; v:quarter: to the side: turned in the hand once within reach)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "turn",
+   "challenge_recoveries": [
+    "turn"
+   ],
+   "source": "tasks/T851/task.json"
   }
  ]
 }
