@@ -47,6 +47,7 @@ HOME = Path.home()
 ROOT = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
 RUNS = Path(os.environ.get("JH_RUNS", str(ROOT / "runs")))
 HOLD_MAX_S = int(float(os.environ.get("JH_HOLD_MAX_H", "2")) * 3600)   # a boundary hold's default lifetime
+HAND_EXAM_FROM = 11   # lineage 11 on (overseer, Nov 25): no lineage starts on a generated copy of the previous exam
 HOLD_CEIL_S = 12 * 3600   # never stop: no hold, whatever its file says, outlives 12 h after the lineage ended
 
 
@@ -657,6 +658,9 @@ def exam_kept_out(exam: dict | None, n: int) -> dict[str, str]:
             past = True
         if past and t not in out:
             out[t] = f"era2.reserve (out_at {at})"
+    for t, h in sorted((x.get("held") or {}).items()):   # lineage 11 on: held for lineage n only (scripts/era2.py --hold)
+        if isinstance(h, dict) and h.get("lineage") == n and t not in out:
+            out[t] = f"era2.held (lineage {n}: {str(h.get('why') or '')[:80]})"
     return out
 
 
@@ -667,9 +671,12 @@ def drop_kept_out(exam: dict, n: int) -> tuple[dict, dict[str, str]]:
     kept = exam_kept_out(exam, n)
     ft = exam.get("first_time") or {}
     car = exam.get("first_time_carry") or {}
-    gone = {t: kept[t] for t in sorted(set(ft.get("tasks") or {}) | set(car.get("tasks") or {})) if t in kept}
+    held = {t for t, w in kept.items() if w.startswith("era2.held")}   # wait in first_time_carry, never the reserve
+    gone = {t: kept[t] for t in sorted(set(ft.get("tasks") or {}) | set(car.get("tasks") or {}))
+            if t in kept and not (t in held and t not in (ft.get("tasks") or {}))}
     if not gone:
         return exam, {}
+    park = {t: (ft.get("tasks") or {})[t] for t in sorted(gone) if t in held}
     e = json.loads(json.dumps(exam))
     if e.get("first_time"):
         e["first_time"]["tasks"] = {t: s for t, s in (e["first_time"].get("tasks") or {}).items() if t not in gone}
@@ -677,10 +684,16 @@ def drop_kept_out(exam: dict, n: int) -> tuple[dict, dict[str, str]]:
             e["first_time"]["dev"] = [t for t in e["first_time"]["dev"] if t not in gone]
     if e.get("first_time_carry"):
         e["first_time_carry"]["tasks"] = {t: s for t, s in (e["first_time_carry"].get("tasks") or {}).items()
-                                         if t not in gone}
+                                         if t not in gone or t in park}
+    if park:   # era2.held: out of lineage n's batch, waiting unseen in first_time_carry for n + 1 (no reserve entry)
+        c = e.get("first_time_carry") or {"since_lineage": n, "why": f"era2.held for lineage {n} only: these wait, "
+                                                                     f"unseen, for a later lineage"}
+        e["first_time_carry"] = {**c, "tasks": dict(sorted({**(c.get("tasks") or {}), **park}.items()))}
     x = e.get("era2") or {}
     reserve = dict(x.get("reserve") or {})
     for t in gone:   # a withdrawn task not yet in the reserve joins it, as scripts/era2.py apply_cuts does
+        if t in park:
+            continue
         if t not in reserve:
             sp = (ft.get("tasks") or {}).get(t) or (car.get("tasks") or {}).get(t) or {}
             reserve[t] = {"family": int((sp.get("family") if isinstance(sp, dict) else 0) or 0), "out_at": n,
@@ -2635,6 +2648,13 @@ class Driver:
         save = lambda: self.save_dj(m, dm)  # noqa: E731
         self.require_quiet(f"boundary {m} -> {n}")
         self.scratch_sync()
+        if n >= HAND_EXAM_FROM and self.show_main(f"pack/exams/lineage-{n}.json") is None:
+            why = (f"boundary {m} -> {n}: no pack/exams/lineage-{n}.json on origin/main (scripts/era2.py plan --write): "
+                   f"from lineage {HAND_EXAM_FROM} on the driver never starts a lineage on a generated copy of lineage "
+                   f"{m}'s exam; nothing is committed, the boundary waits for the exam or a ruling (Hegemon)")
+            self.event(m, {"event": "note", "side": "teacher", "actor": "lineages", "subject": "boundary-no-exam",
+                           "summary": why})
+            self.block(m, why)   # LAST.md line 1 "BLOCKED: ...", driver/BLOCKED; retried hourly (gated)
         # 1. lineage m's STATUS: the outcome
         if not b.get("status_ended"):
             self.commit_push(f"lineage {m} STATUS: ended ({ended.get('reason', '?')[:60]}; "
