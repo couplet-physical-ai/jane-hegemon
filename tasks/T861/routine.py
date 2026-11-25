@@ -16,6 +16,9 @@ kit change):
   routine stops with "the bench wiper is not in its tray" (withheld as kit:find_tool, restored by REPLAN_TO_OBSERVED or
   REGRASP); restored, it looks in the caddy beside the tray (routine_cfg `search`). Once found there the routine keeps
   looking there (the find is remembered; the lift-out stop is not).
+- find_auto (routine_cfg wipe.find_auto, T861; Hegemon 06:08Z): when the tray is empty the routine itself looks in the
+  caddy (no stop, no decision), so v:in_caddy holds ONE decision (lift_out). (A two-stop cell, find then lift-out, uses up
+  the episode's attempts before the repeat trigger can reach Jane: T860's v:crosswise_moved, cut.)
 - lift_out (routine_cfg wipe.deep {rim_h, hold_m, short_m}): found in the caddy, the routine reads from the pole camera how
   much of the handle shows above the caddy's rim (the handle top over the caddy floor minus the rim's taught height);
   under the normal hold (hold_m) the fingers would come down on the rim (they reach 13 mm out from each side of the
@@ -159,6 +162,13 @@ def _make():
         def run_step(self, action) -> dict:
             self._search = bool(getattr(self, "_found_off_tray", False))
             w = self.wcfg()
+            if w.get("find_auto") and not self._search and not getattr(self, "_aside", False):
+                self.caption("look for the wiper in its tray")
+                _cs, it = self.look("pick")
+                if it is None:   # the routine's own second place to look (no stop, no decision)
+                    self.note("wiper_missing", where="tray")
+                    self._search = True
+                    self.caption("look in the caddy for the wiper")
             if w.get("find") and not self._search and not getattr(self, "_aside", False):
                 self.caption("look for the wiper in its tray")
                 _cs, it = self.look("pick")

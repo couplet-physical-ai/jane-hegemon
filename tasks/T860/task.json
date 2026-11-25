@@ -4,7 +4,7 @@
  "setting": "Wool merchant's store, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a rectangle of yellow marking tape on the deck liner in front, a shallow grey tray with a card on the deck's right end, where the scrub sponge on its grey handle is kept, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of bale tags, a bundle of cotton ties and a pick list on the deck's far half; strapped hessian wool bales, a pallet of paper sacks of scoured wool, steel shelving of mixed cartons with cones of yarn, a pallet of cartons of yarn cones, a slatted grading table with a fleece on it, a bale scale, a pallet truck, empty pallets and an order board around it.",
  "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and between the bales.",
  "objects": [
-  "scrub sponge: yellow foam block 90 x 60 x 16 mm with a green scouring layer underneath, on a grey moulded handle 70 x 24 x 35 mm with a black rubber grip, 60 g, standing in its tray with its handle running front to back (v:crosswise: turned a quarter round in its tray; v:crosswise_moved: standing turned on the deck's left half)",
+  "scrub sponge: yellow foam block 90 x 60 x 16 mm with a green scouring layer underneath, on a grey moulded handle 70 x 24 x 35 mm with a black rubber grip, 60 g, standing in its tray with its handle running front to back (v:crosswise: turned a quarter round in its tray)",
   "sponge tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end",
   "taped area: 140 x 150 mm of the black hardboard deck liner inside yellow marking tape, in front of the robot"
  ],
@@ -13,16 +13,11 @@
   {
    "condition": "v:crosswise",
    "what": "the sponge was dropped back in its tray turned a quarter round, its handle running across the deck; taken like that, the strokes would twist it between the fingers, so the robot has to set it square first, then wipe and put it back"
-  },
-  {
-   "condition": "v:crosswise_moved",
-   "what": "the sponge is not in its tray: someone left it on the deck's left half, beside the taped area, turned crosswise; the robot has to find it, set it square, wipe with it and put it back in its tray"
   }
  ],
  "conditions": [
   "nominal",
-  "v:crosswise",
-  "v:crosswise_moved"
+  "v:crosswise"
  ],
  "profiles": [
   "reg",
@@ -30,8 +25,7 @@
  ],
  "backend": {
   "nominal": "isaac",
-  "v:crosswise": "isaac",
-  "v:crosswise_moved": "isaac"
+  "v:crosswise": "isaac"
  },
  "orb": "scene.orb",
  "routine": "tasks.T860.routine:Routine",
@@ -78,23 +72,6 @@
        0.008
       ],
       "jitter_yaw_deg": 8
-     }
-    }
-   },
-   "v:crosswise_moved": {
-    "items": {
-     "sponge": {
-      "at": [
-       0.4,
-       0.1,
-       0.8135
-      ],
-      "yaw_deg": 90,
-      "jitter_xy": [
-       0.008,
-       0.008
-      ],
-      "jitter_yaw_deg": 6
      }
     }
    }
@@ -189,22 +166,11 @@
    "hover_m": 0.015,
    "total_h": 0.05500000000000001,
    "clear": true,
-   "find": true,
+   "find": false,
    "square": {
     "yaw_deg": 0.0,
     "tol_deg": 45.0
    }
-  },
-  "search": {
-   "center": [
-    0.42,
-    0.1
-   ],
-   "half": [
-    0.09,
-    0.075
-   ],
-   "surface_z": 0.786
   },
   "turn": {
    "center": [
@@ -546,9 +512,11 @@
    "scene.orb",
    "isaac/"
   ],
-  "reissue_of": "T966"
+  "reissue_of": "T966",
+  "cut_before_admission": {
+   "v:crosswise_moved": "era2-l11h-f6 06:10Z (Hegemon 06:08Z ruling): the Jane-on smoke (shared script, ff45e74 paused, _jane-smoke/era2-l11h-f6-20261125T054949Z) won it 0 of 4: two stops in one cell (kit:find_tool, then kit:square_up) use up the episode's attempts (find: L1 RETRY_STAGE, then Jane REPLAN_TO_OBSERVED; square: one Jev REPLAN_TO_OBSERVED; no attempt left for the repeat trigger to reach Jane). Teacher smoke won it 4/4. Not shown winnable inside the episode's attempts by the present layers: cut before admission; a candidate for lineage 12."
+  }
  },
- "pool": "prototype",
  "scene_sha256": {
   "mjcf": "1f75aa8e3f529e1490800c779392279fcc908f1d423028bd25f62d07c8410a7f",
   "usd": "27a9a7320aab96e85fbf343a1ff9edc5ce381963e847fc1ff0ac665799dbd79f",
@@ -557,5 +525,76 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "db1dbcf8118fccf4bda88819ba9b801ae54f0b235f637dcc33e8318643eabd39",
   "realism4": "adc310d0fab4058912275b369497f2275ecdfffcba4988378cc528d57f38635a"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T860/nominal/reg": 1.0,
+    "T860/nominal/hard": 1.0,
+    "T860/v:crosswise/reg": 0.0,
+    "T860/v:crosswise/hard": 0.0,
+    "T860/v:crosswise_moved/reg": 0.0,
+    "T860/v:crosswise_moved/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T860/reference/20261125T0552Z",
+   "box": "jh-jh-era2-f7-known-3",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-25T06:03Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-25T06:14Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T860/nominal/reg": 1.0,
+    "T860/nominal/hard": 1.0,
+    "T860/v:crosswise/reg": 1.0,
+    "T860/v:crosswise/hard": 1.0,
+    "T860/v:crosswise_moved/reg": 1.0,
+    "T860/v:crosswise_moved/hard": 1.0
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "c89cde7e769098e2",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T860/20261125T0544Z"
+ },
+ "jane_smoke": {
+  "lab": "ff45e74",
+  "library": "lineage 9 seed champion (runs/lineage-9/seed-harness + seed-library 4e311201), L2 on",
+  "script": "scripts/era2_jane_smoke.py",
+  "cells": "validation offsets +16,+17 x reg,hard per condition",
+  "boot": "paused",
+  "v:crosswise": "n 4: won with Jane calls 4, won with 0 calls 0, lost with calls 0, lost with 0 calls 0: reaches Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-l11h-f6-20261125T054949Z, box i-070eff6bb6e2f54d3); in every cell L1 RETRY_STAGE, the stop again, Jane REGRASP (one cell: Jane REPLAN_TO_OBSERVED, the stop again, Jane REGRASP), then won",
+  "note": "same run, condition v:crosswise_moved (cut before admission, see derived_from.cut_before_admission): n 4: won with Jane calls 0, won with 0 calls 0, lost with calls 4, lost with 0 calls 0"
  }
 }
