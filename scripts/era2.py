@@ -61,7 +61,11 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   exam entries (`era2.conditions_cut` {TID: {condition: why}}); the cut is applied to the plan's tasks and again by
   the driver after its graduation and rotation (rotate_graduation, trim_first_time), so a carried task's cut survives
   the graduation's fresh spec. Task files are never edited. `--withdraw TID:why` (`era2.withdrawn`) keeps a task out
-  of the exam whatever the graduation or the Vault's carry brings (T915, D99 note 24).
+  of the exam whatever the graduation or the Vault's carry brings (T915, D99 note 24). Lineage 11 on (KEEP_OUT_FROM): a
+  withdrawn task is out of every draw of the plan before it runs (the pick-and-place known draw, the first-time and
+  direct-known draws) and counts for nothing; `--reserve TID:why` (D127 rulings 6 and 11) withdraws a task the same way
+  and records it in era2.reserve with `retention: true`; a READY reserve task still counts toward a NEW family's entry
+  minimum (Hegemon, Nov 25).
 - D108 rule 10: a first-time task whose id is in a frames set the exam names (night.frames_extra, vlm multiscene) or
   in D108's pool list is an exam problem.
 """
@@ -90,6 +94,9 @@ ISAAC_CELL_MIN = 5.45             # scripts/capacity_plan.py (lineage 3 gen 0)
 DEFAULT_LANES = 70                # without any pre-registered capacity plan (plan_lanes)
 MIN_DEV_REPS = 2
 SPEED_FROM = 4                    # scripts/lineages.py: capacity plans exist from lineage 4
+# lineage 11 on (Hegemon, Nov 25; jh-l11-planfix): a withdrawn or reserve task leaves the plan's pools BEFORE any draw, so
+# it never holds a place a draw would give another task (lineage 10's frozen exam keeps its draw: D124)
+KEEP_OUT_FROM = 11
 # D101 addendum 1, ruling 2: the dollar term of each exam key a step exam carries sits at the top of the key's allowed
 # range (read from its validator, never edited here), so only the key's time terms bind. (block path, dollar field,
 # validator module, its KEY_BOUNDS entry, the time terms copied unchanged)
@@ -474,6 +481,14 @@ def derived_parent(tj: dict | None) -> str | None:
     return str(t) if t and TID_RE.match(str(t)) else None
 
 
+def _fam_or(tj: dict | None, default=None):
+    """FAM.task_family of a task.json, else `default`."""
+    try:
+        return FAM.task_family(tj or {})
+    except FAM.Era2Error:
+        return default
+
+
 def reids_of(ready: dict[str, dict], used: set[str], withdrawn: dict | None) -> dict[str, str]:
     """D127 (Hegemon, Nov 25 03:07Z): {re-id TID: parent TID} of the READY tasks whose task.json `derived_from` names a
     task that (i) was in an earlier lineage's frozen exam (`used`) and (ii) is on this plan's withdrawn list. Such a task
@@ -672,6 +687,8 @@ def apply_cuts(e: dict, n: int | None = None) -> tuple[dict, dict]:
                     sp["conditions"] = keep
             if why:
                 tasks.pop(t)
+                if isinstance(reserve.get(t), dict) and reserve[t].get("retention"):
+                    continue   # lineage 11 on: the plan's --reserve entry (retention list) stays as written
                 fam = FAM.spec_family(sp) if isinstance(sp, dict) else None
                 reserve[t] = {"family": int(fam or 0), **({"out_at": n} if n else {}), "why": why, "left": where}
         if where == "first_time" and isinstance(tasks, dict):
@@ -818,15 +835,26 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
               known_cap: int | None = None, ft_split: dict | None = None, targets: dict | None = None,
               cell_min: dict | None = None, allow_short: str | None = None,
               world_labs: tuple[str, ...] | list[str] | None = None, cuts_table: dict | None = None,
-              withdrawn: dict | None = None) -> dict:
+              withdrawn: dict | None = None, reserved: dict | None = None) -> dict:
     """The step exam (lineage n) from lineage m's exam, the task packages and the ready pool. -> {exam, report}.
     cell_min: {"<family>": Isaac lane-minutes a cell} for families slower than ISAAC_CELL_MIN (written to era2.cell_min
     and used for the wall time; absent = every cell at ISAAC_CELL_MIN, as before).
     allow_short: the recorded reason of a short step (D107 rule 2; with it a rule-C-only family takes its non-dim new
     tasks, D99 note 25); world_labs: the lab commits whose Jane-on records count (D99 note 26; None = any);
-    cuts_table: read_conditions_table() of section B's D111 table; withdrawn: {TID: why} kept out of the exam."""
+    cuts_table: read_conditions_table() of section B's D111 table; withdrawn: {TID: why} kept out of the exam.
+    reserved (lineage 11 on): {TID: why} withdrawn the same way and recorded in era2.reserve with retention true (D127
+    rulings 6 and 11); a READY one counts toward a new family's entry minimum, never drawn."""
     L = _lineages()
     m = n - 1
+    out_first = n >= KEEP_OUT_FROM   # lineage 11 on: withdrawn and reserve tasks leave every pool before any draw
+    if reserved and not out_first:
+        raise ValueError(f"reserved: lineage {n} < {KEEP_OUT_FROM} (the reserve flag is lineage 11 on)")
+    rsv = dict(reserved or {})
+    if set(rsv) & set(withdrawn or {}):
+        raise ValueError(f"reserved and withdrawn both name {sorted(set(rsv) & set(withdrawn or {}))}")
+    if rsv:   # a reserve task is withdrawn too (era2.withdrawn: apply_cuts and the driver's D124 keep it out)
+        withdrawn = {**(withdrawn or {}), **rsv}
+    out0 = set(withdrawn or {}) if out_first else set()
     lanes = plan_lanes(n) if lanes is None else int(lanes)
     tg = {int(f): v for f, v in (targets or {}).items()} if targets else FAM.targets(step=step)
     params = {"known_cap": int(known_cap or FAM.DEFAULT_KNOWN_CAP),
@@ -852,11 +880,16 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     rooms = {t: L.d88_room(tj_of(t)) for t in cand}
     verbs = {t: _verb(t, tj_of(t), ledger) for t in cand}
     k0 = max(0, int(tg.get(0, {}).get("known", 0)) - 1) if 0 in tg else 0
-    keep0 = balanced(list(cand), rooms, verbs, k0, f"{seed}/pick-and-place")
+    keep0 = balanced([t for t in cand if t not in out0], rooms, verbs, k0, f"{seed}/pick-and-place")
     reserve = {t: {"family": 0, "out_at": n, "from_lineage": cand[t].get("from_lineage"),
                    "why": f"D99 step {step}: the pick-and-place retirement (P4a + {k0} graduated kept)"}
-               for t in sorted(cand) if t not in keep0}
+               for t in sorted(cand) if t not in keep0 and t not in out0}
+    for t in sorted(t for t in cand if t in out0 and t not in rsv):   # as apply_cuts writes it
+        reserve[t] = {"family": 0, "out_at": n, "why": f"withdrawn: {withdrawn[t]}", "left": "graduated"}
     ready = ready_tasks(tdir, used, n, ledger)
+    rsv_ready = {t: ready[t] for t in sorted(rsv) if t in ready}
+    if out0:
+        ready = {t: tj for t, tj in ready.items() if t not in out0}
     by_fam: dict[int, list[str]] = {}
     for t, tj in ready.items():
         try:
@@ -893,6 +926,7 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     carried: dict[int, list[str]] = {}
     for t, sp in grad_m.items():
         carried.setdefault(FAM.spec_family(sp) or 0, []).append(t)
+    carry_m0 = ((exam_m.get("first_time_carry") or {}).get("tasks") or {})
     for t in ft_m.get("dev") or []:
         sp = (ft_m.get("tasks") or {}).get(t)
         if sp:
@@ -914,7 +948,7 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     held_new: dict[str, dict] = {}
     lighting_missed: dict[str, list[str]] = {}
     dim_refused: dict[str, list[str]] = {}
-    reach = {t: jane_reach(ready[t], world_labs) for t in ready}
+    reach = {t: jane_reach(tj, world_labs) for t, tj in {**ready, **rsv_ready}.items()}
     for t, ok in (((cuts_table or {}).get("counts")) or {}).items():   # section B's note-26 audit of the records
         if t in reach and ok and not reach[t]["reaches"]:
             reach[t] = {"reaches": ["(section B's record)"], "record": "l10-conditions.json",
@@ -962,14 +996,21 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         free.sort(key=lambda t: not reach[t]["reaches"])   # stable: the seeded order within each group
         new_f = f != 0 and f not in fams_m   # D99 note 5 ruling 3: a new family enters only at the minimum
         need = {k: min(v, int(tg[f][k])) for k, v in FAM.ENTRY_MIN.items()} if new_f else {"known": 0, "first_time": 0}
+        # Hegemon (Nov 25): a READY reserve task of a NEW family counts toward its entry minimum (never drawn): known if
+        # marked direct-known, else first-time; D99 note 26's reach as for a drawn task
+        rs_f = [t for t in sorted(rsv_ready) if new_f and _fam_or(rsv_ready[t]) == f
+                and (world_labs is None or reach[t]["reaches"])]
+        rs_d = [t for t in rs_f if rsv_ready[t].get("origin") == FAM.ORIGIN_DIRECT]
+        rs_f = [t for t in rs_f if t not in rs_d]
         # first-time: the marked ones first, then unmarked, each room-balanced (D88's selection; its per-room cap
         # counts across families). A new family without a marked direct-known task keeps one unmarked task for its
         # known set when its first-time minimum still holds.
         joined, used_here = [], dict(room_used)
         for group in (marked_f, free):
             cap = want_f - len(joined)
-            if group is free and new_f and len(marked_d) < need["known"]:
-                cap = min(cap, max(need["first_time"] - len(joined), len(free) - (need["known"] - len(marked_d))))
+            if group is free and new_f and len(marked_d) + len(rs_d) < need["known"]:
+                cap = min(cap, max(need["first_time"] - len(rs_f) - len(joined),
+                                   len(free) - (need["known"] - len(marked_d) - len(rs_d))))
             rmap = {t: L.d88_room(ready[t]) for t in group}
             got, _left = L.d88_select(rmap, used_here, cap) if cap > 0 and rmap else ([], [])
             for t in got:
@@ -981,13 +1022,16 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         n26 = new_f and world_labs is not None   # D99 note 26 (lineage 10 on: the CLI passes the world's labs)
         cnt_d = [t for t in direct if reach[t]["reaches"]] if n26 else direct
         cnt_f = [t for t in joined if reach[t]["reaches"]] if n26 else joined
-        if new_f and (len(cnt_d) < need["known"] or len(cnt_f) < need["first_time"]):
+        if new_f and (len(cnt_d) + len(rs_d) < need["known"] or len(cnt_f) + len(rs_f) < need["first_time"]):
             fams.remove(f)
             held[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "direct": len(cnt_d),
                             "first_time": len(cnt_f), "ready": len(pool), "min": need,
+                            **({"reserve": rs_d + rs_f} if rs_d or rs_f else {}),
                             **({"reflex_only": sorted(t for t in direct + joined if not reach[t]["reaches"])}
                                if len(cnt_d) < len(direct) or len(cnt_f) < len(joined) else {})}
             continue
+        if new_f and (len(cnt_d) < need["known"] or len(cnt_f) < need["first_time"]):   # only with reserve tasks
+            report.setdefault("entry_by_reserve", {})[str(f)] = sorted(rs_d + rs_f)
         room_used = used_here
         for t in joined:
             ft_new[t] = {**L._task_spec(ready[t]), "family": f}
@@ -1042,6 +1086,12 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                         "why": f"superseded by {new} (its task.json `supersedes`) at the {m} -> {n} boundary: one exam "
                                f"never holds both"}
     report["superseded"] = dict(sorted(sup.items()))
+    for t, why in sorted(rsv.items()):   # lineage 11 on: the retention list (D127 rulings 6, 11), never drawn above
+        fam_t = next((FAM.spec_family(x[t]) for x in (grad_m, ftm_tasks, carry_m0) if isinstance(x.get(t), dict)), None)
+        if fam_t is None:
+            fam_t = _fam_or(rsv_ready.get(t) or tj_of(t), 0)
+        reserve[t] = {"family": int(fam_t or 0), "out_at": n, "why": f"reserve: {why}", "retention": True,
+                      **({"left": "graduated"} if t in grad_m else {})}
     for f, v in (report.get("per_family") or {}).items():   # a carried task superseded by a new one does not come back
         if v.get("carried"):
             v["carried"] = [t for t in v["carried"] if t not in sup]
@@ -1094,7 +1144,7 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                            **({"lighting_override": sorted(lighting_missed)} if lighting_missed else {})}
     if wd:
         x["withdrawn"] = {t: str(w) for t, w in sorted(wd.items())}
-    carry_m = ((exam_m.get("first_time_carry") or {}).get("tasks") or {})   # trim_first_time may draw these at the
+    carry_m = carry_m0   # trim_first_time may draw these at the
     specs = {**{t: L._task_spec(sp) for t, sp in carry_m.items() if isinstance(sp, dict)},   # boundary: D111 covers them
              **{t: L._task_spec(sp) for t, sp in grad_m.items()},
              **{t: L._task_spec(sp) for t, sp in ((ft_m.get("tasks") or {}) if ft_m else {}).items()
@@ -1106,6 +1156,12 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     e, cut_info = apply_cuts(e, n)
     report["conditions_cut"] = cc
     report["cut_applied"] = cut_info
+    if out_first:   # lineage 11 on: what the step sends to the reserve, the retention list, and any leak past the draw
+        if cut_info["withdrawn"]:
+            report["withdrawn_after_draw"] = list(cut_info["withdrawn"])
+        rx = (e.get("era2") or {}).get("reserve") or {}
+        report["reserve_made"] = {t: str(r.get("why")) for t, r in sorted(rx.items()) if isinstance(r, dict)}
+        report["retention"] = sorted(t for t, r in rx.items() if isinstance(r, dict) and r.get("retention"))
     live = {t: {"conditions": [c for c in sp.get("conditions") or [] if c not in cc.get(t, {})]}
             for t, sp in specs.items() if t not in wd and t not in sup and t not in reserve}
     report["open_conditions"] = open_conditions(cuts_table or {}, live) if cuts_table else {}
@@ -1260,6 +1316,18 @@ def text_report(r: dict) -> str:
         out.append(f"  {t}: an extra, not counted toward a minimum (D99 note 26): {why}")
     for t, why in (r.get("reid") or {}).items():
         out.append(f"  {t}: {why} (D127)")
+    for f, ts in (r.get("entry_by_reserve") or {}).items():
+        out.append(f"  family {f}: meets its entry minimum only with reserve task(s) {', '.join(ts)} (counted, never drawn; "
+                   f"Hegemon, Nov 25)")
+    if r.get("withdrawn_after_draw"):
+        out.append(f"  WITHDRAWN AFTER THE DRAW (none expected from lineage {KEEP_OUT_FROM} on): "
+                   f"{', '.join(r['withdrawn_after_draw'])}")
+    if "reserve_made" in r:
+        out.append(f"  reserve entries made at step {r['step']} (who leaves the exam and why):"
+                   + (" -" if not r["reserve_made"] else ""))
+        out += [f"    {t}: {why}" for t, why in r["reserve_made"].items()]
+        out.append(f"  retention list (era2.reserve retention true; scored at generation 0 and the sealed final, D127 "
+                   f"ruling 11): {', '.join(r.get('retention') or []) or '-'}")
     if r.get("open_conditions"):
         oc = r["open_conditions"]
         out.append(f"  D111: {sum(len(v) for v in oc.values())} condition(s) of {len(oc)} task(s) have no recorded win and "
@@ -1339,7 +1407,13 @@ def main(argv: list[str] | None = None) -> int:
                    help="a condition --conditions has no win or cut for yet: keep it (dry builds) or cut it (D111 at the "
                         "cut-off, when Hegemon rules so)")
     p.add_argument("--withdraw", action="append", default=[], metavar="TID:WHY",
-                   help="keep a task out of the exam whatever the graduation or the Vault's carry brings (era2.withdrawn)")
+                   help="keep a task out of the exam whatever the graduation or the Vault's carry brings (era2.withdrawn); "
+                        "lineage 11 on it is out of every draw and counts for nothing")
+    p.add_argument("--reserve", action="append", default=[], metavar="TID:WHY",
+                   help="lineage 11 on: send a whole task to the reserve, scored for retention (D127 rulings 6, 11): "
+                        "withdrawn as --withdraw and recorded in era2.reserve with retention true; a READY one counts "
+                        "toward a new family's entry minimum, never drawn. Task-level only: a reserve of one condition "
+                        "(e.g. T916, nominal only) is a condition cut (--conditions), not this flag")
     p.add_argument("--write", action="store_true", help="write pack/exams/lineage-<n>.json (never over an existing one)")
     p.add_argument("--json", action="store_true")
     cr = sub.add_parser("check-ready", help="every READY Era-2 task (and --exam's tasks) compiles and dry-builds here "
@@ -1386,13 +1460,26 @@ def main(argv: list[str] | None = None) -> int:
             print(f"refused: --withdraw {w!r}: want TID:why", file=sys.stderr)
             return 2
         wd[t.strip()] = why.strip()
+    rs = {}
+    for w in a.reserve:
+        t, _, why = w.partition(":")
+        if not TID_RE.match(t.strip()) or not why.strip():
+            print(f"refused: --reserve {w!r}: want TID:why", file=sys.stderr)
+            return 2
+        rs[t.strip()] = why.strip()
+    if rs and n < KEEP_OUT_FROM:
+        print(f"refused: --reserve is lineage {KEEP_OUT_FROM} on (lineage {n}: --withdraw)", file=sys.stderr)
+        return 2
+    if set(rs) & set(wd):
+        print(f"refused: --reserve and --withdraw both name {', '.join(sorted(set(rs) & set(wd)))}", file=sys.stderr)
+        return 2
     out = plan_step(a.step, n, exam_m, Path(a.tasks_dir), ledger, used_ids(exams, n - 1), lanes=a.lanes,
                     max_hours=a.max_hours, p4a_conditions=a.p4a_conditions, known_cap=a.known_cap, ft_split=split,
                     targets=json.loads(a.targets) if a.targets else None,
                     cell_min=json.loads(a.cell_min) if a.cell_min else None,
                     allow_short=a.why.strip() if a.allow_short else None, world_labs=wl or None,
                     cuts_table=read_conditions_table(Path(a.conditions), a.undecided) if a.conditions else None,
-                    withdrawn=wd or None)
+                    withdrawn=wd or None, reserved=rs or None)
     if a.lab_commit:   # the step lineage's lab pin (exam key lab_commit; lineage.sh JH_LAB_COMMIT, stage/conformance)
         out["report"]["lab_commit"] = set_lab_pin(out["exam"], a.lab_commit, str(exam_m.get("lab_commit") or ""))
     print(json.dumps(out["report"], indent=1) if a.json else text_report(out["report"]))
