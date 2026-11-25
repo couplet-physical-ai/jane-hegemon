@@ -1,8 +1,8 @@
 #usda 1.0
 (
     customLayerData = {
-        string doc = "tasks/T973 setting (tasks.kit.build from scene.orb); do not hand-edit"
-        string "exowatt:task" = "T973"
+        string doc = "tasks/T873 setting (tasks.kit.build from scene.orb); do not hand-edit"
+        string "exowatt:task" = "T873"
     }
     defaultPrim = "World"
     kilogramsPerUnit = 1
