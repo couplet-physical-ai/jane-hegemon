@@ -72,6 +72,7 @@ from fleet import state as fstate
 
 from . import box as B
 from . import cellpkg as CP
+from floor import epsandbox as ES
 from . import gpukind as GK
 from . import safekill as SK
 from . import exam
@@ -684,6 +685,11 @@ def launch_script(lane: dict) -> str:
     env = lane.get("env") or B.env_prelude(lane["lab_commit"])
     batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
+    if lane.get("epsb"):   # D108 rule 11(b) (exam episode_sandbox / JH_EPISODE_SANDBOX): each episode in bubblewrap
+        if lane.get("batch"):
+            raise ES.SandboxError(f"lane {name}: the episode sandbox covers Isaac lanes only, not {lane['batch'][:60]!r}")
+        batch = batch.replace("python -u -m ", "python -u -m floor.epsandbox ", 1)
+        env = env + "\n" + ES.lane_env(name, lane["l2_on"]).rstrip("\n")
     spec_file = lane.get("spec_file") or "spec.json"
     if lane.get("cellpkg"):   # D108 rule 7 (exam task_packages): the lane's package only, gone when the lane ends
         env = env + "\n" + CP.lane_lines(name, lane.get("lab_commit"), lane.get("src_content")).rstrip("\n")
@@ -781,6 +787,8 @@ class BoxOps:
             return False
         if CP.on() and not self._sealed_ok(box):   # D108 rule 12 (exam task_packages): no sealed task on a lane box
             return False
+        if ES.on() and not self._epsb_ok(box):     # D108 rule 11(b): a box that cannot start the sandbox runs nothing
+            return False
         if bad:
             self._import_bad(box, job, bad)
             return False
@@ -829,6 +837,32 @@ class BoxOps:
                 except Exception as e:  # noqa: BLE001 - a box that cannot be checked runs nothing
                     ok, why = False, f"sealed check failed: {e!r}"[:300]
                 log(f"{box.name}: D108 rule 12 sealed check: {'ok' if ok else 'NOT OK'}: {why}")
+                with self._lock:
+                    st[box.id] = ok
+            t = threading.Thread(target=go, daemon=True)
+            st[box.id] = t
+            t.start()
+            return False
+
+    def _epsb_ok(self, box: B.Box) -> bool:
+        """D108 rule 11(b), under the key: once per box per runner, in the background (the box sits out meanwhile),
+        bubblewrap installed if missing and one real test sandbox started (floor/epsandbox.py BOX_CHECK)."""
+        with self._lock:
+            st = self.__dict__.setdefault("_epsb", {})
+            v = st.get(box.id)
+            if v is not None and not isinstance(v, threading.Thread):
+                return bool(v)
+            if isinstance(v, threading.Thread) and v.is_alive():
+                return False
+
+            def go():
+                try:
+                    rc, out, err = B.bash(box, ES.BOX_CHECK, 420)
+                    ok = rc == 0 and "EPSB_OK" in out
+                    why = next((x for x in out.splitlines() if x.startswith(("EPSB_OK", "EPSB_WHY="))), f"rc={rc} {err[-200:]}")
+                except Exception as e:  # noqa: BLE001 - a box that cannot be checked runs nothing
+                    ok, why = False, f"episode sandbox check failed: {e!r}"[:300]
+                log(f"{box.name}: D108 rule 11(b) episode sandbox: {'ok' if ok else 'NOT OK'}: {why}")
                 with self._lock:
                     st[box.id] = ok
             t = threading.Thread(target=go, daemon=True)
@@ -954,6 +988,8 @@ class BoxOps:
             self._cellpkg_sent(lane, sent)
         elif CP.on():
             lane["cellpkg"] = True   # no package, but the sweep and the cleanup still run
+        if ES.on():   # D108 rule 11(b): every lane of every job kind (day, dev, guard, rehearsal, reference) the same way
+            lane["epsb"] = True
         if lane["l2_on"]:
             ensure_tunnel(box)
             B.push_secrets(box, lane["name"], gateway_url=f"https://{GATEWAY_HOST}:{TUNNEL_PORT}")
