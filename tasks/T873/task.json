@@ -17,17 +17,12 @@
   {
    "condition": "v:blocked",
    "what": "a small carton of grinder brushes lies flat on the deck just in front of the standing carton, where it would land when tipped over: the robot has to notice it and move it aside first"
-  },
-  {
-   "condition": "v:facing_blocked",
-   "what": "the carton stands with its teal label facing the robot, and a small carton of grinder brushes lies flat on the deck just in front of it, where it would land when tipped over. The robot has to see which way the label faces, lift the carton a little by its top, turn it half round and set it down, notice the small carton and move it aside, then tip the carton over label up"
   }
  ],
  "conditions": [
   "nominal",
   "v:facing",
-  "v:blocked",
-  "v:facing_blocked"
+  "v:blocked"
  ],
  "profiles": [
   "reg",
@@ -36,8 +31,7 @@
  "backend": {
   "nominal": "isaac",
   "v:facing": "isaac",
-  "v:blocked": "isaac",
-  "v:facing_blocked": "isaac"
+  "v:blocked": "isaac"
  },
  "orb": "scene.orb",
  "routine": "tasks.T873.routine:Routine",
@@ -102,42 +96,6 @@
    },
    "v:blocked": {
     "items": {
-     "brush_box": {
-      "absent": false,
-      "at": [
-       0.37,
-       -0.09,
-       0.811
-      ],
-      "yaw_deg": 15,
-      "jitter_xy": [
-       0.006,
-       0.006
-      ],
-      "jitter_yaw_deg": 10
-     }
-    }
-   },
-   "v:facing_blocked": {
-    "items": {
-     "filter_box": {
-      "at": [
-       0.52,
-       -0.12,
-       0.866
-      ],
-      "yaw_deg": 184,
-      "rpy_deg": [
-       0,
-       90,
-       0
-      ],
-      "jitter_xy": [
-       0.003,
-       0.003
-      ],
-      "jitter_yaw_deg": 4
-     },
      "brush_box": {
       "absent": false,
       "at": [
@@ -537,12 +495,11 @@
   "realism3": "24afde61857aa7f0fdffe7b6e0f02d47e67df6dcbe70ba60d342790cb3dceee0",
   "realism4": "ebeb2bb90378333ae670064627ba348bd11f8ed00955773d0793df21352e68e4"
  },
- "pool": "pending",
  "derived_from": {
   "task": "T973",
   "by": "era2-l11-harden",
   "at": "2026-11-25",
-  "why": "lineage 11 hardening (Hegemon 02:52Z route B): T973's package with its cut challenges restored on the non-latching FlipOverL10 (tasks.kit.inhand2; D111 ruling 5's latch fault) and one two-decision start state, v:facing_blocked. Everything Jane sees (work order, title, scene, objects, routine) is T973's; the layout jitter is its own (no variant_of).",
+  "why": "lineage 11 hardening (Hegemon 02:52Z route B): T973's package with its cut challenges restored on the non-latching FlipOverL10 (tasks.kit.inhand2; D111 ruling 5's latch fault). Everything Jane sees (work order, title, scene, objects, routine) is T973's; the layout jitter is its own (no variant_of).",
   "jane_visible_identical": [
    "title",
    "work_order",
@@ -552,6 +509,46 @@
    "station_label",
    "scene.orb",
    "isaac/"
-  ]
- }
+  ],
+  "cut_after_records": {
+   "v:facing_blocked": "era2-l11-harden 03:55Z: the scripted teacher won 0 of 5 valid cells (admission check 1, ff45e74): D111 (a condition nobody can win is cut) - removed before admission"
+  }
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 32,
+   "n": 32,
+   "success": 8,
+   "mean": 0.25,
+   "bar": 0.9,
+   "bar_rule": "D99 note 5 ruling 1 (direct-known, <= 0.90)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T873/nominal/reg": 1.0,
+    "T873/nominal/hard": 1.0,
+    "T873/v:facing/reg": 0.0,
+    "T873/v:facing/hard": 0.0,
+    "T873/v:blocked/reg": 0.0,
+    "T873/v:blocked/hard": 0.0,
+    "T873/v:facing_blocked/reg": 0.0,
+    "T873/v:facing_blocked/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T873/reference/20261125T0324Z",
+   "box": "jh-jh-era2-f3-known-1",
+   "lanes": 6,
+   "decision": "D83",
+   "at": "2026-11-25T03:34Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-25T03:34Z"
+ },
+ "pool": "pending"
 }
