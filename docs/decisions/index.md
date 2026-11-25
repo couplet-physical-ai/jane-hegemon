@@ -8325,8 +8325,11 @@ filed when that change goes in, at lineage 11's re-freeze.
   test. 15 package files at today's main. `stage/cellpkg.package_tgz` ships a package to the lane box unchanged,
   so that text is on the box word for word (checked on a live lane: same sha256 as the git blob). The lineage-11
   bundle itself names no sealed id. Reports: `/data/jane-hegemon/diag/sealed-text-in-packages.md`,
-  `/data/jane-hegemon/diag/sealed-text-past-lineages.md`. The ids are only in the owner-only files
-  `/data/jane-hegemon/sealed/exposed-l<N>.json`; no report, log or message carries one.
+  `/data/jane-hegemon/diag/sealed-text-past-lineages.md`. The exposed ids are listed in the owner-only files
+  `/data/jane-hegemon/sealed/exposed-l<N>.json`; no report or message of this check carries one. (Corrected
+  16:59Z: "no log carries one" was wrong. Lineage 11's freeze log, `runs/lineage-11/freeze.log:28-30`, prints
+  sealed task ids in clear. It is an instrument-side file that no drafter or lane can read; the freeze stops
+  printing them at the next gap.)
 - **Access.** On a lane box Jane's library code runs in the episode process as the box user, with no sandbox, in
   the host's file system. It can read its own cell's package and every other live lane's. **D108 rule 11(b)
   ("at lineage 11 both are mandatory together: per-cell packages and a sandbox around each episode") was never
