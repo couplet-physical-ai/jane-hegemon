@@ -120,6 +120,31 @@ class ArchiveLanes(unittest.TestCase):
         # lineage 1 dropped out of the fast lane after its complete sync
         self.assertNotIn("lineage-1", " ".join(calls))
 
+    def test_live_rewrite_during_upload_is_retried_not_failed(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        self.uploads()
+        w(self.root / "runs/lineage-3/rounds/state.json", "s1")
+        w(self.root / "runs/lineage-3/rounds/r2.json", "r2")
+        env = dict(self.env, FAKE_AWS_FAIL_GLOB="rounds/state.json", FAKE_AWS_FAIL_REWRITE="1")
+        r = self.run_sh("sync", "--lane", "fast", env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)                        # soft: the file changed meanwhile
+        self.assertEqual(self.uploads(), {"runs/lineage-3/rounds/r2.json"})
+        r = self.run_sh("sync", "--lane", "fast")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.uploads(), {"runs/lineage-3/rounds/state.json"})   # retried, r2 not re-sent
+
+    def test_hard_upload_failure_fails_the_pass_but_keeps_the_rest(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        self.uploads()
+        w(self.root / "runs/lineage-3/rounds/a.json", "a")
+        w(self.root / "runs/lineage-3/rounds/b.json", "b")
+        r = self.run_sh("sync", "--lane", "fast", env=dict(self.env, FAKE_AWS_FAIL_GLOB="rounds/a.json"))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.uploads(), {"runs/lineage-3/rounds/b.json"})
+        self.assertEqual(self.state()["prefixes"]["runs/lineage-3"]["last_rc"], 1)
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        self.assertEqual(self.uploads(), {"runs/lineage-3/rounds/a.json"})
+
     def test_full_compare_every_period_and_with_flag(self):
         self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
         self.calls()

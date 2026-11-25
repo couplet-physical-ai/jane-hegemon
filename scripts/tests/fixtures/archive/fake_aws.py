@@ -48,6 +48,13 @@ if a[:2] == ["s3", "sync"] or (a[:2] == ["s3", "cp"] and "--recursive" in a):
                 print(f"warning: Skipping file {p}. File does not exist.", file=sys.stderr)
                 rc = 2
                 continue
+            if os.environ.get("FAKE_AWS_FAIL_GLOB") and fnmatch.fnmatchcase(rel, os.environ["FAKE_AWS_FAIL_GLOB"]):
+                if os.environ.get("FAKE_AWS_FAIL_REWRITE"):        # the file is rewritten while aws reads it
+                    with open(os.path.realpath(p), "a") as f:
+                        f.write("+")
+                print(f"upload failed: {os.path.relpath(p)} to {dst.rstrip('/')}/{rel} [Errno 2] changed", file=sys.stderr)
+                rc = 1
+                continue
             t = s3path(dst.rstrip("/") + "/" + rel)
             if a[1] == "sync" and t.exists() and t.stat().st_size == os.path.getsize(p) \
                     and t.stat().st_mtime >= os.path.getmtime(p):

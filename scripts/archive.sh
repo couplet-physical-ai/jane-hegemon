@@ -188,22 +188,35 @@ elif cmd == "diff":               # old-manifest new-manifest src stage -> symli
         n += 1; b += v[0]
     print(n, b)
 
-elif cmd == "commit":             # new-manifest aws-output stage|src out-manifest -> drops files aws skipped
-    new, out, base = load_manifest(a[0]), a[3], a[2].rstrip("/") + "/"
-    bad = 0
+elif cmd == "commit":             # new-manifest aws-output base src out-manifest -> "<hard> <soft> <fatal>"
+    # Files aws could not upload are left out of the manifest (retried next pass). A failure is soft when the file
+    # vanished or changed since the walk (a live rewrite, a worker removing old files); otherwise hard.
+    new, base, src, out = load_manifest(a[0]), a[2].rstrip("/") + "/", a[3], a[4]
+    hard = soft = fatal = 0
     for l in lines(a[1]):
-        m = re.search(r"(?:Skipping file|upload failed:) (.+?)(?:\. File does not exist\.|\.? to s3://| |$)", l)
-        if m and m.group(1).startswith(base):
-            new.pop(m.group(1)[len(base):], None)
-        if l.startswith("warning:") and "does not exist" not in l and "transfer client" not in l:
-            bad += 1
-        if l.startswith("upload failed") or l.startswith("fatal error"):
-            bad += 1
+        m = re.match(r"^upload failed: (.+?) to s3://", l) or re.match(r"^warning: Skipping file (.+?)\. ", l)
+        if not m:
+            if l.startswith("fatal error") or l.startswith("An error occurred"):
+                fatal += 1
+            continue
+        p = os.path.abspath(m.group(1))
+        rel = p[len(base):] if p.startswith(base) else None
+        snap = new.pop(rel, None) if rel is not None else None
+        try:
+            st = os.stat(os.path.join(src, rel)) if rel is not None else None
+        except OSError:
+            st = None
+        if rel is None:
+            hard += 1
+        elif st is None or snap is None or (st.st_size, st.st_mtime_ns) != snap:
+            soft += 1
+        else:
+            hard += 1
     with open(out + ".tmp", "w", encoding="utf-8", errors="surrogateescape") as f:
-        for r, (s, t) in new.items():
-            f.write(f"{enc(r)}\t{s}\t{t}\n")
+        for r, (sz, t) in new.items():
+            f.write(f"{enc(r)}\t{sz}\t{t}\n")
     os.replace(out + ".tmp", out)
-    print(bad)
+    print(hard, soft, fatal)
 
 elif cmd == "awsconfig":          # src dst profile bandwidth concurrency
     src, dst, prof, bw, conc = a
@@ -660,15 +673,23 @@ fast_one() {  # prefix src prunes full(0|1)
     fi
   fi
   cat "$out" >> "$LOG"
-  bad=$(timeout 600 python3 -c "$PYH" commit "$snap" "$out" "$base" "$mf.new")
-  if [ $rc -eq 0 ] || { [ $rc -eq 2 ] && [ "$bad" = 0 ]; }; then rc=0; mv -f "$mf.new" "$mf"; else rm -f "$mf.new"; fi
+  local hard=0 soft=0 fatal=0 arc=$rc
+  read -r hard soft fatal < <(timeout 600 python3 -c "$PYH" commit "$snap" "$out" "$base" "$src" "$mf.new")
+  # aws rc 1/2 = some files failed/skipped: keep the rest (the manifest leaves the failed ones out, so the next pass
+  # retries them); a failure is an error only when the file is still there unchanged. Any other rc: nothing kept.
+  if [ $rc -le 2 ] && [ "${fatal:-1}" = 0 ] && [ -n "$hard" ] && { [ $rc -eq 0 ] || [ $((hard + soft)) -gt 0 ]; }; then
+    mv -f "$mf.new" "$mf"; [ "$hard" = 0 ] && rc=0 || rc=1
+  else
+    rm -f "$mf.new"; [ $rc -eq 0 ] && rc=1
+  fi
+  [ "${soft:-0}" != 0 ] && log "fast $prefix: $soft file(s) changed or vanished during the upload; retried next pass"
   [ -n "${stage:-}" ] && rm -rf --one-file-system -- "$stage"
   rm -f "$snap" "$pf" "$out"
   send_meta "$ADIR/symlinks/$s.tsv" "meta/symlinks/$s.tsv"
   send_meta "$ex" "meta/excluded/$s.txt"
   [ -s "$ADIR/excluded/$s.build.txt" ] && send_meta "$ADIR/excluded/$s.build.txt" "meta/excluded/$s.build.txt"
   REC_THROUGH=$t0 REC_FULL=$full REC_MODE=$mode REC_LANE=fast record "$prefix" "$src" "$rc" $st "$(wc -l < "$ex")"
-  log "fast $prefix <- $src mode=$mode rc=$rc uploaded=${n:-0} bytes=${b:-0} set=${st% *} secs=$(( $(date +%s) - t1 ))"
+  log "fast $prefix <- $src mode=$mode rc=$rc aws_rc=$arc $([ "$mode" = full ] && echo "compared" || echo "uploaded")=${n:-0} bytes=${b:-0} set=${st% *} hard=$hard soft=$soft secs=$(( $(date +%s) - t1 ))"
   return $rc
 }
 
