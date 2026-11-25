@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-25T01:44:00Z",
+ "built_at": "2026-11-25T12:27:13Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -11,7 +11,7 @@
  "totals": {
   "candidates": 63,
   "components": 142,
-  "promising": 23,
+  "promising": 24,
   "untested": 8
  },
  "candidates": [
@@ -3974,8 +3974,65 @@
     "l10/g1/combo-generic-answers-carry-code-and-name-the-item/realtime-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.005,
+    "ciO": [
+     -0.011,
+     0
+    ],
+    "lowerO": -0.01,
+    "dK": 0.001,
+    "ciK": [
+     -0.005,
+     0.006
+    ],
+    "lowerK": -0.003,
+    "dF": -0.011,
+    "ciF": [
+     -0.022,
+     -0.002
+    ],
+    "lowerF": -0.018,
+    "gates": [
+     "other"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 2
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 12
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 12
+     },
+     "object": {
+      "d": 0,
+      "n": 19
+     },
+     "other tasks": {
+      "d": 0.001,
+      "n": 588
+     }
+    },
+    "dCalls": 0.073,
+    "nCalls": 110
    },
    "kind": "combination",
    "includes": [
@@ -3990,8 +4047,65 @@
    "gen": 1,
    "components": [],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": -0.003,
+    "ciO": [
+     -0.008,
+     0.001
+    ],
+    "lowerO": -0.007,
+    "dK": -0.005,
+    "ciK": [
+     -0.009,
+     0
+    ],
+    "lowerK": -0.008,
+    "dF": -0.002,
+    "ciF": [
+     -0.009,
+     0.007
+    ],
+    "lowerF": -0.009,
+    "gates": [
+     "other"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 2
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 12
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 12
+     },
+     "object": {
+      "d": 0,
+      "n": 19
+     },
+     "other tasks": {
+      "d": -0.005,
+      "n": 588
+     }
+    },
+    "dCalls": 0.014,
+    "nCalls": 110
    },
    "kind": "new"
   },
@@ -4004,8 +4118,65 @@
     "l10/g1/finish-the-days-groups-before-shipping/crystallizer-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.001,
+    "ciO": [
+     -0.002,
+     0.005
+    ],
+    "lowerO": -0.001,
+    "dK": 0.005,
+    "ciK": [
+     -0.001,
+     0.011
+    ],
+    "lowerK": 0,
+    "dF": -0.002,
+    "ciF": [
+     -0.007,
+     0
+    ],
+    "lowerF": -0.004,
+    "gates": [
+     "other"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 2
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 12
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 12
+     },
+     "object": {
+      "d": 0,
+      "n": 19
+     },
+     "other tasks": {
+      "d": 0.005,
+      "n": 588
+     }
+    },
+    "dCalls": 0.018,
+    "nCalls": 110
    },
    "kind": "new"
   }
@@ -7352,7 +7523,7 @@
     "learned-model"
    ],
    "bundle": [],
-   "promising": null,
+   "promising": "ΔK +0.005",
    "changed": {
     "added": 71,
     "removed": 38
