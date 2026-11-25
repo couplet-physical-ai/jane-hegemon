@@ -7590,7 +7590,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "place",
     "sort"
