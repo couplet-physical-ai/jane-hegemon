@@ -8126,9 +8126,10 @@ Checked at 13:31Z against the code's own readers on the frozen file, not against
 (pack/nightgate.ts) returns sigma 0.021, minimums 12 and 10, repeat all; `arm_nights` (stage/round.py) 12 for the
 champion and for a candidate; `dev_reps_of` 3 for a known scenario, 1 for a regression scenario, 2 for a first-time
 one; `on_nights` {0, 1}; `night/resume.py check_key` 5 and 30; `stage/l11keys.py` no problem of any kind. **No
-written value differs from its ruled value.** One value is Hegemon's scaling and not a separate ruling: D127 wrote
-the night gate's minimums as 10 and 8 for a count of 10; at 12 they are 12 and 10 (baseline = the count, candidate
-= the count less 2).
+written value differs from its ruled value.** D127 wrote the night gate's minimums as 10 and 8 for a count of 10;
+at 12 they are 12 and 10 (baseline = the count, candidate = the count less 2). That scaling was Hegemon's at the
+freeze; the overseer ruled it the ruled value after the start (about 13:52Z Nov 25), so 12 and 10 are the
+overseer's.
 
 
 **The task lists as frozen** (exam; `scratch/era2-l11-harden/freeze/L11-FINAL-LISTS.md`, retained, pick T552).
@@ -8221,3 +8222,81 @@ the two rates are not comparable with any dev number, and both reports say so.
   no scored cell had run on one when this was written. Lineage 10 scored on the 4500 only (D114).
 - **That the hardened exam reads the sealed tasks better** (D127): not before the sealed final. The reserve's
   retention reading on the seed is running (worker jh-l11-retention).
+
+**Addendum (14:04Z Nov 25): two rulings of the overseer made after this decision was pushed (13:35Z).**
+- **(a) The night gate's minimums, 12 for the baseline and 10 for the candidate, are the overseer's ruling** (about
+  13:52Z). They were Hegemon's scaling of D127's 10 and 8 at the freeze; the key table above says so.
+- **(b) The day-log rule.** The day-to-day term is measured on lineage 9's and lineage 10's stored nights before
+  lineage 11's generation-1 verdict; if the night term 0.021 does not cover it, an idea is credited against the null
+  only if it also clears the arm that shares its day log. The frozen exam is unchanged: it is a rule of the report.
+  The measurement is done (`/data/jane-hegemon/diag/day-term.md`: 0.0010, 90 % interval 0 to 0.0065, 6 days) and
+  cannot say the term is covered, so the rule applies without its condition. D130 holds the rule in full.
+
+## D130: how lineage 11's generation-1 verdict is read: whether the change acted, and which day it learned from (Hegemon, Nov 25 14:02Z, with the overseer's rule added 14:03Z; set before generation 0 ended and before any generation-1 draft existed)
+
+**Why.** Lineage 10's first draft scored above the null candidate by the gate's margin although its one rule never
+acted (`/data/jane-hegemon/reports/l10-g1.md`). Its nights had learned from the champion's stored day log and the
+null's from a fresh day. A **day** is the train-pool shifts Jane works before a night; its log is what the night
+learns from. The day is stored under a key made of the day-time files (`stage/round.py` `day_key`, lines 797-813 at
+34e12cc0), so a candidate that changes only the night's text reuses the champion's day (call it day A), a candidate
+that changes a day-time file gets its own day, and the null candidate always gets its own (salted, lineage 11).
+**All 12 nights of one arm learn from one day log**, so a day's luck is one offset shared by all 12, and 12 nights
+do not average it away. The night gate's term (0.021, D122/D127) treats all 26 nights as independent. Worker
+jh-day-term measured the day term on stored runs and put it through the freeze's simulator
+(`/data/jane-hegemon/diag/day-term.md`; scripts beside it in `scratch/jh-day-term/`).
+
+**What the measurement found.**
+- Era 2 (lineages 9 and 10) holds **6 distinct days** behind 16 shipped nights. The day term's standard deviation
+  on the objective O is **0.0010, 90 % interval 0 to 0.0065** (weak night left out, as the night model already
+  carries weak nights; 0 to 0.015 with it). No data set rejects zero. A day term of 0.005 cannot be told from zero,
+  and the day cannot be separated from the files: one pair only has the same files on two days. Lineage 7 (4 days,
+  the earlier exam) agrees: 0.002 (0 to 0.007). **Lineage 10's lead is not confirmed and not excluded.**
+- **A candidate on the champion's day:** the day nearly cancels. Every rate of the frozen gate stays within 0.6
+  point up to a day term of 0.0065. The frozen figures hold.
+- **A candidate on its own day:** at the point value nothing moves by more than 0.5 point. At the interval's upper
+  end (0.0065) an identical set of files is promoted 12.6 % of the time on the Era-2 night model (frozen: 2.78 %)
+  and 15.7 % on lineage 9's (frozen: 7.47 %), and the power at +0.02 falls to 70.5 % (frozen: 76.05 %). D127's
+  limit of 10 % is crossed at a day term of about 0.0054. Monte Carlo error 0.05 to 0.15 point.
+
+**Rulings.**
+1. **The frozen exam does not change and the coded verdict stands.** Promotion, the final and the lineage's end
+   are the gate's, as frozen (digest 32383d781b14dc0b). What follows is how the report reads the verdict.
+2. **Two facts come before any number in the generation-1 report:** whether the tested change acted (from the
+   night reports and the day rows: the line the draft's own rationale named, D121), and the candidate's day
+   relation (the md5 of its `arms/day.json` against the champion's: "the champion's day" or "its own day").
+3. **Beside the gate's lower bound the report gives two day-adjusted lower bounds**, at day terms 0.0010 and
+   0.0065: delta O minus z times the square root of (cell error squared + 0.021 squared x (1/n + 1/m) + c x the
+   day term squared), with c = 0.041 for a candidate on the champion's day and c = 1.755 for one on its own day
+   (the baseline is 12 nights on day A and the null's 2 on another).
+4. **Credit has three grades, in these words:**
+   - "promoted and credited": the gate promoted it, its change acted, and the lower bound at 0.0065 is above zero;
+   - "promoted; credit open to the day term": the gate promoted it, its change acted, the lower bound at 0.0010
+     is above zero and the one at 0.0065 is not;
+   - "promoted, not credited": the gate promoted it and the change did not act, or the lower bound at 0.0010 is
+     not above zero.
+   A candidate the gate does not promote is "not promoted", whatever its day. D124's rule stays: only a promoted
+   candidate can be credited, and the credit test's like-for-like comparison is read by the day relation: a
+   candidate on the champion's day against the champion's re-score (the only same-day control), a candidate on
+   its own day against the null (both fresh days). Both comparisons are printed.
+   **The overseer's rule (received 14:03Z Nov 25, written before the measurement reached it):** if the day term is
+   not covered by the night term 0.021, lineage 11's generation 1 credits an idea against the null only if it also
+   clears the arm that shares its day log. The measurement cannot say that the term is covered: its interval
+   reaches 0.0065, and a candidate on its own day leaves the gate's limits from about 0.0054. **So the rule applies
+   in lineage 11 without its condition.** A promoted candidate on the champion's day is credited only if its lower
+   bound is above zero against the champion's re-score (the arm on its day) as well as against the null. For a
+   candidate on its own day no arm shares its day; the lower bound at 0.0065 of ruling 3 takes that place. This is
+   a rule of the report; the frozen exam is unchanged.
+5. **Each generation's report also prints the day contrast it gets for nothing:** the champion's 12 re-scored
+   nights (day A) against the null's 2 (its own day), and the candidate's day against both when it has its own.
+   These add days to the estimate above; the report restates the estimate with them.
+6. **No side run to measure the day term now.** Four more days of two nights each would cost about 210 lane-hours
+   and move the interval's upper end only a little past the 0.0054 that matters (a day's mean on two nights carries
+   about 0.004 of night noise); the days need help-on lanes, and the fleet-wide help-on limit is lineage 11's.
+7. **Lineage 12's exam gets a day design, ruled before its freeze and written into its ruled-values file.** The
+   options (`diag/day-term.md` section 4): a day term in the night gate; several days per arm (for example 12
+   nights on 4 days), which needs no estimate of the day term; a fixed day rule for every candidate; the null on
+   the champion's day, or two nulls; a larger night term. Hegemon's preference today is several days per arm.
+
+**Not proven.** That the day term is zero, or that it is not; that it is the same on lineage 11's harder exam as on
+lineages 9 and 10; that K and F move together with the day (the simulation assumes it; the first-time part showed
+more day signal than the known part, 0.006 against 0).
