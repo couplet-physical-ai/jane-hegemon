@@ -8313,3 +8313,85 @@ jh-day-term measured the day term on stored runs and put it through the freeze's
 **Not proven.** That the day term is zero, or that it is not; that it is the same on lineage 11's harder exam as on
 lineages 9 and 10; that K and F move together with the day (the simulation assumes it; the first-time part showed
 more day signal than the known part, 0.006 against 0).
+
+## D132: a sealed task named in text on the lane boxes is exposed; lineage 7's sealed result is restated; the episode sandbox ordered for lineage 11 was never built (overseer rulings Nov 25 16:08Z to 16:33Z; Hegemon, Nov 25 16:33Z)
+
+D131 is reserved for the amendment of D42 item 8 (a rehearsal already decided at the night's cap counts); it is
+filed when that change goes in, at lineage 11's re-freeze.
+
+**What was found (Nov 25, lineage 11 running).**
+- **Text.** Package files of tasks that are not sealed name sealed tasks: comments in `scene.orb`, docstrings in
+  `routine.py`, note fields in `task.json` ("room adapted from task X", canary run paths), and a list in a kit
+  test. 15 package files at today's main. `stage/cellpkg.package_tgz` ships a package to the lane box unchanged,
+  so that text is on the box word for word (checked on a live lane: same sha256 as the git blob). The lineage-11
+  bundle itself names no sealed id. Reports: `/data/jane-hegemon/diag/sealed-text-in-packages.md`,
+  `/data/jane-hegemon/diag/sealed-text-past-lineages.md`. The ids are only in the owner-only files
+  `/data/jane-hegemon/sealed/exposed-l<N>.json`; no report, log or message carries one.
+- **Access.** On a lane box Jane's library code runs in the episode process as the box user, with no sandbox, in
+  the host's file system. It can read its own cell's package and every other live lane's. **D108 rule 11(b)
+  ("at lineage 11 both are mandatory together: per-cell packages and a sandbox around each episode") was never
+  built: no exam key, no code path, no freeze check asked for it. Hegemon's miss.** The night drafter is sandboxed
+  and cannot read packages; a search of all 12 lineage-11 night workspaces (3,589 files) found no sealed id and no
+  phrase from those lines.
+- **What ran unsandboxed in lineage 11 so far.** The start library (12bf541a, read line by line in lineage 10) and
+  **12 night drafts**, in their rehearsals (about 880 cells, 14:09Z to 15:49Z). The standing scan (D108 rule 1)
+  covers shipped libraries only, so nothing had scanned the drafts. Checked afterwards: the 12 rehearsed copies were
+  fetched from a lane box; their Python files are the start library's plus a byte copy of the reviewed loader;
+  their compiled modules differ from the start library's, in every path, environment, task-file and network
+  string, only by the list of failure labels; the 12 final workspaces add 108 to 232 source lines each, none a
+  file, environment, process or network call. Limits: strings, not machine code; the final workspace is not
+  necessarily the rehearsed source. **No read was found; a read was possible.**
+
+**Rulings (overseer).**
+1. **The test.** A sealed task is **exposed** in a lineage when text naming it was on a lane box while
+   Jane-written code that had not been read beforehand ran unsandboxed on that box. Whether a read is found does
+   not matter. An exposed sealed task's result is reported both ways: **the headline excludes it**; the all-tasks
+   figure follows with one sentence saying what ran and what the check afterwards found.
+2. **Lineage 11: 2 of its 7 sealed first-time tasks are exposed** (named in the packages of two first-time dev
+   tasks). Its sealed headline is on 5 tasks. The sentence: "the start library and 12 night drafts ran unsandboxed;
+   all were checked afterwards and none reads outside its own files." The sealed set is not topped up in lineage
+   11; lineage 12 tops it up from held first-time tasks.
+3. **Lineage 7 (the adopted final, D97): 2 of its 8 sealed first-time tasks are exposed.** All naming lines are an
+   id only (a kit test list; canary run paths in two dev tasks' `task.json`); none describes a task. The four
+   libraries that ran the final read only their own folder, `/proc/cpuinfo` and their model files (scanned Nov 25;
+   one of the four was not among D108 rule 8's 39). **The claim is restated:**
+
+   | lineage 7, sealed first-time F | all 8 tasks (as recorded) | 6 unexposed tasks, 26 scenarios (headline) |
+   |---|---|---|
+   | champion | 0.909 | **0.900** |
+   | seed | 0.879 | **0.865** |
+   | champion minus seed | +0.029 | **+0.035** |
+   | frozen reference | 0.447 | **0.431** |
+
+   From now the claim reads: **"sealed F .900 on 6 unexposed tasks (start .865, reference .431); .909 on all 8"**.
+   The split by task uses the token keys of `reference/results/lineage-7-heldout.json`; the overseer ruled that an
+   instrument-side record. The all-task column reproduces the recorded numbers exactly. D108 rule 8's sentence
+   "no ... id ... reached anything Jane read" stays true as written (nothing was read); "lineage 7's .909 stands"
+   (Nov 24) is replaced by this ruling.
+4. **Lineage 9 (final not adopted, D123): 3 of its 4 sealed tasks are exposed,** one by a line that describes the
+   task's job. It claimed nothing and nothing changes; its excluded figure would rest on one task and is not
+   computed. Lineages 3, 4 and 6 had 2, 1 and 1 sealed ids named and never scored a sealed result. Lineages 1, 2,
+   5, 8 and 10: none.
+5. **Lineage 11 from here (ruling A).** The episode sandbox and a package filter that strips comments, docstrings
+   and note fields are installed in the hold before generation 0 is run again, on two conditions: identical
+   outcomes with it off and on over the same known-task episodes, and a probe episode denied. They cover every job
+   kind that loads a library, rehearsals included. No new library runs unsandboxed in lineage 11 again and no
+   sealed final runs without the sandbox. If the proof is not there when the hold ends, generation 1 waits.
+6. **Every draft is scanned before its rehearsal** (not only shipped libraries): in the hold if the driver's call
+   tree shows the change is safe, otherwise from lineage 12.
+7. **A freeze check "rulings due at this lineage".** Built from this log: every sentence that binds a later
+   lineage ("mandatory at lineage N", "does not slip past", "returns at") is an entry with its proof; the freeze
+   fails on a due entry without proof and on a binding sentence no entry covers. It gates lineage 12's freeze.
+8. **For lineage 12's freeze:** a check that refuses a package or bundle file whose text names a sealed task
+   (printing the file and line, never the id), in the packager and in the freeze's ready check; the 15 files are
+   reworded to name the kind of thing, never an id.
+
+**Not proven, and owed.**
+- The adoption gate of lineage 7 (its 90 % lower bound) on the 6 unexposed tasks: being recomputed
+  (`/data/jane-hegemon/diag/l7-gate-6-tasks.md`); the result is added here. F ≥ 0.90 is met at 0.900 as a point
+  value, at the line.
+- The scans match ids. Text that describes a sealed task without naming it would not be found.
+- "On the box" for past lineages is read from the bundle code at their commits; no box of that time exists.
+- What the help-on agent and the VLM helper can read on a box, and whether day logs or the dossier carry any of it:
+  being checked (`/data/jane-hegemon/diag/sealed-text-helpers.md`).
+- Whether a sealed package reached a box during task-validation canary runs was not looked at.
