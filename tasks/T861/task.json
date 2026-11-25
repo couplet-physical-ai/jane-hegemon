@@ -1,11 +1,11 @@
 {
  "id": "T861",
  "title": "Wipe the taped area of the rack deck with the bench wiper and put it back in its tray",
- "setting": "Music shop back room, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a rectangle of yellow marking tape on the deck liner in front, a shallow black tray on the deck's left half where the blue bench wiper is kept, a narrow deep grey caddy for pads and brushes beside it, a grey returns bin on the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock, a coil of instrument cable, a bundle of cable ties and a repair ticket on the deck's far half; stacked speaker cabinets with an amp head, instrument hard cases stood on end, steel shelving of boxed stock, drum cases, a pallet of keyboard cartons, a repair bench with a pegboard and a ticket board around it.",
+ "setting": "Music shop back room, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a rectangle of yellow marking tape on the deck liner in front, a shallow black tray on the deck's right end where the blue bench wiper is kept, a narrow deep grey caddy for pads and brushes beside it at the deck's right edge, a grey tote on a stand to the left, two lower decks of boxed stock, a coil of instrument cable, a bundle of cable ties and a repair ticket on the deck's far half; stacked speaker cabinets with an amp head, instrument hard cases stood on end, steel shelving of boxed stock, drum cases, a pallet of keyboard cartons, a repair bench with a pegboard and a ticket board around it.",
  "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows behind the cabinets.",
  "objects": [
   "bench wiper: blue microfibre pad over white foam, 100 x 54 x 14 mm, on a black moulded handle 80 x 22 x 36 mm with a grey thumb grip, 70 g, lying in its tray with its handle running front to back (v:in_caddy: dropped into the narrow caddy beside the tray; v:turned: turned a quarter round in its tray)",
-  "wiper tray: shallow black moulded tray, 150 x 110 mm inside, 25 mm rim, on the deck's left half",
+  "wiper tray: shallow black moulded tray, 150 x 110 mm inside, 25 mm rim, on the deck's right end",
   "caddy: narrow deep grey caddy for pads and brushes, 116 x 66 mm inside, walls 38 mm high, beside the tray",
   "taped area: 140 x 150 mm of the black hardboard deck liner inside yellow marking tape, in front of the robot"
  ],
@@ -53,7 +53,7 @@
    "wiper": {
     "at": [
      0.42,
-     0.11,
+     -0.27,
      0.816
     ],
     "yaw_deg": 0,
@@ -69,8 +69,8 @@
     "items": {
      "wiper": {
       "at": [
-       0.58,
-       0.11,
+       0.43,
+       -0.39,
        0.816
       ],
       "yaw_deg": 0,
@@ -87,7 +87,7 @@
      "wiper": {
       "at": [
        0.42,
-       0.11,
+       -0.27,
        0.816
       ],
       "yaw_deg": 90,
@@ -118,7 +118,7 @@
   "pick": {
    "center": [
     0.42,
-    0.11
+    -0.27
    ],
    "half": [
     0.07,
@@ -129,7 +129,7 @@
   "place": {
    "center": [
     0.42,
-    0.11
+    -0.27
    ],
    "half": [
     0.02,
@@ -141,7 +141,7 @@
   "place_check": {
    "center": [
     0.42,
-    0.11
+    -0.27
    ],
    "half": [
     0.07,
@@ -204,8 +204,8 @@
   },
   "search": {
    "center": [
-    0.58,
-    0.11
+    0.43,
+    -0.39
    ],
    "half": [
     0.05,
@@ -216,7 +216,7 @@
   "turn": {
    "center": [
     0.42,
-    0.11
+    -0.27
    ],
    "half": [
     0.01,
@@ -247,7 +247,7 @@
     "region": {
      "center": [
       0.42,
-      0.11,
+      -0.27,
       0.816
      ],
      "half": [
@@ -381,13 +381,6 @@
    ],
    "roughness": 0.5,
    "texture": "plastic"
-  },
-  {
-   "colors": [
-    "#24508a"
-   ],
-   "roughness": 0.6,
-   "texture": "none"
   },
   {
    "colors": [
@@ -572,12 +565,12 @@
   "note": "room copied from T525/T530's admitted music shop back room (room part, site, lights, rack template and dressing inputs unchanged); deck contents new"
  },
  "scene_sha256": {
-  "mjcf": "377d1e11999fca9a62128a620880ff299b57e408ac31514578b77b9d3926f97f",
-  "usd": "368a78d588926f150cdcae10722f31ebdd3665c7ee5ed0141d973cb5065609ca",
-  "isaac": "2d9ea43ab8d2a0b08d867f8d46973fed57bc5da7d2fd06111a03050f60df25b0",
-  "realism": "8a7aeb9dda81e70165eb18c2e07c099953e07d3d87b7d511c4034584fd6945e7",
+  "mjcf": "0518cbddfd9452a914467d23d6a5c05357cfd5f847f0a38a032092b6184f36ac",
+  "usd": "26001e674572795baee26720dfe47eaefa073899f59ecdcb71f59bef41893da9",
+  "isaac": "a1d5daf27cc2d4c1a19951c520684084c867018cdb447084d9b62cc2c83f363c",
+  "realism": "de50f90b59eceb25c577c1190b4a0a9c3560c2429455a461a301fd95f7f23c0b",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "1007773e48d8e7c65a5ea6172a2eeabc3f6e0c80dcb382f901ca9cb5083022ad",
-  "realism4": "3341d5fb8ad8f40c0834272881fb86e0ba938d872cdfedbcba3db2ca4c4a56fa"
+  "realism3": "56ddc58ce582bcbcc90966b9cfbbdd0bde5b35583fd8bd57c5de94f01732f704",
+  "realism4": "02d41503f6d2ebab2fa67d42966b431b4653f2b15c5cdd93ad02498b955af3d9"
  }
 }

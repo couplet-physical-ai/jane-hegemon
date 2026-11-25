@@ -1,6 +1,6 @@
 # T861 music shop back room (era2-l11h-f6, D99 family 6; room copied from T525/T530's admitted music shop back room):
 # a wire rack's top deck in front of the bimanual OpenYAM bench (../../orb/anvil-openyam, never re-authored); a blue
-# microfibre bench wiper on a black handle lies in a shallow black tray on the deck's left half, a narrow deep grey
+# microfibre bench wiper on a black handle lies in a shallow black tray on the deck's right end, a narrow deep grey
 # caddy stands beside the tray, the taped area in front of the robot is wiped with the wiper at a steady press and the
 # wiper goes back in its tray; in the challenge conditions it was dropped into the caddy, or lies turned in its tray.
 #
@@ -18,25 +18,17 @@ site "music_backroom" {
 }
 
 # Wire stock rack in the electrical stores cage: chrome wire shelving, top deck at 0.78 with a black hardboard
-# liner (the robot works on it), two lower decks full of boxed stock; a grey kitting tote on a stand to the left, a grey returns bin on the deck's right end; a
+# liner (the robot works on it), two lower decks full of boxed stock; a grey kitting tote on a stand to the left, the wiper tray and the caddy on the deck's right end; a
 # label holder strip along the deck front; a tall back rack of boxed breakers and cable reels behind.
 part "stock_rack" {
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
   visual "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m color = "#1e1f21" }   # hardboard liner (black)
   collision "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m }
-  visual "box" { size = [0.21, 0.19, 0.004] m at = [0.45, -0.3, 0.788] m color = "#3d4247" }   # returns bin floor
   collision "box" { size = [0.21, 0.19, 0.004] m at = [0.45, -0.3, 0.788] m }
-  visual "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.3925, 0.82] m color = "#3d4247" }   # returns bin wall
   collision "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.3925, 0.82] m }
-  visual "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.2075, 0.82] m color = "#3d4247" }   # returns bin wall
   collision "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.2075, 0.82] m }
-  visual "box" { size = [0.005, 0.18, 0.06] m at = [0.3475, -0.3, 0.82] m color = "#3d4247" }   # returns bin wall
   collision "box" { size = [0.005, 0.18, 0.06] m at = [0.3475, -0.3, 0.82] m }
-  visual "box" { size = [0.005, 0.18, 0.06] m at = [0.5525, -0.3, 0.82] m color = "#3d4247" }   # returns bin wall
   collision "box" { size = [0.005, 0.18, 0.06] m at = [0.5525, -0.3, 0.82] m }
-  visual "box" { size = [0.0008, 0.09, 0.03] m at = [0.3445, -0.3, 0.826] m color = "#24508a" }   # RETURNS card (blue)
-  visual "box" { size = [0.0004, 0.07, 0.004] m at = [0.3441, -0.3, 0.831] m color = "#f2f2ee" }
-  visual "box" { size = [0.0004, 0.05, 0.004] m at = [0.3441, -0.3, 0.822] m color = "#f2f2ee" }
   visual "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.77] m color = "#b9bec2" }   # wire deck
   collision "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.77] m }
   visual "box" { size = [0.003, 0.92, 0.003] m at = [0.33, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
@@ -193,30 +185,30 @@ part "stock_rack" {
   visual "box" { size = [0.0190, 0.1880, 0.0004] m at = [0.5695, -0.0700, 0.7862] m color = "#e3c31f" }   # marking tape
   visual "box" { size = [0.1400, 0.0190, 0.0004] m at = [0.4900, -0.1545, 0.7862] m color = "#e3c31f" }   # marking tape
   visual "box" { size = [0.1400, 0.0190, 0.0004] m at = [0.4900, 0.0145, 0.7862] m color = "#e3c31f" }   # marking tape
-  # wiper tray: shallow black moulded tray, inside 150 x 110 mm, 25 mm rim, on the deck's left half
-  visual "box" { size = [0.16, 0.12, 0.004] m at = [0.42, 0.11, 0.788] m color = "#202124" }   # wiper tray floor
-  collision "box" { size = [0.16, 0.12, 0.004] m at = [0.42, 0.11, 0.788] m }
-  visual "box" { size = [0.16, 0.005, 0.025] m at = [0.42, 0.0525, 0.8025] m color = "#202124" }   # wiper tray rim
-  collision "box" { size = [0.16, 0.005, 0.025] m at = [0.42, 0.0525, 0.8025] m }
-  visual "box" { size = [0.16, 0.005, 0.025] m at = [0.42, 0.1675, 0.8025] m color = "#202124" }   # wiper tray rim
-  collision "box" { size = [0.16, 0.005, 0.025] m at = [0.42, 0.1675, 0.8025] m }
-  visual "box" { size = [0.005, 0.11, 0.025] m at = [0.3425, 0.11, 0.8025] m color = "#202124" }   # wiper tray rim
-  collision "box" { size = [0.005, 0.11, 0.025] m at = [0.3425, 0.11, 0.8025] m }
-  visual "box" { size = [0.005, 0.11, 0.025] m at = [0.4975, 0.11, 0.8025] m color = "#202124" }   # wiper tray rim
-  collision "box" { size = [0.005, 0.11, 0.025] m at = [0.4975, 0.11, 0.8025] m }
-  visual "box" { size = [0.0008, 0.07, 0.016] m at = [0.3397, 0.11, 0.804] m color = "#f2f2ee" }   # tray label
-  visual "box" { size = [0.0004, 0.05, 0.003] m at = [0.3393, 0.11, 0.806] m color = "#151515" }
+  # wiper tray: shallow black moulded tray, inside 150 x 110 mm, 25 mm rim, on the deck's right end
+  visual "box" { size = [0.16, 0.12, 0.004] m at = [0.42, -0.27, 0.788] m color = "#202124" }   # wiper tray floor
+  collision "box" { size = [0.16, 0.12, 0.004] m at = [0.42, -0.27, 0.788] m }
+  visual "box" { size = [0.16, 0.005, 0.025] m at = [0.42, -0.3275, 0.8025] m color = "#202124" }   # wiper tray rim
+  collision "box" { size = [0.16, 0.005, 0.025] m at = [0.42, -0.3275, 0.8025] m }
+  visual "box" { size = [0.16, 0.005, 0.025] m at = [0.42, -0.2125, 0.8025] m color = "#202124" }   # wiper tray rim
+  collision "box" { size = [0.16, 0.005, 0.025] m at = [0.42, -0.2125, 0.8025] m }
+  visual "box" { size = [0.005, 0.11, 0.025] m at = [0.3425, -0.27, 0.8025] m color = "#202124" }   # wiper tray rim
+  collision "box" { size = [0.005, 0.11, 0.025] m at = [0.3425, -0.27, 0.8025] m }
+  visual "box" { size = [0.005, 0.11, 0.025] m at = [0.4975, -0.27, 0.8025] m color = "#202124" }   # wiper tray rim
+  collision "box" { size = [0.005, 0.11, 0.025] m at = [0.4975, -0.27, 0.8025] m }
+  visual "box" { size = [0.0008, 0.07, 0.016] m at = [0.3397, -0.27, 0.804] m color = "#f2f2ee" }   # tray label
+  visual "box" { size = [0.0004, 0.05, 0.003] m at = [0.3393, -0.27, 0.806] m color = "#151515" }
   # caddy: narrow deep grey caddy for pads and brushes, inside 116 x 66 mm, walls 38 mm over its floor, beside the tray
-  visual "box" { size = [0.124, 0.074, 0.004] m at = [0.58, 0.11, 0.788] m color = "#6f767c" }   # caddy floor
-  collision "box" { size = [0.124, 0.074, 0.004] m at = [0.58, 0.11, 0.788] m }
-  visual "box" { size = [0.124, 0.004, 0.038] m at = [0.58, 0.075, 0.809] m color = "#6f767c" }   # caddy wall
-  collision "box" { size = [0.124, 0.004, 0.038] m at = [0.58, 0.075, 0.809] m }
-  visual "box" { size = [0.124, 0.004, 0.038] m at = [0.58, 0.145, 0.809] m color = "#6f767c" }   # caddy wall
-  collision "box" { size = [0.124, 0.004, 0.038] m at = [0.58, 0.145, 0.809] m }
-  visual "box" { size = [0.004, 0.066, 0.038] m at = [0.52, 0.11, 0.809] m color = "#6f767c" }   # caddy wall
-  collision "box" { size = [0.004, 0.066, 0.038] m at = [0.52, 0.11, 0.809] m }
-  visual "box" { size = [0.004, 0.066, 0.038] m at = [0.64, 0.11, 0.809] m color = "#6f767c" }   # caddy wall
-  collision "box" { size = [0.004, 0.066, 0.038] m at = [0.64, 0.11, 0.809] m }
+  visual "box" { size = [0.124, 0.074, 0.004] m at = [0.43, -0.39, 0.788] m color = "#6f767c" }   # caddy floor
+  collision "box" { size = [0.124, 0.074, 0.004] m at = [0.43, -0.39, 0.788] m }
+  visual "box" { size = [0.124, 0.004, 0.038] m at = [0.43, -0.425, 0.809] m color = "#6f767c" }   # caddy wall
+  collision "box" { size = [0.124, 0.004, 0.038] m at = [0.43, -0.425, 0.809] m }
+  visual "box" { size = [0.124, 0.004, 0.038] m at = [0.43, -0.355, 0.809] m color = "#6f767c" }   # caddy wall
+  collision "box" { size = [0.124, 0.004, 0.038] m at = [0.43, -0.355, 0.809] m }
+  visual "box" { size = [0.004, 0.066, 0.038] m at = [0.37, -0.39, 0.809] m color = "#6f767c" }   # caddy wall
+  collision "box" { size = [0.004, 0.066, 0.038] m at = [0.37, -0.39, 0.809] m }
+  visual "box" { size = [0.004, 0.066, 0.038] m at = [0.49, -0.39, 0.809] m color = "#6f767c" }   # caddy wall
+  collision "box" { size = [0.004, 0.066, 0.038] m at = [0.49, -0.39, 0.809] m }
 }
 
 
@@ -358,7 +350,7 @@ fn t861_scene() -> scene {
     instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
     instance(part.stock_rack, id = "stock_rack", at = [0, 0, 0] m, body = "static"),
     instance(part.music_backroom, id = "music_backroom", at = [0, 0, 0] m, body = "static"),
-    instance(part.wiper, id = "wiper", at = [0.42, 0.11, 0.8160] m, body = "dynamic"),
+    instance(part.wiper, id = "wiper", at = [0.42, -0.27, 0.8160] m, body = "dynamic"),
     label = "music shop back room: staging rack",
   )
 }
