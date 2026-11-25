@@ -11,10 +11,10 @@ and the lifecycle only changes storage class.
 | | |
 |---|---|
 | Bucket | `s3://exowatt-jane-hegemon-archive` (versioned, private, TLS only, SSE-S3) |
-| Script | `scripts/archive.sh` (`sync`, `restore`, `verify`, `ensure-bucket`, `sources`) |
-| Units | `scripts/systemd/jh-archive.{service,timer}`, `scripts/systemd/jh-archive-boundary@.{path,service}` |
-| Log | `/data/jane-hegemon/archive/archive.log` (copied to `meta/archive.log` every sync) |
-| Index | `INDEX.json` + `INDEX.md` at the bucket root, refreshed every sync |
+| Script | `scripts/archive.sh` (`sync --lane fast\|slow\|all`, `sync --lineage L`, `lag`, `compare`, `restore`, `verify`, `ensure-bucket`, `sources`) |
+| Units | `scripts/systemd/jh-archive-fast-lane.{service,timer}` (15 min), `scripts/systemd/jh-archive-slow.{service,timer}` (6 h), `scripts/systemd/jh-archive-boundary@.{path,service}` |
+| Log | `/data/jane-hegemon/archive/archive.log` (copied to `meta/archive.log` by every slow pass and boundary) |
+| Index | `INDEX.json` + `INDEX.md` at the bucket root, refreshed by every pass of either lane |
 
 ## What's where
 
@@ -46,6 +46,11 @@ and the lifecycle only changes storage class.
 Not archived, because they are code checkouts or caches (code lives in git): `lab/` (physical-ai-lab at a commit),
 `src/`, `repo/`, `libhistory/` (the library history's code clone and scratch), `tmp-snap/`, `orbsrc/` (Orb source + venv), `wt/` and `wt-*` (worker worktrees), `tmp/`, any dir
 with a `.git`, `mj/uv-cache/`, `mj/venv/`, the `src/` code copies inside `mjprobe/`, `janegate/` and `stage/`.
+**Build output inside `other/*`** (since Nov 25; `other/scratch` held 50 GB with build dirs) is left out too: cargo
+`target/` dirs, `node_modules/`, Python venvs (a dir with `pyvenv.cfg`), `__pycache__/`, any cache dir with a
+`CACHEDIR.TAG`, and nested git checkouts (a dir with `.git`). Each prefix's list is
+`archive/excluded/<prefix with / as +>.build.txt` (one `dir/` per line) and `meta/excluded/` in the bucket. What was
+uploaded before stays in S3 (nothing is deleted).
 
 Symlinks are not followed (the round `shifts/day` and `rehearse-*-old` links point into the run's `shared/`, which is
 archived once). Each prefix's links are recorded in `meta/symlinks/<prefix with / as +>.tsv` and `restore`
@@ -55,21 +60,59 @@ recreates them, targets verbatim.
 file count, last successful sync time and reason, last exit code, the lineage's generation (from `state.json`), and
 the generation-boundary syncs per lineage.
 
-## Schedule
+## Schedule: two lanes
 
-- **Every 15 minutes**: `jh-archive.timer` → `jh-archive.service` runs `archive.sh sync --reason timer`
-  (`Persistent=true`: a missed run happens at the next boot/login).
-- **At every generation boundary**: the core rewrites `runs/<lineage>/state.json` when a generation ends;
-  `jh-archive-boundary@<lineage>.path` (`PathChanged=`) starts `jh-archive-boundary@<lineage>.service`, which runs
-  `archive.sh sync --reason boundary-<lineage> --lineage <lineage>` and records the generation number in `INDEX`.
-- **One sync at a time**: a second invocation waits on the flock `/data/jane-hegemon/archive/sync.lock` (up to 4 h)
-  rather than running in parallel. A path trigger that fires while its service is already running is folded into it.
-- **Low priority**: nice 19, idle I/O class, `CPUQuota=100%`, `MemoryMax=4G` (in the unit's cgroup; run by hand
-  the script re-execs itself under `systemd-run --user --scope -p CPUQuota=100%`). Every aws call is under `timeout`.
+**Nov 25, 2026 finding.** The single 15-minute sync was one pass over every source under one lock, and by Nov 25 a
+pass took about 5 hours (`other/scratch` alone 2 h 13 min, with cargo build dirs), so a run dir reached S3 once
+per pass: lineage 10's run dir was last synced at 10:23Z although it ended at 12:28Z, and lineage 11 (started
+13:14Z) was not in S3 at all. Since then the archive has two lanes with separate locks, and the running lineage is
+synced every 15 minutes whatever the slow lane is doing.
+
+| lane | unit (timer) | what | lock | upload (= read) cap |
+|---|---|---|---|---|
+| **fast** | `jh-archive-fast-lane` (every 15 min, `*:02/15`) | the running lineage's run dir; any `runs/lineage-*` that ended (has `ended.json`) since its last complete sync; the small prefixes `fleet`, `notes/briefs`, `notes/hegemon`, `vault/digests`, `findings`, `analysis`, `stage-logs`, `other/driver`, `other/era2`, `other/diag`, `other/reports`, `other/seeds`, `other/spend`, `other/timing`, `other/jlib-ready`, `other/jlib-review`, `other/mem`; `library-history/library-index.json` | `archive/fast.lock` | 15 MB/s (`JH_ARCHIVE_FAST_BW`) |
+| **slow** | `jh-archive-slow` (every 6 h, `00/6:40`, `Persistent=true`) | every other source, as before (`other/*`, `libs`, `models`, `reference`, ended lineages' run dirs, ...), then the Vault's sealed copy and `vault-sealed/ft-validate/` | `archive/sync.lock` | 12 MB/s (`JH_ARCHIVE_SLOW_BW`) |
+| **boundary** | `jh-archive-boundary@<lineage>` (path unit, at each generation end) and `sync --reason lineage-N-end` (lineages.py at a lineage's end) | that lineage's run dir + every fast-lane prefix, each a **full compare**; records the boundary (generation, reason) in `INDEX`; no slow sources | `archive/fast.lock` (waits for a running fast pass) | 15 MB/s |
+
+- **How the fast lane stays fast.** Each fast prefix keeps a manifest of what it uploaded
+  (`archive/manifests/<prefix>.tsv`: path, size, mtime). A pass walks the tree (metadata only), uploads the files
+  that are new or changed against the manifest (symlinked into `archive/staging/` and sent with one
+  `aws s3 cp --recursive`; no S3 listing), and on success the walk becomes the new manifest. A file that vanished
+  meanwhile (a worker removing old files) is skipped, never an error. A **full compare** (`aws s3 sync`, which lists
+  the prefix) runs when a prefix has no manifest, every 6 h (`JH_ARCHIVE_FULL_EVERY`), at every boundary, and with
+  `sync --lane fast --full`. The result is the same set of objects as a full sync.
+- **"As it is written"** means: a file the running lineage writes is in S3 within about 15 minutes plus one pass
+  (a pass starts every 15 min; worst case about 30 min). A full compare of a lineage's run dir near its end
+  (about 700k files) takes 20+ minutes; that pass is longer, and the lag stays under the 45-minute check.
+- **Measured** (Nov 25, lineage 11 running, the disk busy with other jobs): a timer fast pass took **64 s**
+  (14:54:52-14:55:56Z), of which lineage 11 (49k files, 4.3 GB) was an incremental 5,422 files / 656 MB in 49 s at
+  the 15 MB/s cap; a full compare of lineage 11 (43.6k files) 39 s; of lineage 10 (765,572 files, 21.5 GB, ended)
+  184 s; the boundary pass `sync --reason lineage-10-end` (lineage 10 + every fast prefix, all full) 467 s. The slow
+  lane is the old pass minus the fast prefixes and minus build output (the old pass took about 5 h, `other/scratch`
+  2 h 13 min of it).
+- **Lag check**: `archive.sh lag` prints `archive lag: OK` or `archive lag: BEHIND <prefix> <minutes>`, then one line
+  per fast prefix: age of its last successful sync (to the time its walk started), and the count and bytes of local
+  files newer than that (mtime or ctime). Exit 1 when the running lineage's run dir is more than 45 minutes behind
+  (`JH_ARCHIVE_LAG_MAX_MIN`), else 0; another prefix behind is marked `BEHIND` on its line but does not fail the
+  check. Hegemon's heartbeat calls it.
+- **Listing proof**: `archive.sh compare <local-dir> <prefix>` lists the prefix (`aws s3 ls`) and reports, without
+  reading any file, every local file that is not a symlink and not excluded against S3: counts and bytes both ways,
+  missing files, size differences.
+- **Read-rate cap.** The upload rate is the read rate: each lane writes a private AWS config
+  (`archive/aws-config-fast`, `aws-config-slow`, a copy of `~/.aws/config` with `s3.max_bandwidth`) and points
+  `AWS_CONFIG_FILE` at it. On devbox-farce `IOSchedulingClass=`, `IOReadBandwidthMax=`, `IOWeight=` and `ionice` do
+  nothing (the io cgroup controller is not delegated to the user slice, and the disk has no scheduler), so the units
+  no longer carry them. The secret scan reads only the files changed since its stamp.
+- **Locks.** Fast and slow lanes never wait on each other. The index (`index-state.json` → `INDEX.json`, `INDEX.md`)
+  stays one file for both, written under its own short lock `archive/index.lock`.
+- **Low priority**: nice 19, `CPUQuota=100%`, `MemoryMax=4G`, `ExecCondition=jh-memok 16`. Every aws call is under
+  `timeout`.
 - The units run the **newer (mtime)** of the live checkout's `~/src/jane-hegemon/scripts/archive.sh` and the pinned
   copy `/data/jane-hegemon/archive/bin/archive.sh`. **Re-pin** a fix at once, without touching the live checkout:
   `install -m755 scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh` (from a worktree at the fixed commit);
-  the live checkout takes over again when it pulls a newer copy at a boundary.
+  the live checkout takes over again when it pulls a newer copy at a boundary. Note: lineages.py starts
+  `sync --reason lineage-N-end` from the live checkout's copy, so until the live checkout has pulled this version, a
+  lineage end runs the old full pass (it shares `sync.lock` with the slow lane).
 - **Credentials**: the units use `AWS_PROFILE=exowatt-sso` (Felipe's SSO session; deliberately no long-lived IAM
   keys). The script never starts a login. A lapsed session is made loud, never silent:
   - The first sync that cannot authenticate writes `archive/STALLED` (the time) and an `archive-stalled` row in the
@@ -82,17 +125,21 @@ the generation-boundary syncs per lineage.
 Install or reinstall the units:
 
 ```bash
-install -m644 scripts/systemd/jh-archive.service scripts/systemd/jh-archive.timer \
+install -m644 scripts/systemd/jh-archive-fast-lane.service scripts/systemd/jh-archive-fast-lane.timer \
+  scripts/systemd/jh-archive-slow.service scripts/systemd/jh-archive-slow.timer \
   'scripts/systemd/jh-archive-boundary@.path' 'scripts/systemd/jh-archive-boundary@.service' ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now jh-archive.timer jh-archive-boundary@lineage-2.path
+systemctl --user enable --now jh-archive-fast-lane.timer jh-archive-slow.timer
 systemctl --user list-timers | grep jh-archive
 ```
 
+(`jh-archive.{service,timer}`, the old single 15-minute pass, are retired: disable and remove them if present.)
+
 ### A new lineage
 
-The run dir is picked up by the 15-minute sync on its own (`runs/<lineage>/`). For syncs at its generation
-boundaries, once `runs/<lineage>/state.json` exists:
+Its run dir is in the fast lane on its own as soon as it has `ADOPTION-RULE.md` and no `ended.json`; when it ends,
+it stays in the fast lane until a complete sync after its `ended.json`. For syncs at its generation boundaries,
+once `runs/<lineage>/state.json` exists:
 
 ```bash
 systemctl --user enable --now jh-archive-boundary@lineage-3.path

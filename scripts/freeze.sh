@@ -63,8 +63,12 @@ SEEDCHECK=$(timeout 30 python3 -c "import json, os; print(1 if json.load(open(os
 SEEDS=$JH_ROOT/seeds
 if [ "$SEEDCHECK" = 1 ]; then
   mkdir -p "$SEEDS"
+  # one read per source plus the per-source cache of ended lineage dirs ($SEEDS/cache; fill it before the gap with
+  # `python3 -m stage.seedcheck --warm-cache --max-mb-s 12`); it prints "N of M sources from the cache" and its elapsed
+  # seconds, and refuses on its own (exit 3, "out of time") at 1740 s, before the 1800 s timeout. The driver bounds the
+  # whole freeze at 2400 s (scripts/lineages.py freeze(): self.sh(cmd, 2400)): that is the real cap.
   timeout 1800 python3 -m stage.seedcheck --exam "$JH_EXAM" --lineage "$N" --root "$JH_ROOT" --used-out "$SEEDS/used.json" \
-      --against-out "$SEEDS/against-lineage-$N.json" --new-out "$SEEDS/new-lineage-$N.json" \
+      --against-out "$SEEDS/against-lineage-$N.json" --new-out "$SEEDS/new-lineage-$N.json" --deadline-s 1740 \
     || { echo "refusing: seed overlap or seed-check failure (stage/seedcheck.py); lineage $N is not frozen" >&2; exit 3; }
   timeout 300 python3 -m vault check-overlap --lineage "$N" --scope ledger --against "$SEEDS/new-lineage-$N.json" \
     || { echo "refusing: the Vault's seed ledger overlaps lineage $N's dev/guard seeds (or could not be read)" >&2; exit 3; }

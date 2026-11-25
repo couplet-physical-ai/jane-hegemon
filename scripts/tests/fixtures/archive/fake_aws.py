@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""A fake `aws` for scripts/tests/test_archive.py (JH_AWS_BIN): sts get-caller-identity and the s3 sync / cp / ls subset
+scripts/archive.sh uses, against a directory per bucket under $FAKE_S3. Every call is logged to $FAKE_S3/calls.log.
+No network. Never on a real PATH."""
+import fnmatch
+import os
+import shutil
+import sys
+from pathlib import Path
+
+D = Path(os.environ["FAKE_S3"])
+D.mkdir(parents=True, exist_ok=True)
+a = [x for x in sys.argv[1:] if x != "--no-cli-pager"]
+with open(D / "calls.log", "a") as f:
+    f.write(" ".join(a) + "\n")
+if os.environ.get("FAKE_AWS_FAIL_AUTH") and a[:2] == ["sts", "get-caller-identity"]:
+    sys.exit(255)
+if a[:2] == ["sts", "get-caller-identity"]:
+    print("123 arn:fake 456")
+    sys.exit(0)
+
+
+def s3path(u):
+    assert u.startswith("s3://"), u
+    return D / "bucket" / u[5:].split("/", 1)[1]
+
+
+def excluded(rel, pats):
+    return any(fnmatch.fnmatchcase(rel, p) for p in pats)
+
+
+opts = [a[i + 1] for i, x in enumerate(a) if x == "--exclude"]
+pos = [x for i, x in enumerate(a[2:], 2) if not x.startswith("--") and a[i - 1] not in ("--exclude", "--include",
+       "--sse", "--sse-kms-key-id", "--content-type", "--output")]
+rc = 0
+if a[:2] == ["s3", "sync"] or (a[:2] == ["s3", "cp"] and "--recursive" in a):
+    src, dst = pos[0].rstrip("/"), pos[1]
+    follow = "--no-follow-symlinks" not in a
+    for dp, dn, fn in os.walk(src):
+        for n in fn:
+            p = os.path.join(dp, n)
+            rel = os.path.relpath(p, src)
+            if excluded(rel, opts):
+                continue
+            if os.path.islink(p) and not follow:
+                continue
+            if not os.path.exists(p):
+                print(f"warning: Skipping file {p}. File does not exist.", file=sys.stderr)
+                rc = 2
+                continue
+            if os.environ.get("FAKE_AWS_FAIL_GLOB") and fnmatch.fnmatchcase(rel, os.environ["FAKE_AWS_FAIL_GLOB"]):
+                if os.environ.get("FAKE_AWS_FAIL_REWRITE"):        # the file is rewritten while aws reads it
+                    with open(os.path.realpath(p), "a") as f:
+                        f.write("+")
+                print(f"upload failed: {os.path.relpath(p)} to {dst.rstrip('/')}/{rel} [Errno 2] changed", file=sys.stderr)
+                rc = 1
+                continue
+            t = s3path(dst.rstrip("/") + "/" + rel)
+            if a[1] == "sync" and t.exists() and t.stat().st_size == os.path.getsize(p) \
+                    and t.stat().st_mtime >= os.path.getmtime(p):
+                continue
+            t.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(p, t)
+            with open(D / "uploads.log", "a") as f:
+                f.write(dst.rstrip("/") + "/" + rel + "\n")
+elif a[:2] == ["s3", "cp"]:
+    src, dst = pos[0], pos[1]
+    if src.startswith("s3://"):
+        sys.stdout.write(s3path(src).read_text()) if dst == "-" else shutil.copyfile(s3path(src), dst)
+    else:
+        t = s3path(dst)
+        t.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, t)
+elif a[:2] == ["s3", "ls"]:
+    base = s3path(pos[0])
+    root = D / "bucket"
+    if base.exists():
+        for p in sorted(base.rglob("*")):
+            if p.is_file():
+                print(f"2026-11-25 14:00:00 {p.stat().st_size:>10} {p.relative_to(root)}")
+else:
+    print(f"fake aws: unsupported {a[:2]}", file=sys.stderr)
+    sys.exit(2)
+sys.exit(rc)

@@ -1,0 +1,22 @@
+# Archive FAST lane (docs/operations/data-archive.md): the running lineage's run dir, any lineage that ended since its
+# last complete sync, and the small prefixes, by change against a local manifest. Installed as a user unit:
+#   install -m644 scripts/systemd/jh-archive* ~/.config/systemd/user/ && systemctl --user daemon-reload
+# Own lock (archive/fast.lock): never waits on the slow lane.
+[Unit]
+Description=jane-hegemon: archive fast lane (running lineage + small prefixes) to s3://exowatt-jane-hegemon-archive
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=AWS_PROFILE=exowatt-sso JH_ARCHIVE_SCOPED=1
+# The newer (mtime) of the live checkout's script and the pinned copy next to the log: a fix is pinned at once
+# (install -m755 scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh) and the live checkout takes over when it pulls.
+ExecCondition=%h/.local/bin/jh-memok 16
+ExecStart=/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; p=/data/jane-hegemon/archive/bin/archive.sh; { [ -x "$$f" ] && ! [ "$$p" -nt "$$f" ]; } || f=$$p; exec "$$f" sync --lane fast --reason timer-fast'
+TimeoutStartSec=2h
+Nice=19
+CPUQuota=100%
+MemoryMax=4G
+# No IOSchedulingClass / IOReadBandwidthMax here: on devbox-farce the io cgroup controller is not delegated to the
+# user slice and the disk has no scheduler, so they do nothing. The read rate is capped by the upload rate instead
+# (s3.max_bandwidth in the lane's private AWS config, 15 MB/s; JH_ARCHIVE_FAST_BW overrides).

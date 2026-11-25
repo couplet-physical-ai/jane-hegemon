@@ -1,0 +1,19 @@
+# Archive SLOW lane (docs/operations/data-archive.md): every source the fast lane does not own (other/*, libs, models,
+# ended lineages' run dirs, the Vault's sealed copy, ...). Installed as a user unit:
+#   install -m644 scripts/systemd/jh-archive* ~/.config/systemd/user/ && systemctl --user daemon-reload
+# Own lock (archive/sync.lock): a pass takes hours; the fast lane keeps running meanwhile.
+[Unit]
+Description=jane-hegemon: archive slow lane (everything else) to s3://exowatt-jane-hegemon-archive
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=AWS_PROFILE=exowatt-sso JH_ARCHIVE_SCOPED=1
+ExecCondition=%h/.local/bin/jh-memok 16
+ExecStart=/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; p=/data/jane-hegemon/archive/bin/archive.sh; { [ -x "$$f" ] && ! [ "$$p" -nt "$$f" ]; } || f=$$p; exec "$$f" sync --lane slow --reason timer-slow'
+TimeoutStartSec=8h
+Nice=19
+CPUQuota=100%
+MemoryMax=4G
+# No IOSchedulingClass / IOReadBandwidthMax: they do nothing on devbox-farce (io controller not delegated, no disk
+# scheduler). Read rate = upload rate, capped at 12 MB/s by the lane's private AWS config (JH_ARCHIVE_SLOW_BW).
