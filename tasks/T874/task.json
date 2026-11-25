@@ -1,0 +1,468 @@
+{
+ "id": "T874",
+ "title": "Set the hex key box flat in the order tray, red end to the front",
+ "setting": "Hardware store back room, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed bin labels along its front), a long white boxed set of hex keys with a red end on the deck, a shallow grey order tray with an order card on the deck's right end, a grey tote on a stand to the left, two lower decks of boxed stock, a roll of price labels, a bundle of cable ties and a counter order slip on the deck's far half; blue and orange pallet racking of stock cartons, steel shelving of paint tins, a pallet of bagged concrete mix, a hand truck, a key-cutting bench with a board of key blanks and a delivery schedule on the wall around it.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the racking beams.",
+ "objects": [
+  "hex key box: long white printed board box of a set of hex keys with a red end sleeve and the same blue product label on both big faces, 165 x 65 x 45 mm, 0.30 kg",
+  "order tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end"
+ ],
+ "goal": "The hex key box lies flat (either big face up) in the order tray with its red end toward the deck's front edge, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:upright",
+   "what": "someone has stood the box up on its plain end, red end on top, at the back of the deck on its right: it cannot be picked up flat and turned from there. The robot has to see that it stands upright, tip it over flat where it stands (grasped at its top and turned over its bottom edge), then turn it red end to the front on the way to the tray"
+  },
+  {
+   "condition": "v:upright_red_down",
+   "what": "someone has stood the box up the other way, on its red end, at the back of the deck on its right: the robot has to see that it stands upright, tip it over flat where it stands, then turn it red end to the front on the way to the tray"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:upright",
+  "v:upright_red_down"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:upright": "isaac",
+  "v:upright_red_down": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T874.routine:Routine",
+ "gt": "tasks.T874.gt:score",
+ "horizon_s": 240.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Hardware store back room, wire rack: the boxed set of hex keys for a counter order (long white box with a red end, about 165 x 65 x 45 mm) is on the top deck. Set it flat in the shallow grey order tray on the right end of the deck, with its red end toward the front edge of the deck.",
+ "station_label": "Exowatt Austin hardware store back room, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "hexkey_box": {
+    "at": [
+     0.47,
+     -0.04,
+     0.8085
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.008,
+     0.008
+    ],
+    "jitter_yaw_deg": 8
+   }
+  },
+  "conditions": {
+   "v:upright": {
+    "items": {
+     "hexkey_box": {
+      "at": [
+       0.52,
+       -0.11,
+       0.8685
+      ],
+      "yaw_deg": 0,
+      "rpy_deg": [
+       0,
+       -90,
+       0
+      ],
+      "jitter_xy": [
+       0.005,
+       0.005
+      ],
+      "jitter_yaw_deg": 6
+     }
+    }
+   },
+   "v:upright_red_down": {
+    "items": {
+     "hexkey_box": {
+      "at": [
+       0.51,
+       -0.13,
+       0.8685
+      ],
+      "yaw_deg": -6,
+      "rpy_deg": [
+       0,
+       90,
+       0
+      ],
+      "jitter_xy": [
+       0.005,
+       0.005
+      ],
+      "jitter_yaw_deg": 5
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "hexkey_box",
+   "size": [
+    0.165,
+    0.065,
+    0.045
+   ],
+   "mass": 0.3,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.02
+   ],
+   "half": [
+    0.17,
+    0.17
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.008
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.79
+  },
+  "grip_depth": 0.06,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [],
+  "turn": {
+   "end_rgb": [
+    184,
+    50,
+    44
+   ],
+   "end_yaw_deg": 180,
+   "tol_deg": 40
+  },
+  "flip": {
+   "steps": 9,
+   "tip_deg": 40,
+   "top_grip": 0.03,
+   "back_m": 0.07
+  },
+  "lay_flat": {
+   "say": "the box stands upright on one of its ends instead of lying flat on the deck"
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "hexkey_box_in_the_order_tray",
+    "kind": "in_region",
+    "object": "hexkey_box",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.8125
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "red_end_to_the_front",
+    "kind": "face_up",
+    "object": "hexkey_box",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "toward": [
+     -1,
+     0,
+     0
+    ],
+    "max_tilt_deg": 35
+   },
+   {
+    "name": "lying_flat",
+    "kind": "face_up",
+    "object": "hexkey_box",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "max_tilt_deg": 15,
+    "either": true
+   },
+   {
+    "name": "hexkey_box_at_rest",
+    "kind": "at_rest",
+    "object": "hexkey_box"
+   },
+   {
+    "name": "hexkey_box_released",
+    "kind": "released",
+    "object": "hexkey_box"
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#c6c8c2"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2b4f7a",
+    "#d9661f",
+    "#6f767c",
+    "#8a9096",
+    "#5a6067",
+    "#4a5a6a",
+    "#c0392b",
+    "#3a3d42"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#c9ccce"
+   ],
+   "roughness": 0.3,
+   "metallic": 0.8,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#8a8984"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#e9e5da",
+    "#b8915f",
+    "#e2ddd0",
+    "#b9b4a6",
+    "#a8865a",
+    "#c8a77a",
+    "#7a6a52"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2c5d8f",
+    "#a8322c",
+    "#e3b81f",
+    "#2e6b3a",
+    "#b8322a",
+    "#b5a26a"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#eceae4"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d9681f"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    -0.1,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_PaletteA_01",
+   "at": [
+    -0.4,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.4,
+    -1.6,
+    0.14
+   ],
+   "yaw_deg": 8
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.95,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 11,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "origin": "first-time",
+ "family": 7,
+ "scene_sha256": {
+  "mjcf": "44dedc09b94c4030aa08b7d3a81a119713fd668d69c5d4601f7be87731d7127e",
+  "usd": "889d372b4e6711f0103e49883eebc20a2ef3de8cc18a39e658da80615443836d",
+  "isaac": "785d44d4b54e36c7fd7d613dec92fd53d734e973db0680ca26dd4e900d6b705f",
+  "realism": "f46ff05ded60bd4304b6ae9604efa642072df2be834f9a899d43d1e7971d2ef0",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "831066c8cc2e93ec9554eeb09387d95c7d3287ccee2e1e831c08f15a06b7930f",
+  "realism4": "1ab4126993256429767ddf79ce43f0389857941bf206c95d6bbf20c1974c2289"
+ }
+}
