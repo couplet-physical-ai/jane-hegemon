@@ -7416,7 +7416,7 @@ and what the yardstick does and does not measure.**
    it is not forced into lineage 10: it goes to lineage 11 with the champion-measured-like-a-candidate change
    (D120 rule 6), and lineage 10 keeps rule 5 alone.
 2. **The yardstick is not touched by D120.** The yardstick compares Jane's library with the frozen scripted
-   reference on first-time tasks (lineage 9: 0.715 against 0.328; lineage 7, sealed tasks: 0.909 against 0.447).
+   reference on first-time tasks (lineage 9: 0.715 against 0.328; lineage 7, sealed tasks: 0.909 against 0.447; restated by D132, Nov 25, as 0.900 against 0.431 on the 6 unexposed sealed tasks, 0.909 on all 8).
    It measures the library, whatever harness produced it, so the carry-over fault cannot inflate it. From now on
    "the loop improves Jane" is stated in two parts, in the history check of lineages 5 to 8 and in every report:
    **the nights improve the library (shown: the yardstick, and skills such as the blocked door); the search over
