@@ -271,6 +271,30 @@ def package_tgz(tids: list[str], allowed: dict, ref: str | None = None, strip: b
     return out
 
 
+SEALED_ID_RE = re.compile(r"(?<![A-Za-z0-9])T\d{3}(?!\d)")
+
+
+def sealed_text_check(data: bytes, sealed: set[str]) -> list[str]:
+    """Every text file of a package tar.gz (members <TID>/...) that names a sealed task other than its own package's:
+    ['<member>:<line>: id A', ...] (labels in sorted order of the sealed ids; never an id). Binary files are skipped."""
+    import io
+    label = {t: chr(65 + i) if i < 26 else f"A{i}" for i, t in enumerate(sorted(sealed))}
+    bad = []
+    with tarfile.open(fileobj=io.BytesIO(data)) as tf:
+        for m in tf.getmembers():
+            if not m.isfile():
+                continue
+            b = tf.extractfile(m).read()
+            if b"\0" in b[:8192]:
+                continue
+            host = m.name.split("/", 1)[0]
+            for i, line in enumerate(b.decode("utf-8", errors="replace").splitlines(), 1):
+                ids = sorted(set(SEALED_ID_RE.findall(line)) & sealed - {host})
+                if ids:
+                    bad.append(f"{m.name}:{i}: id {','.join(label[t] for t in ids)}")
+    return bad
+
+
 def _package_tgz_stripped(key: tuple) -> tuple[bytes, dict, int]:
     import fnmatch
     import io
@@ -334,6 +358,18 @@ def put(box, name: str, specs: list[dict], ref: str | None = None, allowed: dict
     d = lane_dir(name)
     strip = text_on()
     data, shas, raw = package_tgz(tids, allowed, ref, strip=True) if strip else package_tgz(tids, allowed, ref)
+    if strip:   # the box copy is what Jane's library can read (its own cell): no sealed task's id may be in its text
+        sealed = set(sealed_all())
+        try:
+            sealed |= set(sealed_tids(exam_path=os.environ["JH_EXAM"])) if os.environ.get("JH_EXAM") else set()
+        except CellPkgError:
+            pass
+        if not sealed:
+            raise CellPkgError(f"lane {name}: no sealed set to check the stripped package against (refusing to send)")
+        bad = sealed_text_check(data, sealed)
+        if bad:
+            raise CellPkgError(f"lane {name}: the stripped package names a sealed task: {'; '.join(bad[:10])}"
+                               f"{' ...' if len(bad) > 10 else ''}")
     remote = "bash -c " + shlex.quote(
         f"umask 077; mkdir -p $HOME/{CELLS} && chmod 700 $HOME/{CELLS} && rm -rf {d} && mkdir -p {d}/tasks && "
         f"timeout 300 tar -xzf - -C {d}/tasks --no-same-owner && echo ok || {{ rm -rf {d}; exit 1; }}")

@@ -217,3 +217,41 @@ class KnownTasks(Env):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SealedCheck(Env):
+    def test_check_labels_and_own_id(self):
+        d = fake_pkg(self.tmp)
+        plain, _, _ = CP.package_tgz(["T001"], {"T001": d})
+        bad = CP.sealed_text_check(plain, {"T999", "T001"})
+        self.assertTrue(bad)
+        self.assertTrue(all("T999" not in b and b.endswith("id B") for b in bad), bad)   # T001 = A (its own: ignored)
+        st, _, _ = CP.package_tgz(["T001"], {"T001": d}, strip=True)
+        self.assertEqual(CP.sealed_text_check(st, {"T999", "T0902", "T997", "T996", "T995"}), [])
+
+    def test_put_fails_closed_on_a_sealed_id_left_after_stripping(self):
+        d = fake_pkg(self.tmp)
+        (d / "task.json").write_text(json.dumps({**json.loads((d / "task.json").read_text()), "work_order": "as T999"}))
+        self.exam(True)
+        box = mock.Mock()
+        box.name = "b"
+        spec = {"task": "T001", "batch_module": "tasks.kit.batch", "params": {"kit": {"tid": "T001"}}}
+        with mock.patch.object(CP, "sealed_all", return_value=["T999"]), \
+                mock.patch.object(CP, "_ssh_bytes", side_effect=AssertionError("sent")):
+            with self.assertRaises(CP.CellPkgError) as cm:
+                CP.put(box, "lane-1", [spec], allowed={"T001": d})
+        self.assertIn("T001/task.json", str(cm.exception))
+        self.assertNotIn("T999", str(cm.exception))
+
+    def test_lineage11_box_packages_are_clean_once_stripped(self):
+        from stage import firsttime as FT
+        os.environ["JH_EXAM"] = str(L11)
+        sealed = set(CP.sealed_all(str(L11))) | set(CP.sealed_tids(exam_path=str(L11)))
+        tids = sorted(FT.bundle_tids(json.loads(L11.read_text()), None))
+        plain = stripped = 0
+        for t in tids:
+            d = REPO / "tasks" / t
+            plain += len(CP.sealed_text_check(CP.package_tgz([t], {t: d})[0], sealed))
+            stripped += len(CP.sealed_text_check(CP.package_tgz([t], {t: d}, strip=True)[0], sealed))
+        self.assertGreater(plain, 0)      # the text residue the filter removes (comments, docstrings, note fields)
+        self.assertEqual(stripped, 0)
