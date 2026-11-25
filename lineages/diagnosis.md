@@ -1,7 +1,36 @@
 <!-- Lab diagnoses for the drafter (overseer, Nov 19). Read by pack/pack.ts readDiagnosis() at dossier time and shown in
 the "Lab diagnoses" section. Aggregate mechanisms only: never a task id, task name, scenario, seed or held-out token
 (such lines are withheld automatically). Newest first; each entry dated with the lineage/generation it comes from. -->
-### How this round of drafts is measured, and what the last promotion turned out to be (Nov 25, this run's first drafts)
+### What the last round of drafts showed, and how this run measures a draft (Nov 25, before this run's first drafts)
+
+- The last run promoted nothing. Two drafts and an unchanged copy of the champion each went through two nights of
+  their own. All three came out within 0.005 of the champion on the overall measure: the copy 0.003 below it, one
+  draft 0.001 above, the other 0.005 below. None is a win and none is a loss.
+- **The first draft's rule never acted.** It told the night not to ship from a short first rehearsal round. Both of
+  its nights re-ran 68 and 84 orders in their first round, covered every failure group on their list, and shipped
+  with 37 and 45 minutes left: the rule had nothing to stop, and its report said so. Its nights therefore did what
+  the champion's nights do, and its score is the champion's score with another night's luck. The rule is neither
+  shown to help nor shown to fail: it was not tried. In the last run six nights of six shipped after one or two
+  rounds that won 9 to 12 of the re-run orders and lost at most 2; a short weak round did not occur.
+- **A draft is only measured if its change acts.** Say in the rationale what line of the night's or the day's report
+  will show that the change acted, and choose a change that acts under the conditions nights really meet (above),
+  not only in a rare case. A change that waits for a rare case will come out as the champion plus luck again.
+- The second draft joined two older ideas (every generic failure reason gets one planner-checked physical change;
+  name the item before agreeing to a new target). It came out 0.011 lower on the procedures the library had not
+  seen, almost all of it in one night. Joining older ideas that were each "not shown" did not make them show.
+- **Asking for help did not pay.** With help on, each set of files turned 3 to 5 lost orders into wins over two
+  nights and lost 2 to 7 orders that it wins with help off. The champion's own first nights in that run gave the
+  same picture (0 of 15 losses turned). Why is not known: whether help is asked at the wrong moment, or the answer is applied in a way that
+  disturbs a routine that would have finished. A draft that makes help pay, or stops asking where it costs, has
+  room that polish of a winning routine does not have.
+- **This run is harder and measures more carefully.** The champion starts near three quarters on the overall
+  measure, and loses about one order in three with help off on procedures its library has not seen: there is room,
+  where the last run had almost none. One draft per round of drafts is measured, the one named first; the others
+  wait in a queue and are not lost. It goes through 12 nights and is compared with 14 nights of the unchanged files.
+  At that size a change worth 0.02 on the overall measure shows about three times in four, and an unchanged set of
+  files is promoted less than one time in ten. A change worth less than 0.02 will not show.
+
+### How the last run's drafts were measured, and what the promotion before it turned out to be (Nov 24-25, the last run)
 
 - The last run's promotion was checked afterwards on procedures that were never used to choose it. There it came out
   the same as the library it started from (a difference under 0.001). Its gain on the choosing measure was the luck
