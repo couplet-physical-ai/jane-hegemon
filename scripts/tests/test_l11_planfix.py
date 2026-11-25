@@ -419,3 +419,80 @@ class NeverHeld(unittest.TestCase):
                 {"lineage": 10, "first_time": {"f_heldout": 0.9}, "final": "ADOPTED"}))
             (runs / "lineage-10" / "final.json").write_text("{}")
             self.assertTrue(self.v(["T549"], runs)["T549"]["held"])       # promoted: scored at the final
+
+
+class Held(World, unittest.TestCase):
+    """--hold (Hegemon + overseer, Nov 25): held for THIS lineage only (era2.held): out of every draw, counts for
+    nothing, never in era2.withdrawn or era2.reserve; apply_cuts parks a held carried task in first_time_carry (its
+    sealed_carry record untouched). The driver half (scripts/lineages.py exam_kept_out / drop_kept_out) follows after
+    lineage 10's verdict."""
+
+    def test_held_ready_task_never_drawn_and_never_withdrawn(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = fam_ft(self.plan(E2, 11, Path(d) / "a")["exam"], 5)
+            (u,) = sorted({"T802", "T803", "T804", "T805"} - set(base))
+            w = base[0]
+            out = self.plan(E2, 11, Path(d) / "b", held={w: "for lineage 12 (test)"})
+            e, r = out["exam"], out["report"]
+            self.assertEqual(fam_ft(e, 5), sorted(set(base) - {w} | {u}))
+            self.assertNotIn(w, E2.exam_ids(e))
+            self.assertNotIn(w, e["era2"].get("withdrawn") or {})
+            self.assertNotIn(w, e["era2"]["reserve"])
+            self.assertEqual(e["era2"]["held"], {w: {"lineage": 11, "why": "for lineage 12 (test)", "never_scored": True}})
+            self.assertEqual(r["held_tasks"], {w: "for lineage 12 (test)"})
+            self.assertIn(f"held for lineage 11 only (era2.held;", E2.text_report(r))
+            self.assertEqual(FAM.check_exam(e), [])
+            from stage import l11keys as LK
+            self.assertEqual(LK.value_problems(e), [])
+            self.assertEqual(LK.key_set_problems(e), [])
+
+    def test_refusals(self):
+        with tempfile.TemporaryDirectory() as d:
+            ex, td, ledger, tg, used = self.make(Path(d))
+            for kw in ({"withdrawn": {"T803": "x"}}, {"reserved": {"T803": "x"}}, {"asserted": ["T803"]}):
+                with self.assertRaises(ValueError):
+                    E2.plan_step(3, 11, ex, td, ledger, used, held={"T803": "h"}, **kw)
+            with self.assertRaises(ValueError):   # lineage m's known task is not a first-time candidate
+                E2.plan_step(3, 11, ex, td, ledger, used, held={"T401": "h"})
+            with self.assertRaises(ValueError):
+                E2.plan_step(2, 10, ex, td, ledger, used, held={"T803": "h"})
+            (td / "diversity-ledger.json").write_text(json.dumps(ledger))
+            exams = Path(d) / "pack" / "exams"
+            exams.mkdir(parents=True)
+            (exams / "lineage-9.json").write_text(json.dumps(ex))
+            (exams / "lineage-10.json").write_text(json.dumps(ex))
+            from stage import neverheld as NH
+            with mock.patch.object(E2, "REPO", Path(d)), mock.patch.object(E2, "used_ids", lambda *_a: used), \
+                    mock.patch.object(NH, "verdicts", lambda *_a, **_k: {}):
+                a = ["--tasks-dir", str(td), "--targets", json.dumps(tg), "--lanes", "70"]
+                self.assertEqual(E2.main(["plan", "--step", "2"] + a + ["--hold", "T803:h"]), 2)
+                for other in (["--withdraw", "T803:w"], ["--reserve", "T803:r"], ["--first-time", "T803"]):
+                    self.assertEqual(E2.main(["plan", "--step", "3"] + a + ["--hold", "T803:h"] + other), 2)
+                self.assertEqual(E2.main(["plan", "--step", "3"] + a + ["--hold", "T803"]), 2)
+                self.assertEqual(E2.main(["plan", "--step", "3"] + a + ["--hold", "T803:h"]), 0)
+            self.assertFalse((exams / "lineage-11.json").exists())
+
+    def test_apply_cuts_parks_a_held_carry_and_trim_never_takes_it(self):
+        """A Vault carry (D44) arriving at the 10 -> 11 boundary in first_time.tasks: held for lineage 11, it waits in
+        first_time_carry, never the reserve, before the trim counts the family; another lineage's hold is inert."""
+        spec = {"conditions": ["nominal", "v:a"], "profiles": ["reg", "hard"], "family": 5}
+        e = {"era": 2, "families": [0, 5], "era2": {"reserve": {}, "targets": {"5": {"known": 5, "first_time": 1}},
+                                                     "held": {"T549": {"lineage": 11, "why": "retained branch",
+                                                                       "never_scored": True}}},
+             "first_time": {"tasks": {"T549": dict(spec), "T850": dict(spec)}, "dev": ["T549", "T850"],
+                            "sealed_carry": {"lineage": 10, "tasks": 2}}}
+        out, info = E2.apply_cuts(e, 11)
+        self.assertEqual(sorted(out["first_time"]["tasks"]), ["T850"])
+        self.assertEqual(out["first_time"]["dev"], ["T850"])
+        self.assertEqual(out["first_time"]["sealed_carry"], {"lineage": 10, "tasks": 2})
+        self.assertEqual(out["first_time_carry"]["tasks"], {"T549": spec})
+        self.assertIn("wait, unseen", out["first_time_carry"]["why"])
+        self.assertNotIn("T549", out["era2"]["reserve"])
+        self.assertEqual(info["held"], ["T549"])
+        self.assertEqual(E2.apply_cuts(out, 11)[0], out)                       # idempotent
+        self.assertEqual(E2.apply_cuts(e, 12)[0]["first_time"]["tasks"], e["first_time"]["tasks"])   # lineage 12: inert
+        exam_n = {**e, "first_time": {"tasks": {"T850": dict(spec)}}}
+        fin, tinfo = E2.trim_first_time(exam_n, e, 11)                         # T549 newer? it is parked before the trim
+        self.assertEqual(sorted(fin["first_time"]["tasks"]), ["T850"])
+        self.assertIn("T549", fin["first_time_carry"]["tasks"])
+        self.assertNotIn("T549", fin["era2"]["reserve"])
