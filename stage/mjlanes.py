@@ -416,6 +416,9 @@ class MjBoxOps(L.BoxOps):
     def launch(self, b: dict, lane: dict) -> int:
         box = L.FleetView.box_obj(b)
         src = lane.get("mj_src_content") or want_src(self.scene_sha256)   # the bundle ensure_ready checked
+        if L.ES.on():   # D108 rule 11(b): no sandbox for a MuJoCo episode yet, so under the key it never starts
+            raise RuntimeError(f"launch {lane['name']} on {b['name']}: the episode sandbox is on and does not cover "
+                               "MuJoCo lanes (floor/epsandbox.py): not started")
         rc, out, err = B.bash(box, L.launch_script(mj_lane(lane, self.scene_sha256, src)), 90)
         pid = B._marked(out, "LAUNCHED")
         if rc != 0 or not pid or not pid.isdigit():
