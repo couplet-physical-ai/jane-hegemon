@@ -13,7 +13,7 @@
  "challenges": [
   {
    "condition": "v:in_caddy",
-   "what": "the wiper is not in its tray: someone dropped it into the narrow caddy beside it, where only the top of its handle shows above the rim and there is no room for the fingers round it; the robot has to find it, lift it out by the top of the handle into its tray, take it properly, wipe and put it back"
+   "what": "the wiper is not in its tray: someone dropped it into the narrow caddy beside it, where only the top of its handle shows above the rim and there is no room for the fingers round it; the robot has to lift it out by the top of the handle into its tray, take it properly, wipe and put it back"
   },
   {
    "condition": "v:turned",
@@ -190,7 +190,8 @@
    "hover_m": 0.015,
    "total_h": 0.05,
    "clear": true,
-   "find": true,
+   "find": false,
+   "find_auto": true,
    "square": {
     "yaw_deg": 0.0,
     "tol_deg": 45.0
