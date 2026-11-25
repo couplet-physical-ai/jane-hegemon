@@ -7859,9 +7859,9 @@ after a call to Jane, scripted teacher 14 of 16, reference 0 of 16.
    unchanged). In-hand still has no task that is not dim; its two authored tasks (ruling 8) are in normal or bright
    light.
 6. **Known tasks the seed wins in every cell go to the reserve.** Thirteen tasks won every lineage-10 generation-0
-   dev cell with help off on both nights (744 of 744): T501, T531, T533, T563 (pick-and-place); T916 (insertion,
+   dev cell with help off on both nights (792 of 792): T501, T531, T533, T563 (pick-and-place); T916 (insertion,
    nominal only); T933, T935 (articulated); T956, T958 (tool use); T871, T975, T976, T979 (in-hand). They carry no
-   information and cost 148 cells a night library. **Conditional:** T954 (72 of 72), T978 (71 of 72) and T831 (70
+   information. **Conditional:** T954 (72 of 72), T978 (71 of 72) and T831 (70
    of 72) also leave, each only if a new first-time task of its family (tool use, in-hand, articulated) is READY
    and enters the plan at the freeze. Kept: P4a with its regression scenarios, T567, T576 | T914, T917 | T831,
    T932, T937 | T953, T954 | T965 | T872, T873, T978 | T881, T984 | T994.
