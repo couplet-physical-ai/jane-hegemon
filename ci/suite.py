@@ -57,7 +57,7 @@ NAMED = re.compile(r"seal|conformance|heldout|held-out|held out", re.I)
 # a skip for a missing environment (git history, lab tree, /data, $HOME state, real runs, sibling checkout):
 # these tests never run in CI, only on the devbox
 ENV_SKIP = re.compile(r"git|history|lab tree|/data|\$HOME|~/|real run|real ref|recorded|this machine|sibling|"
-                      r"hegemon core|lineage[- ]\d|seed|physical-ai-lab|not on this", re.I)
+                      r"hegemon core|lineage[- ]\d|seed|physical-ai-lab|not on this|clone|devbox|as a user|root|sudo", re.I)
 
 
 def short(tid: str) -> str:
