@@ -7636,6 +7636,39 @@
     "reorient"
    ],
    "source": "tasks/T883/task.json"
+  },
+  {
+   "task": "T886",
+   "title": "Pack the sleeve box in the packing tray for the loan",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "place",
+    "sort"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "lying flat on the deck; packed flat in a shallow tray"
+    },
+    {
+     "class": "carton",
+     "colour": "white, orange band",
+     "material": "printed board",
+     "state": "another loan's box left in the tray (v:other_loan): carried to the returns mat first"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "clear_landing",
+   "challenge_recoveries": [
+    "clear_landing"
+   ],
+   "source": "tasks/T886/task.json"
   }
  ]
 }
