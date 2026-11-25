@@ -14,6 +14,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -25,6 +26,16 @@ from stage import cellpkg as CP
 
 REPO = Path(__file__).resolve().parents[2]
 L11 = REPO / "pack" / "exams" / "lineage-11.json"
+
+
+def has_origin_main() -> bool:
+    """True in a git checkout with origin/main (the devbox); False in the CI container (/src, no .git)."""
+    try:
+        return subprocess.run(["timeout", "30", "git", "-C", str(REPO), "rev-parse", "--verify", "-q", "origin/main"],
+                              capture_output=True, stdin=subprocess.DEVNULL, timeout=60,
+                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def known_l11() -> list[str]:
@@ -148,10 +159,13 @@ class Strip(Env):
     def test_put_strips_only_under_the_key(self):
         d = fake_pkg(self.tmp)
         sent: list = []
-        with mock.patch.object(CP, "_ssh_bytes", lambda box, remote, data, t: sent.append(data) or (0, "ok", "")):
-            box = mock.Mock()
-            box.name = "b"
-            spec = {"task": "T001", "batch_module": "tasks.kit.batch", "params": {"kit": {"tid": "T001"}}}
+        box = mock.Mock()
+        box.name = "b"
+        spec = {"task": "T001", "batch_module": "tasks.kit.batch", "params": {"kit": {"tid": "T001"}}}
+        # The test's own sealed set (made-up id T999, named in the fake package's comments): put() under the key refuses
+        # without one, and the real one comes from git history (absent in the CI container; covered by SealedCheck).
+        with mock.patch.object(CP, "_ssh_bytes", lambda box, remote, data, t: sent.append(data) or (0, "ok", "")), \
+                mock.patch.object(CP, "sealed_all", return_value=["T999"]):
             self.exam(False)
             r0 = CP.put(box, "lane-1", [spec], allowed={"T001": d})
             self.exam(True)
@@ -243,6 +257,9 @@ class SealedCheck(Env):
         self.assertIn("T001/task.json", str(cm.exception))
         self.assertNotIn("T999", str(cm.exception))
 
+    @unittest.skipUnless(has_origin_main(), "no git repository with origin/main (CI container): the lineage-11 sealed set "
+                         "is read from the exam's committed revisions, so NOT checked here: that lineage 11's box "
+                         "packages name no sealed task once stripped (checked on the devbox)")
     def test_lineage11_box_packages_are_clean_once_stripped(self):
         from stage import firsttime as FT
         os.environ["JH_EXAM"] = str(L11)

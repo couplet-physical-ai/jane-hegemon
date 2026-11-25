@@ -178,13 +178,29 @@ def layout(root: Path, lane: str = LANE) -> dict:
     return {"H": H, "lab": lab, "src": src, "ep": ep, "spec": spec, "argv": argv, "env": env}
 
 
+# The uid/gid plan_for reads (os.getuid/os.getgid) is pinned for these tests: the suite also runs as root (the CI
+# container), where the real ids are 0 and check_argv rightly refuses every plan ("the episode must drop root"), which
+# would also make the refusal tests pass for the wrong reason. A uid-0 plan is refused in test_root_plan_is_refused.
+NONROOT = 4242
+
+
 class Argv(Env):
-    def plan(self, l2=False, **kw):
-        x = layout(self.tmp)
-        p = ES.plan_for({"lane": LANE, "l2": l2}, x["argv"], x["spec"], home=str(x["H"]), env=x["env"], lab=str(x["lab"]),
-                        src=str(x["src"]), scratch=str(x["H"] / "jh/epsb/1-1"),
-                        launcher=str(x["src"] / "floor" / "epsandbox.py"), **kw)
+    def plan(self, l2=False, uid=NONROOT, gid=NONROOT, x=None, **kw):
+        x = x or layout(self.tmp)
+        with mock.patch.object(ES.os, "getuid", return_value=uid), mock.patch.object(ES.os, "getgid", return_value=gid):
+            p = ES.plan_for({"lane": LANE, "l2": l2}, x["argv"], x["spec"], home=str(x["H"]), env=x["env"],
+                            lab=str(x["lab"]), src=str(x["src"]), scratch=str(x["H"] / "jh/epsb/1-1"),
+                            launcher=str(x["src"] / "floor" / "epsandbox.py"), **kw)
         return x, p
+
+    def test_root_plan_is_refused(self):
+        x, p = self.plan()
+        self.assertEqual((p["uid"], p["gid"]), (NONROOT, NONROOT))   # plan_for takes the batch's own ids
+        ES.check_argv(ES.sandbox_argv(p, ["timeout", "1"]), p)
+        for uid, gid in ((0, 0), (0, NONROOT), (NONROOT, 0)):   # a batch running as root: the episode would keep it
+            _, q = self.plan(uid=uid, gid=gid, x=x)
+            with self.assertRaisesRegex(ES.SandboxError, "must drop root", msg=(uid, gid)):
+                ES.check_argv(ES.sandbox_argv(q, ["timeout", "1"]), q)
 
     def test_episode_argv(self):
         a = ["timeout", "60", "/py", "-m", "tasks.kit.episode", "--spec", "/x/spec.json"]
