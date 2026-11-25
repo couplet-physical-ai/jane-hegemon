@@ -243,9 +243,9 @@ def plan_for(cfg: dict, argv: list[str], spec: dict, *, home: str | None = None,
     rel = ep[len(runs) + 1:].split("/") if _under(ep, runs) else []
     if len(rel) < 3 or rel[1] != lane or _real(os.path.dirname(spec_path)) != ep:
         raise SandboxError(f"episode dir {ep} is not in this lane's run dir")
-    if lab is None:
-        import learning   # noqa: PLC0415 - the lab tree the batch runs in
-        lab = str(Path(learning.__file__).resolve().parents[1])
+    if lab is None:   # the lab tree the batch runs in (learning/ is a namespace package: no learning.__file__)
+        from learning.eval import batch as _lab_batch   # noqa: PLC0415
+        lab = str(Path(_lab_batch.__file__).resolve().parents[2])
     if src is None:
         src = str(Path(__file__).resolve().parents[1])
     lab, src = _real(lab), _real(src)
