@@ -467,6 +467,28 @@ def supersedes_of(tj: dict | None) -> list[str]:
     return [str(x) for x in (s if isinstance(s, list) else [s] if s else []) if TID_RE.match(str(x))]
 
 
+def derived_parent(tj: dict | None) -> str | None:
+    """The TID a task.json says it is a re-id of (`"derived_from": "T972"` or {"task": "T972", ...}), else None."""
+    d = (tj or {}).get("derived_from")
+    t = d.get("task") if isinstance(d, dict) else d
+    return str(t) if t and TID_RE.match(str(t)) else None
+
+
+def reids_of(ready: dict[str, dict], used: set[str], withdrawn: dict | None) -> dict[str, str]:
+    """D127 (Hegemon, Nov 25 03:07Z): {re-id TID: parent TID} of the READY tasks whose task.json `derived_from` names a
+    task that (i) was in an earlier lineage's frozen exam (`used`) and (ii) is on this plan's withdrawn list. Such a task
+    takes its parent's place ONE FOR ONE in the note-9 lighting rules (B, C and the dim share): it counts exactly as
+    the parent did, adds no new dim share, and is not "an entered family's new task". One re-id per parent (the lowest
+    TID); every other derived task goes through the gate as any new task."""
+    wd = withdrawn or {}
+    out: dict[str, str] = {}
+    for t in sorted(ready):
+        p = derived_parent(ready[t])
+        if p and p != t and p in used and p in wd and p not in out.values():
+            out[t] = p
+    return out
+
+
 def superseded_in(tasks_dir: Path, tids) -> dict[str, str]:
     """{old: new} for every `new` of tids whose tasks/<new>/task.json supersedes `old` (first one wins, sorted)."""
     out: dict[str, str] = {}
@@ -842,15 +864,20 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         except FAM.Era2Error:
             continue
     led_idx = {e.get("task"): e for e in ledger.get("tasks") or []}
+    reid = reids_of(ready, used, withdrawn)   # D127: re-ids of withdrawn admitted tasks are not new tasks to the gate
+    if reid:
+        report["reid"] = {t: f"re-id of {p} (lighting: counted as its parent)" for t, p in sorted(reid.items())}
     mix = DIV.lighting_mix(step, {f: [(t, (led_idx.get(t) or {}).get("lighting_label") or "?")
-                                       for t in sorted(ts) if "family" in ready[t]]
-                                  for f, ts in by_fam.items() if f in tg and any("family" in ready[t] for t in ts)})
+                                       for t in sorted(ts) if "family" in ready[t] and t not in reid]
+                                  for f, ts in by_fam.items() if f in tg and any("family" in ready[t] and t not in reid
+                                                                                 for t in ts)})
     report["lighting_mix"] = mix
     light_viol: dict[int, list[dict]] = {}
     for v in mix["violations"]:
         if mix["gate"] and v["family"] is not None and int(v["family"]) != 0:
             light_viol.setdefault(int(v["family"]), []).append(v)
-    label = lambda t: (led_idx.get(t) or {}).get("lighting_label") or "?"   # noqa: E731
+    # D127: a re-id reads as its parent
+    label = lambda t: (led_idx.get(reid.get(t, t)) or {}).get("lighting_label") or "?"   # noqa: E731
     known_new: dict[str, dict] = {}
     ft_new: dict[str, dict] = {}
     widths = {"dev": int((exam_m.get("dev_reps") or {}).get("default") or exam_m["reps"]), "guard": int(exam_m["reps"]),
@@ -874,7 +901,8 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     # Hegemon (Nov 24 ~11:58Z, restated 13:18Z): rule C (a bright or variable task) is read on the family AS IT ENTERS:
     # an entered family whose carried tasks (lineage m's, coming back by graduation) include a bright or variable one
     # meets it, whatever its new tasks' light
-    lit_carried = {f: sorted(t for t in ts if t not in wd and label(t) in ("bright", "variable"))
+    lit_carried = {f: sorted([t for t in ts if t not in wd and label(t) in ("bright", "variable")]
+                             + [r for r, p in reid.items() if p in ts and label(p) in ("bright", "variable")])
                    for f, ts in carried.items() if f in fams_m and f != 0}
     for f, lit in lit_carried.items():
         if lit and f in light_viol:
@@ -905,9 +933,10 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
             if allow_short and rules == {"C"}:   # D99 note 25: only the bright-or-variable miss; non-dim new tasks go in
                 lighting_missed[str(f)] = msgs
             elif existing:   # an entered family stays (its tasks come back by graduation); its NEW tasks wait
-                held_new[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "ready": len(pool),
-                                    "lighting": msgs, "waiting": pool}
-                pool = []
+                waiting = [t for t in pool if t not in reid]   # D127: a re-id is not a new task; it does not wait
+                held_new[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "ready": len(waiting),
+                                    "lighting": msgs, "waiting": waiting}
+                pool = [t for t in pool if t in reid]
             else:            # a new family waits for a lit task
                 fams.remove(f)
                 held[str(f)] = {"name": FAM.FAMILIES[f], "short": FAM.SHORT[f], "ready": len(pool), "lighting": msgs}
@@ -915,8 +944,8 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         if mix["gate"] and f != 0 and pool:   # D99 note 25: no dim task takes the family's dim share over half
             sup_t = {t: set(supersedes_of(ready[t])) for t in pool}
             base = [t for t in carried.get(f, []) if t not in wd]
-            acc: list[str] = []
-            for t in sorted(pool, key=lambda t: (label(t) == "dim", t)):
+            acc: list[str] = [t for t in sorted(pool) if t in reid]   # D127: in its parent's place, never refused
+            for t in sorted((t for t in pool if t not in reid), key=lambda t: (label(t) == "dim", t)):
                 if label(t) == "dim":
                     gone = set().union(sup_t[t], *(sup_t[a] for a in acc))
                     fam_now = [b for b in base if b not in gone] + acc + [t]
@@ -1229,6 +1258,8 @@ def text_report(r: dict) -> str:
                    f"D99 note 25)")
     for t, why in (r.get("reflex_only") or {}).items():
         out.append(f"  {t}: an extra, not counted toward a minimum (D99 note 26): {why}")
+    for t, why in (r.get("reid") or {}).items():
+        out.append(f"  {t}: {why} (D127)")
     if r.get("open_conditions"):
         oc = r["open_conditions"]
         out.append(f"  D111: {sum(len(v) for v in oc.values())} condition(s) of {len(oc)} task(s) have no recorded win and "

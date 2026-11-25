@@ -70,7 +70,8 @@
    "sha256": [
     "6a4e261a98d0c11ae62dafcb9b777e09b7db125b7c078e12d841cf7b557360c7",
     "92e6fd1912ac5669a087dcfd754db15d07b5b7bc1dbd91b922011a29eb5cf76d",
-    "59e544d2b01c7f0a1b014d95cc5449059193f304441d8c2c61ffaa4ab0154e00"
+    "59e544d2b01c7f0a1b014d95cc5449059193f304441d8c2c61ffaa4ab0154e00",
+    "1f1798c6d7ca68a61302a0e6fab869e65a19b1ea4844ac607a95d141aaa807f5"
    ],
    "rule": "the task id (sup.task)",
    "match": "task = getattr\\(sup, \"task\", None\\)$",
@@ -78,7 +79,7 @@
     "wide"
    ],
    "reason": "r2.procedure(sup): only to test == \"P4a\" (jane_lib.r1_decides -> jl_r1::decides_for); any other id gets the generic library (audit A.0)",
-   "reviewer": "jh-id-close, Nov 24 07:50Z, against the audit's A.0 (diag/first-time-id-trace.md) and the file itself; Hegemon 08:04Z (night 0's r3.py: byte-identical to the seed's r2.py); +59e544d2 (lineage 9 g1-6d9924408f69acc4 night 1's library/r3.py) by Hegemon, Nov 24 11:10Z, AFTER a hit: diffed against the reviewed 6a4e261a: 12 lines differ, all in the two CPU-check helpers (try/except OSError rewritten as is_file() tests on the same two files, the library's own build stamp and /proc/cpuinfo); procedure(), make() and every other line identical; no new read"
+   "reviewer": "jh-id-close, Nov 24 07:50Z, against the audit's A.0 (diag/first-time-id-trace.md) and the file itself; Hegemon 08:04Z (night 0's r3.py: byte-identical to the seed's r2.py); +59e544d2 (lineage 9 g1-6d9924408f69acc4 night 1's library/r3.py) by Hegemon, Nov 24 11:10Z, AFTER a hit: diffed against the reviewed 6a4e261a: 12 lines differ, all in the two CPU-check helpers (try/except OSError rewritten as is_file() tests on the same two files, the library's own build stamp and /proc/cpuinfo); procedure(), make() and every other line identical; no new read; +1f1798c6 (lineage 10 generation 0 night 0's library/r4.py) by Hegemon, Nov 25 02:55Z, AFTER a hit (exit 3 at 22:55Z Nov 24): diffed against the reviewed 6a4e261a (night 1's r4.py): 7 lines differ, all in the two CPU-check helpers (is_file() tests in place of try/except, an isinstance check on the build stamp), the same two reads; lines 1-13 and everything after the helpers identical"
   },
   {
    "id": "generic-task-module",
@@ -119,7 +120,8 @@
    "sha256": [
     "6a4e261a98d0c11ae62dafcb9b777e09b7db125b7c078e12d841cf7b557360c7",
     "92e6fd1912ac5669a087dcfd754db15d07b5b7bc1dbd91b922011a29eb5cf76d",
-    "59e544d2b01c7f0a1b014d95cc5449059193f304441d8c2c61ffaa4ab0154e00"
+    "59e544d2b01c7f0a1b014d95cc5449059193f304441d8c2c61ffaa4ab0154e00",
+    "1f1798c6d7ca68a61302a0e6fab869e65a19b1ea4844ac607a95d141aaa807f5"
    ],
    "rule": "absolute path",
    "match": "Path\\(\"/proc/cpuinfo\"\\)",
@@ -128,7 +130,7 @@
     "narrow"
    ],
    "reason": "the x86-64-v3 CPU feature check before the extension loads",
-   "reviewer": "jh-id-close, Nov 24 07:50Z, against the audit's A.0 (diag/first-time-id-trace.md) and the file itself; Hegemon 08:04Z (night 0's r3.py: byte-identical to the seed's r2.py); +59e544d2 (lineage 9 g1-6d9924408f69acc4 night 1's library/r3.py) by Hegemon, Nov 24 11:10Z, AFTER a hit: diffed against the reviewed 6a4e261a: 12 lines differ, all in the two CPU-check helpers (try/except OSError rewritten as is_file() tests on the same two files, the library's own build stamp and /proc/cpuinfo); procedure(), make() and every other line identical; no new read"
+   "reviewer": "jh-id-close, Nov 24 07:50Z, against the audit's A.0 (diag/first-time-id-trace.md) and the file itself; Hegemon 08:04Z (night 0's r3.py: byte-identical to the seed's r2.py); +59e544d2 (lineage 9 g1-6d9924408f69acc4 night 1's library/r3.py) by Hegemon, Nov 24 11:10Z, AFTER a hit: diffed against the reviewed 6a4e261a: 12 lines differ, all in the two CPU-check helpers (try/except OSError rewritten as is_file() tests on the same two files, the library's own build stamp and /proc/cpuinfo); procedure(), make() and every other line identical; no new read; +1f1798c6 (lineage 10 generation 0 night 0's library/r4.py) by Hegemon, Nov 25 02:55Z, AFTER a hit (exit 3 at 22:55Z Nov 24): diffed against the reviewed 6a4e261a (night 1's r4.py): 7 lines differ, all in the two CPU-check helpers (is_file() tests in place of try/except, an isinstance check on the build stamp), the same two reads; lines 1-13 and everything after the helpers identical"
   },
   {
    "id": "own-test-import",
