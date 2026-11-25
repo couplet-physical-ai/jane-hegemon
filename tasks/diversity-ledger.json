@@ -7430,13 +7430,13 @@
      "class": "door",
      "colour": "grey, chrome pull",
      "material": "steel",
-     "state": "narrow right door whose strip laps over the left door's edge: standing open (nominal, v:blocked) or shut, swung open first (v:shut, v:shut_blocked)"
+     "state": "narrow right door whose strip laps over the left door's edge: standing open (nominal) or shut, swung open first (v:shut, v:shut_blocked)"
     },
     {
      "class": "carton",
      "colour": "white, teal band",
      "material": "corrugated board",
-     "state": "carton of chair glides set inside the wide door's arc (v:blocked, v:shut_blocked)"
+     "state": "carton of chair glides set inside the wide door's arc (v:shut_blocked)"
     }
    ],
    "scene_type": "workshop",
