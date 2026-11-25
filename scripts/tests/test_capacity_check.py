@@ -73,3 +73,30 @@ class Reap(unittest.TestCase):
                 out = C.reap()
             self.assertEqual(calls[0][1:], ["-m", "stage", "status", "--reap"])
             self.assertEqual(out, "reap: 2 -> 1 lane reservations")
+
+class RunLine(unittest.TestCase):
+    """jh-trace-lines (Nov 25): one dated line per run in JH_CAPACITY_LOG, `[ISO] checked: live X of planned Y lanes,
+    reaped N`, so a run is visible without the journal."""
+
+    def test_run_line(self):
+        import re
+        with tempfile.TemporaryDirectory() as d:
+            runs = Path(d)
+            (runs / "lineage-11").mkdir()
+            (runs / "lineage-11" / "capacity.json").write_text(json.dumps({"campaign": "jh-l1", "planned_lanes": 12}))
+            (runs / "lineage-10").mkdir()
+            (runs / "lineage-10" / "capacity.json").write_text(json.dumps({"campaign": "jh-l1", "planned_lanes": 6}))
+            (runs / "lineage-10" / "ended.json").write_text("{}")
+            st = {"boxes": [{"campaign": "jh-l1", "state": "running", "ready": True, "lanes": 6, "name": "a"},
+                            {"campaign": "jh-l1", "state": "stopped", "lanes": 6, "name": "b"}]}
+            line = C.run_line(st, runs, 3)
+            self.assertRegex(line, r"^\[\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\] checked: live 6 of planned 12 lanes "
+                                   r"\(lineage-11 LOW\), reaped 3$")
+            self.assertTrue(re.search(r"checked: no plan, reaped \?$", C.run_line(st, Path(d) / "none", None)))
+            self.assertIn("check FAILED: fleet status rc 1, reaped 0", C.run_line(None, runs, 0, "fleet status rc 1"))
+            log = Path(d) / "checked.log"
+            from unittest import mock
+            with mock.patch.dict(C.os.environ, {"JH_CAPACITY_LOG": str(log)}):
+                C.write_run_line(line)
+                C.write_run_line(line)
+            self.assertEqual(log.read_text().splitlines(), [line, line])

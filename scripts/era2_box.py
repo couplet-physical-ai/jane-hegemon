@@ -351,13 +351,34 @@ def locked():
         except FileNotFoundError:
             data = {"bookings": []}
         t = now()
+        before = {b.get("id"): b.get("expiry") for b in data.get("bookings", [])}
         data["bookings"] = [b for b in data.get("bookings", []) if _judge(b, t)]
+        _log_renewals(before, data["bookings"], t)
         try:
             yield data["bookings"]
         except Refused:   # a refusal changed nothing: the renewals / overrun marks / drops above are still written
             _write(p, data)
             raise
         _write(p, data)
+
+
+def _log_renewals(before: dict, bookings: list, t: float) -> None:
+    """One dated line per held / overrun booking whose stored expiry this call rolled forward (jh-trace-lines, Nov 25):
+    era2_dir()/renew.log `[ISO] renewed <id> to <ISO expiry> (<holder state>)`. A failed write never stops the call."""
+    lines = []
+    for b in bookings:
+        old = before.get(b.get("id"))
+        if old is not None and b.get("expiry", 0) > old:
+            lines.append(f"[{utc_iso(t)}] renewed {b['id']} to {utc_iso(b['expiry'])} (box {b.get('box_name') or b['box']}, "
+                         f"worker {b.get('worker')}, {hold_state(b, t) or ('run pid ' + str(b.get('pid')) if b.get('pid') else 'held')}" + (", OVERRUN" if b.get("overrun") else "") + ")")
+    if lines:
+        with contextlib.suppress(OSError):
+            with open(era2_dir() / "renew.log", "a") as f:
+                f.write("\n".join(lines) + "\n")
+
+
+def utc_iso(t: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
 def _write(p: Path, data: dict) -> None:
