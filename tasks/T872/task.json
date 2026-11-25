@@ -1,0 +1,562 @@
+{
+ "id": "T872",
+ "title": "Lay the piping-bag carton down label up in the kit tray",
+ "setting": "Restaurant cellar dry store at night, wire rack: the robot works on the rack's top deck (chrome wire shelving with a black hardboard liner, a white label holder strip with printed shelf labels along its front), a white carton of piping bags standing on one end on the deck with its green label facing the back, a shallow grey kit tray with a kit card on the deck's right end, an empty stand to the left, two lower decks of boxed stock, a roll of date labels, a bundle of bag ties and a delivery note on the deck's far half; pallets of paper sacks of rice and flour, steel shelving of catering cartons, wooden crates of potatoes and onions, a pallet of cased wine, a sack trolley, a stack of empty pallets and a stock rotation board around it.",
+ "lighting": "Night: the cellar's ceiling lights are off apart from two warm 2700 K tungsten bulkhead lights, one over the rack and one over the aisle, at low output, and the green exit sign. Dim and warm, with the sacks, the crates and the walls in shadow.",
+ "objects": [
+  "bag box: white carton of disposable piping bags with a dark green printed label on one big face and a plain white back with a barcode, 160 x 75 x 65 mm, 0.38 kg, standing on one end with its label facing the back of the deck",
+  "kit tray: shallow grey tray, 200 x 180 mm inside, 30 mm rim, on the deck's right end",
+  "(v:blocked) label box: white carton of day labels with a blue band, 80 x 60 x 35 mm, 0.12 kg, lying flat on the deck in front of the bag box"
+ ],
+ "goal": "The bag box lies flat in the kit tray with its label face up, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:facing",
+   "what": "the carton stands with its green label facing the robot: tipped toward the robot it would land label down, and it cannot be tipped away over the deck from there. The robot has to see which way the label faces, lift the carton a little by its top, turn it half round and set it down, then tip it over label up"
+  },
+  {
+   "condition": "v:blocked",
+   "what": "a small carton of day labels lies flat on the deck just in front of the standing carton, where it would land when tipped over: the robot has to notice it and move it aside first"
+  },
+  {
+   "condition": "v:facing_blocked",
+   "what": "the carton stands with its green label facing the robot, and a small carton of day labels lies flat on the deck just in front of it, where it would land when tipped over. The robot has to see which way the label faces, lift the carton a little by its top, turn it half round and set it down, notice the small carton and move it aside, then tip the carton over label up"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:facing",
+  "v:blocked",
+  "v:facing_blocked"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:facing": "isaac",
+  "v:blocked": "isaac",
+  "v:facing_blocked": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T972.routine:Routine",
+ "gt": "tasks.T972.gt:score",
+ "horizon_s": 300.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Restaurant cellar dry store, wire rack: the carton of disposable piping bags for the pastry section (white carton with a dark green label on one big face, about 160 x 75 x 65 mm) has been left standing on one end on the top deck. Lay it down flat in the shallow grey kit tray on the right end of the deck with the green label facing up. Anything else on the deck stays on the deck.",
+ "station_label": "Exowatt Austin restaurant cellar dry store, wire rack",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "bag_box": {
+    "at": [
+     0.53,
+     -0.125,
+     0.866
+    ],
+    "yaw_deg": -5,
+    "rpy_deg": [
+     0,
+     90,
+     0
+    ],
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "label_box": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:facing": {
+    "items": {
+     "bag_box": {
+      "at": [
+       0.525,
+       -0.125,
+       0.866
+      ],
+      "yaw_deg": 175,
+      "rpy_deg": [
+       0,
+       90,
+       0
+      ],
+      "jitter_xy": [
+       0.003,
+       0.003
+      ],
+      "jitter_yaw_deg": 4
+     }
+    }
+   },
+   "v:blocked": {
+    "items": {
+     "label_box": {
+      "absent": false,
+      "at": [
+       0.42,
+       -0.12,
+       0.8035
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   },
+   "v:facing_blocked": {
+    "items": {
+     "bag_box": {
+      "at": [
+       0.525,
+       -0.125,
+       0.866
+      ],
+      "yaw_deg": 175,
+      "rpy_deg": [
+       0,
+       90,
+       0
+      ],
+      "jitter_xy": [
+       0.003,
+       0.003
+      ],
+      "jitter_yaw_deg": 4
+     },
+     "label_box": {
+      "absent": false,
+      "at": [
+       0.42,
+       -0.12,
+       0.8035
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.006,
+       0.006
+      ],
+      "jitter_yaw_deg": 10
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "bag_box",
+   "size": [
+    0.16,
+    0.075,
+    0.065
+   ],
+   "mass": 0.38,
+   "mu": 0.5,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    -0.02
+   ],
+   "half": [
+    0.17,
+    0.17
+   ],
+   "surface_z": 0.786
+  },
+  "place": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.79,
+   "drop_clear": 0.012
+  },
+  "place_check": {
+   "center": [
+    0.45,
+    -0.3
+   ],
+   "half": [
+    0.085,
+    0.075
+   ],
+   "surface_z": 0.79
+  },
+  "flip": {
+   "label_rgb": [
+    46,
+    107,
+    58
+   ],
+   "plain_rgb": [
+    236,
+    235,
+    229
+   ],
+   "steps": 9,
+   "grip_from_top": 0.035,
+   "back_m": 0.07
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.06,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "movable": [
+   "label_box"
+  ],
+  "aside": {
+   "center": [
+    0.44,
+    0.09
+   ],
+   "half": [
+    0.02,
+    0.02
+   ],
+   "surface_z": 0.786,
+   "drop_clear": 0.01
+  },
+  "item_sizes": {
+   "label_box": [
+    0.08,
+    0.06,
+    0.035
+   ]
+  }
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "bag_box_in_the_kit_tray",
+    "kind": "in_region",
+    "object": "bag_box",
+    "region": {
+     "center": [
+      0.45,
+      -0.3,
+      0.8225
+     ],
+     "half": [
+      0.095,
+      0.085,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "label_face_up",
+    "kind": "face_up",
+    "object": "bag_box",
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "max_tilt_deg": 15
+   },
+   {
+    "name": "bag_box_at_rest",
+    "kind": "at_rest",
+    "object": "bag_box"
+   },
+   {
+    "name": "bag_box_released",
+    "kind": "released",
+    "object": "bag_box"
+   },
+   {
+    "name": "label_box_on_the_deck",
+    "kind": "in_region",
+    "object": "label_box",
+    "region": {
+     "center": [
+      0.56,
+      -0.02,
+      0.81
+     ],
+     "half": [
+      0.24,
+      0.46,
+      0.04
+     ]
+    },
+    "conditions": [
+     "v:blocked"
+    ]
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   -0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   0.05,
+   0.82
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#ecebe5"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#a8322c"
+   ],
+   "roughness": 0.5,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#cdc4b1"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#ece5d3",
+    "#e3dbc6",
+    "#e9e2d1",
+    "#e0d7c2",
+    "#c9a46e",
+    "#e8e1d0",
+    "#b48a58",
+    "#e2d9c4",
+    "#a57c4f"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#8a6a44",
+    "#9b7b4f"
+   ],
+   "roughness": 0.9,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#c0392b",
+    "#3a3d42"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.5,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#77716a",
+    "#5f5b54"
+   ],
+   "roughness": 0.6,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#5e4a33"
+   ],
+   "roughness": 0.8,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#2c5d8f",
+    "#5a1f2a",
+    "#2e8b57",
+    "#e9f4ec"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#1b1c1e"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#c8a640"
+   ],
+   "roughness": 0.25,
+   "metallic": 0.9,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f2f0e8",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#2e6b3a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    1.2,
+    2.75,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_BarelPlastic_A_01",
+   "at": [
+    -0.45,
+    1.6,
+    0.0
+   ],
+   "yaw_deg": 20
+  },
+  {
+   "asset": "wh:SM_CratePlastic_A_01",
+   "at": [
+    -0.5,
+    -1.5,
+    0.0
+   ],
+   "yaw_deg": 10
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.32,
+    1.0,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.15,
+    0.85,
+    0.0
+   ],
+   "yaw_deg": 25
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 11,
+ "dressing_level": 4,
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "origin": "era2-direct",
+ "family": 7,
+ "scene_sha256": {
+  "mjcf": "56706cc151978e1e853e5a8774aaed081a47b6fa6ba767e802d06e2a8c92bb87",
+  "usd": "32be959aa1fe1008e6d4b7d0a3b18164031271ce87af40bc5cab15625294614b",
+  "isaac": "72408500b174fc9e2e74f92ea0ee6e266def835e7c4c0ec15893f34c72b7c520",
+  "realism": "519e0c56ccc053aa2c42000955577f2e8d07cce2665c195f96805bc9b2e49b66",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "bb939afaf2853bfb1de2853c0f2a930da82a640e735bad50119ea2f7e4572ddd",
+  "realism4": "571c08599b2275b0fdf0b6673705be3fc22d159a551883c67ad0dab4608bc368"
+ },
+ "pool": "pending",
+ "derived_from": {
+  "task": "T972",
+  "by": "era2-l11-harden",
+  "at": "2026-11-25",
+  "why": "lineage 11 hardening (Hegemon 02:52Z route B): T972's package with its cut challenges restored on the non-latching FlipOverL10 (tasks.kit.inhand2; D111 ruling 5's latch fault) and one two-decision start state, v:facing_blocked. Everything Jane sees (work order, title, scene, objects, routine) is T972's; the layout jitter is its own (no variant_of).",
+  "jane_visible_identical": [
+   "title",
+   "work_order",
+   "setting",
+   "objects",
+   "goal",
+   "station_label",
+   "scene.orb",
+   "isaac/"
+  ]
+ }
+}

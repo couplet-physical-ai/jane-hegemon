@@ -758,6 +758,87 @@ class Lineage10Freeze(unittest.TestCase):
                 self.assertEqual(e["era2"]["withdrawn"], {"T607": "gone"})
 
 
+class ReIdLighting(unittest.TestCase):
+    """D127 (Hegemon, Nov 25 03:07Z): a READY task whose task.json `derived_from` names a task that was in an earlier
+    lineage's frozen exam AND is on this plan's withdrawn list takes its parent's place one for one in the note-9
+    lighting rules (B, C, dim share); nothing else is exempt."""
+
+    def world(self, d: Path, derived_from="T603", label="dim"):
+        ex, td, ledger, tg, used = Lineage10Freeze().world(d)
+        new = ftfakes.make_tasks(td, 1, first=705)
+        tj = json.loads((td / "T705" / "task.json").read_text())
+        c = tj["conditions"][1]
+        (td / "T705" / "task.json").write_text(json.dumps({
+            **tj, "family": 3, "origin": "era2-direct", "pool": "ready", "room": "room-T603", "authored_for": 5,
+            "derived_from": {"task": derived_from, "why": "test"},
+            "jane_smoke": {"lab": "0c2757a", c: "n 4: won with Jane calls 2, won with 0 calls 2, lost with calls 0, "
+                                                "lost with 0 calls 0"}}))
+        ledger["tasks"].append({"task": "T705", "lighting_label": label})
+        assert list(new) == ["T705"]
+        return ex, td, ledger, tg, used
+
+    def plan(self, d: Path, withdrawn: dict, **kw):
+        ex, td, ledger, tg, used = self.world(d, **kw)
+        return E2.plan_step(2, 10, ex, td, ledger, used, lanes=70, targets=tg, world_labs=["0c2757a"],
+                            withdrawn=withdrawn)
+
+    def test_exempt_re_id_joins_in_its_parents_place(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            out = self.plan(Path(d), {"T603": "replaced by T705 (D127)"})
+            e, r = out["exam"], out["report"]
+            self.assertEqual(r["reid"], {"T705": "re-id of T603 (lighting: counted as its parent)"})
+            self.assertIn("T705", e["graduated"]["tasks"])                 # joins as the family's direct-known task
+            self.assertEqual(e["graduated"]["tasks"]["T705"]["origin"], "era2-direct")
+            self.assertIn("3", r["held_new"])                              # family 3's NEW tasks still wait (rule C)
+            self.assertEqual(r["held_new"]["3"]["waiting"], ["T701", "T702"])
+            self.assertNotIn("T705", r.get("dim_refused", {}).get("3", []))
+            self.assertIn("T705: re-id of T603 (lighting: counted as its parent) (D127)", E2.text_report(r))
+            for row in r["lighting_mix"].get("rows", []) if isinstance(r["lighting_mix"].get("rows"), list) else []:
+                self.assertNotEqual(row.get("task"), "T705")
+
+    def test_parent_not_withdrawn_is_held_as_before(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            out = self.plan(Path(d), {})
+            e, r = out["exam"], out["report"]
+            self.assertNotIn("reid", r)
+            self.assertNotIn("T705", E2.exam_ids(e))
+            self.assertIn("T705", r["held_new"]["3"]["waiting"])
+
+    def test_parent_never_admitted_is_held_as_before(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            out = self.plan(Path(d), {"T699": "never in an exam"}, derived_from="T699")
+            e, r = out["exam"], out["report"]
+            self.assertNotIn("reid", r)
+            self.assertNotIn("T705", E2.exam_ids(e))
+            self.assertIn("T705", r["held_new"]["3"]["waiting"])
+
+    def test_one_for_one_and_only_new_tasks_count_in_the_mix(self):
+        """The only NEW task of a family being a re-id raises no lighting rule at all; a second task naming the same
+        parent goes through the gate as any new task."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            ex, td, ledger, tg, used = self.world(Path(d))
+            for t in ("T701", "T702"):   # family 3's two other new tasks leave the pool
+                tj = json.loads((td / t / "task.json").read_text())
+                (td / t / "task.json").write_text(json.dumps({**tj, "pool": "dropped"}))
+            ftfakes.make_tasks(td, 1, first=706)
+            tj = json.loads((td / "T706" / "task.json").read_text())
+            (td / "T706" / "task.json").write_text(json.dumps({**tj, "family": 3, "origin": "era2-direct",
+                                                               "pool": "ready", "room": "room-x", "authored_for": 5,
+                                                               "derived_from": "T603"}))
+            ledger["tasks"].append({"task": "T706", "lighting_label": "dim"})
+            r = E2.plan_step(2, 10, ex, td, ledger, used, lanes=70, targets=tg, world_labs=["0c2757a"],
+                             withdrawn={"T603": "replaced"})["report"]
+            self.assertEqual(r["reid"], {"T705": "re-id of T603 (lighting: counted as its parent)"})
+            self.assertEqual(r["held_new"]["3"]["waiting"], ["T706"])     # the second derived task is a new task
+            self.assertEqual(E2.reids_of({"T707": {"derived_from": "T603"}}, {"T603"}, {"T603": "x"}),
+                             {"T707": "T603"})
+            self.assertEqual(E2.reids_of({"T707": {"derived_from": "nonsense"}}, {"T603"}, {"T603": "x"}), {})
+
+
 class Supersedes(unittest.TestCase):
     """task.json `supersedes` (era2-f1-s2's T917 for T911, era2-f3-s2's T830 for T937): the plan retires the old task to
     the reserve (superseded_by), so neither the plan, nor the driver's graduation + rotation, nor the first-time trim
