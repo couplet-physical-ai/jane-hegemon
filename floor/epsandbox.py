@@ -211,6 +211,25 @@ def runtime_dirs(python: str, env: dict, home: str) -> list[str]:
     cands = [sys.prefix, sys.base_prefix, os.path.dirname(_real(python)), os.path.dirname(python)]
     for var in ("PYTHONPATH", "LD_LIBRARY_PATH"):
         cands += [x for x in (env.get(var) or "").split(":") if x]
+    try:   # a venv's interpreter home (uv: a symlinked dir beside the real install)
+        for ln in Path(sys.prefix, "pyvenv.cfg").read_text().splitlines():
+            if ln.split("=")[0].strip() == "home":
+                cands.append(ln.split("=", 1)[1].strip())
+    except OSError:
+        pass
+    p, seen = python, 0
+    while os.path.islink(p) and seen < 20:   # every hop of the interpreter's symlink chain, as written
+        p = os.path.join(os.path.dirname(p), os.readlink(p))
+        cands.append(os.path.dirname(os.path.abspath(p)))
+        seen += 1
+    more = []
+    for c in cands:   # a symlinked ancestor: bind its parent, so the link and its target both exist inside
+        a = os.path.abspath(os.path.expanduser(c))
+        while a not in ("/", home) and _under(a, home):
+            if os.path.islink(a):
+                more.append(os.path.dirname(a))
+            a = os.path.dirname(a)
+    cands += more
     jh = os.path.join(home, "jh")
     for c in cands:
         for p in {os.path.abspath(os.path.expanduser(c)), _real(c)}:
