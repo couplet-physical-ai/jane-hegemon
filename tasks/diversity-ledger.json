@@ -147,7 +147,7 @@
    "E2 step 3 wiping": "Era 2 step 3 (lineage 11), family 6 wiping and cleaning, first-time (era2-f6-s3, Nov 24): T961's admitted room and deck with a decision other than clearing the area (the wiper is not in its tray: kit:find_tool, kept in the task's own routine file); records on lab 0c2757a",
    "E2 step 3 multi-step": "Era 2 step 3, family 9 long multi-step jobs (era2-f9-s3, Nov 24, for lineage 11): T891, T890's keyed-turn job design re-staged in T988's admitted kitting room under its bright LED task lamp (authored_for 11)",
    "E2 step 3 lab handling": "Era 2 step 3 (lineage 11), family 8 precise lab handling (era2-f8-s3, Nov 24)",
-   "E2 step 3 hardening": "Era 2 step 3 (lineage 11) exam hardening (era2-l11-harden, Nov 25; Hegemon 02:52Z route B): T972/T973's admitted packages under new ids T872/T873 (everything Jane sees unchanged), their D111-cut challenges restored on the non-latching FlipOverL10 (tasks/kit/inhand2.py) plus one two-decision start state (v:facing_blocked: turn it round, then clear the landing); era2-direct known for lineage 11; T972/T973 withdrawn"
+   "E2 step 3 hardening": "Era 2 step 3 (lineage 11) exam hardening (era2-l11-harden, Nov 25; Hegemon 02:52Z route B): T972/T973's admitted packages under new ids T872/T873 (everything Jane sees unchanged), their D111-cut challenges restored on the non-latching FlipOverL10 (tasks/kit/inhand2.py) (a two-decision start state v:facing_blocked was authored and cut before admission: the teacher won 0 of 5); era2-direct known for lineage 11; T972/T973 withdrawn"
   },
   "objects": "each object the robot acts on (moves, opens, slides), challenge items included: {class, colour, material, state}; class is a short noun (carton, case, cup, ...), free text but reuse an existing class when one fits"
  },
@@ -7302,7 +7302,7 @@
      "class": "carton",
      "colour": "white, blue band",
      "material": "printed board",
-     "state": "small carton lying flat where the standing carton would land (v:blocked, v:facing_blocked)"
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
     }
    ],
    "scene_type": "kitchen",
@@ -7336,7 +7336,7 @@
      "class": "carton",
      "colour": "white, blue band",
      "material": "printed board",
-     "state": "small carton lying flat where the standing carton would land (v:blocked, v:facing_blocked)"
+     "state": "small carton lying flat where the standing carton would land (v:blocked)"
     }
    ],
    "scene_type": "warehouse",
