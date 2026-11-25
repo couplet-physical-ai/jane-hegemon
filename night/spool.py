@@ -40,6 +40,7 @@ discordant order's own run) and a warning when it ends after the night's deadlin
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import os
 import shutil
@@ -138,6 +139,8 @@ if __name__ == "__main__":
 '''
 
 WO = re.compile(r"^WO-\d{4}(-\d+)?$")
+# D132 (night/draftscan.py): what Jane reads when lab ops' code review refuses her library (no rule, no file, no id)
+SCAN_VOID_TEXT = "lab ops' code review refused this library; nothing more is rehearsed and nothing ships tonight"
 
 
 def _done(row: dict | None) -> str:
@@ -234,6 +237,150 @@ def score_repeated(cells: list[dict], res, reruns: list, wo_of: dict, rerun: int
     return {"orders": orders, "wins": wins, "losses": losses, "paired": paired, "usd": round(usd, 4),
             "first_pass_wins": fp["wins"], "first_pass_losses": fp["losses"], "first_pass_paired": fp["paired"],
             "reran": reran, "rerun": int(rerun), "repeats_run": len(reruns)}
+
+
+# D131 (amends D42 item 8): a rehearsal the night's end stops counts when its ship decision can no longer change.
+STATES = ("done", "not done", "disturbed station", "not run")   # what an unfinished cell may still become
+DECIDED_DEFER = "strict"   # D131 (S): an unfinished cell that could form a defer pair adds an unbounded count
+DEFER_MODES = ("strict", "cap", "finished")   # (C) and (F) are tested, not adopted (D131 "not adopted")
+
+
+def _unfinished(row: dict | None) -> bool:
+    """A cell the night's end stopped (or never started): no row, or a row the lane job cut at the deadline. A row that
+    ended invalid for any other reason is finished ("not run"), as it is today."""
+    return row is None or bool(row.get("cutoff"))
+
+
+def _majorities(states: list, runs: int) -> set:
+    """Every majority() one library's runs of an order can still reach; None in `states` = an unfinished run."""
+    known = [s for s in states if s is not None]
+    k = len(states) - len(known)
+    if not k:
+        return {majority(known, runs)}
+    out: set = set()
+    for combo in itertools.product(STATES, repeat=k):
+        out.add(majority(known + list(combo), runs))
+    return out
+
+
+def _wl(new: str, old: str) -> int:
+    return int(new == "done" and old in NOT_DONE) - int(old == "done" and new in NOT_DONE)
+
+
+def _defer_ok(nn: float, no: float, n: int, gate: dict) -> bool:
+    return bool(n) and nn / n <= no / n * float(gate["ratio"]) + float(gate["slack"])
+
+
+def decided_at_cap(cells: list[dict], first, reruns: list, rerun: int, *, floor: int, need: int | None = None,
+                   defer_gate: dict | None = None, defer_mode: str = DECIDED_DEFER, unsure_max: float | None = None,
+                   repeats_skipped: bool = False) -> dict:
+    """D131 (amends D42 item 8): is a rehearsal the night's end stopped already decided?
+
+    `first` = its first pass ({"new", "old"} rows), `reruns` = the repeats that ran (missing ones: every cell unfinished;
+    `repeats_skipped`: the repeats were skipped under rerun_min_s, those orders are "not run" as today, nothing open).
+    A cell is unfinished when it has no row or a cutoff row (_unfinished). Decided only when the first pass is complete
+    on both libraries and the ship check's every input that the unfinished repeat cells can move is the same under
+    every completion of them (each unfinished cell any of STATES, its l1_unsure count any value):
+      - wins - losses against the floor: each repeated order's (win - loss) over every reachable pair of majorities;
+      - the defer bound (D43), when the gate is on: a repeat pass of an order whose two rows could still both end valid
+        forms a pair; defer_mode "strict" (D131): its count is unbounded unless `unsure_max` gives a hard bound, so any
+        such pair leaves the gate open; "cap": the bound is the largest count of the rehearsal's finished rows;
+        "finished": only finished pairs are read (not adopted: the cut shifts are the slow ones);
+      - the orders minimum (`need`; ship_check's len(orders)): fixed by the request.
+    -> {"decided": "win" | "loss" | None, "why", "score" (wins / losses at their worst case for shipping, as
+    score_repeated reports them), "wl": [min, max], "defer": the worst case for shipping (or None), "first_pass":
+    {orders, done, cut}, "repeats": {cells, done, cut}}."""
+    if defer_mode not in DEFER_MODES:
+        raise ValueError(f"defer_mode {defer_mode!r}: one of {DEFER_MODES}")
+    R, runs = int(rerun), 1 + int(rerun)
+    fa = {a: _index(rs) for a, rs in rows_by_arm(first).items()}
+    passes = [{a: _index(rs) for a, rs in rows_by_arm(r).items()} if r is not None else {"new": {}, "old": {}}
+              for r in (reruns or [])]
+    if not repeats_skipped:
+        passes += [{"new": {}, "old": {}}] * max(0, R - len(passes))   # repeats the night's end never started
+    keys = [(str(c["scenario"]), int(c["seed"])) for c in cells]
+    fp_done = sum(1 for k in keys if not _unfinished(fa["new"].get(k)) and not _unfinished(fa["old"].get(k)))
+    out = {"first_pass": {"orders": len(keys), "done": fp_done, "cut": len(keys) - fp_done},
+           "repeats": {"cells": 0, "done": 0, "cut": 0}, "decided": None, "wl": None, "defer": None, "score": None}
+    disc = [k for k in keys if fp_done == len(keys) and _wl(_done(fa["new"][k]), _done(fa["old"][k])) != 0]
+    for k in disc:
+        for p in passes:
+            for a in ("new", "old"):
+                out["repeats"]["cells"] += 1
+                out["repeats"]["done"] += not _unfinished(p[a].get(k))
+    out["repeats"]["cut"] = out["repeats"]["cells"] - out["repeats"]["done"]
+    if fp_done < len(keys):
+        out["why"] = f"first pass incomplete ({fp_done} of {len(keys)} orders done on both libraries)"
+        return out
+    # wins - losses: worst and best case for shipping, order by order (orders are independent)
+    lo = hi = 0
+    worst_w = worst_l = 0
+    for k in keys:
+        if k not in disc or (repeats_skipped and not passes):
+            st = _wl(_done(fa["new"][k]), _done(fa["old"][k])) if k not in disc else 0   # skipped: "not run"
+            vals = {st}
+        else:
+            sn = [_done(fa["new"][k])] + [None if _unfinished(p["new"].get(k)) else _done(p["new"].get(k)) for p in passes]
+            so = [_done(fa["old"][k])] + [None if _unfinished(p["old"].get(k)) else _done(p["old"].get(k)) for p in passes]
+            vals = {_wl(a, b) for a in _majorities(sn, runs) for b in _majorities(so, runs)}
+        lo, hi = lo + min(vals), hi + max(vals)
+        worst_w += min(vals) == 1
+        worst_l += min(vals) == -1
+    out["wl"] = [lo, hi]
+    out["score"] = {"wins": worst_w, "losses": worst_l}
+    orders_ok = need is None or len(keys) >= int(need)
+    # the defer bound (D43): the finished pairs, plus the repeat passes that could still form one
+    dworst = dbest = True
+    if defer_gate:
+        n = nn = no = unmeasured = 0
+        pend, seen = 0, []
+        for p in [fa] + passes:
+            for k in keys:
+                a, b = p["new"].get(k), p["old"].get(k)
+                if p is fa or not (_unfinished(a) or _unfinished(b)):
+                    if not a or not b or not a.get("valid") or not b.get("valid") or a.get("cutoff") or b.get("cutoff"):
+                        continue
+                    if "l1_unsure" not in a or "l1_unsure" not in b:
+                        unmeasured += 1
+                        continue
+                    n, nn, no = n + 1, nn + int(a["l1_unsure"]), no + int(b["l1_unsure"])
+                    seen += [int(a["l1_unsure"]), int(b["l1_unsure"])]
+                elif k in disc:   # a repeat cell still open: it pairs unless a finished side cannot (invalid, no count)
+                    if all(_unfinished(x) or (x.get("valid") and "l1_unsure" in x) for x in (a, b)):
+                        pend += 1
+        if defer_mode == "finished":
+            pend = 0
+        cap = unsure_max if defer_mode == "strict" else (max(seen) if seen else 0)
+        if pend and cap is None:   # strict, no hard bound: the gate can still go either way
+            dworst, dbest = False, True
+            dw = {"pairs": n, "open_pairs": pend, "bound": None, "ok": None, "mode": defer_mode}
+        else:
+            c = float(cap or 0)   # j open pairs that end valid, 0..pend: linear in j, so the ends decide
+            dworst = all(_defer_ok(nn + j * c, no, n + j, defer_gate) for j in (0, pend))
+            dbest = any(_defer_ok(nn, no + j * c, n + j, defer_gate) for j in (0, pend))
+            j = pend if c >= float(defer_gate["slack"]) else 0
+            m = n + j
+            dw = {"pairs": m, "open_pairs": pend, "new": round((nn + j * c) / m, 3) if m else None,
+                  "old": round(no / m, 3) if m else None,
+                  "bound": round(no / m * float(defer_gate["ratio"]) + float(defer_gate["slack"]), 3) if m else None,
+                  "ok": dworst, "mode": defer_mode, "unsure_max": cap, "unmeasured": unmeasured,
+                  "ratio": float(defer_gate["ratio"]), "slack": float(defer_gate["slack"])}
+        out["defer"] = dw
+    if lo >= int(floor) and orders_ok and dworst:
+        out.update(decided="win", why=f"wins - losses >= {lo} >= {floor} under every completion"
+                   + ("; defer bound holds under every completion" if defer_gate else ""))
+    elif hi < int(floor) or not orders_ok or not dbest:
+        why = [f"wins - losses <= {hi} < {floor} under every completion"] if hi < int(floor) else []
+        why += [] if orders_ok else [f"{len(keys)} orders < {need}"]
+        why += [] if dbest else ["defer bound fails under every completion"]
+        out.update(decided="loss", why="; ".join(why))
+    else:
+        open_ = [f"wins - losses {lo}..{hi} against {floor}"] if lo < int(floor) <= hi else []
+        open_ += ["defer bound open (" + (f"{out['defer']['open_pairs']} repeat pair(s) still open, count unbounded"
+                                         if out["defer"] and out["defer"].get("ok") is None else "its worst case fails")
+                  + ")"] if defer_gate and not dworst else []
+        out["why"] = "not decided: " + "; ".join(open_ or ["open"])
+    return out
 
 
 def defer_score(cells: list[dict], rows, gate: dict) -> dict:
@@ -585,10 +732,13 @@ class Rehearsal:
     t0: float = field(default_factory=time.time)
     t1: float | None = None
     rows: object = None
-    cut: dict | None = None      # hard cap (D42): {cells_done, cells_cut} of a rehearsal the night's end stopped
+    cut: dict | None = None      # hard cap (D42): {cells_done, cells_cut} of a rehearsal the night's end stopped;
+                                 # D131: + first_pass {orders, done, cut}, repeats {cells, done, cut}, decided, why
+    repeats_skipped: bool = False   # its repeats were skipped under rerun_min_s (those orders are "not run")
     gate: dict | None = None     # D56 (exam night.library): the code gate's answer for this library, when there is one
     pass_t0: float | None = None  # D93: when its first pass started (after the snapshot and the code gate)
     repeats: dict | None = None  # D93: the repeat stage while it runs: {orders, repeats, t0, est_s} (rehearse --status)
+    scan: dict | None = None     # D132 (night/draftscan.py): the draft scan of this snapshot before its rehearsal
 
 
 @dataclass
@@ -613,8 +763,15 @@ class RehearsalService:
     hard_cap: bool = False       # D42: `deadline` is the night's end for every rehearsal job; later answers do not count
     defer_gate: dict | None = None  # D43 (exam night.defer_gate): {"ratio", "slack"}; the score carries `defer`
     max_mb: float | None = None  # D53 (exam night.gpu_train): the library size cap (total and per file); None = 400 / 200
+    ship_need: int | None = None  # D131: the ship rule's orders minimum (night/run.py ship_check `need`)
+    decided_defer: str = DECIDED_DEFER   # D131: the defer treatment of the decided test (strict; cap / finished tested)
+    unsure_max: float | None = None   # D131: a HARD bound on a shift's unsure count, if one is ever shown (None: none)
     code_gate: object = None     # D56 (exam night.library): fn(snapshot, n) -> {"ok", "gate", "text", "error"}, run on
                                  # the snapshot before its rehearsal; a failed check refuses it (it does not count)
+    draft_scan: object = None    # D132 (night/draftscan.py): fn(snapshot, tag) -> {"ok", "reason", ...}, run after the
+                                 # code gate (source and built module both in the snapshot), before any rehearsal cell;
+                                 # not ok (a hit, or the scan could not run): nothing more is rehearsed, the night ends
+    scan_void: dict | None = None  # set by the first draft scan that is not ok: {"n", "reason"} (the night's ship reason)
     done: list = field(default_factory=list)
     seen: set = field(default_factory=set)
     threads: list = field(default_factory=list)
@@ -704,6 +861,8 @@ class RehearsalService:
                                 "text": "the rehearsal rig failed on this run; it does not count against tonight's rehearsals\n"})
 
     def _handle_inner(self, rid: str, req: dict) -> None:
+        if self.scan_void is not None:   # D132: a voided night rehearses nothing more
+            return self._refuse(rid, SCAN_VOID_TEXT)
         orders = req.get("orders", "all")
         if orders == "all":
             orders = sorted(self.orders)
@@ -764,6 +923,28 @@ class RehearsalService:
                 if self.on_event:
                     self.on_event({"what": "rehearsal-code-check-failed", "n": n, "id": rid, "check": g.get("gate"),
                                    "error": g.get("error"), "text": str(g.get("text") or "")[:300]})
+                return
+        if self.draft_scan is not None:   # D132 condition 2: the draft scan, before any rehearsal cell runs
+            with self.lock:
+                void = self.scan_void
+            sc = None
+            if void is None:
+                try:
+                    sc = self.draft_scan(snap, f"rehearsal-{n}")
+                except Exception as e:  # noqa: BLE001 - a scan that cannot run is a hit (fail closed)
+                    sc = {"ok": False, "reason": f"scan: could not run ({type(e).__name__})"}
+                reh.scan = sc
+                if not sc.get("ok"):
+                    with self.lock:
+                        if self.scan_void is None:
+                            self.scan_void = {"n": n, "reason": str(sc.get("reason") or "scan: hit")[:300]}
+                        void = self.scan_void
+            if void is not None:
+                reh.status, reh.error, reh.t1 = "refused", str(void["reason"])[:300], time.time()
+                self._respond(rid, {"id": rid, "status": "refused", "text": f"not run: {SCAN_VOID_TEXT}\n"})
+                self._status()
+                if self.on_event:
+                    self.on_event({"what": "rehearsal-scan-void", "n": n, "id": rid, "reason": void["reason"]})
                 return
         reh.snapshot, reh.sha = snap, tree_sha(snap)
         reh.pass_t0 = time.time()
@@ -845,6 +1026,7 @@ class RehearsalService:
         reruns: list = []
         left_s = None if self.deadline is None else self.deadline - time.time()
         if disc and left_s is not None and left_s < self.rerun_min_s:
+            reh.repeats_skipped = True
             if self.on_event:
                 self.on_event({"what": "rehearsal-repeats-skipped", "n": reh.n, "id": rid, "orders": len(disc),
                                "left_s": round(left_s, 1)})
@@ -886,19 +1068,23 @@ class RehearsalService:
 
     def _cutoff(self, reh: Rehearsal, rid: str, first, sc: dict | None) -> None:
         """D42: the night ended before this rehearsal's answer was in. Its lane jobs stopped at the deadline (their
-        unfinished cells end invalid, `cutoff`). It ends "cutoff": the rows and the counts of what did finish are kept
-        for the record, and it never counts toward shipping (last_ok() takes "ok" only)."""
+        unfinished cells end invalid, `cutoff`). D131 (amends D42 item 8): when its result can no longer change
+        (decided_at_cap: the first pass complete and every part of the ship check the same over every completion of
+        the unfinished cells) it ends as decided and counts (status "ok", wins and losses at their worst case for
+        shipping; a decided loss is a finished loss). Otherwise it ends "cutoff": the rows and the counts of what did
+        finish are kept for the record, and it never counts toward shipping (last_ok() takes "ok" only)."""
         if sc is None:
             sc = (score_repeated(reh.cells, first, [], self.wo_of, self.rerun_discordant) if self.rerun_discordant
                   else score(reh.cells, first, self.wo_of))
-        idx = {a: _index(rows) for a, rows in rows_by_arm(first).items()}
-
-        def finished(arm: str, c: dict) -> bool:
-            r = idx[arm].get((str(c["scenario"]), int(c["seed"])))
-            return r is not None and not r.get("cutoff")
-
-        done = sum(1 for c in reh.cells if finished("new", c) and finished("old", c))
-        reh.cut = {"cells_done": done, "cells_cut": len(reh.cells) - done}
+        reruns = list(reh.rows.get("reruns") or []) if isinstance(reh.rows, dict) and "reruns" in reh.rows else []
+        dec = decided_at_cap(reh.cells, first, reruns, int(self.rerun_discordant or 0), floor=int(self.ship_bar or 0),
+                             need=self.ship_need, defer_gate=self.defer_gate, defer_mode=self.decided_defer,
+                             unsure_max=self.unsure_max, repeats_skipped=reh.repeats_skipped)
+        done = dec["first_pass"]["done"]
+        reh.cut = {"cells_done": done, "cells_cut": len(reh.cells) - done, "first_pass": dec["first_pass"],
+                   "repeats": dec["repeats"], "decided": dec["decided"], "why": dec["why"]}
+        if dec["decided"]:
+            return self._decided(reh, rid, sc, dec)
         reh.score, reh.status, reh.t1 = sc, "cutoff", time.time()
         left = max(0, self.max_rehearsals - self.used())
         text = (f"rehearsal {reh.n}: the night ended before this rehearsal finished ({done} of {len(reh.cells)} orders "
@@ -910,6 +1096,30 @@ class RehearsalService:
             self.on_event({"what": "rehearsal-cutoff", "n": reh.n, "id": rid, "orders": len(reh.cells), **reh.cut,
                            "wins": sc["wins"], "losses": sc["losses"], "paired": sc["paired"],
                            "wall_s": round(reh.t1 - reh.t0, 1)})
+
+    def _decided(self, reh: Rehearsal, rid: str, sc: dict, dec: dict) -> None:
+        """D131: a rehearsal the night's end stopped whose result can no longer change: it counts as finished, with its
+        wins and losses (and the defer bound) at their worst case for shipping."""
+        sc = {**sc, "wins": dec["score"]["wins"], "losses": dec["score"]["losses"], "wl_range": dec["wl"],
+              "decided_at_cap": dec["decided"]}
+        if self.defer_gate and dec.get("defer") is not None:
+            sc["defer"] = dec["defer"]
+        reh.score, reh.status, reh.t1 = sc, "ok", time.time()
+        left = max(0, self.max_rehearsals - self.used())
+        text = (f"rehearsal {reh.n}: the night ended before its last runs finished ({dec['repeats']['done']} of "
+                f"{dec['repeats']['cells']} repeat runs done); no outcome of the rest could change the result, so it "
+                f"counts as finished: wins {sc['wins']}, losses {sc['losses']} (the least favourable count).\n"
+                f"rehearsals left tonight: {left}\n")
+        self._respond(rid, {"id": rid, "status": "ok", "text": text, "wins": sc["wins"], "losses": sc["losses"],
+                            "rehearsal": reh.n, "left": left, "decided": dec["decided"]})
+        self._status()
+        if self.on_event:
+            self.on_event({"what": "rehearsal-finished", "n": reh.n, "id": rid, "wins": sc["wins"],
+                           "losses": sc["losses"], "paired": sc.get("paired"), "orders": len(reh.cells),
+                           "wall_s": round(reh.t1 - reh.t0, 1), "decided_at_cap": dec["decided"], "wl_range": dec["wl"],
+                           "first_pass": dec["first_pass"], "repeats": dec["repeats"], "why": dec["why"],
+                           **({"defer": {k: sc["defer"].get(k) for k in ("pairs", "new", "old", "bound", "ok")}}
+                              if self.defer_gate and sc.get("defer") else {})})
 
     def wait(self, timeout_s: float) -> None:
         t_end = time.time() + timeout_s

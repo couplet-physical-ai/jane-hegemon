@@ -1,6 +1,40 @@
 <!-- Lab diagnoses for the drafter (overseer, Nov 19). Read by pack/pack.ts readDiagnosis() at dossier time and shown in
 the "Lab diagnoses" section. Aggregate mechanisms only: never a task id, task name, scenario, seed or held-out token
 (such lines are withheld automatically). Newest first; each entry dated with the lineage/generation it comes from. -->
+### Where the start library loses with help off, and what help-on does on those orders (Nov 25, this run's first generation: twelve copies of one library)
+
+- **How this was measured.** This run's first nights shipped nothing: their rehearsals did not fit in the night when
+  all twelve ran at once (nights now run three at a time, and the generation is run again). So twelve arms held the
+  same start library and ran the same orders. Counted so far: 257 of 382 help-off orders finished in all twelve
+  (most first-time orders were still out); the count is redone on the second run.
+- **The losses are mechanisms, not luck.** 37 of the 257 orders are lost by all twelve copies; only 6 % of orders
+  come out differently between copies (13 % with help on). A night that fixes one of the groups below wins every
+  order in it, every time.
+- **The largest group, half of the always-lost orders (18 of 37), is in-hand work.** The routine stops by itself
+  and says why: the standing box's marked side faces the wrong way to tip it over from where it stands. The library
+  has no move for that pose (turn it about its upright axis first, or re-grasp and set it down turned), so it stops.
+- **Help on wins a third of the always-lost orders (13 of 38), and how it ends decides it.** 12 of the 13 wins end
+  on REGRASP. The 25 losses end on REPLAN_TO_OBSERVED (12), on no remote answer at all (8: the library ended the
+  order without asking), on RETRY_STAGE (4), on REGRASP (1). This is the Nov 19 entry below again, on new orders:
+  when the routine has said what is wrong with the item's pose, re-targeting loses and re-grasping wins.
+- **The smaller always-lost groups, in the routine's own words:** the item hangs on the dock's lip instead of
+  sitting in it (3 orders); an item lying on its side cannot be stood up (2); no arm reaches both a grasp and a
+  release (2); a drawer is not open far enough for the next step (1). First-time orders: a box stands across its
+  cradle's line, a quarter turn from where it is read (2); a carton lies label down (1).
+- **Where copies of the same library disagree: insertion** (8 of its 36 orders): a part that goes in turned on its
+  key, a part not found at the pick spot. These are coin flips on one library. A rehearsal can tie or win on them
+  by luck: do not read one round's win there as a fix, and do not spend a night on them first.
+
+What a candidate can change (generic, any procedure):
+
+- Crystallizer skill: group the day's failures by the routine's own stop words and take the largest group first.
+  For "the item is not in the pose this step needs", the night's edit is a recovery inside the routine (turn or
+  re-grasp, then continue), not a new routine. The night's report should say which stop text its edit answers and
+  how many of the re-run orders carried that text.
+- Realtime skill: when the routine names a pose or grip problem, answer REGRASP on the item it named; keep
+  REPLAN_TO_OBSERVED for an item that was not seen. A routine that stops with a pose problem should ask before it
+  ends the order: 8 of the 25 help-on losses never asked.
+
 ### What the last round of drafts showed, and how this run measures a draft (Nov 25, before this run's first drafts)
 
 - The last run promoted nothing. Two drafts and an unchanged copy of the champion each went through two nights of

@@ -131,6 +131,87 @@ def build(exam: dict, candidates: int = 3, achievable: int | None = None, max_ce
             "at": iso(now), "why": why, **({"achievable_source": source} if source else {})}
 
 
+# ---- the night model from the exam's day shape and measured rehearsal numbers, and the wave-fit check (lineage 12 on;
+# jh-l11-g0-rerun, Nov 25). build() above keeps the D63 night model (24 orders, no repeats, 5.45 lane-min) so the
+# capacity.json of a running or restarted lineage does not change; this model is what a freeze should be checked with.
+MEASURED = {   # lineage 11 generation 0, 12 nights (diag/l11-g0-nights-void.md sections 1-2b)
+    "orders_per_night": 65.2,          # first-pass orders Jane sent, mean of 12 nights (55-84; the recipe allows 84)
+    "discordant_share": 190 / 782,     # first-pass orders the two libraries disagreed on (repeated on both, D34)
+    "lane_min_per_cell": {"4500": 96 / 10.3},   # all-in, 96 RTX PRO 4500 lanes finished 10.3 cells/min (9.32)
+    "send_min": 25.0,                  # the median first send (+22 .. +31 min after the night's start)
+    "tail_min": 15.0,                  # the repeat tail kept back from the cap
+    "source": "lineage 11 g0 (Nov 25): 1,665 valid rehearsal rows; diag/l11-g0-nights-void.md",
+}
+FIT_MARGIN = 0.25   # the overseer's ruling (Nov 25): waves with at least 25 % margin
+
+
+def day_orders(exam: dict) -> int:
+    """The day's work orders (stage/round.py train_cells: the known task's scenarios x train_reps + the graduated
+    tasks' train cells, D44): what Jane can pick a rehearsal from."""
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from stage import firsttime as FT  # noqa: PLC0415
+    n = int((exam.get("seeds") or {}).get("train_reps") or len((exam.get("seeds") or {}).get("train") or []) or 1)
+    out = len(train_scenarios(exam)) * n
+    grad = FT.graduated_scenarios(exam)
+    if grad:
+        out += len(FT.graduated_cells(exam, "train", grad, lambda _s: n))
+    return out
+
+
+def night_model(exam: dict, max_cells: int = DEFAULT_MAX_CELLS, measured: dict | None = None,
+                orders: float | None = None, baseline_cached: bool = True) -> dict:
+    """Rehearsal cells one night sends and what one cell costs on the rehearsal GPU kind. orders: `orders` if given,
+    else min(the measured mean, the recipe's max_cells, the day's orders); first pass = orders on the new library (+
+    orders on the old one unless the baseline is cached, D64); repeats = discordant orders x the exam's
+    night.rerun_discordant x 2 libraries (D34)."""
+    m = {**MEASURED, **(measured or {})}
+    gk = exam.get("gpu_kinds") or {}
+    kind = str((gk.get("rehearsal") or {}).get("kind") or gk.get("default") or "4500") if isinstance(gk, dict) else "4500"
+    reps = int((exam.get("night") or {}).get("rerun_discordant") or 0)
+    day = day_orders(exam)
+    o = float(orders) if orders is not None else min(float(m["orders_per_night"]), float(max_cells), float(day))
+    first = o * (1 if baseline_cached else 2)
+    rep = o * float(m["discordant_share"]) * reps * 2
+    lmpc = (m["lane_min_per_cell"] or {}).get(kind) or max((m["lane_min_per_cell"] or {}).values() or [ISAAC_CELL_MIN])
+    return {"orders": round(o, 1), "day_orders": day, "first_pass_cells": round(first, 1), "repeat_cells": round(rep, 1),
+            "cells": round(first + rep, 1), "repeats": reps, "discordant_share": round(float(m["discordant_share"]), 3),
+            "kind": kind, "lane_min_per_cell": round(float(lmpc), 2), "send_min": float(m["send_min"]),
+            "tail_min": float(m["tail_min"]), "source": m["source"]}
+
+
+def wave_fit(model: dict, nights_at_once: int, lanes: int, cap_min: float = 120.0, margin: float = FIT_MARGIN) -> dict:
+    """Does a wave of `nights_at_once` nights fit its rehearsals on `lanes` lanes of the rehearsal kind inside the night
+    cap with `margin`? Window = cap - the first send - the repeat tail; need = nights x cells x lane-min per cell /
+    lanes. -> {ok, margin, need_min, window_min, largest_wave (the most nights at once that still fit)}."""
+    window = float(cap_min) - model["send_min"] - model["tail_min"]
+    per = model["cells"] * model["lane_min_per_cell"] / max(1, int(lanes))
+
+    def m_of(k: int) -> float:
+        return window / (k * per) - 1 if k * per > 0 else float("inf")
+    k_max = 0
+    while k_max < 1000 and m_of(k_max + 1) >= margin:
+        k_max += 1
+    mk = m_of(int(nights_at_once))
+    return {"ok": mk >= margin, "nights_at_once": int(nights_at_once), "lanes": int(lanes), "margin": round(mk, 3),
+            "need_min": round(int(nights_at_once) * per, 1), "window_min": round(window, 1), "largest_wave": k_max,
+            "required_margin": margin}
+
+
+def fit_lines(exam: dict, nights_at_once: int, lanes: int, max_cells: int = DEFAULT_MAX_CELLS, cap_min: float = 120.0,
+              **kw) -> tuple[bool, list[str]]:
+    model = night_model(exam, max_cells, **kw)
+    f = wave_fit(model, nights_at_once, lanes, cap_min)
+    lines = [f"night model: {model['orders']} orders ({model['day_orders']} in the day, max {max_cells}), "
+             f"{model['first_pass_cells']} first-pass + {model['repeat_cells']} repeat cells = {model['cells']} cells, "
+             f"{model['lane_min_per_cell']} lane-min a cell on the {model['kind']} kind ({model['source']})",
+             f"wave fit: {f['nights_at_once']} nights at once on {f['lanes']} lanes need {f['need_min']} min of a "
+             f"{f['window_min']}-min window (cap {cap_min:g} - send {model['send_min']:g} - tail {model['tail_min']:g}): "
+             f"margin {f['margin'] * 100:.0f} % (required {f['required_margin'] * 100:.0f} %) -> "
+             f"{'FITS' if f['ok'] else 'DOES NOT FIT'}; the largest wave that fits: {f['largest_wave']}"]
+    return f["ok"], lines
+
+
 def fleet_reach(campaign: str, lanes: int, cwd: Path = REPO, timeout: int = 420) -> tuple[int | None, str]:
     """Isaac lanes the campaign can have on spot today: its running lanes + what `fleet plan` (read-only) would start
     or launch toward `lanes`. (None, why) when the plan cannot be read."""
@@ -196,10 +277,20 @@ def main(argv=None) -> int:
     ap.add_argument("--campaign", default=CAMPAIGN)
     ap.add_argument("--no-fleet", action="store_true", help="skip `fleet plan` (achievable unknown)")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--fit", type=int, metavar="NIGHTS", help="only the wave-fit check: NIGHTS at once (exit 1: does not "
+                    "fit the rehearsal lanes inside the night cap with 25 %% margin; prints the largest wave that does)")
+    ap.add_argument("--lanes", type=int, default=96, help="with --fit: lanes of the rehearsal kind (default 96)")
+    ap.add_argument("--cap-min", type=float, default=120.0, help="with --fit: the night cap (recipe night_max_min)")
+    ap.add_argument("--send-min", type=float, default=None, help="with --fit: the first send (default: measured median 25)")
     a = ap.parse_args(argv)
     exam_p = REPO / "pack" / "exams" / f"lineage-{a.n}.json"
     exam = json.loads(exam_p.read_text())
     mc = max_cells_of(REPO / "jane" / "skills" / "crystallizer" / "recipe.json")
+    if a.fit is not None:
+        ok, lines = fit_lines(exam, a.fit, a.lanes, mc, a.cap_min,
+                              measured={"send_min": a.send_min} if a.send_min is not None else None)
+        print("\n".join(lines))
+        return 0 if ok else 1
     od = (json.loads(p.read_text()).get("on_demand") if (p := REPO / f"lineages/lineage-{a.n}/capacity-plan.json").exists()
           else None)
     need = build(exam, a.candidates, None, mc, a.campaign, od=od)

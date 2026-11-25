@@ -144,7 +144,11 @@ class Service(unittest.TestCase):
         self.late = 0.2
         s._handle("r1", {"id": "r1", "library": f"{self.work}/lib", "orders": "all"})
         r = s.done[0]
-        self.assertEqual((r.status, r.cut), ("cutoff", {"cells_done": 2, "cells_cut": 2}))
+        self.assertEqual((r.status, {k: r.cut[k] for k in ("cells_done", "cells_cut")}),
+                         ("cutoff", {"cells_done": 2, "cells_cut": 2}))
+        # D131: the record splits first-pass and repeat cells; a first pass the night cut is never decided
+        self.assertEqual((r.cut["first_pass"], r.cut["repeats"], r.cut["decided"]),
+                         ({"orders": 4, "done": 2, "cut": 2}, {"cells": 0, "done": 0, "cut": 0}, None))
         self.assertIsNone(s.last_ok())                     # never counts toward shipping
         self.assertEqual(s.used(), 1)                      # it used one of tonight's rehearsals (and its lanes)
         self.assertEqual((r.score["wins"], r.score["losses"], r.score["paired"]), (1, 0, 2))   # recorded only
@@ -158,7 +162,9 @@ class Service(unittest.TestCase):
         self.assertFalse(any(e["what"] == "rehearsal-finished" for e in self.events))
 
     def test_repeats_cut_by_the_deadline(self):
-        """Lineage 3's rule: the first pass is in before the deadline, the repeats run into it: cutoff, not counted."""
+        """Lineage 3's rule: the first pass is in before the deadline, the repeats' answer comes after it. D131 (amends
+        D42 item 8): every cell finished, so the result can no longer change: it counts, here as a decided loss
+        (wins - losses 1 < the floor 2; before D131 it was cut and not counted)."""
         s = self.svc(deadline=_time.time() + 0.6, hard_cap=True, rerun_discordant=2, ship_bar=2, rerun_min_s=0.1)
         real = self.rig
 
@@ -172,10 +178,12 @@ class Service(unittest.TestCase):
         self.assertEqual(sorted(c["rerun"] for c in self.calls), [0, 1, 2])
         self.assertEqual({c["deadline"] for c in self.calls}, {s.deadline})
         r = s.done[0]
-        self.assertEqual((r.status, r.cut), ("cutoff", {"cells_done": 4, "cells_cut": 0}))
-        self.assertEqual(r.score["first_pass_wins"], 2)
-        self.assertIsNone(s.last_ok())
-        self.assertEqual(self.resp("r1")["status"], "cutoff")
+        self.assertEqual((r.status, {k: r.cut[k] for k in ("cells_done", "cells_cut", "decided", "repeats")}),
+                         ("ok", {"cells_done": 4, "cells_cut": 0, "decided": "loss",
+                                 "repeats": {"cells": 8, "done": 8, "cut": 0}}))
+        self.assertEqual((r.score["first_pass_wins"], r.score["wins"] - r.score["losses"]), (2, 1))
+        self.assertIs(s.last_ok(), r)
+        self.assertEqual((self.resp("r1")["status"], self.resp("r1")["decided"]), ("ok", "loss"))
 
     def test_nothing_starts_after_the_night(self):
         s = self.svc(deadline=_time.time() - 1, hard_cap=True)

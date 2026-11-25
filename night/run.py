@@ -750,6 +750,12 @@ def gateway_cost() -> dict:
 
 
 # ---------------------------------------------------------------------------------------------------- ship rule
+def ship_need(n_orders: int, recipe: dict) -> int:
+    """The orders the deciding rehearsal must cover: full_set_frac (0.25..1) of the day's jobs, at most max_cells."""
+    frac = min(1.0, max(0.25, float(recipe_value(recipe, "ship.full_set_frac"))))
+    return max(1, math.ceil(frac * min(n_orders, int(recipe_value(recipe, "max_cells")))))
+
+
 def ship_check(last, n_orders: int, recipe: dict, k_in: int, rule: dict | None = None,
                need_test: bool = True) -> tuple[bool, str, int | None]:
     """The mechanical part of the ship rule (before the unit checks). -> (ok, reason, new version). `rule` (lineage
@@ -759,8 +765,7 @@ def ship_check(last, n_orders: int, recipe: dict, k_in: int, rule: dict | None =
         return False, "no completed rehearsal", None
     sc = last.score or {}
     floor = ship_bar(recipe, rule)
-    frac = min(1.0, max(0.25, float(recipe_value(recipe, "ship.full_set_frac"))))
-    need = max(1, math.ceil(frac * min(n_orders, int(recipe_value(recipe, "max_cells")))))
+    need = ship_need(n_orders, recipe)
     if len(last.orders) < need:
         return False, f"last rehearsal covered {len(last.orders)} orders, {need} needed", None
     if sc.get("wins", 0) - sc.get("losses", 0) < floor:
@@ -1126,6 +1131,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if rule is not None:
         svc.rerun_discordant, svc.ship_bar = rule["rerun_discordant"], ship_bar(recipe, rule)
         svc.defer_gate = defer_gate(rule)   # D43: None without the exam key
+        # D131: the decided test at the night's end reads the ship rule's orders minimum (ship_check's own `need`)
+        svc.ship_need = ship_need(len({(str(c.get("scenario")), int(c.get("seed", -1))) for c in orders.values()}), recipe)
         if hard:   # D42: every rehearsal job of the night (first passes too) ends by the night's deadline
             svc.deadline, svc.hard_cap = night_end, True
         else:
@@ -1158,6 +1165,25 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             cgate = JL.CodeGate(key=lib_key, box_for=box_for, base=library_in, on_event=on_gate, log=log,
                                 tests_max_s=JL.tests_cap(recipe), **({"style": True} if ship_style(rule) else {}))
         svc.code_gate = cgate
+    # D132 conditions 1-2 (night/draftscan.py): the draft scan. Off unless the lineage asks (RUN/draft-scan.json or
+    # JH_DRAFT_SCAN=1): then every draft is scanned before its rehearsal (after the code gate) and the library to ship
+    # before it ships; a hit or a scan that cannot run ends the night unshipped. Off: nothing here runs.
+    dscan, dset = None, None
+    if drv.get("draft_scan") is not None:   # tests: an injected scanner
+        dscan, dset = drv["draft_scan"], {"before_rehearsal": drv.get("draft_scan_before", True) is not False}
+    else:
+        from night import draftscan as DS
+        dset = DS.setting(round_dir.parents[1])
+        if dset is not None:
+            def on_scan(e):
+                events_log.append({"t": round(time.time() - t_start, 1), **e})
+                log(f"draft scan: {json.dumps(e, default=str)[:300]}")
+                ev.emit("draft-scan", round=k_in, **{k: v for k, v in e.items() if k != "what"})
+
+            dscan = DS.DraftScan(out_dir / "draftscan", on_event=on_scan)
+    if dscan is not None and dset["before_rehearsal"]:
+        svc.draft_scan = dscan
+    scan_stopped = False
     tsvc = None
     gpu_events: list = []
     if gpu:   # D53: the `train` spool; jobs end (box time included) before the night does
@@ -1228,6 +1254,10 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                     killed = True
                     isolation.stop(proc)
                     break
+                if svc.scan_void is not None:   # D132: the draft scan voided the night: it ends here
+                    scan_stopped = True
+                    isolation.stop(proc)
+                    break
                 time.sleep(1.0)
             svc.poll()
             if tsvc is not None:
@@ -1235,7 +1265,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             if lsvc is not None:
                 lsvc.poll()
             agent_rc = proc.returncode if proc.returncode is not None else proc.wait(timeout=60)
-            if resume_cfg is not None:   # night.resume_once: an early end below the bar continues the session once
+            if resume_cfg is not None and svc.scan_void is None:   # night.resume_once: an early end below the bar continues the session once
                 resume, agent_rc, killed = _resume_once(
                     resume_cfg, agent_rc=agent_rc, killed=killed, svc=svc, services=(tsvc, lsvc), isolation=isolation,
                     cmd=cmd, stdin_kw=stdin_kw, prompt=prompt, pdir=pdir, stdout=so, stderr=se, deadline=deadline,
@@ -1324,6 +1354,16 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     ok, why, k_new, tests = ship_decision(last)
     if resume is not None and resume.get("resumed"):   # night.resume_once: never a no-ship made by the resume
         last, ok, why, k_new, tests = _resume_ship(resume, svc, last, (ok, why, k_new, tests), ship_decision)
+    if dscan is not None:   # D132 condition 2: the last point before the library ships (library_out, library_sha_out)
+        if svc.scan_void is not None:
+            ok, why = False, svc.scan_void["reason"]
+        elif ok:
+            try:
+                s_ = dscan(last.snapshot, "ship")
+            except Exception as e:  # noqa: BLE001 - a scan that cannot run is a hit (fail closed)
+                s_ = {"ok": False, "reason": f"scan: could not run ({type(e).__name__})"}
+            if not s_.get("ok"):
+                ok, why = False, str(s_.get("reason") or "scan: hit")[:300]
     final_lib = ws_copy / "lib"
     final_sha = tree_sha(final_lib) if final_lib.is_dir() else None
     if library_out.exists():
@@ -1425,6 +1465,11 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         extra["rehearsals_cut"] = n_cut
     if getattr(isolation, "remote", False):   # JH_NIGHT_REMOTE: the box, its memory peak, the mirror's numbers
         res["remote"] = isolation.summary()
+    if dscan is not None:   # D132: every draft scan of the night, the void (if any), whether it stopped Jane
+        res["draft_scan"] = {**dset, "runs": list(getattr(dscan, "runs", []) or []), "void": svc.scan_void,
+                             "stopped_agent": scan_stopped,
+                             "rehearsals": {r.n: r.scan for r in svc.done if r.scan is not None}}
+        extra["draft_scan_void"] = svc.scan_void is not None
     if resume is not None:   # night.resume_once: resumed or not (why), at which minute, the W-L before and after
         res["resume"] = resume
         extra["resumed"] = bool(resume.get("resumed"))

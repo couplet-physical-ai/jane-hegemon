@@ -8314,7 +8314,7 @@ jh-day-term measured the day term on stored runs and put it through the freeze's
 lineages 9 and 10; that K and F move together with the day (the simulation assumes it; the first-time part showed
 more day signal than the known part, 0.006 against 0).
 
-## D131: lineage 11's generation-0 nights shipped nothing; the re-run in waves of 4; a rehearsal stopped at the night's end counts only when its result can no longer change (Hegemon, Nov 25 17:16Z; overseer rulings 16:03Z-17:05Z; amends D42 item 8)
+## D131: lineage 11's generation-0 nights shipped nothing; the re-run in waves of 3; a rehearsal stopped at the night's end counts only when its result can no longer change (Hegemon, Nov 25 17:16Z; overseer rulings 16:03Z-17:05Z; amends D42 item 8)
 
 **What happened.** Lineage 11's generation 0 started its 12 nights at once (15:46-15:50Z ended, all `shipped=False`,
 every `library_sha_out` = `library_sha_in`). Their rehearsals needed about 1,650 cells on the 96 lanes of the

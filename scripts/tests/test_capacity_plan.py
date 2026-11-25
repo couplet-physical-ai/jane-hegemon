@@ -399,5 +399,56 @@ class Driver(TL.World_):
         self.assertEqual(self.ups, [])
 
 
+class NightModelAndFit(unittest.TestCase):
+    """The night model from measured rehearsal numbers and the wave-fit check (jh-l11-g0-rerun, Nov 25): lineage 11's
+    generation 0 (12 nights at once on 96 RTX PRO 4500 lanes) does not fit; waves of 4 do; build() is unchanged."""
+    EXAM11 = json.loads((REPO / "pack/exams/lineage-11.json").read_text())
+
+    def test_lineage11_model(self):
+        m = CP.night_model(self.EXAM11)
+        self.assertEqual((m["orders"], m["day_orders"], m["repeats"], m["kind"]), (65.2, 200, 2, "4500"))
+        self.assertAlmostEqual(m["cells"], 128.6, delta=0.1)          # the diagnosis: 128.5 cells a night
+        self.assertAlmostEqual(m["lane_min_per_cell"], 9.32, delta=0.01)
+
+    def test_twelve_at_once_did_not_fit_and_four_do(self):
+        m = CP.night_model(self.EXAM11)
+        f12 = CP.wave_fit(m, 12, 96)
+        self.assertFalse(f12["ok"])
+        self.assertLess(f12["margin"], 0)                              # 150 min of work in an 80-min window
+        f4 = CP.wave_fit(m, 4, 96)
+        self.assertTrue(f4["ok"])
+        self.assertAlmostEqual(f4["margin"], 0.60, delta=0.01)
+        self.assertEqual(f4["largest_wave"], 5)
+        # the worst send seen (+31 min) on 84 lanes: 30 %, still >= 25 %; at 78 lanes it is not
+        w = CP.night_model(self.EXAM11, measured={"send_min": 31.0})
+        self.assertAlmostEqual(CP.wave_fit(w, 4, 84)["margin"], 0.30, delta=0.01)
+        self.assertFalse(CP.wave_fit(w, 4, 78)["ok"])
+
+    def test_lineage11_plan_three_at_once(self):
+        # overseer, Nov 25: 3 at once throughout (g0 re-run and g1); the fallback 2 is a hand edit of the run file
+        plan = json.loads((REPO / "lineages/lineage-11/capacity-plan.json").read_text())
+        self.assertEqual(plan["override"]["nights_max"], 3)
+        w = CP.night_model(self.EXAM11, measured={"send_min": 31.0})
+        self.assertAlmostEqual(CP.wave_fit(w, 3, 84)["margin"], 0.73, delta=0.01)
+        self.assertTrue(CP.wave_fit(w, 2, 72)["ok"])
+        self.assertEqual(CP.main(["11", "--fit", "3", "--lanes", "84", "--send-min", "31"]), 0)
+
+    def test_orders_bounded_by_the_recipe_and_the_day(self):
+        self.assertEqual(CP.night_model(self.EXAM11, max_cells=40)["orders"], 40.0)
+        self.assertEqual(CP.night_model(self.EXAM11, orders=84)["first_pass_cells"], 84.0)
+        self.assertEqual(CP.night_model(self.EXAM11, orders=84, baseline_cached=False)["first_pass_cells"], 168.0)
+        no_rep = {**self.EXAM11, "night": {**self.EXAM11.get("night", {}), "rerun_discordant": 0}}
+        self.assertEqual(CP.night_model(no_rep)["repeat_cells"], 0.0)
+
+    def test_cli_fit_exit_codes(self):
+        self.assertEqual(CP.main(["11", "--fit", "4"]), 0)
+        self.assertEqual(CP.main(["11", "--fit", "12"]), 1)
+
+    def test_build_is_unchanged(self):
+        # the D63 model still sizes lineage 11 as before (capacity.json of a running lineage does not move)
+        p = CP.build(self.EXAM11, 3, None, 84)
+        self.assertEqual((p["lanes_per_night"], p["nights_in_flight"]), (3, 36))   # 3 x nights 12; 24 orders x 5.45
+
+
 if __name__ == "__main__":
     unittest.main()
