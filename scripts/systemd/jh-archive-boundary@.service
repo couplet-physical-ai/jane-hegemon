@@ -1,4 +1,5 @@
-# Started by jh-archive-boundary@<lineage>.path. A sync already running (timer) makes this one wait on the flock.
+# Started by jh-archive-boundary@<lineage>.path. Boundary scope: %i's run dir + every fast-lane prefix, full compare,
+# boundary recorded in INDEX; no slow sources. Shares the fast lane's lock (a running fast pass makes it wait).
 [Unit]
 Description=jane-hegemon: generation-boundary archive sync for %i
 After=network-online.target
@@ -10,8 +11,8 @@ Environment=AWS_PROFILE=exowatt-sso JH_ARCHIVE_SCOPED=1
 # (install -m755 scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh) and the live checkout takes over when it pulls.
 ExecCondition=%h/.local/bin/jh-memok 16
 ExecStart=/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; p=/data/jane-hegemon/archive/bin/archive.sh; { [ -x "$$f" ] && ! [ "$$p" -nt "$$f" ]; } || f=$$p; exec "$$f" sync --reason boundary-%i --lineage %i'
-TimeoutStartSec=9h
+TimeoutStartSec=4h
 Nice=19
-IOSchedulingClass=idle
 CPUQuota=100%
 MemoryMax=4G
+# No IOSchedulingClass: it does nothing on devbox-farce; the read rate is capped by the fast lane's upload cap.

@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # Permanent archive of all jane-hegemon data to s3://exowatt-jane-hegemon-archive (docs/operations/data-archive.md).
 #
-#   archive.sh sync [--reason R] [--lineage L] [--only GLOB]
-#                                                sync every source (or prefixes matching GLOB), refresh INDEX.json + INDEX.md
+#   archive.sh sync --lane fast|slow|all [--reason R] [--only GLOB] [--full]
+#                                                fast: the running lineage's run dir, any lineage that ended since
+#                                                its last complete sync, and the small prefixes (FAST_STATIC), by
+#                                                change against a local manifest (a full compare every 6 h / --full);
+#                                                slow: every other source, as before; all: fast then slow
+#   archive.sh sync --lineage L [--reason R]     boundary: L's run dir + every fast-lane prefix, full compare, boundary
+#                                                recorded; no slow sources (`--reason lineage-N-end` implies L)
+#   archive.sh lag                               age of each fast prefix's last sync + local files newer than it;
+#                                                exit 1 when the running lineage's run dir is > 45 min behind
+#   archive.sh compare <local-dir> <prefix>      listing proof: local files (no symlinks, no exclusions) vs S3, sizes
 #   archive.sh restore <prefix> <dest>           download a prefix (and recreate its symlinks); never vault-sealed/
 #   archive.sh verify <local-dir> <prefix> [--quick] [--keep DIR]
 #                                                sha256 of every local file vs a fresh restore (default), or
@@ -11,9 +19,12 @@
 #   archive.sh sources                           print the prefix -> source table
 #
 # Rules: never deletes anything (no --delete, no expiration); every aws call is bounded with `timeout`; runs at low
-# priority (nice 19, ionice idle, CPUQuota=100% via `systemd-run --user --scope` or the unit's own cgroup); one sync at a
-# time (flock: a second invocation waits); secrets are scanned for and excluded before upload; the Vault's sealed
-# objects are copied server-side only (never decrypted, never on local disk). Log: /data/jane-hegemon/archive/archive.log.
+# priority (nice 19, CPUQuota=100% via `systemd-run --user --scope` or the unit's own cgroup). The read rate is capped
+# by the upload rate: each lane writes a private AWS config with s3.max_bandwidth (fast 15 MB/s, slow 12 MB/s); ionice
+# and the units' IO cgroup lines do nothing on devbox-farce (io controller not delegated, no disk scheduler). One pass
+# per lane at a time (flock fast.lock / sync.lock); the index is written under its own short lock (index.lock);
+# secrets are scanned for and excluded before upload; the Vault's sealed objects are copied server-side only (never
+# decrypted, never on local disk). Build output under other/* is left out. Log: /data/jane-hegemon/archive/archive.log.
 set -uo pipefail
 
 export AWS_PROFILE=${AWS_PROFILE:-exowatt-sso} AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1
@@ -30,6 +41,18 @@ VAULT_SRC=s3://exowatt-ml-models-340752802981/jane-hegemon/vault/
 VAULT_KMS=arn:aws:kms:us-east-1:340752802981:key/f8e7e57d-f4b9-4838-8833-63bc6fe0e8bd   # alias/aws/s3, as the Vault
 ADMIN_ROLE='arn:aws:iam::340752802981:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_AdministratorAccess_*'
 SYNC_TIMEOUT=${JH_ARCHIVE_SYNC_TIMEOUT:-10800}
+
+# --- lanes (Nov 25: one pass over everything took ~5 h, so a run dir reached S3 once per pass) --------------------
+# Fast lane, every 15 min: these prefixes (if present) + the running lineage's run dir + any lineage that ended since
+# its last complete sync. Each goes by change against a local manifest (relpath, size, mtime) of what was uploaded;
+# a full `aws s3 sync` compare runs when there is no manifest, every FULL_EVERY seconds, at a boundary, or with --full.
+FAST_STATIC=" fleet notes/briefs notes/hegemon vault/digests findings analysis stage-logs other/driver other/era2 other/diag
+  other/reports other/seeds other/spend other/timing other/jlib-ready other/jlib-review other/mem "
+FAST_BW=${JH_ARCHIVE_FAST_BW:-15MB/s}; SLOW_BW=${JH_ARCHIVE_SLOW_BW:-12MB/s}
+FULL_EVERY=${JH_ARCHIVE_FULL_EVERY:-21600}
+LAG_MAX_MIN=${JH_ARCHIVE_LAG_MAX_MIN:-45}
+FAST_WAIT=${JH_ARCHIVE_FAST_WAIT:-1800}         # a fast pass waits this long for the fast lock, then skips
+INDEX_WAIT=${JH_ARCHIVE_INDEX_WAIT:-300}
 
 # Code checkouts and scratch: code lives in git, never archived (also skipped: wt-*, tmp-*, *.tmp and any dir with a
 # .git). Anything else that appears under $ROOT is archived under other/<name> automatically, so new data dirs are
@@ -51,7 +74,7 @@ SECRET_RE=('\bsk-[A-Za-z0-9_-]{20,}' '\bAKIA[0-9A-Z]{16}\b' '\bASIA[0-9A-Z]{16}\
            '\beyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{20,}\.'
            '(?i)"(api_?key|apikey|access_?token|auth_?token|password|client_secret|private_key)"\s*:\s*"[^"]{12,}"')
 
-mkdir -p "$ADIR/excluded" "$ADIR/stamps" "$ADIR/symlinks"
+mkdir -p "$ADIR/excluded" "$ADIR/stamps" "$ADIR/symlinks" "$ADIR/manifests" "$ADIR/staging" "$ADIR/meta-sent"
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" | tee -a "$LOG" >&2; }
 die() { log "ERROR: $*"; exit 1; }
 
@@ -63,6 +86,228 @@ fi
 renice -n 19 $$ >/dev/null 2>&1; ionice -c3 -p $$ >/dev/null 2>&1
 
 aws_() { timeout "${T:-300}" "${JH_AWS_BIN:-aws}" "$@" --no-cli-pager; }
+
+# --- python helper: metadata walks only (lstat), never reads file contents --------------------------------------
+read -r -d '' PYH <<'PY'
+import json, os, re, sys, time
+cmd, a = sys.argv[1], sys.argv[2:]
+BUILD_NAMES = {"node_modules", "__pycache__"}
+
+def lines(path):
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            return [l.rstrip("\n") for l in f if l.strip()]
+    except OSError:
+        return []
+
+def is_build(full, name):
+    """Directories rebuilt from code: cargo target/, node_modules/, Python venvs, __pycache__, caches that carry
+    CACHEDIR.TAG, nested git checkouts."""
+    if name in BUILD_NAMES:
+        return True
+    ex = lambda n: os.path.lexists(os.path.join(full, n))
+    if ex("CACHEDIR.TAG") or ex("pyvenv.cfg") or ex(".git"):
+        return True
+    return name == "target" and (ex(".rustc_info.json") or ex(".rustc_info") or ex("debug/.fingerprint")
+                                 or ex("release/.fingerprint"))
+
+def walk(src, prunes, build):
+    """Yield (rel, DirEntry) of every non-dir entry; prunes = set of rel dirs; build=True also yields (None, rel) per build dir."""
+    stack = [""]
+    while stack:
+        rel = stack.pop()
+        try:
+            it = os.scandir(os.path.join(src, rel) if rel else src)
+        except OSError:
+            continue
+        with it:
+            for e in it:
+                r = f"{rel}/{e.name}" if rel else e.name
+                try:
+                    isdir = e.is_dir(follow_symlinks=False)
+                except OSError:
+                    continue
+                if isdir:
+                    if r in prunes:
+                        continue
+                    if build and is_build(e.path, e.name):
+                        yield None, r
+                        continue
+                    stack.append(r)
+                else:
+                    yield r, e
+
+def enc(s):
+    return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n")
+
+def dec(s):
+    return re.sub(r"\\(.)", lambda m: {"t": "\t", "n": "\n"}.get(m.group(1), m.group(1)), s)
+
+def load_manifest(path):
+    m = {}
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            for l in f:
+                p = l.rstrip("\n").rsplit("\t", 2)
+                if len(p) == 3:
+                    m[dec(p[0])] = (int(p[1]), int(p[2]))
+    except OSError:
+        pass
+    return m
+
+if cmd == "builddirs":            # src -> rel dirs, one per line
+    for r in sorted(r for k, r in walk(a[0], set(), True) if k is None):
+        print(r)
+
+elif cmd == "snapshot":           # src prunes-file excluded-file out-manifest out-links
+    src, prunes, excl = a[0], set(lines(a[1])), set(lines(a[2]))
+    n = b = 0
+    with open(a[3], "w", encoding="utf-8", errors="surrogateescape") as mf, \
+         open(a[4], "w", encoding="utf-8", errors="surrogateescape") as lf:
+        for r, e in walk(src, prunes, False):
+            try:
+                if e.is_symlink():
+                    lf.write(f"{r}\t{os.readlink(e.path)}\n"); continue
+                if not e.is_file(follow_symlinks=False) or r in excl:
+                    continue
+                st = e.stat(follow_symlinks=False)
+            except OSError:
+                continue                   # vanished meanwhile: not an error
+            mf.write(f"{enc(r)}\t{st.st_size}\t{st.st_mtime_ns}\n"); n += 1; b += st.st_size
+    print(n, b)
+
+elif cmd == "diff":               # old-manifest new-manifest src stage -> symlinks for new/changed files; prints n bytes
+    old, new, src, stage = load_manifest(a[0]), load_manifest(a[1]), a[2], a[3]
+    n = b = 0
+    for r, v in new.items():
+        if old.get(r) == v:
+            continue
+        dst = os.path.join(stage, r)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        os.symlink(os.path.join(src, r), dst)
+        n += 1; b += v[0]
+    print(n, b)
+
+elif cmd == "commit":             # new-manifest aws-output stage|src out-manifest -> drops files aws skipped
+    new, out, base = load_manifest(a[0]), a[3], a[2].rstrip("/") + "/"
+    bad = 0
+    for l in lines(a[1]):
+        m = re.search(r"(?:Skipping file|upload failed:) (.+?)(?:\. File does not exist\.|\.? to s3://| |$)", l)
+        if m and m.group(1).startswith(base):
+            new.pop(m.group(1)[len(base):], None)
+        if l.startswith("warning:") and "does not exist" not in l and "transfer client" not in l:
+            bad += 1
+        if l.startswith("upload failed") or l.startswith("fatal error"):
+            bad += 1
+    with open(out + ".tmp", "w", encoding="utf-8", errors="surrogateescape") as f:
+        for r, (s, t) in new.items():
+            f.write(f"{enc(r)}\t{s}\t{t}\n")
+    os.replace(out + ".tmp", out)
+    print(bad)
+
+elif cmd == "awsconfig":          # src dst profile bandwidth concurrency
+    src, dst, prof, bw, conc = a
+    try:
+        text = open(src).read().splitlines()
+    except OSError:
+        text = []
+    head = "[default]" if prof == "default" else f"[profile {prof}]"
+    blk = ["s3 =", f"  max_bandwidth = {bw}", f"  max_concurrent_requests = {conc}",
+           "  preferred_transfer_client = classic"]
+    out, insec, skip, found = [], False, False, False
+    for l in text:
+        if l.strip().startswith("["):
+            insec, skip = l.strip() == head, False
+            out.append(l)
+            if insec:
+                out += blk; found = True
+            continue
+        if insec and re.match(r"^s3\s*=", l):
+            skip = True; continue
+        if skip and l[:1] in (" ", "\t") and l.strip():
+            continue
+        skip = False
+        out.append(l)
+    if not found:
+        out += [head] + blk
+    open(dst + ".tmp", "w").write("\n".join(out) + "\n"); os.chmod(dst + ".tmp", 0o600); os.replace(dst + ".tmp", dst)
+
+elif cmd == "lastfull":           # state prefix -> epoch of the last complete sync (0 = never)
+    import calendar
+    try:
+        e = json.load(open(a[0]))["prefixes"].get(a[1], {})
+    except Exception:
+        e = {}
+    ts = e.get("last_full") or (e.get("last_sync") if "synced_through" not in e else None)
+    print(calendar.timegm(time.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")) if ts else 0)
+
+elif cmd == "lag":                # state max_min running_prefix  then prefix=src|prunes-file|excluded-file ...
+    import calendar
+    st = json.load(open(a[0])) if os.path.exists(a[0]) else {"prefixes": {}}
+    mx, running, now, rows, worst = float(a[1]), a[2], time.time(), [], None
+    for spec in a[3:]:
+        prefix, rest = spec.split("=", 1)
+        src, pf, xf = rest.split("|")
+        e = st["prefixes"].get(prefix, {})
+        ts = e.get("synced_through") or e.get("last_sync")
+        t0 = calendar.timegm(time.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")) if ts else None
+        n = b = 0
+        prunes, excl = set(lines(pf)), set(lines(xf))
+        for r, de in walk(src, prunes, False):
+            try:
+                if de.is_symlink() or r in excl:
+                    continue
+                s = de.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            if t0 is None or max(s.st_mtime, s.st_ctime) > t0:
+                n += 1; b += s.st_size
+        age = None if t0 is None else (now - t0) / 60
+        behind = (99999 if t0 is None else age) if n else 0
+        flag = " BEHIND" if behind > mx else ""
+        rows.append(f"{prefix} last sync {'never' if age is None else f'{age:.0f} min ago'}"
+                    f" ({ts or '-'}), newer local files {n} ({b} bytes){flag}")
+        if prefix == running and behind > mx:
+            worst = f"{prefix} {behind:.0f}"
+    print(f"archive lag: BEHIND {worst}" if worst else "archive lag: OK")
+    print("\n".join(rows))
+    sys.exit(1 if worst else 0)
+
+elif cmd == "compare":            # local prefix s3-ls-file excluded-files... -> counts and bytes both ways
+    local, prefix, listing, xfiles = a[0], a[1].rstrip("/"), a[2], a[3:]
+    s3 = {}
+    for l in lines(listing):
+        p = l.split(None, 3)
+        if len(p) == 4 and p[3].startswith(prefix + "/"):
+            s3[p[3][len(prefix) + 1:]] = int(p[2])
+    excl = set()
+    for x in xfiles:
+        excl |= set(lines(x))
+    builds = [d.rstrip("/") + "/" for d in excl if d.endswith("/")]
+    loc, skipped = {}, 0
+    for r, de in walk(local, set(), False):
+        try:
+            if de.is_symlink():
+                continue
+            if r in excl or any(r.startswith(d) for d in builds):
+                skipped += 1; continue
+            s = de.stat(follow_symlinks=False)
+        except OSError:
+            continue
+        loc[r] = (s.st_size, s.st_mtime)
+    missing = sorted(r for r in loc if r not in s3)
+    sizediff = sorted(r for r in loc if r in s3 and s3[r] != loc[r][0])
+    only_s3 = [r for r in s3 if r not in loc]
+    res = {"local_dir": local, "prefix": prefix, "local_files": len(loc), "local_bytes": sum(v[0] for v in loc.values()),
+           "s3_objects": len(s3), "s3_bytes": sum(s3.values()),
+           "local_in_s3_same_size": len(loc) - len(missing) - len(sizediff),
+           "local_missing_in_s3": len(missing), "local_size_differs": len(sizediff),
+           "s3_only_objects": len(only_s3), "s3_only_bytes": sum(s3[r] for r in only_s3),
+           "excluded_local_files": skipped, "missing_sample": missing[:20], "size_differs_sample": sizediff[:20]}
+    print(json.dumps(res, indent=1))
+    sys.exit(0 if not missing and not sizediff else 1)
+PY
+pyh() { python3 -c "$PYH" "$@"; }
 
 # --- a sync that cannot authenticate is loud, never silent (overseer, Nov 17) --------------------------------------
 # The archive runs on Felipe's SSO session (no long-lived IAM keys, by design). When the session lapses:
@@ -200,12 +445,40 @@ scan() {
 # Escape aws-cli glob metacharacters in a literal path.
 glob_escape() { sed -e 's/\[/[[]/g' -e 's/\*/[*]/g' -e 's/?/[?]/g'; }
 
+# Build output under other/* (rebuilt from code, not archive material): cargo target/, node_modules/, venvs,
+# __pycache__, CACHEDIR.TAG caches, nested git checkouts. Listed per prefix in excluded/<s>.build.txt ("dir/" per line,
+# uploaded to meta/excluded/), pruned from the scans and walks, excluded from the upload. Nothing in S3 is deleted.
+# Sets BUILD_PRUNES (space separated; dirs with whitespace are not pruned from finds, only excluded) and BUILD_ARGS.
+build_excl() {  # prefix src
+  local s bf d; s=$(safe "$1"); bf=$ADIR/excluded/$s.build.txt
+  BUILD_PRUNES="" BUILD_ARGS=()
+  case $1 in other/*) ;; *) return 0;; esac
+  timeout 900 nice -n 19 python3 -c "$PYH" builddirs "$2" | sed -n 's|^\(..*\)$|\1/|p' > "$bf.tmp" && mv "$bf.tmp" "$bf"
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue; d=${d%/}
+    BUILD_ARGS+=(--exclude "$(printf '%s' "$d" | glob_escape)/*")
+    [[ $d =~ [[:space:]] ]] || BUILD_PRUNES+=" $d"
+  done < "$bf"
+  [ -s "$bf" ] && log "build output left out of $1: $(wc -l < "$bf") dir(s) (excluded/$s.build.txt)"
+  return 0
+}
+
+# Upload a meta file (symlink manifest / exclusion list) only when it changed since its last upload.
+send_meta() {  # local-file s3-key
+  local sent=$ADIR/meta-sent/$(safe "$2")
+  [ -f "$sent" ] && cmp -s "$1" "$sent" && return 0
+  T=120 aws_ s3 cp "$1" "s3://$BUCKET/$2" --only-show-errors >> "$LOG" 2>&1 && cp -f "$1" "$sent"
+}
+
 sync_one() {
-  local prefix=$1 src=$2 globs=$3 prunes=$4 s ex args=() g rc
+  local prefix=$1 src=$2 globs=$3 prunes=$4 s ex args=() g rc t0
   [ -d "$src" ] || { log "skip $prefix: $src missing"; return 0; }
+  t0=$(date -u +%FT%TZ)
+  build_excl "$prefix" "$src"; prunes="$prunes$BUILD_PRUNES"
   scan "$prefix" "$src" "$prunes" || return 1
   s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt
   for g in $globs; do args+=(--exclude "$g"); done
+  args+=("${BUILD_ARGS[@]}")
   [ "$prefix" = parity/mjprobe ] || [ "$prefix" = parity/janegate ] && args+=(--include src/SRC_COMMIT)
   while IFS= read -r g; do [ -n "$g" ] && args+=(--exclude "$(printf '%s' "$g" | glob_escape)"); done < "$ex"
   # symlinks are not followed (they point into shared/ which is synced anyway); record them for restore
@@ -213,8 +486,9 @@ sync_one() {
      -printf '%P\t%l\n') > "$ADIR/symlinks/$s.tsv"
   T=$SYNC_TIMEOUT aws_ s3 sync "$src/" "s3://$BUCKET/$prefix/" --no-follow-symlinks --only-show-errors "${args[@]}" \
     >> "$LOG" 2>&1; rc=$?
-  T=120 aws_ s3 cp "$ADIR/symlinks/$s.tsv" "s3://$BUCKET/meta/symlinks/$s.tsv" --only-show-errors >> "$LOG" 2>&1
-  T=120 aws_ s3 cp "$ex" "s3://$BUCKET/meta/excluded/$s.txt" --only-show-errors >> "$LOG" 2>&1
+  send_meta "$ADIR/symlinks/$s.tsv" "meta/symlinks/$s.tsv"
+  send_meta "$ex" "meta/excluded/$s.txt"
+  [ -s "$ADIR/excluded/$s.build.txt" ] && send_meta "$ADIR/excluded/$s.build.txt" "meta/excluded/$s.build.txt"
   # local stats of the synced set (files minus prunes minus exclusions)
   local stats
   stats=$(list_files "$src" "$prunes" | python3 -c '
@@ -228,7 +502,7 @@ for p in sys.stdin.buffer.read().split(b"\0"):
     try: b += os.lstat(os.path.join(src, q)).st_size; n += 1
     except OSError: pass
 print(n, b)' "$src" "$ex")
-  record "$prefix" "$src" "$rc" $stats "$(wc -l < "$ex")"
+  REC_THROUGH=$t0 REC_FULL=1 REC_MODE=full REC_LANE=${LANE:-slow} record "$prefix" "$src" "$rc" $stats "$(wc -l < "$ex")"
   log "sync $prefix <- $src rc=$rc files=${stats% *} bytes=${stats#* }"
   return $rc
 }
@@ -250,7 +524,15 @@ sync_sealed() {
 }
 
 STATE=$ADIR/index-state.json
-record() {  # prefix source rc files bytes excluded
+# The index (index-state.json -> INDEX.json + INDEX.md) is one file for both lanes: every read-modify-write of it runs
+# under the short flock index.lock. Optional env: REC_THROUGH (the snapshot time the synced set is current to),
+# REC_FULL=1 (a complete compare: sets last_full), REC_MODE, REC_LANE.
+index_locked() {  # cmd...
+  ( flock -w "$INDEX_WAIT" 8 || { log "index lock: waited ${INDEX_WAIT}s, not written"; exit 1; }; "$@" ) 8>"$ADIR/index.lock"
+}
+record() { index_locked record_ "$@"; }
+record_() {  # prefix source rc files bytes excluded
+  REC_THROUGH=${REC_THROUGH:-} REC_FULL=${REC_FULL:-1} REC_MODE=${REC_MODE:-full} REC_LANE=${REC_LANE:-slow} \
   python3 - "$STATE" "$@" "$REASON" <<'PY'
 import json, os, sys, time
 st, prefix, src, rc, files, nbytes, excl, reason = sys.argv[1:9]
@@ -258,8 +540,12 @@ d = json.load(open(st)) if os.path.exists(st) else {"prefixes": {}, "boundaries"
 e = d["prefixes"].setdefault(prefix, {})
 e.update(source=src, last_attempt=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), last_reason=reason,
          last_rc=int(rc), files=int(files), bytes=int(nbytes), excluded_files=int(excl))
+e["lane"], e["mode"] = os.environ["REC_LANE"], os.environ["REC_MODE"]
 if int(rc) == 0:
     e["last_sync"], e["reason"] = e["last_attempt"], reason
+    e["synced_through"] = os.environ["REC_THROUGH"] or e["last_attempt"]
+    if os.environ["REC_FULL"] == "1":
+        e["last_full"] = os.environ["REC_THROUGH"] or e["last_attempt"]
 if prefix.startswith("runs/"):
     try: e["generation"] = json.load(open(os.path.join(src, "state.json"))).get("gen")
     except Exception: pass
@@ -267,7 +553,8 @@ json.dump(d, open(st + ".tmp", "w"), indent=1, sort_keys=True); os.replace(st + 
 PY
 }
 
-write_index() {
+write_index() { index_locked write_index_ "$@"; }
+write_index_() {
   python3 - "$STATE" "$BUCKET" "$ADIR" "$@" <<'PY'
 import json, os, sys, time
 st, bucket, adir = sys.argv[1:4]
@@ -276,7 +563,10 @@ d = json.load(open(st)) if os.path.exists(st) else {"prefixes": {}, "boundaries"
 now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 if extra and extra[0] == "boundary":
     lin, gen = extra[1], extra[2]
-    d["boundaries"].setdefault(lin, []).append({"generation": None if gen == "" else int(gen), "ts": now})
+    row = {"generation": None if gen == "" else int(gen), "ts": now}
+    if len(extra) > 3:
+        row["reason"] = extra[3]
+    d["boundaries"].setdefault(lin, []).append(row)
     d["boundaries"][lin] = d["boundaries"][lin][-200:]
 d["bucket"], d["updated"] = bucket, now
 json.dump(d, open(st + ".tmp", "w"), indent=1, sort_keys=True); os.replace(st + ".tmp", st)
@@ -293,55 +583,212 @@ for p in sorted(d["prefixes"]):
 L += ["", "## Generation boundaries", ""]
 for lin, rows in sorted(d["boundaries"].items()):
     last = rows[-1]
-    L.append(f"- {lin}: last boundary sync at generation {last['generation']} ({last['ts']}), {len(rows)} recorded")
+    L.append(f"- {lin}: last boundary sync at generation {last['generation']} ({last['ts']}"
+             f"{', ' + last['reason'] if last.get('reason') else ''}), {len(rows)} recorded")
 open(os.path.join(adir, "INDEX.md"), "w").write("\n".join(L) + "\n")
 PY
   T=120 aws_ s3 cp "$ADIR/INDEX.json" "s3://$BUCKET/INDEX.json" --only-show-errors --content-type application/json >> "$LOG" 2>&1
   T=120 aws_ s3 cp "$ADIR/INDEX.md" "s3://$BUCKET/INDEX.md" --only-show-errors --content-type text/markdown >> "$LOG" 2>&1
 }
 
-cmd_sync() {
-  REASON=manual LINEAGE="" ONLY=""
-  while [ $# -gt 0 ]; do case $1 in --reason) REASON=$2; shift 2;; --lineage) LINEAGE=$2; shift 2;;
-    --only) ONLY=$2; shift 2;;
-    *) die "sync: unknown arg $1";; esac; done
-  exec 9>"$ADIR/sync.lock"
-  if ! flock -n 9; then
-    log "sync ($REASON): another sync is running; waiting on the lock"
-    flock -w 14400 9 || die "sync ($REASON): lock wait timed out after 4 h"
-  fi
-  log "sync start reason=$REASON"
+# --- lanes -------------------------------------------------------------------------------------------------------
+ORIG_AWS_CONFIG=${JH_AWS_CONFIG_SRC:-${AWS_CONFIG_FILE:-$HOME/.aws/config}}
+# The upload rate is the read rate: a private AWS config per lane caps it (s3.max_bandwidth). This is the only read
+# cap that works on devbox-farce (no io cgroup delegation, no disk scheduler).
+use_bw() {  # fast|slow
+  local bw conc
+  if [ "$1" = fast ]; then bw=$FAST_BW conc=${JH_ARCHIVE_FAST_CONC:-8}; else bw=$SLOW_BW conc=${JH_ARCHIVE_SLOW_CONC:-4}; fi
+  pyh awsconfig "$ORIG_AWS_CONFIG" "$ADIR/aws-config-$1" "$AWS_PROFILE" "$bw" "$conc" || die "aws config for lane $1"
+  export AWS_CONFIG_FILE=$ADIR/aws-config-$1
+}
+
+auth_check() {
   if ! T=60 aws_ sts get-caller-identity --output text >/dev/null 2>>"$LOG"; then
     stalled
     die "AWS credentials unavailable (SSO expired? a human runs: aws sso login --profile exowatt-sso)"
   fi
   resumed
-  local fail=0 prefix src globs prunes
+}
+
+FAST_STATIC_N=" $(echo $FAST_STATIC) "
+# prefix|source|globs|prunes of the fast lane: lineages that ended since their last complete sync (catch-up first),
+# the running lineage's run dir, then the FAST_STATIC prefixes that exist.
+fast_set() {
+  local run n lf em active p s g pr
+  for run in "$ROOT"/runs/lineage-*; do
+    [ -f "$run/ended.json" ] || continue
+    n=runs/${run##*/}; lf=$(pyh lastfull "$STATE" "$n"); em=$(stat -c %Y "$run/ended.json" 2>/dev/null || echo 0)
+    [ "$em" -gt "$lf" ] && echo "$n|$run||"
+  done
+  active=$(active_lineage_dir)
+  [ -n "$active" ] && echo "runs/${active##*/}|$active||"
+  while IFS='|' read -r p s g pr; do
+    case $FAST_STATIC_N in *" $p "*) [ -e "$s" ] && echo "$p|$s|$g|$pr";; esac
+  done < <(sources)
+}
+
+# One fast-lane prefix. Incremental: walk (lstat only) -> diff against the manifest of what was uploaded -> symlink
+# the new/changed files into a staging dir -> `aws s3 cp --recursive` of it (no S3 listing). Full: `aws s3 sync`
+# (lists the prefix). Either way the manifest becomes the walk taken BEFORE the upload, minus anything aws skipped
+# (a file that vanished meanwhile is not an error), and only when the upload succeeded.
+fast_one() {  # prefix src prunes full(0|1)
+  local prefix=$1 src=$2 prunes=$3 full=$4 s ex mf snap pf out stage base st rc=0 n b bad mode lf t0 t1 g args=()
+  [ -d "$src" ] || { log "skip $prefix: $src missing"; return 0; }
+  s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt; mf=$ADIR/manifests/$s.tsv
+  [ -f "$mf" ] || full=1
+  if [ "$full" != 1 ]; then lf=$(pyh lastfull "$STATE" "$prefix"); [ $(( $(date +%s) - lf )) -ge "$FULL_EVERY" ] && full=1; fi
+  t0=$(date -u +%FT%TZ); t1=$(date +%s)
+  build_excl "$prefix" "$src"; prunes="$prunes$BUILD_PRUNES"
+  scan "$prefix" "$src" "$prunes" || return 1
+  pf=$ADIR/staging/$s.prunes; snap=$ADIR/staging/$s.snap; out=$ADIR/staging/$s.out
+  { for g in $prunes; do printf '%s\n' "$g"; done; [ -f "$ADIR/excluded/$s.build.txt" ] && sed 's|/$||' "$ADIR/excluded/$s.build.txt"; } > "$pf"
+  st=$(timeout 1200 python3 -c "$PYH" snapshot "$src" "$pf" "$ex" "$snap" "$ADIR/symlinks/$s.tsv") \
+    || { log "fast $prefix: walk failed"; return 1; }
+  if [ "$full" = 1 ]; then
+    mode=full base=$src; read -r n b <<< "$st"
+    while IFS= read -r g; do [ -n "$g" ] && args+=(--exclude "$(printf '%s' "$g" | glob_escape)"); done < "$ex"
+    args+=("${BUILD_ARGS[@]}")
+    T=$SYNC_TIMEOUT aws_ s3 sync "$src/" "s3://$BUCKET/$prefix/" --no-follow-symlinks --only-show-errors "${args[@]}" \
+      > "$out" 2>&1; rc=$?
+  else
+    mode=incremental stage=$ADIR/staging/$s.d base=$stage
+    rm -rf --one-file-system -- "$stage"; mkdir -p "$stage"      # only our own symlinks live here
+    read -r n b < <(timeout 600 python3 -c "$PYH" diff "$mf" "$snap" "$src" "$stage")
+    : > "$out"
+    if [ "${n:-0}" -gt 0 ]; then
+      T=$SYNC_TIMEOUT aws_ s3 cp "$stage/" "s3://$BUCKET/$prefix/" --recursive --only-show-errors > "$out" 2>&1; rc=$?
+    fi
+  fi
+  cat "$out" >> "$LOG"
+  bad=$(timeout 600 python3 -c "$PYH" commit "$snap" "$out" "$base" "$mf.new")
+  if [ $rc -eq 0 ] || { [ $rc -eq 2 ] && [ "$bad" = 0 ]; }; then rc=0; mv -f "$mf.new" "$mf"; else rm -f "$mf.new"; fi
+  [ -n "${stage:-}" ] && rm -rf --one-file-system -- "$stage"
+  rm -f "$snap" "$pf" "$out"
+  send_meta "$ADIR/symlinks/$s.tsv" "meta/symlinks/$s.tsv"
+  send_meta "$ex" "meta/excluded/$s.txt"
+  [ -s "$ADIR/excluded/$s.build.txt" ] && send_meta "$ADIR/excluded/$s.build.txt" "meta/excluded/$s.build.txt"
+  REC_THROUGH=$t0 REC_FULL=$full REC_MODE=$mode REC_LANE=fast record "$prefix" "$src" "$rc" $st "$(wc -l < "$ex")"
+  log "fast $prefix <- $src mode=$mode rc=$rc uploaded=${n:-0} bytes=${b:-0} set=${st% *} secs=$(( $(date +%s) - t1 ))"
+  return $rc
+}
+
+lane_fast() {  # [boundary]
+  local kind=${1:-fast} fail=0 prefix src globs prunes full=$FULL t0 seen=" " list
+  use_bw fast
+  exec 7>"$ADIR/fast.lock"
+  if ! flock -n 7; then
+    if [ "$kind" = boundary ]; then
+      log "sync ($REASON): a fast pass is running; waiting on fast.lock"
+      flock -w 14400 7 || die "sync ($REASON): fast.lock wait timed out after 4 h"
+    else
+      log "fast ($REASON): previous fast pass still running; waiting up to ${FAST_WAIT}s"
+      flock -w "$FAST_WAIT" 7 || { log "fast ($REASON): skipped, fast.lock still held"; return 0; }
+    fi
+  fi
+  auth_check
+  t0=$(date +%s); log "sync start lane=$kind reason=$REASON${LINEAGE:+ lineage=$LINEAGE}"
+  [ "$kind" = boundary ] && full=1
+  list=$(fast_set)
+  if [ "$kind" = boundary ] && [ -d "$ROOT/runs/$LINEAGE" ]; then list=$(printf 'runs/%s|%s||\n%s' "$LINEAGE" "$ROOT/runs/$LINEAGE" "$list"); fi
   while IFS='|' read -r -u 3 prefix src globs prunes; do
+    [ -n "$prefix" ] || continue
+    case $seen in *" $prefix "*) continue;; esac; seen+="$prefix "
+    # shellcheck disable=SC2053
+    [ -n "$ONLY" ] && [[ $prefix != $ONLY ]] && continue
+    fast_one "$prefix" "$src" "$prunes" "$full" </dev/null || fail=$((fail + 1))
+  done 3<<< "$list"
+  sync_root_files || fail=$((fail + 1))
+  if [ "$kind" = boundary ]; then
+    T=120 aws_ s3 cp "$LOG" "s3://$BUCKET/meta/archive.log" --only-show-errors 2>/dev/null
+    local gen; gen=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("gen",""))' \
+      "$ROOT/runs/$LINEAGE/state.json" 2>/dev/null)
+    write_index boundary "$LINEAGE" "$gen" "$REASON"; log "boundary $LINEAGE generation=$gen recorded (reason=$REASON)"
+  else
+    write_index
+  fi
+  log "sync done lane=$kind reason=$REASON failures=$fail secs=$(( $(date +%s) - t0 ))"
+  exec 7>&-
+  [ $fail -eq 0 ]
+}
+
+lane_slow() {
+  local fail=0 prefix src globs prunes t0 skip=" "
+  use_bw slow
+  exec 9>"$ADIR/sync.lock"
+  if ! flock -n 9; then
+    log "sync ($REASON): another slow pass is running; waiting on the lock"
+    flock -w 14400 9 || die "sync ($REASON): lock wait timed out after 4 h"
+  fi
+  auth_check
+  t0=$(date +%s); log "sync start lane=slow reason=$REASON"
+  while IFS='|' read -r prefix _; do skip+="$prefix "; done < <(fast_set)
+  while IFS='|' read -r -u 3 prefix src globs prunes; do
+    case $skip in *" $prefix "*) continue;; esac          # the fast lane owns these
     # shellcheck disable=SC2053
     [ -n "$ONLY" ] && [[ $prefix != $ONLY ]] && continue
     sync_one "$prefix" "$src" "$globs" "$prunes" </dev/null || fail=$((fail + 1))
   done 3< <(sources)
-  sync_root_files || fail=$((fail + 1))
-  if [ -n "$ONLY" ] && [[ vault-sealed != $ONLY ]]; then write_index; log "sync done reason=$REASON only=$ONLY failures=$fail"; [ $fail -eq 0 ]; return; fi
+  if [ -n "$ONLY" ] && [[ vault-sealed != $ONLY ]]; then
+    write_index; log "sync done lane=slow reason=$REASON only=$ONLY failures=$fail secs=$(( $(date +%s) - t0 ))"; exec 9>&-; [ $fail -eq 0 ]; return
+  fi
   # Vault: sealed ciphertext copied server-side only, re-encrypted under the Vault's own KMS key.
   T=1800 aws_ s3 sync "$VAULT_SRC" "s3://$BUCKET/vault-sealed/" --sse aws:kms --sse-kms-key-id "$VAULT_KMS" \
     --only-show-errors >> "$LOG" 2>&1; local rc=$?
   [ $rc -eq 0 ] || fail=$((fail + 1))
-  local vn; vn=$(T=120 aws_ s3 ls --recursive "s3://$BUCKET/vault-sealed/" 2>/dev/null | awk '{n++; b+=$3} END{print n+0, b+0}')
+  local vn; vn=$(T=1200 aws_ s3 ls --recursive "s3://$BUCKET/vault-sealed/" 2>/dev/null | awk '{n++; b+=$3} END{print n+0, b+0}')
   record vault-sealed "$VAULT_SRC" "$rc" $vn 0
   log "sync vault-sealed <- $VAULT_SRC rc=$rc (server-side, SSE-KMS)"
   sync_sealed || fail=$((fail + 1))
   T=120 aws_ s3 cp "$LOG" "s3://$BUCKET/meta/archive.log" --only-show-errors 2>/dev/null
-  if [ -n "$LINEAGE" ]; then
-    local gen; gen=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("gen",""))' \
-      "$ROOT/runs/$LINEAGE/state.json" 2>/dev/null)
-    write_index boundary "$LINEAGE" "$gen"; log "boundary $LINEAGE generation=$gen recorded"
-  else
-    write_index
-  fi
-  log "sync done reason=$REASON failures=$fail"
+  write_index
+  log "sync done lane=slow reason=$REASON failures=$fail secs=$(( $(date +%s) - t0 ))"
+  exec 9>&-
   [ $fail -eq 0 ]
+}
+
+cmd_sync() {
+  REASON=manual LINEAGE="" ONLY="" LANE="" FULL=0
+  while [ $# -gt 0 ]; do case $1 in --reason) REASON=$2; shift 2;; --lineage) LINEAGE=$2; shift 2;;
+    --only) ONLY=$2; shift 2;; --lane) LANE=$2; shift 2;; --full) FULL=1; shift;;
+    *) die "sync: unknown arg $1";; esac; done
+  # lineages.py starts `sync --reason lineage-N-end` at a lineage's end: that is lineage N's boundary sync.
+  if [ -z "$LINEAGE" ] && [[ $REASON =~ ^lineage-([0-9]+)-end$ ]]; then LINEAGE=lineage-${BASH_REMATCH[1]}; fi
+  [ -n "$LINEAGE" ] && LANE=boundary
+  case ${LANE:-all} in
+    fast) lane_fast;;
+    slow) lane_slow;;
+    boundary) lane_fast boundary;;
+    all) local r=0; lane_fast || r=1; lane_slow || r=1; return $r;;
+    *) die "sync: unknown lane $LANE (fast|slow|all)";;
+  esac
+}
+
+# Per fast-lane prefix: the age of the last successful sync (to its snapshot time) and the local files newer than it.
+# Exit 1 when the running lineage's run dir is more than LAG_MAX_MIN behind.
+cmd_lag() {
+  local specs=() prefix src globs prunes s pf active running="" tmp g
+  tmp=$(mktemp -d -p "$ADIR/staging" lag.XXXXXX)
+  active=$(active_lineage_dir); [ -n "$active" ] && running=runs/${active##*/}
+  while IFS='|' read -r prefix src globs prunes; do
+    [ -d "$src" ] || continue
+    s=$(safe "$prefix"); pf=$tmp/$s.prunes
+    { for g in $prunes; do printf '%s\n' "$g"; done; [ -f "$ADIR/excluded/$s.build.txt" ] && sed 's|/$||' "$ADIR/excluded/$s.build.txt"; } > "$pf"
+    specs+=("$prefix=$src|$pf|$ADIR/excluded/$s.txt")
+  done < <(fast_set)
+  timeout 600 nice -n 19 python3 -c "$PYH" lag "$STATE" "$LAG_MAX_MIN" "$running" "${specs[@]}"; local rc=$?
+  rm -rf --one-file-system -- "$tmp"
+  return $rc
+}
+
+# Listing proof (no file reads): every local file that is not a symlink and not excluded vs `aws s3 ls`, sizes.
+cmd_compare() {
+  [ $# -eq 2 ] || die "usage: compare <local-dir> <prefix>"
+  local dir=${1%/} prefix=${2%/} s ls rc
+  s=$(safe "$prefix"); ls=$(mktemp -p "$ADIR/staging" compare.XXXXXX)
+  T=2400 aws_ s3 ls --recursive "s3://$BUCKET/$prefix/" > "$ls" 2>>"$LOG" || { rm -f "$ls"; die "compare: listing $prefix failed"; }
+  timeout 1200 nice -n 19 python3 -c "$PYH" compare "$dir" "$prefix" "$ls" "$ADIR/excluded/$s.txt" "$ADIR/excluded/$s.build.txt"; rc=$?
+  rm -f "$ls"
+  return $rc
 }
 
 cmd_restore() {
@@ -462,6 +909,8 @@ case "${1:-}" in
   restore) shift; cmd_restore "$@";;
   verify) shift; cmd_verify "$@";;
   ensure-bucket) shift; cmd_ensure_bucket;;
+  lag) shift; cmd_lag;;
+  compare) shift; cmd_compare "$@";;
   sources) sources | column -t -s'|';;
-  *) sed -n '2,15p' "$0"; exit 2;;
+  *) sed -n '2,27p' "$0"; exit 2;;
 esac
