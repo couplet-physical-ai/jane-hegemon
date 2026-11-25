@@ -853,6 +853,120 @@ class RetiredBudget(World_):
         self.assertTrue(lines[1].startswith("STALLED: archive sync"))
 
 
+class FinalScanGate(World_):
+    """D132 condition 3 (jh-scan-final; overseer Nov 25): from lineage FINAL_SCAN_FROM (11) on, the final starts only
+    with a passing RUN/final-scan.json or with RUN/final-scan-waived.json. A refusal is a Blocked: the tick sleeps
+    POLL_S, the lineage stays open (no ended.json, no boundary) and nothing is started. Before lineage 11, and with a
+    passing record, the final starts exactly as before (the same lineage.sh call, the same env)."""
+    REF = "edc81cd6f2c93c06"
+
+    def to_final(self, n: int) -> Path:
+        r = self.make_lineage(n, gen=3, promotions=[{"gen": 3, "id": "g3-aaa", "label": "better"}])
+        with open(r / "lineage.log", "a") as f:
+            f.write(stop_json("bar 0.95 met on dev", 4))
+        (r / "driver.json").write_text(json.dumps({"src_ref": self.REF}))
+        self.assertEqual(L.active_lineage(), ("active", n))
+        return r
+
+    def finals(self) -> list[tuple]:
+        return [c for c in self.w.calls if c[:2] == ("lineage.sh", "final")]
+
+    def record(self, r: Path, **row) -> Path:
+        champ = lib(self.libs / f"rounds/lineage-{r.name[8:]}/g3-aaa", ["r1", "r2"])
+        rec = {"library": str(champ), "files_sha": L.files_sha(champ), "exit": 4,
+               "own_package": {"hits": 0, "first": [], "compiled": None}, **row}
+        (r / "final-scan.json").write_text(json.dumps({"libraries": [rec], "passes": True}))
+        return champ
+
+    def assert_started_as_before(self, r: Path, n: int) -> None:
+        self.assertEqual(self.finals(), [("lineage.sh", "final", str(n))])
+        self.assertEqual(self.w.lineage_env, {"JH_SRC_REF": self.REF})
+        self.assertIn(f"lineages: start final of lineage {n} (bar 0.95 met on dev)", (r / "final.log").read_text())
+        dj = json.loads((r / "driver.json").read_text())
+        self.assertEqual((len(dj["final_starts"]), dj["end_reason"]), (1, "bar 0.95 met on dev"))
+        self.assertIn('"event": "stop"', (r / "events.jsonl").read_text())
+        self.assertFalse((r / "ended.json").exists())
+
+    def assert_refused(self, r: Path, n: int, why: str) -> None:
+        for _ in range(3):   # every tick: refused again, sleeps POLL_S (no hot loop), nothing started or ended
+            self.assertEqual(self.d.tick(), L.POLL_S)
+        self.assertEqual(self.finals(), [])
+        self.assertEqual([c for c in self.w.calls if c[0] in ("freeze", "archive") or c[:2] == ("lineage.sh", "start")], [])
+        self.assertIn(f"lineage {n}: final not started: {why}", (r / "BLOCKED").read_text())
+        self.assertIn("final not started", self.last_md())
+        self.assertFalse((r / "ended.json").exists())
+        self.assertFalse((r / "final.log").exists())
+        self.assertNotIn("final_starts", json.loads((r / "driver.json").read_text()))
+        self.assertNotIn('"event": "stop"', (r / "events.jsonl").read_text() if (r / "events.jsonl").exists() else "")
+        self.assertEqual(L.active_lineage(), ("active", n))   # the lineage stays open: no boundary
+
+    def test_constant(self):
+        self.assertEqual(L.FINAL_SCAN_FROM, 11)
+
+    def test_lineage_10_without_a_record_starts_as_before(self):
+        r = self.to_final(10)
+        self.d.tick()
+        self.assert_started_as_before(r, 10)
+        self.assertFalse((r / "BLOCKED").exists())
+
+    def test_lineage_11_and_12_without_a_record_are_refused(self):
+        for n in (11, 12):
+            with self.subTest(lineage=n):
+                if n == 12:
+                    shutil.rmtree(self.runs / "lineage-11")
+                r = self.to_final(n)
+                self.assert_refused(r, n, "no RUN/final-scan.json")
+
+    def test_lineage_11_with_a_passing_record_starts_as_before(self):
+        r = self.to_final(11)
+        self.record(r)
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+
+    def test_refused_then_a_passing_record_starts_it_and_clears_the_marker(self):
+        r = self.to_final(11)
+        self.assert_refused(r, 11, "no RUN/final-scan.json")
+        self.record(r)
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+        self.assertFalse((r / "BLOCKED").exists())
+
+    def test_failing_records_are_refused(self):
+        cases = [({"exit": 3, "own_package": {"hits": 2, "compiled": None}}, "has hits (exit 3)"),
+                 ({"exit": 4, "own_package": {"hits": 1, "compiled": None}}, "has hits (exit 4)"),
+                 ({"exit": 2}, "has hits (exit 2)"),
+                 ({"files_sha": "00000000"}, "changed since its scan"),
+                 ({"library": str(self.tmp / "gone")}, "is gone"),
+                 ({"own_package": {"hits": 0, "compiled": ["compiled module not built from the source here"]}},
+                  "compiled module not bound to its scanned source")]
+        for i, (row, why) in enumerate(cases):
+            with self.subTest(why=why):
+                if i:
+                    shutil.rmtree(self.runs / "lineage-11")
+                    self.w.calls.clear()
+                r = self.to_final(11)
+                self.record(r, **row)
+                self.assert_refused(r, 11, f"final-scan.json: ")
+                self.assertIn(why, (r / "BLOCKED").read_text())
+
+    def test_a_build_json_needs_the_bound_module(self):
+        r = self.to_final(11)
+        champ = self.record(r)
+        (champ / "library" / "build.json").write_text("{}\n")
+        self.record(r)   # files_sha now includes build.json; compiled None with a build.json: not bound
+        self.assert_refused(r, 11, "final-scan.json: ")
+        self.assertIn("compiled module not bound", (r / "BLOCKED").read_text())
+        self.record(r, own_package={"hits": 0, "compiled": ["compiled module bound to the source here"]})
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+
+    def test_waived_starts_as_before(self):
+        r = self.to_final(11)
+        (r / "final-scan-waived.json").write_text(json.dumps({"by": "overseer", "why": "own-cell restriction"}))
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+
+
 class Helpers(unittest.TestCase):
     def test_classify_log(self):
         base = "2026 gen 0\n"
