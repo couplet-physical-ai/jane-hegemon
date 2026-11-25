@@ -11,7 +11,8 @@
   "override.lanes_needed": "48 = 16 nights x lanes_per_night 3 (capacity_plan.py:96: ceil(24 Isaac orders x 5.45 lane-min / 60 min) with the baseline cached, D64; lineage 10's pass of 24 orders, assumed unchanged for lineage 11). Only reported; the warm pool aims at lanes_target 80 (> 48) either way. Rehearsals are on the 4500 kind only (exam gpu_kinds.rehearsal {}): 48 of its 72 lanes at the peak, ~36-42 on average. (Unchanged by the raise: only reported.)",
   "not changed": "lanes_per_night 3 / lanes_per_night_min 2 (computed; never enforced at dispatch); campaign jh-l1; baseline_cached true.",
   "night boxes": "3 jh-night m8gd.4xlarge boxes (night_slots.per_box 6 -> 18 slots), placed by night/remote.py pick_host placements (162bb917, Hegemon (a) 08:04Z): 16 nights -> 6/5/5, 14 -> 5/5/4 (12 -> 4/4/4). Per box at most 6 x 8G = 48 of 61.6 GiB (D92). Measured: 6 stand-in nights holding 6 GiB each used 37.4 GiB of a box; lineage 7 g1's 6 real nights pegged the box's 16 vCPU for ~15 min after their start (CloudWatch 19:55-20:10Z Nov 21), 12.8 % on average over the night.",
-  "raised to 102 (Hegemon, Nov 25 13:05Z)": "lanes_target 80 -> 102, all inside the GPU quota (overseer: buy a generation's hours back only with in-quota capacity, never by cutting nights, reps or cells). 90 RTX PRO 4500 lanes = 15 x g7.8xlarge (campaign jh-l1's 13 running boxes + its 2 stopped us-east-2 boxes) and 12 RTX PRO 6000 lanes = 3 x g7e.4xlarge (fleet/launch-types.json plan {jh-l1: {g7e.4xlarge: 3}}): 12 / 102 = 0.118 of the lanes for the exam's gpu_kinds share 0.12 of the scored cells (8 / 80 = 0.10 before; with 8 of 102 the 6000 kind would have set the generation's length). The exam is not changed: the cell-to-kind map is fixed and the same for every arm, whatever the lane count. lanes_floor 102 = lanes_target and margin_floor 92 = 102 - 10, by the same rules as the 80 / 80 / 70 they replace. Generation forecast at 12 / 14 nights: about 21.6 h at 72 lanes, about 16 h at 102 (the fixed part of about 2.6 h does not shrink)."
+  "raised to 102 (Hegemon, Nov 25 13:05Z)": "lanes_target 80 -> 102, all inside the GPU quota (overseer: buy a generation's hours back only with in-quota capacity, never by cutting nights, reps or cells). 90 RTX PRO 4500 lanes = 15 x g7.8xlarge (campaign jh-l1's 13 running boxes + its 2 stopped us-east-2 boxes) and 12 RTX PRO 6000 lanes = 3 x g7e.4xlarge (fleet/launch-types.json plan {jh-l1: {g7e.4xlarge: 3}}): 12 / 102 = 0.118 of the lanes for the exam's gpu_kinds share 0.12 of the scored cells (8 / 80 = 0.10 before; with 8 of 102 the 6000 kind would have set the generation's length). The exam is not changed: the cell-to-kind map is fixed and the same for every arm, whatever the lane count. lanes_floor 102 = lanes_target and margin_floor 92 = 102 - 10, by the same rules as the 80 / 80 / 70 they replace. Generation forecast at 12 / 14 nights: about 21.6 h at 72 lanes, about 16 h at 102 (the fixed part of about 2.6 h does not shrink).",
+  "raised to 108 (Hegemon, Nov 25 13:23Z)": "Overseer 13:21Z: every box the quota allows goes to lineage 11. 102 -> 108: a 16th g7.8xlarge (us-east-2 spot, the last 32 of its vCPUs with room) = 96 RTX PRO 4500 lanes + the 12 RTX PRO 6000 lanes (12 / 108 = 0.111 for the exam's 0.12 share). lanes_floor 108, margin_floor 98 by the same rules. 108 is also what the driver's own count asks for (36 nights x 3 lanes). The exam is not changed."
  },
  "gpu": {
   "kinds": {
@@ -20,7 +21,7 @@
      "g7.8xlarge"
     ],
     "model": "NVIDIA RTX PRO 4500 Blackwell Server Edition",
-    "lanes": 90
+    "lanes": 96
    },
    "6000": {
     "types": [
@@ -33,13 +34,13 @@
   "rehearsals": "4500 only (exam gpu_kinds.rehearsal {}, the default kind)"
  },
  "on_demand": {
-  "lanes_target": 102,
+  "lanes_target": 108,
   "regions": [
    "us-east-1",
    "us-east-2"
   ],
-  "lanes_floor": 102,
-  "margin_floor": 92
+  "lanes_floor": 108,
+  "margin_floor": 98
  },
  "override": {
   "nights_max": 16,
