@@ -7487,7 +7487,7 @@
    "family": "tool-use",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "use a tool",
     "push/slide"
