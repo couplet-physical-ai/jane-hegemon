@@ -2677,7 +2677,7 @@
   "teacher": "checks 1,4,5 on i-0b10fa7398aac55c7 (jh-jh-era2-f7-known-3, g7.8xlarge, RTX PRO 4500, us-east-1), run T883/20261125T0617Z: 32/32 (every scenario 4/4)",
   "reference": "D83 reference on i-0b10fa7398aac55c7 (same box), run T883/reference/20261125T0631Z: 7/32 = 0.22 (nominal reg 1.0, hard 0.75; every challenge 0: the mainline stops before the grasp, the re-grip / turn withheld). Exploratory reference on pool-1 (iteration class, canary frames only): T883/reference/20261125T0602Z, 8/32 = 0.25",
   "teacher_smoke": "pool-2 i-0c7b4c12aa47986e6, +16/+17: 16/16",
-  "pair_check": "same-seed teacher pairs (fresh dev seeds, rec.py, i-0b10fa7398aac55c7, non-final): nominal 4 pairs 0 flips, v:quarter 4/0, v:quarter_right 4/0, v:reversed 4/0 (all pairs won both times)",
+  "pair_check": "same-seed teacher pairs (fresh dev seeds, rec.py runs flipA/B + flipC/D, i-0b10fa7398aac55c7, non-final): nominal 8 pairs 0 flips, v:quarter 8/0, v:quarter_right 8/0, v:reversed 8/0 (all 64 cells won)",
   "canary": "W1 20261125T0635Z-canary 2/6 vs dressed 4/6 (Cw1-T883-20261125T0625Z); W2 20261125T0724Z-canary-w2 3/6 vs dressed 3/6 (Cnew-T883-20261125T0714Z); pooled 5/12 vs 7/12 PASS (probe frames from the pool-1 exploratory reference); blind review, arm hidden (era2-l11h-f8)",
   "d111": "nominal won by the teacher (8/8) and the reference (7/8); v:quarter, v:quarter_right won by the teacher (8/8 each) and after a Jane REGRASP (2/4 each); v:reversed by the teacher (8/8) and after a Jane call (4/4)",
   "real_cells": {
