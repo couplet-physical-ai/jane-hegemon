@@ -7430,13 +7430,13 @@
      "class": "door",
      "colour": "grey, chrome pull",
      "material": "steel",
-     "state": "narrow right door whose strip laps over the left door's edge: standing open (nominal, v:blocked) or shut, swung open first (v:shut, v:shut_blocked)"
+     "state": "narrow right door whose strip laps over the left door's edge: standing open (nominal) or shut, swung open first (v:shut, v:shut_blocked)"
     },
     {
      "class": "carton",
      "colour": "white, teal band",
      "material": "corrugated board",
-     "state": "carton of chair glides set inside the wide door's arc (v:blocked, v:shut_blocked)"
+     "state": "carton of chair glides set inside the wide door's arc (v:shut_blocked)"
     }
    ],
    "scene_type": "workshop",
@@ -7609,6 +7609,35 @@
     "square_up"
    ],
    "source": "tasks/T861/task.json"
+  },
+  {
+   "task": "T883",
+   "title": "Stand the microfilm reel box in the scan cradle, barcode end to the reader",
+   "family": "precise-lab-handling",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "ready",
+   "verbs": [
+    "insert",
+    "reorient/stand-up",
+    "regrasp"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "grey, blue flap",
+     "material": "archival board",
+     "state": "standing; stood in a plain 53 x 15 mm slot with its barcode end at the reader (a quarter turn off in v:quarter / v:quarter_right: set down in line and gripped again; end for end in v:reversed)"
+    }
+   ],
+   "scene_type": "office/clinic",
+   "lighting_label": "normal",
+   "challenge_recovery": "regrasp",
+   "challenge_recoveries": [
+    "regrasp",
+    "reorient"
+   ],
+   "source": "tasks/T883/task.json"
   }
  ]
 }
