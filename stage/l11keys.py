@@ -57,7 +57,8 @@ def key_set_problems(exam: dict) -> list[str]:
     then runs, silently, an old or another gate: without night_gate the old gate (no night term) on 10-night arms;
     without null_candidate a 10-night baseline with no null; without candidates_tested every draft tested (D122: 'any of
     three' 13.8 / 6.0 / 20.5 %); without night_counts a 10-night null; regression allowance below 3 per 28 fails an
-    identical harness 19 % of the time at 10 / 12 nights (D119). [] when none of the keys is present (lineages 1-10)."""
+    identical harness 19 % of the time at 10 / 12 nights (D119); without night.resume_once (jh-night-resume, ruling Nov 24
+    23:15Z) lineage 11's nights could end early below the bar again. [] when none of the keys is present (lineages 1-10)."""
     have = [k for k in D122_KEYS if exam.get(k) is not None]
     if not have:
         return []
@@ -67,6 +68,15 @@ def key_set_problems(exam: dict) -> list[str]:
                    "shared_cells)")
     elif not isinstance(exam["shared_claims"], (bool, dict)):
         out.append(f"shared_claims {exam['shared_claims']!r}: want true, false or {{stale_s: 30-3600}}")
+    ro = (exam.get("night") or {}).get("resume_once")
+    if ro is None:   # jh-night-resume: lineage 11's night rule rides with the D122 set (ruling Nov 24 23:15Z)
+        out.append("night.resume_once missing (lineage 11 resumes an early night below the bar once: night/resume.py)")
+    else:
+        from night import resume as RS  # noqa: PLC0415
+        try:
+            RS.check_key(ro)
+        except ValueError as e:
+            out.append(str(e))
     per28 = (exam.get("regression_gate") or {}).get("max_lost_per_28")
     if not isinstance(per28, (int, float)) or isinstance(per28, bool) or per28 < 3:
         out.append(f"regression_gate.max_lost_per_28 {per28!r}: want >= 3 with the night gate (D119; 1 per 28 fails an "
@@ -79,7 +89,7 @@ def host_checks(exam: dict) -> list[tuple]:
     rows: list[tuple] = []
     if any(exam.get(k) is not None for k in D122_KEYS):
         rows.append(("D122 key set complete (night_gate, null_candidate, candidates_tested, night_counts; regression 3 per "
-                     "28): no partial set runs an old gate", [], lambda: key_set_problems(exam)))
+                     "28; night.resume_once): no partial set runs an old gate", [], lambda: key_set_problems(exam)))
     if exam.get("night_gate") is not None:
         rows.append(("night_gate / null_candidate / champion_repeat from_gen agree (D122, D113: no generation on the old "
                      "gate)", [], lambda: from_gen_problems(exam)))

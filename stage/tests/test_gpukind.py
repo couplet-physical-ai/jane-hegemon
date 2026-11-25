@@ -506,7 +506,9 @@ class FromGen(unittest.TestCase):
         conformance row refuses every single-key omission; lineages 1-10 carry none of the keys (no row at all)."""
         full = {"night_gate": {"sigma_n": 0.02}, "null_candidate": {"from_gen": 1}, "candidates_tested": 1,
                 "night_counts": {"candidate": 10, "champion_g0": 10, "null": 2}, "regression_gate": {"max_lost_per_28": 3},
-                "champion_repeat": {"gate": True, "from_gen": 1}, "shared_claims": True}
+                "champion_repeat": {"gate": True, "from_gen": 1}, "shared_claims": True,
+                "night": {"resume_once": {"min_last_wins": 8, "min_left_min": 30}}}   # jh-night-resume
+
         self.assertEqual(LK.key_set_problems(full), [])
         self.assertEqual(LK.key_set_problems({**full, "shared_claims": False}), [])   # stated false: the old lock
         self.assertTrue(LK.key_set_problems({**full, "shared_claims": None}))

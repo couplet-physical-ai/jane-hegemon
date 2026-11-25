@@ -234,6 +234,46 @@ class UpTest(FleetTest):
         self.assertEqual(len(self.aws.ops("run-instances")), 3)
         self.assertEqual(len(r["launched"]), 1)
 
+    def test_up_reads_launch_types_file(self):
+        """D114: `up` without --type uses $FLEET_DIR/launch-types.json for the plan, the launch ladder and the spot
+        price lookups (cmd_up resolved the class ladder before build_plan, so the file was never read; an ICE on
+        g7.8xlarge then walked on to a g7e rung). An explicit --type still wins; no file: the full ladder."""
+        from unittest import mock
+        seen = {"plan": [], "ladder": [], "spot": []}
+        real_plan, real_ladder, real_spot = plan.make_plan, plan.ladder, ops.quota.spot_prices
+
+        def spy_plan(lanes, hours, own, head, spot, regions, types, *a, **k):
+            seen["plan"].append(list(types))
+            return real_plan(lanes, hours, own, head, spot, regions, types, *a, **k)
+
+        def spy_ladder(regions=None, types=None, *a, **k):
+            seen["ladder"].append(list(types))
+            return real_ladder(regions, types, *a, **k)
+
+        def spy_spot(region, types):
+            seen["spot"].append(list(types))
+            return real_spot(region, types)
+        for az in ("us-east-2a", "us-east-2b", "us-east-2c"):       # g7.8xlarge full everywhere
+            self.aws.fail[("run-instances", (az, "g7.8xlarge"))] = ["InsufficientInstanceCapacity"] * 4
+        with mock.patch.object(ops.planner, "make_plan", spy_plan), \
+                mock.patch.object(ops.planner, "ladder", spy_ladder), \
+                mock.patch.object(ops.quota, "spot_prices", spy_spot):
+            with open(os.path.join(self.tmp, "launch-types.json"), "w") as f:
+                json.dump({"jh-l1": ["g7.8xlarge"], "plan": {"jh-l1": {"g7e.4xlarge": 2}}}, f)
+            r = self.up(campaign="jh-l1", types=None, max_usd=None, gate=False)
+            self.assertEqual(seen["plan"][-1], ["g7.8xlarge"])
+            self.assertEqual(seen["ladder"][-1], ["g7.8xlarge"])
+            self.assertTrue(seen["spot"] and all(t == ["g7.8xlarge"] for t in seen["spot"]), seen["spot"])
+            launched = {json.loads(c[2][1])["InstanceType"] for c in self.aws.ops("run-instances")}
+            self.assertEqual(launched, {"g7.8xlarge"})                    # never a g7e (RTX PRO 6000) box
+            self.assertEqual(r["launched"], [])
+            self.up(campaign="jh-l1", types=["g7e.4xlarge"], max_usd=None, gate=False)
+            self.assertEqual((seen["plan"][-1], seen["ladder"][-1]), (["g7e.4xlarge"], ["g7e.4xlarge"]))  # --type wins
+            os.remove(os.path.join(self.tmp, "launch-types.json"))
+            self.up(campaign="jh-l1", lanes=16, types=None, max_usd=None, gate=False)
+            self.assertEqual(seen["plan"][-1], config.LAUNCH_TYPES)        # no file: the full ladder as before
+            self.assertEqual(seen["ladder"][-1], config.LAUNCH_TYPES)
+
     def test_gate_fails_when_autooff_not_tag(self):
         self.ssh.probe["*"] = probe_out(source="boot")
         r = self.up()

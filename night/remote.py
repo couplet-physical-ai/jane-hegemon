@@ -981,6 +981,40 @@ class RemoteIsolation(BwrapIsolation):
         self.start_mirror()
         return self.proc
 
+    def agent_again(self, cmd, *, timeout_s, stdout, stderr, env, stdin_file=None):
+        """night.resume_once only (lineage 11+): agent() for the resumed part, on the same box. The first part's pid, rc,
+        out, err, stdin and argv.json are moved aside to <name>.1 first (the mirror reads the new part's output from 0,
+        and its rc only when the new part ends); the first part's relay is still running (cleanup stops it), so no
+        second one. Otherwise exactly agent()'s start."""
+        t0 = time.time()
+        a = self.dir / ".agent"
+        self.host.bash("set -e\n" + "".join(f"if [ -e {_q(a / n)} ]; then sudo -n mv -f {_q(a / n)} {_q(a / (n + '.1'))}; fi\n"
+                                            for n in ("rc", "pid", "out", "err", "stdin", "argv.json")), 60,
+                       what="resume: the first part's files")
+        self.sandbox.write_identity()
+        argv = self.sandbox.argv(cmd, network=self.network, timeout_s=timeout_s, env=env)
+        self.argv_sha_resume = hashlib.sha256(json.dumps(argv).encode()).hexdigest()[:16]
+        spec, files = {"argv": argv}, []
+        if stdin_file is not None:
+            files.append({"path": a / "stdin", "data": Path(stdin_file).read_bytes(), "mode": 0o600, "uid": 0, "gid": 0})
+            spec["stdin"] = str(a / "stdin")
+        files.append({"path": a / "argv.json", "data": json.dumps(spec).encode(), "mode": 0o600, "uid": 0, "gid": 0})
+        self.host.put_files(files)
+        self.sync_spool()
+        out = self.host.bash(
+            f"set -e\nsudo -n setsid -f unshare --mount --propagation private -- python3 {helper('ns.py')} {SYSROOT} "
+            f"{_q(self.host.ready.get('user') or 'ubuntu')} agent {_q(a)} </dev/null >/dev/null 2>&1\n"
+            f"for i in $(seq 1 300); do [ -s {_q(a / 'pid')} ] && break; [ -s {_q(a / 'rc')} ] && break; sleep 0.2; done\n"
+            f"echo pid=$(cat {_q(a / 'pid')} 2>/dev/null)\necho rc=$(cat {_q(a / 'rc')} 2>/dev/null)\n", 120,
+            what="resume Jane")
+        pid = _kv(out, "pid")
+        if not pid or not pid.isdigit():
+            raise RemoteError(f"Jane's sandbox did not start again on {self.host.id}: {out[-300:]}")
+        self.proc = RemoteProc(self, int(pid), stdout, stderr)
+        self.t["resume_start_s"] = round(time.time() - t0, 1)
+        self.start_mirror()
+        return self.proc
+
     def stop(self, proc) -> None:
         """night/sandbox.py stop on the box: SIGTERM to the sandbox's sudo (it relays to timeout -> bwrap), 20 s, then
         SIGKILL."""

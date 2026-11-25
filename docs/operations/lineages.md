@@ -335,6 +335,30 @@ Write the table into the generation's notes (`/data/jane-hegemon/diag/libscan-lN
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 
+### Resuming an early night once (lineage 11+, exam `night.resume_once`)
+
+Ruling of Nov 24 23:15Z (overseer and Hegemon; D125; the case: lineage 9's champion night 0 ended its own session at
+46 minutes after one 3-0 rehearsal, with 74 minutes and one rehearsal left, and its weak library was promoted). The
+driver side of the night (`night/run.py`, `night/resume.py`) continues Jane's session once when she ends it herself
+with a rehearsal unused, at least `min_left_min` of the cap left and her last completed rehearsal's wins - losses
+below `min_last_wins`; a resume never turns a shipping night into a no-ship night (`night/README.md`). Absent key: the
+night byte for byte as before (lineages 1-10).
+
+**At lineage 11's freeze** the exam's `night` block gets
+`"resume_once": {"min_last_wins": W, "min_left_min": 30}`. W is fixed from data that exist before the freeze: half
+the median last-rehearsal wins - losses of the previous Era-2 lineages' shipped nights, rounded down, at least the
+ship floor (lineage 9 alone: 8; with lineage 10's generation 0: 8; add generation 1's nights once they are scored):
+
+```bash
+timeout 120 python3 -c 'import json,glob,statistics as s,sys; v=[n["rehearsal"]["wins"]-n["rehearsal"]["losses"] for d in sys.argv[2:] for f in sorted(glob.glob(d+"/rounds/*/night/night.json")) for n in [json.load(open(f))] if n.get("shipped")]; print("min_last_wins =", max(int(sys.argv[1]), int(s.median(v) // 2)), "from", len(v), "shipped nights, median", s.median(v), sorted(v))' 2 /data/jane-hegemon/runs/lineage-9 /data/jane-hegemon/runs/lineage-10
+```
+
+(the first argument is the exam's `night.ship_floor`; leave out a night that a `night-void.json` voids, D95.) The
+key freezes `night/resume.py` and `night/resume-note.txt` into the digest (`pack.ts` `resumeOnceFiles`), and the
+conformance row of the D122 key set (`stage/l11keys.py`) refuses a lineage-11 exam that carries the D122 keys without
+it. Each resume is one `note` event (`actor: night`) and `night.json` `resume`; the generation reports read them with
+`night_markers.py` (its resume column; `--resume-wins W` replays the rule on nights without the key).
+
 ### Voiding a round, and carrying it (D92)
 
 An instrument defect that decided a round is ruled by the operator in `runs/lineage-N/rounds/<cand>/instrument-void.json`

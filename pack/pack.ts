@@ -2834,6 +2834,14 @@ export function rehearsalBackendFiles(exam: Pick<ExamFile, "night">): string[] {
   return exam.night?.rehearsal_backend !== undefined ? [join(REPO, "stage/rehearsalroute.py")] : [];
 }
 
+/** night.resume_once (lineage 11+, ruling Nov 24 23:15Z): the rule that resumes an early night once and the one fixed
+ * message Jane then reads are part of the measurement, so they are frozen with the key; absent, the list is unchanged. */
+export function resumeOnceFiles(exam: Pick<ExamFile, "night">): string[] {
+  return (exam.night as { resume_once?: unknown } | undefined)?.resume_once !== undefined
+    ? ["night/resume.py", "night/resume-note.txt"].map((p) => join(REPO, p))
+    : [];
+}
+
 /** D68 (lineage 4+): the multi-scene train-only set's code (data/multiscene: its leak checks, set loader and seed
  * rules) decides what a learned skill or Jane's night may see from it, so it is frozen with any key that offers the set:
  * `night.frames_extra` (stations/ in the night workspace, night/framesextra.py with it) or `vlm.data.multiscene_set`.
@@ -3487,6 +3495,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...rehearsalBackendFiles(examFile),
     // D68: the multi-scene set's checks, with night.frames_extra or vlm.data.multiscene_set
     ...multisceneFiles(examFile),
+    // night.resume_once: the resume rule and its fixed message to Jane, with the key
+    ...resumeOnceFiles(examFile),
     // D78: which library a candidate starts from (its start-library.json against the exam's pin), with start_library
     ...startLibraryFiles(examFile),
     // D99: the wrist reading and its faults, with the exam's `era` (2+)
