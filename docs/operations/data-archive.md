@@ -84,7 +84,12 @@ synced every 15 minutes whatever the slow lane is doing.
 - **"As it is written"** means: a file the running lineage writes is in S3 within about 15 minutes plus one pass
   (a pass starts every 15 min; worst case about 30 min). A full compare of a lineage's run dir near its end
   (about 700k files) takes 20+ minutes; that pass is longer, and the lag stays under the 45-minute check.
-- **Measured** (Nov 25, lineage 11 running): MEASURED_TIMES
+- **Measured** (Nov 25, lineage 11 running, the disk busy with other jobs): a timer fast pass took **64 s**
+  (14:54:52-14:55:56Z), of which lineage 11 (49k files, 4.3 GB) was an incremental 5,422 files / 656 MB in 49 s at
+  the 15 MB/s cap; a full compare of lineage 11 (43.6k files) 39 s; of lineage 10 (765,572 files, 21.5 GB, ended)
+  184 s; the boundary pass `sync --reason lineage-10-end` (lineage 10 + every fast prefix, all full) 467 s. The slow
+  lane is the old pass minus the fast prefixes and minus build output (the old pass took about 5 h, `other/scratch`
+  2 h 13 min of it).
 - **Lag check**: `archive.sh lag` prints `archive lag: OK` or `archive lag: BEHIND <prefix> <minutes>`, then one line
   per fast prefix: age of its last successful sync (to the time its walk started), and the count and bytes of local
   files newer than that (mtime or ctime). Exit 1 when the running lineage's run dir is more than 45 minutes behind
