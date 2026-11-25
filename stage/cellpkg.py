@@ -24,7 +24,19 @@ stage/tests/test_cellpkg.py). With it:
   the conformance row read the same report).
 
 Residue (lineage 10): lanes on one box run as one unix user, so code in lane A can read lane B's package and run dir
-while B's cell runs. Lineage 11: each episode process in bubblewrap (handoff-jh-cell-bundle.md).
+while B's cell runs. Lineage 11: each episode process in bubblewrap (floor/epsandbox.py, exam key episode_sandbox).
+
+Package text (exam key `"task_package_text": "stripped"`, absent = the package exactly as before; override
+JH_TASK_PACKAGE_TEXT=stripped or the operator file /data/jane-hegemon/fleet/cell-isolation.json entry
+{"<exam real path>": {"task_package_text": "stripped"}}, neither touches the exam digest): Jane's library runs in the
+same process as the cell's own task, so a sandbox cannot hide the cell's own package from it. What the episode does not
+need as text leaves the box copy: every *.py of the package (routine.py, gt.py, __init__.py, ...) without comments
+and docstrings (veil.code.strip_source: code and string literals unchanged), scene.orb without its full-line comments
+(blank lines kept), task.json without the top-level record / note fields of TASK_JSON_DROP (no code on the box reads
+them). Left as they are: the USD files and textures (sha-pinned in task.json scene_sha256, read by the server),
+dressing.json, string literals in code, inline comments inside scene.orb lines, and task.json's own work order and
+labels (the episode uses them). The devbox-side task.json sha (cellpkg-sent.jsonl, the compiled cells') is the
+original's.
 """
 from __future__ import annotations
 
@@ -48,6 +60,18 @@ CELLS = "jh/cells"                  # under the box user's $HOME
 TID_RE = re.compile(r"^T\d{3}$")
 SWEEP_MIN = 15                      # a cells dir without a pid file younger than this belongs to a lane being launched
 IGNORE = ("__pycache__", "*.pyc", "build", ".orb", "orb.state.json")   # as stage.box.build_src's outside packages
+TEXT_KEY = "task_package_text"
+STRIPPED = "stripped"
+TEXT_ENV = "JH_TASK_PACKAGE_TEXT"
+ISOLATION_FILE_ENV = "JH_CELL_ISOLATION_FILE"
+ISOLATION_FILE = "/data/jane-hegemon/fleet/cell-isolation.json"
+# task.json top-level fields that are records and notes of authoring, admission and validation (free text, other tasks'
+# names, canaries, spares): no code on a box reads them (tasks/kit, floor, veil, learning/eval at lab ff45e74). Kept
+# although it names another task: `variant_of` (a trial arm's base task: tasks.kit.layout draws the jitter from it)
+TASK_JSON_DROP = ("validation", "validation_level1", "records", "records_lab", "authored_for", "origin", "jane_smoke",
+                  "design_note", "notes", "note", "canary", "spare", "room_copied_from", "room_from", "derived_from",
+                  "known_defects", "not_faithful", "authoring_note", "supersedes", "cut_before_admission",
+                  "routine_history", "trial", "pool", "status", "challenges")
 
 
 class CellPkgError(RuntimeError):
@@ -78,6 +102,61 @@ def runner_exam() -> dict | None:
 
 def on(exam: dict | None = None) -> bool:
     return mode(exam if exam is not None else runner_exam()) == PER_CELL
+
+
+def text_mode(exam: dict | None) -> str | None:
+    """The exam's `task_package_text`: "stripped" or None (absent). Anything else is refused."""
+    v = (exam or {}).get(TEXT_KEY)
+    if v is None:
+        return None
+    if v != STRIPPED:
+        raise CellPkgError(f"exam {TEXT_KEY} {v!r}: want {STRIPPED!r} or no key")
+    return v
+
+
+def text_override(exam_path: str | None = None) -> str | None:
+    """JH_TASK_PACKAGE_TEXT=stripped, else the operator file's entry for this exam (real path); a value other than
+    "stripped" / "" is refused (a typo must not read as off)."""
+    v = os.environ.get(TEXT_ENV, "")
+    if v:
+        if v != STRIPPED:
+            raise CellPkgError(f"{TEXT_ENV}={v!r}: want {STRIPPED!r} or unset")
+        return STRIPPED
+    f = Path(os.environ.get(ISOLATION_FILE_ENV) or ISOLATION_FILE)
+    p = exam_path if exam_path is not None else os.environ.get("JH_EXAM")
+    if not p or not f.is_file():
+        return None
+    try:
+        ent = (json.loads(f.read_text()) or {}).get(os.path.realpath(p)) or {}
+    except ValueError as e:
+        raise CellPkgError(f"{f}: {e}") from e
+    w = ent.get(TEXT_KEY) if isinstance(ent, dict) else None
+    if w in (None, ""):
+        return None
+    if w != STRIPPED:
+        raise CellPkgError(f"{f}: {TEXT_KEY} {w!r}: want {STRIPPED!r}")
+    return STRIPPED
+
+
+def text_on(exam: dict | None = None, exam_path: str | None = None) -> bool:
+    return (text_mode(exam if exam is not None else runner_exam()) or text_override(exam_path)) == STRIPPED
+
+
+def strip_text(rel: str, data: bytes) -> bytes:
+    """One package file as the box gets it under task_package_text (rel: its path inside the package)."""
+    name = rel.rsplit("/", 1)[-1]
+    if name.endswith(".py"):
+        from veil.code import strip_source   # noqa: PLC0415
+        return strip_source(data.decode("utf-8")).encode("utf-8")
+    if name == "scene.orb":
+        lines = data.decode("utf-8").split("\n")
+        return "\n".join("" if ln.lstrip().startswith("#") else ln for ln in lines).encode("utf-8")
+    if rel == "task.json":
+        t = json.loads(data)
+        for k in TASK_JSON_DROP:
+            t.pop(k, None)
+        return (json.dumps(t, indent=1) + "\n").encode("utf-8")
+    return data
 
 
 # ------------------------------------------------------------------------------------------------ cells -> packages
@@ -161,13 +240,15 @@ def lane_dir(name: str) -> str:
 _TGZ: dict = {}
 
 
-def package_tgz(tids: list[str], allowed: dict, ref: str | None = None) -> tuple[bytes, dict, int]:
+def package_tgz(tids: list[str], allowed: dict, ref: str | None = None, strip: bool = False) -> tuple[bytes, dict, int]:
     """One tar.gz of the lane's packages (members <TID>/..., dirs 0700, files 0600 or 0700, IGNORE left out), cached per
     staged dir (an in-repo package's staged copy is per commit, so never changes). -> (data, task.json sha256s, raw
-    bytes)."""
+    bytes). strip (task_package_text): each file through strip_text; the shas stay the original task.json's."""
     import fnmatch
     import io
     key = tuple((t, str(staged(t, allowed[t], ref))) for t in tids)
+    if strip:
+        return _package_tgz_stripped(key)
     if key in _TGZ:
         return _TGZ[key]
     buf, shas, raw = io.BytesIO(), {}, 0
@@ -187,6 +268,42 @@ def package_tgz(tids: list[str], allowed: dict, ref: str | None = None) -> tuple
     out = (buf.getvalue(), shas, raw)
     if all(Path(src).resolve() != (REPO / "tasks" / t).resolve() for t, src in key):
         _TGZ[key] = out
+    return out
+
+
+def _package_tgz_stripped(key: tuple) -> tuple[bytes, dict, int]:
+    import fnmatch
+    import io
+    ck = ("strip", key)
+    if ck in _TGZ:
+        return _TGZ[ck]
+    buf, shas, raw = io.BytesIO(), {}, 0
+    with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=6) as tf:
+        for t, src in key:
+            src = Path(src)
+            shas[t] = task_sha(src)
+            paths = [src, *sorted(src.rglob("*"))]
+            for p in paths:
+                rel = p.relative_to(src).as_posix()
+                if rel != "." and any(fnmatch.fnmatch(part, pat) for part in Path(rel).parts for pat in IGNORE):
+                    continue
+                if p.is_symlink() or not (p.is_dir() or p.is_file()):
+                    continue
+                ti = tarfile.TarInfo(t if rel == "." else f"{t}/{rel}")
+                st = p.stat()
+                ti.mtime, ti.uid, ti.gid, ti.uname, ti.gname = int(st.st_mtime), 0, 0, "", ""
+                if p.is_dir():
+                    ti.type, ti.mode = tarfile.DIRTYPE, 0o700
+                    tf.addfile(ti)
+                    continue
+                data = p.read_bytes()
+                raw += len(data)
+                data = strip_text(rel, data)
+                ti.size, ti.mode = len(data), 0o700 if st.st_mode & 0o100 else 0o600
+                tf.addfile(ti, io.BytesIO(data))
+    out = (buf.getvalue(), shas, raw)
+    if all(Path(src).resolve() != (REPO / "tasks" / t).resolve() for t, src in key):
+        _TGZ[ck] = out
     return out
 
 
@@ -215,14 +332,18 @@ def put(box, name: str, specs: list[dict], ref: str | None = None, allowed: dict
     if bad:
         raise CellPkgError(f"lane {name}: task(s) {bad} not allowed on a box by the exam (stage.firsttime.bundle_tids)")
     d = lane_dir(name)
-    data, shas, raw = package_tgz(tids, allowed, ref)
+    strip = text_on()
+    data, shas, raw = package_tgz(tids, allowed, ref, strip=True) if strip else package_tgz(tids, allowed, ref)
     remote = "bash -c " + shlex.quote(
         f"umask 077; mkdir -p $HOME/{CELLS} && chmod 700 $HOME/{CELLS} && rm -rf {d} && mkdir -p {d}/tasks && "
         f"timeout 300 tar -xzf - -C {d}/tasks --no-same-owner && echo ok || {{ rm -rf {d}; exit 1; }}")
     rc, out, err = _ssh_bytes(box, remote, data, 600)
     if rc != 0 or "ok" not in out:
         raise CellPkgError(f"{box.name}: package {tids} -> {d} rc={rc} {(err or out)[-200:]}")
-    return {"tids": tids, "bytes": raw, "gz": len(data), "s": round(time.time() - t0, 2), "task_json_sha256": shas}
+    out = {"tids": tids, "bytes": raw, "gz": len(data), "s": round(time.time() - t0, 2), "task_json_sha256": shas}
+    if strip:
+        out["text"] = STRIPPED
+    return out
 
 
 def lane_lines(name: str, lab_commit: str | None, src_content: str | None = None) -> str:
