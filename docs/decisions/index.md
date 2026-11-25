@@ -7766,3 +7766,48 @@ start and the recipe; M = 30, W = each lineage's own floor rule: lineage 5 3, li
 early no-ship nights (lineage 5 g2-637d n0, lineage 6 g1-e178 n0, g2-ac2c n0 and n1, lineage 7 g1-3f4e n0), none of
 the 7 good lineage-9 nights, no shipped good night. The report's 7 counted lineage 6's champion night 1 (SIGKILLed at
 9 minutes, rc -9), which this rule does not resume (item 1). Lineage 10's two generation-0 nights: not fired.
+
+## D126: lineage 11 re-scores every stored champion night each generation, paired with the candidate's nights (Hegemon, Nov 25 00:25Z)
+
+**Why.** D122 compares one candidate's ten nights with a twelve-night baseline (the champion's ten stored nights and
+two null nights). Two reviews of that gate as coded (`diag/l11-gate-review.md`, `diag/l11-gate-review2.md`) and one
+study of the stored rows of lineages 5 to 10 (`diag/l11-interleave.md`) found two ways the baseline can sit off
+the candidate without any change in Jane:
+
+- **Stored rows drift.** If only two of the champion's nights are re-scored each generation, the other ten rows are
+  a generation or more old. A drift of 0.003, which no reading on two nights can detect (the smallest offset
+  detectable at 80 % power is 0.023 with two re-scored nights, 0.017 with four, 0.010 with ten), already lifts the
+  rate at which an identical harness is promoted from 6.7 % to 10.3 %.
+- **Order within the generation.** The same cells scored later in the same generation read +0.0025
+  (95 % interval −0.0008 to +0.0058; 17 same-round job pairs; no drift inside one job). With the champion's
+  re-score run first and the candidate after it (D113 rule 1), an identical harness is promoted 10.1 % of the time
+  at the point estimate and 15.8 % at the interval's end, against 6.6 % with no offset. Box speed is not the
+  cause: a 10 % slower box moves paired success by +0.0015, the wrong sign, and load, GPU model, hours apart and
+  position in the job show nothing.
+
+Both errors make false promotions, the error that lineage 9 made and that lineage 10 reads around with its null
+candidate (D120 to D124). Neither costs more than about two points of power.
+
+**Rulings (lineage 11 on; lineage 10 is not touched: its exam has none of these keys).**
+
+1. `night_gate.repeat_nights: "all"`. Every generation re-scores all the champion's stored nights and the two null
+   nights. The stored rows are recorded beside the re-scored ones, and the offset between them (clustered by
+   scenario) is printed in every generation report; it decides nothing.
+2. `champion_repeat.lanes: "paired"` (commit e085c8dc). Each re-scored champion night starts, as an ordinary arm,
+   only once a candidate night or a null night has started, so the two sides are scored night by night over the
+   same boxes and the same hours. Order of running changes no cell's content.
+3. **D113 rule 1 for lineage 11.** "The repeat runs first" is replaced by a check at verdict time: the candidate's
+   verdict is read only when every re-scored arm has at least 90 % valid cells; missing cells are run once more;
+   if an arm is still short 6 h after the candidate's last arm finished, the generation is void exactly as in D113
+   rule 3. D113 rules 2 to 8 stand. Lineage 10 keeps D113 rule 1 as written (`lanes: "first"`).
+4. A lineage-11 exam that does not state `champion_repeat.lanes` and `night_gate.repeat_nights` is refused at
+   conformance (the key-set check).
+
+**The gate as coded with rulings 1 and 2** (simulated on lineage 9's night spread, and on lineages 5 to 9 pooled):
+an identical harness is promoted 6.6 % and 2.5 % of the time; a true gain of 0.02 is promoted 80.9 % and 87.1 %; a
+true gain of 0.04, 99.4 % and 99.4 %. D122's bars (identical at most 10 %, power at least 75 %) hold.
+
+**What this costs in time.** A lean generation is about 17.9 h, against 13.5 h with two re-scored nights.
+
+**Not proven.** "paired" has never run on shared lanes; lineage 11's generation 1 is its first live run, and its
+report states for each re-scored night which candidate or null night it started beside.
