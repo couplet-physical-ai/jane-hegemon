@@ -203,8 +203,21 @@ export function guardRepeatOn(examFile: { lane_boot?: string; champion_repeat?: 
 export function repeatLaneArgs(examFile: { champion_repeat?: { lanes?: unknown } }): string[] {
   const v = examFile.champion_repeat?.lanes;
   if (v === undefined) return [];
-  if (v !== "first") throw new Error(`exam champion_repeat.lanes ${JSON.stringify(v)}: want "first" (or no key)`);
+  if (v === "paired") return [];   // era2-l11-interleave: ordinary arms, each night released beside a tested night (repeatPairWith)
+  if (v !== "first") throw new Error(`exam champion_repeat.lanes ${JSON.stringify(v)}: want "first" or "paired" (or no key)`);
   return ["--lanes-first"];
+}
+
+/** era2-l11-interleave (exam champion_repeat.lanes = "paired", lineage 11+): the champion repeat's scenarios-file field
+ * `pair_with` = the generation's tested rounds (the candidate's and the null's). stage/round.py PairedRelease then starts
+ * the repeat's i-th re-scored night only once i + 1 of their night dev arms have started (or all of them ended), as
+ * ordinary arms, so the repeat and the candidate are scored over the same window on the same boxes. D113 rule 1 is then
+ * the verdict-time check of settleRepeat (90 % valid per arm, one rerun, the 6 h bound). Any other value: {} (the
+ * scenarios file exactly as before). The rerun never pairs (it runs after the candidate's arms). */
+export function repeatPairWith(examFile: { champion_repeat?: { lanes?: unknown } }, ids: string[]): { pair_with?: string[] } {
+  if (examFile.champion_repeat?.lanes !== "paired") return {};
+  if (!ids.length) throw new Error("champion_repeat.lanes \"paired\": the generation has no tested round to pair the repeat with");
+  return { pair_with: [...ids] };
 }
 
 /** The guard repeat's tag (evals/<tag>.json, which the core never reads). */
@@ -3744,7 +3757,8 @@ export default function janePack(): Pack {
         await event(runDir, { event: "champion-repeat", gen: generation, state: "started", champion: champion.id, tag, why: sw.why });
         const scenFile = join(runDir, "rounds", champion.id, `${tag}.scenarios.json`);
         const pos = repeatRequestFor(runDir, generation);   // D122: only under night_gate (positions and night ids)
-        await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, ...(pos ?? {}) }));
+        await writeFile(scenFile, JSON.stringify({ scenarios: exam.dev, reps: exam.reps, ...(pos ?? {}),
+          ...repeatPairWith(examFile, ids) }));   // {} unless champion_repeat.lanes "paired"
         const out = await runPy(["eval", ...candArgs(champion, runDir), "--split", "dev", "--tag", tag, "--scenarios", scenFile,
           ...repeatLanes, ...(fake ? ["--fake"] : [])], join(runDir, "rounds", champion.id, `${tag}.log`), generation,
           repeatSignal(generation));

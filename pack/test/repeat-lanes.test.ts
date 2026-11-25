@@ -7,13 +7,14 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { REPO, repeatLaneArgs } from "../pack.ts";
+import { REPO, repeatLaneArgs, repeatPairWith } from "../pack.ts";
 
 const base = mkdtempSync(join(tmpdir(), "jh-repeat-lanes-"));
 const exam0 = JSON.parse(readFileSync(join(REPO, "pack", "exam.json"), "utf8"));
 process.env.JH_FAKE = "1";
 process.env.JH_REPEAT_POLL_S = "0.2";
 process.env.JH_PAIRING_POLL_S = "0.2";
+process.env.JH_PAIR_POLL_S = "0.2";   // stage/round.py PairedRelease (champion_repeat.lanes "paired")
 delete process.env.JH_GUARD_WITH_DEV;
 
 test("repeatLaneArgs: absent = [], \"first\" = [--lanes-first], anything else refused", () => {
@@ -22,6 +23,16 @@ test("repeatLaneArgs: absent = [], \"first\" = [--lanes-first], anything else re
   assert.deepEqual(repeatLaneArgs({ champion_repeat: { gate: true, lanes: "first" } }), ["--lanes-first"]);
   assert.throws(() => repeatLaneArgs({ champion_repeat: { lanes: "last" } }), /want "first"/);
   assert.throws(() => repeatLaneArgs({ champion_repeat: { lanes: true } }), /want "first"/);
+  // era2-l11-interleave: "paired" = ordinary arms (no --lanes-first), each night released beside a tested night
+  assert.deepEqual(repeatLaneArgs({ champion_repeat: { gate: true, lanes: "paired" } }), []);
+  assert.throws(() => repeatLaneArgs({ champion_repeat: { lanes: "interleaved" } }), /want "first" or "paired"/);
+});
+
+test("repeatPairWith: the scenarios file's pair_with only under \"paired\"", () => {
+  assert.deepEqual(repeatPairWith({}, ["g1-a"]), {});
+  assert.deepEqual(repeatPairWith({ champion_repeat: { gate: true, lanes: "first" } }, ["g1-a"]), {});
+  assert.deepEqual(repeatPairWith({ champion_repeat: { gate: true, lanes: "paired" } }, ["g1-a", "g1-null"]), { pair_with: ["g1-a", "g1-null"] });
+  assert.throws(() => repeatPairWith({ champion_repeat: { lanes: "paired" } }, []), /no tested round/);
 });
 
 test("the lineage exams on main: none has champion_repeat.lanes except by an explicit edit (lineage 9 has no champion_repeat)", () => {
@@ -89,11 +100,31 @@ test("exam champion_repeat.lanes \"first\": only the champion repeat's eval asks
   }
 });
 
+test("exam champion_repeat.lanes \"paired\": no --lanes-first; the repeat's scenarios name the tested round; released nights", async () => {
+  try {
+    const calls = evals(await generation("paired", { gate: true, from_gen: 1, lanes: "paired" }));
+    const rep = calls.filter((a) => tagOf(a) === "g1-champ-repeat");
+    assert.equal(rep.length, 1, JSON.stringify(calls));
+    for (const a of calls) assert.ok(!a.includes("--lanes-first"), JSON.stringify(a));
+    const run = join(base, "paired", "runs", "lineage-76");
+    const scen = JSON.parse(readFileSync(rep[0][rep[0].indexOf("--scenarios") + 1], "utf8"));
+    assert.deepEqual(scen.pair_with, ["g1-bbbbbbbbbbbbbbbb"]);
+    const rel = readFileSync(join(run, "events.jsonl"), "utf8").split("\n").filter((l) => l.includes('"repeat-paired-release"'))
+      .map((l) => JSON.parse(l) as { night: number; tag: string });
+    assert.ok(rel.length >= 1 && rel.every((e) => e.tag === "g1-champ-repeat"), JSON.stringify(rel));
+    assert.deepEqual([...new Set(rel.map((e) => e.night))].sort(), [...Array(rel.length).keys()]);
+  } finally {
+    delete process.env.JH_EXAM;
+  }
+});
+
 test("without the key: the repeat's eval call is the old one (no --lanes-first anywhere)", async () => {
   try {
     const calls = evals(await generation("absent", { gate: true, from_gen: 1 }));
     assert.ok(calls.some((a) => tagOf(a) === "g1-champ-repeat"), JSON.stringify(calls));
     for (const a of calls) assert.ok(!a.includes("--lanes-first"), JSON.stringify(a));
+    const rep = calls.filter((a) => tagOf(a) === "g1-champ-repeat")[0];
+    assert.equal(JSON.parse(readFileSync(rep[rep.indexOf("--scenarios") + 1], "utf8")).pair_with, undefined);
   } finally {
     delete process.env.JH_EXAM;
     rmSync(base, { recursive: true, force: true });

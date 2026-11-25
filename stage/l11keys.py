@@ -45,6 +45,7 @@ def from_gen_problems(exam: dict) -> list[str]:
 
 
 D122_KEYS = ("night_gate", "null_candidate", "candidates_tested", "night_counts")
+REPEAT_LANES = ("first", "paired")   # champion_repeat.lanes values pack/pack.ts repeatLaneArgs accepts
 
 
 def any_key(exam: dict) -> bool:
@@ -68,6 +69,11 @@ def key_set_problems(exam: dict) -> list[str]:
                    "shared_cells)")
     elif not isinstance(exam["shared_claims"], (bool, dict)):
         out.append(f"shared_claims {exam['shared_claims']!r}: want true, false or {{stale_s: 30-3600}}")
+    lanes = (exam.get("champion_repeat") or {}).get("lanes")
+    if lanes not in REPEAT_LANES:   # era2-l11-interleave: the repeat's order against the candidate is stated, never a default
+        out.append(f"champion_repeat.lanes {lanes!r}: state it, one of {', '.join(REPEAT_LANES)} (\"first\": the repeat fills "
+                   "the lanes before the candidate; \"paired\": each re-scored night starts beside a tested night as an "
+                   "ordinary arm, stage/round.py PairedRelease)")
     ro = (exam.get("night") or {}).get("resume_once")
     if ro is None:   # jh-night-resume: lineage 11's night rule rides with the D122 set (ruling Nov 24 23:15Z)
         out.append("night.resume_once missing (lineage 11 resumes an early night below the bar once: night/resume.py)")
@@ -89,7 +95,7 @@ def host_checks(exam: dict) -> list[tuple]:
     rows: list[tuple] = []
     if any(exam.get(k) is not None for k in D122_KEYS):
         rows.append(("D122 key set complete (night_gate, null_candidate, candidates_tested, night_counts; regression 3 per "
-                     "28; night.resume_once): no partial set runs an old gate", [], lambda: key_set_problems(exam)))
+                     "28; night.resume_once; champion_repeat.lanes stated): no partial set runs an old gate", [], lambda: key_set_problems(exam)))
     if exam.get("night_gate") is not None:
         rows.append(("night_gate / null_candidate / champion_repeat from_gen agree (D122, D113: no generation on the old "
                      "gate)", [], lambda: from_gen_problems(exam)))
