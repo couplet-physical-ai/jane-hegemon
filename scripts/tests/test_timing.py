@@ -117,6 +117,98 @@ class Timing(unittest.TestCase):
         revs = [json.loads(x).get("rev") for x in (self.run / "timing.jsonl").read_text().splitlines()]
         self.assertIn(2, revs)
 
+    def shared_key_run(self):
+        """Lineage 2's shape: the same arm logged twice with the same start, two ends."""
+        self.write([ev("2026-01-01T00:00:00Z", "lineage-started", gen=0),
+                    ev("2026-01-01T00:00:00Z", "arm-started", gen=0, candidate="g0-s", phase="dev-on", n=4),
+                    ev("2026-01-01T00:20:00Z", "arm-complete", gen=0, candidate="g0-s", phase="dev-on", n=4),
+                    ev("2026-01-01T00:00:00Z", "arm-started", gen=0, candidate="g0-s", phase="dev-on", n=4),
+                    ev("2026-01-01T00:25:00Z", "arm-complete", gen=0, candidate="g0-s", phase="dev-on", n=4)],
+                   log="2026-01-01T00:30:00Z gen 0 seed: dev objective 0.8\n")
+
+    def test_intervals_sharing_every_key_field_get_distinct_keys_and_stop_appending(self):
+        self.shared_key_run()
+        run = T.Run(self.run)
+        recs = T.records(T.derive(run))
+        devs = [r for r in recs if r.get("stage") == "dev"]
+        if len(devs) < 2:
+            self.skipTest("derivation merged the two arms")
+        keys = [r["key"] for r in recs]
+        self.assertEqual(len(keys), len(set(keys)))
+        import hashlib
+        plain = "|".join(str(devs[0].get(k, "")) for k in ("stage", "gen", "candidate", "arm", "backend", "night",
+                                                          "repeat", "attempt")) + f"|{int(T.parse_ts('2026-01-01T00:00:00Z'))}"
+        h = lambda s: "timing:lineage-9:" + hashlib.sha256(s.encode()).hexdigest()[:16]  # noqa: E731
+        self.assertEqual(devs[0]["key"], h(plain))          # the first keeps the key it always had
+        self.assertEqual(devs[1]["key"], h(plain + "#2"))
+        self.assertGreater(T.write(run, T.derive(run)), 0)
+        for _ in range(3):   # the old code appended one of the pair at every run (rev 1945 on lineage 2)
+            self.assertEqual(T.write(T.Run(self.run), T.derive(T.Run(self.run))), 0)
+
+    def main_write(self, state):
+        with mock.patch("builtins.print"):
+            self.assertEqual(T.main(["write", "--runs", str(self.run.parent), "--lineage", "9", "--state", str(state)]), 0)
+
+    def test_colliding_pair_written_once_rev_does_not_grow(self):
+        self.shared_key_run()
+        state = Path(self.td.name) / "state" / "final-pass.jsonl"
+        for _ in range(4):
+            self.main_write(state)
+        rows = [json.loads(x) for x in (self.run / "timing.jsonl").read_text().splitlines()]
+        self.assertEqual(max(r["rev"] for r in rows), 1)
+        self.assertEqual(len(rows), len({r["key"] for r in rows}))
+
+    def test_ended_lineage_gets_exactly_one_pass_that_starts_after_ended_json(self):
+        self.write([ev("2026-01-01T00:00:00Z", "lineage-started", gen=0),
+                    ev("2026-01-01T00:00:00Z", "arm-started", gen=0, candidate="g0-s", phase="day", n=1)])
+        state = Path(self.td.name) / "state" / "final-pass.jsonl"
+        p = self.run / "timing.jsonl"
+        self.main_write(state)                                        # running: written, no final line
+        self.assertTrue(p.exists())
+        self.assertEqual(T.final_state(state), {})
+        before = p.read_text()
+        # ended.json appears WHILE a pass runs (after its start, before its write): that pass writes nothing
+        def ending_write(run, d):
+            raise AssertionError("a pass that started before ended.json must not write after it")
+        real_derive = T.derive
+        def derive_then_end(run):
+            out = real_derive(run)
+            (self.run / "ended.json").write_text("{}")
+            return out
+        with mock.patch.object(T, "derive", derive_then_end), mock.patch.object(T, "write", ending_write):
+            self.main_write(state)
+        self.assertEqual(p.read_text(), before)
+        self.assertEqual(T.final_state(state), {})
+        # the next pass starts after ended.json: the final pass (closes the generation), one state line
+        self.main_write(state)
+        st = T.final_state(state)
+        self.assertEqual(list(st), ["lineage-9"])
+        self.assertFalse(st["lineage-9"]["bootstrap"])
+        self.assertGreater(st["lineage-9"]["lines"], 0)
+        self.assertIn('"outcome":"stopped"', p.read_text()[len(before):])
+        after = (p.stat().st_size, p.stat().st_mtime_ns)
+        with open(self.run / "lineage.log", "a") as f:               # anything new in the ended dir: never a write
+            f.write("2026-01-01T00:31:00Z boundary-restart: restarted lineage 9 after gen 0\n")
+        for _ in range(2):
+            with mock.patch.object(T, "derive", side_effect=AssertionError("an ended, final lineage is not even read")):
+                self.main_write(state)
+        self.assertEqual((p.stat().st_size, p.stat().st_mtime_ns), after)
+        self.assertEqual(len(state.read_text().splitlines()), 1)
+
+    def test_lineage_ended_before_the_change_gets_no_pass(self):
+        self.shared_key_run()
+        run = T.Run(self.run)
+        T.write(run, T.derive(run))                                   # written by the old job
+        (self.run / "ended.json").write_text("{}")
+        p = self.run / "timing.jsonl"
+        before = (p.stat().st_size, p.stat().st_mtime_ns, p.read_text())
+        state = Path(self.td.name) / "state" / "final-pass.jsonl"    # no state file yet: the first run of the rule
+        with mock.patch.object(T, "derive", side_effect=AssertionError("not read")):
+            self.main_write(state)
+            self.main_write(state)
+        self.assertEqual((p.stat().st_size, p.stat().st_mtime_ns, p.read_text()), before)
+        self.assertTrue(T.final_state(state)["lineage-9"]["bootstrap"])
+
 
 class Capacity(unittest.TestCase):
     def test_log_derived_incident_from_the_fleet_mutation_log_and_the_starved_overlap(self):

@@ -17,9 +17,14 @@
 #                                                sha256 of every local file vs a fresh restore (default), or
 #                                                md5/ETag (single-part) and size (multipart) without download (--quick)
 #   archive.sh ensure-bucket                     (re)apply versioning, BPA, encryption, lifecycle, policy, tags
+#   archive.sh lifecycle-check                   read-only: the bucket's live lifecycle vs what ensure-bucket applies,
+#                                                and no rule may expire current versions or anything outside runs/;
+#                                                prints OK or the difference, exit 0 / 1
 #   archive.sh sources                           print the prefix -> source table
 #
-# Rules: never deletes anything (no --delete, no expiration); every aws call is bounded with `timeout`; runs at low
+# Rules: syncs never delete anything (no --delete); the bucket's lifecycle expires only NONCURRENT versions under
+# runs/ that are noncurrent for more than 14 days beyond the newest 2 (overseer, Nov 25 2026); current versions and
+# every other prefix are never deleted. Every aws call is bounded with `timeout`; runs at low
 # priority (nice 19, CPUQuota=100% via `systemd-run --user --scope` or the unit's own cgroup). The read rate is capped
 # by the upload rate: each lane writes a private AWS config with s3.max_bandwidth (fast 15 MB/s, slow 12 MB/s); ionice
 # and the units' IO cgroup lines do nothing on devbox-farce (io controller not delegated, no disk scheduler). One pass
@@ -908,6 +913,83 @@ PY
   return $rc
 }
 
+# The bucket's lifecycle, applied by ensure-bucket and checked by lifecycle-check. Rule 1 only changes storage class.
+# Rule 2 (overseer, Nov 25 2026: the 15-minute fast lane re-uploads growing files and each upload leaves a version)
+# expires NONCURRENT versions under runs/ 14 days after they become noncurrent, always keeping the newest 2
+# noncurrent ones. There is deliberately no Expiration of current versions, no ExpiredObjectDeleteMarker and no
+# NoncurrentVersionExpiration outside runs/: nothing else is ever deleted.
+lifecycle_json() {
+  cat <<'EOF'
+{"Rules":[{"ID":"glacier-ir-after-30d","Status":"Enabled","Filter":{"Prefix":""},
+  "Transitions":[{"Days":30,"StorageClass":"GLACIER_IR"}],
+  "NoncurrentVersionTransitions":[{"NoncurrentDays":30,"StorageClass":"GLACIER_IR"}]},
+ {"ID":"runs-noncurrent-expire-14d-keep-2","Status":"Enabled","Filter":{"Prefix":"runs/"},
+  "NoncurrentVersionExpiration":{"NoncurrentDays":14,"NewerNoncurrentVersions":2}}]}
+EOF
+}
+
+# Read-only: get-bucket-lifecycle-configuration only; never puts or deletes anything.
+cmd_lifecycle_check() {
+  local live rc
+  live=$(T=60 aws_ s3api get-bucket-lifecycle-configuration --bucket "$BUCKET" --output json 2>&1); rc=$?
+  if [ $rc -ne 0 ]; then
+    case "$live" in
+      *NoSuchLifecycleConfiguration*) live='{"Rules":[]}';;
+      *) echo "lifecycle-check $BUCKET: ERROR reading the live configuration (rc=$rc): $live" >&2; return 1;;
+    esac
+  fi
+  LC_LIVE=$live LC_WANT=$(lifecycle_json) LC_BUCKET=$BUCKET python3 - <<'PY'
+import json, os, sys
+b = os.environ["LC_BUCKET"]
+try:
+    live = json.loads(os.environ["LC_LIVE"])
+except ValueError as e:
+    print(f"lifecycle-check {b}: ERROR live configuration is not JSON: {e}"); sys.exit(1)
+want = json.loads(os.environ["LC_WANT"])
+
+def rules(c):
+    return sorted(c.get("Rules") or [], key=lambda r: json.dumps(r, sort_keys=True))
+
+def prefix(r):
+    f = r.get("Filter")
+    if f is None:
+        return r.get("Prefix", "")
+    if "And" in f:
+        return f["And"].get("Prefix", "")
+    return f.get("Prefix", "")
+
+problems = []
+for r in live.get("Rules") or []:
+    rid = r.get("ID", "?")
+    if r.get("Status") != "Enabled":
+        continue
+    exp = r.get("Expiration") or {}
+    if "Days" in exp or "Date" in exp:
+        problems.append(f"rule {rid}: Expiration of current versions {json.dumps(exp, sort_keys=True)}")
+    if exp.get("ExpiredObjectDeleteMarker"):
+        problems.append(f"rule {rid}: ExpiredObjectDeleteMarker")
+    if "NoncurrentVersionExpiration" in r and prefix(r) != "runs/":
+        problems.append(f"rule {rid}: NoncurrentVersionExpiration on prefix {prefix(r)!r} (only 'runs/' is allowed)")
+lr, wr = rules(live), rules(want)
+if lr != wr:
+    lid = {json.dumps(r, sort_keys=True) for r in lr}
+    wid = {json.dumps(r, sort_keys=True) for r in wr}
+    for r in wr:
+        if json.dumps(r, sort_keys=True) not in lid:
+            problems.append("missing in the bucket (ensure-bucket applies it): " + json.dumps(r, sort_keys=True))
+    for r in lr:
+        if json.dumps(r, sort_keys=True) not in wid:
+            problems.append("in the bucket, not in ensure-bucket: " + json.dumps(r, sort_keys=True))
+if problems:
+    print(f"lifecycle-check {b}: differs")
+    for p in problems:
+        print("  " + p)
+    sys.exit(1)
+print(f"lifecycle-check {b}: OK ({len(lr)} rules = ensure-bucket's; no current-version expiration, "
+      "noncurrent expiration only under runs/)")
+PY
+}
+
 cmd_ensure_bucket() {
   local tmp; tmp=$(mktemp -d)
   T=60 aws_ s3api head-bucket --bucket "$BUCKET" 2>/dev/null \
@@ -919,12 +1001,7 @@ cmd_ensure_bucket() {
     '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"},"BucketKeyEnabled":true}]}' || die encryption
   T=60 aws_ s3api put-bucket-tagging --bucket "$BUCKET" --tagging \
     'TagSet=[{Key=project,Value=jane-hegemon},{Key=owner,Value=farce},{Key=purpose,Value=permanent-archive}]' || die tags
-  # Transition only. There is deliberately no Expiration / NoncurrentVersionExpiration rule: nothing is ever deleted.
-  cat > "$tmp/lc.json" <<'EOF'
-{"Rules":[{"ID":"glacier-ir-after-30d","Status":"Enabled","Filter":{"Prefix":""},
-  "Transitions":[{"Days":30,"StorageClass":"GLACIER_IR"}],
-  "NoncurrentVersionTransitions":[{"NoncurrentDays":30,"StorageClass":"GLACIER_IR"}]}]}
-EOF
+  lifecycle_json > "$tmp/lc.json"
   T=60 aws_ s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-configuration "file://$tmp/lc.json" >/dev/null || die lifecycle
   cat > "$tmp/policy.json" <<EOF
 {"Version":"2012-10-17","Statement":[
@@ -944,8 +1021,9 @@ case "${1:-}" in
   restore) shift; cmd_restore "$@";;
   verify) shift; cmd_verify "$@";;
   ensure-bucket) shift; cmd_ensure_bucket;;
+  lifecycle-check) shift; cmd_lifecycle_check;;
   lag) shift; cmd_lag;;
   compare) shift; cmd_compare "$@";;
   sources) sources | column -t -s'|';;
-  *) sed -n '2,27p' "$0"; exit 2;;
+  *) sed -n '2,33p' "$0"; exit 2;;
 esac

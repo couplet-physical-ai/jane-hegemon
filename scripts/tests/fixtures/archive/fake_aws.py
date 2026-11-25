@@ -71,6 +71,13 @@ elif a[:2] == ["s3", "cp"]:
         t = s3path(dst)
         t.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, t)
+elif a[:2] == ["s3api", "get-bucket-lifecycle-configuration"]:
+    lc = D / "lifecycle.json"                     # the bucket's live lifecycle, as the real CLI prints it
+    if not lc.exists():
+        print("An error occurred (NoSuchLifecycleConfiguration) when calling the GetBucketLifecycleConfiguration "
+              "operation: The lifecycle configuration does not exist", file=sys.stderr)
+        sys.exit(254)
+    sys.stdout.write(lc.read_text())
 elif a[:2] == ["s3", "ls"]:
     base = s3path(pos[0])
     root = D / "bucket"
