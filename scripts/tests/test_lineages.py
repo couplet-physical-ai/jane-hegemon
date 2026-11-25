@@ -853,6 +853,214 @@ class RetiredBudget(World_):
         self.assertTrue(lines[1].startswith("STALLED: archive sync"))
 
 
+class FinalScanGate(World_):
+    """D132 condition 3 (jh-scan-final; overseer Nov 25): from lineage FINAL_SCAN_FROM (11) on, the final starts only
+    with a passing RUN/final-scan.json or with RUN/final-scan-waived.json. A refusal is a Blocked: the tick sleeps
+    POLL_S, the lineage stays open (no ended.json, no boundary) and nothing is started. Before lineage 11, and with a
+    passing record, the final starts exactly as before (the same lineage.sh call, the same env)."""
+    REF = "edc81cd6f2c93c06"
+
+    def to_final(self, n: int, champion: str = "g3-aaa") -> Path:
+        """jh-final-gate-bind: the state's champion is the promoted g3-aaa (its round's one night library on disk);
+        the seed ("start") is make_lineage's g0 with self.base. champion="g0-jane-harness-seed": the seed retained."""
+        r = self.make_lineage(n, gen=3, promotions=[{"gen": 3, "id": "g3-aaa", "label": "better"}])
+        if champion != "g0-jane-harness-seed":
+            champ = lib(self.libs / f"rounds/lineage-{n}/{champion}", ["r1", "r2"])
+            (r / "rounds" / champion).mkdir(parents=True, exist_ok=True)
+            (r / "rounds" / champion / "round.json").write_text(json.dumps({"library_in": str(self.base),
+                                                                            "library_outs": [str(champ)]}))
+            st = json.loads((r / "state.json").read_text())
+            st["champion"] = {"id": champion, "label": "better", "dir": str(r / "gens/gen-3/cands" / champion)}
+            (r / "state.json").write_text(json.dumps(st))
+        with open(r / "lineage.log", "a") as f:
+            f.write(stop_json("bar 0.95 met on dev", 4))
+        (r / "driver.json").write_text(json.dumps({"src_ref": self.REF}))
+        self.assertEqual(L.active_lineage(), ("active", n))
+        return r
+
+    def finals(self) -> list[tuple]:
+        return [c for c in self.w.calls if c[:2] == ("lineage.sh", "final")]
+
+    @staticmethod
+    def row(d: Path, **row) -> dict:
+        return {"library": str(d), "files_sha": L.files_sha(d), "exit": 4,
+                "own_package": {"hits": 0, "first": [], "compiled": None}, **row}
+
+    def record(self, r: Path, **row) -> Path:
+        """A passing record of what the final loads: the champion's library (row's overrides go to it) and the
+        start's (self.base, the seed's night library)."""
+        champ = lib(self.libs / f"rounds/lineage-{r.name[8:]}/g3-aaa", ["r1", "r2"])
+        (r / "final-scan.json").write_text(json.dumps({"libraries": [self.row(champ, **row), self.row(self.base)],
+                                                       "passes": True}))
+        return champ
+
+    def assert_started_as_before(self, r: Path, n: int) -> None:
+        self.assertEqual(self.finals(), [("lineage.sh", "final", str(n))])
+        self.assertEqual(self.w.lineage_env, {"JH_SRC_REF": self.REF})
+        self.assertIn(f"lineages: start final of lineage {n} (bar 0.95 met on dev)", (r / "final.log").read_text())
+        dj = json.loads((r / "driver.json").read_text())
+        self.assertEqual((len(dj["final_starts"]), dj["end_reason"]), (1, "bar 0.95 met on dev"))
+        self.assertIn('"event": "stop"', (r / "events.jsonl").read_text())
+        self.assertFalse((r / "ended.json").exists())
+
+    def assert_refused(self, r: Path, n: int, why: str) -> None:
+        for _ in range(3):   # every tick: refused again, sleeps POLL_S (no hot loop), nothing started or ended
+            self.assertEqual(self.d.tick(), L.POLL_S)
+        self.assertEqual(self.finals(), [])
+        self.assertEqual([c for c in self.w.calls if c[0] in ("freeze", "archive") or c[:2] == ("lineage.sh", "start")], [])
+        self.assertIn(f"lineage {n}: final not started: {why}", (r / "BLOCKED").read_text())
+        self.assertIn("final not started", self.last_md())
+        self.assertFalse((r / "ended.json").exists())
+        self.assertFalse((r / "final.log").exists())
+        self.assertNotIn("final_starts", json.loads((r / "driver.json").read_text()))
+        self.assertNotIn('"event": "stop"', (r / "events.jsonl").read_text() if (r / "events.jsonl").exists() else "")
+        self.assertEqual(L.active_lineage(), ("active", n))   # the lineage stays open: no boundary
+
+    def test_constant(self):
+        self.assertEqual(L.FINAL_SCAN_FROM, 11)
+
+    def test_lineage_10_without_a_record_starts_as_before(self):
+        r = self.to_final(10)
+        self.d.tick()
+        self.assert_started_as_before(r, 10)
+        self.assertFalse((r / "BLOCKED").exists())
+
+    def test_lineage_11_and_12_without_a_record_are_refused(self):
+        for n in (11, 12):
+            with self.subTest(lineage=n):
+                if n == 12:
+                    shutil.rmtree(self.runs / "lineage-11")
+                r = self.to_final(n)
+                self.assert_refused(r, n, "no RUN/final-scan.json")
+
+    def test_lineage_11_with_a_passing_record_starts_as_before(self):
+        r = self.to_final(11)
+        self.record(r)
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+
+    def test_refused_then_a_passing_record_starts_it_and_clears_the_marker(self):
+        r = self.to_final(11)
+        self.assert_refused(r, 11, "no RUN/final-scan.json")
+        self.record(r)
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+        self.assertFalse((r / "BLOCKED").exists())
+
+    def test_failing_records_are_refused(self):
+        cases = [({"exit": 3, "own_package": {"hits": 2, "compiled": None}}, "has hits (exit 3)"),
+                 ({"exit": 4, "own_package": {"hits": 1, "compiled": None}}, "has hits (exit 4)"),
+                 ({"exit": 2}, "has hits (exit 2)"),
+                 ({"files_sha": "00000000"}, "changed since its scan"),
+                 ({"library": str(self.tmp / "gone")}, "is gone"),
+                 ({"own_package": {"hits": 0, "compiled": ["compiled module not built from the source here"]}},
+                  "compiled module not bound to its scanned source")]
+        for i, (row, why) in enumerate(cases):
+            with self.subTest(why=why):
+                if i:
+                    shutil.rmtree(self.runs / "lineage-11")
+                    self.w.calls.clear()
+                r = self.to_final(11)
+                self.record(r, **row)
+                self.assert_refused(r, 11, f"final-scan.json: ")
+                self.assertIn(why, (r / "BLOCKED").read_text())
+
+    def test_a_build_json_needs_the_bound_module(self):
+        r = self.to_final(11)
+        champ = self.record(r)
+        (champ / "library" / "build.json").write_text("{}\n")
+        self.record(r)   # files_sha now includes build.json; compiled None with a build.json: not bound
+        self.assert_refused(r, 11, "final-scan.json: ")
+        self.assertIn("compiled module not bound", (r / "BLOCKED").read_text())
+        self.record(r, own_package={"hits": 0, "compiled": ["compiled module bound to the source here"]})
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+
+    def test_waived_starts_as_before(self):
+        r = self.to_final(11)
+        (r / "final-scan-waived.json").write_text(json.dumps({"by": "overseer", "why": "own-cell restriction"}))
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+
+    # jh-final-gate-bind (Hegemon's review): the record must cover the libraries the final LOADS, by files_sha
+    def write_record(self, r: Path, *dirs: Path) -> None:
+        (r / "final-scan.json").write_text(json.dumps({"libraries": [self.row(d) for d in dirs], "passes": True}))
+
+    def test_a_record_of_the_start_library_alone_is_refused_when_the_champion_differs(self):
+        r = self.to_final(11)
+        self.write_record(r, self.base)
+        self.assert_refused(r, 11, "final-scan.json: the champion library of night 0 (files_sha ")
+        self.assertIn("is not in the record", (r / "BLOCKED").read_text())
+
+    def test_a_record_of_the_champion_alone_is_refused_the_final_also_loads_the_start(self):
+        r = self.to_final(11)
+        self.write_record(r, self.libs / "rounds/lineage-11/g3-aaa")
+        self.assert_refused(r, 11, "final-scan.json: the start library of night 0 (files_sha ")
+
+    def test_a_record_of_champion_and_start_starts_as_before(self):
+        r = self.to_final(11)
+        self.write_record(r, self.base, self.libs / "rounds/lineage-11/g3-aaa")
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+        self.assertFalse((r / "BLOCKED").exists())
+
+    def test_matched_by_content_not_path(self):
+        r = self.to_final(11)
+        copy = self.tmp / "scanned-copy"
+        shutil.copytree(self.libs / "rounds/lineage-11/g3-aaa", copy)
+        self.write_record(r, self.base, copy)   # the same files elsewhere: the same files_sha, so it is covered
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+
+    def test_champion_is_the_start_library_a_record_of_it_starts(self):
+        r = self.to_final(11, champion="g0-jane-harness-seed")
+        self.assertEqual(L.final_libraries(r), [("champion", 0, self.base), ("start", 0, self.base)])
+        self.write_record(r, self.base)
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+
+    def test_voided_nights_are_not_loaded(self):
+        r = self.to_final(11)
+        n1 = lib(self.libs / "rounds/lineage-11/g3-aaa.n1", ["r9"])
+        rj = r / "rounds/g3-aaa/round.json"
+        rj.write_text(json.dumps({"library_outs": [str(self.libs / "rounds/lineage-11/g3-aaa"), str(n1)]}))
+        self.record(r)
+        self.assert_refused(r, 11, "final-scan.json: the champion library of night 1 (files_sha ")
+        (r / "rounds/g3-aaa/night-void.json").write_text(json.dumps({"nights": {"1": {"reason": "rig"}}}))
+        self.assertEqual([(ro, k) for ro, k, _ in L.final_libraries(r)], [("champion", 0), ("start", 0)])
+        self.d.tick()
+        self.assert_started_as_before(r, 11)
+
+    def test_cannot_determine_the_finals_libraries_is_refused(self):
+        def no_round(r):
+            (r / "rounds/g3-aaa/round.json").unlink()
+
+        def no_outs(r):
+            (r / "rounds/g3-aaa/round.json").write_text(json.dumps({"library_in": str(self.base), "library_outs": []}))
+
+        def no_seed_id(r):
+            st = json.loads((r / "state.json").read_text())
+            st["seed"].pop("id")
+            (r / "state.json").write_text(json.dumps(st))
+
+        def bad_void(r):
+            (r / "rounds/g3-aaa/night-void.json").write_text(json.dumps({"nights": [1]}))
+
+        def gone(r):
+            shutil.rmtree(self.base)
+
+        for i, (how, why) in enumerate([(no_round, ""), (no_outs, ""), (no_seed_id, ""), (bad_void, ""),
+                                         (gone, " (the start library of night 0 is gone)")]):
+            with self.subTest(how=how.__name__):
+                if i:
+                    shutil.rmtree(self.runs / "lineage-11")
+                    self.w.calls.clear()
+                r = self.to_final(11)
+                self.record(r) if how is not gone else self.write_record(r, self.libs / "rounds/lineage-11/g3-aaa")
+                how(r)
+                self.assert_refused(r, 11, "cannot determine the final's libraries" + why)
+
+
 class Helpers(unittest.TestCase):
     def test_classify_log(self):
         base = "2026 gen 0\n"
