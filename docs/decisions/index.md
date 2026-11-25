@@ -8330,11 +8330,13 @@ run offline on the new exam before the freeze) was not carried out for nights on
    (noise, and nothing about nights). Generation 1 is held (STOP armed 16:21Z) for a repair hold of at most 4 hours
    from generation 0's end record.
 2. In the hold: the episode sandbox and package filter (D132 ruling 5), the scan gate, this rule, and nights in
-   **waves of 4** (`lineages/lineage-11/capacity-plan.json` override `nights_max` 4; orchestration, outside the
-   exam digest). Then `lineages.py refreeze 11` on the same exam (digest 32383d781b14dc0b, no new draw, nothing
-   sealed scored; proven on a scratch copy) and generation 0 is run again: nights 0-3, 4-7, 8-11. Generation 1 runs
-   one candidate: 12 candidate nights and 2 null nights, waves 4/4/4/2.
-3. **The re-run's first wave of 4 is the rehearsal D106 asked for.** If any night of the re-run is cut at the cap, the
+   **waves of 3** (`lineages/lineage-11/capacity-plan.json` override `nights_max` 3; orchestration, outside the
+   exam digest; overseer, 17:18Z: first ruled 4, then 3 at once throughout, because the first wave of 4 was
+   estimated at about 17 % margin at its latest send, and a lost night costs far more than the extra wave; 2 at
+   once while fewer than 84 rehearsal lanes are ready). Then `lineages.py refreeze 11` on the same exam (digest 32383d781b14dc0b, no new draw, nothing
+   sealed scored; proven on a scratch copy) and generation 0 is run again: nights 0-2, 3-5, 6-8, 9-11. Generation 1 runs
+   one candidate: 12 candidate nights and 2 null nights, five waves of at most 3.
+3. **The re-run's first wave is the rehearsal D106 asked for.** If any night of the re-run is cut at the cap, the
    lineage stays stopped at the generation-0/1 boundary until the overseer has the numbers.
 4. The STOP and `driver/warm-off` are armed together for the whole re-run (a STOP alone makes the warm pool release
    idle on-demand lane boxes: one was lost that way at 16:45Z). Lost boxes are replaced by hand within 20 minutes and
@@ -8365,15 +8367,16 @@ run offline on the new exam before the freeze) was not carried out for nights on
    on lineage 11 it says 12 at once misses by 47 % and 5 is the largest wave that fits), and the offline whole
    generation before the freeze is mandatory and in the rulings-due check as a hard gate (overseer, Nov 25).
 
-**Code.** Local branch `jh-cutoff-decided-gap` (plan override 4e4d1f86, rule d2466fab with 16 tests, fit check
+**Code.** Local branch `jh-cutoff-decided-gap` (plan override 4e4d1f86 plus the change to 3, rule d2466fab with 16 tests, fit check
 2273d6b4), pushed in the hold before the refreeze; night code is outside the exam digest (digest measured unchanged
 with all three). Plan and step list: `/data/jane-hegemon/diag/l11-hold-plan.md`.
 
-**Not shown.** That waves of 4 leave the margin the model gives (60 % at 96 lanes, 30 % at 84 at the latest send;
-the first wave less, because it also refills the baseline cache): the first wave measures it. That generation 1's
+**Not shown.** That waves of 3 leave the margin the model gives (the first wave less, because it also refills the
+baseline cache): the first wave measures it. That generation 1's
 nights cost what generation 0's did. That the order of waves has no effect on a night (in generation 1 the two null
-nights fall in the first two waves, the candidate's nights in all four): the re-run's 12 same-library nights across
-three waves are the measurement of that.
+nights fall in the early waves, the candidate's nights in all of them): the re-run's 12 same-library nights across
+four waves are the measurement of that. If a wave effect shows beyond the noise, the null nights are spread across
+the waves before generation 1 starts (overseer).
 
 ## D132: a sealed task named in text on the lane boxes is exposed; lineage 7's sealed result is restated; the episode sandbox ordered for lineage 11 was never built (overseer rulings Nov 25 16:08Z to 16:33Z; Hegemon, Nov 25 16:33Z)
 
