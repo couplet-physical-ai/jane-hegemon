@@ -109,13 +109,43 @@ def reserved() -> int:
     return len((jload(path, {}) or {}).get("lanes") or {})
 
 
+REAPED: list = []   # this run's reap: reservations released (before - after, never below 0), for the run line
+
+
 def reap() -> str:
     """Release dead runners' lane reservations whose lanes are gone (stage status --reap); a one-line summary."""
     before = reserved()
     r = subprocess.run([sys.executable, "-m", "stage", "status", "--reap"], capture_output=True, text=True, timeout=300,
                        stdin=subprocess.DEVNULL)
     after = reserved()
+    REAPED.append(max(0, before - after))
     return f"reap: {before} -> {after} lane reservations" + ("" if r.returncode == 0 else f" (rc {r.returncode})")
+
+
+def run_line(status: dict | None, runs: Path, reaped: int | None, failed: str | None = None) -> str:
+    """The one dated line per run for JH_CAPACITY_LOG (jh-trace-lines, Nov 25): `[ISO] checked: live X of planned Y
+    lanes, reaped N` (one `live X of planned Y lanes (lineage-N ok|LOW)` per planned running lineage)."""
+    parts = []
+    for run in sorted(runs.glob("lineage-*")) if status is not None else []:
+        plan = jload(run / "capacity.json")
+        if not plan or (run / "ended.json").exists():
+            continue
+        want = int(plan.get("planned_lanes") or 0)
+        have, _ = live_lanes(status, str(plan.get("campaign") or "jh-l1"))
+        parts.append(f"live {have} of planned {want} lanes ({run.name} {'LOW' if have < want else 'ok'})")
+    rp = "?" if reaped is None else str(reaped)
+    if failed:
+        return f"[{iso()}] check FAILED: {failed}, reaped {rp}"
+    return f"[{iso()}] checked: {'; '.join(parts) or 'no plan'}, reaped {rp}"
+
+
+def write_run_line(line: str) -> None:
+    path = Path(os.environ.get("JH_CAPACITY_LOG", "/data/jane-hegemon/capacity/checked.log"))
+    try:
+        with open(path, "a") as f:
+            f.write(line + "\n")
+    except OSError as e:
+        print(f"[{iso()}] run line not written to {path}: {e!r}")
 
 
 def main() -> int:
@@ -133,6 +163,8 @@ def main() -> int:
         status = json.loads(r.stdout[r.stdout.index("{"):])
     except ValueError:
         print(f"[{iso()}] fleet status failed (rc {r.returncode}): {(r.stderr or r.stdout)[-300:]}")
+        if not a.dry_run:
+            write_run_line(run_line(None, RUNS, REAPED[-1] if REAPED else None, f"fleet status rc {r.returncode}"))
         return 1
     events, new = check(status, RUNS, jload(STATE, {}) or {}, time.time())
     for run, ev in events:
@@ -145,6 +177,8 @@ def main() -> int:
         tmp.write_text(json.dumps(new, indent=1) + "\n")
         tmp.replace(STATE)
     print(f"[{iso()}] checked: " + (", ".join(f"{k} {'LOW' if v.get('open') else 'ok'}" for k, v in new.items()) or "no plan"))
+    if not a.dry_run:
+        write_run_line(run_line(status, RUNS, REAPED[-1] if REAPED else None))
     return 0
 
 

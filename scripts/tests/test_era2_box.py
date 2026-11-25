@@ -412,6 +412,31 @@ class HeldBookings(Base):
         self.assertTrue(self.data()[0]["overrun"])
         self.assertEqual(self.book("y", US1, 2, "--hold-pid", "999999999")[0], 2)   # no such pid: refused
 
+    def test_renewal_writes_a_dated_line(self):
+        """jh-trace-lines: every roll-forward of a held booking's stored expiry leaves `[ISO] renewed <id> to <ISO>`."""
+        rc, out = self.book("w", US1, 2, "--hold-pid", str(os.getpid()))
+        self.assertEqual(rc, 0, out)
+        log = Path(self.env["ERA2_DIR"]) / "renew.log"
+        self.assertFalse(log.exists())                        # booking is not renewing
+        self.t += 30 * 60
+        self.run_cli("list", "--no-refresh")
+        b = self.data()[0]
+        lines = log.read_text().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertRegex(lines[0], r"^\[\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\] renewed " + b["id"] + " to ")
+        self.assertIn(E.utc_iso(b["expiry"]), lines[0])
+        self.run_cli("list", "--no-refresh")                  # same clock: nothing rolled forward, no line
+        self.assertEqual(len(log.read_text().splitlines()), 1)
+        self.t += 60
+        self.run_cli("list", "--no-refresh")
+        self.assertEqual(len(log.read_text().splitlines()), 2)
+
+    def test_plain_booking_writes_no_renewal_line(self):
+        self.assertEqual(self.book("a", US1, 6, "--minutes", "60")[0], 0)
+        self.t += 10 * 60
+        self.run_cli("list", "--no-refresh")
+        self.assertFalse((Path(self.env["ERA2_DIR"]) / "renew.log").exists())
+
     def test_dead_hold_pid_ends(self):
         p = subprocess.Popen(["sleep", "30"])
         try:

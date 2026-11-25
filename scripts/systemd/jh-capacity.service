@@ -1,0 +1,27 @@
+# jane-hegemon fleet floor check (docs/concepts/observability.md "Capacity incidents"): logs capacity-incident events
+# into a running lineage's events.jsonl when its campaign's live lanes drop below runs/lineage-N/capacity.json, reaps
+# dead runners' lane reservations (stage status --reap), and writes one dated line per run to
+# /data/jane-hegemon/capacity/checked.log (`[ISO] checked: live X of planned Y lanes, reaped N`).
+# Runs scripts/capacity_check.py from a detached clone of origin/main (never the live lineage checkout). Read-only on
+# the fleet; bounded, low priority.
+# Install: cp scripts/systemd/jh-capacity.{service,timer} ~/.config/systemd/user/ && systemctl --user daemon-reload
+#          && systemctl --user enable --now jh-capacity.timer
+#
+# MemoryMax=3G (Nov 25; was 1G): the check itself peaks at ~410 MB, but the `git fetch` below started git's detached
+# auto-maintenance (gc --auto: the clone had 65 packs, 583 MB) inside this unit's cgroup; its repack grew to ~1 GB RSS and
+# the kernel's memcg OOM killer killed it (188 times from Nov 24 07:36Z), then systemd stopped the unit (oom-kill).
+# Hence also `-c gc.auto=0 -c maintenance.auto=false` on the fetch: no background repack in this unit.
+[Unit]
+Description=jane-hegemon fleet floor check (capacity-incident events)
+
+[Service]
+Type=oneshot
+Environment=GIT_TERMINAL_PROMPT=0 AWS_PROFILE=exowatt-sso AWS_PAGER=
+WorkingDirectory=/data/jane-hegemon/capacity/repo
+ExecStartPre=-/usr/bin/timeout 60 /usr/bin/git -c gc.auto=0 -c maintenance.auto=false -C /data/jane-hegemon/capacity/repo fetch -q origin main
+ExecStartPre=-/usr/bin/timeout 30 /usr/bin/git -C /data/jane-hegemon/capacity/repo checkout -q --detach origin/main
+ExecStart=/usr/bin/timeout 480 /usr/bin/python3 scripts/capacity_check.py
+TimeoutStartSec=600
+Nice=19
+CPUQuota=50%
+MemoryMax=3G
