@@ -7556,59 +7556,6 @@
    "source": "tasks/T851/task.json"
   },
   {
-   "task": "T860",
-   "title": "Wipe the taped area of the rack deck with the scrub sponge and put it back in its tray",
-   "family": "wiping-cleaning",
-   "batch": "E2 step 3 hardening",
-   "lineage": 11,
-   "status": "ready",
-   "verbs": [
-    "wipe"
-   ],
-   "objects": [
-    {
-     "class": "sponge",
-     "colour": "yellow, green scouring layer, grey handle",
-     "material": "foam on a moulded plastic handle",
-     "state": "kept in its tray with its handle front to back (v:crosswise: turned a quarter round in the tray; v:crosswise_moved: left turned on the deck's left half); pressed and slid over the taped area, then put back in its tray"
-    }
-   ],
-   "scene_type": "warehouse",
-   "lighting_label": "normal",
-   "challenge_recovery": "square_up",
-   "challenge_recoveries": [
-    "square_up",
-    "find_tool"
-   ],
-   "source": "tasks/T860/task.json"
-  },
-  {
-   "task": "T861",
-   "title": "Wipe the taped area of the rack deck with the bench wiper and put it back in its tray",
-   "family": "wiping-cleaning",
-   "batch": "E2 step 3 hardening",
-   "lineage": 11,
-   "status": "prototype",
-   "verbs": [
-    "wipe"
-   ],
-   "objects": [
-    {
-     "class": "wiper",
-     "colour": "blue pad, black handle",
-     "material": "microfibre over foam on a moulded plastic handle",
-     "state": "kept in its tray with its handle front to back (v:turned: turned a quarter round in its tray); pressed and slid over the taped area, then put back in its tray"
-    }
-   ],
-   "scene_type": "retail backroom",
-   "lighting_label": "normal",
-   "challenge_recovery": "square_up",
-   "challenge_recoveries": [
-    "square_up"
-   ],
-   "source": "tasks/T861/task.json"
-  },
-  {
    "task": "T883",
    "title": "Stand the microfilm reel box in the scan cradle, barcode end to the reader",
    "family": "precise-lab-handling",
@@ -7669,6 +7616,59 @@
     "clear_landing"
    ],
    "source": "tasks/T886/task.json"
+  },
+  {
+   "task": "T860",
+   "title": "Wipe the taped area of the rack deck with the scrub sponge and put it back in its tray",
+   "family": "wiping-cleaning",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "ready",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "sponge",
+     "colour": "yellow, green scouring layer, grey handle",
+     "material": "foam on a moulded plastic handle",
+     "state": "kept in its tray with its handle front to back (v:crosswise: turned a quarter round in the tray; v:crosswise_moved: left turned on the deck's left half); pressed and slid over the taped area, then put back in its tray"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "square_up",
+   "challenge_recoveries": [
+    "square_up",
+    "find_tool"
+   ],
+   "source": "tasks/T860/task.json"
+  },
+  {
+   "task": "T861",
+   "title": "Wipe the taped area of the rack deck with the bench wiper and put it back in its tray",
+   "family": "wiping-cleaning",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "ready",
+   "verbs": [
+    "wipe"
+   ],
+   "objects": [
+    {
+     "class": "wiper",
+     "colour": "blue pad, black handle",
+     "material": "microfibre over foam on a moulded plastic handle",
+     "state": "kept in its tray with its handle front to back (v:turned: turned a quarter round in its tray); pressed and slid over the taped area, then put back in its tray"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "square_up",
+   "challenge_recoveries": [
+    "square_up"
+   ],
+   "source": "tasks/T861/task.json"
   }
  ]
 }

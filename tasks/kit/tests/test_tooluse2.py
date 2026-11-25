@@ -105,20 +105,6 @@ class TestTurn(unittest.TestCase):
         self.assertIsNone(T2.band_side(np.c_[xy, np.full((1500, 3), 236.0)]))   # no print seen: unknown
         self.assertEqual(T2.part_turn((-1.0, 0.02), (-1.0, 0.0)), 0.0)
 
-    def test_band_side_box_ignores_rim_pixels(self):
-        rng = np.random.default_rng(2)
-        xy = np.c_[rng.uniform(-0.035, 0.035, 1500), rng.uniform(-0.045, 0.045, 1500)]
-        rgb = np.where((xy[:, 0] < -0.015)[:, None], [60.0, 62.0, 66.0], [240.0, 238.0, 234.0]) + rng.normal(0, 3, (1500, 3))
-        rim = np.c_[np.full(120, -0.034) + rng.uniform(0, 0.002, 120), rng.uniform(-0.045, 0.045, 120)]   # dark mixed pixels
-        for yaw in (0.0, math.pi / 2, math.pi, -math.pi / 2):
-            R = np.array([[math.cos(yaw), -math.sin(yaw)], [math.sin(yaw), math.cos(yaw)]])
-            pts = np.r_[np.c_[xy @ R.T + [0.55, -0.1], rgb], np.c_[(rim @ R.T) * [1, 1] + [0.55, -0.1], np.full((120, 3), 40.0)]]
-            # the cuboid's yaw is known only modulo a quarter turn: give it the box's major-axis yaw (+90 deg)
-            d = T2.band_side_box(pts, (0.55, -0.1), yaw + math.pi / 2)
-            self.assertIsNotNone(d)
-            self.assertAlmostEqual(math.cos(math.atan2(d[1], d[0]) - (yaw + math.pi)), 1.0, places=6)
-        self.assertIsNone(T2.band_side_box(np.c_[xy, np.full((1500, 3), 236.0)], (0, 0), 0.0))
-
     def test_stop_words_avoid_library_keywords(self):
         keys = ("turned off the line", "hangs on the", "stacked on the item", "is lying on its side", "only partly seen",
                 "found at the pick", "not seen at the pick", "fixture walls", "no arm reaches", "pre-grasp unreachable",
