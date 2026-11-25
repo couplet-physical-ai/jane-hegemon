@@ -108,7 +108,9 @@
    "square_up": "kit:square_up (lineage 11 hardening, family 6): the wiper stands crosswise where it is kept; taken like that the strokes would twist it between the fingers: take it and set it down square where it stood, then the job (tasks/T860, T861 routine files; REGRASP only)",
    "lift_out": "kit:lift_out (lineage 11 hardening, family 6): the wiper was dropped into a narrow deep caddy and too little of its handle shows above the rim for the normal hold: lift it out by the top of the handle into its tray, then take it properly (tasks/T861 routine file; REGRASP only)",
    "lay_flat": "kit:lay_flat: the box to be turned in the hand stands upright on one of its ends: tip it over flat where it stands (grasped at its top, turned over its bottom edge past balance), then the turn (D99 family 7, tasks/kit/inhand3.py LayFlatTurn)",
-   "turn_over": "kit:turn_over: the carton lies label face down: turn it over end over end where it lies (stand it up on one end by a pivot, tip it on over the same way), then the pick and place (D99 family 7, tasks/kit/inhand3.py TurnOver)"
+   "turn_over": "kit:turn_over: the carton lies label face down: turn it over end over end where it lies (stand it up on one end by a pivot, tip it on over the same way), then the pick and place (D99 family 7, tasks/kit/inhand3.py TurnOver)",
+   "open_other_first": "kit:other_door in tasks.kit.articulated2's DoorFirst: the other leaf of a pair of doors, whose lapping strip holds this door's edge, is swung open first by its own handle, then the asked door (D99 family 3, lineage 11; restored by REGRASP only)",
+   "hold_back": "kit:hold_back in tasks.kit.articulated2's HoldL11: a spring catch that has snapped in is held drawn with one hand while the other pulls (D99 family 3, lineage 11; kit:hold's motion, restored by REGRASP only)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -7460,6 +7462,78 @@
     "turn_over"
    ],
    "source": "tasks/T875/task.json"
+  },
+  {
+   "task": "T832",
+   "title": "Open the left door of the parts cabinet",
+   "family": "articulated",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "door",
+     "colour": "grey, chrome handle",
+     "material": "steel",
+     "state": "wide left-hand door of a pair, shut; turned out past 80 degrees, hand over hand"
+    },
+    {
+     "class": "door",
+     "colour": "grey, chrome pull",
+     "material": "steel",
+     "state": "narrow right door whose strip laps over the left door's edge: standing open (nominal, v:blocked) or shut, swung open first (v:shut, v:shut_blocked)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, teal band",
+     "material": "corrugated board",
+     "state": "carton of chair glides set inside the wide door's arc (v:blocked, v:shut_blocked)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "open_other_first",
+   "challenge_recoveries": [
+    "open_other_first",
+    "clear_swing"
+   ],
+   "source": "tasks/T832/task.json"
+  },
+  {
+   "task": "T833",
+   "title": "Open the drawer of the notions cabinet",
+   "family": "articulated",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "push/slide",
+    "open/close"
+   ],
+   "objects": [
+    {
+     "class": "catch",
+     "colour": "zinc, brass knob",
+     "material": "zinc-plated steel, brass",
+     "state": "spring catch: set back (nominal); snapped in, held drawn back with one hand while the other pulls (v:caught)"
+    },
+    {
+     "class": "drawer",
+     "colour": "grey, chrome handle",
+     "material": "steel front, plywood box",
+     "state": "closed drawer pulled open about 100 mm with the other hand"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "hold_back",
+   "challenge_recoveries": [
+    "hold_back"
+   ],
+   "source": "tasks/T833/task.json"
   }
  ]
 }
