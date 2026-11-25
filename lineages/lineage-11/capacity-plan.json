@@ -6,8 +6,8 @@
   "on_demand.regions": "unchanged (us-east-1, us-east-2; D64).",
   "on_demand.lanes_floor": "80 = lanes_target (D101 addendum 1 ruling 1, as lineages 9 and 10: on-demand fills to the target). Now 102 = lanes_target.",
   "on_demand.margin_floor": "70 = 80 - 10, the same 10-lane margin as lineage 9 (80 / 70) and lineage 10 (72 / 62) for D102's watchdog (scripts/era2_margin_watch.py:91-94). D128's 62 is lineage 10's and lapses at 11:30Z. Now 92 = 102 - 10.",
-  "override.nights_max": "16. capacity_plan.py:98 sizes nights from candidates x exam['nights'] (3 x 2 = 6, :114 nights_max 6), not from night_counts (champion_g0 12-14 in generation 0; candidate 12-14 + null 2 later), so without this pin at most 6 nights run at once whatever the boxes. Read at every slot request (stage/round.py:1055-1072 night_cap) as min(nights_max, night_slots.per_box 6 x running jh-night boxes) = min(16, 18) with 3 boxes: every night of a generation at once. With 2 boxes it is 12, with 1 box 6 (queues, never starves: night_slot :1123-1160, every night 0 first).",
-  "override.nights_in_flight": "16: what lineage 11 really has in flight (the candidate's 14 + 2 null nights; generation 0: 14 champion nights), so the capacity-plan event and capacity.json say the truth. Only reported (scripts/lineages.py:3783-3785).",
+  "override.nights_max": "4 (overseer's ruling, Nov 25 2026: nights run in waves of 4 within the frozen counts; generation 0's 12 nights at once did not fit their rehearsals on the 96 RTX PRO 4500 lanes inside the 120-min hard cap, diag/l11-g0-nights-void.md: 1,652 cells needed against room for about 980; a wave of 4 is 514 cells, 50 min of the pool at 10.3 cells/min, margin 48 % at the worst send seen (+31 min) with 96 lanes, 30 % with 84). Read at every slot request (stage/round.py night_cap) as min(nights_max, night_slots.per_box 6 x running jh-night boxes) = 4; the rest queue in the fixed order of stage/round.py night_slot (every night 0 first, then the order asked), each night's 120-min deadline from its own start (night/run.py t_start). Was 16 (every night of a generation at once). The run file RUN/capacity.json moves to _void at a refreeze; the start rebuilds it from this file, so this is the setting that reaches the re-run.",
+  "override.nights_in_flight": "16: what lineage 11 really has in flight (the candidate's 14 + 2 null nights; generation 0: 14 champion nights), so the capacity-plan event and capacity.json say the truth. Only reported (scripts/lineages.py:3783-3785). Unchanged by the waves of 4: the nights a generation holds, not the nights at once.",
   "override.lanes_needed": "48 = 16 nights x lanes_per_night 3 (capacity_plan.py:96: ceil(24 Isaac orders x 5.45 lane-min / 60 min) with the baseline cached, D64; lineage 10's pass of 24 orders, assumed unchanged for lineage 11). Only reported; the warm pool aims at lanes_target 80 (> 48) either way. Rehearsals are on the 4500 kind only (exam gpu_kinds.rehearsal {}): 48 of its 72 lanes at the peak, ~36-42 on average. (Unchanged by the raise: only reported.)",
   "not changed": "lanes_per_night 3 / lanes_per_night_min 2 (computed; never enforced at dispatch); campaign jh-l1; baseline_cached true.",
   "night boxes": "3 jh-night m8gd.4xlarge boxes (night_slots.per_box 6 -> 18 slots), placed by night/remote.py pick_host placements (162bb917, Hegemon (a) 08:04Z): 16 nights -> 6/5/5, 14 -> 5/5/4 (12 -> 4/4/4). Per box at most 6 x 8G = 48 of 61.6 GiB (D92). Measured: 6 stand-in nights holding 6 GiB each used 37.4 GiB of a box; lineage 7 g1's 6 real nights pegged the box's 16 vCPU for ~15 min after their start (CloudWatch 19:55-20:10Z Nov 21), 12.8 % on average over the night.",
@@ -43,7 +43,7 @@
   "margin_floor": 98
  },
  "override": {
-  "nights_max": 16,
+  "nights_max": 4,
   "nights_in_flight": 16,
   "lanes_needed": 48
  }
