@@ -27,6 +27,14 @@ stale-tree commit clobbered passes without ceremony. Any other intended revert o
 
 Exit 1 when anything but a warning is flagged, else 0. Internal errors (git failure, > 20 s) FAIL OPEN: a loud
 warning line and exit 0, so a guard bug never stops the workers.
+
+Push lock (checked FIRST, before everything above): $JH_ROOT/driver/PUSH-LOCK (JH_ROOT default /data/jane-hegemon;
+JH_PUSH_LOCK=<file> overrides) lists repo-relative paths, one per line (`*` within a segment, `**` across; a plain
+path also covers everything under it), then `#` and the reason; `#` lines are comments. A push whose commits
+(first-parent and merged-in, every commit in the range plus the range's net diff) add/modify/delete/rename a locked
+path is REFUSED (exit 1), on every ref of the hook path too. No `Push-guard: allow` line, no JH_PUSH_GUARD_ALLOW and
+no warn-only checkout lifts it: only removing the line does. An absent or empty lock file = no lock. The lock FAILS
+CLOSED: a lock file that exists but cannot be read or parsed, or a git error while listing the pushed paths = REFUSE.
 """
 from __future__ import annotations
 
@@ -354,12 +362,147 @@ def run(git: Git, remote: str, local: str) -> tuple[int, list[str]]:
     return (1 if blocked else 0), out
 
 
+# ---------------------------------------------------------------- push lock (fails closed)
+class LockError(Exception):
+    pass
+
+
+def lock_path() -> Path:
+    env = os.environ.get("JH_PUSH_LOCK", "").strip()
+    if env:
+        return Path(env)
+    return Path(os.environ.get("JH_ROOT", "/data/jane-hegemon")) / "driver" / "PUSH-LOCK"
+
+
+def lock_regex(pat: str) -> re.Pattern:
+    """`**` crosses `/`, `*` and `?` stay within one segment; a plain path (or `dir/`) also covers what is under it."""
+    glob = any(ch in pat for ch in "*?[")
+    pat = pat.rstrip("/") if not glob else pat
+    out, i = "", 0
+    while i < len(pat):
+        if pat.startswith("**/", i):
+            out += "(?:.*/)?"; i += 3
+        elif pat.startswith("**", i):
+            out += ".*"; i += 2
+        elif pat[i] == "*":
+            out += "[^/]*"; i += 1
+        elif pat[i] == "?":
+            out += "[^/]"; i += 1
+        else:
+            out += re.escape(pat[i]); i += 1
+    return re.compile(out + ("" if glob else "(?:/.*)?") + r"\Z", re.S)
+
+
+def load_lock(path: Path) -> list[tuple[str, re.Pattern, str]]:
+    """-> [(pattern, regex, reason)]; [] when the file is absent or has no path line. LockError: exists, unusable."""
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return []
+    except OSError as e:
+        raise LockError(f"cannot read it: {type(e).__name__}: {e}")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise LockError(f"cannot parse it: not UTF-8 ({e})")
+    locks = []
+    for n, ln in enumerate(text.splitlines(), 1):
+        s = ln.strip()
+        if not s or s.startswith("#"):
+            continue
+        pat, _, reason = s.partition("#")
+        pat = pat.strip()
+        if not pat or any(ch.isspace() for ch in pat) or pat.startswith("/") or ".." in pat.split("/"):
+            raise LockError(f"cannot parse line {n}: {s[:120]!r} (want: <repo-relative path> # <reason>)")
+        try:
+            rx = lock_regex(pat)
+        except re.error as e:
+            raise LockError(f"cannot parse line {n}: {s[:120]!r}: {e}")
+        locks.append((pat, rx, reason.strip() or "(no reason given)"))
+    return locks
+
+
+def range_paths(git: Git, remote: str | None, local: str) -> tuple[list[tuple[str, str, list[str]]], list[str]]:
+    """-> ([(sha, subject, paths) per pushed commit, merges by first parent], the range's net changed paths).
+    remote None: the commits on no remote-tracking ref (a new branch or an unknown remote tip)."""
+    local_sha = git("rev-parse", "--verify", local + "^{commit}").strip()
+    remote_sha = None
+    if remote and remote != ZERO:
+        try:
+            remote_sha = git("rev-parse", "--verify", "--quiet", remote + "^{commit}").strip() or None
+        except GuardError:
+            remote_sha = None
+    excl = ["--not", remote_sha] if remote_sha else ["--not", "--remotes"]
+    out = git("log", "-z", "--name-only", "--no-renames", "--diff-merges=first-parent", "--format=%x01%H%x00%s",
+              local_sha, *excl)
+    commits = []
+    for chunk in out.split("\x01")[1:]:
+        sha, _, rest = chunk.partition("\x00")
+        subject, _, names = rest.partition("\x00")
+        commits.append((sha.strip(), subject, [t.strip("\n") for t in names.split("\x00") if t.strip("\n")]))
+    net: list[str] = []
+    if remote_sha and commits:
+        net = [t for t in git("diff", "--name-only", "--no-renames", "-z", f"{remote_sha}...{local_sha}")
+               .split("\x00") if t]
+    return commits, net
+
+
+def lock_check(ranges: list[tuple[str | None, str]]) -> tuple[int, list[str]]:
+    """ranges: [(remote or None, local)]. -> (1 refused | 0, lines). Fails CLOSED once a lock file with a path exists."""
+    lf = lock_path()
+    try:
+        locks = load_lock(lf)
+    except LockError as e:
+        return 1, [f"push-guard: REFUSED by the push lock ({lf}): the lock file exists but {e}. The lock fails closed: "
+                   "tell Hegemon. No allow line applies."]
+    if not locks:
+        return 0, []
+    out: list[str] = []
+    try:
+        git = Git(None)
+        for remote, local in ranges:
+            commits, net = range_paths(git, remote, local)
+            seen: set[str] = set()
+            for sha, subject, paths in reversed(commits):  # oldest first
+                for p in paths:
+                    if p in seen:
+                        continue
+                    for pat, rx, reason in locks:
+                        if rx.match(p):
+                            seen.add(p)
+                            out.append(f"push-guard: REFUSED by the push lock ({lf}): {p} in {sha[:10]} {subject[:90]}: "
+                                       f"{reason}. Only Hegemon lifts it (removes the line). No allow line applies.")
+                            break
+            for p in net:
+                if p not in seen and any(rx.match(p) for _, rx, _ in locks):
+                    seen.add(p)
+                    sha, subject = (commits[0][0], commits[0][1]) if commits else (local, "")
+                    reason = next(r for _, rx, r in locks if rx.match(p))
+                    out.append(f"push-guard: REFUSED by the push lock ({lf}): {p} in {sha[:10]} {subject[:90]}: "
+                               f"{reason}. Only Hegemon lifts it (removes the line). No allow line applies.")
+    except Exception as e:  # noqa: BLE001 - the lock fails closed
+        msg = str(e) if isinstance(e, GuardError) else f"{type(e).__name__}: {e}"
+        return 1, [f"push-guard: REFUSED by the push lock ({lf}): cannot list the pushed paths ({msg}). The lock "
+                   "fails closed. No allow line applies."]
+    return (1 if out else 0), out
+
+
 def fail_open(msg: str) -> int:
     print(f"push-guard: WARNING internal error, push ALLOWED UNCHECKED: {msg}", file=sys.stderr)
     return 0
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] != ["--pre-push"]:  # the push lock first: it fails closed and nothing lifts it
+        rng = argv[0] if argv and not argv[0].startswith("-") else "origin/main..HEAD"
+        remote, sep, local = rng.partition("..")
+        if not sep:
+            remote, local = rng + "^", rng
+        code, out = lock_check([(remote, local or "HEAD")])
+        for ln in out:
+            print(ln, file=sys.stderr)
+        if code:
+            return 1
     try:
         if argv[:1] == ["--pre-push"]:
             return pre_push(argv[1] if len(argv) > 1 else "", argv[2] if len(argv) > 2 else "")
@@ -384,6 +527,15 @@ def pre_push(name: str, url: str) -> int:
     lines = sys.stdin.read().splitlines()
     if not URL_RE.search(url or ""):
         return 0
+    # the push lock first, on every pushed ref (not only main); no warn-only checkout lifts it
+    pushed = [(f[3] if f[3] != ZERO else None, f[1]) for f in (ln.split() for ln in lines)
+              if len(f) == 4 and f[1] != ZERO]
+    if pushed:
+        lcode, lout = lock_check(pushed)
+        for o in lout:
+            print(o, file=sys.stderr)
+        if lcode:
+            return 1
     git = Git(None)
     code = 0
     for ln in lines:

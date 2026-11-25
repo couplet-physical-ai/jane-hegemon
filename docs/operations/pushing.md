@@ -63,6 +63,10 @@ Push-guard: allow <reason>
 That commit is exempt, and the guard prints the reason. For a one-off whole push, an operator can set
 `JH_PUSH_GUARD_ALLOW="<reason>"` instead; that is printed too.
 
+**The push lock** is checked first: a push (push.sh or the hook, to any ref) whose commits touch a path listed in the lock file is REFUSED (exit 1), and it fails closed (an unreadable lock file or a git error refuses).
+Only Hegemon lifts it, by removing the line; no `Push-guard: allow` line, no `JH_PUSH_GUARD_ALLOW` and no warn-only checkout does.
+The file is `$JH_ROOT/driver/PUSH-LOCK` (`/data/jane-hegemon/driver/PUSH-LOCK`; `JH_PUSH_LOCK=<file>` in tests): one `<path or glob>  # <reason>` per line.
+
 ## The hook
 
 `scripts/install-hooks.sh` (idempotent) installs `scripts/githooks/pre-push` in two places:
