@@ -5,15 +5,14 @@ Every byte of Jane-Hegemon data is kept off the devbox, permanently, in
 git; this page is about the data that git does not hold: run dirs, Jane's libraries, Jev and realtime call logs,
 frames, diagnostics, ledgers, parity and gate runs, fleet state, and the Vault's sealed held-out sets.
 
-Syncs never delete anything (no `--delete`), and current versions are never deleted. Since Nov 25 2026 (overseer's
-ruling) the bucket expires one thing only: **noncurrent** versions under `runs/`, 14 days after they became
-noncurrent, always keeping the newest 2 noncurrent versions of each object. Every other prefix keeps every version;
-the rest of the lifecycle only changes storage class. See [Lifecycle](#lifecycle) for what that loses and what not.
+The archive never deletes anything: syncs run without `--delete`, the bucket keeps every version of every object,
+and **no version is ever expired** (overseer's ruling, Nov 25 2026 16:08Z); the lifecycle only changes storage class.
+See [Lifecycle](#lifecycle).
 
 | | |
 |---|---|
 | Bucket | `s3://exowatt-jane-hegemon-archive` (versioned, private, TLS only, SSE-S3) |
-| Script | `scripts/archive.sh` (`sync --lane fast\|slow\|all`, `sync --lineage L`, `lag`, `compare`, `restore`, `verify`, `ensure-bucket`, `lifecycle-check`, `sources`) |
+| Script | `scripts/archive.sh` (`sync --lane fast\|slow\|all`, `sync --lineage L`, `lag`, `compare`, `parse-check`, `restore`, `verify`, `ensure-bucket`, `lifecycle-check`, `sources`) |
 | Units | `scripts/systemd/jh-archive-fast-lane.{service,timer}` (15 min), `scripts/systemd/jh-archive-slow.{service,timer}` (6 h), `scripts/systemd/jh-archive-boundary@.{path,service}` |
 | Log | `/data/jane-hegemon/archive/archive.log` (copied to `meta/archive.log` by every slow pass and boundary) |
 | Index | `INDEX.json` + `INDEX.md` at the bucket root, refreshed by every pass of either lane |
@@ -52,7 +51,7 @@ with a `.git`, `mj/uv-cache/`, `mj/venv/`, the `src/` code copies inside `mjprob
 `target/` dirs, `node_modules/`, Python venvs (a dir with `pyvenv.cfg`), `__pycache__/`, any cache dir with a
 `CACHEDIR.TAG`, and nested git checkouts (a dir with `.git`). Each prefix's list is
 `archive/excluded/<prefix with / as +>.build.txt` (one `dir/` per line) and `meta/excluded/` in the bucket. What was
-uploaded before stays in S3 (outside `runs/` nothing is deleted).
+uploaded before stays in S3 (nothing is deleted).
 
 Symlinks are not followed (the round `shifts/day` and `rehearse-*-old` links point into the run's `shared/`, which is
 archived once). Each prefix's links are recorded in `meta/symlinks/<prefix with / as +>.tsv` and `restore`
@@ -78,11 +77,33 @@ synced every 15 minutes whatever the slow lane is doing.
 
 - **How the fast lane stays fast.** Each fast prefix keeps a manifest of what it uploaded
   (`archive/manifests/<prefix>.tsv`: path, size, mtime). A pass walks the tree (metadata only), uploads the files
-  that are new or changed against the manifest (symlinked into `archive/staging/` and sent with one
+  that are new or changed against the manifest (hard-linked into `archive/staging/` and sent with one
   `aws s3 cp --recursive`; no S3 listing), and on success the walk becomes the new manifest. A file that vanished
   meanwhile (a worker removing old files) is skipped, never an error. A **full compare** (`aws s3 sync`, which lists
   the prefix) runs when a prefix has no manifest, every 6 h (`JH_ARCHIVE_FULL_EVERY`), at every boundary, and with
   `sync --lane fast --full`. The result is the same set of objects as a full sync.
+- **Whole files** (Nov 25). aws takes a file's size when it lists the upload and reads the bytes later. Through a
+  symlink stage, a file replaced by tmp + rename in between (`_lanes/state.json`, every few seconds) went up as the
+  NEW bytes cut to the OLD size, with aws exit 0 (reproduced with aws-cli 2.37.10 against a local endpoint; 15 of 105
+  versions of lineage 11's `_lanes/state.json` were cut off, 1 of them current). Now:
+  - The stage holds **hard links** (the stage and the run dirs are both on `/data`): a hard link is the old file,
+    frozen and whole, so a tmp + rename writer can no longer be cut off; a file appended in place (`*.jsonl`, logs)
+    goes up as a whole beginning. Across filesystems (`notes/hegemon`, `vault/digests` live under `~`) the stage
+    falls back to symlinks and the log says so. `rm -rf --one-file-system` of the stage removes the links only (the
+    source keeps its data; its link count returns to 1). A link bumps the source's ctime, so `lag` and `compare`
+    count the files of the last pass as written after it.
+  - **Same-pass size check**: after a prefix's upload, every uploaded `*.json` whose file changed during the upload
+    (stat now differs from the stat at link time; full mode: from the walk) gets one `head-object` (8 at a time,
+    60 s per prefix, `JH_ARCHIVE_HEAD_CAP`); if S3's size differs from the file's size now it is uploaded again from a
+    fresh hard link, once. If it differs again, or S3 gave no answer, it is left out of the manifest (the next pass
+    takes it). The pass line shows `reup=N still=M`.
+  - **`archive.sh parse-check <prefix> [--fix]`**: the `*.json` keys with more than one version in S3 (only a
+    rewritten file can be cut off; one `list-object-versions`), the CURRENT version of each read (one capped
+    `s3 cp --recursive` per directory group 4 levels down, the fast lane's bandwidth) and parsed. Exit 1 if one is cut off or unread. A
+    file whose local copy is not json either is listed, not failed. On a running lineage a failure on a file changed
+    in the last 20 min is `live`, not a failure. The end-of-lineage sync (`sync --reason lineage-N-end`) runs it with
+    `--fix` after the upload (failures re-uploaded from a fresh hard link, checked once more) and records the result
+    in the log and in the boundary's INDEX entry (`parse_check`).
 - **"As it is written"** means: a file the running lineage writes is in S3 within about 15 minutes plus one pass
   (a pass starts every 15 min; worst case about 30 min). A full compare of a lineage's run dir near its end
   (about 700k files) takes 20+ minutes; that pass is longer, and the lag stays under the 45-minute check.
@@ -111,7 +132,9 @@ synced every 15 minutes whatever the slow lane is doing.
   `timeout`.
 - The units run the **newer (mtime)** of the live checkout's `~/src/jane-hegemon/scripts/archive.sh` and the pinned
   copy `/data/jane-hegemon/archive/bin/archive.sh`. **Re-pin** a fix at once, without touching the live checkout:
-  `install -m755 scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh` (from a worktree at the fixed commit);
+  `cp scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh.new && chmod 755 /data/jane-hegemon/archive/bin/archive.sh.new && mv -f /data/jane-hegemon/archive/bin/archive.sh.new /data/jane-hegemon/archive/bin/archive.sh`
+  (from a worktree at the fixed commit; a new file renamed over the old one, so a pass that is running keeps
+  reading its own copy: bash reads a script as it runs);
   the live checkout takes over again when it pulls a newer copy at a boundary. Note: lineages.py starts
   `sync --reason lineage-N-end` from the live checkout's copy, so until the live checkout has pulled this version, a
   lineage end runs the old full pass (it shares `sync.lock` with the slow lane).
@@ -149,30 +172,25 @@ systemctl --user enable --now jh-archive-boundary@lineage-3.path
 
 ## Lifecycle
 
-Two rules (`archive.sh ensure-bucket` applies exactly these; `archive.sh lifecycle-check` compares the live bucket
-with them, read-only, and exits 1 on any difference):
+One rule, `glacier-ir-after-30d`, on the whole bucket (`archive.sh ensure-bucket` applies exactly this one;
+`archive.sh lifecycle-check` compares the live bucket with it, read-only, and exits 1 on any difference): current
+versions move to **Glacier Instant Retrieval** 30 days after creation, noncurrent versions 30 days after they become
+noncurrent. Glacier IR reads are immediate, so restores work the same at any age. S3's default minimum size for
+transitions applies: objects under 128 KB (most frames and logs) stay in S3 Standard.
 
-1. `glacier-ir-after-30d`, on the whole bucket: current versions move to **Glacier Instant Retrieval** 30 days
-   after creation, noncurrent versions 30 days after they become noncurrent. Glacier IR reads are immediate, so
-   restores work the same at any age. S3's default minimum size for transitions applies: objects under 128 KB (most
-   frames and logs) stay in S3 Standard.
-2. `runs-noncurrent-expire-14d-keep-2` (overseer's ruling, **Nov 25 2026**), prefix `runs/` only: a noncurrent
-   version expires 14 days after it became noncurrent, but the newest 2 noncurrent versions of each object are
-   always kept. Reason: the 15-minute fast lane uploads growing files (`events.jsonl`, night logs) again and again,
-   and each upload left a full noncurrent copy.
+**No version is ever expired** (overseer's ruling, Nov 25 2026 16:08Z): the noncurrent versions include the only
+copies of earlier attempts' logs. A noncurrent-expiry rule for `runs/` (`runs-noncurrent-expire-14d-keep-2`, commit
+ef92d07d) was ruled out the same day and removed from `ensure-bucket`. `lifecycle-check` fails on any `Expiration`
+of current versions, any `NoncurrentVersionExpiration` (any prefix) and an `ExpiredObjectDeleteMarker` rule.
 
-Until Nov 25 2026 there was no expiration of any kind. No other expiration may be added: no `Expiration` of current
-versions, no `ExpiredObjectDeleteMarker`, no `NoncurrentVersionExpiration` outside `runs/` (`lifecycle-check` fails
-on each). Current versions are never deleted, and every prefix other than `runs/` keeps every version.
+Versioning means a file the sync uploads again (a growing `events.jsonl`, a rewritten `state.json`) keeps every
+earlier upload as a noncurrent version. On Nov 25 2026 every noncurrent version under `runs/` that is **not a
+beginning of the current file** (an earlier attempt's log, an older snapshot of a rewritten file) was also copied to
+the plain prefix `runs-attempts/<lineage>/<path>.<version-time>` (260 objects; manifest
+`runs-attempts/MANIFEST.jsonl` in the bucket and `/data/jane-hegemon/archive/runs-attempts-manifest.jsonl`; tool
+`/data/jane-hegemon/scratch/ops/s3-versions-gate.py copy`), so they are ordinary current objects as well.
 
-What rule 2 loses and what not, for an object under `runs/` that the sync uploads again:
-
-- **A file that only grows** (append-only `events.jsonl`, logs) loses nothing: every older version is a beginning
-  of the newer one, so the current version holds all of it.
-- **A file rewritten in place** (`state.json`, a status file) keeps its current version and its 2 previous ones
-  forever; older snapshots are lost 14 days after they were replaced.
-
-`aws s3api list-object-versions` shows the versions that remain.
+`aws s3api list-object-versions` shows every version.
 
 ## Security
 
@@ -200,7 +218,7 @@ What rule 2 loses and what not, for an object under `runs/` that the sync upload
   never lists `sealed/` (no `other/sealed/`), and `sync_sealed` uploads it only to `vault-sealed/ft-validate/`
   (SSE-KMS, the Vault's key, after the usual secret scan). `restore` refuses it like every `vault-sealed*` prefix.
 - **Incident, Nov 18 05:33Z**: before that fix the 15-minute sync put the first two validation files (1977 bytes) under
-  `other/sealed/`. Nothing outside `runs/` is deleted from the archive, so they stay, but the bucket policy now denies reads of
+  `other/sealed/`. Nothing is deleted from the archive, so they stay, but the bucket policy now denies reads of
   `other/sealed/*` exactly as of `vault-sealed/*` (`archive.sh ensure-bucket`, applied 05:43Z); the next syncs go to
   `vault-sealed/ft-validate/` only.
 

@@ -17,14 +17,14 @@
 #                                                sha256 of every local file vs a fresh restore (default), or
 #                                                md5/ETag (single-part) and size (multipart) without download (--quick)
 #   archive.sh ensure-bucket                     (re)apply versioning, BPA, encryption, lifecycle, policy, tags
-#   archive.sh lifecycle-check                   read-only: the bucket's live lifecycle vs what ensure-bucket applies,
-#                                                and no rule may expire current versions or anything outside runs/;
-#                                                prints OK or the difference, exit 0 / 1
+#   archive.sh lifecycle-check                   read-only: the bucket's live lifecycle vs what ensure-bucket applies
+#                                                (one rule, storage class only); any expiration fails; exit 0 / 1
+#   archive.sh parse-check <prefix> [--fix]      the current version of every multi-version *.json parses
 #   archive.sh sources                           print the prefix -> source table
 #
-# Rules: syncs never delete anything (no --delete); the bucket's lifecycle expires only NONCURRENT versions under
-# runs/ that are noncurrent for more than 14 days beyond the newest 2 (overseer, Nov 25 2026); current versions and
-# every other prefix are never deleted. Every aws call is bounded with `timeout`; runs at low
+# Rules: never deletes anything (no --delete); no version is ever expired (overseer, Nov 25 2026 16:08Z: the lifecycle
+# only changes storage class; versions that are not a beginning of the current file were also copied to the plain
+# prefix runs-attempts/<lineage>/<path>.<version-time>, see the doc). Every aws call is bounded with `timeout`; runs at low
 # priority (nice 19, CPUQuota=100% via `systemd-run --user --scope` or the unit's own cgroup). The read rate is capped
 # by the upload rate: each lane writes a private AWS config with s3.max_bandwidth (fast 15 MB/s, slow 12 MB/s); ionice
 # and the units' IO cgroup lines do nothing on devbox-farce (io controller not delegated, no disk scheduler). One pass
@@ -161,6 +161,32 @@ def load_manifest(path):
         pass
     return m
 
+def stat2(p):
+    try:
+        s = os.stat(p)
+        return (s.st_size, s.st_mtime_ns)
+    except OSError:
+        return None
+
+def stage_link(srcpath, dst):
+    """Hard link srcpath at dst (staging dir only); a symlink when they are on different filesystems or
+    JH_ARCHIVE_STAGE_LINK=symlink. Returns 'hard', 'sym' or None (the source vanished)."""
+    import errno
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if os.environ.get("JH_ARCHIVE_STAGE_LINK") != "symlink":
+        try:
+            os.link(srcpath, dst, follow_symlinks=False)
+            return "hard"
+        except FileNotFoundError:
+            return None
+        except OSError as e:
+            if e.errno not in (errno.EXDEV, errno.EPERM, errno.EMLINK):
+                raise
+    if not os.path.lexists(srcpath):
+        return None
+    os.symlink(srcpath, dst)
+    return "sym"
+
 if cmd == "builddirs":            # src -> rel dirs, one per line
     for r in sorted(r for k, r in walk(a[0], set(), True) if k is None):
         print(r)
@@ -182,23 +208,36 @@ elif cmd == "snapshot":           # src prunes-file excluded-file out-manifest o
             mf.write(f"{enc(r)}\t{st.st_size}\t{st.st_mtime_ns}\n"); n += 1; b += st.st_size
     print(n, b)
 
-elif cmd == "diff":               # old-manifest new-manifest src stage -> symlinks for new/changed files; prints n bytes
+elif cmd == "diff":               # old-manifest new-manifest src stage linkstat-out gone-out -> "n bytes hard sym"
+    # Stage a HARD LINK of each new/changed file (aws reads the size first and the bytes later: a file replaced by
+    # tmp + rename in between went up cut to the old size through a symlink; a hard link is the old file, whole).
+    # A symlink only when the stage is on another filesystem. linkstat-out: stat of every staged *.json at link time
+    # (the same-pass size check); gone-out: files that vanished since the walk (left out of the manifest).
     old, new, src, stage = load_manifest(a[0]), load_manifest(a[1]), a[2], a[3]
-    n = b = 0
-    for r, v in new.items():
-        if old.get(r) == v:
-            continue
-        dst = os.path.join(stage, r)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        os.symlink(os.path.join(src, r), dst)
-        n += 1; b += v[0]
-    print(n, b)
+    n = b = hard = sym = 0
+    with open(a[4], "w", encoding="utf-8", errors="surrogateescape") as ls, \
+         open(a[5], "w", encoding="utf-8", errors="surrogateescape") as gone:
+        for r, v in new.items():
+            if old.get(r) == v:
+                continue
+            k = stage_link(os.path.join(src, r), os.path.join(stage, r))
+            if k is None:
+                gone.write(f"{enc(r)}\n"); continue
+            hard += k == "hard"; sym += k == "sym"; n += 1; b += v[0]
+            if r.endswith(".json"):
+                st = stat2(os.path.join(stage, r))
+                if st:
+                    ls.write(f"{enc(r)}\t{st[0]}\t{st[1]}\n")
+    print(n, b, hard, sym)
 
-elif cmd == "commit":             # new-manifest aws-output base src out-manifest -> "<hard> <soft> <fatal>"
+elif cmd == "commit":             # new-manifest aws-output base src out-manifest [gone] -> "<hard> <soft> <fatal>"
     # Files aws could not upload are left out of the manifest (retried next pass). A failure is soft when the file
     # vanished or changed since the walk (a live rewrite, a worker removing old files); otherwise hard.
     new, base, src, out = load_manifest(a[0]), a[2].rstrip("/") + "/", a[3], a[4]
     hard = soft = fatal = 0
+    for l in (lines(a[5]) if len(a) > 5 else []):
+        if new.pop(dec(l), None) is not None:
+            soft += 1
     for l in lines(a[1]):
         m = re.match(r"^upload failed: (.+?) to s3://", l) or re.match(r"^warning: Skipping file (.+?)\. ", l)
         if not m:
@@ -223,6 +262,180 @@ elif cmd == "commit":             # new-manifest aws-output base src out-manifes
             f.write(f"{enc(r)}\t{sz}\t{t}\n")
     os.replace(out + ".tmp", out)
     print(hard, soft, fatal)
+
+elif cmd == "whole":              # kind(stage|full) snap linkstat src stage stage2 manifest bucket prefix log
+    # The same-pass size check (overseer, Nov 25: a broken snapshot lasts one pass, not 15 minutes). Every uploaded
+    # *.json whose file changed during the upload (stat now != stat at link time; full mode: != the walk) gets one
+    # head-object (8 at a time, 60 s per prefix in all); if S3's size differs from the file's size now, it is uploaded
+    # again from a fresh hard link, once; if it differs again (or S3 gave no answer) it is left out of the manifest,
+    # so the next pass takes it. Edits the manifest in place; prints "reup still noanswer".
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+    kind, snapf, lsf, src, stage, stage2, mff, bucket, prefix, logf = a
+    aws = os.environ.get("JH_AWS_BIN") or "aws"
+    deadline = time.time() + float(os.environ.get("JH_ARCHIVE_HEAD_CAP", "60"))
+    man = load_manifest(mff)
+    if kind == "full":
+        ref, base = load_manifest(snapf), src
+    else:
+        ref, base = load_manifest(lsf), stage
+    def head(r):
+        left = deadline - time.time()
+        if left <= 1:
+            return r, None
+        try:
+            p = subprocess.run([aws, "s3api", "head-object", "--bucket", bucket, "--key", f"{prefix}/{r}", "--query",
+                                "ContentLength", "--output", "text", "--no-cli-pager"], capture_output=True,
+                               text=True, timeout=min(30, left))
+        except Exception:
+            return r, None
+        if p.returncode == 0:
+            try:
+                return r, int(p.stdout.strip())
+            except ValueError:
+                return r, None
+        return r, (-1 if ("Not Found" in p.stderr or "404" in p.stderr) else None)
+    def check(cands, root):         # -> (differ, noanswer)
+        differ, noans = [], []
+        if not cands:
+            return differ, noans
+        with ThreadPoolExecutor(8) as ex:
+            for r, size in ex.map(head, cands):
+                now = stat2(os.path.join(root, r))
+                if size is None:
+                    noans.append(r)
+                elif now is None or size != now[0]:
+                    differ.append(r)
+        return differ, noans
+    cands = [r for r, v in ref.items() if r.endswith(".json") and r in man and stat2(os.path.join(base, r)) != v]
+    differ, noans = check(cands, base)
+    still = set(noans)
+    reup = 0
+    if differ:
+        ls2 = {}
+        for r in differ:
+            k = stage_link(os.path.join(src, r), os.path.join(stage2, r))
+            if k is None:
+                man.pop(r, None); continue          # vanished meanwhile
+            ls2[r] = stat2(os.path.join(stage2, r))
+        failed = set()
+        if ls2:
+            reup = len(ls2)
+            try:
+                p = subprocess.run([aws, "s3", "cp", stage2.rstrip("/") + "/", f"s3://{bucket}/{prefix}/", "--recursive",
+                                    "--only-show-errors", "--no-cli-pager"], capture_output=True, text=True,
+                                   timeout=300, cwd=stage2)
+                out = p.stdout + p.stderr
+            except subprocess.TimeoutExpired:
+                out, failed = "re-upload timed out\n", set(ls2)
+            with open(logf, "a") as f:
+                f.write(out)
+            for l in out.splitlines():
+                m = re.match(r"^upload failed: (.+?) to s3://", l) or re.match(r"^warning: Skipping file (.+?)\. ", l)
+                if m:
+                    failed.add(os.path.relpath(os.path.join(stage2, m.group(1)), stage2))
+            if "fatal error" in out:
+                failed = set(ls2)
+        cands2 = [r for r in ls2 if r not in failed and stat2(os.path.join(stage2, r)) != ls2[r]]
+        d2, n2 = check(cands2, stage2)
+        still |= failed | set(d2) | set(n2)
+        for r, v in ls2.items():
+            if r not in still and v is not None:
+                man[r] = v                           # what S3 now holds
+    for r in still:
+        man.pop(r, None)
+    with open(mff + ".tmp", "w", encoding="utf-8", errors="surrogateescape") as f:
+        for r, (sz, t) in man.items():
+            f.write(f"{enc(r)}\t{sz}\t{t}\n")
+    os.replace(mff + ".tmp", mff)
+    print(reup, len(still), len(noans))
+
+elif cmd == "parseplan":          # versions.tsv includes-out keys-out -> "json_keys multi bytes"
+    # versions.tsv: IsLatest<TAB>Size<TAB>LastModified<TAB>Key per version (list-object-versions --output text).
+    # Only a rewritten file (more than one version) can have been cut off: plan to read the CURRENT version of each.
+    import collections
+    nver, cur = collections.Counter(), {}
+    for l in lines(a[0]):
+        p = l.split("\t", 3)
+        if len(p) != 4 or not p[3].endswith(".json"):
+            continue
+        nver[p[3]] += 1
+        if p[0] == "True":
+            cur[p[3]] = (int(p[1]), p[2])
+    multi = sorted(k for k, n in nver.items() if n > 1 and k in cur)
+    esc = lambda s: s.replace("[", "\0").replace("*", "[*]").replace("?", "[?]").replace("\0", "[[]")
+    pre = os.environ["PC_PREFIX"].rstrip("/") + "/"
+    # one download per directory group (4 levels under the prefix): aws matches every listed key against every
+    # --include, so one call for the whole prefix costs keys x patterns (4 min of CPU on lineage 11's 70k objects)
+    with open(a[1], "w") as f:
+        for k in multi:
+            parts = k[len(pre):].split("/")
+            d = min(4, len(parts) - 1)
+            f.write("/".join(parts[:d]) + "\x1f" + esc("/".join(parts[d:])) + "\n")
+    with open(a[2], "w") as f:
+        for k in multi:
+            f.write(json.dumps([k, cur[k][0], cur[k][1]]) + "\n")
+    print(len(nver), len(multi), sum(cur[k][0] for k in multi))
+
+elif cmd == "parsecheck":         # keys-file download-dir local-dir running(0|1) result-out bad-out
+    import calendar
+    keys, dl, local, running = [json.loads(l) for l in lines(a[0])], a[1], a[2], a[3] == "1"
+    pre = os.environ["PC_PREFIX"].rstrip("/") + "/"
+    now, LIVE = time.time(), 1200
+    ok, cut, live, same, unread, nbytes = [], [], [], [], [], 0
+    def parses(p):
+        try:
+            with open(p, "rb") as f:
+                json.loads(f.read())
+            return True
+        except Exception:
+            return False
+    for k, size, lm in keys:
+        rel = k[len(pre):]
+        p = os.path.join(dl, rel)
+        if not os.path.isfile(p):
+            unread.append(k); continue
+        nbytes += os.path.getsize(p)
+        if parses(p):
+            ok.append(k); continue
+        lp = os.path.join(local, rel)
+        ls = stat2(lp)
+        if ls and ls[0] == os.path.getsize(p) and not parses(lp):
+            same.append(k); continue                 # the file itself is not whole json: S3 holds it as it is
+        try:
+            t = calendar.timegm(time.strptime(lm[:19], "%Y-%m-%dT%H:%M:%S"))
+        except ValueError:
+            t = 0
+        if running and (now - t < LIVE or (ls and now - ls[1] / 1e9 < LIVE)):
+            live.append(k)
+        else:
+            cut.append(k)
+    res = {"prefix": pre.rstrip("/"), "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "multi_version_json": len(keys),
+           "read": len(keys) - len(unread), "bytes": nbytes, "parse_ok": len(ok), "cut_off": len(cut), "live": len(live),
+           "local_not_json": len(same), "unread": len(unread), "running": running}
+    json.dump(res, open(a[4], "w"))
+    with open(a[5], "w") as f:
+        for k in cut + unread:
+            f.write(k[len(pre):] + "\n")
+    print(f"parse-check {res['prefix']}: {len(keys)} json with more than one version, read {res['read']} "
+          f"({nbytes} bytes): whole {len(ok)}, cut off {len(cut)}, live {len(live)}, not json locally either "
+          f"{len(same)}, unread {len(unread)} -> {'FAIL' if cut or unread else 'OK'}")
+    for k in cut:
+        print(f"  cut off: {k}")
+    for k in unread:
+        print(f"  unread: {k}")
+    for k in live:
+        print(f"  live (changed in the last 20 min): {k}")
+    for k in same:
+        print(f"  not json locally either: {k}")
+    sys.exit(1 if cut or unread else 0)
+
+elif cmd == "relink":             # list-file src stage -> hard links (or symlinks) of the listed rel paths; prints n
+    n = 0
+    for r in lines(a[0]):
+        if stage_link(os.path.join(a[1], r), os.path.join(a[2], r)):
+            n += 1
+    print(n)
 
 elif cmd == "awsconfig":          # src dst profile bandwidth concurrency
     src, dst, prof, bw, conc = a
@@ -594,6 +807,9 @@ if extra and extra[0] == "boundary":
     row = {"generation": None if gen == "" else int(gen), "ts": now}
     if len(extra) > 3:
         row["reason"] = extra[3]
+    if len(extra) > 4:
+        try: row["parse_check"] = json.loads(extra[4])
+        except ValueError: row["parse_check"] = {"error": extra[4][:200]}
     d["boundaries"].setdefault(lin, []).append(row)
     d["boundaries"][lin] = d["boundaries"][lin][-200:]
 d["bucket"], d["updated"] = bucket, now
@@ -661,6 +877,7 @@ fast_set() {
 # (a file that vanished meanwhile is not an error), and only when the upload succeeded.
 fast_one() {  # prefix src prunes full(0|1)
   local prefix=$1 src=$2 prunes=$3 full=$4 s ex mf snap pf out stage base st rc=0 n b bad mode lf t0 t1 g args=()
+  local lsf gone stage2 nhard=0 nsym=0 reup=0 still=0 noans=0
   [ -d "$src" ] || { log "skip $prefix: $src missing"; return 0; }
   s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt; mf=$ADIR/manifests/$s.tsv
   [ -f "$mf" ] || full=1
@@ -669,6 +886,8 @@ fast_one() {  # prefix src prunes full(0|1)
   build_excl "$prefix" "$src"; prunes="$prunes$BUILD_PRUNES"
   scan "$prefix" "$src" "$prunes" || return 1
   pf=$ADIR/staging/$s.prunes; snap=$ADIR/staging/$s.snap; out=$ADIR/staging/$s.out
+  lsf=$ADIR/staging/$s.linkstat; gone=$ADIR/staging/$s.gone; stage2=$ADIR/staging/$s.re.d; : > "$lsf"; : > "$gone"
+  rm -rf --one-file-system -- "$stage2"; mkdir -p "$stage2"
   { for g in $prunes; do printf '%s\n' "$g"; done; [ -f "$ADIR/excluded/$s.build.txt" ] && sed 's|/$||' "$ADIR/excluded/$s.build.txt"; } > "$pf"
   st=$(timeout 1200 python3 -c "$PYH" snapshot "$src" "$pf" "$ex" "$snap" "$ADIR/symlinks/$s.tsv") \
     || { log "fast $prefix: walk failed"; return 1; }
@@ -680,8 +899,9 @@ fast_one() {  # prefix src prunes full(0|1)
       > "$out" 2>&1; rc=$?
   else
     mode=incremental stage=$ADIR/staging/$s.d base=$stage
-    rm -rf --one-file-system -- "$stage"; mkdir -p "$stage"      # only our own symlinks live here
-    read -r n b < <(timeout 600 python3 -c "$PYH" diff "$mf" "$snap" "$src" "$stage")
+    rm -rf --one-file-system -- "$stage"; mkdir -p "$stage"      # only our own links live here (rm removes links, not data)
+    read -r n b nhard nsym < <(timeout 600 python3 -c "$PYH" diff "$mf" "$snap" "$src" "$stage" "$lsf" "$gone")
+    [ "${nsym:-0}" != 0 ] && log "fast $prefix: staged ${nsym} file(s) as symlinks, not hard links (another filesystem or JH_ARCHIVE_STAGE_LINK=symlink): a file replaced during the upload can go up cut off; the size check catches json"
     : > "$out"
     if [ "${n:-0}" -gt 0 ]; then
       T=$SYNC_TIMEOUT aws_ s3 cp "$stage/" "s3://$BUCKET/$prefix/" --recursive --only-show-errors > "$out" 2>&1; rc=$?
@@ -689,22 +909,31 @@ fast_one() {  # prefix src prunes full(0|1)
   fi
   cat "$out" >> "$LOG"
   local hard=0 soft=0 fatal=0 arc=$rc
-  read -r hard soft fatal < <(timeout 600 python3 -c "$PYH" commit "$snap" "$out" "$base" "$src" "$mf.new")
+  read -r hard soft fatal < <(timeout 600 python3 -c "$PYH" commit "$snap" "$out" "$base" "$src" "$mf.new" "$gone")
   # aws rc 1/2 = some files failed/skipped: keep the rest (the manifest leaves the failed ones out, so the next pass
   # retries them); a failure is an error only when the file is still there unchanged. Any other rc: nothing kept.
   if [ $rc -le 2 ] && [ "${fatal:-1}" = 0 ] && [ -n "$hard" ] && { [ $rc -eq 0 ] || [ $((hard + soft)) -gt 0 ]; }; then
-    mv -f "$mf.new" "$mf"; [ "$hard" = 0 ] && rc=0 || rc=1
+    # same-pass size check: json changed during the upload whose S3 size differs from the file -> uploaded again once
+    if read -r reup still noans < <(timeout 420 python3 -c "$PYH" whole "$([ "$mode" = full ] && echo full || echo stage)" \
+         "$snap" "$lsf" "$src" "${stage:-$src}" "$stage2" "$mf.new" "$BUCKET" "$prefix" "$LOG") && [ -n "$noans" ]; then
+      [ "$noans" != 0 ] && log "fast $prefix: no size answer from S3 for $noans json within the cap; left out of the manifest (next pass)"
+      mv -f "$mf.new" "$mf"; [ "$hard" = 0 ] && rc=0 || rc=1
+    else
+      log "fast $prefix: same-pass size check failed; manifest not advanced (next pass uploads this pass's files again)"
+      rm -f "$mf.new"; rc=1; reup=0 still=0
+    fi
   else
     rm -f "$mf.new"; [ $rc -eq 0 ] && rc=1
   fi
   [ "${soft:-0}" != 0 ] && log "fast $prefix: $soft file(s) changed or vanished during the upload; retried next pass"
   [ -n "${stage:-}" ] && rm -rf --one-file-system -- "$stage"
-  rm -f "$snap" "$pf" "$out"
+  rm -rf --one-file-system -- "$stage2"
+  rm -f "$snap" "$pf" "$out" "$lsf" "$gone"
   send_meta "$ADIR/symlinks/$s.tsv" "meta/symlinks/$s.tsv"
   send_meta "$ex" "meta/excluded/$s.txt"
   [ -s "$ADIR/excluded/$s.build.txt" ] && send_meta "$ADIR/excluded/$s.build.txt" "meta/excluded/$s.build.txt"
   REC_THROUGH=$t0 REC_FULL=$full REC_MODE=$mode REC_LANE=fast record "$prefix" "$src" "$rc" $st "$(wc -l < "$ex")"
-  log "fast $prefix <- $src mode=$mode rc=$rc aws_rc=$arc $([ "$mode" = full ] && echo "compared" || echo "uploaded")=${n:-0} bytes=${b:-0} set=${st% *} hard=$hard soft=$soft secs=$(( $(date +%s) - t1 ))"
+  log "fast $prefix <- $src mode=$mode rc=$rc aws_rc=$arc $([ "$mode" = full ] && echo "compared" || echo "uploaded")=${n:-0} bytes=${b:-0} set=${st% *} hard=$hard soft=$soft reup=${reup:-0} still=${still:-0} secs=$(( $(date +%s) - t1 ))"
   return $rc
 }
 
@@ -738,7 +967,9 @@ lane_fast() {  # [boundary]
     T=120 aws_ s3 cp "$LOG" "s3://$BUCKET/meta/archive.log" --only-show-errors 2>/dev/null
     local gen; gen=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("gen",""))' \
       "$ROOT/runs/$LINEAGE/state.json" 2>/dev/null)
-    write_index boundary "$LINEAGE" "$gen" "$REASON"; log "boundary $LINEAGE generation=$gen recorded (reason=$REASON)"
+    PC_RESULT='{}'
+    if [ -d "$ROOT/runs/$LINEAGE" ]; then cmd_parse_check "runs/$LINEAGE" --fix >/dev/null || fail=$((fail + 1)); fi
+    write_index boundary "$LINEAGE" "$gen" "$REASON" "$PC_RESULT"; log "boundary $LINEAGE generation=$gen recorded (reason=$REASON)"
   else
     write_index
   fi
@@ -831,6 +1062,63 @@ print(calendar.timegm(time.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")) if ts else 0)' "$
   return $rc
 }
 
+# Whole-file check (overseer, Nov 25):  archive.sh parse-check <prefix> [--fix]
+# Only a rewritten file can have been cut off, so: the *.json keys under <prefix> with more than one version in S3
+# (list-object-versions, one listing), read the CURRENT version of each (one capped `s3 cp --recursive` per directory group,
+# the fast lane's bandwidth config) and parse it. Exit 1 if any is cut off or could not be read. On a running lineage a
+# failure on a file changed in the last 20 min is "live", not a failure. --fix (the end-of-lineage sync): re-upload the
+# failures from a fresh hard link of the local file and check once more. Result: archive log + PC_RESULT (json).
+parse_check_once() {  # prefix localdir running tmp -> rc; writes $tmp/result.json, $tmp/bad.txt
+  local prefix=$1 local_dir=$2 running=$3 tmp=$4 inc=() chunk=0 n=0 g rc
+  rm -rf --one-file-system -- "$tmp/d"; mkdir -p "$tmp/d"
+  T=1800 aws_ s3api list-object-versions --bucket "$BUCKET" --prefix "$prefix/" \
+    --query 'Versions[?ends_with(Key, `.json`)].[IsLatest,Size,LastModified,Key]' --output text > "$tmp/versions.tsv" 2>>"$LOG" \
+    || { log "parse-check $prefix: listing versions failed"; return 2; }
+  PC_PREFIX=$prefix python3 -c "$PYH" parseplan "$tmp/versions.tsv" "$tmp/inc.txt" "$tmp/keys.jsonl" > "$tmp/plan" || return 2
+  local grp="" cur=""
+  flush_chunk() {
+    [ ${#inc[@]} -gt 0 ] || return 0
+    T=1800 aws_ s3 cp "s3://$BUCKET/$prefix/${cur:+$cur/}" "$tmp/d/${cur:+$cur/}" --recursive --only-show-errors \
+      --exclude '*' "${inc[@]}" >> "$LOG" 2>&1
+    inc=()
+  }
+  while IFS=$'\x1f' read -r grp g; do
+    [ "$grp" != "$cur" ] && { flush_chunk; cur=$grp; }
+    inc+=(--include "$g"); n=$((n + 1))
+    [ ${#inc[@]} -ge 1000 ] && flush_chunk
+  done < "$tmp/inc.txt"
+  flush_chunk
+  PC_PREFIX=$prefix timeout 600 python3 -c "$PYH" parsecheck "$tmp/keys.jsonl" "$tmp/d" "$local_dir" "$running" \
+    "$tmp/result.json" "$tmp/bad.txt" > "$tmp/report"; rc=$?
+  return $rc
+}
+
+cmd_parse_check() {
+  local prefix="" fix=0 local_dir running=0 tmp rc s n
+  while [ $# -gt 0 ]; do case $1 in --fix) fix=1; shift;; *) prefix=${1%/}; shift;; esac; done
+  [ -n "$prefix" ] || die "usage: parse-check <prefix> [--fix]"
+  [ -n "${AWS_CONFIG_FILE:-}" ] && [ "$AWS_CONFIG_FILE" = "$ADIR/aws-config-fast" ] || use_bw fast
+  local_dir=$(sources | awk -F'|' -v p="$prefix" '$1 == p {print $2; exit}')
+  [ -n "$local_dir" ] || local_dir=$ROOT/$prefix
+  case $prefix in runs/lineage-*) [ -d "$local_dir" ] && [ ! -f "$local_dir/ended.json" ] && running=1;; esac
+  tmp=$(mktemp -d -p "$ADIR/staging" parse.XXXXXX)
+  parse_check_once "$prefix" "$local_dir" "$running" "$tmp"; rc=$?
+  cat "$tmp/report" 2>/dev/null
+  if [ $rc -eq 1 ] && [ $fix = 1 ] && [ -s "$tmp/bad.txt" ]; then
+    s=$(safe "$prefix"); mkdir -p "$tmp/re"
+    n=$(timeout 300 python3 -c "$PYH" relink "$tmp/bad.txt" "$local_dir" "$tmp/re")
+    log "parse-check $prefix: $(head -c 300 "$tmp/report" | head -1); re-uploading ${n:-0} from local"
+    [ "${n:-0}" -gt 0 ] && T=900 aws_ s3 cp "$tmp/re/" "s3://$BUCKET/$prefix/" --recursive --only-show-errors >> "$LOG" 2>&1
+    rm -rf --one-file-system -- "$tmp/re"
+    parse_check_once "$prefix" "$local_dir" "$running" "$tmp"; rc=$?
+    echo "after re-upload:"; cat "$tmp/report" 2>/dev/null
+  fi
+  PC_RESULT=$(cat "$tmp/result.json" 2>/dev/null || echo '{"error": "no result"}')
+  log "$(head -1 "$tmp/report" 2>/dev/null || echo "parse-check $prefix: rc=$rc (no report)")$([ $fix = 1 ] && echo " (with --fix)")"
+  rm -rf --one-file-system -- "$tmp"
+  return $rc
+}
+
 cmd_restore() {
   [ $# -eq 2 ] || die "usage: restore <prefix> <dest>"
   local prefix=${1%/} dest=$2
@@ -913,18 +1201,14 @@ PY
   return $rc
 }
 
-# The bucket's lifecycle, applied by ensure-bucket and checked by lifecycle-check. Rule 1 only changes storage class.
-# Rule 2 (overseer, Nov 25 2026: the 15-minute fast lane re-uploads growing files and each upload leaves a version)
-# expires NONCURRENT versions under runs/ 14 days after they become noncurrent, always keeping the newest 2
-# noncurrent ones. There is deliberately no Expiration of current versions, no ExpiredObjectDeleteMarker and no
-# NoncurrentVersionExpiration outside runs/: nothing else is ever deleted.
+# The bucket's lifecycle, applied by ensure-bucket and checked by lifecycle-check: ONE rule, storage class only.
+# There is deliberately no expiration of any kind (overseer, Nov 25 2026 16:08Z: the noncurrent versions include the
+# only copies of earlier attempts' logs): no Expiration, no NoncurrentVersionExpiration, no ExpiredObjectDeleteMarker.
 lifecycle_json() {
   cat <<'EOF'
 {"Rules":[{"ID":"glacier-ir-after-30d","Status":"Enabled","Filter":{"Prefix":""},
   "Transitions":[{"Days":30,"StorageClass":"GLACIER_IR"}],
-  "NoncurrentVersionTransitions":[{"NoncurrentDays":30,"StorageClass":"GLACIER_IR"}]},
- {"ID":"runs-noncurrent-expire-14d-keep-2","Status":"Enabled","Filter":{"Prefix":"runs/"},
-  "NoncurrentVersionExpiration":{"NoncurrentDays":14,"NewerNoncurrentVersions":2}}]}
+  "NoncurrentVersionTransitions":[{"NoncurrentDays":30,"StorageClass":"GLACIER_IR"}]}]}
 EOF
 }
 
@@ -968,8 +1252,8 @@ for r in live.get("Rules") or []:
         problems.append(f"rule {rid}: Expiration of current versions {json.dumps(exp, sort_keys=True)}")
     if exp.get("ExpiredObjectDeleteMarker"):
         problems.append(f"rule {rid}: ExpiredObjectDeleteMarker")
-    if "NoncurrentVersionExpiration" in r and prefix(r) != "runs/":
-        problems.append(f"rule {rid}: NoncurrentVersionExpiration on prefix {prefix(r)!r} (only 'runs/' is allowed)")
+    if "NoncurrentVersionExpiration" in r:
+        problems.append(f"rule {rid}: NoncurrentVersionExpiration on prefix {prefix(r)!r} (no version is ever expired)")
 lr, wr = rules(live), rules(want)
 if lr != wr:
     lid = {json.dumps(r, sort_keys=True) for r in lr}
@@ -985,8 +1269,7 @@ if problems:
     for p in problems:
         print("  " + p)
     sys.exit(1)
-print(f"lifecycle-check {b}: OK ({len(lr)} rules = ensure-bucket's; no current-version expiration, "
-      "noncurrent expiration only under runs/)")
+print(f"lifecycle-check {b}: OK ({len(lr)} rule(s) = ensure-bucket's; storage class only, no expiration of any version)")
 PY
 }
 
@@ -1024,6 +1307,7 @@ case "${1:-}" in
   lifecycle-check) shift; cmd_lifecycle_check;;
   lag) shift; cmd_lag;;
   compare) shift; cmd_compare "$@";;
+  parse-check) shift; cmd_parse_check "$@";;
   sources) sources | column -t -s'|';;
   *) sed -n '2,33p' "$0"; exit 2;;
 esac

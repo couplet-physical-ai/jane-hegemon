@@ -1,6 +1,7 @@
 """scripts/archive.sh lanes (Nov 25: one pass over everything took ~5 h, so a running lineage's run dir reached S3 once
 per pass): fast-lane selection and incremental uploads, the slow lane, the boundary scope, build-output exclusions, the
-lag check's exit codes, the private bandwidth config and the index lock. Offline: a fake `aws` (JH_AWS_BIN)."""
+lag check's exit codes, the private bandwidth config and the index lock; whole files (hard-link staging, the same-pass
+size check, parse-check). Offline: a fake `aws` (JH_AWS_BIN) that, like aws, takes sizes first and reads later."""
 import fcntl
 import json
 import os
@@ -281,9 +282,188 @@ class ArchiveLanes(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertEqual(json.loads(r.stdout)["gap_sample"], ["rounds/r4.json"])
 
+    # --- whole files (Nov 25: state.json rewritten by tmp + rename went up cut off through a symlink stage) ----------
+    def l3(self, rel):
+        return self.root / "runs/lineage-3" / rel
 
-# The overseer's ruling (Nov 25 2026), as the real CLI prints it (scratch/ops/s3versions/lifecycle-new.json + the
-# default AWS adds): glacier-ir-after-30d + runs/ noncurrent versions expire after 14 days, newest 2 kept.
+    def obj(self, key):
+        return (self.s3 / "bucket" / key).read_bytes()
+
+    def versions(self, key):
+        d = self.s3 / "versions" / key
+        return [p.read_bytes() for p in sorted(d.iterdir())] if d.exists() else []
+
+    def put_version(self, key, data: bytes):
+        t = self.s3 / "bucket" / key
+        t.parent.mkdir(parents=True, exist_ok=True)
+        t.write_bytes(data)
+        v = self.s3 / "versions" / key
+        v.mkdir(parents=True, exist_ok=True)
+        (v / f"{len(list(v.iterdir())):06d}").write_bytes(data)
+
+    def pass_line(self, prefix="runs/lineage-3"):
+        ls = [l for l in (self.adir / "archive.log").read_text().splitlines() if f"] fast {prefix} <- " in l]
+        return ls[-1]
+
+    def hook_py(self, code):
+        f = self.tmp / f"hook{len(list(self.tmp.glob('hook*.py')))}.py"
+        f.write_text(code)
+        return f"python3 {f}"
+
+    def test_file_replaced_between_walk_and_upload_reaches_the_bucket_whole(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        p = self.l3("rounds/s/_lanes/state.json")
+        w(p, json.dumps({"v": 1, "x": "a" * 50}))
+        repl = self.hook_py(f"import json, os\np = {str(p)!r}\njson.dump({{'v': 2, 'x': 'b' * 300}}, open(p + '.tmp', 'w'))\n"
+                            "os.replace(p + '.tmp', p)\n")
+        env = dict(self.env, FAKE_AWS_HOOK=repl, FAKE_AWS_HOOK_ONCE="1")
+        r = self.run_sh("sync", "--lane", "fast", env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        key = "runs/lineage-3/rounds/s/_lanes/state.json"
+        self.assertEqual(json.loads(self.obj(key))["v"], 1)                  # the old file, whole (hard link)
+        self.assertTrue(all(json.loads(v) for v in self.versions(key)))
+        self.assertRegex(self.pass_line(), r" reup=0 still=0 ")
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)   # the new one next pass
+        self.assertEqual(json.loads(self.obj(key))["v"], 2)
+
+    def test_symlink_stage_cut_off_is_uploaded_again_in_the_same_pass(self):
+        # the old symlink stage (still the fallback across filesystems) reproduces the cut; the size rule heals it
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        p = self.l3("rounds/s/_lanes/state.json")
+        w(p, json.dumps({"v": 1, "x": "a" * 50}))
+        repl = self.hook_py(f"import json, os\np = {str(p)!r}\njson.dump({{'v': 2, 'x': 'b' * 300}}, open(p + '.tmp', 'w'))\n"
+                            "os.replace(p + '.tmp', p)\n")
+        env = dict(self.env, FAKE_AWS_HOOK=repl, FAKE_AWS_HOOK_ONCE="1", JH_ARCHIVE_STAGE_LINK="symlink")
+        r = self.run_sh("sync", "--lane", "fast", env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        key = "runs/lineage-3/rounds/s/_lanes/state.json"
+        vs = self.versions(key)
+        self.assertEqual(len(vs), 2)
+        with self.assertRaises(ValueError):
+            json.loads(vs[0])                                                 # first upload: new bytes, old size
+        self.assertEqual(json.loads(self.obj(key))["v"], 2)                  # second upload, same pass: whole
+        self.assertRegex(self.pass_line(), r" reup=1 still=0 ")
+        self.assertIn("as symlinks, not hard links", (self.adir / "archive.log").read_text())
+
+    def test_in_place_rewrite_during_upload_is_uploaded_again_in_the_same_pass(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        p = self.l3("rounds/s/summary.json")
+        w(p, json.dumps({"v": 1, "x": "a" * 50}))
+        inplace = self.hook_py(f"import json\njson.dump({{'v': 2, 'x': 'c' * 200}}, open({str(p)!r}, 'w'))\n")
+        r = self.run_sh("sync", "--lane", "fast", env=dict(self.env, FAKE_AWS_HOOK=inplace, FAKE_AWS_HOOK_ONCE="1"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        key = "runs/lineage-3/rounds/s/summary.json"
+        self.assertEqual(len(self.versions(key)), 2)
+        with self.assertRaises(ValueError):
+            json.loads(self.versions(key)[0])
+        self.assertEqual(json.loads(self.obj(key))["v"], 2)
+        self.assertRegex(self.pass_line(), r" reup=1 still=0 ")
+        self.uploads()
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        self.assertNotIn(key, self.uploads())                                # the manifest holds what S3 holds
+
+    def test_file_that_keeps_changing_is_counted_still_and_left_out_of_the_manifest(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        p = self.l3("rounds/s/summary.json")
+        w(p, json.dumps({"n": 1, "x": "a" * 50}))
+        grow = self.hook_py(f"import json\np = {str(p)!r}\nn = json.load(open(p))['n'] + 1\n"
+                            "json.dump({'n': n, 'x': 'a' * (50 + 100 * n)}, open(p, 'w'))\n")
+        r = self.run_sh("sync", "--lane", "fast", env=dict(self.env, FAKE_AWS_HOOK=grow))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(self.pass_line(), r" reup=1 still=1 ")
+        key = "runs/lineage-3/rounds/s/summary.json"
+        mf = (self.adir / "manifests/runs+lineage-3.tsv").read_text()
+        self.assertNotIn("rounds/s/summary.json", mf)
+        self.assertIn("rounds/r1.json", mf)
+        self.uploads()
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)  # the next pass takes it
+        self.assertIn(key, self.uploads())
+        self.assertEqual(json.loads(self.obj(key))["n"], 3)
+
+    def test_appended_jsonl_uploads_a_whole_beginning(self):
+        p = self.l3("events.jsonl")
+        w(p, '{"a": 1}\n{"a": 2}\n')
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        with open(p, "a") as f:
+            f.write('{"a": 3}\n')
+        app = self.hook_py(f"open({str(p)!r}, 'a').write('{{\"a\": 4}}\\n')\n")
+        r = self.run_sh("sync", "--lane", "fast", env=dict(self.env, FAKE_AWS_HOOK=app, FAKE_AWS_HOOK_ONCE="1"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = self.obj("runs/lineage-3/events.jsonl").decode()
+        self.assertEqual(got, '{"a": 1}\n{"a": 2}\n{"a": 3}\n')               # whole lines, a beginning of the file
+        self.assertTrue(p.read_text().startswith(got))
+        self.assertRegex(self.pass_line(), r" reup=0 still=0 ")
+
+    def test_staging_cleanup_never_touches_source_data(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        src = [w(self.l3(f"rounds/c{i}.json"), json.dumps({"i": i})) for i in range(3)]
+        leftover = self.adir / "staging/runs+lineage-3.d/rounds"               # a crashed pass's stage, hard links
+        leftover.mkdir(parents=True, exist_ok=True)
+        os.link(src[0], leftover / "c0.json")
+        self.assertEqual(os.stat(src[0]).st_nlink, 2)
+        r = self.run_sh("sync", "--lane", "fast")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for i, p in enumerate(src):
+            self.assertEqual(os.stat(p).st_nlink, 1)
+            self.assertEqual(json.loads(p.read_text()), {"i": i})
+        self.assertEqual(self.l3("rounds/r1.json").read_text(), "r1")
+        self.assertFalse((self.adir / "staging/runs+lineage-3.d").exists())
+        self.assertFalse((self.adir / "staging/runs+lineage-3.re.d").exists())
+
+    def test_parse_check(self):
+        good, cut = b'{"a": 1, "b": [1, 2, 3]}', b'{"a": 1, "b": [1,'
+        w(self.root / "runs/lineage-1/x.json", good.decode())
+        w(self.root / "runs/lineage-1/y.json", good.decode())
+        w(self.root / "runs/lineage-1/z.json", "not json")                    # the file itself is not json
+        self.put_version("runs/lineage-1/x.json", cut)                         # a cut-off OLD version
+        self.put_version("runs/lineage-1/x.json", good)
+        self.put_version("runs/lineage-1/y.json", good)                        # one version only: not read
+        self.put_version("runs/lineage-1/z.json", b"not json")
+        self.put_version("runs/lineage-1/z.json", b"not json")
+        deep = "runs/lineage-1/a/b/c/d/e/f[1]*.json"                            # a directory group, glob characters
+        w(self.root / deep, good.decode())
+        self.put_version(deep, cut)
+        self.put_version(deep, good)
+        r = self.run_sh("parse-check", "runs/lineage-1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("3 json with more than one version, read 3", r.stdout)
+        self.assertIn("whole 2, cut off 0, live 0, not json locally either 1, unread 0 -> OK", r.stdout)
+        self.put_version("runs/lineage-1/x.json", cut)                         # a cut-off CURRENT version
+        r = self.run_sh("parse-check", "runs/lineage-1")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("cut off: runs/lineage-1/x.json", r.stdout)
+        # on a running lineage, a file changed in the last 20 min is live, not a failure
+        w(self.l3("rounds/live.json"), good.decode())
+        self.put_version("runs/lineage-3/rounds/live.json", good)
+        self.put_version("runs/lineage-3/rounds/live.json", cut)
+        r = self.run_sh("parse-check", "runs/lineage-3")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("live (changed in the last 20 min): runs/lineage-3/rounds/live.json", r.stdout)
+        # --fix: re-uploaded from the local file, checked again
+        r = self.run_sh("parse-check", "runs/lineage-1", "--fix")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.obj("runs/lineage-1/x.json"), good)
+        self.assertEqual(os.stat(self.root / "runs/lineage-1/x.json").st_nlink, 1)
+
+    def test_lineage_end_sync_runs_parse_check_and_records_it(self):
+        good = b'{"a": 1, "b": [1, 2, 3]}'
+        same_size_cut = b'{"a": 1, "b": [1, 2, 3'.ljust(len(good), b" ")    # same size: a size compare cannot see it
+        w(self.root / "runs/lineage-1/x.json", good.decode(), 600)
+        self.put_version("runs/lineage-1/x.json", good)
+        self.put_version("runs/lineage-1/x.json", same_size_cut)
+        r = self.run_sh("sync", "--reason", "lineage-1-end")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.obj("runs/lineage-1/x.json"), good)
+        row = self.state()["boundaries"]["lineage-1"][-1]
+        self.assertEqual((row["parse_check"]["cut_off"], row["parse_check"]["parse_ok"]), (0, 1))
+        log = (self.adir / "archive.log").read_text()
+        self.assertIn("re-uploading 1 from local", log)
+        self.assertIn("(with --fix)", log)
+
+
+# The bucket's one rule, as the real CLI prints it (scratch/ops/s3versions/lifecycle-before.json). Overseer, Nov 25 2026
+# 16:08Z: no expiry rule, ever (the noncurrent versions include the only copies of earlier attempts' logs). RUNS is
+# the rule of ef92d07d that was ruled out: a configuration WITH it must fail.
 GLACIER = {"ID": "glacier-ir-after-30d", "Filter": {"Prefix": ""}, "Status": "Enabled",
            "Transitions": [{"Days": 30, "StorageClass": "GLACIER_IR"}],
            "NoncurrentVersionTransitions": [{"NoncurrentDays": 30, "StorageClass": "GLACIER_IR"}]}
@@ -313,30 +493,30 @@ class LifecycleCheck(unittest.TestCase):
         self.assertEqual([c.split()[:2] for c in calls], [["s3api", "get-bucket-lifecycle-configuration"]])  # read-only
         return r
 
-    def test_equal_is_ok_in_any_rule_order(self):
-        r = self.check([RUNS, GLACIER])
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("OK", r.stdout)
-
-    def test_old_one_rule_configuration_differs(self):
+    def test_the_one_rule_is_ok(self):
         r = self.check([GLACIER])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("OK (1 rule(s)", r.stdout)
+
+    def test_the_ruled_out_runs_expiry_fails(self):
+        r = self.check([RUNS, GLACIER])
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("differs", r.stdout)
-        self.assertIn("missing in the bucket", r.stdout)
-        self.assertIn("runs-noncurrent-expire-14d-keep-2", r.stdout)
+        self.assertIn("NoncurrentVersionExpiration on prefix 'runs/'", r.stdout)
+        self.assertIn("in the bucket, not in ensure-bucket", r.stdout)
 
     def test_current_version_expiration_fails(self):
-        r = self.check([GLACIER, dict(RUNS, Expiration={"Days": 30})])
+        r = self.check([dict(GLACIER, Expiration={"Days": 30})])
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("Expiration of current versions", r.stdout)
 
-    def test_delete_marker_and_noncurrent_expiration_outside_runs_fail(self):
-        r = self.check([GLACIER, RUNS, {"ID": "dm", "Filter": {"Prefix": "runs/"}, "Status": "Enabled",
-                                        "Expiration": {"ExpiredObjectDeleteMarker": True}}])
+    def test_delete_marker_and_any_noncurrent_expiration_fail(self):
+        r = self.check([GLACIER, {"ID": "dm", "Filter": {"Prefix": "runs/"}, "Status": "Enabled",
+                                  "Expiration": {"ExpiredObjectDeleteMarker": True}}])
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("ExpiredObjectDeleteMarker", r.stdout)
         self.tearDown(); self.setUp()
-        r = self.check([GLACIER, dict(RUNS, Filter={"Prefix": ""})])
+        r = self.check([dict(GLACIER, NoncurrentVersionExpiration={"NoncurrentDays": 3650})])
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("NoncurrentVersionExpiration on prefix ''", r.stdout)
 
@@ -345,13 +525,15 @@ class LifecycleCheck(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("differs", r.stdout)
 
-    def test_ensure_bucket_applies_exactly_the_ruled_configuration(self):
+    def test_ensure_bucket_applies_exactly_the_one_rule(self):
         src = SCRIPT.read_text()
         body = src.split("lifecycle_json() {\n  cat <<'EOF'\n", 1)[1].split("\nEOF\n", 1)[0]
-        key = lambda r: json.dumps(r, sort_keys=True)
-        self.assertEqual(sorted(json.loads(body)["Rules"], key=key), sorted([GLACIER, RUNS], key=key))
+        self.assertEqual(json.loads(body)["Rules"], [GLACIER])
+        self.assertEqual(json.loads(body)["Rules"],
+                         json.load(open("/data/jane-hegemon/scratch/ops/s3versions/lifecycle-before.json"))["Rules"]
+                         if os.path.exists("/data/jane-hegemon/scratch/ops/s3versions/lifecycle-before.json") else [GLACIER])
+        self.assertNotIn("Expiration", body)
         self.assertIn('lifecycle_json > "$tmp/lc.json"', src.split("cmd_ensure_bucket() {", 1)[1])
-
 
 if __name__ == "__main__":
     unittest.main()
