@@ -65,7 +65,10 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   withdrawn task is out of every draw of the plan before it runs (the pick-and-place known draw, the first-time and
   direct-known draws) and counts for nothing; `--reserve TID:why` (D127 rulings 6 and 11) withdraws a task the same way
   and records it in era2.reserve with `retention: true`; a READY reserve task still counts toward a NEW family's entry
-  minimum (Hegemon, Nov 25).
+  minimum (Hegemon, Nov 25). Lineage 11 on, what lineage m's exam keeps out (scripts/lineages.py exam_kept_out: its
+  era2.withdrawn and era2.reserve out at or before n) and its graduated tasks never join a draw (a past lineage's
+  sealed task is a token in its exam file, so `used` misses it: T580); `--first-time TID` asserts a task's place
+  after the draw (exit 2 if it is kept out, withdrawn, reserved or not there).
 - D108 rule 10: a first-time task whose id is in a frames set the exam names (night.frames_extra, vlm multiscene) or
   in D108's pool list is an exam problem.
 """
@@ -835,7 +838,8 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
               known_cap: int | None = None, ft_split: dict | None = None, targets: dict | None = None,
               cell_min: dict | None = None, allow_short: str | None = None,
               world_labs: tuple[str, ...] | list[str] | None = None, cuts_table: dict | None = None,
-              withdrawn: dict | None = None, reserved: dict | None = None) -> dict:
+              withdrawn: dict | None = None, reserved: dict | None = None,
+              asserted: list[str] | None = None) -> dict:
     """The step exam (lineage n) from lineage m's exam, the task packages and the ready pool. -> {exam, report}.
     cell_min: {"<family>": Isaac lane-minutes a cell} for families slower than ISAAC_CELL_MIN (written to era2.cell_min
     and used for the wall time; absent = every cell at ISAAC_CELL_MIN, as before).
@@ -847,8 +851,8 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     L = _lineages()
     m = n - 1
     out_first = n >= KEEP_OUT_FROM   # lineage 11 on: withdrawn and reserve tasks leave every pool before any draw
-    if reserved and not out_first:
-        raise ValueError(f"reserved: lineage {n} < {KEEP_OUT_FROM} (the reserve flag is lineage 11 on)")
+    if (reserved or asserted) and not out_first:
+        raise ValueError(f"reserved / asserted: lineage {n} < {KEEP_OUT_FROM} (--reserve, --first-time: lineage 11 on)")
     rsv = dict(reserved or {})
     if set(rsv) & set(withdrawn or {}):
         raise ValueError(f"reserved and withdrawn both name {sorted(set(rsv) & set(withdrawn or {}))}")
@@ -887,6 +891,18 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     for t in sorted(t for t in cand if t in out0 and t not in rsv):   # as apply_cuts writes it
         reserve[t] = {"family": 0, "out_at": n, "why": f"withdrawn: {withdrawn[t]}", "left": "graduated"}
     ready = ready_tasks(tdir, used, n, ledger)
+    # lineage 11 on (Hegemon, Nov 25): what lineage m's exam keeps out by the driver's own rule (scripts/lineages.py
+    # exam_kept_out, D124: era2.withdrawn, era2.reserve out at or before n), and lineage m's graduated tasks, never
+    # join a draw. `used` (exam files) misses a past lineage's sealed tasks, which are tokens there: lineage 9's sealed
+    # T580, scored at its final, graduated at 9 -> 10 and rotated out to lineage 10's reserve, is no first-time task.
+    kept_m: dict[str, str] = {}
+    if out_first:
+        kept_m = {t: f"lineage {m}'s exam keeps it out: {w}" for t, w in L.exam_kept_out(exam_m, n).items()}
+        for t in sorted(grad_m):
+            kept_m.setdefault(t, f"lineage {m}'s graduated (known) task")
+        gone_m = {t: kept_m[t] for t in sorted(ready) if t in kept_m}
+        report["kept_out_by_m"] = gone_m
+        ready = {t: tj for t, tj in ready.items() if t not in gone_m}
     rsv_ready = {t: ready[t] for t in sorted(rsv) if t in ready}
     if out0:
         ready = {t: tj for t, tj in ready.items() if t not in out0}
@@ -1162,6 +1178,24 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
         rx = (e.get("era2") or {}).get("reserve") or {}
         report["reserve_made"] = {t: str(r.get("why")) for t, r in sorted(rx.items()) if isinstance(r, dict)}
         report["retention"] = sorted(t for t, r in rx.items() if isinstance(r, dict) and r.get("retention"))
+    if asserted:   # --first-time: an assertion on the plan, never an input to the draw
+        ft_now = set(((e.get("first_time") or {}).get("tasks")) or {})
+        ok, bad = {}, {}
+        for t in sorted(set(asserted)):
+            if t in kept_m:
+                bad[t] = kept_m[t]
+            elif t in (withdrawn or {}):
+                bad[t] = f"{'reserved' if t in rsv else 'withdrawn'} in this plan: {withdrawn[t]}"
+            elif t in ft_now:
+                ok[t] = "in the first-time set (the plan's draw)"
+            elif t in carry_m0:
+                ok[t] = (f"in lineage {m}'s first_time_carry, not kept out: the driver's trim (trim_first_time, "
+                         f"newest first after the exam's own) decides its place at the boundary")
+            else:
+                bad[t] = "not in the first-time set after the draw"
+        report["asserted_first_time"] = ok
+        if bad:
+            report["asserted_refused"] = bad
     live = {t: {"conditions": [c for c in sp.get("conditions") or [] if c not in cc.get(t, {})]}
             for t, sp in specs.items() if t not in wd and t not in sup and t not in reserve}
     report["open_conditions"] = open_conditions(cuts_table or {}, live) if cuts_table else {}
@@ -1319,6 +1353,16 @@ def text_report(r: dict) -> str:
     for f, ts in (r.get("entry_by_reserve") or {}).items():
         out.append(f"  family {f}: meets its entry minimum only with reserve task(s) {', '.join(ts)} (counted, never drawn; "
                    f"Hegemon, Nov 25)")
+    for t, why in (r.get("kept_out_by_m") or {}).items():
+        out.append(f"  {t}: out of every draw ({why})")
+    if r.get("asserted_first_time"):
+        out.append("  asserted first-time: " + "; ".join(f"{t} ({w})" for t, w in r["asserted_first_time"].items()))
+    for t, why in (r.get("asserted_refused") or {}).items():
+        out.append(f"  REFUSED --first-time {t}: {why}")
+    if r.get("never_held"):
+        from stage import neverheld as NH  # noqa: PLC0415
+        out.append("  never-held check (first-time and carried tasks against every earlier lineage):")
+        out += ["  " + x for x in NH.table(r["never_held"])]
     if r.get("withdrawn_after_draw"):
         out.append(f"  WITHDRAWN AFTER THE DRAW (none expected from lineage {KEEP_OUT_FROM} on): "
                    f"{', '.join(r['withdrawn_after_draw'])}")
@@ -1414,6 +1458,9 @@ def main(argv: list[str] | None = None) -> int:
                         "withdrawn as --withdraw and recorded in era2.reserve with retention true; a READY one counts "
                         "toward a new family's entry minimum, never drawn. Task-level only: a reserve of one condition "
                         "(e.g. T916, nominal only) is a condition cut (--conditions), not this flag")
+    p.add_argument("--first-time", dest="first_time", action="append", default=[], metavar="TID",
+                   help="lineage 11 on: assert TID is in the plan's first-time set (or in lineage m's first_time_carry for "
+                        "the driver's trim) and not kept out; never an input to the draw; exit 2 if not")
     p.add_argument("--write", action="store_true", help="write pack/exams/lineage-<n>.json (never over an existing one)")
     p.add_argument("--json", action="store_true")
     cr = sub.add_parser("check-ready", help="every READY Era-2 task (and --exam's tasks) compiles and dry-builds here "
@@ -1470,6 +1517,12 @@ def main(argv: list[str] | None = None) -> int:
     if rs and n < KEEP_OUT_FROM:
         print(f"refused: --reserve is lineage {KEEP_OUT_FROM} on (lineage {n}: --withdraw)", file=sys.stderr)
         return 2
+    if a.first_time and n < KEEP_OUT_FROM:
+        print(f"refused: --first-time is lineage {KEEP_OUT_FROM} on (lineage {n})", file=sys.stderr)
+        return 2
+    if any(not TID_RE.match(t) for t in a.first_time):
+        print(f"refused: --first-time {a.first_time!r}: want TIDs", file=sys.stderr)
+        return 2
     if set(rs) & set(wd):
         print(f"refused: --reserve and --withdraw both name {', '.join(sorted(set(rs) & set(wd)))}", file=sys.stderr)
         return 2
@@ -1479,10 +1532,29 @@ def main(argv: list[str] | None = None) -> int:
                     cell_min=json.loads(a.cell_min) if a.cell_min else None,
                     allow_short=a.why.strip() if a.allow_short else None, world_labs=wl or None,
                     cuts_table=read_conditions_table(Path(a.conditions), a.undecided) if a.conditions else None,
-                    withdrawn=wd or None, reserved=rs or None)
+                    withdrawn=wd or None, reserved=rs or None, asserted=a.first_time or None)
     if a.lab_commit:   # the step lineage's lab pin (exam key lab_commit; lineage.sh JH_LAB_COMMIT, stage/conformance)
         out["report"]["lab_commit"] = set_lab_pin(out["exam"], a.lab_commit, str(exam_m.get("lab_commit") or ""))
+    if n >= KEEP_OUT_FROM:   # the never-held check (overseer, Nov 25): always on, refuses below; scripts/freeze.sh too
+        from stage import neverheld as NH  # noqa: PLC0415
+        tids = set(NH.exam_first_time(out["exam"])) | set(((exam_m.get("first_time_carry") or {}).get("tasks")) or {})
+        try:
+            out["report"]["never_held"] = NH.verdicts(tids, n, REPO)
+        except (RuntimeError, OSError) as ex:   # a hard check fails closed
+            out["report"]["never_held_error"] = str(ex)
     print(json.dumps(out["report"], indent=1) if a.json else text_report(out["report"]))
+    if out["report"].get("never_held_error"):
+        print(f"refused: never-held check could not read the exam history: {out['report']['never_held_error']}",
+              file=sys.stderr)
+        return 2
+    held = [t for t, r in (out["report"].get("never_held") or {}).items() if r["held"]]
+    if held:   # nothing is written
+        print(f"refused: first-time task(s) held by an earlier lineage: {', '.join(held)}", file=sys.stderr)
+        return 2
+    if out["report"].get("asserted_refused"):   # --first-time: nothing is written
+        for t, why in out["report"]["asserted_refused"].items():
+            print(f"refused: --first-time {t}: {why}", file=sys.stderr)
+        return 2
     if a.write:
         if not out["report"].get("ready", True) and not a.allow_short:
             print("refused: the step exam is not ready (D99 note 5 ruling 3); nothing written (D107: --allow-short --why)",

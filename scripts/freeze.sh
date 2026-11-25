@@ -19,6 +19,13 @@ mkdir -p "$RUN"
 # the exam file this lineage runs: pack/exams/lineage-N.json when it exists (D26), else pack/exam.json (lineage 1)
 EXAM=pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=pack/exam.json
 export JH_EXAM="$REPO/$EXAM"
+# lineage 11 on (overseer, Nov 25): no first-time task (first_time.tasks, before the draw also the sealed ones, and
+# first_time_carry) was held by an earlier lineage (stage/neverheld.py: exam-file history + run-dir names; a task
+# scored at a sealed final is never first-time again). Refuses before the Vault draws; no-op below lineage 11.
+if [ "$N" -ge 11 ]; then
+  timeout 900 python3 -m stage.neverheld --exam "$JH_EXAM" --lineage "$N" --root "$JH_ROOT" \
+    || { echo "refusing: a first-time task was held by an earlier lineage (stage/neverheld.py, above)" >&2; exit 2; }
+fi
 
 # 0a. first-time split (D44; only when the exam has a `first_time` block): the Vault draws which validated first-time
 #     tasks are held out (max(2, round(0.4 n)), n >= 4), seals their packages and cells, and writes the exam's dev TIDs,
