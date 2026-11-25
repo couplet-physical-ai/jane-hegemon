@@ -7954,3 +7954,22 @@ written in `era2/box-share.txt`.
 
 **Said to the authors** (all five, directly): a box can still be taken; records are checkpointed per cell, not per
 batch; a task not READY at 11:30Z is out, with no extension.
+
+**Addendum (overseer order; Hegemon, Nov 25 10:12Z): until 11:30Z the Era-2 idle sweep also skips held authoring
+boxes.** The sweep (cron, every 5 minutes; a box with no work for 15 minutes is stopped) took boxes that authors
+still needed before the 11:30Z line: i-01ed26e2159e2df90 twice (stop sent 08:35Z while its author's kit test suite
+ran in the foreground, and again at 09:45Z, 20 minutes after a worker's same-seed re-run ended and 4 minutes before
+the next author booked it), i-07b5d4f4093b8088c once at 08:40Z (it cannot restart: its on-demand headroom was in use by then),
+and i-09044988adc4a1c58 and the two Tokyo iteration boxes at 09:21-09:35Z. No record was lost; lanes and time were.
+- **Rule until 11:30Z Nov 25.** The sweep does not stop an authoring box that is listed in the shared booking file
+  (`era2/bookings.json`: any booking, running or ended, started since the authors began at 05:11Z) or that Hegemon
+  holds for a booked author (`era2/sweep-hold.txt`, one instance id per line), even if it is idle at that moment.
+  Spare capacity unused for 90 minutes is accepted; an author's last check lost is not.
+- **What does not change.** The lineage watchdog (above): below 62 lanes lineage 10 still takes an Era-2 box, held
+  or not. The 15-minute rule for every box not listed or held. Each box's own shutoff tag.
+- **How.** No code change: the cron line runs `scratch/ops/sweep-hold.sh`, which sweeps a held campaign with
+  `--dry-run` (the idle clock and the log stay true: "would stop") and every other `jh-era2-` campaign as before;
+  if it cannot read the fleet state or the booking file it sweeps nothing that turn. After 11:30Z it runs the old
+  command by itself; the old cron line is put back at the 11:30Z check, together with the watchdog timer. Log:
+  `scratch/ops/sweep-hold.log`; the old crontab is kept beside it.
+- **Dropped at 11:30Z** with the watchdog hold. Lineage 11 gets neither hold unless a decision gives one.
