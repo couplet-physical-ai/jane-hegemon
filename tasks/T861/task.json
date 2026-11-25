@@ -533,7 +533,6 @@
  },
  "family": 6,
  "origin": "first-time",
- "pool": "prototype",
  "room_from": {
   "tasks": [
    "T525",
@@ -559,10 +558,10 @@
    "library_sha": "2c7c6cb521d2bab9",
    "harness_sha": "1d0d6f6dfab480eb",
    "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
-   "cells": 24,
-   "n": 24,
+   "cells": 16,
+   "n": 16,
    "success": 8,
-   "mean": 0.3333,
+   "mean": 0.5,
    "bar": 0.6,
    "bar_rule": "D83 (<= 0.60)",
    "min_cells": 16,
@@ -570,21 +569,54 @@
    "per_scenario": {
     "T861/nominal/reg": 1.0,
     "T861/nominal/hard": 1.0,
-    "T861/v:in_caddy/reg": 0.0,
-    "T861/v:in_caddy/hard": 0.0,
     "T861/v:turned/reg": 0.0,
     "T861/v:turned/hard": 0.0
    },
    "l2": "off",
    "backend": "isaac",
    "kit_restore_branch": true,
-   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T861/reference/20261125T0723Z",
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T861/reference/20261125T0746Z",
    "box": "jh-jh-era2-f3-known-2",
    "lanes": 3,
    "decision": "D83",
-   "at": "2026-11-25T07:42Z"
+   "at": "2026-11-25T07:56Z"
   },
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-11-25T07:42Z"
+  "at": "2026-11-25T08:30Z",
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 1.0,
+   "per_scenario": {
+    "T861/nominal/reg": 1.0,
+    "T861/nominal/hard": 1.0,
+    "T861/v:turned/reg": 1.0,
+    "T861/v:turned/hard": 1.0
+   },
+   "n_valid": 16,
+   "n": 16
+  },
+  "kit_sha": "8dcae010699b202f",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T861/20261125T0756Z"
+ },
+ "jane_smoke": {
+  "lab": "ff45e74",
+  "library": "lineage 9 seed champion (runs/lineage-9/seed-harness + seed-library 4e311201), L2 on",
+  "script": "scripts/era2_jane_smoke.py",
+  "cells": "validation offsets +16,+17 x reg,hard per condition",
+  "boot": "paused",
+  "v:turned": "n 4: won with Jane calls 4, won with 0 calls 0, lost with calls 0, lost with 0 calls 0: reaches Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-l11h-f6-20261125T073105Z, box i-070eff6bb6e2f54d3); in every cell L1 RETRY_STAGE, the stop again, Jane REGRASP (one cell: Jane REPLAN_TO_OBSERVED, the stop again, Jane REGRASP), then won",
+  "note": "same run, condition v:in_caddy (cut before admission, see cut_before_admission): n 4: won with Jane calls 0, won with 0 calls 0, lost with calls 1, lost with 0 calls 3 (the stop never fired: the caddy look matched nothing)"
  }
 }
