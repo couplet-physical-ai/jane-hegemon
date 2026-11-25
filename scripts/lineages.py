@@ -333,8 +333,9 @@ def final_scan_problem(run: Path) -> str | None:
     RUN/final-scan.json (written by Hegemon's procedure, /data/jane-hegemon/diag/handoff-jh-draft-scan.md F) lists
     every library the final loads, each scanned by scripts/libscan.py with the own-package rule: exit 0 or 4,
     own_package.hits 0, its compiled module bound to the scanned source, and the files_sha recorded then still the
-    library's now. RUN/final-scan-waived.json (the overseer's proven own-cell restriction instead) skips it.
-    -> None when it may start, else the reason."""
+    library's now. Every library the final loads (final_libraries: the champion's and the start's) must be in the
+    record by content (its files_sha is a listed one); when that set cannot be read, it is refused. RUN/final-scan-
+    waived.json (the overseer's proven own-cell restriction instead) skips it. -> None when it may start, else the reason."""
     if (run / "final-scan-waived.json").is_file():
         return None
     rec = jload(run / "final-scan.json")
@@ -351,7 +352,51 @@ def final_scan_problem(run: Path) -> str | None:
         if (lib.get("own_package") or {}).get("compiled") not in (["compiled module bound to the source here"], None) \
                 or ((p / "library" / "build.json").is_file() and not (lib.get("own_package") or {}).get("compiled")):
             return f"final-scan.json: {p}: compiled module not bound to its scanned source"
+    loads = final_libraries(run)   # the record must cover what the final LOADS, matched by content (files_sha)
+    if loads is None:
+        return "cannot determine the final's libraries (state.json champion/seed or their rounds/<id>/round.json)"
+    scanned, shas = {lib.get("files_sha") for lib in rec["libraries"]}, {}
+    for role, k, p in loads:
+        if not p.is_dir():
+            return f"cannot determine the final's libraries (the {role} library of night {k} is gone)"
+        sha = shas[p] = shas.get(p) or files_sha(p)
+        if sha not in scanned:
+            return f"final-scan.json: the {role} library of night {k} (files_sha {sha}) is not in the record"
     return None
+
+
+def final_libraries(run: Path) -> list[tuple[str, int, Path]] | None:
+    """The library dirs a lineage's final loads, read from disk: the hegemon core's finalPass (core/loop.ts) runs the
+    state.json champion on dev, guard and held-out and the state.json seed ("start") on held-out; each arm is
+    stage/round.py _do_eval, which runs the round's rounds/<id>/round.json library_outs (or library_out), minus the
+    nights rounds/<id>/night-void.json voids (D95; every night when all are). -> [(role, night, dir)], or None when
+    that cannot be read (no state.json, no candidate id, no round.json, an empty library entry)."""
+    st = jload(run / "state.json")
+    if not isinstance(st, dict):
+        return None
+    out: list[tuple[str, int, Path]] = []
+    for role, key in (("champion", "champion"), ("start", "seed")):
+        cid = (st.get(key) or {}).get("id") if isinstance(st.get(key), dict) else None
+        if not isinstance(cid, str) or not cid or "/" in cid or cid in (".", ".."):
+            return None
+        rj = jload(run / "rounds" / cid / "round.json")
+        outs = (rj.get("library_outs") or ([rj["library_out"]] if rj.get("library_out") else None)) \
+            if isinstance(rj, dict) else None
+        if not isinstance(outs, list) or not outs or not all(isinstance(x, str) and x for x in outs):
+            return None
+        nv = jload(run / "rounds" / cid / "night-void.json")
+        nights = (nv.get("nights") if isinstance(nv, dict) else None) or {}
+        if not isinstance(nights, dict):
+            return None
+        voided = set()
+        for k in nights:
+            try:
+                voided.add(int(k))
+            except (TypeError, ValueError):
+                continue
+        keep = [k for k in range(len(outs)) if k not in voided] or list(range(len(outs)))
+        out += [(role, k, Path(outs[k])) for k in keep]
+    return out
 
 
 def run_dir(n: int) -> Path:
