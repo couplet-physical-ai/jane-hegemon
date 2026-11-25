@@ -7811,3 +7811,119 @@ true gain of 0.04, 99.4 % and 99.4 %. D122's bars (identical at most 10 %, power
 
 **Not proven.** "paired" has never run on shared lanes; lineage 11's generation 1 is its first live run, and its
 report states for each re-scored night which candidate or null night it started beside.
+
+## D127: lineage 11's exam is hardened so that the seed starts at 0.75 to 0.85, and the rest of its freeze design (overseer ruling Nov 25 02:10Z; Hegemon, Nov 25 05:33Z; before lineage 10's generation-1 verdict)
+
+**Why.** Lineage 10's seed scored a dev objective of 0.951 in generation 0 (known 0.926, first-time 0.976;
+`reports/l10-g0.md`). The room left is 0.049, and two nights of one unchanged set of files differ by about 0.02, so
+the exam cannot show a real gain. Tool use (1.000 first-time, 0.986 known) and in-hand (0.993, 1.000) are won in
+every cell. The overseer ruled: lineage 10 finishes as frozen; **lineage 11's dev exam is built so that the seed's
+forecast objective is 0.75 to 0.85, and it is never frozen above 0.90.**
+
+**What makes the exam harder, and what does not** (`era2/l11-harden.md`, worker era2-l11-harden; seed calibration on
+validation seeds only). Dirtier cameras, latency, outages and wrist-sensor faults do not move the seed with help
+off: they reach only what the layers see, and the fast layer decides on the routine's stop text (hard cells score as
+regular cells within noise). What moves it is a stop whose restoring decision the fast layer's ladder (retry the
+stage, re-plan to what is observed, give up) does not give and the night library has not learned. Example, now in the
+pool: a carton put back the wrong way round (T872/T873 `v:facing`): seed with help off 0 of 8, with help on 8 of 12
+after a call to Jane, scripted teacher 14 of 16, reference 0 of 16.
+
+**Rulings.**
+
+1. **The target is read from one script at the freeze**, `scratch/era2-l11-harden/freeze_plan.sh` (dry; it reads
+   the READY pool as it then is, applies rulings 3 to 8, prints the plan command, the forecast, the gate rates and
+   the generation length). Point forecast above 0.90: no freeze; Hegemon rules again. Between 0.85 and 0.90: frozen,
+   and every lineage-11 report says the exam started above its band. Below 0.75: the conditional withdrawals of
+   ruling 6 are undone, in the order T954, T978, T831, until the point is at or above 0.75. The forecast is for
+   lineage 10's seed; if generation 1 promotes, lineage 11's seed is that champion and the report gives the
+   forecast for both.
+2. **Fairness of a hard condition** (stated before any record was read). A condition enters only if: the scripted
+   teacher wins at least half of its recorded cells under lineage 11's pin (lab ff45e74, paused boot; D111: a
+   condition without a recorded win is cut; under half is cut as unfair); the D83 reference stays under its bar on
+   the task; the canary pair passes; it has a one-line real-cell counterpart. A new condition also runs its teacher
+   record twice on the same seeds and is softened or cut if more than one pair in eight flips. Difficulty is in
+   perceiving and deciding, never in a marginal contact.
+3. **Cut by ruling 2:** T981 `v:crowded` (the reference wins it 8 of 8), T530 `v:jam` (teacher 9 of 40), T994
+   nominal (teacher 10 of 24, and the one scenario of the flip table that flips often, 4 of 24), T988 `v:occupied`
+   (teacher 9 of 24), T872 `v:facing_blocked` (teacher 0 of 8: a layout defect). The tasks stay with their other
+   conditions. Records: `era2/l11-conditions-hardened.json` (53 conditions today: 49 won, 4 cut, and T530's in the
+   base table).
+4. **In-hand: T972 and T973 are withdrawn and come back as T872 and T873** with the challenges that lineage 10 cut
+   restored (`derived_from`; the work order, title, scene, objects and routine are the parents' byte for byte).
+   Both are pool READY (main ea6cddc5; teacher 6 to 8 of 8 on every kept condition; canary pooled over two windows:
+   pass). In-hand goes from 1.00 to about 0.72 for the seed.
+5. **A re-issued task takes its parent's place in the lighting rules.** A task whose `derived_from` names a task
+   that was in an earlier frozen exam and is on this plan's withdrawn list counts as that parent, one for one, in
+   D99 note 9's rules B and C and in the dim share. Nothing else is exempt: a parent that is not withdrawn, or was
+   never admitted, gives no exemption (code and tests: main a14ecb9f, a8ac80e6; the lineage-10 plan is byte for byte
+   unchanged). In-hand still has no task that is not dim; its two authored tasks (ruling 8) are in normal or bright
+   light.
+6. **Known tasks the seed wins in every cell go to the reserve.** Thirteen tasks won every lineage-10 generation-0
+   dev cell with help off on both nights (792 of 792): T501, T531, T533, T563 (pick-and-place); T916 (insertion,
+   nominal only); T933, T935 (articulated); T956, T958 (tool use); T871, T975, T976, T979 (in-hand). They carry no
+   information. **Conditional:** T954 (72 of 72), T978 (71 of 72) and T831 (70
+   of 72) also leave, each only if a new first-time task of its family (tool use, in-hand, articulated) is READY
+   and enters the plan at the freeze. Kept: P4a with its regression scenarios, T567, T576 | T914, T917 | T831,
+   T932, T937 | T953, T954 | T965 | T872, T873, T978 | T881, T984 | T994.
+7. **Pick-and-place first-time picks:** among the tasks with a complete record under lineage 11's pin and a seed
+   calibration, the ones the seed wins least often with help off; ties go to the unseen spares (T552, T562, T580)
+   over the carried tasks (T556, T557, T558). The seed wins all 24 calibration cells of the spares, so this part is
+   expected to stay near 0.9: a harder pick-and-place first-time task is on the list for lineage 12.
+8. **New first-time tasks for the saturated families** (five authors since 05:17Z; brief
+   `briefs/era2-l11-harden-authoring.md`): two each for tool use, articulated, in-hand, lab handling and wiping,
+   every challenge by ruling 2, target for the seed with help off 0.35 to 0.75 a task. **A task that is not pool
+   READY at 11:30Z does not enter lineage 11; the freeze waits for no author** (D107).
+9. **Tolerances.** Lineage 11 keeps D115 rule 2's form (both non-inferiority tolerances widened by the measured
+   repeat noise; three lost cell-nights in 28 allowed in the regression gate), computed by the plan on the frozen
+   shape. D117's trigger was met on the flip table by T994 nominal; cutting that condition does not undo the
+   choice, because every gate rate below was simulated with these tolerances.
+10. **The night term.** D122 item 6 is run at the freeze on the 16 Era-2 nights (lineage 9's eight, lineage 10's
+    eight): σ_N is the larger of 0.020 and the new value; night counts are only raised. Then the gate is simulated
+    once more on the frozen exam's own scenario list. **Binding: an identical set of files is promoted at most 10 %
+    of the time**; if the frozen shape gives more, σ_N is raised until it does not. The power at +0.02 is reported,
+    not binding.
+11. **Retention is read beside the gate, not in it.** With ruling 6 the known part no longer scores the withdrawn
+    tasks. Lineage 11 scores the reserve list once on the seed (generation 0) and once on the last champion (at
+    the sealed final), help off, with the ordinary eval command; the two numbers are printed in both reports and
+    decide nothing. A fall of more than 0.05 puts the fallen tasks back in lineage 12's known set.
+12. **Calibration is instrument work.** The seed is run only on validation offsets (never a dev, guard, held-out or
+    parity seed of any exam), with lineage 10's seed files and a read-only copy of its generation-0 night library;
+    nothing from it enters a dossier, a library or any file Jane or the drafter reads.
+
+**The exam at the freeze: keys** (D122, D125, D126, their addenda; a lineage-11 exam without them is refused at
+conformance): `candidates_tested` 1 | `night_counts` champion 10, candidate 10, null 2 | `night_gate`
+{`sigma_n` by ruling 10, `repeat_nights` "all", `min_baseline_nights` 10, `min_candidate_nights` 8,
+`drift_void` false, `from_gen` 1} | `champion_repeat` {`gate` true, `from_gen` 1, `lanes` "paired"} |
+`null_candidate` {`from_gen` 1} | `gpu_kinds` {RTX PRO 6000 share 0.12 by a fixed per-cell map, `salt`
+"lineage-11", `rehearsal` {} (rehearsals on the 4500 only), `max_wait_min` 120, `void_after_min` 720} |
+`night_slots` {`per_box` 6} | `night.resume_once` {`min_last_wins` by D125 item 4 on the shipped nights of
+lineages 9 and 10, `min_left_min` 30} | `shared_claims` {`stale_s` 600} (the rehearsal lock fix, on) |
+`ledger_base_in_champion` true | `max_lost_per_28` 3 | `era2.lane_weight` as the capacity check sets it. World:
+lab ff45e74, paused boot. Plan: `era2.py plan --step 3 --lab-commit ff45e74 --world-labs ff45e74,0c2757a` with the
+flags `freeze_plan.sh` prints; `--write` only at Hegemon's go after lineage 10's verdict. Fleet: jh-l1-1 and
+jh-l1-5 back in campaign jh-l1 with `purge --verify`, `launch-types.json` {"jh-l1": {"g7e.4xlarge": 2}}, the GPU
+map written with the exam.
+
+**What it gives** (seed with help off; 90 % intervals; gate with D126's keys and lineage 9's night spread):
+
+| design | objective | cells a night library | lean generation | identical promoted | true +0.02 promoted | true +0.04 |
+|---|---|---|---|---|---|---|
+| as planned before this decision | 0.87 [0.84-0.91] | 579 | about 21 h | 9.4 % | 74.9 % | 98.9 % |
+| rulings 3 to 7, today's pool | 0.85 [0.82-0.88] | 400 | about 17 h | 9.0 % | 74.2 % | 98.8 % |
+| with two authored tasks a family (ruling 8) | 0.77 [0.76-0.79] | 491 | about 20 h | 7.4 % | 78.7 % | 99.2 % |
+
+(Lineage 10: 548 cells a night library. Lineage 9's own shape under the same gate: 6.7 % / 81.5 % / 99.4 %.)
+
+**The price, said in lineage 11's reports.**
+- Withdrawing tasks that are always won lowers the level and shortens the generation; it buys no power. Only the
+  authored first-time tasks do. Without them tool use (0.99) and wiping (0.93) still show nothing.
+- The third row is a forecast at the authoring target, not a measurement; each authored task's seed calibration
+  replaces the assumption at the freeze.
+- On the hardened shapes the first-time tolerance is about 0.07 (with the authored tasks) to 0.11 (without): a real
+  first-time loss of that size would pass the dev gate. The sealed final is the check.
+- With lineage 9's night spread the identical rate holds under 10 %; with the pessimistic spread it is 11 to 13 %.
+  Ruling 10 decides on lineage 10's nights.
+- The known part of lineage 11 is not comparable with lineage 10's (other tasks). The yardstick against the
+  reference (F_ref) is rebuilt on the new exam.
+- "Hard yet fair" is shown by the teacher and the canary on each condition; that the hardened exam predicts the
+  sealed tasks better than the old one is not shown until lineage 11's sealed final.
