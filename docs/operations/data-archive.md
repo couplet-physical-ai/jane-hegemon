@@ -5,10 +5,9 @@ Every byte of Jane-Hegemon data is kept off the devbox, permanently, in
 git; this page is about the data that git does not hold: run dirs, Jane's libraries, Jev and realtime call logs,
 frames, diagnostics, ledgers, parity and gate runs, fleet state, and the Vault's sealed held-out sets.
 
-Syncs never delete anything (no `--delete`), and current versions are never deleted. Since Nov 25 2026 (overseer's
-ruling) the bucket expires one thing only: **noncurrent** versions under `runs/`, 14 days after they became
-noncurrent, always keeping the newest 2 noncurrent versions of each object. Every other prefix keeps every version;
-the rest of the lifecycle only changes storage class. See [Lifecycle](#lifecycle) for what that loses and what not.
+The archive never deletes anything: syncs run without `--delete`, the bucket keeps every version of every object,
+and **no version is ever expired** (overseer's ruling, Nov 25 2026 16:08Z); the lifecycle only changes storage class.
+See [Lifecycle](#lifecycle).
 
 | | |
 |---|---|
@@ -52,7 +51,7 @@ with a `.git`, `mj/uv-cache/`, `mj/venv/`, the `src/` code copies inside `mjprob
 `target/` dirs, `node_modules/`, Python venvs (a dir with `pyvenv.cfg`), `__pycache__/`, any cache dir with a
 `CACHEDIR.TAG`, and nested git checkouts (a dir with `.git`). Each prefix's list is
 `archive/excluded/<prefix with / as +>.build.txt` (one `dir/` per line) and `meta/excluded/` in the bucket. What was
-uploaded before stays in S3 (outside `runs/` nothing is deleted).
+uploaded before stays in S3 (nothing is deleted).
 
 Symlinks are not followed (the round `shifts/day` and `rehearse-*-old` links point into the run's `shared/`, which is
 archived once). Each prefix's links are recorded in `meta/symlinks/<prefix with / as +>.tsv` and `restore`
@@ -173,30 +172,25 @@ systemctl --user enable --now jh-archive-boundary@lineage-3.path
 
 ## Lifecycle
 
-Two rules (`archive.sh ensure-bucket` applies exactly these; `archive.sh lifecycle-check` compares the live bucket
-with them, read-only, and exits 1 on any difference):
+One rule, `glacier-ir-after-30d`, on the whole bucket (`archive.sh ensure-bucket` applies exactly this one;
+`archive.sh lifecycle-check` compares the live bucket with it, read-only, and exits 1 on any difference): current
+versions move to **Glacier Instant Retrieval** 30 days after creation, noncurrent versions 30 days after they become
+noncurrent. Glacier IR reads are immediate, so restores work the same at any age. S3's default minimum size for
+transitions applies: objects under 128 KB (most frames and logs) stay in S3 Standard.
 
-1. `glacier-ir-after-30d`, on the whole bucket: current versions move to **Glacier Instant Retrieval** 30 days
-   after creation, noncurrent versions 30 days after they become noncurrent. Glacier IR reads are immediate, so
-   restores work the same at any age. S3's default minimum size for transitions applies: objects under 128 KB (most
-   frames and logs) stay in S3 Standard.
-2. `runs-noncurrent-expire-14d-keep-2` (overseer's ruling, **Nov 25 2026**), prefix `runs/` only: a noncurrent
-   version expires 14 days after it became noncurrent, but the newest 2 noncurrent versions of each object are
-   always kept. Reason: the 15-minute fast lane uploads growing files (`events.jsonl`, night logs) again and again,
-   and each upload left a full noncurrent copy.
+**No version is ever expired** (overseer's ruling, Nov 25 2026 16:08Z): the noncurrent versions include the only
+copies of earlier attempts' logs. A noncurrent-expiry rule for `runs/` (`runs-noncurrent-expire-14d-keep-2`, commit
+ef92d07d) was ruled out the same day and removed from `ensure-bucket`. `lifecycle-check` fails on any `Expiration`
+of current versions, any `NoncurrentVersionExpiration` (any prefix) and an `ExpiredObjectDeleteMarker` rule.
 
-Until Nov 25 2026 there was no expiration of any kind. No other expiration may be added: no `Expiration` of current
-versions, no `ExpiredObjectDeleteMarker`, no `NoncurrentVersionExpiration` outside `runs/` (`lifecycle-check` fails
-on each). Current versions are never deleted, and every prefix other than `runs/` keeps every version.
+Versioning means a file the sync uploads again (a growing `events.jsonl`, a rewritten `state.json`) keeps every
+earlier upload as a noncurrent version. On Nov 25 2026 every noncurrent version under `runs/` that is **not a
+beginning of the current file** (an earlier attempt's log, an older snapshot of a rewritten file) was also copied to
+the plain prefix `runs-attempts/<lineage>/<path>.<version-time>` (260 objects; manifest
+`runs-attempts/MANIFEST.jsonl` in the bucket and `/data/jane-hegemon/archive/runs-attempts-manifest.jsonl`; tool
+`/data/jane-hegemon/scratch/ops/s3-versions-gate.py copy`), so they are ordinary current objects as well.
 
-What rule 2 loses and what not, for an object under `runs/` that the sync uploads again:
-
-- **A file that only grows** (append-only `events.jsonl`, logs) loses nothing: every older version is a beginning
-  of the newer one, so the current version holds all of it.
-- **A file rewritten in place** (`state.json`, a status file) keeps its current version and its 2 previous ones
-  forever; older snapshots are lost 14 days after they were replaced.
-
-`aws s3api list-object-versions` shows the versions that remain.
+`aws s3api list-object-versions` shows every version.
 
 ## Security
 
@@ -224,7 +218,7 @@ What rule 2 loses and what not, for an object under `runs/` that the sync upload
   never lists `sealed/` (no `other/sealed/`), and `sync_sealed` uploads it only to `vault-sealed/ft-validate/`
   (SSE-KMS, the Vault's key, after the usual secret scan). `restore` refuses it like every `vault-sealed*` prefix.
 - **Incident, Nov 18 05:33Z**: before that fix the 15-minute sync put the first two validation files (1977 bytes) under
-  `other/sealed/`. Nothing outside `runs/` is deleted from the archive, so they stay, but the bucket policy now denies reads of
+  `other/sealed/`. Nothing is deleted from the archive, so they stay, but the bucket policy now denies reads of
   `other/sealed/*` exactly as of `vault-sealed/*` (`archive.sh ensure-bucket`, applied 05:43Z); the next syncs go to
   `vault-sealed/ft-validate/` only.
 

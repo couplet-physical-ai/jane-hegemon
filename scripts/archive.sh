@@ -17,14 +17,14 @@
 #                                                sha256 of every local file vs a fresh restore (default), or
 #                                                md5/ETag (single-part) and size (multipart) without download (--quick)
 #   archive.sh ensure-bucket                     (re)apply versioning, BPA, encryption, lifecycle, policy, tags
-#   archive.sh lifecycle-check                   read-only: the bucket's live lifecycle vs what ensure-bucket applies,
-#                                                and no rule may expire current versions or anything outside runs/;
-#                                                prints OK or the difference, exit 0 / 1
+#   archive.sh lifecycle-check                   read-only: the bucket's live lifecycle vs what ensure-bucket applies
+#                                                (one rule, storage class only); any expiration fails; exit 0 / 1
+#   archive.sh parse-check <prefix> [--fix]      the current version of every multi-version *.json parses
 #   archive.sh sources                           print the prefix -> source table
 #
-# Rules: syncs never delete anything (no --delete); the bucket's lifecycle expires only NONCURRENT versions under
-# runs/ that are noncurrent for more than 14 days beyond the newest 2 (overseer, Nov 25 2026); current versions and
-# every other prefix are never deleted. Every aws call is bounded with `timeout`; runs at low
+# Rules: never deletes anything (no --delete); no version is ever expired (overseer, Nov 25 2026 16:08Z: the lifecycle
+# only changes storage class; versions that are not a beginning of the current file were also copied to the plain
+# prefix runs-attempts/<lineage>/<path>.<version-time>, see the doc). Every aws call is bounded with `timeout`; runs at low
 # priority (nice 19, CPUQuota=100% via `systemd-run --user --scope` or the unit's own cgroup). The read rate is capped
 # by the upload rate: each lane writes a private AWS config with s3.max_bandwidth (fast 15 MB/s, slow 12 MB/s); ionice
 # and the units' IO cgroup lines do nothing on devbox-farce (io controller not delegated, no disk scheduler). One pass
@@ -1201,18 +1201,14 @@ PY
   return $rc
 }
 
-# The bucket's lifecycle, applied by ensure-bucket and checked by lifecycle-check. Rule 1 only changes storage class.
-# Rule 2 (overseer, Nov 25 2026: the 15-minute fast lane re-uploads growing files and each upload leaves a version)
-# expires NONCURRENT versions under runs/ 14 days after they become noncurrent, always keeping the newest 2
-# noncurrent ones. There is deliberately no Expiration of current versions, no ExpiredObjectDeleteMarker and no
-# NoncurrentVersionExpiration outside runs/: nothing else is ever deleted.
+# The bucket's lifecycle, applied by ensure-bucket and checked by lifecycle-check: ONE rule, storage class only.
+# There is deliberately no expiration of any kind (overseer, Nov 25 2026 16:08Z: the noncurrent versions include the
+# only copies of earlier attempts' logs): no Expiration, no NoncurrentVersionExpiration, no ExpiredObjectDeleteMarker.
 lifecycle_json() {
   cat <<'EOF'
 {"Rules":[{"ID":"glacier-ir-after-30d","Status":"Enabled","Filter":{"Prefix":""},
   "Transitions":[{"Days":30,"StorageClass":"GLACIER_IR"}],
-  "NoncurrentVersionTransitions":[{"NoncurrentDays":30,"StorageClass":"GLACIER_IR"}]},
- {"ID":"runs-noncurrent-expire-14d-keep-2","Status":"Enabled","Filter":{"Prefix":"runs/"},
-  "NoncurrentVersionExpiration":{"NoncurrentDays":14,"NewerNoncurrentVersions":2}}]}
+  "NoncurrentVersionTransitions":[{"NoncurrentDays":30,"StorageClass":"GLACIER_IR"}]}]}
 EOF
 }
 
@@ -1256,8 +1252,8 @@ for r in live.get("Rules") or []:
         problems.append(f"rule {rid}: Expiration of current versions {json.dumps(exp, sort_keys=True)}")
     if exp.get("ExpiredObjectDeleteMarker"):
         problems.append(f"rule {rid}: ExpiredObjectDeleteMarker")
-    if "NoncurrentVersionExpiration" in r and prefix(r) != "runs/":
-        problems.append(f"rule {rid}: NoncurrentVersionExpiration on prefix {prefix(r)!r} (only 'runs/' is allowed)")
+    if "NoncurrentVersionExpiration" in r:
+        problems.append(f"rule {rid}: NoncurrentVersionExpiration on prefix {prefix(r)!r} (no version is ever expired)")
 lr, wr = rules(live), rules(want)
 if lr != wr:
     lid = {json.dumps(r, sort_keys=True) for r in lr}
@@ -1273,8 +1269,7 @@ if problems:
     for p in problems:
         print("  " + p)
     sys.exit(1)
-print(f"lifecycle-check {b}: OK ({len(lr)} rules = ensure-bucket's; no current-version expiration, "
-      "noncurrent expiration only under runs/)")
+print(f"lifecycle-check {b}: OK ({len(lr)} rule(s) = ensure-bucket's; storage class only, no expiration of any version)")
 PY
 }
 

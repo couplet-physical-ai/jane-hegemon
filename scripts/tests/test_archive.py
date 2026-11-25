@@ -461,8 +461,9 @@ class ArchiveLanes(unittest.TestCase):
         self.assertIn("(with --fix)", log)
 
 
-# The overseer's ruling (Nov 25 2026), as the real CLI prints it (scratch/ops/s3versions/lifecycle-new.json + the
-# default AWS adds): glacier-ir-after-30d + runs/ noncurrent versions expire after 14 days, newest 2 kept.
+# The bucket's one rule, as the real CLI prints it (scratch/ops/s3versions/lifecycle-before.json). Overseer, Nov 25 2026
+# 16:08Z: no expiry rule, ever (the noncurrent versions include the only copies of earlier attempts' logs). RUNS is
+# the rule of ef92d07d that was ruled out: a configuration WITH it must fail.
 GLACIER = {"ID": "glacier-ir-after-30d", "Filter": {"Prefix": ""}, "Status": "Enabled",
            "Transitions": [{"Days": 30, "StorageClass": "GLACIER_IR"}],
            "NoncurrentVersionTransitions": [{"NoncurrentDays": 30, "StorageClass": "GLACIER_IR"}]}
@@ -492,30 +493,30 @@ class LifecycleCheck(unittest.TestCase):
         self.assertEqual([c.split()[:2] for c in calls], [["s3api", "get-bucket-lifecycle-configuration"]])  # read-only
         return r
 
-    def test_equal_is_ok_in_any_rule_order(self):
-        r = self.check([RUNS, GLACIER])
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("OK", r.stdout)
-
-    def test_old_one_rule_configuration_differs(self):
+    def test_the_one_rule_is_ok(self):
         r = self.check([GLACIER])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("OK (1 rule(s)", r.stdout)
+
+    def test_the_ruled_out_runs_expiry_fails(self):
+        r = self.check([RUNS, GLACIER])
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("differs", r.stdout)
-        self.assertIn("missing in the bucket", r.stdout)
-        self.assertIn("runs-noncurrent-expire-14d-keep-2", r.stdout)
+        self.assertIn("NoncurrentVersionExpiration on prefix 'runs/'", r.stdout)
+        self.assertIn("in the bucket, not in ensure-bucket", r.stdout)
 
     def test_current_version_expiration_fails(self):
-        r = self.check([GLACIER, dict(RUNS, Expiration={"Days": 30})])
+        r = self.check([dict(GLACIER, Expiration={"Days": 30})])
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("Expiration of current versions", r.stdout)
 
-    def test_delete_marker_and_noncurrent_expiration_outside_runs_fail(self):
-        r = self.check([GLACIER, RUNS, {"ID": "dm", "Filter": {"Prefix": "runs/"}, "Status": "Enabled",
-                                        "Expiration": {"ExpiredObjectDeleteMarker": True}}])
+    def test_delete_marker_and_any_noncurrent_expiration_fail(self):
+        r = self.check([GLACIER, {"ID": "dm", "Filter": {"Prefix": "runs/"}, "Status": "Enabled",
+                                  "Expiration": {"ExpiredObjectDeleteMarker": True}}])
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("ExpiredObjectDeleteMarker", r.stdout)
         self.tearDown(); self.setUp()
-        r = self.check([GLACIER, dict(RUNS, Filter={"Prefix": ""})])
+        r = self.check([dict(GLACIER, NoncurrentVersionExpiration={"NoncurrentDays": 3650})])
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("NoncurrentVersionExpiration on prefix ''", r.stdout)
 
@@ -524,13 +525,15 @@ class LifecycleCheck(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("differs", r.stdout)
 
-    def test_ensure_bucket_applies_exactly_the_ruled_configuration(self):
+    def test_ensure_bucket_applies_exactly_the_one_rule(self):
         src = SCRIPT.read_text()
         body = src.split("lifecycle_json() {\n  cat <<'EOF'\n", 1)[1].split("\nEOF\n", 1)[0]
-        key = lambda r: json.dumps(r, sort_keys=True)
-        self.assertEqual(sorted(json.loads(body)["Rules"], key=key), sorted([GLACIER, RUNS], key=key))
+        self.assertEqual(json.loads(body)["Rules"], [GLACIER])
+        self.assertEqual(json.loads(body)["Rules"],
+                         json.load(open("/data/jane-hegemon/scratch/ops/s3versions/lifecycle-before.json"))["Rules"]
+                         if os.path.exists("/data/jane-hegemon/scratch/ops/s3versions/lifecycle-before.json") else [GLACIER])
+        self.assertNotIn("Expiration", body)
         self.assertIn('lifecycle_json > "$tmp/lc.json"', src.split("cmd_ensure_bucket() {", 1)[1])
-
 
 if __name__ == "__main__":
     unittest.main()
