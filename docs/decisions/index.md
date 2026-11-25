@@ -8278,6 +8278,9 @@ jh-day-term measured the day term on stored runs and put it through the freeze's
    candidate can be credited, and the credit test's like-for-like comparison is read by the day relation: a
    candidate on the champion's day against the champion's re-score (the only same-day control), a candidate on
    its own day against the null (both fresh days). Both comparisons are printed.
+   **Only the first grade counts (overseer, 14:16Z Nov 25).** Only "promoted and credited" changes the standing
+   statement of the reports or gives an idea credit in the ledger. "Promoted; credit open to the day term" is
+   reported as open and counts as not shown.
    **The overseer's rule (received 14:03Z Nov 25, written before the measurement reached it):** if the day term is
    not covered by the night term 0.021, lineage 11's generation 1 credits an idea against the null only if it also
    clears the arm that shares its day log. The measurement cannot say that the term is covered: its interval
@@ -8295,7 +8298,8 @@ jh-day-term measured the day term on stored runs and put it through the freeze's
 7. **Lineage 12's exam gets a day design, ruled before its freeze and written into its ruled-values file.** The
    options (`diag/day-term.md` section 4): a day term in the night gate; several days per arm (for example 12
    nights on 4 days), which needs no estimate of the day term; a fixed day rule for every candidate; the null on
-   the champion's day, or two nulls; a larger night term. Hegemon's preference today is several days per arm.
+   the champion's day, or two nulls; a larger night term. **Ruled by the overseer (14:16Z Nov 25): several days per
+   arm.** How many days, and how the nights divide over them, is ruled before the freeze with the night count.
 
 **Not proven.** That the day term is zero, or that it is not; that it is the same on lineage 11's harder exam as on
 lineages 9 and 10; that K and F move together with the day (the simulation assumes it; the first-time part showed
