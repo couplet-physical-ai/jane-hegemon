@@ -7286,7 +7286,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7320,7 +7320,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "pending",
+   "status": "ready",
    "verbs": [
     "reorient/stand-up",
     "place"
