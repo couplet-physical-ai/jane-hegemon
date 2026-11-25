@@ -40,8 +40,8 @@
   "v:facing_blocked": "isaac"
  },
  "orb": "scene.orb",
- "routine": "tasks.T973.routine:Routine",
- "gt": "tasks.T973.gt:score",
+ "routine": "tasks.T873.routine:Routine",
+ "gt": "tasks.T873.gt:score",
  "horizon_s": 300.0,
  "episode_timeout_s": 2400,
  "work_order": "Coffee roaster's green-bean store, wire rack: the carton of paper coffee filters for the brew bar (white carton with a teal label on one big face, about 160 x 75 x 65 mm) has been left standing on one end on the top deck. Lay it down flat in the shallow grey kit tray on the right end of the deck with the teal label facing up. Anything else on the deck stays on the deck.",
@@ -530,8 +530,8 @@
  "family": 7,
  "scene_sha256": {
   "mjcf": "231cdd7a57950823a4f807807fa6d2caa3a425dc79c8465daf9124e26eaaa74c",
-  "usd": "9a1fdfcec108248641bf480187a39055dc3cdb116d75d15e43cf9d52fb13cc4d",
-  "isaac": "60641b85e6cca9496135afd228604acd1760bcbbedf294be8df27522eb481a61",
+  "usd": "258517b0832e8cf537c821c0bb5ec834e8e3f82b3cb56558f3756a1a52d2797b",
+  "isaac": "d56782029d87b7addbc9e73b9434e2d7cb9794f611acd2a38f10587afcc56bff",
   "realism": "9bc5d8ef158b9549603c098a30f81aea4e4e9bcfefe7ffaec3ddf996105ee7d3",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "24afde61857aa7f0fdffe7b6e0f02d47e67df6dcbe70ba60d342790cb3dceee0",

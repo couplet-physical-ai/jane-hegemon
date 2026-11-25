@@ -40,8 +40,8 @@
   "v:facing_blocked": "isaac"
  },
  "orb": "scene.orb",
- "routine": "tasks.T972.routine:Routine",
- "gt": "tasks.T972.gt:score",
+ "routine": "tasks.T872.routine:Routine",
+ "gt": "tasks.T872.gt:score",
  "horizon_s": 300.0,
  "episode_timeout_s": 2400,
  "work_order": "Restaurant cellar dry store, wire rack: the carton of disposable piping bags for the pastry section (white carton with a dark green label on one big face, about 160 x 75 x 65 mm) has been left standing on one end on the top deck. Lay it down flat in the shallow grey kit tray on the right end of the deck with the green label facing up. Anything else on the deck stays on the deck.",
@@ -535,8 +535,8 @@
  "family": 7,
  "scene_sha256": {
   "mjcf": "56706cc151978e1e853e5a8774aaed081a47b6fa6ba767e802d06e2a8c92bb87",
-  "usd": "32be959aa1fe1008e6d4b7d0a3b18164031271ce87af40bc5cab15625294614b",
-  "isaac": "72408500b174fc9e2e74f92ea0ee6e266def835e7c4c0ec15893f34c72b7c520",
+  "usd": "7cc6de0b482111fa143ab08c152f4b383cb2ef741f4b0c5280c131cdd99ed37f",
+  "isaac": "0c16fd3020e8bea80f46dd9a5d20f2f6c4a4a8ba1e8fb9d114bc32c5b996aaae",
   "realism": "519e0c56ccc053aa2c42000955577f2e8d07cce2665c195f96805bc9b2e49b66",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "bb939afaf2853bfb1de2853c0f2a930da82a640e735bad50119ea2f7e4572ddd",
