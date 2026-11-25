@@ -8223,7 +8223,7 @@ the two rates are not comparable with any dev number, and both reports say so.
 - **That the hardened exam reads the sealed tasks better** (D127): not before the sealed final. The reserve's
   retention reading on the seed is running (worker jh-l11-retention).
 
-## D130: how lineage 11's generation-1 verdict is read: whether the change acted, and which day it learned from (Hegemon, Nov 25 14:05Z; set before generation 0 ended and before any generation-1 draft existed)
+## D130: how lineage 11's generation-1 verdict is read: whether the change acted, and which day it learned from (Hegemon, Nov 25 14:02Z, with the overseer's rule added 14:03Z; set before generation 0 ended and before any generation-1 draft existed)
 
 **Why.** Lineage 10's first draft scored above the null candidate by the gate's margin although its one rule never
 acted (`/data/jane-hegemon/reports/l10-g1.md`). Its nights had learned from the champion's stored day log and the
@@ -8269,6 +8269,14 @@ jh-day-term measured the day term on stored runs and put it through the freeze's
    candidate can be credited, and the credit test's like-for-like comparison is read by the day relation: a
    candidate on the champion's day against the champion's re-score (the only same-day control), a candidate on
    its own day against the null (both fresh days). Both comparisons are printed.
+   **The overseer's rule (received 14:03Z Nov 25, written before the measurement reached it):** if the day term is
+   not covered by the night term 0.021, lineage 11's generation 1 credits an idea against the null only if it also
+   clears the arm that shares its day log. The measurement cannot say that the term is covered: its interval
+   reaches 0.0065, and a candidate on its own day leaves the gate's limits from about 0.0054. **So the rule applies
+   in lineage 11 without its condition.** A promoted candidate on the champion's day is credited only if its lower
+   bound is above zero against the champion's re-score (the arm on its day) as well as against the null. For a
+   candidate on its own day no arm shares its day; the lower bound at 0.0065 of ruling 3 takes that place. This is
+   a rule of the report; the frozen exam is unchanged.
 5. **Each generation's report also prints the day contrast it gets for nothing:** the champion's 12 re-scored
    nights (day A) against the null's 2 (its own day), and the candidate's day against both when it has its own.
    These add days to the estimate above; the report restates the estimate with them.
