@@ -8314,6 +8314,67 @@ jh-day-term measured the day term on stored runs and put it through the freeze's
 lineages 9 and 10; that K and F move together with the day (the simulation assumes it; the first-time part showed
 more day signal than the known part, 0.006 against 0).
 
+## D131: lineage 11's generation-0 nights shipped nothing; the re-run in waves of 4; a rehearsal stopped at the night's end counts only when its result can no longer change (Hegemon, Nov 25 17:16Z; overseer rulings 16:03Z-17:05Z; amends D42 item 8)
+
+**What happened.** Lineage 11's generation 0 started its 12 nights at once (15:46-15:50Z ended, all `shipped=False`,
+every `library_sha_out` = `library_sha_in`). Their rehearsals needed about 1,650 cells on the 96 lanes of the
+rehearsal GPU kind; about 980 fit before the 120-minute night cap (D42); 283 of 1,166 started cells were cut. The round
+therefore scores 12 identical libraries. Diagnosis: `/data/jane-hegemon/diag/l11-g0-nights-void.md`.
+
+**Whose miss.** Hegemon's. The capacity plan sized a night about 8 times too small (`scripts/capacity_plan.py`), the
+freeze re-check never asked whether 12 nights' rehearsals fit the cap together, and D106's rule (a whole generation
+run offline on the new exam before the freeze) was not carried out for nights on three boxes at once.
+
+**Rulings.**
+1. Lineage 11 keeps running. Generation 0 finishes as it is and is kept as a measurement of 12 same-library arms
+   (noise, and nothing about nights). Generation 1 is held (STOP armed 16:21Z) for a repair hold of at most 4 hours
+   from generation 0's end record.
+2. In the hold: the episode sandbox and package filter (D132 ruling 5), the scan gate, this rule, and nights in
+   **waves of 4** (`lineages/lineage-11/capacity-plan.json` override `nights_max` 4; orchestration, outside the
+   exam digest). Then `lineages.py refreeze 11` on the same exam (digest 32383d781b14dc0b, no new draw, nothing
+   sealed scored; proven on a scratch copy) and generation 0 is run again: nights 0-3, 4-7, 8-11. Generation 1 runs
+   one candidate: 12 candidate nights and 2 null nights, waves 4/4/4/2.
+3. **The re-run's first wave of 4 is the rehearsal D106 asked for.** If any night of the re-run is cut at the cap, the
+   lineage stays stopped at the generation-0/1 boundary until the overseer has the numbers.
+4. The STOP and `driver/warm-off` are armed together for the whole re-run (a STOP alone makes the warm pool release
+   idle on-demand lane boxes: one was lost that way at 16:45Z). Lost boxes are replaced by hand within 20 minutes and
+   logged; no refreeze under 96 ready rehearsal lanes.
+5. **The cut-off rule (amends D42 item 8), from the re-run on, for every arm of the re-run and of generation 1:**
+   a rehearsal still running at the night's end is stopped there. It counts only if its result can no longer change:
+   its first pass finished on both libraries, and every part of the ship check (wins minus losses against the floor,
+   the defer bound, the minimum number of orders) gives the same answer for every way its unfinished repeat runs
+   could still end. Such a rehearsal counts as finished, with wins, losses and defer reading at their least
+   favourable for shipping; one decided the other way counts as a finished rehearsal that does not ship. Every other
+   stopped rehearsal ends "cutoff" and does not count, as before.
+6. **The defer bound is read strictly.** No hard upper bound on a shift's count of unsure answers follows from the
+   frozen exam or the lab (the count grows with a harness setting), so an unfinished repeat run that could still
+   form a defer pair leaves the rehearsal undecided. Two other readings were tested and not adopted:
+
+   | reading | base rehearsal (15-0, 2 open pairs) | night 6 (9-0, 9 open pairs) | why not |
+   |---|---|---|---|
+   | strict (adopted) | cut | cut | |
+   | cap = largest count seen in that rehearsal | counts | cut | a cap taken from the same data is not a bound |
+   | finished pairs only | counts | counts | the cut shifts are the slow ones, which plausibly carry more unsure answers |
+
+7. **Correction.** The diagnosis said two of generation 0's rehearsals "would have shipped". Under the frozen rules
+   they were closed on wins and losses but not on the defer bound: that was not established. Under ruling 6 both
+   stay cut, so this rule alone would not have saved a night: the waves are the repair.
+8. The record of a stopped rehearsal gives first-pass and repeat runs separately (done, cut) and whether it was
+   decided and why. Nothing else changes (`rerun_min_s`, counts, repeats, the paired rules).
+9. For lineage 12: the freeze plan carries a night model and a wave-fit check (`capacity_plan.py N --fit NIGHTS`;
+   on lineage 11 it says 12 at once misses by 47 % and 5 is the largest wave that fits), and the offline whole
+   generation before the freeze is mandatory and in the rulings-due check as a hard gate (overseer, Nov 25).
+
+**Code.** Local branch `jh-cutoff-decided-gap` (plan override 4e4d1f86, rule d2466fab with 16 tests, fit check
+2273d6b4), pushed in the hold before the refreeze; night code is outside the exam digest (digest measured unchanged
+with all three). Plan and step list: `/data/jane-hegemon/diag/l11-hold-plan.md`.
+
+**Not shown.** That waves of 4 leave the margin the model gives (60 % at 96 lanes, 30 % at 84 at the latest send;
+the first wave less, because it also refills the baseline cache): the first wave measures it. That generation 1's
+nights cost what generation 0's did. That the order of waves has no effect on a night (in generation 1 the two null
+nights fall in the first two waves, the candidate's nights in all four): the re-run's 12 same-library nights across
+three waves are the measurement of that.
+
 ## D132: a sealed task named in text on the lane boxes is exposed; lineage 7's sealed result is restated; the episode sandbox ordered for lineage 11 was never built (overseer rulings Nov 25 16:08Z to 16:33Z; Hegemon, Nov 25 16:33Z)
 
 D131 is reserved for the amendment of D42 item 8 (a rehearsal already decided at the night's cap counts); it is
