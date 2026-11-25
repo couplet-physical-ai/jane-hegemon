@@ -1,0 +1,28 @@
+{
+  "lineage": "11",
+  "tokens": [
+    "H11-0168cf4e",
+    "H11-052b54d6",
+    "H11-0a3d9cb4",
+    "H11-0e5bb5e9",
+    "H11-128a875f",
+    "H11-223de6ea",
+    "H11-9a4d5b79",
+    "H11-a6f57a4b",
+    "H11-b87e0790",
+    "H11-ce1bb07f",
+    "H11-d6b41912",
+    "H11-eaa6e709"
+  ],
+  "reps": 4,
+  "n_cells": 48,
+  "scenario_count": 12,
+  "plaintext_sha256": "d14c2b912b85ed19d34fc7176bae1de409300dfb2ba48a01097ef05deeba8e5d",
+  "ciphertext_sha256": "0d46d001acaeae24d8e9ddbc6c08992e319fa075b7d7f912b16cc4083456c138",
+  "s3_uri": "s3://exowatt-ml-models-340752802981/jane-hegemon/vault/lineage-11/heldout.enc",
+  "secret_id": "jane-hegemon/vault/lineage-11",
+  "drawn_at": "2026-11-25T13:11:35.940339Z",
+  "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt",
+  "rule_registrations": [],
+  "releases": []
+}
