@@ -269,8 +269,12 @@ def plan_for(cfg: dict, argv: list[str], spec: dict, *, home: str | None = None,
     if lab is None:   # the lab tree the batch runs in (learning/ is a namespace package: no learning.__file__)
         from learning.eval import batch as _lab_batch   # noqa: PLC0415
         lab = str(Path(_lab_batch.__file__).resolve().parents[2])
-    if src is None:
-        src = str(Path(__file__).resolve().parents[1])
+    if src is None:   # the box bundle the batch imports floor from (this file may be the lane's copy in ~/jh/epsb-bin)
+        import importlib.util   # noqa: PLC0415
+        fs = importlib.util.find_spec("floor")
+        if fs is None or not fs.origin:
+            raise SandboxError("no box bundle (floor) on the batch's path")
+        src = str(Path(fs.origin).resolve().parents[1])
     lab, src = _real(lab), _real(src)
     if not (_under(lab, os.path.join(home, "jh", "lab")) and _under(src, os.path.join(home, "jh"))):
         raise SandboxError(f"lab {lab} / bundle {src} are not under ~/jh")

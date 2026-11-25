@@ -213,6 +213,19 @@ class Argv(Env):
         self.assertEqual(a[-5:], [sys.executable, "-m", "tasks.kit.episode", "--spec", str(x["ep"] / "spec.json")])
         self.assertLess(a.index("--tmpfs", a.index(str(x["lab"]))), a.index(p["gen_own"]))
 
+    def test_defaults_find_the_bundle_from_floor(self):
+        x = layout(self.tmp)
+        (x["src"] / "floor" / "__init__.py").write_text("")
+        import importlib.machinery
+        spec = importlib.machinery.ModuleSpec("floor", None, origin=str(x["src"] / "floor" / "__init__.py"))
+        with mock.patch("importlib.util.find_spec", return_value=spec):
+            p = ES.plan_for({"lane": LANE}, x["argv"], x["spec"], home=str(x["H"]), env=x["env"], lab=str(x["lab"]),
+                            scratch=str(x["H"] / "jh/epsb/1-1"))
+        self.assertEqual(p["src"], str(x["src"]))
+        with mock.patch("importlib.util.find_spec", return_value=None), self.assertRaises(ES.SandboxError):
+            ES.plan_for({"lane": LANE}, x["argv"], x["spec"], home=str(x["H"]), env=x["env"], lab=str(x["lab"]),
+                        scratch=str(x["H"] / "jh/epsb/1-1"))
+
     def test_launcher_must_be_the_bundle_or_the_lane_copy(self):
         x, p = self.plan()
         for bad in ("/tmp/epsandbox.py", str(x["H"] / "jh/epsb-bin/evil.py")):
