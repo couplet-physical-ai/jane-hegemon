@@ -139,7 +139,13 @@ Lineage N has ended; the driver prepares N+1. Every step is idempotent and recor
    `runs/lineage-(N+1)/freeze.log`). When the exam sets `seed_check` (lineage 3+, D40) it first refuses (exit 3) a
    lineage whose dev / guard seeds were ever used: earlier exams, the train block, every run dir under
    `/data/jane-hegemon`, the repo's parity results (`stage/seedcheck.py`, writes `/data/jane-hegemon/seeds/used.json`)
-   and the Vault's ledger (`vault check-overlap --scope ledger`, counts only). The draw then avoids every used seed and
+   and the Vault's ledger (`vault check-overlap --scope ledger`, counts only). The seed check reads each source once and
+   keeps a per-source cache of every ended lineage's run dir (`/data/jane-hegemon/seeds/cache/`, keyed by the files'
+   path/size/mtime/ctime/inode; anything else is read in full); it prints "N of M sources from the cache" and its
+   elapsed seconds and refuses on its own at 1740 s (exit 3, out of time). Fill the cache before the gap, while the
+   lineage runs, with `python3 -m stage.seedcheck --warm-cache --max-mb-s 12` (the rate cap is in the reader: the
+   cgroup IO knobs and ionice do nothing on the devbox) and check it with `python3 -m stage.seedcheck --cache-status`
+   (exit 1 if an ended lineage has no valid entry). The driver bounds the whole freeze at 2400 s. The draw then avoids every used seed and
    the Vault checks the drawn held-out set against them. It draws and seals the held-out set, computes the digest,
    commits it, fills and registers the rule. A race with another pusher is rebased and the digest re-checked; "HEAD is not origin/main"
    is retried after a fresh pull; anything else (a seed overlap included) blocks for an hour.
