@@ -516,7 +516,7 @@
    "isaac/"
   ],
   "cut_after_records": {
-   "v:facing_blocked": "era2-l11-harden 03:55Z: the scripted teacher won 0 of 5 valid cells (admission check 1, ff45e74): D111 (a condition nobody can win is cut) - removed before admission"
+   "v:facing_blocked": "era2-l11-harden: the scripted teacher won 0 of 8 paused ff45e74 cells (rec.py) and 0 of 5 valid in admission check 1: D111 (a condition nobody can win is cut); removed before admission. T873 keeps it (teacher 8/8)."
   }
  },
  "validation": {
