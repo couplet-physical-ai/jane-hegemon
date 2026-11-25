@@ -37,6 +37,11 @@ def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%SZ', time.gmtime(_now()))}] {msg}", flush=True)
 
 
+def log_dated(msg: str) -> None:
+    """As log(), with the date: lines a check reads back by time (the idle sweep's, jh-trace-lines Nov 25)."""
+    print(f"[{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(_now()))}] {msg}", flush=True)
+
+
 def check_account() -> None:
     d = aws.run("sts", "get-caller-identity", []) or {}
     if d.get("Account") != config.ACCOUNT_ID:
@@ -928,6 +933,11 @@ def cmd_idle_sweep(dry_run=False, campaign=None, prefix=None) -> dict:
             row["result"] = "would stop (dry run)"
         else:
             row["result"] = take_down(b, why="idle-sweep").get("result")
-        log(f"idle-sweep {b['id']} ({b.get('name')}): {row['result']}")
+        log_dated(f"idle-sweep {b['id']} ({b.get('name')}): {row['result']}")
         out.append(row)
+    stopped = [r for r in out if r.get("result") in ("stopped", "terminated")]
+    log_dated(f"idle-sweep: evaluated {len(out)} boxes, stopped {len(stopped)}"
+              + (f" ({', '.join(str(r['id']) + ' ' + str(r.get('name') or '') for r in stopped)})" if stopped else "")
+              + (f" [campaign {campaign}]" if campaign else "") + (f" [prefix {prefix}]" if prefix else "")
+              + (" (dry run)" if dry_run else ""))
     return {"results": out}

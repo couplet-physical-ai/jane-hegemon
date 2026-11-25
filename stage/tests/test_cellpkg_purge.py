@@ -243,6 +243,129 @@ class Sealed(unittest.TestCase):
         self.assertEqual(len(ids), 4)          # lineage 9's held-out (never printed)
 
 
+class DryRunEveryPath(unittest.TestCase):
+    """Nov 25 13:33Z: `stage purge-packages --box <pool box> --sealed-of <exam> --authoring --dry-run` removed 15 sealed
+    items for real (cli() sent every sealed run to sealed_cli without the dry flag). Every path through the command
+    (plain, --authoring, --sealed-of, --tids-file, --sealed-all, --verify, and their mixes) must honour --dry-run.
+    The box is a fake: its scripts run in a temporary HOME on this machine (never a real box)."""
+
+    def setUp(self):
+        from unittest import mock
+        from stage import box as B
+        self.home = Path(tempfile.mkdtemp(prefix="jh-dry-"))
+        h = self.home
+        for c, t in (("cA", "T901"), ("cA", "T902"), ("cB", "T901")):
+            (h / f"jh/srcs/{c}/tasks/{t}").mkdir(parents=True)
+            (h / f"jh/srcs/{c}/tasks/{t}/task.json").write_text("{}")
+            (h / f"jh/srcs/{c}/IMPORTS.json").write_text("{}")
+        (h / "jh/src/tasks/T903").mkdir(parents=True)
+        (h / "jh/src/tasks/T903/task.json").write_text("{}")
+        (h / "jh/runs/job/lane-001/T901").mkdir(parents=True)
+        (h / "jh/runs/job/lane-001/plan.json").write_text('{"episodes": [{"task": "T901"}]}')
+        old = time.time() - 10 * 3600
+        for d in ("jh/srcs/cA", "jh/srcs/cB", "jh/runs/job/lane-001"):
+            os.utime(h / d, (old, old))
+        self.ids = h / "ids.txt"
+        self.ids.write_text("T901\n")
+        os.chmod(self.ids, 0o600)
+        self.scripts = []
+        env = {"HOME": str(h), "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+
+        def fake_bash(box, script, timeout=60):
+            self.scripts.append(script)
+            r = subprocess.run(["timeout", "120", "bash", "-s"], input=script, capture_output=True, text=True, env=env)
+            return r.returncode, r.stdout, r.stderr
+
+        fake = B.Box(id="i-0fake0000000000000", ip="127.0.0.1", name="jh-jh-era2-pool-9",
+                     extra={"campaign": "jh-era2-pool"})
+        d = Path(tempfile.mkdtemp(prefix="jh-dry-state-"))
+        self.state = d
+        self.patches = [mock.patch.object(B, "bash", fake_bash), mock.patch.object(B, "resolve", lambda ident: fake),
+                        mock.patch.object(CP, "ledger_keep", lambda box_id: ([], [])),
+                        mock.patch.object(CP, "sealed_all", lambda exam=None: ["T901"]),
+                        mock.patch.dict(os.environ, {"JH_STAGE_DIR": str(d), "ERA2_DIR": str(d)})]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        shutil.rmtree(self.home, ignore_errors=True)
+        shutil.rmtree(self.state, ignore_errors=True)
+
+    def files(self) -> list[str]:
+        return sorted(str(p.relative_to(self.home)) for p in self.home.rglob("*"))
+
+    def cli(self, *argv) -> tuple[int, str]:
+        import argparse
+        import contextlib
+        import io
+        ap = argparse.ArgumentParser()
+        CP.add_args(ap, True)
+        a = ap.parse_args(["--box", "i-0fake0000000000000", *argv])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            rc = CP.run_args("purge", a)
+        return rc, out.getvalue()
+
+    def assert_dry(self, *argv):
+        before = self.files()
+        rc, out = self.cli(*argv, "--dry-run")
+        self.assertEqual(self.files(), before, f"{argv} --dry-run removed something: {out}")
+        self.assertTrue(self.scripts, "no script reached the (fake) box")
+        return rc, out
+
+    def test_sealed_of_authoring_dry_run_removes_nothing(self):   # the 13:33Z command
+        exam = self.home / "exam.json"
+        exam.write_text(json.dumps({"first_time": {"tasks": {"T901": {}}}}))
+        rc, out = self.assert_dry("--sealed-of", str(exam), "--authoring")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("would remove", out)
+        self.assertNotIn("T901", out)                                  # ids never printed
+
+    def test_sealed_of_dry_run_removes_nothing(self):
+        exam = self.home / "exam.json"
+        exam.write_text(json.dumps({"first_time": {"tasks": {"T901": {}}}}))
+        self.assert_dry("--sealed-of", str(exam))
+
+    def test_tids_file_dry_run_removes_nothing(self):
+        rc, out = self.assert_dry("--tids-file", str(self.ids))
+        self.assertIn("would remove", out)
+        self.assert_dry("--tids-file", str(self.ids), "--authoring")
+
+    def test_sealed_all_dry_run_removes_nothing(self):
+        self.assert_dry("--sealed-all", "pack/exams/lineage-11.json")
+        self.assert_dry("--sealed-all", "pack/exams/lineage-11.json", "--authoring")
+
+    def test_verify_dry_run_removes_nothing(self):
+        rc, _ = self.assert_dry("--tids-file", str(self.ids), "--verify")
+        self.assertEqual(rc, 1)                                        # verify still reports what is left
+
+    def test_plain_and_authoring_dry_run_remove_nothing(self):
+        rc, out = self.assert_dry()
+        self.assertIn("would remove", out)
+        rc, out = self.assert_dry("--authoring")
+        self.assertIn("would remove", out)
+
+    def test_dry_flag_reaches_the_box_script(self):
+        rc, out = self.cli("--tids-file", str(self.ids), "--dry-run")
+        self.assertIn('"dry": true', self.scripts[-1])
+        rc, out = self.cli("--tids-file", str(self.ids))                 # a real run still removes (the sealed set only)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse((self.home / "jh/srcs/cA/tasks/T901").exists())
+        self.assertFalse((self.home / "jh/srcs/cB/tasks/T901").exists())
+        self.assertTrue((self.home / "jh/srcs/cA/tasks/T902/task.json").exists())
+
+    def test_sealed_script_dry_lists_only(self):
+        params = {"tids": ["T901"], "verify": False, "lane_box": False, "dry": True, "extra_roots": []}
+        before = self.files()
+        r = subprocess.run(["timeout", "120", "bash", "-c", CP.sealed_script(params)], capture_output=True, text=True,
+                           env={"HOME": str(self.home), "PATH": os.environ.get("PATH", "/usr/bin:/bin")})
+        rep = json.loads([x for x in r.stdout.splitlines() if x.startswith("JHSEALED ")][0][len("JHSEALED "):])
+        self.assertEqual(self.files(), before)
+        self.assertEqual({h["do"] for h in rep["hits"]}, {"WOULD"})
+
+
 class FreezeHook(unittest.TestCase):
     def test_sealed_purge_patch_applies(self):
         """lineages/lineage-10/sealed-purge.patch (D108 rule 12's freeze hook; scripts/lineages.py is applied by hand at

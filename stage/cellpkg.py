@@ -668,6 +668,8 @@ for u, h in sorted(hits.items()):
     row = {"path": rel(u), "kind": h["kind"], "tid": h["tid"], "in_use_by": using.get(u, [])}
     if P.get("verify") or out["refused"]:
         row["do"] = "FOUND"
+    elif P.get("dry"):   # a dry run only lists what a real run removes
+        row["do"] = "WOULD"
     else:
         try:
             shutil.rmtree(u) if os.path.isdir(u) and not os.path.islink(u) else os.unlink(u)
@@ -761,13 +763,14 @@ def sealed_gate(box) -> tuple[bool, str]:
     return True, f"verified: none of {len(ids)} sealed task(s) on the box ({n} removed now)"
 
 
-def sealed(box, tids: list[str], verify: bool, lane_box: bool) -> dict:
+def sealed(box, tids: list[str], verify: bool, lane_box: bool, dry: bool = False) -> dict:
     """D108 rule 12: remove (or with verify, only find) every dir or file on the box named by a sealed task (its
     packages in any bundle or cells dir, episode / run dirs, lane run dirs whose plan or specs name it, episode stages
     that reference it) under the box user's home, /tmp and /dev/shm. On an authoring box the in-use guard does not
     apply (the job loses that task); on a lane box a live process using one refuses the whole box."""
     from stage import box as B   # noqa: PLC0415
-    rc, out, err = B.bash(box, sealed_script({"tids": tids, "verify": bool(verify), "lane_box": bool(lane_box)}), 960)
+    rc, out, err = B.bash(box, sealed_script({"tids": tids, "verify": bool(verify), "lane_box": bool(lane_box),
+                                              "dry": bool(dry)}), 960)
     line = next((x for x in out.splitlines() if x.startswith("JHSEALED ")), None)
     if rc != 0 or line is None:
         raise CellPkgError(f"{box.name}: sealed {'verify' if verify else 'purge'} rc={rc} {(err or out)[-200:]}")
@@ -886,8 +889,9 @@ def cli(cmd: str, box_id: str | None, campaign: str | None, runs_age_h: float = 
     if not boxes:
         print("no running box", file=sys.stderr)
         return 1
-    if sealed_ids:
-        return sealed_cli(boxes, sealed_ids, verify or cmd == "scan", {bx.name for bx in boxes} - set(authoring))
+    if sealed_ids:   # --dry-run holds here too (Nov 25 13:33Z: `--sealed-of ... --authoring --dry-run` removed for real)
+        return sealed_cli(boxes, sealed_ids, verify or cmd == "scan", {bx.name for bx in boxes} - set(authoring),
+                          dry=dry)
     keep = list(keep or [])
     if keep_want:   # the bundle this environment's runner dispatches with (JH_EXAM, JH_SRC_REF): kept, no re-sync
         keep.append(B.want_src())
@@ -930,7 +934,7 @@ def cli(cmd: str, box_id: str | None, campaign: str | None, runs_age_h: float = 
     return rc
 
 
-def sealed_cli(boxes: list, tids: list[str], verify: bool, lane_boxes: set) -> int:
+def sealed_cli(boxes: list, tids: list[str], verify: bool, lane_boxes: set, dry: bool = False) -> int:
     """D108 rule 12: remove (verify: only find) the sealed tasks' dirs and files on every box. Prints counts only, never
     an id. Exit 0 = none left anywhere; 1 = some found (verify) or a failure; 3 = a lane box had a sealed task in use
     (refused there: tell Hegemon at once)."""
@@ -938,7 +942,7 @@ def sealed_cli(boxes: list, tids: list[str], verify: bool, lane_boxes: set) -> i
     for bx in boxes:
         lane = bx.name in lane_boxes
         try:
-            rep = sealed(bx, tids, verify, lane)
+            rep = sealed(bx, tids, verify, lane, dry=dry)
         except CellPkgError as e:
             print(f"{bx.name}: {str(e)[:200]}")
             rc = rc or 1
@@ -948,9 +952,9 @@ def sealed_cli(boxes: list, tids: list[str], verify: bool, lane_boxes: set) -> i
         for h in hits:
             kinds[h["kind"]] = kinds.get(h["kind"], 0) + 1
         used = [h for h in hits if h.get("in_use_by")]
-        left = [h for h in hits if h["do"] != "REMOVED"]
+        left = [h for h in hits if h["do"] not in ("REMOVED", "WOULD")]
         n_t = len({h["tid"] for h in hits})
-        verb = "found" if verify or rep.get("refused") else "removed"
+        verb = "found" if verify or rep.get("refused") else ("would remove (dry run)" if dry else "removed")
         print(f"{bx.name} ({bx.id}) [{'lane box' if lane else 'authoring box'}]: {verb} {len(hits)} sealed dir(s)/file(s) "
               f"of {n_t} sealed task(s) {json.dumps(kinds, sort_keys=True)}; in use by a live process: {len(used)}; "
               f"left: {len(left)}; text mentions elsewhere (not removed): {sum((rep.get('mentions') or {}).values())} "

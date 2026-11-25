@@ -445,6 +445,19 @@ class CpuLifecycleTest(CpuFleetTest):
         self.assertIn("idle 0 min", r[0]["result"])
         self.assertEqual(cli.build_parser().parse_args(["idle-sweep", "--campaign", "jh-mj"]).campaign, "jh-mj")
 
+    def test_idle_sweep_dated_run_line(self):
+        """jh-trace-lines (Nov 25): each sweep ends with `[ISO] idle-sweep: evaluated N boxes, stopped M`, and its
+        per-box lines carry the date, so a run is visible by its own line (not the log's mtime)."""
+        d = self.own_cpu_box(sir_type="persistent")
+        self.ssh.probe["*"] = cpu_probe(uptime=7200)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            ops.cmd_idle_sweep(campaign="cpusmoke")
+        lines = buf.getvalue().splitlines()
+        iso = r"^\[\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\] "
+        self.assertRegex([x for x in lines if d["InstanceId"] in x][-1], iso + "idle-sweep i-")
+        self.assertRegex(lines[-1], iso + r"idle-sweep: evaluated 1 boxes, stopped 0 \[campaign cpusmoke\]$")
+
     def test_idle_sweep_and_down_like_gpu_boxes(self):
         d = self.own_cpu_box(sir_type="persistent")
         t = [1_800_000_000]
