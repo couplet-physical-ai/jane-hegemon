@@ -106,7 +106,9 @@
    "take_out": "kit:unstack in a drawer teacher (T830): an item standing in an open drawer that is too tall to pass under the carcass's front top rail is lifted out and set aside before the drawer is pushed shut (D99 family 3)",
    "shut_first": "kit:unlatch in tasks.kit.articulated's Sequence teacher, read along the closing direction: another drawer left standing open over the handle to be worked is pushed shut first, then the asked drawer is opened (D99 family 3)",
    "square_up": "kit:square_up (lineage 11 hardening, family 6): the wiper stands crosswise where it is kept; taken like that the strokes would twist it between the fingers: take it and set it down square where it stood, then the job (tasks/T860, T861 routine files; REGRASP only)",
-   "lift_out": "kit:lift_out (lineage 11 hardening, family 6): the wiper was dropped into a narrow deep caddy and too little of its handle shows above the rim for the normal hold: lift it out by the top of the handle into its tray, then take it properly (tasks/T861 routine file; REGRASP only)"
+   "lift_out": "kit:lift_out (lineage 11 hardening, family 6): the wiper was dropped into a narrow deep caddy and too little of its handle shows above the rim for the normal hold: lift it out by the top of the handle into its tray, then take it properly (tasks/T861 routine file; REGRASP only)",
+   "lay_flat": "kit:lay_flat: the box to be turned in the hand stands upright on one of its ends: tip it over flat where it stands (grasped at its top, turned over its bottom edge past balance), then the turn (D99 family 7, tasks/kit/inhand3.py LayFlatTurn)",
+   "turn_over": "kit:turn_over: the carton lies label face down: turn it over end over end where it lies (stand it up on one end by a pivot, tip it on over the same way), then the pick and place (D99 family 7, tasks/kit/inhand3.py TurnOver)"
   },
   "batch": {
    "known": "the known task (P4a), in every exam since lineage 1",
@@ -7404,6 +7406,60 @@
     "square_up"
    ],
    "source": "tasks/T861/task.json"
+  },
+  {
+   "task": "T874",
+   "title": "Set the hex key box flat in the order tray, red end to the front",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, red end sleeve, blue label on both big faces",
+     "material": "printed board",
+     "state": "long box of a set of hex keys lying flat, its red end pointing away; stood up on its plain end near the back (v:upright), on its red end (v:upright_red_down)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "normal",
+   "challenge_recovery": "lay_flat",
+   "challenge_recoveries": [
+    "lay_flat"
+   ],
+   "source": "tasks/T874/task.json"
+  },
+  {
+   "task": "T875",
+   "title": "Put the handlebar tape carton label up in the repair tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 3 hardening",
+   "lineage": 11,
+   "status": "pending",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, blue label on one big face",
+     "material": "printed board",
+     "state": "carton of handlebar tape lying flat label up; label face down at the back (v:face_down), label down the other way round (v:face_down_reversed)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "turn_over",
+   "challenge_recoveries": [
+    "turn_over"
+   ],
+   "source": "tasks/T875/task.json"
   }
  ]
 }
