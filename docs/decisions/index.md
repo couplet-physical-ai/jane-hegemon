@@ -7927,3 +7927,30 @@ map written with the exam.
   reference (F_ref) is rebuilt on the new exam.
 - "Hard yet fair" is shown by the teacher and the canary on each condition; that the hardened exam predicts the
   sealed tasks better than the old one is not shown until lineage 11's sealed final.
+
+## D128: until 11:30Z Nov 25 the lineage watchdog takes an authoring box only when lineage 10 is below its floor (overseer order; Hegemon, Nov 25 07:03Z)
+
+**What happened.** At 06:42Z lineage 10 stood at 66 of 72 lanes, its top-up was refused (no on-demand G headroom
+in us-east-2), and the D102 watchdog released an Era-2 box, as designed (it acts below floor + 6 = 68). The box was
+running a final reference record of a lineage-11 first-time task; about 45 minutes of an author's time were lost.
+Lineage 10 was back at 72 lanes at 06:50Z.
+
+**The trade, checked.** Lineage 11's authoring is time-boxed (D127 ruling 8: pool READY at 11:30Z or out) and decides
+whether the exam lands in its band. At 07:01Z lineage 10 had 5,238 candidate dev cells and 440 champion guard cells
+left and ran 14.7 valid rows a minute on about 70 lanes. The dev arms end about 13:15Z at 72 lanes, about 13:50Z at
+66, about 14:15Z at 62; the guard arm of a candidate that passes adds about half an hour. Six lanes missing from
+now to 11:30Z are about 330 rows, at most 25 minutes on the verdict. The verdict holds about 15:00Z at 66 lanes; at
+62 there is no slack left.
+
+**Ruling.** Until 11:30Z Nov 25 the watchdog releases an Era-2 box only when lineage 10 is below its floor of 62
+lanes, not below 68. Below 62, or when the lane count cannot be read, it acts exactly as D102 has it. At 11:30Z
+D102 is whole again by itself. D102 is not changed and lineage 11 gets no such hold unless a decision gives one.
+
+**How.** No code change: `jh-era2-margin.timer` is stopped; `scratch/ops/margin-hold.sh` (transient user timer
+`jh-margin-hold`, every 2 minutes) reads the watchdog's own dry run and starts the real watchdog once whenever the
+lineage is below its floor or the dry run gives no reading; after 11:30Z it starts the real timer and stops itself.
+A devbox restart brings the real timer back (it stays enabled). Log: `scratch/ops/margin-hold.log`; the hold is
+written in `era2/box-share.txt`.
+
+**Said to the authors** (all five, directly): a box can still be taken; records are checkpointed per cell, not per
+batch; a task not READY at 11:30Z is out, with no extension.
