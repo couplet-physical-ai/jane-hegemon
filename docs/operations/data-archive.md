@@ -92,18 +92,44 @@ synced every 15 minutes whatever the slow lane is doing.
     falls back to symlinks and the log says so. `rm -rf --one-file-system` of the stage removes the links only (the
     source keeps its data; its link count returns to 1). A link bumps the source's ctime, so `lag` and `compare`
     count the files of the last pass as written after it.
+  - **Hard links only where a file can still be replaced** (Hegemon, Nov 25 16:4xZ). A hard link changes the source's
+    ctime (on link and again on unlink), and `stage/seedcheck.py` keys its per-source cache on (path, size,
+    mtime_ns, ctime_ns, inode) of every json of an ENDED lineage's run dir (ctime stays in the key on purpose: it
+    catches a file rewritten with its mtime put back). So `stage_policy` stages by **hard link** only the running
+    lineage's run dir (the `runs/lineage-N` without `ended.json` that `active_lineage_dir` picks: highest N with
+    `ADOPTION-RULE.md` and no `ended.json`) and the live-state prefixes (`FAST_STATIC`: `fleet`, `notes/*`,
+    `other/driver`, ...), and by **symlink** everything else: every `runs/*` with `ended.json` (the same rule as
+    `fast_set`, `active_lineage_dir` and parse-check's `running`), any other `runs/*` dir, any other prefix. It is
+    decided right before each staging step (the incremental diff, the same-pass re-upload, `parse-check --fix`), so
+    a lineage that ends during a pass is symlinked from then on and its boundary sync (`--full`: `aws s3 sync`, no
+    stage; re-uploads and `--fix` by symlink) never links it. Links that the in-flight pass made before `ended.json`
+    appeared stay until its stage is removed (at most one pass after the end); that is fine: the files no longer
+    change, and a seed check that cached the lineage inside that window would read it cold once, never wrongly. The
+    slow lane (`aws s3 sync`) never stages. The pass line shows `link=hard|symlink`. Measured at the change
+    (16:55Z Nov 25): no file of `runs/lineage-1..10` has a ctime after 15:54Z (the hard-link code went live at
+    16:02Z and staged only lineage 11 and the live-state prefixes; the slow pass running since 15:09Z is old code
+    and `aws s3 sync`, which does not change ctime).
   - **Same-pass size check**: after a prefix's upload, every uploaded `*.json` whose file changed during the upload
     (stat now differs from the stat at link time; full mode: from the walk) gets one `head-object` (8 at a time,
     60 s per prefix, `JH_ARCHIVE_HEAD_CAP`); if S3's size differs from the file's size now it is uploaded again from a
     fresh hard link, once. If it differs again, or S3 gave no answer, it is left out of the manifest (the next pass
     takes it). The pass line shows `reup=N still=M`.
-  - **`archive.sh parse-check <prefix> [--fix]`**: the `*.json` keys with more than one version in S3 (only a
+  - **`archive.sh parse-check <prefix> [--full] [--fix]`**: the `*.json` keys with more than one version in S3 (only a
     rewritten file can be cut off; one `list-object-versions`), the CURRENT version of each read (one capped
     `s3 cp --recursive` per directory group 4 levels down, the fast lane's bandwidth) and parsed. Exit 1 if one is cut off or unread. A
     file whose local copy is not json either is listed, not failed. On a running lineage a failure on a file changed
-    in the last 20 min is `live`, not a failure. The end-of-lineage sync (`sync --reason lineage-N-end`) runs it with
-    `--fix` after the upload (failures re-uploaded from a fresh hard link, checked once more) and records the result
-    in the log and in the boundary's INDEX entry (`parse_check`).
+    in the last 20 min is `live`, not a failure. **Incremental by default** (Nov 25: 110 s at 15:52Z, 292 s at 16:34Z
+    on lineage 11, growing): only keys whose current version was uploaded after the stamp
+    `archive/stamps/<prefix with / as +>.parsecheck` are read; the stamp is written only when a check ends OK, as
+    the listing's start minus 15 min (`JH_ARCHIVE_PC_MARGIN`, an upload in flight carries an earlier LastModified)
+    and never later than a `live` key's upload (it is read again next time). A key whose current version is older
+    than the stamp was read by an earlier OK check (S3 never adds a version below the current one; nothing is
+    deleted). No stamp or an unreadable one: a full run. `--full` reads every key and ignores the stamp. A cut
+    current version found by an incremental run fails exactly as in a full run. The result line starts with
+    `mode=full` or `mode=incremental since <stamp>, skipped N unchanged`. The `list-object-versions` listing is
+    always the whole prefix; only the reads shrink. The end-of-lineage sync (`sync --reason lineage-N-end`) runs
+    it with `--full --fix` after the upload (failures re-uploaded from a fresh link of the local file, checked once
+    more) and records the result in the log and in the boundary's INDEX entry (`parse_check`, with `mode`).
 - **"As it is written"** means: a file the running lineage writes is in S3 within about 15 minutes plus one pass
   (a pass starts every 15 min; worst case about 30 min). A full compare of a lineage's run dir near its end
   (about 700k files) takes 20+ minutes; that pass is longer, and the lag stays under the 45-minute check.

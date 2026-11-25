@@ -19,7 +19,9 @@
 #   archive.sh ensure-bucket                     (re)apply versioning, BPA, encryption, lifecycle, policy, tags
 #   archive.sh lifecycle-check                   read-only: the bucket's live lifecycle vs what ensure-bucket applies
 #                                                (one rule, storage class only); any expiration fails; exit 0 / 1
-#   archive.sh parse-check <prefix> [--fix]      the current version of every multi-version *.json parses
+#   archive.sh parse-check <prefix> [--full] [--fix]
+#                                                the current version of every multi-version *.json parses; by default
+#                                                only keys uploaded since the last OK check (stamp), --full: all
 #   archive.sh sources                           print the prefix -> source table
 #
 # Rules: never deletes anything (no --delete); no version is ever expired (overseer, Nov 25 2026 16:08Z: the lifecycle
@@ -169,11 +171,13 @@ def stat2(p):
         return None
 
 def stage_link(srcpath, dst):
-    """Hard link srcpath at dst (staging dir only); a symlink when they are on different filesystems or
-    JH_ARCHIVE_STAGE_LINK=symlink. Returns 'hard', 'sym' or None (the source vanished)."""
+    """Hard link srcpath at dst (staging dir only); a symlink when they are on different filesystems,
+    JH_ARCHIVE_STAGE_LINK=symlink, or the prefix's policy says symlink (JH_STAGE_POLICY, set by stage_policy in the
+    shell: hard links only for the running lineage and the live-state prefixes; a hard link changes the source's ctime,
+    which stage/seedcheck.py's cache of an ended lineage keys on). Returns 'hard', 'sym' or None (the source vanished)."""
     import errno
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    if os.environ.get("JH_ARCHIVE_STAGE_LINK") != "symlink":
+    if os.environ.get("JH_ARCHIVE_STAGE_LINK") != "symlink" and os.environ.get("JH_STAGE_POLICY", "hard") == "hard":
         try:
             os.link(srcpath, dst, follow_symlinks=False)
             return "hard"
@@ -350,10 +354,18 @@ elif cmd == "whole":              # kind(stage|full) snap linkstat src stage sta
     os.replace(mff + ".tmp", mff)
     print(reup, len(still), len(noans))
 
-elif cmd == "parseplan":          # versions.tsv includes-out keys-out -> "json_keys multi bytes"
+elif cmd == "parseplan":          # versions.tsv includes-out keys-out -> "json_keys multi bytes skipped"
     # versions.tsv: IsLatest<TAB>Size<TAB>LastModified<TAB>Key per version (list-object-versions --output text).
     # Only a rewritten file (more than one version) can have been cut off: plan to read the CURRENT version of each.
-    import collections
+    # PC_SINCE (epoch; empty = full): incremental, only keys whose current version was uploaded after it (a key whose
+    # current version is older was read by an earlier check that ended OK: S3 never puts a new version below the
+    # current one, and nothing is ever deleted); the others are counted as skipped.
+    import calendar, collections
+    def epoch(lm):
+        try:
+            return calendar.timegm(time.strptime(lm[:19], "%Y-%m-%dT%H:%M:%S"))
+        except ValueError:
+            return None
     nver, cur = collections.Counter(), {}
     for l in lines(a[0]):
         p = l.split("\t", 3)
@@ -363,6 +375,10 @@ elif cmd == "parseplan":          # versions.tsv includes-out keys-out -> "json_
         if p[0] == "True":
             cur[p[3]] = (int(p[1]), p[2])
     multi = sorted(k for k, n in nver.items() if n > 1 and k in cur)
+    since, skipped = os.environ.get("PC_SINCE", ""), 0
+    if since:
+        keep = [k for k in multi if (epoch(cur[k][1]) is None or epoch(cur[k][1]) > float(since))]
+        skipped, multi = len(multi) - len(keep), keep
     esc = lambda s: s.replace("[", "\0").replace("*", "[*]").replace("?", "[?]").replace("\0", "[[]")
     pre = os.environ["PC_PREFIX"].rstrip("/") + "/"
     # one download per directory group (4 levels under the prefix): aws matches every listed key against every
@@ -375,7 +391,7 @@ elif cmd == "parseplan":          # versions.tsv includes-out keys-out -> "json_
     with open(a[2], "w") as f:
         for k in multi:
             f.write(json.dumps([k, cur[k][0], cur[k][1]]) + "\n")
-    print(len(nver), len(multi), sum(cur[k][0] for k in multi))
+    print(len(nver), len(multi), sum(cur[k][0] for k in multi), skipped)
 
 elif cmd == "parsecheck":         # keys-file download-dir local-dir running(0|1) result-out bad-out
     import calendar
@@ -383,6 +399,8 @@ elif cmd == "parsecheck":         # keys-file download-dir local-dir running(0|1
     pre = os.environ["PC_PREFIX"].rstrip("/") + "/"
     now, LIVE = time.time(), 1200
     ok, cut, live, same, unread, nbytes = [], [], [], [], [], 0
+    since, skipped = os.environ.get("PC_SINCE", ""), int(os.environ.get("PC_SKIPPED") or 0)
+    live_lm = []
     def parses(p):
         try:
             with open(p, "rb") as f:
@@ -407,17 +425,28 @@ elif cmd == "parsecheck":         # keys-file download-dir local-dir running(0|1
         except ValueError:
             t = 0
         if running and (now - t < LIVE or (ls and now - ls[1] / 1e9 < LIVE)):
-            live.append(k)
+            live.append(k); live_lm.append(t)
         else:
             cut.append(k)
     res = {"prefix": pre.rstrip("/"), "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "multi_version_json": len(keys),
            "read": len(keys) - len(unread), "bytes": nbytes, "parse_ok": len(ok), "cut_off": len(cut), "live": len(live),
-           "local_not_json": len(same), "unread": len(unread), "running": running}
+           "local_not_json": len(same), "unread": len(unread), "running": running,
+           "mode": "incremental" if since else "full", "skipped_unchanged": skipped}
+    if since:
+        res["since"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(since)))
+    # the stamp the next incremental run starts from, if this one ends OK: the listing's start minus a margin (an upload
+    # in flight at listing time carries an earlier LastModified), and never past a live key (read again next time)
+    nxt = float(os.environ.get("PC_START") or now) - float(os.environ.get("PC_MARGIN") or 900)
+    if live_lm:
+        nxt = min(nxt, min(live_lm) - 1)
+    res["next_since"] = int(nxt)
     json.dump(res, open(a[4], "w"))
     with open(a[5], "w") as f:
         for k in cut + unread:
             f.write(k[len(pre):] + "\n")
-    print(f"parse-check {res['prefix']}: {len(keys)} json with more than one version, read {res['read']} "
+    mode = (f"incremental since {res['since']}, skipped {skipped} unchanged" if since
+            else "full, skipped 0 unchanged")
+    print(f"parse-check {res['prefix']}: mode={mode}; {len(keys)} json with more than one version, read {res['read']} "
           f"({nbytes} bytes): whole {len(ok)}, cut off {len(cut)}, live {len(live)}, not json locally either "
           f"{len(same)}, unread {len(unread)} -> {'FAIL' if cut or unread else 'OK'}")
     for k in cut:
@@ -871,13 +900,36 @@ fast_set() {
   done < <(sources)
 }
 
+# How a prefix's files are staged (Hegemon, Nov 25): a hard link changes the source file's ctime (on link and again on
+# unlink), and stage/seedcheck.py keys its per-source cache on (path, size, mtime_ns, ctime_ns, inode) of every json of
+# an ENDED lineage's run dir. The cut-off race hard links fix exists only for files that can still be replaced, so:
+#   hard     the running lineage's run dir (runs/lineage-N without ended.json that active_lineage_dir picks: highest N
+#            with ADOPTION-RULE.md and no ended.json) and the live-state prefixes (FAST_STATIC: fleet, notes, other/...)
+#   symlink  everything else: any runs/* with ended.json (decided by ended.json, as fast_set, active_lineage_dir and
+#            parse-check's `running` do), any other runs/* dir, any other prefix.
+# Decided right before each staging step (diff, the same-pass re-upload, parse-check --fix), not at the walk, so a
+# lineage that ends during a pass is symlinked from that point on. Links the in-flight pass made before ended.json
+# appeared stay hard links until its staging is removed (at most one pass, <= ~20 min, after the end; the unlink changes
+# their ctime once more). That is fine: the lineage's files no longer change after the end, and a seed check caches
+# the lineage only at a later freeze; one that cached it inside that window would read it cold once, never wrongly.
+stage_policy() {  # prefix src -> hard|symlink
+  local active
+  case $1 in
+    runs/*)
+      [ -f "$2/ended.json" ] && { echo symlink; return; }
+      active=$(active_lineage_dir)
+      if [ -n "$active" ] && [ "$1" = "runs/${active##*/}" ]; then echo hard; else echo symlink; fi;;
+    *) case $FAST_STATIC_N in *" $1 "*) echo hard;; *) echo symlink;; esac;;
+  esac
+}
+
 # One fast-lane prefix. Incremental: walk (lstat only) -> diff against the manifest of what was uploaded -> symlink
 # the new/changed files into a staging dir -> `aws s3 cp --recursive` of it (no S3 listing). Full: `aws s3 sync`
 # (lists the prefix). Either way the manifest becomes the walk taken BEFORE the upload, minus anything aws skipped
 # (a file that vanished meanwhile is not an error), and only when the upload succeeded.
 fast_one() {  # prefix src prunes full(0|1)
   local prefix=$1 src=$2 prunes=$3 full=$4 s ex mf snap pf out stage base st rc=0 n b bad mode lf t0 t1 g args=()
-  local lsf gone stage2 nhard=0 nsym=0 reup=0 still=0 noans=0
+  local lsf gone stage2 nhard=0 nsym=0 reup=0 still=0 noans=0 policy
   [ -d "$src" ] || { log "skip $prefix: $src missing"; return 0; }
   s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt; mf=$ADIR/manifests/$s.tsv
   [ -f "$mf" ] || full=1
@@ -900,8 +952,9 @@ fast_one() {  # prefix src prunes full(0|1)
   else
     mode=incremental stage=$ADIR/staging/$s.d base=$stage
     rm -rf --one-file-system -- "$stage"; mkdir -p "$stage"      # only our own links live here (rm removes links, not data)
-    read -r n b nhard nsym < <(timeout 600 python3 -c "$PYH" diff "$mf" "$snap" "$src" "$stage" "$lsf" "$gone")
-    [ "${nsym:-0}" != 0 ] && log "fast $prefix: staged ${nsym} file(s) as symlinks, not hard links (another filesystem or JH_ARCHIVE_STAGE_LINK=symlink): a file replaced during the upload can go up cut off; the size check catches json"
+    policy=$(stage_policy "$prefix" "$src")
+    read -r n b nhard nsym < <(JH_STAGE_POLICY=$policy timeout 600 python3 -c "$PYH" diff "$mf" "$snap" "$src" "$stage" "$lsf" "$gone")
+    [ "${nsym:-0}" != 0 ] && [ "$policy" = hard ] && log "fast $prefix: staged ${nsym} file(s) as symlinks, not hard links (another filesystem or JH_ARCHIVE_STAGE_LINK=symlink): a file replaced during the upload can go up cut off; the size check catches json"
     : > "$out"
     if [ "${n:-0}" -gt 0 ]; then
       T=$SYNC_TIMEOUT aws_ s3 cp "$stage/" "s3://$BUCKET/$prefix/" --recursive --only-show-errors > "$out" 2>&1; rc=$?
@@ -914,7 +967,8 @@ fast_one() {  # prefix src prunes full(0|1)
   # retries them); a failure is an error only when the file is still there unchanged. Any other rc: nothing kept.
   if [ $rc -le 2 ] && [ "${fatal:-1}" = 0 ] && [ -n "$hard" ] && { [ $rc -eq 0 ] || [ $((hard + soft)) -gt 0 ]; }; then
     # same-pass size check: json changed during the upload whose S3 size differs from the file -> uploaded again once
-    if read -r reup still noans < <(timeout 420 python3 -c "$PYH" whole "$([ "$mode" = full ] && echo full || echo stage)" \
+    policy=$(stage_policy "$prefix" "$src")
+    if read -r reup still noans < <(JH_STAGE_POLICY=$policy timeout 420 python3 -c "$PYH" whole "$([ "$mode" = full ] && echo full || echo stage)" \
          "$snap" "$lsf" "$src" "${stage:-$src}" "$stage2" "$mf.new" "$BUCKET" "$prefix" "$LOG") && [ -n "$noans" ]; then
       [ "$noans" != 0 ] && log "fast $prefix: no size answer from S3 for $noans json within the cap; left out of the manifest (next pass)"
       mv -f "$mf.new" "$mf"; [ "$hard" = 0 ] && rc=0 || rc=1
@@ -933,7 +987,7 @@ fast_one() {  # prefix src prunes full(0|1)
   send_meta "$ex" "meta/excluded/$s.txt"
   [ -s "$ADIR/excluded/$s.build.txt" ] && send_meta "$ADIR/excluded/$s.build.txt" "meta/excluded/$s.build.txt"
   REC_THROUGH=$t0 REC_FULL=$full REC_MODE=$mode REC_LANE=fast record "$prefix" "$src" "$rc" $st "$(wc -l < "$ex")"
-  log "fast $prefix <- $src mode=$mode rc=$rc aws_rc=$arc $([ "$mode" = full ] && echo "compared" || echo "uploaded")=${n:-0} bytes=${b:-0} set=${st% *} hard=$hard soft=$soft reup=${reup:-0} still=${still:-0} secs=$(( $(date +%s) - t1 ))"
+  log "fast $prefix <- $src mode=$mode rc=$rc aws_rc=$arc $([ "$mode" = full ] && echo "compared" || echo "uploaded")=${n:-0} bytes=${b:-0} set=${st% *} hard=$hard soft=$soft reup=${reup:-0} still=${still:-0} link=${policy:-none} secs=$(( $(date +%s) - t1 ))"
   return $rc
 }
 
@@ -968,7 +1022,7 @@ lane_fast() {  # [boundary]
     local gen; gen=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("gen",""))' \
       "$ROOT/runs/$LINEAGE/state.json" 2>/dev/null)
     PC_RESULT='{}'
-    if [ -d "$ROOT/runs/$LINEAGE" ]; then cmd_parse_check "runs/$LINEAGE" --fix >/dev/null || fail=$((fail + 1)); fi
+    if [ -d "$ROOT/runs/$LINEAGE" ]; then cmd_parse_check "runs/$LINEAGE" --full --fix >/dev/null || fail=$((fail + 1)); fi
     write_index boundary "$LINEAGE" "$gen" "$REASON" "$PC_RESULT"; log "boundary $LINEAGE generation=$gen recorded (reason=$REASON)"
   else
     write_index
@@ -1062,19 +1116,27 @@ print(calendar.timegm(time.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")) if ts else 0)' "$
   return $rc
 }
 
-# Whole-file check (overseer, Nov 25):  archive.sh parse-check <prefix> [--fix]
+# Whole-file check (overseer, Nov 25):  archive.sh parse-check <prefix> [--full] [--fix]
 # Only a rewritten file can have been cut off, so: the *.json keys under <prefix> with more than one version in S3
 # (list-object-versions, one listing), read the CURRENT version of each (one capped `s3 cp --recursive` per directory group,
 # the fast lane's bandwidth config) and parse it. Exit 1 if any is cut off or could not be read. On a running lineage a
 # failure on a file changed in the last 20 min is "live", not a failure. --fix (the end-of-lineage sync): re-upload the
-# failures from a fresh hard link of the local file and check once more. Result: archive log + PC_RESULT (json).
-parse_check_once() {  # prefix localdir running tmp -> rc; writes $tmp/result.json, $tmp/bad.txt
-  local prefix=$1 local_dir=$2 running=$3 tmp=$4 inc=() chunk=0 n=0 g rc
+# failures from a fresh link of the local file (stage_policy) and check once more. Result: archive log + PC_RESULT (json).
+# Incremental by default (overseer, Nov 25 16:4xZ: 292 s on lineage 11 and growing): only keys whose current version
+# was uploaded after the stamp stamps/<prefix>.parsecheck, written when a check ends OK (listing start minus
+# PC_MARGIN, never past a live key). No stamp / unreadable stamp: full. --full: every key, stamp ignored (and
+# rewritten on OK). The lineage-end boundary sync runs --full --fix. The listing is always the whole prefix.
+PC_MARGIN=${JH_ARCHIVE_PC_MARGIN:-900}
+parse_check_once() {  # prefix localdir running tmp since -> rc; writes $tmp/result.json, $tmp/bad.txt
+  local prefix=$1 local_dir=$2 running=$3 tmp=$4 since=$5 inc=() chunk=0 n=0 g rc skipped t0
   rm -rf --one-file-system -- "$tmp/d"; mkdir -p "$tmp/d"
+  t0=$(date +%s)
   T=1800 aws_ s3api list-object-versions --bucket "$BUCKET" --prefix "$prefix/" \
     --query 'Versions[?ends_with(Key, `.json`)].[IsLatest,Size,LastModified,Key]' --output text > "$tmp/versions.tsv" 2>>"$LOG" \
     || { log "parse-check $prefix: listing versions failed"; return 2; }
-  PC_PREFIX=$prefix python3 -c "$PYH" parseplan "$tmp/versions.tsv" "$tmp/inc.txt" "$tmp/keys.jsonl" > "$tmp/plan" || return 2
+  PC_PREFIX=$prefix PC_SINCE=$since python3 -c "$PYH" parseplan "$tmp/versions.tsv" "$tmp/inc.txt" "$tmp/keys.jsonl" \
+    > "$tmp/plan" || return 2
+  read -r _ _ _ skipped < "$tmp/plan"
   local grp="" cur=""
   flush_chunk() {
     [ ${#inc[@]} -gt 0 ] || return 0
@@ -1088,32 +1150,53 @@ parse_check_once() {  # prefix localdir running tmp -> rc; writes $tmp/result.js
     [ ${#inc[@]} -ge 1000 ] && flush_chunk
   done < "$tmp/inc.txt"
   flush_chunk
-  PC_PREFIX=$prefix timeout 600 python3 -c "$PYH" parsecheck "$tmp/keys.jsonl" "$tmp/d" "$local_dir" "$running" \
+  PC_PREFIX=$prefix PC_SINCE=$since PC_SKIPPED=${skipped:-0} PC_START=$t0 PC_MARGIN=$PC_MARGIN timeout 600 \
+    python3 -c "$PYH" parsecheck "$tmp/keys.jsonl" "$tmp/d" "$local_dir" "$running" \
     "$tmp/result.json" "$tmp/bad.txt" > "$tmp/report"; rc=$?
   return $rc
 }
 
+# The incremental stamp: one JSON line {"since": <epoch>, ...}; prints the epoch, nothing when missing or unreadable.
+pc_stamp_read() {
+  python3 -c 'import json, sys
+try:
+    v = json.load(open(sys.argv[1]))["since"]; assert isinstance(v, int) and v > 0; print(v)
+except Exception:
+    pass' "$1" 2>/dev/null
+}
+
 cmd_parse_check() {
-  local prefix="" fix=0 local_dir running=0 tmp rc s n
-  while [ $# -gt 0 ]; do case $1 in --fix) fix=1; shift;; *) prefix=${1%/}; shift;; esac; done
-  [ -n "$prefix" ] || die "usage: parse-check <prefix> [--fix]"
+  local prefix="" fix=0 full=0 local_dir running=0 tmp rc s n stamp since="" first_rc=""
+  while [ $# -gt 0 ]; do case $1 in --fix) fix=1; shift;; --full) full=1; shift;; *) prefix=${1%/}; shift;; esac; done
+  [ -n "$prefix" ] || die "usage: parse-check <prefix> [--full] [--fix]"
+  stamp=$ADIR/stamps/$(safe "$prefix").parsecheck
+  [ $full = 1 ] || since=$(pc_stamp_read "$stamp")
+  [ $full = 0 ] && [ -z "$since" ] && [ -e "$stamp" ] && log "parse-check $prefix: stamp $stamp unreadable; full run"
   [ -n "${AWS_CONFIG_FILE:-}" ] && [ "$AWS_CONFIG_FILE" = "$ADIR/aws-config-fast" ] || use_bw fast
   local_dir=$(sources | awk -F'|' -v p="$prefix" '$1 == p {print $2; exit}')
   [ -n "$local_dir" ] || local_dir=$ROOT/$prefix
   case $prefix in runs/lineage-*) [ -d "$local_dir" ] && [ ! -f "$local_dir/ended.json" ] && running=1;; esac
   tmp=$(mktemp -d -p "$ADIR/staging" parse.XXXXXX)
-  parse_check_once "$prefix" "$local_dir" "$running" "$tmp"; rc=$?
+  parse_check_once "$prefix" "$local_dir" "$running" "$tmp" "$since"; rc=$?
   cat "$tmp/report" 2>/dev/null
   if [ $rc -eq 1 ] && [ $fix = 1 ] && [ -s "$tmp/bad.txt" ]; then
     s=$(safe "$prefix"); mkdir -p "$tmp/re"
-    n=$(timeout 300 python3 -c "$PYH" relink "$tmp/bad.txt" "$local_dir" "$tmp/re")
+    n=$(JH_STAGE_POLICY=$(stage_policy "$prefix" "$local_dir") timeout 300 python3 -c "$PYH" relink "$tmp/bad.txt" "$local_dir" "$tmp/re")
     log "parse-check $prefix: $(head -c 300 "$tmp/report" | head -1); re-uploading ${n:-0} from local"
     [ "${n:-0}" -gt 0 ] && T=900 aws_ s3 cp "$tmp/re/" "s3://$BUCKET/$prefix/" --recursive --only-show-errors >> "$LOG" 2>&1
     rm -rf --one-file-system -- "$tmp/re"
-    parse_check_once "$prefix" "$local_dir" "$running" "$tmp"; rc=$?
+    parse_check_once "$prefix" "$local_dir" "$running" "$tmp" "$since"; rc=$?
     echo "after re-upload:"; cat "$tmp/report" 2>/dev/null
   fi
   PC_RESULT=$(cat "$tmp/result.json" 2>/dev/null || echo '{"error": "no result"}')
+  if [ $rc -eq 0 ]; then                       # only a check that ended OK advances the stamp
+    python3 -c 'import json, sys, time
+r = json.load(open(sys.argv[1])); n = int(r["next_since"])
+row = {"since": n, "since_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(n)), "mode": r.get("mode"),
+       "written": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+open(sys.argv[2], "w").write(json.dumps(row) + "\n")' "$tmp/result.json" "$stamp.tmp" && mv -f "$stamp.tmp" "$stamp" \
+      || log "parse-check $prefix: stamp not written"
+  fi
   log "$(head -1 "$tmp/report" 2>/dev/null || echo "parse-check $prefix: rc=$rc (no report)")$([ $fix = 1 ] && echo " (with --fix)")"
   rm -rf --one-file-system -- "$tmp"
   return $rc

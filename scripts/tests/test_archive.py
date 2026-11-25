@@ -322,7 +322,7 @@ class ArchiveLanes(unittest.TestCase):
         key = "runs/lineage-3/rounds/s/_lanes/state.json"
         self.assertEqual(json.loads(self.obj(key))["v"], 1)                  # the old file, whole (hard link)
         self.assertTrue(all(json.loads(v) for v in self.versions(key)))
-        self.assertRegex(self.pass_line(), r" reup=0 still=0 ")
+        self.assertRegex(self.pass_line(), r" reup=0 still=0 link=hard ")
         self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)   # the new one next pass
         self.assertEqual(json.loads(self.obj(key))["v"], 2)
 
@@ -429,7 +429,8 @@ class ArchiveLanes(unittest.TestCase):
         self.assertIn("3 json with more than one version, read 3", r.stdout)
         self.assertIn("whole 2, cut off 0, live 0, not json locally either 1, unread 0 -> OK", r.stdout)
         self.put_version("runs/lineage-1/x.json", cut)                         # a cut-off CURRENT version
-        r = self.run_sh("parse-check", "runs/lineage-1")
+        now = dict(self.env, FAKE_AWS_LM=time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()))  # uploaded now
+        r = self.run_sh("parse-check", "runs/lineage-1", env=now)
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("cut off: runs/lineage-1/x.json", r.stdout)
         # on a running lineage, a file changed in the last 20 min is live, not a failure
@@ -440,7 +441,7 @@ class ArchiveLanes(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("live (changed in the last 20 min): runs/lineage-3/rounds/live.json", r.stdout)
         # --fix: re-uploaded from the local file, checked again
-        r = self.run_sh("parse-check", "runs/lineage-1", "--fix")
+        r = self.run_sh("parse-check", "runs/lineage-1", "--fix", env=now)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(self.obj("runs/lineage-1/x.json"), good)
         self.assertEqual(os.stat(self.root / "runs/lineage-1/x.json").st_nlink, 1)
@@ -459,6 +460,136 @@ class ArchiveLanes(unittest.TestCase):
         log = (self.adir / "archive.log").read_text()
         self.assertIn("re-uploading 1 from local", log)
         self.assertIn("(with --fix)", log)
+
+    # --- parse-check: only what changed since the last OK check; full at lineage end (overseer, Nov 25) -----------
+    def pc_stamp(self, prefix="runs/lineage-1"):
+        p = self.adir / "stamps" / (prefix.replace("/", "+") + ".parsecheck")
+        return p.read_text() if p.exists() else None
+
+    def pc_setup(self):
+        good, cut = b'{"a": 1, "b": [1, 2, 3]}', b'{"a": 1, "b": [1,'
+        for k in ("x", "y"):
+            w(self.root / f"runs/lineage-1/{k}.json", good.decode())
+            self.put_version(f"runs/lineage-1/{k}.json", cut)
+            self.put_version(f"runs/lineage-1/{k}.json", good)
+        return good, cut
+
+    def test_parse_check_incremental_skips_unchanged_and_catches_changed(self):
+        good, cut = self.pc_setup()
+        old = dict(self.env, FAKE_AWS_LM="2026-11-25T14:00:00+00:00")
+        r = self.run_sh("parse-check", "runs/lineage-1", env=old)               # no stamp: full
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("mode=full, skipped 0 unchanged; 2 json with more than one version, read 2", r.stdout)
+        st = json.loads(self.pc_stamp())
+        self.assertLess(abs(st["since"] - (time.time() - 900)), 60)           # listing start minus the margin
+        self.calls()
+        r = self.run_sh("parse-check", "runs/lineage-1", env=old)               # nothing uploaded since: all skipped
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"mode=incremental since {st['since_iso']}, skipped 2 unchanged; 0 json", r.stdout)
+        self.assertEqual([c for c in self.calls() if c.startswith("s3 cp s3://")], [])   # nothing read
+        # a cut CURRENT version uploaded after the stamp: read and failed exactly as a full run fails
+        self.put_version("runs/lineage-1/x.json", cut)
+        before = self.pc_stamp()
+        now = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
+        r = self.run_sh("parse-check", "runs/lineage-1", env=dict(self.env, FAKE_AWS_LM=now))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("mode=incremental since", r.stdout)
+        self.assertIn("cut off: runs/lineage-1/x.json", r.stdout)
+        self.assertEqual(self.pc_stamp(), before)                                # a failed run does not advance it
+        r = self.run_sh("parse-check", "runs/lineage-1", env=old)               # still before the stamp: skipped
+        self.assertEqual(r.returncode, 0, r.stdout)
+        before = self.pc_stamp()
+        r = self.run_sh("parse-check", "runs/lineage-1", "--full", env=old)     # --full ignores the stamp
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("mode=full, skipped 0 unchanged; 2 json with more than one version, read 2", r.stdout)
+        self.assertIn("cut off: runs/lineage-1/x.json", r.stdout)
+        self.assertEqual(self.pc_stamp(), before)
+        # a missing or unreadable stamp is a full run
+        (self.adir / "stamps/runs+lineage-1.parsecheck").write_text("garbage")
+        r = self.run_sh("parse-check", "runs/lineage-1", env=old)
+        self.assertIn("mode=full", r.stdout)
+        self.assertIn("parsecheck unreadable; full run", (self.adir / "archive.log").read_text())
+        (self.adir / "stamps/runs+lineage-1.parsecheck").unlink()
+        r = self.run_sh("parse-check", "runs/lineage-1", env=old)
+        self.assertIn("mode=full", r.stdout)
+
+    def test_parse_plan_keeps_only_keys_uploaded_since_the_stamp(self):
+        # mixed LastModified (the fake bucket gives one for all): the plan step alone
+        src = SCRIPT.read_text()
+        pyh = src.split("read -r -d '' PYH <<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+        d = self.tmp / "plan"
+        d.mkdir()
+        rows = [("False", 5, "2026-11-25T14:00:00+00:00", "runs/lineage-1/old.json"),
+                ("True", 9, "2026-11-25T15:00:00+00:00", "runs/lineage-1/old.json"),     # current before the stamp
+                ("False", 5, "2026-11-25T15:00:00+00:00", "runs/lineage-1/new.json"),
+                ("True", 9, "2026-11-25T16:30:00+00:00", "runs/lineage-1/new.json"),     # current after it
+                ("True", 9, "2026-11-25T16:30:00+00:00", "runs/lineage-1/one.json")]     # one version: never read
+        (d / "v.tsv").write_text("".join("\t".join(map(str, r)) + "\n" for r in rows))
+        import calendar
+        since = str(calendar.timegm(time.strptime("2026-11-25T16:00:00", "%Y-%m-%dT%H:%M:%S")))
+        for s, want, skipped in ((since, ["runs/lineage-1/new.json"], "1"), ("", ["runs/lineage-1/new.json",
+                                                                              "runs/lineage-1/old.json"], "0")):
+            p = subprocess.run(["python3", "-c", pyh, "parseplan", str(d / "v.tsv"), str(d / "inc"), str(d / "keys")],
+                               env=dict(os.environ, PC_PREFIX="runs/lineage-1", PC_SINCE=s), capture_output=True,
+                               text=True, timeout=30)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(p.stdout.split()[3], skipped)
+            self.assertEqual([json.loads(l)[0] for l in (d / "keys").read_text().splitlines()], want)
+
+    def test_lineage_end_sync_parse_check_is_full(self):
+        good, cut = self.pc_setup()
+        same_size_cut = b'{"a": 1, "b": [1, 2, 3'.ljust(len(good), b" ")    # the boundary's s3 sync cannot see it
+        w(self.root / "runs/lineage-1/y.json", good.decode(), 600)
+        self.put_version("runs/lineage-1/y.json", same_size_cut)                 # cut current, uploaded "long ago"
+        sd = self.adir / "stamps"
+        sd.mkdir(parents=True, exist_ok=True)
+        (sd / "runs+lineage-1.parsecheck").write_text(json.dumps({"since": int(time.time()) + 3600}) + "\n")
+        r = self.run_sh("sync", "--reason", "lineage-1-end")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        row = self.state()["boundaries"]["lineage-1"][-1]["parse_check"]
+        self.assertEqual((row["mode"], row["skipped_unchanged"], row["multi_version_json"], row["cut_off"]), ("full", 0, 2, 0))
+        self.assertEqual(self.obj("runs/lineage-1/y.json"), good)               # found despite the future stamp, fixed
+        self.assertIn("re-uploading 1 from local", (self.adir / "archive.log").read_text())
+        self.assertIn('"mode": "full"', self.pc_stamp())                         # OK after --fix: stamp written
+
+    # --- staging: hard links only where a file can still be replaced (Hegemon, Nov 25: seedcheck keys on ctime) ----
+    def test_ended_lineage_is_staged_by_symlink_and_keeps_its_ctime(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)   # lineage 1: first pass, full
+        p = w(self.root / "runs/lineage-1/late/x.json", '{"late": 1}')
+        t = time.time() + 120                                                     # back in the fast lane (ended again)
+        os.utime(self.root / "runs/lineage-1/ended.json", (t, t))
+        q = w(self.l3("rounds/new.json"), '{"n": 1}')
+        before, qbefore = os.stat(p), os.stat(q)
+        time.sleep(0.05)
+        r = self.run_sh("sync", "--lane", "fast")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        after = os.stat(p)
+        self.assertEqual((after.st_ctime_ns, after.st_nlink, after.st_ino), (before.st_ctime_ns, 1, before.st_ino))
+        self.assertEqual(self.obj("runs/lineage-1/late/x.json"), b'{"late": 1}')
+        self.assertRegex(self.pass_line("runs/lineage-1"), r"mode=incremental .* uploaded=2 .* link=symlink ")   # x.json + ended.json
+        self.assertRegex(self.pass_line(), r"mode=incremental .* link=hard ")
+        self.assertNotEqual(os.stat(q).st_ctime_ns, qbefore.st_ctime_ns)          # the running lineage: hard link
+        self.assertEqual(os.stat(q).st_nlink, 1)
+        self.assertNotIn("as symlinks, not hard links", (self.adir / "archive.log").read_text())
+
+    def test_running_lineage_and_live_state_use_hard_links(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        w(self.root / "fleet/new.json", "{}")
+        w(self.l3("rounds/r5.json"), "{}")
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        self.assertRegex(self.pass_line("fleet"), r" link=hard ")
+        self.assertRegex(self.pass_line(), r" link=hard ")
+
+    def test_parse_check_fix_on_an_ended_lineage_keeps_ctime(self):
+        good, cut = self.pc_setup()
+        self.put_version("runs/lineage-1/x.json", cut)
+        p = self.root / "runs/lineage-1/x.json"
+        before = os.stat(p)
+        time.sleep(0.05)
+        r = self.run_sh("parse-check", "runs/lineage-1", "--fix")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.obj("runs/lineage-1/x.json"), good)
+        self.assertEqual((os.stat(p).st_ctime_ns, os.stat(p).st_nlink), (before.st_ctime_ns, 1))
 
 
 # The bucket's one rule, as the real CLI prints it (scratch/ops/s3versions/lifecycle-before.json). Overseer, Nov 25 2026
