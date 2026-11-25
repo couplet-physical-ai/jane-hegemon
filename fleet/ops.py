@@ -214,7 +214,7 @@ def campaign_types(campaign: str | None, cls: str = "gpu") -> list[str] | None:
 
 def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=False,
                spot_type="persistent", st=None, tagged=None, cls="gpu", cpu_per_lane=None,
-               od_usd_h_cap=None, od_regions=None) -> dict:
+               od_usd_h_cap=None, od_regions=None, only_types=None) -> dict:
     types = class_types(cls, types or campaign_types(campaign, cls))
     for r in regions or []:
         why = config.region_refusal(r, campaign)
@@ -236,7 +236,8 @@ def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=F
     p = planner.make_plan(lanes, hours, own, head, spot, regions, types, allow_od, spot_type,
                           guests=guest_spare(st) if cls == "gpu" else [], cpu_per_lane=cpu_per_lane,
                           **({"od_usd_h_cap": float(od_usd_h_cap)} if od_usd_h_cap is not None else {}),
-                          **({"od_regions": od_regions} if od_regions else {}))
+                          **({"od_regions": od_regions} if od_regions else {}),
+                          **({"only_types": list(only_types)} if only_types else {}))
     p["quota"] = qrows
     p["campaign"] = campaign
     p["ebs_usd_h_per_box"] = EBS_USD_H
@@ -400,11 +401,12 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
     hours_eff = min(hours, config.MAX_HOURS)
     if hours > config.MAX_HOURS:
         log(f"note: shutoff-at is capped at {config.MAX_HOURS} h; keep the campaign alive with `extend`")
+    only = list(types) if types else None   # an explicit --type: only boxes of these types (no guest, no other restart)
     types = class_types(cls, types or campaign_types(campaign, cls))   # D114: the plan, ladder and prices alike
     check_account()
     st, rec = _sync()
     p = build_plan(lanes, hours, campaign, regions, types, allow_od, spot_type, st, rec["tagged"], cls, cpu_per_lane,
-                   od_usd_h_cap, od_regions)
+                   od_usd_h_cap, od_regions, only_types=only)
     acts = [i for i in p["items"] if i["action"] in ("start", "launch")]
     n_cpu = sum(1 for i in acts if config.is_cpu_type(i["type"]))
     est = p["est_usd"] + (len(acts) - n_cpu) * EBS_USD_H * hours + n_cpu * CPU_EBS_USD_H * hours

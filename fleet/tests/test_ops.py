@@ -78,6 +78,20 @@ class QuotaPlanTest(FleetTest):
         p = plan.make_plan(40, 2, own, head, {}, ["us-east-2", "us-west-2"], ["g7.8xlarge"])
         self.assertEqual(p["shortfall"], 40 - 18)          # refuses to plan beyond headroom
 
+    def test_an_explicit_type_restores_that_type_only(self):
+        """D122 addendum item 2 (the warm pool restoring a GPU kind: `fleet up --type g7e.4xlarge`): a stopped box of
+        another type is not started and a guest box's spare lanes are not used for it; without only_types as before."""
+        own = [{"id": "i-45", "state": "stopped", "region": "us-east-2", "type": "g7.8xlarge", "lifecycle": "spot",
+                "az": "us-east-2a", "vcpu": 32, "name": "jh-x-1"},
+               {"id": "i-60", "state": "running", "region": "us-east-2", "type": "g7e.4xlarge", "lifecycle": "spot",
+                "az": "us-east-2b", "vcpu": 16, "name": "jh-x-2", "lanes": 4}]
+        head = {("us-east-2", "G", "spot"): 64}
+        guests = [{"name": "shared", "region": "us-east-2", "lanes_free": 6}]
+        p = plan.make_plan(8, 2, own, head, {}, ["us-east-2"], ["g7e.4xlarge"], guests=guests, only_types=["g7e.4xlarge"])
+        self.assertEqual([(i["action"], i["type"]) for i in p["items"]], [("launch", "g7e.4xlarge")])
+        p = plan.make_plan(8, 2, own, head, {}, ["us-east-2"], ["g7e.4xlarge"], guests=guests)
+        self.assertEqual([i["action"] for i in p["items"]], ["guest"])   # before: a guest's spare lanes took the need
+
     def test_plan_restarts_cheapest_per_lane_first_and_honours_region(self):
         own = [{"id": f"i-{r}", "state": "stopped", "region": r, "type": "g7.8xlarge", "lifecycle": "spot",
                 "az": f"{r}c", "vcpu": 32, "name": f"jh-{r}"} for r in ("us-east-1", "us-east-2", "us-west-2")]
