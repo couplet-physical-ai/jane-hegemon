@@ -5,6 +5,8 @@
   gate starts. They must agree, else some generation would be judged by the old gate (no night term, no pooled
   baseline) by accident: the exam is refused (pack.ts nightGateFromGen throws at load; this is the same rule as a
   conformance row). Absent `night_gate`: [] (nothing to check).
+- `value_problems` (jh-l11-keycheck, in the key-set row): the values, as the code reads them (night_counts names and
+  counts, night_gate, the lean sigma_n floor, candidates_tested, champion_repeat.gate, night.resume_once).
 - `host_checks`: the conformance rows (stage/conformance.py host_checks) for the two keys.
 """
 from __future__ import annotations
@@ -87,6 +89,126 @@ def key_set_problems(exam: dict) -> list[str]:
     if not isinstance(per28, (int, float)) or isinstance(per28, bool) or per28 < 3:
         out.append(f"regression_gate.max_lost_per_28 {per28!r}: want >= 3 with the night gate (D119; 1 per 28 fails an "
                    "identical harness about 19 % of the time at 10 / 12 nights)")
+    return out + value_problems(exam)
+
+
+# jh-l11-keycheck (Nov 25): the VALUES of the lineage-11 keys, as the code reads them. Each check names the reader.
+NIGHT_COUNT_KEYS = ("champion_g0", "candidate", "null")   # stage/round.py arm_nights: nc["null"|"champion_g0"|"candidate"]
+# pack/nightgate.ts nightGateFor: the only night_gate keys it reads (any other key is never read)
+NIGHT_GATE_KEYS = ("sigma_n", "z", "repeat_nights", "min_baseline_nights", "min_candidate_nights", "max_baseline_drift",
+                   "drift_void", "from_gen")
+SIGMA_N_RANGE = (0.015, 0.05)
+SIGMA_N_FLOOR, SIGMA_N_FLOOR_LEAN, FULL_KNOWN_REPS = 0.020, 0.021, 6   # D122 item 3; lean = known dev reps below 6
+CANDIDATE_NIGHTS = (10, 14)   # D122 item 6 / Hegemon 07:21Z: n searched again, only raised, at most 14
+NULL_NIGHTS = 2               # D122 item 1: 2 fresh null nights every generation
+
+
+def _posint(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 1
+
+
+def _num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+
+
+def known_reps(exam: dict) -> int | None:
+    """Dev help-off reps of a known (non-regression) scenario, as stage/round.py dev_reps_of reads them: exam
+    dev_reps.default, else the exam's uniform reps (lineages 1-2). None when neither is an integer."""
+    dr = exam.get("dev_reps")
+    v = dr.get("default") if isinstance(dr, dict) and dr else exam.get("reps")
+    return v if _posint(v) else None
+
+
+def value_problems(exam: dict) -> list[str]:
+    """[] when every present lineage-11 key holds a value the code reads as written (a missing key is key_set_problems'
+    row). The night counts are checked for consistency, not for one count (Hegemon 07:21Z: 12 / 14 or 14 / 16)."""
+    out: list[str] = []
+    nc = exam.get("night_counts")
+    counts: dict[str, int] = {}
+    if nc is not None:
+        if not isinstance(nc, dict):
+            out.append(f"night_counts {nc!r}: want an object {{champion_g0, candidate, null}} (stage/round.py arm_nights)")
+        else:
+            for k in nc:
+                if k not in NIGHT_COUNT_KEYS:
+                    hint = "the code reads champion_g0" if k == "champion" else \
+                        f"the code reads only {', '.join(NIGHT_COUNT_KEYS)} (stage/round.py arm_nights)"
+                    out.append(f"night_counts.{k}: {hint}")
+            for k in NIGHT_COUNT_KEYS:
+                if k not in nc:
+                    out.append(f"night_counts.{k} missing: stage/round.py arm_nights reads it (generation 0's champion: "
+                               "champion_g0; every other candidate: candidate; the null: null)")
+                elif not _posint(nc[k]):
+                    out.append(f"night_counts.{k} {nc[k]!r}: want a positive integer")
+                else:
+                    counts[k] = nc[k]
+            if len(counts) == 3:
+                if counts["candidate"] != counts["champion_g0"]:
+                    out.append(f"night_counts.candidate {counts['candidate']} != night_counts.champion_g0 "
+                               f"{counts['champion_g0']}: want equal (the baseline is the champion's stored nights, the "
+                               "same count before and after a promotion)")
+                if not CANDIDATE_NIGHTS[0] <= counts["candidate"] <= CANDIDATE_NIGHTS[1]:
+                    out.append(f"night_counts.candidate {counts['candidate']}: want {CANDIDATE_NIGHTS[0]} to "
+                               f"{CANDIDATE_NIGHTS[1]} (D122 item 6: only raised from 10, at most 14)")
+                if counts["null"] != NULL_NIGHTS:
+                    out.append(f"night_counts.null {counts['null']}: want {NULL_NIGHTS} (D122 item 1)")
+    ng = exam.get("night_gate")
+    if ng is not None and not isinstance(ng, dict):
+        out.append(f"night_gate {ng!r}: want an object (pack/nightgate.ts nightGateFor)")
+    elif isinstance(ng, dict):
+        out += [f"night_gate.{k}: not read by the code (pack/nightgate.ts nightGateFor reads "
+                f"{', '.join(NIGHT_GATE_KEYS)})" for k in ng if k not in NIGHT_GATE_KEYS]
+        sn = ng.get("sigma_n")
+        if not _num(sn) or not SIGMA_N_RANGE[0] <= sn <= SIGMA_N_RANGE[1]:
+            out.append(f"night_gate.sigma_n {sn!r}: want a number in [{SIGMA_N_RANGE[0]}, {SIGMA_N_RANGE[1]}]")
+        else:
+            reps = known_reps(exam)
+            lean = reps is None or reps < FULL_KNOWN_REPS
+            floor = SIGMA_N_FLOOR_LEAN if lean else SIGMA_N_FLOOR
+            if sn < floor - 1e-12:
+                out.append(f"night_gate.sigma_n {sn}: want >= {floor} (D122 item 3; known dev reps "
+                           f"(dev_reps.default) {reps!r}: {'lean, below' if lean else 'not below'} {FULL_KNOWN_REPS})")
+        rn = ng.get("repeat_nights")
+        if rn != "all" and not _posint(rn):   # nightGateFor: "all" or an integer >= 1 (absent: 2, D126 ruling 4: state it)
+            out.append(f"night_gate.repeat_nights {rn!r}: state it, \"all\" or an integer >= 1 (D126: \"all\")")
+        for k in ("min_baseline_nights", "min_candidate_nights"):   # absent: nightGateFor's 10 / 8 (10 / 12 nights)
+            if not _posint(ng.get(k)):
+                out.append(f"night_gate.{k} {ng.get(k)!r}: state it, a positive integer (absent the code uses "
+                           f"{10 if k == 'min_baseline_nights' else 8}, written for 10 / 12 nights)")
+        if len(counts) == 3:
+            mb, mc = ng.get("min_baseline_nights"), ng.get("min_candidate_nights")
+            # the baseline m = the champion's stored nights + the null's (nightgate.ts pooledBaseline m: S + N); the
+            # champion is generation 0's (champion_g0 nights) until a promotion, a candidate's (candidate) after it
+            m = min(counts["champion_g0"], counts["candidate"]) + counts["null"]
+            if _posint(mb) and mb > m:
+                out.append(f"night_gate.min_baseline_nights {mb}: want <= champion_g0 + null = {m} (else every "
+                           "baseline is void: pack/nightgate.ts baselineStatus)")
+            if _posint(mc) and mc > counts["candidate"]:
+                out.append(f"night_gate.min_candidate_nights {mc}: want <= candidate = {counts['candidate']} (else no "
+                           "candidate is judged: pack/nightgate.ts nightVerdict)")
+        fg = ng.get("from_gen")
+        if fg is not None and not _posint(fg):
+            out.append(f"night_gate.from_gen {fg!r}: want an integer >= 1")
+        dv = ng.get("drift_void")
+        if dv is not None and not isinstance(dv, bool):   # nightGateFor reads drift_void === true: "true" is false
+            out.append(f"night_gate.drift_void {dv!r}: want true or false (the code reads only the boolean true)")
+        elif dv is True and not _num(ng.get("max_baseline_drift")):
+            out.append("night_gate.drift_void true needs night_gate.max_baseline_drift, a number (pack/nightgate.ts)")
+        for k in ("z", "max_baseline_drift"):
+            if ng.get(k) is not None and not _num(ng[k]):
+                out.append(f"night_gate.{k} {ng[k]!r}: want a number (pack/nightgate.ts nightGateFor)")
+    ct = exam.get("candidates_tested")
+    if ct is not None and not (_posint(ct) and ct == 1):
+        out.append(f"candidates_tested {ct!r}: want 1 (D122 item 2: one candidate per generation)")
+    cr = exam.get("champion_repeat")
+    if exam.get("night_gate") is not None and (not isinstance(cr, dict) or cr.get("gate") is not True):
+        g = cr.get("gate") if isinstance(cr, dict) else None
+        out.append(f"champion_repeat.gate {g!r}: want true (pack/nightgate.ts nightGateFromGenProblems reads gate === true)")
+    ro = (exam.get("night") or {}).get("resume_once") if isinstance(exam.get("night"), dict) else None
+    if isinstance(ro, dict):
+        w = ro.get("min_last_wins")   # night/resume.py check_key takes 0-168; D125 item 4: at least the ship floor
+        if isinstance(w, int) and not isinstance(w, bool) and w < 1:
+            out.append(f"night.resume_once.min_last_wins {w}: want a positive integer (D125 item 4: at least the ship floor)")
     return out
 
 
