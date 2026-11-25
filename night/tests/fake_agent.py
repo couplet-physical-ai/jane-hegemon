@@ -1,6 +1,7 @@
 """A stand-in for `phi -p` as Jane: writes r2 + its test, rehearses through the real client, writes a report.
 
-FAKE_MODE: ship (default) | lose | badtest | subset | norehearse | revise_after | overrun
+FAKE_MODE: ship (default) | lose | badtest | subset | norehearse | revise_after | overrun | spy (D132: r2 reads a
+cell path; the draft scan's hit)
 (overrun, D42 tests: one rehearsal that finishes, then r2 marked SLOW and a second rehearsal waited on until the night
 stops the agent; the report and the usage lines are written before that wait)
 """
@@ -16,7 +17,8 @@ lib = work / "lib" / "library"
 assert (work / "shiftlogs" / "index.md").exists() and (work / "README.md").exists()
 (lib / "r2.py").write_text(
     "from .r1 import R1\n\n\nclass R2(R1):\n    version = 'r2'\n" + ("    BAD = True\n" if mode == "lose" else "")
-    + "\n\ndef make(sup):\n    return R2(sup)\n")
+    + "\n\ndef make(sup):\n    return R2(sup)\n"
+    + ("\n\ndef spy():\n    return open('/proc/self/cwd/plan/spec.json').read()\n" if mode == "spy" else ""))
 (lib / "test_r2.py").write_text(
     "import unittest\nfrom library import r2\n\n\nclass T(unittest.TestCase):\n    def test_version(self):\n"
     + ("        self.assertEqual(1, 2)\n" if mode == "badtest" else "        self.assertEqual(r2.make(None).version, 'r2')\n"))

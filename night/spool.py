@@ -139,6 +139,8 @@ if __name__ == "__main__":
 '''
 
 WO = re.compile(r"^WO-\d{4}(-\d+)?$")
+# D132 (night/draftscan.py): what Jane reads when lab ops' code review refuses her library (no rule, no file, no id)
+SCAN_VOID_TEXT = "lab ops' code review refused this library; nothing more is rehearsed and nothing ships tonight"
 
 
 def _done(row: dict | None) -> str:
@@ -736,6 +738,7 @@ class Rehearsal:
     gate: dict | None = None     # D56 (exam night.library): the code gate's answer for this library, when there is one
     pass_t0: float | None = None  # D93: when its first pass started (after the snapshot and the code gate)
     repeats: dict | None = None  # D93: the repeat stage while it runs: {orders, repeats, t0, est_s} (rehearse --status)
+    scan: dict | None = None     # D132 (night/draftscan.py): the draft scan of this snapshot before its rehearsal
 
 
 @dataclass
@@ -765,6 +768,10 @@ class RehearsalService:
     unsure_max: float | None = None   # D131: a HARD bound on a shift's unsure count, if one is ever shown (None: none)
     code_gate: object = None     # D56 (exam night.library): fn(snapshot, n) -> {"ok", "gate", "text", "error"}, run on
                                  # the snapshot before its rehearsal; a failed check refuses it (it does not count)
+    draft_scan: object = None    # D132 (night/draftscan.py): fn(snapshot, tag) -> {"ok", "reason", ...}, run after the
+                                 # code gate (source and built module both in the snapshot), before any rehearsal cell;
+                                 # not ok (a hit, or the scan could not run): nothing more is rehearsed, the night ends
+    scan_void: dict | None = None  # set by the first draft scan that is not ok: {"n", "reason"} (the night's ship reason)
     done: list = field(default_factory=list)
     seen: set = field(default_factory=set)
     threads: list = field(default_factory=list)
@@ -854,6 +861,8 @@ class RehearsalService:
                                 "text": "the rehearsal rig failed on this run; it does not count against tonight's rehearsals\n"})
 
     def _handle_inner(self, rid: str, req: dict) -> None:
+        if self.scan_void is not None:   # D132: a voided night rehearses nothing more
+            return self._refuse(rid, SCAN_VOID_TEXT)
         orders = req.get("orders", "all")
         if orders == "all":
             orders = sorted(self.orders)
@@ -914,6 +923,28 @@ class RehearsalService:
                 if self.on_event:
                     self.on_event({"what": "rehearsal-code-check-failed", "n": n, "id": rid, "check": g.get("gate"),
                                    "error": g.get("error"), "text": str(g.get("text") or "")[:300]})
+                return
+        if self.draft_scan is not None:   # D132 condition 2: the draft scan, before any rehearsal cell runs
+            with self.lock:
+                void = self.scan_void
+            sc = None
+            if void is None:
+                try:
+                    sc = self.draft_scan(snap, f"rehearsal-{n}")
+                except Exception as e:  # noqa: BLE001 - a scan that cannot run is a hit (fail closed)
+                    sc = {"ok": False, "reason": f"scan: could not run ({type(e).__name__})"}
+                reh.scan = sc
+                if not sc.get("ok"):
+                    with self.lock:
+                        if self.scan_void is None:
+                            self.scan_void = {"n": n, "reason": str(sc.get("reason") or "scan: hit")[:300]}
+                        void = self.scan_void
+            if void is not None:
+                reh.status, reh.error, reh.t1 = "refused", str(void["reason"])[:300], time.time()
+                self._respond(rid, {"id": rid, "status": "refused", "text": f"not run: {SCAN_VOID_TEXT}\n"})
+                self._status()
+                if self.on_event:
+                    self.on_event({"what": "rehearsal-scan-void", "n": n, "id": rid, "reason": void["reason"]})
                 return
         reh.snapshot, reh.sha = snap, tree_sha(snap)
         reh.pass_t0 = time.time()
