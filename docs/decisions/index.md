@@ -7973,3 +7973,251 @@ and i-09044988adc4a1c58 and the two Tokyo iteration boxes at 09:21-09:35Z. No re
   command by itself; the old cron line is put back at the 11:30Z check, together with the watchdog timer. Log:
   `scratch/ops/sweep-hold.log`; the old crontab is kept beside it.
 - **Dropped at 11:30Z** with the watchdog hold. Lineage 11 gets neither hold unless a decision gives one.
+
+## D129: D127 addendum: lineage 11 as frozen (Hegemon, Nov 25; rulings 05:35Z to 12:43Z; frozen 13:11Z; started 13:14:28Z)
+
+**Why.** D127 (main 06a3b9ed, 05:34Z) fixed the design of lineage 11's freeze before lineage 10's verdict. Between
+D127 and the freeze about thirty rulings changed or completed it, and the freeze itself, in the gap after the
+verdict, produced facts no dry run had. "Notes HH:MMZ" cites Hegemon's working notes of Nov 25 (kept outside the
+repo). Drafted by worker jh-d129-draft from those notes and the files cited; read, corrected and signed by Hegemon.
+The exam is `pack/exams/lineage-11.json` at c28f6fa9 + 99540c8c, push digest 32383d781b14dc0b
+(`era2/L11-DIGEST.txt`).
+
+**The rulings between D127 and the freeze.** In the notes' order; their roman numeral, where given, in brackets.
+
+1. **A re-issued task replaces its parent; one scene is never in an exam twice, nor split between dev and sealed.**
+   A READY task whose `derived_from` names a parent withdraws the parent (notes 05:42Z): T860 replaces T966
+   (892ac082), T883 replaces T882 (6b1dcba1); `freeze_plan.sh` refuses a plan that breaks it.
+2. **A re-issue is the whole task reused; a copied room with a new hero item is a new task.** No `derived_from`; it
+   records "room copied from", passes D85's leak rule against the parent, is named near transfer (05:47Z-05:49Z).
+3. **The night count is sized for power, not for the identical rate (reading B, 05:55Z).** D127's criterion
+   (identical <= 10 % and power >= 75 % in all three cases) had no solution: the pessimistic weak rate (0.222, the
+   one-sided 90 % bound of 1 in 16) gives 13-15 % identical at every n. The count is the smallest n (10, 12, 14; m =
+   n + 2) with pessimistic power at +0.02 of at least 75 %; identical at most 10 % on lineage 9 and Era-2 pooled
+   only; the pessimistic identical rate is stated in reports.
+4. **Night keys move from 10/10/2 to 12/12/2 (06:03Z), at about 2-3 h more a generation.** At 10/12 the pessimistic
+   power was 74.96 % (below 75 %). Items 11 and 25 moved it again; gap 5 fixed it.
+5. **Clock correction.** The five authors started at 05:11:28Z, not 05:17Z as D127 writes (notes 06:04Z).
+6. **A condition with two stops is kept only if Jane, with help on, wins it at least once; the attempt budget is
+   never changed** (notes 06:08Z). It cut T860 `v:crosswise_moved` (Jane 0 of 4).
+7. **Lineage 11 is lean; its night-gate floor is sigma_N 0.021** (D122 items 3-4; notes 06:13Z). D127 ruling 10
+   wrote 0.020 by omission. Lean factor confirmed: f 1.039 [1.011, 1.124] against 1.414 assumed
+   (`scratch/gap/recheck-frozen-shape.txt`, section 5).
+8. **The pick-and-place first-time picks follow D127 ruling 7 as written** (06:23Z): the lowest seed help-off rate
+   among complete records: T557 (6 of 8), then the spares tied at 8 of 8 by newest id; T558 set aside by the rule
+   (not saturated). Item 24 corrected the picks.
+9. **[ix] The seed help-off floor of 0.35 is waived where the nominal cell is always won and every challenge is lost
+   yet winnable by Jane.** T874 and T875 (seed 0.33; notes 06:27Z, 08:04Z), T832 (0.33; 07:34Z), T850 and T851
+   (0.33; 08:51Z; sentence in `era2/l11-overlay-era2-l11h-f5.json`). A reflex-won condition to lift the rate was
+   refused.
+10. **D127's 9.0 % identical for the pool of the day was a low Monte Carlo draw**: 9.70 % +- 0.03 (notes 07:17Z).
+11. **[xi] The night count is decided on the shape the exam carries** (07:20Z, before any generation-1 candidate dev
+    score was read; it only raises n): `freeze_recheck.sh` section 2 on the exam's own cells, lean row; within 3 SE
+    of 75 % the simulation is enlarged, never rounded. Overseer 07:17Z: the rule as written; no forecast overrides.
+12. **[xii] The exam uses the code's key names.** D127 wrote `night_counts` "champion" and a top-level
+    `max_lost_per_28`; the code reads `champion_g0` (`stage/round.py:1012`) and `regression_gate.max_lost_per_28`;
+    `stage/l11keys.py` checks values since ac90d833.
+13. **Lineage 11's nights run on night boxes from generation 0, all at once** (07:30Z), three boxes of 6 slots,
+    never the devbox. `pick_host` put a generation's nights on one box; now they spread, 12 as 4/4/4 (162bb917,
+    75091e17).
+14. **The slot jam is a kit fault, fixed only for lineage 12** (08:14Z-09:06Z; `diag/slot-jam.md`): the wrist look
+    after a release reads a thin carton with the hand still at 18 mm and plans a grasp up to 12 mm off centre. No
+    shared kit change; T988 `v:occupied` stays cut; T883's quarters stay (teacher 16/16, 15/16; line 15/16).
+15. **[xv] The freeze rests on kit bytes, not on a kit-suite result** (09:47Z, accepted by the overseer).
+    `tasks/kit` against lineage 10's base 626c0cb1: six new files, none changed. T852's unused additions were
+    reverted to T850/T851's record bytes (0cb148c7; both re-won 24/24). The suite, run afterwards, ended 10:43:17Z:
+    227 tests OK, 1 skipped, on 633616ac (`scratch/kit-suite/kit-suite-633616ac.log`).
+16. **[xvi] T891 `v:turned` is cut** (10:21Z): 3 flips in 24 same-seed teacher pairs against a line of 3 set before
+    the extra pairs. A second fault, not the slot jam: the place look splits the seated cassette into two blobs.
+17. **[xvii] T891 goes to the reserve and is scored for retention** (overseer ~10:25Z, upheld 10:38Z): its nominal
+    cell alone carries no decision (seed 4 of 4). Recorded: D127 ruling 6 names known tasks on 72 cells, T891 is
+    first-time on 4. Multi-step has no first-time dev scenario left; its sealed task stays sealed (order).
+18. **[xviii] T876 is dropped at the canary** (10:27Z): pooled 10 against 5 of 12 fails (D86). The authored pool is
+    final with ten READY tasks: T832 T833 T850 T851 T860 T861 T874 T875 T883 T886. Dropped: T852 T876 T884 T885.
+19. **[xix] D128's idle-sweep hold** (51ca73b6) ended 10:40Z; re-armed 10:49Z for one box needlessly; over 11:09Z.
+20. **[xx] Withdrawn and reserve tasks leave every pool before any draw, and a reserve task counts toward its
+    family's entry minimum** (10:34Z-10:38Z; 38e0a4db). The planner had applied withdrawals after the draw. A
+    withdrawn task counts for nothing; family 9 meets its minimum only by counting T891 from the reserve.
+21. **[xxi] T461 and T535 stay known** (the same fault in the known draw; both informative at lineage 10 g0).
+22. **[xxii] Family 7 enters short of the lighting rule C by `--allow-short` with its reason** (D99 note 25; exam
+    `era2.short_step.why`); T874/T875 enter and T978 leaves. T831 stays: it is family 3's bright/variable task.
+23. **[xxiii] Eleven pick-and-place tasks that are not picks stay unseen for lineage 12** (T560 T561 T564 T565 T568
+    T569 T570 T571 T575 T578 T579); first written as withdrawals, held after item 27.
+24. **T580 is not first-time; every first-time pick must be shown never held by an earlier lineage**
+    (10:50Z-10:57Z). T580 was lineage 9's sealed task, scored at its final (D127 ruling 7 erred). Picks: T557, T562,
+    T552 if its canary re-check passes, else T558. `stage/neverheld.py` (1866ccfe; also in `freeze.sh`) refuses any
+    earlier-held pick except one carried never-scored from a lineage without a final.
+25. **The count holds whatever the hours** (overseer ~10:55Z): hours come back only by in-quota capacity, never by
+    cutting nights, reps or cells (the dry count was then 14/16, ~24.5 h at 72 lanes).
+26. **[xxiv] Lineage 10's five sealed tasks have two fates** (overseer ~10:59Z): retained, they stay out and wait
+    for lineage 12 never scored (nothing uncalibrated enters after the 11:30Z pool line); promoted, they graduate
+    and the band and count are read with their real seed rates. The gap script holds both; the verdict picks.
+27. **A third kind, "held for this lineage only"** (approved ~11:02Z): `--hold TID:why` keeps a task out of lineage
+    11 without losing it for 12, as withdrawal did. Planner half 890acc44; driver half pushed in the gap (35cb1e83).
+28. **The gap is a written procedure with caps, locks and a lapse rule** (11:01Z-11:15Z): six steps, 60 min plus any
+    final; the boundary hold lives 1.5 h; on a lapse with no frozen exam the driver starts nothing. Until the gap no
+    push may touch `scripts/lineages.py`: GitHub ruleset 28069839 and the local push lock (5cc08141). Lineage 10
+    replayed through the new pack code was identical (45,489 fields; `diag/handoff-jh-l10-replay.md`): no pin.
+29. **T954 and T978 stay on the reserve; boundary lanes go as high as the quota allows** (11:17Z).
+30. **The low side of the band** (overseer ~11:33Z): once D127's restores are used up, 0.70 <= O < 0.75 freezes with
+    a sentence in every report; below 0.70 the freeze stops for a ruling.
+31. **The freeze never waits on the T552 canary** (overseer ~11:37Z): no verdict at the exam write means T558.
+32. **[xxvii] T552's canary re-check passed** (11:59Z, D86 pooled first two windows): task 4 of 12 against dressed
+    control 9 of 12 (`era2/t552-canary-verdict.txt`). T552 is the third pick; T558 is held for lineage 12.
+
+**The verdict gap, 12:28Z-13:14Z** (notes 12:54Z, 13:14Z, 13:20Z; `diag/l10-l11-gap-procedure.md`).
+
+1. **Lineage 10 ended 12:28:17Z, generation 1 retained, no final** (`runs/lineage-10/ended.json`): the retained
+   branch of every rule applies.
+2. **The driver half went in as 35cb1e83** (committed 12:36:35Z). Both push locks were lifted about 30 s and re-set
+   (`driver/PUSH-LOCK.lifted-1237Z` 12:37:04; `driver/PUSH-LOCK`). The first restart loaded the old code: while the
+   boundary is held the driver does not refresh its checkout. Refreshed by hand, it restarted 12:39:04Z (notes
+   12:54Z; `driver.log` ticks pause 12:38:37Z-12:40:04Z). The ruleset is active with no bypass, last changed
+   12:37:32Z (`gh api .../rulesets/28069839`, read 13:34Z).
+3. **Third pick T552** (item 32).
+4. **Seed forecast before the sealed draw: O 0.768 [0.737-0.798], K 0.830, F 0.705, inside D127's band 0.75-0.85**
+   (`scratch/era2-l11-harden/freeze/20261125T124025Z-gap-step5-retained-T552/test-today.txt:106,118`).
+5. **The night count is 12 candidate / 14 baseline.** On lineage 10's partial nights the dry shapes had needed 14/16
+   (`L11-FINAL-LISTS.md`). On its complete nights the written rule (smallest count whose pessimistic power at +0.02
+   clears 75 %) gave 12/14: 10/12 71.20 % +- 0.32 (11.9 SE short), 12/14 76.13 % +- 0.30 (3.8 SE inside), 14/16
+   79.95 % (same dir, `recheck.txt:141-146`). Overseer 12:43Z: freeze 12/14. Frozen exam: 70.75, 76.05 +- 0.15 (7.0
+   SE inside), 79.45 %; identical 7.47 / 2.78 / 13.1 % (L9 / Era-2 / pessimistic)
+   (`scratch/gap/recheck-frozen-shape.txt`).
+6. **The exam was written by `era2.py plan --write`, then the key set by `scratch/gap/l11_keys.py`**; pushed as
+   c28f6fa9 (exam) and c5897eda (capacity plan) at 12:46Z, about 18 min after the end. D127 named the keys but
+   the gap script did not write them: a procedure gap (for lineage 12). `l11keys` found no problem, check-ready
+   passed, the never-held check was clean (notes 12:54Z).
+7. **The boundary** (hold removed 12:48:04Z, `driver/HOLD-boundary.removed-1248Z`; 99540c8c 12:49:19Z): 16 known
+   tasks, none rotated out; 12 tasks wait in `first_time_carry` (`driver/driver.log:577-578`; exam).
+8. **First-time repetitions R 2, not the dry shape's 4** (`.../shapes.json` "R": 4). The power rule caps first-time
+   dev cells at half the known (`budget_frac` 0.5) and the lean known set is smaller: 184 against 390 a library;
+   tol_K 0.0621, tol_F 0.115; sealed 0.0538, 0.13 (exam `first_time.plan`; `runs/lineage-11/freeze.log:31-33`).
+9. **Frozen 13:11Z**: Vault digest cad90bec (12 tokens x 4; vault d14c2b912b85ed19), adoption rule 0c775ee1 (sha
+   b95a24d8acf1242b); seed check PASS (`freeze.log:218,238`), in about 27 of its 30 min (`scripts/freeze.sh:66`, `timeout 1800`; the
+   log has no time stamps: Hegemon watched it, and warmed the file cache from outside the unit to get it through).
+10. **Started 13:14:28Z** (`driver/driver.log:582`), 46 min after lineage 10's end against a cap of 60.
+11. **On the dev list as drawn the seed forecast is O 0.749 [0.727-0.771], K 0.830, F 0.668**
+    (`recheck-frozen-shape.txt:122`): 0.001 under the band's low edge. Not re-opened (a restore after the draw needs
+    a second sealed draw); under item 30 every lineage-11 report carries the sentence.
+
+**The key set as frozen** (exam at c28f6fa9; written by `l11_keys.py` unless marked "plan").
+
+| key | value | source |
+|---|---|---|
+| `candidates_tested` | 1 | D122 |
+| `night_counts` | champion_g0 12, candidate 12, null 2 | item 12, gap 5 |
+| `nights` | 12 (was 2) | gap 5 |
+| `night_gate` | sigma_n 0.021, repeat all, min_baseline 12, min_candidate 10, no drift_void, from_gen 1 | item 7 |
+| `null_candidate` | from_gen 1 | D122 |
+| `champion_repeat` | gate true, guard true, from_gen 1, lanes paired (was first) | D126 |
+| `dev_reps.default` | 3 (was 6; the lean night library) | D122 item 4 |
+| `lean_nights` | on_nights [0, 1] | D122 |
+| `night.resume_once` | min_last_wins 5, min_left_min 30 | D125 item 4 |
+| `regression_gate` | max_lost_per_28 3 (plan; asserted) | item 12 |
+| `gpu_kinds` | 4500 g7.8xlarge (default), 6000 g7e.4xlarge share 0.12, salt lineage-11, wait 120, void 720 | D122 |
+| `night_slots` | per_box 6 | item 13 |
+| `shared_claims` | stale_s 600 | |
+| `ledger_base_in_champion` | true | |
+| `first_time` (plan) | 9 dev tasks, R 2, heldout_reps 2, budget_frac 0.5, sd 0.431, tol as gap 8 | gap 8 |
+| `era2_step` (plan) | n 3, end_after_gen 1 | D99 |
+| `era2.lane_weight` | not set: one slot a lane (the weighted families 2 and 4 are not in this exam) | D127 |
+
+Checked at 13:31Z against the code's own readers on the frozen file, not against the file's text: `nightGateFor`
+(pack/nightgate.ts) returns sigma 0.021, minimums 12 and 10, repeat all; `arm_nights` (stage/round.py) 12 for the
+champion and for a candidate; `dev_reps_of` 3 for a known scenario, 1 for a regression scenario, 2 for a first-time
+one; `on_nights` {0, 1}; `night/resume.py check_key` 5 and 30; `stage/l11keys.py` no problem of any kind. **No
+written value differs from its ruled value.** One value is Hegemon's scaling and not a separate ruling: D127 wrote
+the night gate's minimums as 10 and 8 for a count of 10; at 12 they are 12 and 10 (baseline = the count, candidate
+= the count less 2).
+
+
+**The task lists as frozen** (exam; `scratch/era2-l11-harden/freeze/L11-FINAL-LISTS.md`, retained, pick T552).
+
+- **Known** (16 + P4a; exam `graduated`): T461 T535 T567 T576 (family 0), T914 T917 (1), T831 T932 T937 (3), T953
+  (5), T965 (6), T872 T873 (7), T881 T984 (8), T994 (9).
+- **First-time, dev** (9; exam `first_time.dev`): T552 T562 (0), T832 (3), T850 (5), T860 T861 (6), T875 (7), T883
+  T886 (8); none in family 9. **Sealed**: 7 tasks, one a family; their names are not printed here.
+- **Held for lineage 11 only** (17; `era2.held`): lineage 10's five sealed tasks T549 T919 T934 T955 T977 (never
+  scored), T558, and the eleven of item 23.
+- **Reserve, scored for retention** (16): T501 T531 T533 T563 T871 T891 T916 T933 T935 T954 T956 T958 T975 T976 T978
+  T979. **Withdrawn** (6): T580 T882 T915 T966 T972 T973. The exam keeps both in `era2.withdrawn` (22 keys) and the
+  reserve in `era2.reserve` (`out_at` 11; T972/T973 appear there too).
+- **Condition cuts** (10 in the lists): T832 v:blocked, T860 v:crosswise_moved, T861 v:in_caddy, T891 v:turned, T981
+  v:crowded, T988 v:occupied, T994 nominal, T872 v:facing_blocked, and two conditions of a sealed task. The exam's
+  `era2.conditions_cut` holds only T994 nominal and T530 v:jam (a carried task, not in the lists' ten: the file
+  wins); the rest are absent from the tasks' condition lists.
+
+**Capacity.** The freeze carried 80 lanes (c5897eda; `nights_max` 16). After the start the plan went to 102
+(0bdcb665, 13:16Z) and then to 108 (230daae1, 13:23Z; overseer 13:21Z: every box the quota allows): 96 RTX PRO 4500
+lanes on 16 g7.8xlarge (14 spot, 2 on demand) and 12 RTX PRO 6000 lanes on 3 fresh g7e.4xlarge
+(`fleet/launch-types.json` plan; the two older 6000 boxes stay in the iteration pool: no tool moves them back).
+**All 108 lanes were running and ready at 13:30Z** (`fleet status`). Left in the quota: 16 vCPU in us-east-2. Night
+boxes: three, two of them on demand (no spot room; `scratch/gap/night-boxes-up*.log`), 18 slots, remote from
+generation 0 (`driver/night-remote-lineage-11.json`, no `from_gen`). A generation: about 21.6 h at 72 lanes on the
+frozen shape (`recheck-frozen-shape.txt:305`); about 16 h at 102 lanes on the dry shape (not re-run on the frozen
+shape or at 108).
+
+**The retention reading (D127 ruling 11), as it runs.** The 16 reserve tasks, each with the conditions lineage 10's
+exam scored it with (T891 its nominal condition only), 80 scenarios x 4 repetitions = 320 cells, help off, on
+validation seeds, with lineage 11's seed files. **Both runs, the seed now and the last champion at the final, are on
+one L40S box in Tokyo, not on the scoring class**: the lineage holds the whole RTX PRO quota and Tokyo offers no RTX
+PRO 4500 type. The 0.05 rule compares the two runs on the same cells and the same GPU model, so it is not weakened;
+the two rates are not comparable with any dev number, and both reports say so.
+
+**What every lineage-11 report must state.**
+
+- **The band.** The seed's forecast on the dev list as drawn is O 0.749, 0.001 under D127's band; the exam was
+  frozen under the low-side ruling (item 30, gap 11). The pre-draw forecast the written rule read was 0.768.
+- **Coverage.** Multi-step (family 9) has no first-time dev scenario: its dev reading is one known task, T994;
+  first-time evidence only at the sealed final. Families 3, 5, 7: one first-time dev task each; family 7 misses rule
+  C.
+- **Near transfer**: every authored task in a copied room is named with its parent room (item 2).
+- **T861's canary passed at the margin**: pooled two windows task 11 against control 9 of 12, bar T <= C + 2; the
+  second window alone fails; a third window was refused (D86; notes 09:36Z).
+- **T883's teacher-side miss rate**: 79 of 80 seated on its quarter conditions, about 1 in 80, the slot-jam
+  signature (`diag/t517-lamp-room.md:16,45`).
+- **T891's flips**: `v:turned` 3 in 24 (cut); nominal 1 in 8, as T988's nominal (within the rule); on the reserve.
+- **Family 6's incidents**: one T861 smoke cell lost to a heat trip on the right arm's J2 (0 in 28 after; trips stay
+  stops, D118); a purge without `--verify` (i-0319, 05:45Z) removed two files of one sealed authoring package (notes
+  09:37Z).
+- **The kit suite**: 227 OK, 1 skipped, on 633616ac (item 15). **Lineage 10's five sealed tasks** are held, never
+  scored, for lineage 12.
+- **T552's room**: the chandlery. T547, T812, T870, T912 dropped at the canary, T876 (same room) failed 10 against
+  5; T552 passed twice (Nov 21 3 against 7; Nov 25 4 against 9) (`diag/handoff-jh-l11-t552.md`).
+- **From generation 1 on: whether the tested change acted, before any number** (from the night reports; lineage
+  10's first draft scored above the null with a rule that never fired, `/data/jane-hegemon/reports/l10-g1.md`), and **the day-to-day
+  term**: a candidate that changes only the night's text learns from the champion's stored day, the null candidate
+  from a fresh one; whether the night term 0.021 covers a day's luck is measured on lineages 9 and 10 before the
+  generation-1 verdict and stated there.
+- **The night count's move** from 14/16 (partial nights) to 12/14 by the written rule, with all three powers before
+  the draw and on the frozen exam and the pessimistic identical 13.1 % (gap 5); **R 2**, not 4 (gap 8).
+
+**For lineage 12.**
+
+- Authoring: a second multi-step first-time task; a harder pick-and-place first-time task; the slot-jam fix (hand
+  fully open before every wrist look) and the seated-check fix (merge blobs inside the holder's mouth;
+  `diag/slot-jam.md`, `diag/t517-lamp-room.md`); retries of T860 `v:crosswise_moved`, T861 `v:in_caddy`, T876 (in
+  another room), T852; T552 kept on canary watch; the spare T558; the retention spot-check of D127.
+- The gap: refresh the driver's checkout before the restart (gap 2); write the key set inside the gap script, not by
+  hand after `plan --write` (gap 6); give the seed check a longer cap than 1800 s or a cache (gap 9; the 1800 s is
+  from the notes, not verified in code).
+- A failed-back or withdrawn task must not be lost for the next lineage: the fail-back path (`--withdraw` without
+  the driver half) loses held tasks unless repaired before 11 -> 12 (`diag/handoff-jh-l11-planfix.md`); also open
+  there: fewer than 4 first-time tasks overwrite `first_time_carry`, and `rotate_graduation` counts plain-withdrawn
+  tasks toward a family's known cap before removing them.
+- `capacity_plan.py` sizes `nights_max` from candidates x exam nights, not `night_counts` (overridden by hand); the
+  kit suite (56 min) does not finish under the authors' CPU cap: split it; authors kill by exact PID only.
+
+**Not proven** (the freeze relies on these; none has run live):
+
+- **Generation 0's nights on three remote boxes at once.** Shown: six nights on one box (no model calls;
+  `diag/handoff-jh-l11-nights.md`), generation 0 remote in lineages 7-8; the spread over three boxes only on a fake
+  fleet (162bb917); 12-16 night agents at once only as a gateway estimate.
+- **The held kind across the 11 -> 12 boundary**: only `boundary_sim` and tests; and the driver's hold-lapse
+  refusal, never triggered (the hold was removed by hand).
+- **The lean library, paired champion-repeat lanes (D126), 12 stored champion nights at generation 0**: lean factor
+  shown on lineage 10's stored rows only; the others never ran. `resume_once` W 5 is set from history.
+- **Scored cells on the RTX PRO 6000 by the fixed per-cell map** (0.12 of the cells): the boxes are up and ready;
+  no scored cell had run on one when this was written. Lineage 10 scored on the 4500 only (D114).
+- **That the hardened exam reads the sealed tasks better** (D127): not before the sealed final. The reserve's
+  retention reading on the seed is running (worker jh-l11-retention).
