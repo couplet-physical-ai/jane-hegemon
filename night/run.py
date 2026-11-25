@@ -750,6 +750,12 @@ def gateway_cost() -> dict:
 
 
 # ---------------------------------------------------------------------------------------------------- ship rule
+def ship_need(n_orders: int, recipe: dict) -> int:
+    """The orders the deciding rehearsal must cover: full_set_frac (0.25..1) of the day's jobs, at most max_cells."""
+    frac = min(1.0, max(0.25, float(recipe_value(recipe, "ship.full_set_frac"))))
+    return max(1, math.ceil(frac * min(n_orders, int(recipe_value(recipe, "max_cells")))))
+
+
 def ship_check(last, n_orders: int, recipe: dict, k_in: int, rule: dict | None = None,
                need_test: bool = True) -> tuple[bool, str, int | None]:
     """The mechanical part of the ship rule (before the unit checks). -> (ok, reason, new version). `rule` (lineage
@@ -759,8 +765,7 @@ def ship_check(last, n_orders: int, recipe: dict, k_in: int, rule: dict | None =
         return False, "no completed rehearsal", None
     sc = last.score or {}
     floor = ship_bar(recipe, rule)
-    frac = min(1.0, max(0.25, float(recipe_value(recipe, "ship.full_set_frac"))))
-    need = max(1, math.ceil(frac * min(n_orders, int(recipe_value(recipe, "max_cells")))))
+    need = ship_need(n_orders, recipe)
     if len(last.orders) < need:
         return False, f"last rehearsal covered {len(last.orders)} orders, {need} needed", None
     if sc.get("wins", 0) - sc.get("losses", 0) < floor:
@@ -1126,6 +1131,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if rule is not None:
         svc.rerun_discordant, svc.ship_bar = rule["rerun_discordant"], ship_bar(recipe, rule)
         svc.defer_gate = defer_gate(rule)   # D43: None without the exam key
+        # D131: the decided test at the night's end reads the ship rule's orders minimum (ship_check's own `need`)
+        svc.ship_need = ship_need(len({(str(c.get("scenario")), int(c.get("seed", -1))) for c in orders.values()}), recipe)
         if hard:   # D42: every rehearsal job of the night (first passes too) ends by the night's deadline
             svc.deadline, svc.hard_cap = night_end, True
         else:
