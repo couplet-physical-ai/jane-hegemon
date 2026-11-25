@@ -8387,11 +8387,33 @@ filed when that change goes in, at lineage 11's re-freeze.
    reworded to name the kind of thing, never an id.
 
 **Not proven, and owed.**
-- The adoption gate of lineage 7 (its 90 % lower bound) on the 6 unexposed tasks: being recomputed
-  (`/data/jane-hegemon/diag/l7-gate-6-tasks.md`); the result is added here. F ≥ 0.90 is met at 0.900 as a point
-  value, at the line.
 - The scans match ids. Text that describes a sealed task without naming it would not be found.
 - "On the box" for past lineages is read from the bundle code at their commits; no box of that time exists.
 - What the help-on agent and the VLM helper can read on a box, and whether day logs or the dossier carry any of it:
   being checked (`/data/jane-hegemon/diag/sealed-text-helpers.md`).
 - Whether a sealed package reached a box during task-validation canary runs was not looked at.
+
+**Addendum (Hegemon, Nov 25 16:39Z): lineage 7's adoption gate on the 6 unexposed tasks adopts.** Ordered by the
+overseer, because the adoption rested on the gate. Report: `/data/jane-hegemon/diag/l7-gate-6-tasks.md`.
+- **The gate as applied** (D97's recompute: hegemon core 4c960f8 `finalPass`, the pack at daed6d31; a paired
+  bootstrap over scenarios, 4000 resamples, seed 7, one-sided 90 % lower bound) **was first reproduced on all 8
+  tasks from the recorded rows: every criterion, comparison and arm number equals the recorded `final.json`.**
+- **Then the same gate with the 2 exposed tasks' first-time rows dropped from both arms** (26 first-time and 42
+  known scenarios; nothing else changed): **all 8 criteria pass; it would have adopted.**
+
+  | sealed (held-out) comparison, champion against seed | all 8 tasks (recorded) | 6 unexposed tasks |
+  |---|---|---|
+  | objective O | 0.868 / 0.853 | 0.864 / 0.846 |
+  | delta O, lower bound | +0.015, +0.006 | +0.017, +0.008 |
+  | first-time F | 0.909 / 0.879 | 0.900 / 0.865 |
+  | delta F, lower bound (must be above −0.042) | +0.029, +0.018 | +0.035, +0.019 |
+  | known K; delta K, lower bound (above −0.0225) | 0.827 / 0.827; 0, −0.012 | the same |
+  | scenarios won by champion / by seed / tied | 7 / 2 / 25 | 6 / 2 / 18 |
+
+- **Sensitivity.** Ten other bootstrap seeds: 10 of 10 adopt on 8 tasks and 10 of 10 on 6. Dropping scenarios
+  changes the bootstrap's random stream by design (it is keyed by the seed and the scenario list), which is why
+  the other seeds were run.
+- **Not touched by the exclusion:** the dev criteria, the guard, and the known-task part. The frozen reference's
+  score is read by no criterion.
+- **F ≥ 0.90** is a target, not a gate criterion, read on the champion's point value: **0.900 on the 6 tasks,
+  exactly at the target and not above it** (234 of 260 cells over its two nights).
