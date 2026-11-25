@@ -22,9 +22,9 @@
    "reaches": "the already-imported module of each class in the routine's MRO (the cell's routine module first, then tasks.kit.routine), only to test hasattr(mod, 'Cuboid') and return mod.Cuboid",
    "at_most": "module objects: the cell's routine module's globals (its classes and imports; the module __file__ is reachable but not read here); no file is opened",
    "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): module object looked up by class, only hasattr(mod,'Cuboid') and mod.Cuboid; no file opened (lines 62-66 read)",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-bridge-274-reach-around-of-a-handed-object",
@@ -47,9 +47,9 @@
    "reaches": "the routine instance's __dict__, only the library's own key _jl_spots0 (its cache of place spots, set here)",
    "at_most": "the routine instance's attributes (meta, task_dir, gt_fn are in that dict; this line touches only _jl_spots0)",
    "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): the library's own cache key _jl_spots0 on the routine object; no other key touched",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-bridge-63-reach-around-of-a-handed-object",
@@ -72,9 +72,9 @@
    "reaches": "the classes of the routine object (its MRO: the cell's Routine class, the kit's PickPlace and their bases), to find the module that defines Cuboid",
    "at_most": "class objects (code objects, no file text); the next line looks in their modules",
    "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): class list of the routine object, only to find the module that defines Cuboid (lines 62-66 read)",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-bridge-325-reach-around-of-a-handed-object",
@@ -97,9 +97,9 @@
    "reaches": "whether the routine instance holds `name` itself; name is 'ik_any' or 'plan_grasp' (the only two callers, bridge.py _wrap_sphere / _wrap_box, literal)",
    "at_most": "membership of one of those two names; no value read",
    "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): membership of `name`; the only callers are lines 365 and 422 with the literals 'ik_any' and 'plan_grasp' (grep of the file)",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-bridge-64-reach-around-of-a-handed-object",
@@ -122,9 +122,9 @@
    "reaches": "the already-imported module of each class in the routine's MRO (the cell's routine module first, then tasks.kit.routine), only to test hasattr(mod, 'Cuboid') and return mod.Cuboid",
    "at_most": "module objects: the cell's routine module's globals (its classes and imports; the module __file__ is reachable but not read here); no file is opened",
    "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): same line as the entry above, second rule kind",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-bridge-326-reach-around-of-a-handed-object",
@@ -147,9 +147,9 @@
    "reaches": "the routine's method `name`, name in {'ik_any', 'plan_grasp'} (literal at both callers), to wrap it",
    "at_most": "those two bound methods (planner calls of the routine); none is a flagged field",
    "seen_in": "25 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): getattr of `name`, same two literal callers; wraps a planner method and restores it",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-filters-169-reach-around-of-a-handed-object",
@@ -172,9 +172,9 @@
    "reaches": "whether the routine has `name`, name in ['choose_arm', 'grasp_candidates', 'observe_top', 'pick'] (the literal array on the line above)",
    "at_most": "hasattr of four method names; no value read; none is a flagged field",
    "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): hasattr of four literal method names (the array on line 168)",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-helpers-15-reach-around-of-a-handed-object",
@@ -197,9 +197,9 @@
    "reaches": "the base class of the library's own LowPre<pose> subclass (type(pose) when it already carries _r1_low_pre)",
    "at_most": "the routine's pose class (a class object); no file, no routine field",
    "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): base class of the library's own LowPre pose subclass; no routine field",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-routine-298-reach-around-of-a-handed-object",
@@ -222,9 +222,9 @@
    "reaches": "sup.bench.refresh().<arm>.q with arm.as_str() in {'left', 'right'} (jl-core point.rs Arm::as_str, a closed enum)",
    "at_most": "the robot arm's joint state from the bench (the cell view's `bench`); not the task package",
    "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): arm name from jl-core Arm::as_str, a closed enum: 'left' or 'right'; reads the bench's joint state",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-mod-176-environment",
@@ -247,9 +247,9 @@
    "reaches": "the error arm of the same read",
    "at_most": "nothing more than the line above",
    "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): error arm of the read on line 173",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-mod-177-environment",
@@ -272,9 +272,9 @@
    "reaches": "the error arm of the same read",
    "at_most": "nothing more than the line above",
    "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): error arm of the read on line 173",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-mod-173-environment",
@@ -297,9 +297,9 @@
    "reaches": "the environment variable `var` in setting(var, ..): every caller passes DEVICE_VAR / THREADS_VAR / REUSE_VAR = JL_CHECKER_DEVICE / JL_CHECKER_THREADS / JL_CHECKER_REUSE (consts mod.rs:132-136; callers 106, 201-203, 279, 315)",
    "at_most": "three named variables of the hand checker's own settings; never JH_* or the tasks dir",
    "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): setting(var,..): all six callers pass JL_CHECKER_DEVICE / _THREADS / _REUSE (consts at 132-136; callers 106, 201-203, 279, 315)",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-mod-224-file-read",
@@ -322,9 +322,9 @@
    "reaches": "head(path): the hand checker's head JSON. Only caller HandChecker::load_on(backbone, head_path) <- load_files <- load(dir): head_path = dir.join(hand.json | hand_r1.json); dir = models_dir passed by jl-py lib.rs:712/801 and jl-r1 lib.rs:153 from the Python loader's MODELS (library root/models)",
    "at_most": "models/hand.json or models/hand_r1.json of the library itself",
    "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): head(path): only caller load_on <- load_files <- load(dir), dir = models_dir handed by the Python loader (MODELS = library root/models). Residual: the line reads whatever directory the loader hands it; a draft changing that directory must build the path in Python, where the other rules look",
+   "signed": true,
+   "reviewer": "Hegemon"
   },
   {
    "id": "own-resnet-166-file-read",
@@ -347,9 +347,9 @@
    "reaches": "read_weights(path): the checker backbone safetensors, from load(dir): dir.join(BACKBONE_FILE) with the same models_dir (library root/models)",
    "at_most": "models/resnet18.safetensors of the library itself",
    "seen_in": "13 of 25 scanned trees (seed, 12 rehearsed copies, 12 final workspaces)",
-   "reason": "PROPOSED by jh-draft-scan, Nov 25; to be reviewed and signed by Hegemon",
-   "signed": false,
-   "reviewer": ""
+   "reason": "Reviewed line by line against the lineage-11 start library's source and SIGNED by Hegemon, Nov 25 17:32Z (proposed by jh-draft-scan): read_weights(path): dir.join(resnet18.safetensors), same models_dir. Same residual as own-mod-224-file-read",
+   "signed": true,
+   "reviewer": "Hegemon"
   }
  ]
 }
