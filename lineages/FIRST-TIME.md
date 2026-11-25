@@ -141,11 +141,11 @@ common values give k) and, in brackets, the number of distinct values. Computed 
 in `tasks/diversity-ledger.json` plus the sealed held-out supplement, never from a scored result; aggregate numbers only.
 Each task weighs 1 (`task` is therefore the task count); a task needing two verbs counts under both; `object` counts
 the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 12, lighting
-4, recovery 28.
+4, recovery 30.
 
 | set | tasks | task | verb | object | scene | lighting | recovery |
 |---|---|---|---|---|---|---|---|
-| (a) every task ever authored | 260 | 257.24 (258) | 6.59 (11) | 17.70 (77) | 7.53 (12) | 3.73 (4) | 10.58 (26) |
+| (a) every task ever authored | 262 | 259.24 (260) | 6.64 (11) | 17.82 (77) | 7.49 (12) | 3.72 (4) | 10.93 (28) |
 | (b) tasks that entered an exam (in-exam or graduated, held-out included) | 66 | 63.28 (64) | 6.15 (9) | 10.42 (25) | 6.01 (9) | 3.69 (4) | 8.98 (14) |
 | (c) the ready pool | 56 | 56.00 (56) | 6.50 (9) | 6.98 (15) | 5.31 (6) | 3.32 (4) | 9.52 (14) |
 | batch: known | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
@@ -187,7 +187,7 @@ the classes of the objects the robot acts on. Vocabulary sizes: verb 14, scene 1
 | batch: E2 step 3 wiping | 1 | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: E2 step 3 multi-step | 1 | 1.00 (1) | 2.00 (2) | 2.00 (2) | 1.00 (1) | 1.00 (1) | 1.00 (1) |
 | batch: E2 step 3 lab handling | 3 | 3.00 (3) | 2.00 (2) | 1.89 (2) | 1.89 (2) | 1.89 (2) | 1.00 (1) |
-| batch: E2 step 3 hardening | 6 | 6.00 (6) | 2.87 (3) | 3.46 (4) | 3.78 (4) | 1.89 (2) | 4.76 (5) |
+| batch: E2 step 3 hardening | 8 | 8.00 (8) | 4.48 (5) | 5.74 (7) | 3.75 (4) | 1.75 (2) | 6.73 (7) |
 
 **Weakest axis** over the tasks in exams: **lighting** (over every task authored: lighting; over the
 ready pool: lighting).
