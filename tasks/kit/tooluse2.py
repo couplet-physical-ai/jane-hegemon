@@ -81,39 +81,6 @@ def band_side(top_pts, band_rgb=None, board_rgb=None, min_n: int = 8, min_contra
     return None if n < min_off else d / n
 
 
-def band_side_box(top_pts, center, yaw: float, min_n: int = 8, min_contrast: float = 40.0, edge: float = 0.3,
-                  ratio: float = 1.5):
-    """As band_side, but read against the box's own sides (part_end.read = "sides"): the top face's dark points are
-    counted in the outer `edge` share of each of its four sides (box axes from the pole camera's cuboid yaw); the side
-    holding the most of them, by `ratio` over the next, is the printed side -> its outward unit normal (world xy), or
-    None. A few dark points elsewhere (mixed pixels at the face's rim, a shadow) cannot tilt the answer."""
-    import numpy as np   # noqa: PLC0415
-    p = np.asarray(top_pts, float) if top_pts is not None else np.zeros((0, 5))
-    if p.ndim != 2 or p.shape[0] < 2 * min_n or p.shape[1] < 5:
-        return None
-    luma = p[:, 2:5] @ np.array([0.2126, 0.7152, 0.0722])
-    lo, hi = np.percentile(luma, 5), np.percentile(luma, 95)
-    if hi - lo < min_contrast:
-        return None
-    dark = luma < (lo + hi) / 2
-    if dark.sum() < min_n:
-        return None
-    u = np.array([math.cos(yaw), math.sin(yaw)])
-    w = np.array([-u[1], u[0]])
-    d = p[:, :2] - np.asarray(center, float)[:2]
-    a, b = d @ u, d @ w
-    ha, hb = max(1e-3, float(np.percentile(np.abs(a), 98))), max(1e-3, float(np.percentile(np.abs(b), 98)))
-    sides = {(1, 0): a > (1 - 2 * edge) * ha, (-1, 0): a < -(1 - 2 * edge) * ha,
-             (0, 1): b > (1 - 2 * edge) * hb, (0, -1): b < -(1 - 2 * edge) * hb}
-    cnt = {k: int(np.count_nonzero(dark & m)) for k, m in sides.items()}
-    order = sorted(cnt, key=cnt.get, reverse=True)
-    if cnt[order[0]] < min_n or cnt[order[0]] < ratio * max(1, cnt[order[1]]):
-        return None
-    k = order[0]
-    n = k[0] * u + k[1] * w
-    return n / float(np.linalg.norm(n))
-
-
 def part_turn(d, front, tol_deg: float = 45.0):
     """The yaw (rad) that turns the printed side's direction d (world xy) onto `front` (world xy), or 0.0 when it is
     already within `tol_deg`. Snapped to a quarter turn (a box's sides)."""
@@ -317,10 +284,7 @@ def make_tooluse_l11():
             """The yaw that brings the part's printed side to the front (0.0: it faces the front), None: not read."""
             pe = self.pe_cfg()
             tp = it.extra.get("top_pts")
-            if pe.get("read") == "sides":   # lineage-11 T852 on: which of the box's four sides carries the dark band
-                d = band_side_box(tp, it.center[:2], it.yaw)
-            else:
-                d = band_side(tp, pe["band_rgb"], pe["board_rgb"])
+            d = band_side(tp, pe["band_rgb"], pe["board_rgb"])
             if d is None:
                 info = {}
                 if tp is not None and len(tp):
@@ -343,8 +307,6 @@ def make_tooluse_l11():
                 return super().run_step(action)
             why = str(pe.get("say") or TURN_PART_SAY)
             verdict = {"success": False, "reason": "", "attempts": 1}
-            if pe.get("at") == "pick":
-                return self.run_turn_first(action, why)
             done, got = self.verify_place()
             if not done:   # before anything moves: which way the part's printed side faces where it lies
                 _, it = self.look("pick")
@@ -372,32 +334,7 @@ def make_tooluse_l11():
             ok = bool(done and got is not None and a == 0.0)
             return {**verdict, "success": ok, "reason": "" if ok else why}
 
-        def run_turn_first(self, action, why: str) -> dict:
-            """part_end.at = "pick" (a push: the place is beyond reach): the part is turned where it lies BEFORE the
-            stroke (the challenge `kit:turn_part`, REGRASP only), then the job as usual; the printed side is read again
-            where it ends (a part already in its place, turned, cannot be reached: reported, never retried here)."""
-            done, got = self.verify_place()
-            if not done:
-                _, it = self.look("pick")
-                a = None if it is None else self.part_yaw(it)
-                if a:
-                    if not self._allowed("turn_part", why):
-                        return {"success": False, "reason": why, "attempts": 1}
-                    r = self.turn_part(it, a, key="pick")
-                    self.note("turn_part", ok=r.ok, reason=r.reason, at="pick")
-                    if not r.ok:
-                        return {"success": False, "reason": r.reason, "attempts": 1}
-                verdict = super().run_step(action)
-                if not verdict.get("success"):
-                    return verdict
-                done, got = self.verify_place()
-            if got is None:
-                return {"success": bool(done), "reason": "" if done else "the part is not in its place (pole camera)", "attempts": 1}
-            a = self.part_yaw(got)
-            ok = bool(done and a == 0.0)
-            return {"success": ok, "reason": "" if ok else why, "attempts": 1}
-
-        def turn_part(self, it, a: float, key: str = "place") -> StepResult:
+        def turn_part(self, it, a: float) -> StepResult:
             """Take the part top-down where it stands, turn it in the hand by `a` (rad) and set it down on the same spot."""
             self.obstacles = []
             for side in sorted(("left", "right"), key=lambda s: abs(self.desc.arms[s].base_pose[1] - it.center[1])):
@@ -407,7 +344,7 @@ def make_tooluse_l11():
                     continue
                 g = self.grip_depth(it)
                 self._attach(it, g)
-                rp = self.plan_turned_release(side, it, gp[1], gp[4] + a, key)
+                rp = self.plan_turned_release(side, it, gp[1], gp[4] + a)
                 self.held = None
                 if rp is None:
                     self.note("turn_part_release_unreachable", side=side)
@@ -419,7 +356,7 @@ def make_tooluse_l11():
                     self.park()
                     return r
                 q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)
-                rp = self.plan_turned_release(side, it, q0, gp[4] + a, key) or rp
+                rp = self.plan_turned_release(side, it, q0, gp[4] + a) or rp
                 pose, q, pre, qp, yaw = rp
                 r = self.plan_and_go(side, qp, holding=True, label="turn: carry")
                 if r.ok:
@@ -438,11 +375,10 @@ def make_tooluse_l11():
                 return r
             return StepResult(False, "the box cannot be taken up and turned round where it stands")
 
-        def plan_turned_release(self, side: str, it, q_from, yaw: float, key: str = "place"):
-            """Release poses on the part's own spot with the hand at `yaw` (+- 8 degrees), as place_item_step's
-            (`key`: the region whose surface the part stands on)."""
-            reg = self.region(key)
-            clear = float((self.rc.get(key) or {}).get("drop_clear", self.rc["place"].get("drop_clear", 0.015)))
+        def plan_turned_release(self, side: str, it, q_from, yaw: float):
+            """Release poses on the part's own spot with the hand at `yaw` (+- 8 degrees), as place_item_step's."""
+            reg = self.region("place")
+            clear = float(self.rc["place"].get("drop_clear", 0.015))
             g = self.grip_depth(it)
             z_tips = reg["z"] + clear + it.height - g
             ck = {**self._ck(side, holding=True), "ignore_env": "fingers"}
