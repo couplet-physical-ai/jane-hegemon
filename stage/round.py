@@ -2157,6 +2157,63 @@ def ft_event(run: Path, cand_id: str, split: str, tag: str, rows: list[dict], ex
                 "ft_valid": sum(1 for r in ft if r.get("valid")), **(extra or {})})
 
 
+PAIR_POLL_S = float(os.environ.get("JH_PAIR_POLL_S", "60"))
+
+
+def paired_started(run: Path, ids: list[str]) -> tuple[int, bool]:
+    """champion_repeat.lanes "paired" (era2-l11-interleave): (night dev arms of this generation's rounds `ids` that have
+    started, every one of those rounds has ended). A night's dev arm has started when its lane dir
+    rounds/<id>/shifts/dev-off[-nK] exists (pack/pairing.ts devStarted's test), or when the night adopted the speculative
+    pair (rounds/<id>/spec/spec.json state "assigned": that night's arm is the speculative job). A round has ended when
+    its round.json says done or its start library failed (as devStarted)."""
+    n = ended = 0
+    for i in ids:
+        rd = run / "rounds" / i
+        with contextlib.suppress(OSError):
+            n += sum(1 for d in (rd / "shifts").iterdir() if d.is_dir() and d.name.split("-n")[0] == "dev-off"
+                     and (d.name == "dev-off" or d.name[len("dev-off-n"):].isdigit()))
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            n += json.loads((rd / "spec" / "spec.json").read_text()).get("state") == "assigned"
+        done = (rd / "start-library-error.json").exists()
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            done = done or bool(json.loads((rd / "round.json").read_text()).get("done"))
+        ended += done
+    return n, bool(ids) and ended == len(ids)
+
+
+class PairedRelease:
+    """champion_repeat.lanes "paired" (era2-l11-interleave, lineage 11+): the champion repeat's i-th re-scored night (off
+    and on arm) starts only once i + 1 night dev arms of the generation's tested rounds (the candidate's and the null's)
+    have started, or once every one of those rounds has ended. Its arms then run as ordinary scored arms (no
+    `lanes_first`), so the repeat's nights and the candidate's run over the same window on the same boxes instead of the
+    repeat filling the lanes first (Part A: a scoring window offset of -0.0025 [-0.0058, +0.0008] would raise the
+    identical-promotion rate under "all"). D113 rule 1 is then a verdict-time check (pack/repeatgate.ts settleRepeat: 90 %
+    valid per arm, the one rerun, the 6 h bound). Order of running changes no cell's content."""
+
+    def __init__(self, run: Path, cand_id: str, tag: str, ids: list[str], poll: float | None = None):
+        self.run, self.cand_id, self.tag, self.ids = run, cand_id, tag, list(ids)
+        self.poll = PAIR_POLL_S if poll is None else poll
+        self.lock = threading.Lock()
+        self.released: set[int] = set()
+
+    def wait(self, i: int) -> None:
+        while True:
+            with self.lock:
+                if i in self.released:
+                    return
+                n, ended = paired_started(self.run, self.ids)
+                if n >= i + 1 or ended:
+                    self.released.add(i)
+                    event(self.run, {"event": "repeat-paired-release", "candidate": self.cand_id, "tag": self.tag,
+                                     "night": i, "arms_started": n, "rounds_ended": ended, "pair_with": self.ids})
+                    return
+            time.sleep(self.poll)
+
+    def arm(self, i: int, *a, **kw) -> list[dict]:
+        self.wait(i)
+        return arm(*a, **kw)
+
+
 def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_file: Path, fake: bool,
              lanes_first: bool = False) -> list[dict]:
     spec = json.loads(scen_file.read_text())
@@ -2221,14 +2278,20 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
             only = {str(x) for x in spec["cells"]}
             off_cells = [c for c in off_cells if f"{c['scenario']}#{c['rep']}" in only]
             on_cells = [c for c in on_cells if f"{c['scenario']}#{c['rep']}" in only]
+        pair = spec.get("pair_with")   # champion_repeat.lanes "paired" (era2-l11-interleave): PairedRelease
+        if pair is not None and (not isinstance(pair, list) or not pair or not all(isinstance(x, str) and x for x in pair)
+                                 or lanes_first):
+            raise SystemExit(f"{cand_id} {tag}: pair_with {pair!r} must name the generation's rounds (and no --lanes-first)")
+        go = PairedRelease(run, cand_id, tag, pair) if pair is not None else None
+        sub = (lambda ex, i, *a, **kw: ex.submit(go.arm, i, *a, **kw)) if go else (lambda ex, i, *a, **kw: ex.submit(arm, *a, **kw))  # noqa: E731
         with cf.ThreadPoolExecutor(2 * len(libs)) as ex:
-            offs = [ex.submit(arm, run, cand_id, f"{tag}-off", "dev", off_cells, lib, False,
-                              cand_dir, fake, sfx(f"{tag}-off", k), night=nk(k), **xk) for k, lib in libs]
+            offs = [sub(ex, i, run, cand_id, f"{tag}-off", "dev", off_cells, lib, False,
+                        cand_dir, fake, sfx(f"{tag}-off", k), night=nk(k), **xk) for i, (k, lib) in enumerate(libs)]
             lean = on_nights()   # D122 item 4: help-on only for the libraries of the exam's on-nights (None: every one)
-            ons = [ex.submit(arm, run, cand_id, f"{tag}-on", "dev", on_cells, lib,
-                             True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k), **xk)
+            ons = [sub(ex, i, run, cand_id, f"{tag}-on", "dev", on_cells, lib,
+                       True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k), **xk)
                    if (on_cells or not rerun) and (lean is None or k in lean) else None
-                   for k, lib in libs]   # (a rerun with no on cell left: no empty lane job)
+                   for i, (k, lib) in enumerate(libs)]   # (a rerun with no on cell left: no empty lane job)
             return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() if f else [] for f in ons], tag,
                                                        night_ids=[k for k, _ in libs] if night_gate_on() else None))
     if split in ("guard", "heldout"):
