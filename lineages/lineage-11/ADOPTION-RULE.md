@@ -1,12 +1,12 @@
 # Lineage 11 adoption rule (Hegemon ↔ Jane)
 
-Pre-registered 2026-11-25T13:11:46Z by Hegemon (the lineage driver, `scripts/lineages.py`), before gen 0 and before any number of lineage 11.
+Pre-registered 2026-11-25T21:49:18Z by Hegemon (the lineage driver, `scripts/lineages.py`), before gen 0 and before any number of lineage 11.
 Exam digest `32383d781b14dc0b` (pack `jane`, domain `harness`; `pack/exams/lineage-11.json`, `pack/promotion.json`,
 `pack/scoring.json`, `stage/variants/*.toml`, `veil/vocabulary.txt` and the frozen paths listed in `pack/pack.ts`
 `frozenFiles`, including the router, the MuJoCo gate verdicts and the MuJoCo world code; digested by repo-relative
 path, so it is the same in any checkout, D29). Held-out sets drawn and sealed by the Vault: digest `d14c2b912b85ed19/0d46d001acaeae24`
 (12 opaque scenario tokens × 4 reps; ids and seeds are not written here). Repo commit
-`cad90bec`, hegemon core `78d374e`.
+`677d9bdc`, hegemon core `78d374e`.
 
 **Seed:** lineage 10's seed harness (jane/ on main) with settings.json, skills/crystallizer/SKILL.md, skills/crystallizer/recipe.json, skills/realtime/SKILL.md from the override `seed-override-lineage-11.json`, library `12bf541a` (operator seed override `/data/jane-hegemon/driver/seed-override-lineage-11.json` by hegemon (D99 era-2 step end rule): D99 era-2 step end rule (D99 era 2 step 2: the lineage ends at gen 1's verdict (final if promoted)): lineage 10 gen 1 retained the champion -> lineage 10 ends at this verdict; lineage 11 seeds from lineage 10 champion g0-jane-harness-seed "seed" + its night-0 library `12bf541a74e513ee` (D99), adopted or not; from `/data/jane-hegemon/libs/rounds/lineage-10/g0-jane-harness-seed`).
 
