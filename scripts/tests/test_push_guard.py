@@ -14,6 +14,8 @@ ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_AUTHOR_NAME": "w", "GIT_AU
        "GIT_COMMITTER_NAME": "w", "GIT_COMMITTER_EMAIL": "w@x", "GIT_CONFIG_NOSYSTEM": "1",
        "HOME": tempfile.gettempdir()}
 ENV.pop("JH_PUSH_GUARD_ALLOW", None)
+ENV["JH_PUSH_LOCK"] = str(Path(tempfile.gettempdir()) / "jh-pg-no-such-lock" / "PUSH-LOCK")  # no lock by default
+LOCK_MSG = "Only Hegemon lifts it (removes the line). No allow line applies."
 DOC = "".join(f"line {i}\n" for i in range(20))
 NOTE = "".join(f"D200 note {i}: a ruling\n" for i in range(8))
 
@@ -196,6 +198,122 @@ class PushGuardTest(unittest.TestCase):
                                env={"JH_DRIVER_CHECKOUT": str(self.repo)})
         self.assertEqual(code, 0, out)
         self.assertIn("warn-only", out)
+
+
+    # ---- push lock (fails closed; nothing but removing the line lifts it)
+    def lock(self, body: str) -> dict:
+        f = self.tmp / "PUSH-LOCK"
+        f.write_text("# Hegemon's push lock\n# comment\n" + body)
+        return {"JH_PUSH_LOCK": str(f)}
+
+    def test_lock_refuses_a_touched_path_and_nothing_lifts_it(self):
+        self.commit("add the driver", {"scripts/lineages.py": "x = 1\n"})
+        base = self.git("rev-parse", "HEAD")
+        env = self.lock("scripts/lineages.py   # restarts the running driver\n")
+        tip = self.commit("touch the driver", {"scripts/lineages.py": "x = 2\n"})
+        code, out = self.guard(f"{base}..{tip}", env=env)
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"push-guard: REFUSED by the push lock ({env['JH_PUSH_LOCK']}): scripts/lineages.py in "
+                      f"{tip[:10]} touch the driver: restarts the running driver. {LOCK_MSG}", out)
+        code, out = self.guard(f"{base}..{tip}", env={**env, "JH_PUSH_GUARD_ALLOW": "operator ruling"})
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("ALLOWED", out)
+        tip2 = self.commit("touch again\n\nPush-guard: allow it is fine", {"scripts/lineages.py": "x = 3\n"})
+        code, out = self.guard(f"{tip}..{tip2}", env=env)
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("allowed:", out)
+        # the hook path, on main and on any other ref, warn-only checkouts included
+        url = "https://github.com/Exowatt-Labs/jane-hegemon.git"
+        for ref in ("refs/heads/main", "refs/heads/probe"):
+            code, out = self.guard("", args=("--pre-push", "origin", url), stdin=f"HEAD {tip2} {ref} {base}\n",
+                                   env={**env, "JH_DRIVER_CHECKOUT": str(self.repo)})
+            self.assertEqual(code, 1, out)
+            self.assertIn(LOCK_MSG, out)
+        code, out = self.guard("", args=("--pre-push", "origin", url), stdin=f"HEAD {tip2} refs/heads/new {'0' * 40}\n",
+                               env=env)
+        self.assertEqual(code, 1, out)  # a new branch: every commit on no remote-tracking ref
+
+    def test_lock_touch_and_revert_in_one_range_refused(self):
+        self.commit("add the driver", {"scripts/lineages.py": "x = 1\n"})
+        base = self.git("rev-parse", "HEAD")
+        self.commit("touch", {"scripts/lineages.py": "x = 2\n"})
+        tip = self.commit("untouch", {"scripts/lineages.py": "x = 1\n", "mine.txt": "m\n"})
+        self.assertEqual(self.git("diff", "--name-only", f"{base}...{tip}"), "mine.txt")
+        code, out = self.guard(f"{base}..{tip}", env=self.lock("scripts/lineages.py # locked\n"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("scripts/lineages.py in", out)
+
+    def test_lock_merged_in_commit_refused(self):
+        self.commit("add the driver", {"scripts/lineages.py": "x = 1\n"})
+        base = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", "-b", "side")
+        side = self.commit("side: touch the driver", {"scripts/lineages.py": "x = 2\n"})
+        self.git("checkout", "-q", "main")
+        self.commit("main: mine", {"mine.txt": "m\n"})
+        self.git("merge", "-q", "--no-ff", "-m", "merge side", "side")
+        tip = self.git("rev-parse", "HEAD")
+        code, out = self.guard(f"{base}..{tip}", env=self.lock("scripts/lineages.py # locked\n"))
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"scripts/lineages.py in {side[:10]}", out)
+
+    def test_lock_glob_lines(self):
+        base = self.git("rev-parse", "HEAD")
+        tip = self.commit("pack", {"pack/a/b/c.json": "{}\n", "stage/x.py": "x\n"})
+        code, out = self.guard(f"{base}..{tip}", env=self.lock("pack/** # frozen pack\n"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("pack/a/b/c.json in", out)
+        self.assertIn(": frozen pack. ", out)
+        code, out = self.guard(f"{base}..{tip}", env=self.lock("stage/*.py # stage\n"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("stage/x.py in", out)
+        code, out = self.guard(f"{base}..{tip}", env=self.lock("*.py # top-level only\nstag # not a prefix\n"))
+        self.assertEqual(code, 0, out)
+
+    def test_lock_rename_onto_and_away_refused(self):
+        self.commit("add", {"scripts/lineages.py": "x = 1\n" * 20, "other.py": "y = 1\n" * 20})
+        base = self.git("rev-parse", "HEAD")
+        env = self.lock("scripts/lineages.py # locked\n")
+        self.git("mv", "scripts/lineages.py", "scripts/old_lineages.py")
+        away = self.commit("rename away", {})
+        code, out = self.guard(f"{base}..{away}", env=env)
+        self.assertEqual(code, 1, out)
+        self.assertIn("scripts/lineages.py in", out)
+        self.git("mv", "other.py", "scripts/lineages.py")
+        onto = self.commit("rename onto", {})
+        code, out = self.guard(f"{away}..{onto}", env=env)
+        self.assertEqual(code, 1, out)
+        self.assertIn("scripts/lineages.py in", out)
+
+    def test_lock_unlocked_path_and_empty_or_absent_lock_as_before(self):
+        old = self.git("rev-parse", "HEAD")
+        base = self.commit("other: a2", {"a.txt": "a2\n"})
+        ok = self.commit("mine", {"mine.txt": "m\n"})
+        for env in (self.lock("scripts/lineages.py # locked\n"), self.lock(""), {}):
+            self.assertEqual(self.guard(f"{base}..{ok}", env=env), (0, "push-guard: ok\n"))
+        bad = self.commit("stale", {}, tree_from=old)
+        code, out = self.guard(f"{ok}..{bad}", env=self.lock("scripts/lineages.py # locked\n"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("REJECTED", out)
+        self.assertNotIn("push lock", out)
+
+    def test_lock_unreadable_or_unparsable_fails_closed(self):
+        base = self.git("rev-parse", "HEAD")
+        tip = self.commit("mine", {"mine.txt": "m\n"})
+        d = self.tmp / "lockdir"
+        d.mkdir()
+        code, out = self.guard(f"{base}..{tip}", env={"JH_PUSH_LOCK": str(d)})  # exists, cannot be read
+        self.assertEqual(code, 1, out)
+        self.assertIn("the lock file exists but cannot read it", out)
+        code, out = self.guard(f"{base}..{tip}", env=self.lock("two words # bad\n"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("cannot parse line", out)
+        bad = self.tmp / "bin-lock"
+        bad.write_bytes(b"scripts/\xff.py # x\n")
+        self.assertEqual(self.guard(f"{base}..{tip}", env={"JH_PUSH_LOCK": str(bad)})[0], 1)
+        # a git error while listing the range with a lock in force: refused (the rest of the guard fails open)
+        code, out = self.guard("", cwd=self.tmp, env=self.lock("scripts/lineages.py # locked\n"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("cannot list the pushed paths", out)
 
 
 if __name__ == "__main__":
