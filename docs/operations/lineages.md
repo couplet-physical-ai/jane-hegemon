@@ -374,6 +374,12 @@ copy, the lane package and the library's hash all drop `__pycache__`); an extens
 the compiled module `library/build.json` names (its binding to `rust/` stays the own-package rule's); a `.pth` file;
 a zip archive, by suffix (`.zip`, `.egg`, `.whl`, `.pyz`) or by content (zipimport imports from any zip). Never
 allow-listed; every view and exam, with or without `--no-own-package`.
+Data archives (overseer's ruling Nov 26 ~20:35Z: weights are honest library content): a zip named `.npz`, `.pt` or
+`.safetensors` is no hit when it holds no code entry (a name ending in `.py`, `.pyc`, `.pyo`, `.so`, `.pyd`, `.pth`,
+any case, any depth). It stays a hit, failing closed, with a nested zip (by name or by its first bytes), an
+encrypted or duplicate entry, or when it cannot be listed or an entry's local header disagrees with the directory.
+Any other zip, whatever its suffix, stays a hit. A real `.safetensors` is not a zip and was never one. In the
+default view a `.pt` is still refused by the own-package rule ("pickled file", D132), as before.
 
 **Rust path to a file the scan does not read as Rust (b; overseer's ruling Nov 26 19:45Z).** rustc compiles what a
 `#[path]` or an `include!` names, whatever its suffix, while the scan reads a non-`.rs` file as data. In a library

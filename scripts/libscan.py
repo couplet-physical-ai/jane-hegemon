@@ -106,7 +106,11 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     scan read, anywhere under the library root: a .pyc / .pyo outside __pycache__ (with or without a .py next to it);
     a __pycache__/<m>.<tag>.pyc whose ../<m>.py is missing (with its source it is not a hit: __pycache__ is dropped
     by the ship copy, the lane package and files_sha); an extension module (.so, .pyd) other than the compiled
-    module library/build.json names; a .pth file; a zip archive, by suffix (.zip .egg .whl .pyz) or by content.
+    module library/build.json names; a .pth file; a zip archive, by suffix (.zip .egg .whl .pyz) or by content,
+    except a data archive (overseer's ruling Nov 26 ~20:35Z: weights are library content): a zip named .npz, .pt or
+    .safetensors passes when it holds no code entry (a name ending in .py .pyc .pyo .so .pyd .pth, any case, any
+    depth), no nested zip or archive, no encrypted or duplicate entry, and lists cleanly with every entry's local
+    header matching the directory; else it is a hit (fails closed). A real .safetensors is not a zip: no hit.
     Never allow-listed, every view, with or without --no-own-package.
 
 (b) Rust path to a file the scan does not read as Rust (overseer's ruling Nov 26 19:45Z): rustc compiles what a
@@ -964,7 +968,8 @@ def pyc_hits(ex: Exam, root: Path) -> list[Hit]:
     whose ../<m>.py is missing (one with its source is not a hit: the ship copy, the lane package and files_sha drop
     __pycache__, and the scan never reads it); an extension module (.so, .pyd) other than the compiled module
     library/build.json names (its binding to rust/ is the own-package rule's); a .pth file; a zip archive (by suffix
-    or by content: zipimport imports from any zip by path)."""
+    or by content: zipimport imports from any zip by path), except a data archive (.npz, .pt, .safetensors) that
+    data_archive_why clears (no code entry, no nested zip, lists cleanly)."""
     out: list[Hit] = []
     art = None
     try:
@@ -999,7 +1004,8 @@ def pyc_hits(ex: Exam, root: Path) -> list[Hit]:
             elif p.suffix in PY_ARCHIVE:
                 why = f"a {p.suffix} archive (zipimport)"
             elif rel != art and _is_zip(p):
-                why = "a zip archive (zipimport imports from any zip)"
+                why = data_archive_why(p) if p.suffix.lower() in DATA_ARCHIVE else \
+                    "a zip archive (zipimport imports from any zip)"
             if why:
                 out.append(Hit("b", PYC, f"{rel}:1", why))
     return out
@@ -1011,6 +1017,44 @@ def _is_zip(p: Path) -> bool:
         return zipfile.is_zipfile(p)
     except OSError:
         return False
+
+
+DATA_ARCHIVE = (".npz", ".pt", ".safetensors")   # zips allowed as data when they hold no code (ruling ~20:35Z)
+ARCHIVE_CODE = (".py", ".pyc", ".pyo", ".so", ".pyd", ".pth")   # an entry name ending so (any case, any depth)
+ZIP_MAGIC = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+
+
+def data_archive_why(p: Path) -> str | None:
+    """None when a zip with a data suffix (.npz, .pt, .safetensors: weights are library content) holds no code: else
+    why it is a hit. Fails closed: an entry whose name ends in .py .pyc .pyo .so .pyd .pth (any case, any depth; also
+    a name with a NUL or a backslash path), a nested zip (by name or by its first bytes), an encrypted entry, a
+    duplicate name, an archive that cannot be listed, or an entry whose local header disagrees with the directory
+    (zipfile checks the name when it opens an entry; every entry's first bytes are read, nothing is extracted)."""
+    import zipfile  # noqa: PLC0415
+    try:
+        with zipfile.ZipFile(p) as z:
+            infos = z.infolist()
+            seen: set[str] = set()
+            for i in infos:
+                n = i.filename
+                low = n.lower().replace("\\", "/").rstrip("/")
+                if low.endswith(ARCHIVE_CODE) or "\x00" in n:
+                    return f"a {p.suffix} archive with a code entry (zipimport)"
+                if low in seen:
+                    return f"a {p.suffix} archive with a duplicate entry name (fails closed)"
+                seen.add(low)
+                if i.flag_bits & 0x1:
+                    return f"a {p.suffix} archive with an encrypted entry (fails closed)"
+                if low.endswith(PY_ARCHIVE):
+                    return f"a {p.suffix} archive with a nested archive (fails closed)"
+                if not i.is_dir():
+                    with z.open(i) as f:   # checks the local header against the directory; reads 4 bytes
+                        if f.read(4) in ZIP_MAGIC:
+                            return f"a {p.suffix} archive with a nested zip (fails closed)"
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, RuntimeError, OSError, ValueError,
+            EOFError) as e:
+        return f"a {p.suffix} archive that cannot be listed ({type(e).__name__}: fails closed)"
+    return None
 
 
 # ------------------------------------------------------------------------------------------------ Rust paths (b)
