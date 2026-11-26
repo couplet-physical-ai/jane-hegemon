@@ -127,6 +127,12 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     (the legacy one-line form names a channel only: no hit); any .cargo/config file. include_str! / include_bytes! are data (the
     own-package rule's). Never allow-listed, every view, with or without --no-own-package.
 
+(b) code file over the size cap (overseer's ruling Nov 26 ~20:35Z): a text file over 50 MB is not read. A code file
+    (.py .rs .sh .pyi .cu, no suffix, build.rs) or a Cargo / toolchain file the Rust-path rule reads, over the cap, is
+    a (b) hit instead of the info line "skipped (too large)": no code rule would read it. Data files over the cap
+    keep the info line (compiled and model files have their own 400 MB cap for `strings`, as before). Never
+    allow-listed, every view, with or without --no-own-package.
+
 (b) folder the scan skips (overseer's ruling Nov 26 ~20:35Z): a folder named target, .git or node_modules (the scan
     skips them) at any depth, other than the Cargo workspace's build folder rust/target at the library root. The ship
     copy and the lane package keep such a folder, so a library/target/x.py would reach a lane box, importable and
@@ -1593,6 +1599,19 @@ def binary_ids(p: Path, ex: Exam, rel: str) -> list[Hit]:
     return out
 
 
+TEXT_CAP = 50_000_000   # a text file over it is not read (data: an info line, as before)
+BIGCODE = "code file over the size cap"   # (b), never allow-listed (overseer's ruling Nov 26 ~20:35Z)
+
+
+def big_code(rel: str) -> bool:
+    """A file the scan reads as code (CODE_EXT: .py .rs .sh .pyi .cu and no suffix; build.rs) or as build config by
+    rs_path_hits (Cargo.toml, rust-toolchain(.toml), .cargo/config(.toml)): over TEXT_CAP it is a (b) hit, never
+    skipped, since none of the code rules would read it."""
+    q = Path(rel)
+    return q.suffix in CODE_EXT or q.name in ("build.rs", "Cargo.toml", "rust-toolchain", "rust-toolchain.toml") or (
+        q.parent.name == ".cargo" and q.name in ("config", "config.toml"))
+
+
 def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None = None) -> dict:
     hits: list[Hit] = loader_hits(root, allow, base)
     inert: set[str] = set()
@@ -1609,8 +1628,12 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
         if p.suffix in BIN_EXT or p.suffix == ".safetensors":
             hits += binary_ids(p, ex, rel)
             continue
-        if p.stat().st_size > 50_000_000:
-            hits.append(Hit("info", "skipped (too large)", rel, ""))
+        if p.stat().st_size > TEXT_CAP:
+            if big_code(rel):   # (b): never through the allow lists, every view
+                hits.append(Hit("b", BIGCODE, f"{rel}:1", f"{p.stat().st_size} bytes, over the scan's {TEXT_CAP}-byte "
+                                "cap: never read (fails closed)"))
+            else:
+                hits.append(Hit("info", "skipped (too large)", rel, ""))
             continue
         raw = p.read_bytes()
         fbytes = raw
@@ -1821,8 +1844,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show-allowed", action="store_true")
     ap.add_argument("--no-own-package", action="store_true",
                     help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly, but for "
-                         "the non-ASCII identifier, symlink, compiled-Python, Rust-path and skipped-folder rules, which "
-                         "stay on")
+                         "the non-ASCII identifier, symlink, compiled-Python, Rust-path, skipped-folder and big-code-file "
+                         "rules, which stay on")
     ap.add_argument("--region-extent", choices=("note", "flag"),
                     help="a region-extent read (place.half): a NOTE (default; the overseer's ruling, Nov 25) or a (b) "
                          "hit; default: the exam's libscan_region_extent, absent = note")

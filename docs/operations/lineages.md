@@ -406,6 +406,14 @@ and zips there are the compiled-Python rule's, links the link rule's. `__pycache
 before (the ship copy drops both). Never allow-listed; every view and exam, with or without `--no-own-package`.
 Past libraries (lineages 7-11) have no such folder: 0 hits. Proof: `diag/scan-line-binding.md` (Addendum 4).
 
+**Code file over the size cap (b; overseer's ruling Nov 26 ~20:35Z).** The scan does not read a text file over
+50 MB. Until now such a file was an info line ("skipped (too large)"), so a big code file escaped every code rule.
+Now a file the scan reads as code (`.py`, `.rs`, `.sh`, `.pyi`, `.cu`, no suffix, `build.rs`) or as Rust build
+config (`Cargo.toml`, `rust-toolchain`, `.cargo/config`) over the cap is a (b) hit, never read. Data files over the
+cap keep the info line, and compiled and model files keep their own 400 MB cap for `strings`, as before. Never
+allow-listed; every view and exam, with or without `--no-own-package`. The largest code file in past libraries is
+56,245 bytes: 0 hits.
+
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 

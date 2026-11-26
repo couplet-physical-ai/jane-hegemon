@@ -190,5 +190,76 @@ class DataArchives(Base):
         self.assert_same_as_without()
 
 
+# ------------------------------------------------------------------------------------------------ 3. big code files
+class BigCodeFiles(Base):
+    KIND = L.BIGCODE
+    RULE = "big_code"
+
+    def sparse(self, rel: str, size: int = 50_000_001) -> None:
+        q = self.lib / rel
+        q.parent.mkdir(parents=True, exist_ok=True)
+        with open(q, "wb") as f:   # a sparse file: the size without the bytes (the scan must not read it)
+            f.write(b"// x\n")
+            f.truncate(size)
+
+    def info_skipped(self) -> set[str]:   # info lines are not in the JSON: the scan function itself
+        res = L.scan(self.lib, L.load_exam(self.exam, 2), [], "narrow")
+        return {h.where for h in res["hits"] if h.cat == "info" and h.kind == "skipped (too large)"}
+
+    def scan_without_rule(self, *extra: str, view: str = "narrow") -> tuple[int, dict]:
+        with mock.patch.object(L, "big_code", lambda rel: False):
+            return self.scan(*extra, view=view)
+
+    def test_planted_big_rust_file_is_refused(self):
+        self.sparse("rust/jl-core/src/big.rs")
+        code, res = self.scan()
+        self.assertEqual(code, 3, res["hits"])
+        self.assertEqual(self.places(res), {"rust/jl-core/src/big.rs:1"})
+        self.assertTrue(all(h["cat"] == "b" for h in self.mine(res)))
+        old_code, old = self.scan_without_rule()   # the gap: an info line, exit 0
+        self.assertEqual(old_code, 0, old["hits"])
+        with mock.patch.object(L, "big_code", lambda rel: False):
+            self.assertIn("rust/jl-core/src/big.rs", self.info_skipped())
+
+    def test_every_code_suffix_and_the_cargo_files(self):
+        rels = ["library/big.py", "rust/x/build.rs", "tools/big.sh", "library/big.pyi", "rust/jl-gpu/kernels/k.cu",
+                "library/noext", "rust/x/Cargo.toml", "rust/rust-toolchain.toml", "rust/.cargo/config.toml"]
+        for r in rels:
+            self.sparse(r)
+        code, res = self.scan("--no-own-package")
+        self.assertEqual(code, 3)
+        self.assertTrue({f"{r}:1" for r in rels} <= self.places(res), self.places(res))
+
+    def test_data_over_the_cap_and_code_at_the_cap_no_hit(self):
+        self.sparse("models/big.json")
+        self.sparse("models/big.md")
+        code, res = self.scan("--no-own-package")
+        self.assertEqual(self.mine(res), [])
+        self.assertEqual(self.info_skipped(), {"models/big.json", "models/big.md"})   # the info line, as before
+        (self.lib / "models" / "big.json").unlink()
+        (self.lib / "models" / "big.md").unlink()
+        self.plant("library/at_cap.py", "X = 1\n" + "#" * 994)   # exactly at the (lowered) cap: read as before
+        with mock.patch.object(L, "TEXT_CAP", 1000):
+            self.assertEqual((self.lib / "library" / "at_cap.py").stat().st_size, 1000)
+            self.assertEqual(self.mine(self.scan("--no-own-package")[1]), [])
+            self.plant("library/at_cap.py", "X = 1\n" + "#" * 995)   # one byte over
+            self.assertEqual(self.places(self.scan("--no-own-package")[1]), {"library/at_cap.py:1"})
+
+    def test_never_allow_listed_and_on_without_own_package(self):
+        self.sparse("library/big.py")
+        allow_all = {"sha256": [], "match": ".*", "views": ["wide", "narrow"], "reason": "t", "reviewer": "t",
+                     "signed": True}
+        import json   # noqa: PLC0415
+        self.allow.write_text(json.dumps({"allow": [{"id": "by-rule", "rule": self.KIND, **allow_all},
+                                                    {"id": "any", **allow_all}]}))
+        for extra in ((), ("--no-own-package",)):
+            code, res = self.scan(*extra)
+            self.assertEqual(code, 3, extra)
+            self.assertEqual(self.places(res), {"library/big.py:1"}, extra)
+
+    def test_untouched_library_same_as_without(self):
+        self.assert_same_as_without()
+
+
 if __name__ == "__main__":
     unittest.main()
