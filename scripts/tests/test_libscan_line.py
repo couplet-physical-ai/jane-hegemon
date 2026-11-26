@@ -229,7 +229,11 @@ class LineBinding(unittest.TestCase):
                 self.assertIsNone(L.py_names(src))
                 code, res = self.scan(src)
                 self.assertEqual(code, 3, res["hits"])
-                self.assertEqual(self.where(res, "b"), {f"{REL}:4", f"{REL}:21"})
+                planted = {f"{REL}:{i}" for i, x in enumerate(lines, 1) if bi in x}
+                self.assertEqual(self.where(res, "b"), {f"{REL}:4", f"{REL}:21"} | planted)
+                self.assertEqual({h["where"] for h in self.hits(res, "b") if h["kind"] == L.NONASCII}, planted)
+                self.assertTrue(all(h["kind"].endswith("stale: names changed]") for h in self.hits(res, "b")
+                                    if h["where"] in (f"{REL}:4", f"{REL}:21")), res["hits"])
         for name, src in (("comment", edit(N3, "import pytest\n", "import pytest\n# caf\u00e9, \U0001d422\n")),
                           ("string", edit(N3, "import pytest\n", 'import pytest\n_NOTE = "caf\u00e9 \U0001d422"\n'))):
             with self.subTest(harmless=name):

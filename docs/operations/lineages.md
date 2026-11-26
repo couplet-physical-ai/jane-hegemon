@@ -348,6 +348,16 @@ text is scanned as new ("stale: line changed"). Only `own-test-import` (library/
 bound this way: lineage 11 generation 1's nights 3 and 6 were refused when Jane edited other lines of that file.
 The other entries stay bound to file content; why, and the proof: `/data/jane-hegemon/diag/scan-line-binding.md`.
 
+**Non-ASCII identifier (b; overseer's ruling Nov 26 ~19:00Z).** Python folds lookalike letters in names (NFKC: a
+mathematical bold i + `mportlib` IS `importlib`), while every other rule is a regex on the raw text, so a name written
+with a non-ASCII character in a library code file is a (b) hit, one per line. `.py`: read as Python reads it (BOM,
+coding cookie; a file Python reads as other text than the scan's utf-8 reading, e.g. a utf-7 cookie, is a hit), then
+every token that holds a non-ASCII character and is not a comment or a string's literal part (an f-string field's name
+is a name); text the tokenizer did not reach that holds one is a hit. `.rs` and `.cu`: a lexer that skips comments
+(Rust's nest), strings (raw ones too) and char literals; any other non-ASCII character is a hit. Comments and strings
+may hold any character. Never allow-listed; on for every view and exam, with or without `--no-own-package`. `.sh`,
+`.pyi`, files without a suffix and data files are not read by this rule. Proof: `diag/scan-line-binding.md`.
+
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 

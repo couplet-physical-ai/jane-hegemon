@@ -79,6 +79,23 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     for extents the work order does not name) or `--region-extent flag` makes every such read a (b) hit again,
     never allow-listed; default `note`.
 
+(b) non-ASCII identifier (overseer's ruling Nov 26 ~19:00Z): a name written with a non-ASCII character in a library
+    CODE file. Python folds lookalike letters in names (NFKC: a mathematical bold i + "mportlib" IS importlib) while
+    every rule above is a regex on the raw text, so such a name hides an import, a dynamic import or an open() from
+    the scan. Comments and strings may hold any character. Read per file type:
+    .py: the file as Python reads it (BOM and coding cookie, tokenize.detect_encoding); a file Python reads as other
+      text than the scan's utf-8 reading (a utf-7 or unicode_escape cookie makes plain ASCII bytes say other words) or
+      cannot decode is a hit; then every token holding a non-ASCII character that is not a comment or a string's
+      literal part (a name, an f-string field's name: Python 3.12 tokenizes those) is a hit, one per line; text the
+      tokenizer could not reach (it stopped on an error) that holds a non-ASCII character is a hit.
+    .rs / .cu: a small lexer (Rust: nested block comments, raw strings r#".."#, byte / C strings, char literals vs
+      lifetimes; C / C++ / CUDA: line splices and trigraphs read both ways, raw strings R"d(..)d", digit separators):
+      a non-ASCII character outside comments, strings and char literals is a hit, one per line; a construct the
+      lexer does not close (an unterminated string or comment) is read as code; a file that is not utf-8 is a hit.
+    Not read by this rule: .sh, .pyi and files without a suffix (no lookalike folding, never imported as code) and
+    data files. Never allow-listed: these hits are added after the allow lists are applied, so no entry (with any
+    `rule`, or none) clears one. On for every view and every exam, with or without --no-own-package.
+
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
 that is removed. Run it after each night (docs/operations/lineages.md "The library scan").
@@ -87,6 +104,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import bisect
 import hashlib
 import io
 import json
@@ -564,6 +582,264 @@ def allowed(allow: list[dict], sha: str, kind: str, line: str, ctx: LineCtx | No
     return None, stale
 
 
+# ------------------------------------------------------------------------------------------------ non-ASCII identifiers
+NONASCII = "non-ASCII identifier"   # (b), never allow-listed (overseer's ruling Nov 26 ~19:00Z)
+NONASCII_READ = f"{NONASCII}: file not read as the scan reads it (fails closed)"
+NONASCII_TOK = f"{NONASCII}: file does not tokenize (fails closed)"
+NONASCII_C = {".rs": True, ".cu": False}   # suffix -> lexed as Rust (True) or as C / C++ / CUDA (False)
+# a comment or a string's literal part may hold any character (FSTRING_MIDDLE: Python 3.12+, TSTRING_MIDDLE: 3.14+)
+PY_TEXT_TOKENS = {tokenize.COMMENT, tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", -1),
+                  getattr(tokenize, "TSTRING_MIDDLE", -1)}
+PY_FSTRING_NAMES = hasattr(tokenize, "FSTRING_MIDDLE")   # before 3.12 an f-string is one STRING token
+TRIGRAPH = {"=": "#", "/": "\\", "'": "^", "(": "[", ")": "]", "!": "|", "<": "{", ">": "}", "-": "~"}
+CPP_PREFIX = ("", "u8", "u", "U", "L")   # C / C++ string and char literal prefixes ("": none)
+CPP_RAW = re.compile(r'"([^ ()\\\t\v\f\n\r"]{0,16})\(')
+
+
+def nonascii_hits(ex: Exam, rel: str, raw: bytes, text: str, lines: list[str]) -> list[Hit]:
+    """(b) non-ASCII identifier in a library code file (.py, .rs, .cu; see the module doc): one hit per line, the line
+    text masked as literal_hits masks it. `text` / `lines`: the scan's own utf-8 reading of `raw` and its lines."""
+    suffix = Path(rel).suffix
+    if suffix == ".py":
+        found = py_nonascii(raw, text)
+    elif suffix in NONASCII_C:
+        found = c_file_nonascii(raw, text, NONASCII_C[suffix])
+    else:
+        return []
+    out: list[Hit] = []
+    seen: set[tuple[int, str]] = set()
+    for ln, kind, note in found:
+        if (ln, kind) in seen:
+            continue
+        seen.add((ln, kind))
+        line = lines[ln - 1] if 0 < ln <= len(lines) else ""
+        out.append(Hit("b", kind, f"{rel}:{ln}", note or _masked(ex, line)))
+    return out
+
+
+def _masked(ex: Exam, line: str) -> str:
+    """The line as a hit's text: an id that is not known, a token and a held-out-block number masked."""
+    vals = [m.group(1) for m in TID.finditer(line) if m.group(1) not in ex.known]
+    vals += [m.group(1) for m in TOKEN_SHAPE.finditer(line)] + [t for t in ex.tokens if t in line]
+    vals += [m.group(1) for m in SIX.finditer(line) if HELDOUT_BLOCK[0] <= int(m.group(1)) <= HELDOUT_BLOCK[1]]
+    return mask(line.strip(), vals)[:180]
+
+
+def _line_of(text: str):
+    """offset in `text` -> the scan's line number (str.splitlines, as scan() numbers lines)."""
+    ends, k = [], 0
+    for x in text.splitlines(True):
+        k += len(x)
+        ends.append(k)
+    return lambda off: max(1, min(len(ends), bisect.bisect_right(ends, off) + 1))
+
+
+def py_nonascii(raw: bytes, text: str) -> list[tuple[int, str, str]]:
+    """The rule on a Python file: [(line, kind, note)] (note "": the line is the hit's text)."""
+    view = text[1:] if text.startswith("\ufeff") else text   # Python drops a utf-8 BOM
+    lineof = _line_of(view)
+    try:
+        enc, _first = tokenize.detect_encoding(io.BytesIO(raw).readline)
+        src = raw.decode(enc)
+    except (SyntaxError, UnicodeDecodeError, LookupError, ValueError) as e:
+        at = e.start if isinstance(e, UnicodeDecodeError) else 0
+        return [(lineof(len(raw[:at].decode("utf-8", errors="replace"))), NONASCII_READ,
+                 f"Python cannot decode the file: {type(e).__name__}")]
+    if src.startswith("\ufeff"):
+        src = src[1:]
+    if src != view:   # a coding cookie: Python reads other text than every text rule of the scan
+        k = next((i for i, (a, b) in enumerate(zip(src, view)) if a != b), min(len(src), len(view)))
+        return [(lineof(k), NONASCII_READ, f"coding {enc}: Python reads other text than the scan's utf-8 reading")]
+    if src.isascii():
+        return []
+    out: list[tuple[int, str, str]] = []
+    starts = [0] + [m.end() for m in re.finditer(r"\r\n|\r|\n", src)]   # Python's lines (universal newlines)
+
+    def off(rc: tuple[int, int]) -> int:
+        r, c = rc
+        return min(len(src), starts[min(max(r, 1), len(starts)) - 1] + c)
+    done = 0
+    try:
+        for t in tokenize.generate_tokens(io.StringIO(src, newline=None).readline):
+            done = max(done, off(t.end))
+            if t.string.isascii():
+                continue
+            if t.type in PY_TEXT_TOKENS and not (t.type == tokenize.STRING and not PY_FSTRING_NAMES
+                                                 and re.match(r"[A-Za-z]*[fFtT]", t.string)):
+                continue
+            k = off(t.start)
+            if not src.startswith(t.string, k):
+                k = max(0, src.find(t.string, starts[min(max(t.start[0], 1), len(starts)) - 1]))
+            out.append((lineof(k), NONASCII, ""))
+    except (tokenize.TokenError, SyntaxError, UnicodeDecodeError, ValueError, RecursionError, MemoryError) as e:
+        rest = src[done:]   # the text the tokenizer did not reach: unread, so it fails closed if not ASCII
+        if not rest.isascii():
+            k = done + next(i for i, ch in enumerate(rest) if not ch.isascii())
+            out.append((lineof(k), NONASCII_TOK, f"{type(e).__name__}: {str(e)[:100]}"))
+    return out
+
+
+def c_file_nonascii(raw: bytes, text: str, rust: bool) -> list[tuple[int, str, str]]:
+    """The rule on a Rust (rust) or C / C++ / CUDA file: [(line, kind, note)]."""
+    lineof = _line_of(text)
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError as e:   # rustc reads utf-8 only; a compiler reading another code page: unknown text
+        return [(lineof(len(raw[:e.start].decode("utf-8", errors="replace"))), NONASCII_READ, "not utf-8")]
+    return [(lineof(k), NONASCII, "") for k in c_nonascii(text, rust)]
+
+
+def c_nonascii(text: str, rust: bool) -> list[int]:
+    """Offsets of the non-ASCII characters of a Rust / C-family source that are not in a comment, a string or a char
+    literal. C / C++ / CUDA: the union over every reading of translation phases 1-2 (a backslash + line break joins
+    lines, with or without blanks between; trigraphs on or off), so a reading the lexer did not pick cannot hide a
+    name."""
+    if text.isascii():
+        return []
+    if rust:
+        return _lex(text, True)
+    out: set[int] = set()
+    for tri in (False, True):
+        for blanks in (False, True):
+            s, idx = _phase12(text, tri, blanks)
+            out.update(idx[k] for k in _lex(s, False))
+    return sorted(out)
+
+
+def _phase12(text: str, tri: bool, blanks: bool) -> tuple[str, list[int]]:
+    """C translation phases 1-2: trigraphs replaced (tri) and backslash + line break removed (blanks: spaces or tabs
+    allowed between them, as gcc reads it); the result and each of its characters' offset in `text`."""
+    chars: list[str] = []
+    idx: list[int] = []
+    i, n = 0, len(text)
+    while i < n:
+        c, k = text[i], i + 1
+        if tri and c == "?" and text.startswith("??", i) and i + 2 < n and text[i + 2] in TRIGRAPH:
+            c, k = TRIGRAPH[text[i + 2]], i + 3
+        if c == "\\":
+            j = k
+            while blanks and j < n and text[j] in " \t\f\v":
+                j += 1
+            if text.startswith("\r\n", j):
+                i = j + 2
+                continue
+            if j < n and text[j] in "\n\r":
+                i = j + 1
+                continue
+        chars.append(c)
+        idx.append(i)
+        i = k
+    return "".join(chars), idx
+
+
+def _lex(s: str, rust: bool) -> list[int]:
+    """Offsets of non-ASCII characters in code (not a comment, string or char literal). Rust: // and nested /* */
+    comments, ".." (also b"..", c"..") with escapes, raw r".." / r#".."# (also br, cr), char literals ('x', '\\..')
+    told from lifetimes and labels ('a: code). C family: // (ends at \\n or \\r) and /* */ comments, ".." ending at a
+    line break, raw R"d(..)d" (also u8R, uR, UR, LR), '..' char literals (also u8'', u'', U'', L''); a ' right
+    after any other letter or digit is code (a digit separator: 1'000). Anything the lexer does not close
+    (an unterminated string, char or comment) is read as code from there on."""
+    out: list[int] = []
+    n = len(s)
+    i = 1 if s.startswith("\ufeff") else 0
+    while i < n:
+        c = s[i]
+        if c == "/" and s.startswith("//", i):
+            ends = [x for x in (s.find("\n", i), -1 if rust else s.find("\r", i)) if x >= 0]
+            i = min(ends) if ends else n
+            continue
+        if c == "/" and s.startswith("/*", i):
+            j = _comment_end(s, i, nested=rust)
+            i = j if j > 0 else i + 2
+            continue
+        if c == '"':
+            j = _string_end(s, i + 1, stop_nl=not rust)
+            i = j if j > 0 else i + 1
+            continue
+        if c == "'":
+            j = _char_end(s, i, rust)
+            i = j if j > 0 else i + 1
+            continue
+        if rust and c == "r" and _word_before(s, i) in ("", "b", "c"):
+            j = i + 1
+            while j < n and s[j] == "#":
+                j += 1
+            if j < n and s[j] == '"':
+                e = s.find('"' + "#" * (j - i - 1), j + 1)
+                if e > 0:
+                    i = e + (j - i)
+                    continue
+        if not rust and c == "R" and _word_before(s, i) in CPP_PREFIX:
+            m = CPP_RAW.match(s, i + 1)
+            if m:
+                e = s.find(")" + m.group(1) + '"', m.end())
+                if e > 0:
+                    i = e + len(m.group(1)) + 2
+                    continue
+        if not c.isascii():
+            out.append(i)
+        i += 1
+    return out
+
+
+def _word_before(s: str, k: int) -> str:
+    """The identifier or number characters right before s[k] (a literal's prefix: b, c, u8, L ...)."""
+    j = k
+    while j > 0 and (s[j - 1].isalnum() or s[j - 1] == "_" or not s[j - 1].isascii()):
+        j -= 1
+    return s[j:k]
+
+
+def _comment_end(s: str, i: int, nested: bool) -> int:
+    depth, k, n = 1, i + 2, len(s)
+    while k < n:
+        if s.startswith("*/", k):
+            depth -= 1
+            k += 2
+            if depth == 0 or not nested:
+                return k
+        elif nested and s.startswith("/*", k):
+            depth += 1
+            k += 2
+        else:
+            k += 1
+    return -1
+
+
+def _string_end(s: str, k: int, stop_nl: bool) -> int:
+    n = len(s)
+    while k < n:
+        ch = s[k]
+        if ch == "\\":
+            k += 2
+        elif ch == '"':
+            return k + 1
+        elif stop_nl and ch in "\n\r":
+            return -1
+        else:
+            k += 1
+    return -1
+
+
+def _char_end(s: str, i: int, rust: bool) -> int:
+    """The end of the char literal starting at s[i] == "'", or -1 (a Rust lifetime / label, a C digit separator, or
+    no closing quote: the ' is code)."""
+    n = len(s)
+    if rust:
+        if i + 1 < n and s[i + 1] == "\\":
+            k = i + 3
+            while k < n and k - i <= 12 and s[k] not in "'\n":
+                k += 1
+            return k + 1 if k < n and s[k] == "'" else -1
+        return i + 3 if i + 2 < n and s[i + 2] == "'" and s[i + 1] not in "\n\r" else -1
+    if _word_before(s, i) not in CPP_PREFIX:   # 1'000: a digit separator, code; u8'x' / L'x' / 'x': a literal
+        return -1
+    k = i + 1
+    while k < n and s[k] not in "'\n\r":
+        k += 2 if s[k] == "\\" else 1
+    return k + 1 if k < n and s[k] == "'" else -1
+
+
 # ------------------------------------------------------------------------------------------------ the scan
 def files(root: Path):
     for dp, dn, fn in os.walk(root):
@@ -941,6 +1217,7 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
                 elif stale:
                     h.kind = f"{h.kind} [allow-list entry {stale}]"
         hits += fh
+        hits += nonascii_hits(ex, rel, fbytes, text, lines)   # after the allow lists: never cleared by an entry
     return {"files": nfiles, "hits": hits}
 
 
@@ -1105,7 +1382,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--base", help="the library this one was made from (a night's input): loaders compared with it")
     ap.add_argument("--show-allowed", action="store_true")
     ap.add_argument("--no-own-package", action="store_true",
-                    help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly")
+                    help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly, but for "
+                         "the non-ASCII identifier rule, which stays on")
     ap.add_argument("--region-extent", choices=("note", "flag"),
                     help="a region-extent read (place.half): a NOTE (default; the overseer's ruling, Nov 25) or a (b) "
                          "hit; default: the exam's libscan_region_extent, absent = note")
