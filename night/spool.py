@@ -946,6 +946,9 @@ class RehearsalService:
                 if self.on_event:
                     self.on_event({"what": "rehearsal-scan-void", "n": n, "id": rid, "reason": void["reason"]})
                 return
+        accept = getattr(self.code_gate, "accepted", None)
+        if callable(accept):   # G1: the gate passed and the draft scan (if any) passed: its build cache may stay
+            accept(n)
         reh.snapshot, reh.sha = snap, tree_sha(snap)
         reh.pass_t0 = time.time()
         if self.on_event:

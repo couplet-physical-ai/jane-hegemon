@@ -1028,19 +1028,43 @@ class CodeGate:
     log: object = print
     runs: list = field(default_factory=list)
     lock: threading.Lock = field(default_factory=threading.Lock)
+    # G1 (diag/gate-cache.md): fn() -> None, the gate's build cache back to the lab's read-only warm base (the night's
+    # first prepare_cache, again). The gate runs the offer's unscanned code (build scripts, proc macros, tests, the
+    # replay) with that cache writable, so the cache is kept for the next offer only when this one was accepted
+    # (accepted(n): its gate passed AND its draft scan passed, the rehearsal service's call); after a failed gate, a
+    # scan refusal, or a rig error, the next gate starts from the base. None: the cache lasts the night (as before).
+    reset: object = None
+    clean: bool = True           # the cache holds only the base and accepted offers' writes
+
+    def accepted(self, n: int) -> None:
+        """Offer n passed the gate and the draft scan (or the night has no draft scan): its cache state may stay."""
+        with self.lock:
+            if self.runs and self.runs[-1]["n"] == n and self.runs[-1]["ok"]:
+                self.clean = True
 
     def __call__(self, snap: Path, n: int) -> dict:
         with self.lock:
             t0 = time.time()
+            reset_s = None
             try:
+                if self.reset is not None and not self.clean:   # G1: nothing of an unaccepted offer is built on
+                    self.reset()
+                    reset_s = round(time.time() - t0, 1)
+                    self.log(f"code gate: build cache back to the lab's base in {reset_s} s")
+                self.clean = self.reset is None   # from here the cache holds this offer's unscanned writes
                 g = run_gate(Path(snap), self.box_for(n), self.key, log=self.log, base=self.base,
                              tests_max_s=self.tests_max_s, **({"style": True} if self.style else {}))
             except Exception as e:  # noqa: BLE001 - the rig broke, not the library: an error, not a refusal
                 g = {"ok": False, "failed": None, "error": f"{type(e).__name__}: {e}"[:300], "steps": [],
                      "text": "the code checks could not run (the rig failed); this does not count against you"}
+            if self.reset is not None and not g.get("error") and \
+                    not any(s.get("step") != "style" for s in g.get("steps") or []):
+                self.clean = True   # refused before any command ran in the gate's sandbox (style, no Cargo.toml)
             g["text"] = floor_text(g.get("text") or "")
             row = {"n": n, "ok": g["ok"], "failed": g.get("failed"), "error": g.get("error"), "text": g["text"][:1200],
                    "steps": g.get("steps"), "wall_s": round(time.time() - t0, 1), "sources_sha256": g.get("sources_sha256")}
+            if self.reset is not None:
+                row["cache_reset_s"] = reset_s
             if g["ok"]:
                 m = install_artifact(Path(snap), g, self.key)
                 row.update(artifact_sha256=m["sha256"], bytes=m["bytes"], module=m["module"],

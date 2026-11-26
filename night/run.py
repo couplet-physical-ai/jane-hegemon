@@ -1144,14 +1144,22 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         if cgate is None:
             gate_root = night_dir / "gate"
 
+            def gate_cache():   # the night's gate cache from the lab's read-only warm base (G1: again after a refusal)
+                if getattr(isolation, "remote", False):
+                    isolation.gate_box(rust_rt, gate_root, night_dir / "replay-logs").reset_cache()
+                    return
+                if (gate_root / "cache").exists() and isinstance(isolation, BwrapIsolation):
+                    SB.sudo_rm(gate_root / "cache", timeout=900)   # the build user's files
+                gate_root.mkdir(parents=True, exist_ok=True)
+                JL.prepare_cache(gate_root / "cache", rust_rt / "warm" if (rust_rt / "warm").is_dir() else None)
+                if isinstance(isolation, BwrapIsolation):
+                    SB.chown_tree(gate_root / "cache", timeout=900)
+
             def box_for(n: int):
                 if getattr(isolation, "remote", False):   # JH_NIGHT_REMOTE: the gate's sandboxes on the night box
                     return isolation.gate_box(rust_rt, gate_root, night_dir / "replay-logs")
                 if not (gate_root / "cache").exists():
-                    gate_root.mkdir(parents=True, exist_ok=True)
-                    JL.prepare_cache(gate_root / "cache", rust_rt / "warm" if (rust_rt / "warm").is_dir() else None)
-                    if isinstance(isolation, BwrapIsolation):
-                        SB.chown_tree(gate_root / "cache", timeout=900)
+                    gate_cache()
                 if isinstance(isolation, BwrapIsolation):
                     return JL.BwrapGate(isolation.rt, rust_rt, gate_root / "cache", gate_root / "work",
                                         night_dir / "replay-logs", gate_root / "home", slice=isolation.extra_slice)
@@ -1163,7 +1171,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                 ev.emit("code-gate", round=k_in, **{k: v for k, v in e.items() if k not in ("what", "text")})
 
             cgate = JL.CodeGate(key=lib_key, box_for=box_for, base=library_in, on_event=on_gate, log=log,
-                                tests_max_s=JL.tests_cap(recipe), **({"style": True} if ship_style(rule) else {}))
+                                tests_max_s=JL.tests_cap(recipe), **({"style": True} if ship_style(rule) else {}),
+                                reset=gate_cache)
         svc.code_gate = cgate
     # D132 conditions 1-2 (night/draftscan.py): the draft scan. Off unless the lineage asks (RUN/draft-scan.json or
     # JH_DRAFT_SCAN=1): then every draft is scanned before its rehearsal (after the code gate) and the library to ship

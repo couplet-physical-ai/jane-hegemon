@@ -1875,11 +1875,16 @@ class RemoteGate(JL.BwrapGate):
         self.sb.memory_max = _remote_memory_max()   # D96: the gate's sandboxes on the box: the box's cap
         self.iso = iso
         self.calls = 0
-        warm = Path(host_rust) / "warm"
-        iso.prepare_cache(self.host_cache, warm if warm.is_dir() else None, owner=f"{SB.JANE}:{SB.JANE}")
+        self.reset_cache()
         iso.host.push_paths([Path(home)], iso.dir, timeout=300, local_sudo=True)
         self.host_cache.mkdir(parents=True, exist_ok=True)
         self._seen: dict[str, list] = {}
+
+    def reset_cache(self) -> None:
+        """The gate's cache on the box from the box's copy of the lab's warm base (prepare_cache removes it first):
+        made once per night, and again after an offer that was not accepted (G1, CodeGate.reset)."""
+        warm = Path(self.host_rust) / "warm"
+        self.iso.prepare_cache(self.host_cache, warm if warm.is_dir() else None, owner=f"{SB.JANE}:{SB.JANE}")
 
     def hand_over(self, path: Path) -> None:
         super().hand_over(path)
