@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-25T21:52:22Z",
+ "built_at": "2026-11-26T09:21:12Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 63,
-  "components": 142,
+  "candidates": 66,
+  "components": 144,
   "promising": 23,
   "untested": 9
  },
@@ -4141,6 +4141,50 @@
     "retry": false
    },
    "kind": "new"
+  },
+  {
+   "id": "g1-189d7ae3b18e99b4",
+   "label": "untyped-failures-change-something-first",
+   "lineage": 11,
+   "gen": 1,
+   "components": [
+    "l11/g1/untyped-failures-change-something-first/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l5/g1/combo-name-the-item-and-floor-notes/crystallizer-skill",
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g1-9df0f27eba88b39c",
+   "label": "null-candidate",
+   "lineage": 11,
+   "gen": 1,
+   "components": [],
+   "effect": {
+    "status": "null candidate",
+    "note": "the champion's files unchanged, re-run as the generation's control: credits no idea"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-b8535f681b537c21",
+   "label": "turn-the-item-then-go-on",
+   "lineage": 11,
+   "gen": 1,
+   "components": [
+    "l11/g1/turn-the-item-then-go-on/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "screened",
+    "note": "deferred untested (D122: one candidate per generation): carried into the next generation"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -7489,6 +7533,57 @@
    "changed": {
     "added": 71,
     "removed": 38
+   }
+  },
+  {
+   "id": "l11/g1/untyped-failures-change-something-first/crystallizer-skill",
+   "candidate": "g1-189d7ae3b18e99b4",
+   "label": "untyped-failures-change-something-first",
+   "lineage": 11,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "How the library is built",
+    "The procedure",
+    "The generic code: every answer changes something",
+    "Failure texts no skill has typed yet: change something at the first failure",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 79,
+    "removed": 17
+   }
+  },
+  {
+   "id": "l11/g1/turn-the-item-then-go-on/crystallizer-skill",
+   "candidate": "g1-b8535f681b537c21",
+   "label": "turn-the-item-then-go-on",
+   "lineage": 11,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "When the item is not in the pose its step needs: turn it, then go on",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 61,
+    "removed": 20
    }
   }
  ]
