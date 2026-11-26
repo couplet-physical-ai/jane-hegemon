@@ -82,6 +82,12 @@ class BoxLost(RemoteError):
     """The night's box stopped answering for LOST_S: the night fails (box loss is a night failure)."""
 
 
+class NoModelRoute(RemoteError):
+    """jh-tunnel-night: the box answers but the model does not answer through the box's own gateway tunnel (night_route).
+    The night does not start on that box; stage/round.py waits and tries again (never the devbox, never without a
+    model)."""
+
+
 def _q(p) -> str:
     return shlex.quote(str(p))
 
@@ -654,7 +660,10 @@ class Host:
             self.sync_system(log=log)
             self.ensure_tree(Path(rt), log=log)
             from stage import lanes as LN
-            LN.ensure_tunnel(self.box)
+            try:
+                LN.ensure_tunnel(self.box)
+            except RuntimeError as e:   # jh-tunnel-night: no tunnel = no route to the model (was: the round ended)
+                raise NoModelRoute(f"gateway tunnel to {self.box.name or self.id}: {e}") from e
             self.ready.update(rt=str(rt), prepare_s=round(time.time() - t0, 1))
             log(f"night box {self.box.name or self.id} ready ({time.time() - t0:.0f} s)")
 
@@ -835,11 +844,15 @@ def pick_host(night: str | None = None, cap_min: float | None = None, info: dict
                    if rec.get("campaign") in campaigns() and rec.get("active", True) and rec.get("state") == "running"
                    and rec.get("ip") and fconfig.cpu_arch(rec.get("type")) == "arm64")
     live: dict[str, tuple[Host, int]] = {}
+    ok = [i for i in cands if not route_bad(i)]
+    if ok and len(ok) < len(cands):   # jh-tunnel-night: a box whose model check failed lately waits while another is up
+        log(f"night box(es) {', '.join(i for i in cands if i not in ok)} skipped: no model route in the last "
+            f"{ROUTE_BAD_S / 60:.0f} min")
+        cands = ok
     for iid in cands:
         try:
             h = host_for(iid)
-            out = h.bash("n=0; for f in /data/floor/n-*/.agent/pid; do [ -f \"$f\" ] || continue; P=$(cat \"$f\"); "
-                         f"{_guard_pid('P')} && kill -0 \"$P\" 2>/dev/null && n=$((n+1)); done; echo nights=$n", 30)
+            out = h.bash(LIVE_NIGHTS_SH, 30)
             live[iid] = (h, int(_kv(out, "nights") or 0))
         except (RemoteError, SystemExit, ValueError) as e:
             log(f"night box {iid} skipped: {e}")
@@ -872,6 +885,224 @@ def pick_host(night: str | None = None, cap_min: float | None = None, info: dict
     log(f"night {Path(str(night)).name if night else '-'}: box {iid} by {how}; "
         + ", ".join(f"{i} live {s['live']} placed {s['placed']}" for i, s in seen.items()))
     return live[iid][0]
+
+
+# ---------------------------------------------------------------------------------------------------- the model route
+# jh-tunnel-night (Hegemon, Nov 26 00:59:47Z): the gateway tunnels of two night boxes ended at their 12-hour bound
+# (stage/lanes.py ensure_tunnel: `timeout 43200 ssh -N -R ...`). A box's tunnel was made only in Host.prepare (once per
+# round process), so nothing re-made it: two nights started with no route to the model (zero output twice each, the
+# round ended), while night_preflight said "ok" from the devbox. Now, right before Jane starts (RemoteIsolation.agent):
+#   1. the tunnel: ensure_tunnel (at once when alive; a dead one is made again), and "enough life": a tunnel that reaches
+#      its bound before now + the night's cap + 30 min is re-made (kill + make) when no other night is live on the box
+#      (live = an agent running there, pick_host's count); with another night live it is kept and logged;
+#   2. one real call FROM THE BOX through https://<gateway>:18443 with the night's key, endpoint and model (the request
+#      night_preflight sends via veil/canary.py messages_call). The key travels on ssh's stdin into `curl --config -`
+#      only: never on an argv, in a file or in a log. Pass = HTTP 200 with text and billed tokens. A failure: one
+#      re-make (no other night live) and one more call; still failing -> NoModelRoute (the night does not start there).
+# Steps 1-2 hold a per-box lock (tree_lock "tunnel") across round processes, so two nights never re-make at once.
+TUNNEL_BOUND_S = 43200          # stage/lanes.py ensure_tunnel's `timeout 43200`: the bound itself is kept
+TUNNEL_LIFE_SLACK_S = 30 * 60   # a night starts on a tunnel that outlives its cap by at least this much
+ROUTE_LOCK_S = 900.0
+ROUTE_CHECK_S = 150             # the box-side call's own bound (curl --max-time); ssh adds its own
+ROUTE_RETRY_PAUSE_S = 10.0      # another night live: no re-make, this pause, then the second call
+ROUTE_BAD_S = 15 * 60           # pick_host skips a box whose check failed this recently while another box is up
+CHECK_SYSTEM = "You are a lab assistant answering a connectivity check."   # stage/round.py night_preflight's request
+CHECK_TEXT = "Reply with the single word: ready"
+CHECK_MAX_TOKENS = 2000
+LIVE_NIGHTS_SH = ("n=0; for f in /data/floor/n-*/.agent/pid; do [ -f \"$f\" ] || continue; P=$(cat \"$f\"); "
+                  f"{_guard_pid('P')} && kill -0 \"$P\" 2>/dev/null && n=$((n+1)); done; echo nights=$n")
+_ROUTE_BAD: dict[str, float] = {}
+
+
+def route_bad(box_id: str) -> bool:
+    return time.time() - _ROUTE_BAD.get(str(box_id), 0.0) < ROUTE_BAD_S
+
+
+def live_nights(host: "Host") -> int:
+    """Nights whose agent runs on the box right now (pick_host's count, the same box-side line)."""
+    return int(_kv(host.bash(LIVE_NIGHTS_SH, 30, what="live nights"), "nights") or 0)
+
+
+def placed_nights(box_id: str, night: str | None) -> int | None:
+    """Other nights this devbox placed on the box and has not cleaned up (pick_host's placements; read only). None when
+    the file cannot be read (fails open: the count is only logged)."""
+    if not _picks_path().exists():
+        return 0
+    try:
+        with _placements(write=False) as d:
+            return sum(1 for k, v in d.items() if str(v.get("box")) == str(box_id) and k != str(night))
+    except (OSError, ValueError, TimeoutError):
+        return None
+
+
+def tunnel_record(box_id: str) -> dict:
+    from stage import lanes as LN
+    return LN.read_json(LN.tunnel_dir() / f"{box_id}.json", {})
+
+
+def tunnel_left_s(t: dict, now: float | None = None) -> float:
+    """Seconds until the recorded tunnel reaches its 12-hour bound (no record: 0)."""
+    return float(t.get("ts") or 0) + TUNNEL_BOUND_S - (time.time() if now is None else now)
+
+
+def _tunnel_gone(t: dict) -> bool:
+    from stage import lanes as LN
+    pid = t.get("pid")
+    if not LN._tunnel_alive(t):
+        return True
+    try:   # our own child (a tunnel this process made): reap it, a zombie is gone
+        if os.waitpid(int(pid), os.WNOHANG)[0] == int(pid):
+            return True
+    except (ChildProcessError, OSError, ValueError, TypeError):
+        pass
+    try:
+        st = Path(f"/proc/{int(pid)}/stat").read_text()
+        return st[st.rindex(")") + 2:].split()[0] == "Z"
+    except (OSError, ValueError, IndexError):
+        return True
+
+
+def remake_tunnel(box) -> None:
+    """Kill the box's recorded tunnel (its own pid / process group only, stage/safekill.py) under ensure_tunnel's lock,
+    drop the record, then stage.lanes.ensure_tunnel makes a new one (same lock, same record, same 12-hour bound).
+    RuntimeError as ensure_tunnel raises it."""
+    from stage import lanes as LN
+    d = LN.tunnel_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    pf = d / f"{box.id}.json"
+    with open(str(pf) + ".lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        t = LN.read_json(pf, {})
+        if t.get("pid") and LN._tunnel_alive(t):
+            LN._kill_tunnel(t)
+            end = time.time() + 15
+            while time.time() < end and not _tunnel_gone(t):
+                time.sleep(0.2)
+        pf.unlink(missing_ok=True)
+    try:
+        LN.ensure_tunnel(box)
+    except RuntimeError as e:   # the old forward can hold the box's port a moment after its ssh ended
+        log(f"night box {box.name or box.id}: new tunnel failed once ({e}); again in 5 s")
+        time.sleep(5)
+        LN.ensure_tunnel(box)
+
+
+def check_config(key: str, url: str) -> bytes:
+    """curl's --config text for the box-side model call (read from stdin): night_preflight's request word for word
+    (veil/canary.py messages_call: the same headers, model, thinking and effort). Holds the key: stdin only."""
+    from veil import canary as C
+    if not key or any(ord(c) < 32 or c in '"\\' for c in key):
+        raise ValueError("gateway key not usable for the box check")   # never the key itself
+    body = json.dumps({"model": C.MODEL, "max_tokens": CHECK_MAX_TOKENS, "system": CHECK_SYSTEM,
+                       "thinking": {"type": "adaptive"}, "output_config": {"effort": "high"},
+                       "messages": [{"role": "user", "content": [{"type": "text", "text": CHECK_TEXT}]}]})
+    esc = body.replace("\\", "\\\\").replace('"', '\\"')
+    return (f'url = "{url}"\nrequest = "POST"\n'
+            f'header = "Authorization: Bearer {key}"\nheader = "x-api-key: {key}"\n'
+            'header = "anthropic-version: 2023-06-01"\nheader = "Content-Type: application/json"\n'
+            f'data-binary = "{esc}"\nwrite-out = "\\nJH_HTTP=%{{http_code}}\\n"\nsilent\nshow-error\n'
+            f"max-time = {ROUTE_CHECK_S}\n").encode()
+
+
+def box_model_check(host: "Host", key: str) -> tuple[bool, str]:
+    """One real model call from the box through its tunnel (one ssh call; the key on stdin only). -> (ok, why); `why`
+    never holds the key or the reply's text."""
+    from night import sandbox as _SB
+    from veil import canary as C
+    url = f"https://{_SB.GATEWAY_HOST}:{TUNNEL_PORT}/v1/messages"
+    try:
+        cfg = check_config(key, url)
+    except ValueError as e:
+        return False, str(e)
+    t0 = time.time()
+    rc, out, err = host.ssh("curl --config -", ROUTE_CHECK_S + 30, data=cfg)
+    dt = time.time() - t0
+    text = out.decode(errors="replace")
+    body, _, code = text.rpartition("\nJH_HTTP=")
+    code = code.strip()
+    if rc != 0 or code != "200":
+        e1 = err.decode(errors="replace").strip().splitlines()
+        return False, f"http {code or '-'} (rc {rc}{', ' + e1[-1][:160] if e1 else ''}; {dt:.1f} s)"
+    try:
+        r = json.loads(body)
+    except ValueError:
+        return False, f"http 200 but no JSON reply ({dt:.1f} s)"
+    u = r.get("usage") or {}
+    if not C.text_of(r) or C.usd(u) <= 0:
+        return False, (f"http 200, text {bool(C.text_of(r))}, tokens in {u.get('input_tokens')} out "
+                       f"{u.get('output_tokens')} ({dt:.1f} s)")
+    return True, f"http 200, text, tokens in {u.get('input_tokens')} out {u.get('output_tokens')} ({dt:.1f} s)"
+
+
+def night_route(host: "Host", key: str | None, cap_min: float | None, night: str | None = None) -> dict:
+    """Steps 1-2 above for one night about to start on `host`. -> a record for night.json `remote.route`; NoModelRoute
+    when the box cannot run the night (the box is then skipped by pick_host for ROUTE_BAD_S while another is up)."""
+    from stage import lanes as LN
+    name = host.box.name or host.id
+    t0 = time.time()
+    ssh0 = host.stats["ssh_calls"]
+    cap = float(cap_min) if cap_min else float(PICK_CAP_MIN_MAX)
+    need = 60 * cap + TUNNEL_LIFE_SLACK_S
+    rec: dict = {"remade": [], "checks": []}
+
+    def others() -> int:
+        n = live_nights(host)
+        rec["live"], rec["placed"] = n, placed_nights(host.id, night)
+        return n
+
+    def remake(why: str) -> None:
+        try:
+            remake_tunnel(host.box)
+        except RuntimeError as e:
+            raise NoModelRoute(f"gateway tunnel to {name}: re-made ({why}) but {e}") from e
+        rec["remade"].append(why)
+        log(f"night {Path(str(night)).name if night else '-'}: tunnel to {name} re-made ({why})")
+
+    try:
+        with tree_lock(host.id, "tunnel", timeout_s=ROUTE_LOCK_S):
+            try:
+                LN.ensure_tunnel(host.box)   # alive: returns at once; dead: made again (lanes' own function, unchanged)
+            except RuntimeError as e:
+                raise NoModelRoute(f"gateway tunnel to {name}: {e}") from e
+            left = tunnel_left_s(tunnel_record(host.id))
+            rec["left_min"] = round(left / 60, 1)
+            if left < need:
+                n = others()
+                if n:
+                    rec["short_kept"] = True
+                    log(f"night {Path(str(night)).name if night else '-'}: tunnel to {name} has {left / 60:.0f} min "
+                        f"left (< cap {cap:.0f} + {TUNNEL_LIFE_SLACK_S // 60} min) but {n} other night(s) live on the "
+                        "box: not re-made")
+                else:
+                    remake(f"{left / 60:.0f} min left < cap {cap:.0f} + {TUNNEL_LIFE_SLACK_S // 60} min")
+                    rec["left_min"] = round(tunnel_left_s(tunnel_record(host.id)) / 60, 1)
+            if key:
+                ok, why = box_model_check(host, key)
+                rec["checks"].append(why)
+                if not ok:
+                    log(f"night {Path(str(night)).name if night else '-'}: model check on {name} failed: {why}")
+                    if others():
+                        log(f"night box {name}: {rec['live']} other night(s) live: tunnel not re-made; one more check "
+                            f"in {ROUTE_RETRY_PAUSE_S:.0f} s")
+                        time.sleep(ROUTE_RETRY_PAUSE_S)
+                    else:
+                        remake("model check failed")
+                    ok, why = box_model_check(host, key)
+                    rec["checks"].append(why)
+                    if not ok:
+                        raise NoModelRoute(f"night box {name}: no model through its tunnel ({rec['checks'][0]}; "
+                                           f"then {why})")
+            else:
+                rec["checks"].append("no key: not checked")
+    except NoModelRoute:
+        _ROUTE_BAD[str(host.id)] = time.time()
+        raise
+    rec["s"] = round(time.time() - t0, 1)
+    rec["ssh_calls"] = host.stats["ssh_calls"] - ssh0
+    _ROUTE_BAD.pop(str(host.id), None)
+    log(f"night {Path(str(night)).name if night else '-'}: route on {name} ok: tunnel {rec['left_min']:.0f} min to its "
+        f"bound{', re-made' if rec['remade'] else ''}; {rec['checks'][-1]}; route {rec['s']:.1f} s")
+    return rec
 
 
 # ---------------------------------------------------------------------------------------------------- the night
@@ -952,6 +1183,8 @@ class RemoteIsolation(BwrapIsolation):
         self._last_ok = time.time()
         self._cleaned = False
         self.t = {}
+        self.route: dict | None = None
+        self._route_key: str | None = None   # memory only (install_key -> night_route's stdin); cleanup drops it
 
     # ---- the night dir
     def prepare(self, night_dir: Path) -> None:
@@ -1026,6 +1259,7 @@ class RemoteIsolation(BwrapIsolation):
     def install_key(self, key: str, model_cost: dict) -> None:
         super().install_key(key, model_cost)
         self.host.push_paths([self.home], self.dir, timeout=300, local_sudo=True)
+        self._route_key = key.strip()
 
     def own(self, path: Path) -> None:
         path = Path(path)
@@ -1054,6 +1288,9 @@ class RemoteIsolation(BwrapIsolation):
     def agent(self, cmd, *, timeout_s, stdout, stderr, env, stdin_file=None):
         """Sandbox.run's argv on the box (write_identity, then the argv, byte for byte), detached; the relay first.
         D94: stdin_file's bytes -> <night>/.agent/stdin on the box (root, 0600), the agent's stdin there."""
+        if self.network:   # jh-tunnel-night: the box's own route to the model, right before Jane (NoModelRoute: not here)
+            self.route = night_route(self.host, self._route_key, self.cap_min, night=str(self.dir))
+            self.t["route_s"] = self.route["s"]
         t0 = time.time()
         self.sandbox.write_identity()
         argv = self.sandbox.argv(cmd, network=self.network, timeout_s=timeout_s, env=env)
@@ -1369,6 +1606,7 @@ class RemoteIsolation(BwrapIsolation):
         if self._cleaned:
             return
         self._cleaned = True
+        self._route_key = None
         release_pick(str(getattr(self, "dir", "") or ""))
         self.stop_mirror()
         relay = self.relay
@@ -1409,7 +1647,8 @@ class RemoteIsolation(BwrapIsolation):
                 "region": b.region if b else None, "usd_h": b.usd_h if b else None, "slice": self.box_slice,
                 "memory_peak_bytes": self.mem_peak, "argv_sha": getattr(self, "argv_sha", None), "lost": self.lost,
                 "times": dict(self.t), "ssh": dict(self.host.stats) if self.host else None,
-                "gate_calls": self.gate.calls if self.gate else 0, **({"pick": dict(self.pick)} if self.pick else {})}
+                "gate_calls": self.gate.calls if self.gate else 0, **({"pick": dict(self.pick)} if self.pick else {}),
+                **({"route": dict(self.route)} if self.route else {})}
 
 
 def land_file(dst: Path, data: bytes, mode: int, uid: int, gid: int, inbox: Path) -> None:
