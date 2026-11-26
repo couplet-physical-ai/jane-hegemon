@@ -424,7 +424,9 @@ the library root, loose or inside an archive, is a (b) hit. Read by bytes only; 
 - a name with a `.pkl`, `.pickle` or `.joblib` suffix (any case; `x.pkl.gz` too);
 - any file that starts with pickle protocol bytes (`0x80` then `0x02`-`0x05`), whatever its name; a file that parses
   as safetensors is told apart first (its header length can start with `0x80`);
-- an `.npy` whose header dtype has an object field or cannot be parsed;
+- an `.npy` whose header dtype has an object field or cannot be parsed; a dtype string other than those numpy writes
+  (`<f8`, `|b1`, `<U5`, `<M8[ns]`, `|V8`, `|O`, ...) fails closed, so `object` or `object_`, which numpy also reads
+  as the object dtype, is a hit (review R2, Nov 26; every dtype numpy 2.5.5 writes was checked to pass);
 - a gzip, bz2, xz or lzma stream whose first decompressed bytes are pickle protocol bytes;
 - a zip with an entry that is a pickle by name or by its first bytes (a torch-saved `.pt` holds `data.pkl`), an
   object or unreadable `.npy` entry, an encrypted entry, or one that cannot be listed;

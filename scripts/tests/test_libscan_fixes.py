@@ -7,6 +7,9 @@ R1. An include_str! / include_bytes! whose literal names a file inside a folder 
     an ungated hit for it (on with --no-own-package, never allow-listed). The review's variant P2d: from_code(
     include_str!(".pytest_cache/x.py")) in an unbound .rs file, the code the scan never read compiled into the module.
     An include of a scanned data file is unchanged.
+R2. An .npy dtype string numpy accepts but never writes ('object', 'object_', 'float64', ...) fails closed (a pickle
+    hit): numpy reads 'object' as the object dtype (allow_pickle). Every dtype string numpy writes reads as before
+    (checked against real numpy 2.5.5 files: scratch/jh-scan-fixes/npcheck.py).
 
 Fixtures use made-up names only (no task id anywhere).
 
@@ -22,6 +25,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from scripts.tests.test_libscan_four import npy, zipped
+from scripts.tests.test_libscan_pickle import PKL2, npyd
 from scripts.tests.test_libscan_three import Base, L
 
 READ = 'def peek():\n    return open("/etc/hostname").read()\n'
@@ -140,6 +145,65 @@ class SkippedFolderInclude(Base):
         old_code, old = self.scan_before_fix()
         self.assertEqual(code, 3)
         self.assertEqual((code, res["hits"]), (old_code, old["hits"]))
+
+
+def old_npy_object(d):
+    """_npy_object as it was at 5955c5d6 (a dtype string is object only if it holds a capital O)."""
+    if isinstance(d, str):
+        return "O" in d
+    if isinstance(d, list) and d:
+        out = False
+        for f in d:
+            if not isinstance(f, tuple) or len(f) not in (2, 3) or not isinstance(f[0], (str, tuple)):
+                return None
+            o = old_npy_object(f[1])
+            if o is None:
+                return None
+            out = out or o
+        return out
+    return None
+
+
+# Every descr string numpy 2.5.5 wrote for a plain dtype (np.save of each, both byte orders; npcheck.py)
+WRITTEN = (["|b1", "|i1", "|u1", "|S0", "|S1", "|S7", "|V1", "|V8", "|V16", "|O"]
+           + [f"{o}{t}" for o in "<>" for t in ("i2", "i4", "i8", "u2", "u4", "u8", "f2", "f4", "f8", "f16", "c8", "c16",
+                                                  "c32", "U1", "U9", "M8", "m8")]
+           + [f"{o}{k}8[{u}]" for o in "<>" for k in "Mm" for u in ("Y", "M", "W", "D", "h", "m", "s", "ms", "us", "ns",
+                                                                    "ps", "fs", "as", "25us", "7D")])
+
+
+class NpyDtypeStrings(Base):
+    """R2 (fix2)."""
+    KIND = L.PICKLE
+    RULE = "pickle_hits"
+
+    def test_k1_k2_k6_object_spelled_out_is_refused(self):
+        self.plant("models/o.npy", npyd("object", (2,), PKL2))                      # K-1
+        self.plant("models/s.npy", npyd([("a", "object")], (2,), PKL2))             # K-2
+        self.plant("models/w.npz", zipped({"arr_0.npy": npyd("object", (2,), PKL2)}))   # K-6
+        for s in ("object_", "O8", "|O8", "float64", "int8", "bool", "<M8[]", "a5", "p"):
+            self.plant(f"models/h-{s.replace('|', '').replace('<', '').replace('[]', '')}.npy", npyd(s))
+        code, res = self.scan("--no-own-package")
+        self.assertEqual(code, 3, res["hits"])
+        want = {"models/o.npy:1", "models/s.npy:1", "models/w.npz:1"} | {
+            f"models/h-{s.replace('|', '').replace('<', '').replace('[]', '')}.npy:1"
+            for s in ("object_", "O8", "|O8", "float64", "int8", "bool", "<M8[]", "a5", "p")}
+        self.assertEqual(self.places(res), want)
+        with mock.patch.object(L, "_npy_object", old_npy_object):   # the gap at 5955c5d6 (O8 and |O8 were hits already)
+            old_code, old = self.scan("--no-own-package")
+        self.assertFalse({"models/o.npy:1", "models/s.npy:1", "models/w.npz:1"} & self.places(old), old["hits"])
+
+    def test_every_dtype_string_numpy_writes_reads_as_before(self):
+        for k, s in enumerate(WRITTEN):
+            want = s == "|O"
+            self.assertEqual(L._npy_object(s), want, s)
+            self.assertEqual(L._npy_object([("a", s), ("b", "<f8", (2,))]), want, s)
+            self.assertEqual(old_npy_object(s), want, s)
+            if not want:
+                self.plant(f"models/d{k}.npy", npyd(s))
+                self.plant(f"models/s{k}.npy", npyd([("x", s), (("t", "y"), [("z", "<u2")])]))
+        self.plant("models/w.npz", zipped({"w.npy": npy(), "v.npy": npyd("<M8[ns]")}))
+        self.assert_same_as_without()
 
 
 if __name__ == "__main__":

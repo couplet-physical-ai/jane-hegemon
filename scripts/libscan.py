@@ -147,7 +147,8 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     unpickled; numpy.load / torch.load never run): a name with a .pkl / .pickle / .joblib suffix (any case, x.pkl.gz
     too); a file starting with pickle protocol bytes 0x80 0x02-0x05, whatever its name (a file that parses as
     safetensors is told apart first: its u64 header length can start with 0x80); an .npy (by magic or suffix) whose
-    header dtype has an object field or cannot be parsed; a gzip / bz2 / xz / lzma stream whose first decompressed
+    header dtype has an object field or cannot be parsed (a dtype string other than those numpy writes, such as
+    'object', fails closed: review R2); a gzip / bz2 / xz / lzma stream whose first decompressed
     bytes are pickle protocol bytes; a zip with an entry that is a pickle by name or by its first bytes (a torch .pt's
     data.pkl), an object or unreadable .npy entry, an encrypted entry, or that cannot be listed; a .pt / .ckpt that
     is not a zip (legacy torch). Protocol 0/1 pickles (no magic: they start like text) are told by name only, and
@@ -1107,8 +1108,11 @@ def _safetensors(head: bytes, size: int, read) -> bool:
 
 def _npy_object(d) -> bool | None:
     """True if an .npy header's descr holds an object field (needs allow_pickle), False if not, None if unreadable."""
-    if isinstance(d, str):
-        return "O" in d   # a dtype string: '<f8', '|u1', '<U5', '<M8[ns]' never hold an O; '|O' is object
+    if isinstance(d, str):   # only the dtype strings numpy writes ('<f8', '|b1', '<U5', '<M8[ns]', '|V8', '|O');
+        # anything else numpy.dtype() also accepts ('object', 'object_', 'O8', ...) fails closed
+        if not re.fullmatch(r"[<>|=]?(?:[biufcSUV]\d+|[mM]8(?:\[\d*[A-Za-z]+\])?|O\d*)", d):
+            return None
+        return "O" in d
     if isinstance(d, list) and d:
         out = False
         for f in d:   # a structured dtype: (name, descr) or (name, descr, shape); name may be (title, name)
