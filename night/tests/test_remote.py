@@ -212,8 +212,12 @@ class RemoteBits(unittest.TestCase):
         self.env.start()
         from night import remote as R
         self.R = R
+        # jh-tunnel-night: agent()'s route step (ensure_tunnel, a box-side model call) is night/tests/test_route.py's
+        self.route = mock.patch.object(R, "night_route", lambda *a, **k: {"s": 0.0})
+        self.route.start()
 
     def tearDown(self):
+        self.route.stop()
         self.env.stop()
 
     def test_ssh_is_batch_bounded_and_multiplexed(self):

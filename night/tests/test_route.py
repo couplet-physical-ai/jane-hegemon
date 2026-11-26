@@ -316,6 +316,21 @@ class Wiring(Base):
             R._ROUTE_BAD["i-b1"] = R._ROUTE_BAD["i-b2"] = time.time() - R.ROUTE_BAD_S - 1
             self.assertEqual(R.pick_host().id, "i-b1")
 
+    def test_a_test_host_never_reaches_the_real_tunnel(self):
+        """A Host with a runner (tests) and no stubbed stage.box ssh / JH_STAGE_DIR / temp floor: RemoteError before
+        any ensure_tunnel, ssh or lock file (Nov 26: the suite once wrote a fake box's record to the live tunnels dir)."""
+        boom = mock.Mock(side_effect=AssertionError("the real ensure_tunnel"))
+        with mock.patch.object(LN, "ensure_tunnel", boom), mock.patch.object(R, "tree_lock", boom):
+            B.set_ssh_runner(None)
+            with self.assertRaises(R.RemoteError):
+                R.night_route(self.host, KEY, 240)
+            B.set_ssh_runner(self.fake.b_ssh)
+            with mock.patch.dict(os.environ, {"JH_STAGE_DIR": ""}), self.assertRaises(R.RemoteError):
+                R.night_route(self.host, KEY, 240)
+            with mock.patch.object(SB, "FLOOR", Path("/data/floor")), self.assertRaises(R.RemoteError):
+                R.night_route(self.host, KEY, 240)
+        boom.assert_not_called()
+
     def test_live_count_line_is_pick_hosts_old_line(self):
         old = ("n=0; for f in /data/floor/n-*/.agent/pid; do [ -f \"$f\" ] || continue; P=$(cat \"$f\"); "
                f"{R._guard_pid('P')} && kill -0 \"$P\" 2>/dev/null && n=$((n+1)); done; echo nights=$n")

@@ -1039,7 +1039,12 @@ def box_model_check(host: "Host", key: str) -> tuple[bool, str]:
 def night_route(host: "Host", key: str | None, cap_min: float | None, night: str | None = None) -> dict:
     """Steps 1-2 above for one night about to start on `host`. -> a record for night.json `remote.route`; NoModelRoute
     when the box cannot run the night (the box is then skipped by pick_host for ROUTE_BAD_S while another is up)."""
+    from stage import box as _B
     from stage import lanes as LN
+    if host.runner is not None and (_B._ssh_runner is None or not os.environ.get("JH_STAGE_DIR")
+                                    or SB.FLOOR == Path("/data/floor")):
+        raise RemoteError("night_route from a test Host (runner) needs stage.box ssh stubbed (B.set_ssh_runner), "
+                          "JH_STAGE_DIR and a temp floor: it would reach the real ensure_tunnel, ssh and lock dirs")
     name = host.box.name or host.id
     t0 = time.time()
     ssh0 = host.stats["ssh_calls"]
