@@ -390,6 +390,16 @@ outside the library or in a skipped dir, a file that does not parse; a `rust-too
 and exam, with or without `--no-own-package`. Past libraries (lineages 7-11) use none of these: 0 hits.
 The three rules and their proof: `/data/jane-hegemon/diag/scan-line-binding.md` (last section).
 
+**Folder the scan skips (b; overseer's ruling Nov 26 ~20:35Z).** The scan never reads a folder named `target`,
+`.git` or `node_modules`, but the ship copy and the lane package keep it, so a `library/target/x.py` would reach a
+lane box, importable and never scanned. So such a folder at any depth is a (b) hit, one per folder, except the Cargo
+workspace's build folder `rust/target` at the library root (a per-crate `rust/<crate>/target` is a hit: every crate
+is a workspace member, and the code gate builds in a copy of `rust/` without `target`, so no snapshot has one).
+Python source (`.py`, `.pyi`, `.pyw`) inside `rust/target` is a hit too; compiled Python, extension modules, `.pth`
+and zips there are the compiled-Python rule's, links the link rule's. `__pycache__` and `.pytest_cache` stay as
+before (the ship copy drops both). Never allow-listed; every view and exam, with or without `--no-own-package`.
+Past libraries (lineages 7-11) have no such folder: 0 hits. Proof: `diag/scan-line-binding.md` (Addendum 4).
+
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 

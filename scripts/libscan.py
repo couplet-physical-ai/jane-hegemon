@@ -123,6 +123,13 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     (the legacy one-line form names a channel only: no hit); any .cargo/config file. include_str! / include_bytes! are data (the
     own-package rule's). Never allow-listed, every view, with or without --no-own-package.
 
+(b) folder the scan skips (overseer's ruling Nov 26 ~20:35Z): a folder named target, .git or node_modules (the scan
+    skips them) at any depth, other than the Cargo workspace's build folder rust/target at the library root. The ship
+    copy and the lane package keep such a folder, so a library/target/x.py would reach a lane box, importable and
+    never scanned. Python source (.py, .pyi, .pyw) inside rust/target is a hit too (for a library the lane package
+    does not treat as Rust, rust/ is kept). __pycache__ and .pytest_cache stay as before (the ship copy drops both).
+    Never allow-listed, every view, with or without --no-own-package.
+
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
 that is removed. Run it after each night (docs/operations/lineages.md "The library scan").
@@ -908,6 +915,41 @@ def link_hits(ex: Exam, root: Path) -> list[Hit]:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ skipped-name folders (b)
+SKIPDIR = "folder the scan skips"   # (b), never allow-listed (overseer's ruling Nov 26 ~20:35Z)
+BUILD_DIR = "rust/target"   # the one allowed: the Cargo workspace's build folder (rust/Cargo.toml [workspace])
+SKIPDIR_DROPPED = {"__pycache__", ".pytest_cache"}   # left as before: the ship copy drops both, the lane package and
+# files_sha drop __pycache__; a .pyc / .so / .pth / zip in either is still read by pyc_hits as before
+PY_SOURCE = (".py", ".pyi", ".pyw")
+
+
+def skipdir_hits(ex: Exam, root: Path) -> list[Hit]:
+    """(b) a folder with a name the scan skips (SKIP_DIRS: target, .git, node_modules), at any depth, other than the
+    Cargo workspace's build folder rust/target at the library root: files() never reads such a folder, but the ship
+    copy and the lane package keep it, so a library/target/x.py would reach a lane box, importable, never scanned.
+    __pycache__ and .pytest_cache are not hits (dropped by the ship copy; see SKIPDIR_DROPPED). Inside the allowed
+    rust/target, Python source (.py, .pyi, .pyw) is a hit (fails closed: for a library without build.json the lane
+    package keeps rust/); compiled Python, extension modules, .pth and zips there are pyc_hits', links link_hits',
+    and a Rust #[path] / include! / Cargo path into it is rs_path_hits'. One hit per folder (or file); a linked
+    folder is link_hits' and is never entered."""
+    out: list[Hit] = []
+    for dp, dn, fn in os.walk(root):   # followlinks=False
+        dn.sort()
+        reld = Path(dp).relative_to(root).as_posix()
+        inside_build = reld == BUILD_DIR or reld.startswith(BUILD_DIR + "/")
+        for n in dn:
+            rel = f"{reld}/{n}" if reld != "." else n
+            if n in SKIP_DIRS and n not in SKIPDIR_DROPPED and rel != BUILD_DIR and not os.path.islink(os.path.join(dp, n)):
+                out.append(Hit("b", SKIPDIR, f"{rel}:1", f"a {n}/ folder (the scan never reads it; the ship copy and the "
+                               f"lane package keep it; only {BUILD_DIR}/ is allowed)"))
+        if inside_build:
+            for n in sorted(fn):
+                if n.lower().endswith(PY_SOURCE) and not os.path.islink(os.path.join(dp, n)):
+                    out.append(Hit("b", SKIPDIR, f"{reld}/{n}:1", f"Python source in the Rust build folder {BUILD_DIR}/ "
+                                   "(never scanned)"))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ compiled Python (b)
 PYC = "compiled Python without its source"   # (b), never allow-listed (overseer's ruling Nov 26 19:45Z)
 PY_EXTENSION = (".so", ".pyd")   # what Python imports as an extension module (.cpython-NN-*.so, .abi3.so, .so; .pyd)
@@ -1568,6 +1610,7 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
         hits += nonascii_hits(ex, rel, fbytes, text, lines)   # after the allow lists: never cleared by an entry
         hits += rs_path_hits(ex, root, rel, fbytes, text, lines)   # (b) Rust paths: the same
     hits += link_hits(ex, root)   # (b) links: after the allow lists, never cleared, every view
+    hits += skipdir_hits(ex, root)   # (b) skipped-name folders: the same
     hits += pyc_hits(ex, root)    # (b) compiled Python without its source: the same
     return {"files": nfiles, "hits": hits}
 
@@ -1734,7 +1777,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show-allowed", action="store_true")
     ap.add_argument("--no-own-package", action="store_true",
                     help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly, but for "
-                         "the non-ASCII identifier, symlink, compiled-Python and Rust-path rules, which stay on")
+                         "the non-ASCII identifier, symlink, compiled-Python, Rust-path and skipped-folder rules, which "
+                         "stay on")
     ap.add_argument("--region-extent", choices=("note", "flag"),
                     help="a region-extent read (place.half): a NOTE (default; the overseer's ruling, Nov 25) or a (b) "
                          "hit; default: the exam's libscan_region_extent, absent = note")
