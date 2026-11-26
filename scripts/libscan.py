@@ -109,6 +109,19 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     module library/build.json names; a .pth file; a zip archive, by suffix (.zip .egg .whl .pyz) or by content.
     Never allow-listed, every view, with or without --no-own-package.
 
+(b) Rust path to a file the scan does not read as Rust (overseer's ruling Nov 26 19:45Z): rustc compiles what a
+    #[path] or an include! names, whatever its suffix, and the scan reads a non-.rs file as data. In a library .rs
+    file, read by the Rust lexer (an attribute or a call inside a comment or a string is no hit): a `path = ..`
+    (#[path], #![path], cfg_attr(.., path = ..), a meta argument passed to a macro; not a `let path = ..`) or an
+    include!(..) (any spelling of the name: std::include!, `use .. include as x`) whose value is not ONE string
+    literal naming an existing .rs file inside the library and outside the dirs the scan skips (a macro-built value
+    such as concat!(env!("OUT_DIR"), ..), a non-.rs file, `..` that leaves the library, an absolute path, no such
+    file: all fail closed); an attribute whose name a macro supplies (#[$a = ..]); `mod target;` (its file is in a
+    dir the scan skips). In a Cargo.toml: a [lib] / [[bin]] / [[test]] / [[bench]] / [[example]] path or the build
+    script that is not such a file, a dependency path outside the library or in a skipped dir, a file that does not
+    parse; a rust-toolchain file with a `path`; any .cargo/config file. include_str! / include_bytes! are data (the
+    own-package rule's). Never allow-listed, every view, with or without --no-own-package.
+
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
 that is removed. Run it after each night (docs/operations/lineages.md "The library scan").
@@ -745,13 +758,14 @@ def _phase12(text: str, tri: bool, blanks: bool) -> tuple[str, list[int]]:
     return "".join(chars), idx
 
 
-def _lex(s: str, rust: bool) -> list[int]:
+def _lex(s: str, rust: bool, spans: list | None = None) -> list[int]:
     """Offsets of non-ASCII characters in code (not a comment, string or char literal). Rust: // and nested /* */
     comments, ".." (also b"..", c"..") with escapes, raw r".." / r#".."# (also br, cr), char literals ('x', '\\..')
     told from lifetimes and labels ('a: code). C family: // (ends at \\n or \\r) and /* */ comments, ".." ending at a
     line break, raw R"d(..)d" (also u8R, uR, UR, LR), '..' char literals (also u8'', u'', U'', L''); a ' right
     after any other letter or digit is code (a digit separator: 1'000). Anything the lexer does not close
-    (an unterminated string, char or comment) is read as code from there on."""
+    (an unterminated string, char or comment) is read as code from there on.
+    `spans` (a list): gets (start, end, what) of every comment / string / raw / char literal skipped (rs_path_hits)."""
     out: list[int] = []
     n = len(s)
     i = 1 if s.startswith("\ufeff") else 0
@@ -759,18 +773,27 @@ def _lex(s: str, rust: bool) -> list[int]:
         c = s[i]
         if c == "/" and s.startswith("//", i):
             ends = [x for x in (s.find("\n", i), -1 if rust else s.find("\r", i)) if x >= 0]
-            i = min(ends) if ends else n
+            j = min(ends) if ends else n
+            if spans is not None:
+                spans.append((i, j, "comment"))
+            i = j
             continue
         if c == "/" and s.startswith("/*", i):
             j = _comment_end(s, i, nested=rust)
+            if spans is not None and j > 0:
+                spans.append((i, j, "comment"))
             i = j if j > 0 else i + 2
             continue
         if c == '"':
             j = _string_end(s, i + 1, stop_nl=not rust)
+            if spans is not None and j > 0:
+                spans.append((i, j, "string"))
             i = j if j > 0 else i + 1
             continue
         if c == "'":
             j = _char_end(s, i, rust)
+            if spans is not None and j > 0:
+                spans.append((i, j, "char"))
             i = j if j > 0 else i + 1
             continue
         if rust and c == "r" and _word_before(s, i) in ("", "b", "c"):
@@ -780,6 +803,8 @@ def _lex(s: str, rust: bool) -> list[int]:
             if j < n and s[j] == '"':
                 e = s.find('"' + "#" * (j - i - 1), j + 1)
                 if e > 0:
+                    if spans is not None:
+                        spans.append((i, e + (j - i), "raw"))
                     i = e + (j - i)
                     continue
         if not rust and c == "R" and _word_before(s, i) in CPP_PREFIX:
@@ -943,6 +968,219 @@ def _is_zip(p: Path) -> bool:
         return zipfile.is_zipfile(p)
     except OSError:
         return False
+
+
+# ------------------------------------------------------------------------------------------------ Rust paths (b)
+RSPATH = "Rust path to a file the scan does not read as Rust"   # (b), never allow-listed (overseer, Nov 26 19:45Z)
+RS_ATTR = re.compile(r"#\s*!?\s*\[")
+RS_PATH_KEY = re.compile(r"(?<![\w$.:])(?:r#)?path\s*=(?![=>])")
+RS_INCLUDE = re.compile(r"(?<![\w$.])(?:r#)?include(?!\w)")
+RS_CALL = re.compile(r"\s*!\s*[(\[{]\s*")
+RS_CALL_END = re.compile(r"\s*,?\s*[)\]}]")
+RS_MOD_SKIPPED = re.compile(r"(?<![\w$.])mod\s+(?:r#)?(" + "|".join(sorted(d for d in SKIP_DIRS if d.isidentifier()))
+                            + r")\s*;")
+RS_ESC = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", "0": "\0", '"': '"', "'": "'"}
+CARGO_TARGETS = ("lib", "bin", "test", "bench", "example")
+
+
+def rs_path_hits(ex: Exam, root: Path, rel: str, raw: bytes, text: str, lines: list[str]) -> list[Hit]:
+    """(b) a way a file the scan does not read as Rust becomes Rust code (see the module doc): in a library .rs file
+    (read by the Rust lexer: an attribute or call inside a comment or a string is no hit) a `path = ` inside an
+    attribute (#[path], #![path], cfg_attr(..., path = ...)) or an include!(...) whose value is not one string literal
+    naming an existing library .rs file outside the dirs the scan skips; an attribute whose name a macro supplies
+    (#[$m]); `mod target;` (a module file in a dir the scan skips). In a Cargo.toml: a target's `path` or the
+    `build` script that is not such a file, a dependency `path` outside the library or in a skipped dir, a file
+    that does not parse. A rust-toolchain file with a `path`, and any .cargo/config file. One hit per line."""
+    name = Path(rel).name
+    if name == "Cargo.toml" or name in ("rust-toolchain", "rust-toolchain.toml") or (
+            Path(rel).parent.name == ".cargo" and name in ("config", "config.toml")):
+        return cargo_path_hits(root, rel, raw, lines)
+    if Path(rel).suffix != ".rs" or not ("path" in text or "include" in text or "$" in text or "mod" in text):
+        return []
+    spans: list = []
+    _lex(text, True, spans)
+    chars = list(text)
+    lits: dict[int, tuple[int, str]] = {}
+    for a, b, what in spans:   # comments -> blanks, literals -> \x01 (line breaks kept)
+        for k in range(a, b):
+            if chars[k] != "\n":
+                chars[k] = " " if what == "comment" else "\x01"
+        if what != "comment":
+            lits[a] = (b, what)
+    code = "".join(chars)
+    lineof = _line_of(text)
+    found: dict[int, str] = {}
+
+    def hit(off: int, why: str) -> None:
+        found.setdefault(lineof(off), why)
+
+    def value(q: int, kind: str) -> tuple[str | None, int]:   # (why not ok or None, the literal's end)
+        while q < len(code) and code[q] in " \t\r\n\f\v":
+            q += 1
+        if q not in lits or lits[q][1] not in ("string", "raw"):
+            return "not one string literal (a macro or a name builds it: fails closed)", q
+        end = lits[q][0]
+        lit = _rs_str(text[q:end])
+        if lit is None:
+            return "a string the scan cannot read (fails closed)", end
+        return _rs_target(root, rel, lit, kind), end
+    for am in RS_ATTR.finditer(code):   # an attribute whose name a macro supplies: #[$a = ..], #[$a(..)]
+        body = code[am.end():_rs_close(code, am.end() - 1)]
+        if re.search(r"(?:^|[(,])\s*\$\w+\s*[=(]", body):
+            hit(am.start(), "an attribute a macro names (#[$a = ..]: fails closed)")
+    for pm in RS_PATH_KEY.finditer(code):   # `path = ..` in an attribute, a cfg_attr or a macro's meta argument
+        if re.search(r"\blet\s+(?:mut\s+)?$", code[max(0, pm.start() - 16):pm.start()]):
+            continue   # a let binding of a local named path: never an attribute
+        why, _e = value(pm.end(), "path")
+        if why:
+            hit(pm.start(), f"path attribute: {why}")
+    for im in RS_INCLUDE.finditer(code):
+        m = RS_CALL.match(code, im.end())
+        if not m:
+            hit(im.start(), "include not called with one string literal (fails closed)")
+            continue
+        why, e = value(m.end(), "include")
+        if not why and not RS_CALL_END.match(code, e):
+            why = "more than one string literal (fails closed)"
+        if why:
+            hit(im.start(), f"include!: {why}")
+    for mm in RS_MOD_SKIPPED.finditer(code):
+        hit(mm.start(), f"mod {mm.group(1)}: its file is in a dir the scan skips")
+    return [Hit("b", RSPATH, f"{rel}:{ln}", f"{why}: {_masked(ex, lines[ln - 1] if 0 < ln <= len(lines) else '')}"[:240])
+            for ln, why in sorted(found.items())]
+
+
+def _rs_close(code: str, k: int) -> int:
+    """The offset of the ] closing the [ at code[k] (literals and comments already masked), or len(code)."""
+    depth = 0
+    for i in range(k, len(code)):
+        c = code[i]
+        if c in "[({":
+            depth += 1
+        elif c in "])}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return len(code)
+
+
+def _rs_str(lit: str) -> str | None:
+    """A Rust str literal's value (".." with escapes, r".." / r#".."#), or None (a byte / C string, an escape the scan
+    does not know)."""
+    if lit.startswith("r"):
+        h = len(lit[1:]) - len(lit[1:].lstrip("#"))
+        return lit[2 + h:len(lit) - 1 - h]
+    if not (lit.startswith('"') and lit.endswith('"')):
+        return None
+    s, out, i = lit[1:-1], [], 0
+    while i < len(s):
+        c = s[i]
+        if c != "\\":
+            out.append(c)
+            i += 1
+            continue
+        e = s[i + 1:i + 2]
+        if e in RS_ESC:
+            out.append(RS_ESC[e])
+            i += 2
+        elif e == "x" and re.fullmatch(r"[0-7][0-9a-fA-F]", s[i + 2:i + 4]):
+            out.append(chr(int(s[i + 2:i + 4], 16)))
+            i += 4
+        elif e == "u" and (m := re.match(r"\{([0-9a-fA-F_]{1,8})\}", s[i + 2:])):
+            try:
+                out.append(chr(int(m.group(1).replace("_", ""), 16)))
+            except ValueError:
+                return None
+            i += 2 + len(m.group(0))
+        elif e in ("\n", "\r"):
+            i += 1
+            while i < len(s) and s[i] in " \t\r\n":
+                i += 1
+        else:
+            return None
+    return "".join(out)
+
+
+def _rs_target(root: Path, rel: str, lit: str, kind: str) -> str | None:
+    """Why `lit` (a #[path] / include! / Cargo path, relative to the file `rel`) is not an existing library .rs file
+    the scan reads, or None. A #[path] in a file other than lib.rs / main.rs / mod.rs may also resolve under the
+    file's stem dir (an inline module's path); deeper inline nesting is not followed (no such file: fails closed)."""
+    if not lit.endswith(".rs"):
+        return "not a .rs file"
+    if lit.startswith("/") or "\\" in lit or re.match(r"[A-Za-z]:", lit) or "\0" in lit:
+        return "an absolute path"
+    here = Path(rel).parent
+    cands = [here / lit]
+    if kind == "path" and Path(rel).name not in ("lib.rs", "main.rs", "mod.rs"):
+        cands.append(here / Path(rel).stem / lit)
+    for c in cands:
+        n = os.path.normpath(str(c))
+        if n == ".." or n.startswith("../") or n == ".":
+            return "leaves the library"
+        if SKIP_DIRS & set(Path(n).parts):
+            return "in a dir the scan skips"
+    for c in cands:
+        p = root / os.path.normpath(str(c))
+        if p.is_file() and not p.is_symlink() and not any(x.is_symlink() for x in p.parents if root in x.parents):
+            return None
+    return "no such .rs file in the library (fails closed)"
+
+
+def cargo_path_hits(root: Path, rel: str, raw: bytes, lines: list[str]) -> list[Hit]:
+    """rs_path_hits for Cargo.toml, rust-toolchain(.toml) and .cargo/config(.toml)."""
+    import tomllib  # noqa: PLC0415
+    name = Path(rel).name
+
+    def at(val: str) -> str:
+        k = next((i for i, x in enumerate(lines, 1) if val and val in x), 1)
+        return f"{rel}:{k}"
+    if Path(rel).parent.name == ".cargo":
+        return [Hit("b", RSPATH, f"{rel}:1", "a cargo config (build tools, wrappers, linker: fails closed)")]
+    try:
+        d = tomllib.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as e:
+        return [Hit("b", RSPATH, f"{rel}:1", f"{name} does not parse (fails closed): {type(e).__name__}")]
+    if name != "Cargo.toml":
+        t = d.get("toolchain")
+        if isinstance(t, dict) and "path" in t:
+            return [Hit("b", RSPATH, at("path"), "a custom toolchain path (fails closed)")]
+        return []
+    out: list[Hit] = []
+    here = Path(rel).parent
+    for key in CARGO_TARGETS:
+        ts = d.get(key)
+        for t in ([ts] if isinstance(ts, dict) else ts if isinstance(ts, list) else []):
+            p = t.get("path") if isinstance(t, dict) else None
+            if p is not None:
+                why = _rs_target(root, rel, p, "cargo") if isinstance(p, str) else "not a string"
+                if why:
+                    out.append(Hit("b", RSPATH, at(p if isinstance(p, str) else "path"), f"[{key}] path: {why}"))
+    b = (d.get("package") or {}).get("build") if isinstance(d.get("package"), dict) else None
+    if isinstance(b, str):
+        why = _rs_target(root, rel, b, "cargo")
+        if why:
+            out.append(Hit("b", RSPATH, at(b), f"build script: {why}"))
+    elif b is not None and not isinstance(b, bool):
+        out.append(Hit("b", RSPATH, at("build"), "build script: not a string (fails closed)"))
+
+    def deps(x, top: bool) -> None:   # every other `path` (dependencies, patch, workspace, metadata): a dir inside
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if top and k in CARGO_TARGETS:
+                    continue
+                if k == "path" and isinstance(v, str):
+                    n = os.path.normpath(str(here / v))
+                    if v.startswith("/") or n == ".." or n.startswith("../"):
+                        out.append(Hit("b", RSPATH, at(v), "dependency path: leaves the library"))
+                    elif SKIP_DIRS & set(Path(n).parts):
+                        out.append(Hit("b", RSPATH, at(v), "dependency path: in a dir the scan skips"))
+                else:
+                    deps(v, False)
+        elif isinstance(x, list):
+            for v in x:
+                deps(v, False)
+    deps(d, True)
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ the scan
@@ -1323,6 +1561,7 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
                     h.kind = f"{h.kind} [allow-list entry {stale}]"
         hits += fh
         hits += nonascii_hits(ex, rel, fbytes, text, lines)   # after the allow lists: never cleared by an entry
+        hits += rs_path_hits(ex, root, rel, fbytes, text, lines)   # (b) Rust paths: the same
     hits += link_hits(ex, root)   # (b) links: after the allow lists, never cleared, every view
     hits += pyc_hits(ex, root)    # (b) compiled Python without its source: the same
     return {"files": nfiles, "hits": hits}
@@ -1490,7 +1729,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show-allowed", action="store_true")
     ap.add_argument("--no-own-package", action="store_true",
                     help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly, but for "
-                         "the non-ASCII identifier, symlink and compiled-Python rules, which stay on")
+                         "the non-ASCII identifier, symlink, compiled-Python and Rust-path rules, which stay on")
     ap.add_argument("--region-extent", choices=("note", "flag"),
                     help="a region-extent read (place.half): a NOTE (default; the overseer's ruling, Nov 25) or a (b) "
                          "hit; default: the exam's libscan_region_extent, absent = note")

@@ -375,6 +375,20 @@ the compiled module `library/build.json` names (its binding to `rust/` stays the
 a zip archive, by suffix (`.zip`, `.egg`, `.whl`, `.pyz`) or by content (zipimport imports from any zip). Never
 allow-listed; every view and exam, with or without `--no-own-package`.
 
+**Rust path to a file the scan does not read as Rust (b; overseer's ruling Nov 26 19:45Z).** rustc compiles what a
+`#[path]` or an `include!` names, whatever its suffix, while the scan reads a non-`.rs` file as data. In a library
+`.rs` file, read by the Rust lexer (so an attribute or a call inside a comment or a string is no hit), a `path = ..`
+(`#[path]`, `#![path]`, `cfg_attr(.., path = ..)`, a meta passed to a macro; never a `let path = ..`) or an
+`include!(..)` (any spelling: `std::include!`, a `use .. include as x`) is a (b) hit unless its value is ONE string
+literal naming an existing `.rs` file inside the library and outside the dirs the scan skips. So a non-`.rs` target,
+a value a macro builds (`concat!(env!("OUT_DIR"), ..)`: build-script output), a `..` that leaves the library, an
+absolute path and a missing file are all hits; so are an attribute whose name a macro supplies (`#[$a = ..]`) and
+`mod target;`. In a `Cargo.toml`: a target's `path` or the `build` script that is not such a file, a dependency path
+outside the library or in a skipped dir, a file that does not parse; a `rust-toolchain` file with a `path`; any
+`.cargo/config`. `include_str!` / `include_bytes!` are data (the own-package rule's). Never allow-listed; every view
+and exam, with or without `--no-own-package`. Past libraries (lineages 7-11) use none of these: 0 hits.
+The three rules and their proof: `/data/jane-hegemon/diag/scan-line-binding.md` (last section).
+
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 
