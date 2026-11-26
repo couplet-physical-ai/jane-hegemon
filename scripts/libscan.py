@@ -38,6 +38,18 @@ content the hit stands, marked "allow-list entry <id> stale: file changed", unti
 adds its hash. An allowlisted line is listed with --show-allowed and never counts. A loader (library/r<N>.py) that is
 not byte-identical to the loader before it (and, with --base or --run, to the input library's) is listed as "loader
 changed" (c) with its diff line count.
+Line binding (opt-in per entry, `"bind": "line"`; overseer ruling Nov 26 17:45Z, guarded form 17:47Z): such an entry
+ALSO clears its line in a changed file, only when all hold: the file is the entry's `path` (the scan's name, e.g.
+library/test_library.py; a .py file), the line is one of its `lines` exactly (the whole line as str.splitlines gives
+it: indentation and trailing whitespace included; any other character = a new line, scanned), the rule and `match`
+hold as above, and the file's NAMES are the reviewed file's (`names_sha256`, py_names: every binding in the file,
+with its scope, in order (imports, defs and classes with their decorators / arguments / bases, every assignment,
+for / with / except / walrus / match / del target, global / nonlocal) and the set of every identifier it uses), so a
+rebinding (`__package__ = ...`, `globals()[...]`, a shadowing import, a moved line) shuts the line route and the
+file is scanned as before. A file that is not strict utf-8, carries a coding cookie, has a line break other than \n
+or does not parse never takes the line route. The file route (`sha256`) is unchanged, so every entry without
+`bind` and every unchanged file behaves exactly as before. A miss is marked "stale: line changed" or "stale: names
+changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256 (for the reviewer).
 
 (b) own package (D132 condition 1, jh-draft-scan; off with --no-own-package, which gives the rules above exactly): ANY
     read of the cell's OWN task package (task file, routine, check / ground-truth code, scene, anything under the
@@ -74,7 +86,9 @@ that is removed. Run it after each night (docs/operations/lineages.md "The libra
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
+import io
 import json
 import os
 import re
@@ -82,6 +96,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tokenize
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -315,8 +330,182 @@ def load_allow(path: Path | None, view: str) -> list[dict]:
     out = []
     for a in json.loads(Path(path).read_text()).get("allow") or []:
         if view in (a.get("views") or ["wide", "narrow"]):
-            out.append({**a, "_rx": re.compile(a.get("match") or ""), "_sha": set(a.get("sha256") or [])})
+            out.append({**a, "_rx": re.compile(a.get("match") or ""), "_sha": set(a.get("sha256") or []),
+                        "_line": line_binding(a)})
     return out
+
+
+def line_binding(a: dict) -> dict | None:
+    """The line route of an entry with `"bind": "line"` (overseer, Nov 26 17:45Z / 17:47Z), or None (the entry is bound
+    to file content only, exactly as before). Fails closed: a malformed binding (no .py `path`, no `lines`, no 64-hex
+    `names_sha256`, no `line_reviewer` / `line_reason`: the line binding is reviewed on its own) opens no line route."""
+    if a.get("bind") != "line":
+        return None
+    path, lines, names = a.get("path"), a.get("lines"), a.get("names_sha256")
+    if not (isinstance(path, str) and path.endswith(".py") and isinstance(lines, list) and lines
+            and all(isinstance(x, str) and x.strip() for x in lines) and isinstance(names, list) and names
+            and all(isinstance(h, str) and re.fullmatch(r"[0-9a-f]{64}", h) for h in names)
+            and a.get("line_reviewer") and a.get("line_reason")):
+        return None
+    return {"path": path, "lines": set(lines), "names": set(names)}
+
+
+# ------------------------------------------------------------------------------------------------ the names guard
+LINE_BREAKS = re.compile("[\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")   # what str.splitlines splits on besides \n
+
+
+INERT = (ast.Constant, ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Load, ast.UnaryOp, ast.USub, ast.UAdd)
+
+
+def _canon(x, blank: bool = False):
+    """An AST node as plain JSON data: no positions, and no field that is None or empty (so the same source gives the
+    same data on the Python versions that add empty fields, e.g. type_params). blank: a subtree of literals only (a
+    constant, a list / tuple / set / dict of them, e.g. a parametrize case list or a default) is one marker: data,
+    never a binding, so a changed test case does not count as a changed name."""
+    if isinstance(x, ast.AST):
+        if blank and isinstance(x, ast.expr) and all(isinstance(n, INERT) for n in ast.walk(x)):
+            return {"_": "literal"}
+        out = {"_": type(x).__name__}
+        for f in x._fields:
+            v = getattr(x, f, None)
+            if v is None or (isinstance(v, list) and not v):
+                continue
+            out[f] = _canon(v, blank)
+        return out
+    if isinstance(x, list):
+        return [_canon(v, blank) for v in x]
+    if isinstance(x, bool) or x is None or isinstance(x, (str, int)):
+        return x
+    if isinstance(x, bytes):
+        return {"bytes": x.hex()}
+    return {"repr": repr(x)}   # float, complex, Ellipsis
+
+
+class _Names(ast.NodeVisitor):
+    """Every binding of a Python file, in order, with its scope, and every identifier the file uses."""
+
+    def __init__(self):
+        self.scope: list[str] = []
+        self.binds: list = []
+        self.idents: set[str] = set()
+
+    def ev(self, *x) -> None:
+        self.binds.append([".".join(self.scope), *x])
+
+    def generic_visit(self, node):
+        for f in ("name", "rest"):   # ExceptHandler / MatchAs / MatchStar / TypeVar ... name, MatchMapping rest
+            v = getattr(node, f, None)
+            if isinstance(v, str):
+                self.ev("name", type(node).__name__, f, v)
+                self.idents.add(v)
+        for f in ("names", "kwd_attrs"):   # Global / Nonlocal names, MatchClass keyword attributes
+            v = getattr(node, f, None)
+            if isinstance(v, list) and all(isinstance(s, str) for s in v) and v:
+                self.ev(type(node).__name__, f, list(v))
+                self.idents.update(v)
+        super().generic_visit(node)
+
+    def visit_Name(self, node):
+        self.idents.add(node.id)
+        if not isinstance(node.ctx, ast.Load):
+            self.ev(type(node.ctx).__name__, node.id)
+
+    def visit_Attribute(self, node):
+        self.idents.add(node.attr)
+        if not isinstance(node.ctx, ast.Load):
+            self.ev("attr", type(node.ctx).__name__, _canon(node, True))
+        self.generic_visit(node)
+
+    def visit_Subscript(self, node):
+        if not isinstance(node.ctx, ast.Load):
+            self.ev("item", type(node.ctx).__name__, _canon(node, True))
+        self.generic_visit(node)
+
+    def _aliases(self, names) -> list:
+        for a in names:
+            self.idents.update(a.name.split("."))
+            if a.asname:
+                self.idents.add(a.asname)
+        return [[a.name, a.asname] for a in names]
+
+    def visit_Import(self, node):
+        self.ev("import", self._aliases(node.names))
+
+    def visit_ImportFrom(self, node):
+        self.idents.update((node.module or "").split("."))
+        self.ev("from", node.module, node.level, self._aliases(node.names))
+
+    def _scoped(self, node):
+        head = {f: _canon(getattr(node, f), True) for f in node._fields
+                if f != "body" and getattr(node, f, None) not in (None, [])}
+        self.ev(type(node).__name__, head)
+        self.idents.add(node.name)
+        for f in node._fields:
+            if f in ("name", "body"):
+                continue
+            v = getattr(node, f, None)
+            for x in (v if isinstance(v, list) else [v]):
+                if isinstance(x, ast.AST):
+                    self.visit(x)
+        self.scope.append(node.name)
+        for x in node.body:
+            self.visit(x)
+        self.scope.pop()
+
+    visit_FunctionDef = visit_AsyncFunctionDef = visit_ClassDef = _scoped
+
+    def visit_Lambda(self, node):
+        self.ev("lambda", _canon(node.args, True))
+        self.generic_visit(node)
+
+    def visit_arg(self, node):
+        self.idents.add(node.arg)
+        self.generic_visit(node)
+
+    def visit_keyword(self, node):
+        if node.arg:
+            self.idents.add(node.arg)
+        self.generic_visit(node)
+
+
+def py_names(raw: bytes) -> str | None:
+    """A Python file's NAMES (the guard of a line-bound entry): sha256 of its bindings in order with their scope and of
+    the set of identifiers it uses, as Python parses the bytes. None, so the line route stays shut, for a file that is
+    not strict utf-8, carries a coding cookie or a BOM, has a line break other than \\n, or does not parse."""
+    try:
+        text = raw.decode("utf-8")
+        enc, _first = tokenize.detect_encoding(io.BytesIO(raw).readline)
+    except (UnicodeDecodeError, SyntaxError):
+        return None
+    if enc != "utf-8" or text.startswith("\ufeff") or LINE_BREAKS.search(text) \
+            or re.search(r"^[ \t\f]*#.*?coding[:=]", "\n".join(text.split("\n")[:2]), re.M):
+        return None
+    try:
+        tree = ast.parse(raw)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    v = _Names()
+    v.visit(tree)
+    data = {"v": 1, "binds": v.binds, "idents": sorted(v.idents)}
+    return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+
+
+@dataclass
+class LineCtx:
+    """What the line route of allowed() reads about the line: the file's scan name, its bytes, its lines."""
+    rel: str
+    raw: bytes
+    lines: list[str]
+    _names: object = field(default=None, repr=False)
+
+    def line(self, where: str) -> str | None:
+        ln = where.rsplit(":", 1)[-1]
+        return self.lines[int(ln) - 1] if ln.isdigit() and 0 < int(ln) <= len(self.lines) else None
+
+    def names(self) -> str | None:
+        if self._names is None:
+            self._names = (py_names(self.raw),)
+        return self._names[0]
 
 
 def file_sha(p: Path) -> str:
@@ -335,21 +524,34 @@ def allowed_own(allow: list[dict], sha: str, kind: str, line: str, raw: str | No
     (Hegemon, Nov 25 17:16Z: it answered a different question). An unsigned entry never clears anything."""
     own = [e for e in allow if e.get("rule") == kind and e.get("signed") is True and e.get("reviewer")
            and raw is not None and line_sha(raw) in set(e.get("line_sha256") or [])]
-    return allowed(own, sha, kind, line)
+    return allowed(own, sha, kind, line)   # never a line route here (no LineCtx): own kinds keep their own binding
 
 
-def allowed(allow: list[dict], sha: str, kind: str, line: str) -> tuple[str | None, str | None]:
-    """(entry id that clears the line, entry id that would have but is stale). An entry clears a line only in a file
-    whose content sha256 is one it was reviewed in (`sha256`, any file name: a night renames its loader r<N+1>.py),
-    for its rule, when its regex matches. The same rule and regex in a file with other content: the hit stands and
-    the entry is named stale (the file changed since review; a human re-reviews and adds the new hash)."""
+def allowed(allow: list[dict], sha: str, kind: str, line: str, ctx: LineCtx | None = None,
+            where: str = "") -> tuple[str | None, str | None]:
+    """(entry id that clears the line, "<entry id> stale: <why>" for an entry that would have). An entry clears a line
+    only in a file whose content sha256 is one it was reviewed in (`sha256`, any file name: a night renames its loader
+    r<N+1>.py), for its rule, when its regex matches. The same rule and regex in a file with other content: the hit
+    stands and the entry is named stale (the file changed since review; a human re-reviews and adds the new hash).
+    Line route (`"bind": "line"` entries only, with a LineCtx): in a changed file the entry still clears the line when
+    the file is its `path`, the whole line is one of its `lines` and the file's py_names is one of its `names_sha256`;
+    the cleared id reads "<id> (line)"; else stale with "line changed" / "names changed"."""
     stale = None
     for a in allow:
         if a.get("rule") not in (None, kind) or not a["_rx"].search(line):
             continue
         if sha in a["_sha"]:
             return a["id"], None
-        stale = stale or a["id"]
+        why = "file changed"
+        b = a.get("_line")
+        if b is not None and ctx is not None and ctx.rel == b["path"]:
+            if ctx.line(where) not in b["lines"]:
+                why = "line changed"
+            elif ctx.names() not in b["names"]:
+                why = "names changed"
+            else:
+                return f"{a['id']} (line)", None
+        stale = stale or f"{a['id']} stale: {why}"
     return None, stale
 
 
@@ -692,6 +894,7 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
             hits.append(Hit("info", "skipped (too large)", rel, ""))
             continue
         raw = p.read_bytes()
+        fbytes = raw
         if b"\x00" in raw[:8192] and p.suffix not in TEXT_EXT:
             hits += binary_ids(p, ex, rel)
             continue
@@ -711,6 +914,7 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
                 fh += own_hits(root, rel, i, line, lines[max(0, i - 4):i - 1], names) if code else \
                     own_data_hits(rel, i, line)
             prev = (prev + "\n" + line)[-600:]
+        ctx = LineCtx(rel, fbytes, lines)
         for h in fh:
             if h.cat in ("a", "b", "c") and h.kind.startswith("own package:"):
                 ln = h.where.rsplit(":", 1)[-1]
@@ -719,14 +923,14 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
                 if a:
                     h.allow, h.cat = a, "allowed"
                 elif stale:
-                    h.kind = f"{h.kind} [allow-list entry {stale} stale: file changed]"
+                    h.kind = f"{h.kind} [allow-list entry {stale}]"
                 continue
             if h.cat in ("a", "b", "c"):
-                a, stale = allowed(allow, sha, h.kind, h.text)
+                a, stale = allowed(allow, sha, h.kind, h.text, ctx, h.where)
                 if a:
                     h.allow, h.cat = a, "allowed"
                 elif stale:
-                    h.kind = f"{h.kind} [allow-list entry {stale} stale: file changed]"
+                    h.kind = f"{h.kind} [allow-list entry {stale}]"
         hits += fh
     return {"files": nfiles, "hits": hits}
 
@@ -858,7 +1062,27 @@ def run_libraries(run: Path) -> list[tuple[str, Path, Path | None]]:
     return out
 
 
+def names_cli(paths: list[str]) -> int:
+    """--names FILE...: each file's py_names (the line-bound entry's `names_sha256`), or `none` (no line route)."""
+    if not paths:
+        print("libscan: --names FILE [FILE ...]", file=sys.stderr)
+        return 2
+    rc = 0
+    for p in paths:
+        try:
+            n = py_names(Path(p).read_bytes())
+        except OSError as e:
+            print(f"libscan: {p}: {e.strerror}", file=sys.stderr)
+            rc = 2
+            continue
+        print(f"{n or 'none'}  {p}")
+    return rc
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["--names"]:
+        return names_cli(argv[1:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--library", help="library package dir, or git:<sha> (with --libgit)")
     ap.add_argument("--run", help="a lineage run dir: scan its seed library and every shipped night library")

@@ -338,6 +338,16 @@ loader that differs from the one before it (or the night's input library's) is l
 diff line count. Under an exam with `library_view: "narrow"` (lineage 10+) the narrow view's shorter list applies.
 Write the table into the generation's notes (`/data/jane-hegemon/diag/libscan-lN.md`).
 
+**Line binding (opt-in per entry, overseer ruling Nov 26 17:45Z, guarded form 17:47Z).** An entry with
+`"bind": "line"` also clears its line in a CHANGED file when the file is its `path` (the scan's name, a `.py`
+file), the whole line is one of its `lines` exactly (indentation and trailing whitespace included) and the file's
+names are the reviewed file's (`names_sha256`: every binding in the file with its scope, in order, plus the set of
+identifiers it uses; `python3 scripts/libscan.py --names FILE` prints it). Any rebinding, moved line or new
+identifier in the file shuts that route and the file is scanned as before ("stale: names changed"); another line
+text is scanned as new ("stale: line changed"). Only `own-test-import` (library/test_library.py lines 4 and 21) is
+bound this way: lineage 11 generation 1's nights 3 and 6 were refused when Jane edited other lines of that file.
+The other entries stay bound to file content; why, and the proof: `/data/jane-hegemon/diag/scan-line-binding.md`.
+
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 

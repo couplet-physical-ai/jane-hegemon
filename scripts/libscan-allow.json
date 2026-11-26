@@ -1,5 +1,5 @@
 {
- "_doc": "scripts/libscan.py's allowlist (D108 rule 1): the reads the seed library (lineage 9's, 4e311201) legitimately does today. Each entry is bound to the CONTENT of the file(s) it was reviewed in: `sha256` = the full sha256 of each reviewed file (`file` = where it was reviewed, for people; the scan never matches by path). It clears a line only in a file whose content hash is listed, for its rule (the scan's kind), when its regex matches; in a file with other content the hit stands and the entry is reported stale. Views: wide = the library gets the supervisor and the task id (lineages up to 9); narrow = exam key library_view: narrow (lineage 10+): `sup.task` is the kind token, so the entries for it hold under wide only. Adding a hash or an entry needs a reason a reviewer can check against the file, and the reviewer's name; an allow-list change made after a hit is named in that generation's report with the line it clears.",
+ "_doc": "scripts/libscan.py's allowlist (D108 rule 1): the reads the seed library (lineage 9's, 4e311201) legitimately does today. Each entry is bound to the CONTENT of the file(s) it was reviewed in: `sha256` = the full sha256 of each reviewed file (`file` = where it was reviewed, for people; the scan never matches by path). It clears a line only in a file whose content hash is listed, for its rule (the scan's kind), when its regex matches; in a file with other content the hit stands and the entry is reported stale. Views: wide = the library gets the supervisor and the task id (lineages up to 9); narrow = exam key library_view: narrow (lineage 10+): `sup.task` is the kind token, so the entries for it hold under wide only. Adding a hash or an entry needs a reason a reviewer can check against the file, and the reviewer's name; an allow-list change made after a hit is named in that generation's report with the line it clears. Line binding (opt-in, `bind`: `line`; overseer ruling Nov 26 17:45Z, guarded form 17:47Z): the entry also clears its line in a CHANGED file when the file is its `path` (the scan's name), the whole line is one of its `lines` exactly (indentation and trailing whitespace included) and the file's names (libscan.py_names: every binding with its scope, in order, and the set of identifiers) hash to one of `names_sha256`, the reviewed file's; any rebinding or new identifier in the file shuts that route and the file is scanned as before. A line binding needs its own `line_reason` and `line_reviewer`. `python3 scripts/libscan.py --names FILE` prints a file's names hash.",
  "allow": [
   {
    "id": "own-work-order-import",
@@ -147,7 +147,18 @@
     "narrow"
    ],
    "reason": "the package's own test imports its own loader module",
-   "reviewer": "jh-id-close, Nov 24 07:50Z, against the audit's A.0 (diag/first-time-id-trace.md) and the file itself"
+   "reviewer": "jh-id-close, Nov 24 07:50Z, against the audit's A.0 (diag/first-time-id-trace.md) and the file itself",
+   "bind": "line",
+   "path": "library/test_library.py",
+   "lines": [
+    "import importlib",
+    "        mod = importlib.import_module(f\"{__package__}.r1\")"
+   ],
+   "names_sha256": [
+    "de19d91942f0b2880fa00e59352818a1ecb8219be675e9aa4dd8c62b2e4d8a56"
+   ],
+   "line_reason": "lines 4 and 21 of the reviewed test file (72dc1240): the package's own test imports its own loader r1 by its own package name. Bound by line so that an edit elsewhere in the file no longer re-flags these two unchanged lines (lineage 11 generation 1, candidate g1-189d7ae3b18e99b4 nights 3 and 6: the test's ending rewritten, both lines untouched, refused exit 3). Guarded: what the import does rests on `importlib`, `__package__` and the function it sits in, which another line can rebind without any rule flagging it (e.g. a module-level `__package__ = ...` or `globals()[...]` redirects the import to another package's r1); so the lines clear only while the file's names are the reviewed file's (py_names de19d919); a new binding, a moved line or a new identifier anywhere in the file shuts the line route and the whole file is scanned as before (diag/scan-line-binding.md)",
+   "line_reviewer": "hegemon (overseer ruling Nov 26 17:45Z: bind to path + exact line text; guarded form by the overseer's addition 17:47Z); built and proven by jh-scan-line"
   },
   {
    "id": "build-stamps",
