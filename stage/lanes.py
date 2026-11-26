@@ -1070,11 +1070,12 @@ def tunnel_dir() -> Path:
     return Path(os.environ.get("JH_STAGE_DIR", "/data/jane-hegemon/stage")) / "tunnels"
 
 
-def ensure_tunnel(box: B.Box) -> None:
+def ensure_tunnel(box: B.Box, bound_s: int | None = None) -> None:
     """The Exowatt gateway is on-prem (not reachable from AWS boxes): one reverse tunnel per box while L2-on lanes run
     there (box 127.0.0.1:18443 -> devbox -> llm.dev.exowatt.com:443), and `127.0.0.1 llm.dev.exowatt.com` in the box's
     /etc/hosts (prepare), so JH_GATEWAY_URL=https://llm.dev.exowatt.com:18443/v1/chat/completions keeps TLS valid. Bounded (timeout 12 h),
-    pid-recorded, shared by every job on the box."""
+    pid-recorded, shared by every job on the box. `bound_s` (night boxes only, night/remote.py: a whole generation)
+    replaces the 12 h and is kept in the record as `bound`; without it (lanes) the argv and the record are as before."""
     d = tunnel_dir()
     d.mkdir(parents=True, exist_ok=True)
     pf = d / f"{box.id}.json"
@@ -1086,12 +1087,15 @@ def ensure_tunnel(box: B.Box) -> None:
         if t.get("pid") and _tunnel_alive(t):
             _kill_tunnel(t)
         B.ssh(box, "grep -q ' llm.dev.exowatt.com$' /etc/hosts || echo '127.0.0.1 llm.dev.exowatt.com' | sudo -n tee -a /etc/hosts >/dev/null", 30)
-        argv = ["timeout", "43200", *shlex.split(box.ssh_cmd()), "-N", "-o", "ExitOnForwardFailure=yes",
-                "-R", f"127.0.0.1:{TUNNEL_PORT}:{GATEWAY_HOST}:443", box.target()]
+        argv = ["timeout", str(int(bound_s)) if bound_s else "43200", *shlex.split(box.ssh_cmd()), "-N", "-o",
+                "ExitOnForwardFailure=yes", "-R", f"127.0.0.1:{TUNNEL_PORT}:{GATEWAY_HOST}:443", box.target()]
         logf = open(d / f"{box.id}.log", "a")
         p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, start_new_session=True)
         logf.close()
-        pf.write_text(json.dumps({"pid": p.pid, "ip": box.ip, "start": _proc_start(p.pid), "ts": int(time.time())}))
+        rec = {"pid": p.pid, "ip": box.ip, "start": _proc_start(p.pid), "ts": int(time.time())}
+        if bound_s:   # a night box's tunnel: its own bound (an old record without the field: 12 h)
+            rec["bound"] = int(bound_s)
+        pf.write_text(json.dumps(rec))
         time.sleep(4)
         if p.poll() is not None:
             raise RuntimeError(f"gateway tunnel to {box.name} exited rc={p.returncode} (see {d / (box.id + '.log')})")

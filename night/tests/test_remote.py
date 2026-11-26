@@ -412,6 +412,32 @@ class RemoteBits(unittest.TestCase):
         for c in fh.calls:
             self.assertLess(len(" ".join(c[0])), 8000)   # the big argv travels as a file, never on the ssh line
 
+    def test_agent_drops_the_starting_mark_once_its_pid_is_up(self):
+        """jh-tunnel-night review N1: a night past its route check counts as live (night_route's mark_starting) until its
+        agent's pid is up on the box; from then pick_host's live line counts it and the mark goes."""
+        R = self.R
+        fh = FakeHost(self.tmp)
+        fh.canned["put.py"] = (0, b"PUT_OK\n", b"")
+        seen = []
+
+        def bash(argv, data):
+            seen.append(R.starting_nights(fh.host.id))
+            return 0, b"pid=4242\nrc=\n", b""
+        fh.canned["bash -s"] = bash
+        iso, _ = self.iso(fh)
+        iso.sandbox = SB.Sandbox(rt=iso.rt, work=iso.work, home=iso.home, uid=1002, gid=1002, gw_dir=iso.dir / "gw",
+                                 rw=[(iso.spool, iso.spool_inside)])
+
+        def route(host, key, cap, night=None):
+            R.mark_starting(host.id, night)
+            return {"s": 0.0}
+        with mock.patch.object(SB, "FLOOR", self.tmp / "floor"), mock.patch.object(R, "night_route", route), \
+                mock.patch.object(SB.Sandbox, "write_identity"), mock.patch.object(iso, "start_mirror"):
+            p = iso.agent(["/opt/phi/phi", "-p", "go"], timeout_s=600, stdout=None, stderr=None, env={})
+            self.assertEqual(p.pid, 4242)
+            self.assertTrue(seen and all(n == 1 for n in seen), seen)   # counted while Jane was being started
+            self.assertEqual(R.starting_nights(fh.host.id), 0)          # her pid is up: the mark is gone
+
     def test_mirror_both_ways(self):
         """Driver files in (not req, not .tmp; deletions too), Jane's requests out (owner and mode kept), the agent's
         output appended, the rc only once the output is drained."""

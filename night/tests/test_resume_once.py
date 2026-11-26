@@ -361,9 +361,12 @@ class NightBox(unittest.TestCase):
                 stdin = tmp / "resume.md"
                 stdin.write_text("the message")
                 cmd = ["/opt/phi/phi", "-p", "--continue"]
-                with mock.patch.object(SB.Sandbox, "write_identity"), mock.patch.object(iso, "start_mirror") as sm:
+                routes = []   # jh-tunnel-night review N1: the resumed part's own route check (test_route.py)
+                with mock.patch.object(SB.Sandbox, "write_identity"), mock.patch.object(iso, "start_mirror") as sm, \
+                        mock.patch.object(R, "night_route", lambda *a, **k: routes.append(k.get("night")) or {"s": 0.0}):
                     p = iso.agent_again(cmd, timeout_s=900, stdout=None, stderr=None, env={"TZ": "America/New_York"},
                                         stdin_file=stdin)
+                self.assertEqual(routes, [str(nd)])
                 scripts = [c[1].decode() for c in fh.calls if c[0][-1].endswith("bash -s")]
                 self.assertTrue(all(f"mv -f {nd}/.agent/{n} {nd}/.agent/{n}.1" in scripts[0]
                                     for n in ("rc", "pid", "out", "err", "stdin", "argv.json")), scripts[0])
