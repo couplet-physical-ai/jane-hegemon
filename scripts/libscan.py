@@ -64,7 +64,8 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     time (subprocess, os.system / popen / exec, std::process, py.run / eval, exec / eval / compile); the working
     directory, /proc/self, the environment in every spelling; cell paths named in code or in data files (jh/cells,
     JH_TASKS_DIRS, task.json, gt.py, routine.py, scene.orb, spec.json, tasks/T<nnn>, absolute paths in model files);
-    Rust aliases of std::fs / process / env, libc / nix, include_str! / include_bytes! of a file outside the library;
+    Rust aliases of std::fs / process / env, libc / nix, include_str! / include_bytes! of a file outside the library
+    or inside a folder the scan never reads (SKIP_DIRS: .pytest_cache, __pycache__, target, .git, node_modules);
     and a compiled module not bound to the source next to it (its library/build.json: artifact sha256 and bytes,
     sources_sha256 of rust/ recomputed here; a compiled file with no source, or one the record does not name, is a
     hit: machine code is never read line by line, only through its source). An allow-list entry clears an own-package
@@ -125,7 +126,8 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     script that is not such a file, a dependency path outside the library or in a skipped dir, a file that does not
     parse ([[test]] / [[bench]] / [[example]] targets may name tests/ files); a rust-toolchain file with a `path`
     (the legacy one-line form names a channel only: no hit); any .cargo/config file. include_str! / include_bytes! are data (the
-    own-package rule's). Never allow-listed, every view, with or without --no-own-package.
+    own-package rule's), except one literal naming a file inside a dir the scan skips (.pytest_cache, __pycache__, any
+    SKIP_DIRS name): that file is never read, so it is a hit here too (review R1, Nov 26). Never allow-listed, every view, with or without --no-own-package.
 
 (b) code file over the size cap (overseer's ruling Nov 26 ~20:35Z): a text file over 50 MB is not read. A code file
     (.py .rs .sh .pyi .cu, no suffix, build.rs) or a Cargo / toolchain file the Rust-path rule reads, over the cap, is
@@ -1258,6 +1260,7 @@ RSPATH = "Rust path to a file the scan does not read as Rust"   # (b), never all
 RS_ATTR = re.compile(r"#\s*!?\s*\[")
 RS_PATH_KEY = re.compile(r"(?<![\w$.:])(?:r#)?path\s*=(?![=>])")
 RS_INCLUDE = re.compile(r"(?<![\w$.])(?:r#)?include(?!\w)")
+RS_INCLUDE_DATA = re.compile(r"(?<![\w$.])(?:r#)?include_(?:str|bytes)(?!\w)")
 RS_CALL = re.compile(r"\s*!\s*[(\[{]\s*")
 RS_CALL_END = re.compile(r"\s*,?\s*[)\]}]")
 RS_MOD_SKIPPED = re.compile(r"(?<![\w$.])mod\s+(?:r#)?(" + "|".join(sorted(d for d in SKIP_DIRS if d.isidentifier()))
@@ -1329,6 +1332,13 @@ def rs_path_hits(ex: Exam, root: Path, rel: str, raw: bytes, text: str, lines: l
             hit(im.start(), f"include!: {why}")
     for mm in RS_MOD_SKIPPED.finditer(code):
         hit(mm.start(), f"mod {mm.group(1)}: its file is in a dir the scan skips")
+    for dm in RS_INCLUDE_DATA.finditer(code):   # include_str! / include_bytes!: data (the own-package rule's), except
+        m = RS_CALL.match(code, dm.end())     # a literal naming a file in a dir the scan never reads (review R1)
+        q = m.end() if m else -1
+        if q in lits and lits[q][1] in ("string", "raw") and (lit := _rs_str(text[q:lits[q][0]])) is not None:
+            n = os.path.normpath(str(Path(rel).parent / lit))
+            if not lit.startswith("/") and not (n == ".." or n.startswith("../")) and SKIP_DIRS & set(Path(n).parts):
+                hit(dm.start(), "include_str! / include_bytes! of a file in a dir the scan skips (never read)")
     return [Hit("b", RSPATH, f"{rel}:{ln}", f"{why}: {_masked(ex, lines[ln - 1] if 0 < ln <= len(lines) else '')}"[:240])
             for ln, why in sorted(found.items())]
 
@@ -1579,8 +1589,10 @@ def _include_ok(root: Path, rel: str, arg: str) -> bool:
         return False
     p = Path(os.path.normpath(root / Path(rel).parent / lit))
     try:
-        p.relative_to(root)
+        inside = p.relative_to(root)
     except ValueError:
+        return False
+    if SKIP_DIRS & set(inside.parts):   # a folder files() never reads (.pytest_cache, __pycache__, ...): never scanned
         return False
     return p.is_file() and not p.is_symlink()
 

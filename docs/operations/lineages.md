@@ -392,7 +392,10 @@ absolute path, a missing file and a crate's `tests/` or `benches/` file pulled i
 rule reads those as test-only) are all hits; so are an attribute whose name a macro supplies (`#[$a = ..]`) and
 `mod target;`. In a `Cargo.toml`: a target's `path` or the `build` script that is not such a file, a dependency path
 outside the library or in a skipped dir, a file that does not parse; a `rust-toolchain` file with a `path`; any
-`.cargo/config`. `include_str!` / `include_bytes!` are data (the own-package rule's). Never allow-listed; every view
+`.cargo/config`. `include_str!` / `include_bytes!` are data (the own-package rule's), except one whose literal names
+a file inside a folder the scan never reads (`.pytest_cache`, `__pycache__`, any skipped name): that is a hit here,
+and the own-package rule no longer counts it as "inside the library" (so a `PyModule::from_code` of it is not cleared;
+the code gate's build copy keeps `.pytest_cache`; review R1, Nov 26). Never allow-listed; every view
 and exam, with or without `--no-own-package`. Past libraries (lineages 7-11) use none of these: 0 hits.
 The three rules and their proof: `/data/jane-hegemon/diag/scan-line-binding.md` (last section).
 
