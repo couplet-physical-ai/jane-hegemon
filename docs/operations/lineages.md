@@ -414,6 +414,25 @@ cap keep the info line, and compiled and model files keep their own 400 MB cap f
 allow-listed; every view and exam, with or without `--no-own-package`. The largest code file in past libraries is
 56,245 bytes: 0 hits.
 
+**Pickle in the library (b; overseer's rulings Nov 26 ~20:38Z and ~20:40Z).** Unpickling runs code wherever the file
+sits (`torch.load` without `weights_only`, `numpy.load(allow_pickle=True)`, `pickle.load`), so a pickle anywhere under
+the library root, loose or inside an archive, is a (b) hit. Read by bytes only; nothing is ever unpickled:
+
+- a name with a `.pkl`, `.pickle` or `.joblib` suffix (any case; `x.pkl.gz` too);
+- any file that starts with pickle protocol bytes (`0x80` then `0x02`-`0x05`), whatever its name; a file that parses
+  as safetensors is told apart first (its header length can start with `0x80`);
+- an `.npy` whose header dtype has an object field or cannot be parsed;
+- a gzip, bz2, xz or lzma stream whose first decompressed bytes are pickle protocol bytes;
+- a zip with an entry that is a pickle by name or by its first bytes (a torch-saved `.pt` holds `data.pkl`), an
+  object or unreadable `.npy` entry, an encrypted entry, or one that cannot be listed;
+- a `.pt` or `.ckpt` that is not a zip (the legacy torch format is a pickle; any `.pth` is the compiled-Python
+  rule's).
+
+Allowed data is pickle-free: a plain numeric `.npz` and `.safetensors`. Protocol 0 and 1 pickles have no magic (they
+start like text), so they are told by name only, and zstd streams are not looked into. Never allow-listed; every view
+and exam, with or without `--no-own-package`. Past libraries hold no pickle (counts in `diag/scan-line-binding.md`,
+Addendum 4).
+
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 

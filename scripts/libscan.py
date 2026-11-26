@@ -140,6 +140,17 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     does not treat as Rust, rust/ is kept). __pycache__ and .pytest_cache stay as before (the ship copy drops both).
     Never allow-listed, every view, with or without --no-own-package.
 
+(b) pickle in the library (overseer's rulings Nov 26 ~20:38Z and ~20:40Z): unpickling runs code, wherever the file
+    sits, so a pickle anywhere under the library root, loose or inside an archive, is a hit. By bytes only (nothing is
+    unpickled; numpy.load / torch.load never run): a name with a .pkl / .pickle / .joblib suffix (any case, x.pkl.gz
+    too); a file starting with pickle protocol bytes 0x80 0x02-0x05, whatever its name (a file that parses as
+    safetensors is told apart first: its u64 header length can start with 0x80); an .npy (by magic or suffix) whose
+    header dtype has an object field or cannot be parsed; a gzip / bz2 / xz / lzma stream whose first decompressed
+    bytes are pickle protocol bytes; a zip with an entry that is a pickle by name or by its first bytes (a torch .pt's
+    data.pkl), an object or unreadable .npy entry, an encrypted entry, or that cannot be listed; a .pt / .ckpt that
+    is not a zip (legacy torch). Protocol 0/1 pickles (no magic: they start like text) are told by name only, and
+    zstd streams are not looked into. Never allow-listed, every view, with or without --no-own-package.
+
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
 that is removed. Run it after each night (docs/operations/lineages.md "The library scan").
@@ -1063,6 +1074,185 @@ def data_archive_why(p: Path) -> str | None:
     return None
 
 
+# ------------------------------------------------------------------------------------------------ pickles (b)
+PICKLE = "pickle in the library"   # (b), never allow-listed (overseer's rulings Nov 26 ~20:38Z and ~20:40Z)
+PICKLE_SUFFIX = {".pkl", ".pickle", ".joblib"}   # by name, any case, anywhere in the name's suffixes (x.pkl.gz)
+TORCH_SUFFIX = (".pt", ".ckpt")   # a torch file that is not a zip is the legacy format: a pickle (.pth: a site
+# file is text, and the compiled-Python rule refuses every .pth anyway; a legacy torch .pth starts with 0x80 0x02)
+NPY_MAGIC = b"\x93NUMPY"
+NPY_HEADER_MAX = 65536   # numpy itself refuses a header over 10000 bytes unless told otherwise
+COMPRESSED = ((b"\x1f\x8b", "gzip"), (b"BZh", "bz2"), (b"\xfd7zXZ\x00", "xz"), (b"\x5d\x00\x00", "lzma"))
+
+
+def _pickle_head(b: bytes) -> bool:
+    """Pickle protocol 2-5: PROTO (0x80) then the protocol byte 0x02-0x05. Protocols 0 and 1 have no magic (their first
+    opcode is a character text files also start with), so they are told by name only (PICKLE_SUFFIX)."""
+    return len(b) >= 2 and b[0] == 0x80 and 2 <= b[1] <= 5
+
+
+def _safetensors(head: bytes, size: int, read) -> bool:
+    """A safetensors file by its bytes: u64 little-endian header length n, then n bytes of a JSON object. Its first byte
+    can be 0x80 (n = 640, 896, ...), so such a file is told apart before the pickle-prefix check. No loadable pickle
+    has this shape: with n under 2**32 bytes 3-7 are zeros, and no opcode reads them and then the JSON text."""
+    n = int.from_bytes(head[:8], "little")
+    if len(head) < 9 or head[8:9] != b"{" or not 2 <= n <= min(size - 8, 100_000_000):
+        return False
+    try:
+        return isinstance(json.loads(read(n)), dict)
+    except (ValueError, UnicodeDecodeError, OSError):
+        return False
+
+
+def _npy_object(d) -> bool | None:
+    """True if an .npy header's descr holds an object field (needs allow_pickle), False if not, None if unreadable."""
+    if isinstance(d, str):
+        return "O" in d   # a dtype string: '<f8', '|u1', '<U5', '<M8[ns]' never hold an O; '|O' is object
+    if isinstance(d, list) and d:
+        out = False
+        for f in d:   # a structured dtype: (name, descr) or (name, descr, shape); name may be (title, name)
+            if not isinstance(f, tuple) or len(f) not in (2, 3) or not isinstance(f[0], (str, tuple)):
+                return None
+            o = _npy_object(f[1])
+            if o is None:
+                return None
+            out = out or o
+        return out
+    return None
+
+
+def npy_why(read) -> str | None:
+    """None for an .npy whose header (read by bytes, parsed as a literal, never loaded) has no object field."""
+    h = read(12)
+    if h[:6] != NPY_MAGIC or len(h) < 10:
+        return "an .npy without the .npy magic (fails closed)"
+    major = h[6]
+    if major == 1:
+        n, rest = int.from_bytes(h[8:10], "little"), h[10:]
+    elif major in (2, 3) and len(h) >= 12:
+        n, rest = int.from_bytes(h[8:12], "little"), b""
+    else:
+        return f"an .npy of unknown format version {major} (fails closed)"
+    if n > NPY_HEADER_MAX:
+        return "an .npy header over 64 KB (fails closed)"
+    raw = rest + read(n - len(rest))
+    try:
+        d = ast.literal_eval(raw.decode("utf-8" if major == 3 else "latin1"))
+    except (ValueError, SyntaxError, MemoryError, RecursionError, UnicodeDecodeError, TypeError):
+        return "an .npy header that does not parse (fails closed)"
+    if not isinstance(d, dict) or "descr" not in d:
+        return "an .npy header that does not parse (fails closed)"
+    o = _npy_object(d["descr"])
+    if o is None:
+        return "an .npy header with a dtype the scan cannot read (fails closed)"
+    return "an .npy with an object field (numpy unpickles it)" if o else None
+
+
+def _member_why(name: str, read, ex: Exam) -> str | None:
+    low = name.lower().replace("\\", "/").rstrip("/")
+    if PICKLE_SUFFIX & set(Path(low).suffixes):
+        return f"archive entry {_masked(ex, name)[:80]!r} is a pickle by name"
+    head = read(12)
+    if _pickle_head(head):
+        return f"archive entry {_masked(ex, name)[:80]!r} starts with pickle protocol bytes"
+    if head[:6] == NPY_MAGIC or low.endswith(".npy"):
+        why = npy_why(_chain(io.BytesIO(head), read))
+        if why:
+            return f"archive entry {_masked(ex, name)[:80]!r}: {why}"
+    return None
+
+
+def _chain(buf: io.BytesIO, read):
+    def r(k: int) -> bytes:
+        b = buf.read(k)
+        return b + (read(k - len(b)) if len(b) < k else b"")
+    return r
+
+
+def pickle_why(p: Path, ex: Exam) -> str | None:
+    """Why the file is or holds a pickle (by bytes only: nothing is unpickled, numpy.load / torch.load never run)."""
+    import zipfile  # noqa: PLC0415
+    low = p.name.lower()
+    if PICKLE_SUFFIX & set(Path(low).suffixes):
+        return f"a {''.join(s for s in Path(low).suffixes if s in PICKLE_SUFFIX)} file (a pickle by name)"
+    try:
+        size = p.stat().st_size
+        with open(p, "rb") as f:
+            head = f.read(16)
+            if _safetensors(head, size, lambda n: (f.seek(8), f.read(n))[1]):
+                return None
+            if _pickle_head(head):
+                return f"starts with pickle protocol bytes (0x80 0x0{head[1]})"
+            if head[:6] == NPY_MAGIC or low.endswith(".npy"):
+                f.seek(0)
+                why = npy_why(f.read)
+                if why:
+                    return why
+                return None
+            for magic, kind in COMPRESSED:
+                if head.startswith(magic):
+                    inner = _decompressed_head(p, kind)
+                    if inner is not None and _pickle_head(inner):
+                        return f"a {kind} stream of a pickle (its first bytes are pickle protocol bytes)"
+    except OSError as e:
+        return f"cannot be read ({type(e).__name__}: fails closed)"
+    if _is_zip(p):
+        try:
+            with zipfile.ZipFile(p) as z:
+                for i in z.infolist():
+                    if i.is_dir():
+                        continue
+                    if i.flag_bits & 0x1:
+                        return "an archive with an encrypted entry (cannot be checked for pickles: fails closed)"
+                    else:
+                        with z.open(i) as m:
+                            why = _member_why(i.filename, m.read, ex)
+                    if why:
+                        return why
+        except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, RuntimeError, OSError, ValueError,
+                EOFError) as e:
+            return f"an archive that cannot be listed ({type(e).__name__}: cannot be checked for pickles, fails closed)"
+        return None
+    if p.suffix.lower() in TORCH_SUFFIX:
+        return f"a {p.suffix} file that is not a zip (the legacy torch format is a pickle: fails closed)"
+    return None
+
+
+def _decompressed_head(p: Path, kind: str) -> bytes | None:
+    """The first 16 bytes of a compressed stream (bounded: only what those bytes need is decompressed), or None."""
+    import bz2  # noqa: PLC0415
+    import gzip  # noqa: PLC0415
+    import lzma  # noqa: PLC0415
+    opener = {"gzip": gzip.open, "bz2": bz2.open, "xz": lzma.open, "lzma": lzma.open}[kind]
+    try:
+        with opener(p, "rb") as f:
+            return f.read(16)
+    except (OSError, EOFError, ValueError, lzma.LZMAError):
+        return None
+
+
+def pickle_hits(ex: Exam, root: Path) -> list[Hit]:
+    """(b) a pickle anywhere under the library root, loose or inside an archive, at any depth and in every folder (also
+    the ones the scan skips; links are link_hits'): unpickling runs code, wherever the file sits. A file is a hit if
+    its name has a .pkl / .pickle / .joblib suffix (any case; x.pkl.gz too); it starts with pickle protocol bytes
+    (0x80 then 0x02-0x05), whatever its name (a file that parses as safetensors is told apart first); it is an .npy
+    (by magic or suffix) whose header has an object field or cannot be parsed; it is a gzip / bz2 / xz / lzma stream
+    whose first decompressed bytes are pickle protocol bytes; it is a zip with an entry that is a pickle by name or by
+    its first bytes, or an .npy entry with an object field or an unreadable header, or that cannot be listed or holds
+    an encrypted entry; or it is a .pt / .ckpt that is not a zip (legacy torch: a pickle). Protocol 0/1 pickles
+    without such a name, and zstd streams, are not told (no magic; no zstd in the standard library)."""
+    out: list[Hit] = []
+    for dp, dn, fn in os.walk(root):
+        dn.sort()
+        for n in sorted(fn):
+            p = Path(dp) / n
+            if p.is_symlink() or not p.is_file():
+                continue
+            why = pickle_why(p, ex)
+            if why:
+                out.append(Hit("b", PICKLE, f"{p.relative_to(root)}:1", why))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ Rust paths (b)
 RSPATH = "Rust path to a file the scan does not read as Rust"   # (b), never allow-listed (overseer, Nov 26 19:45Z)
 RS_ATTR = re.compile(r"#\s*!?\s*\[")
@@ -1679,6 +1869,7 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
     hits += link_hits(ex, root)   # (b) links: after the allow lists, never cleared, every view
     hits += skipdir_hits(ex, root)   # (b) skipped-name folders: the same
     hits += pyc_hits(ex, root)    # (b) compiled Python without its source: the same
+    hits += pickle_hits(ex, root)   # (b) pickles, loose or in an archive: the same
     return {"files": nfiles, "hits": hits}
 
 
@@ -1844,8 +2035,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show-allowed", action="store_true")
     ap.add_argument("--no-own-package", action="store_true",
                     help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly, but for "
-                         "the non-ASCII identifier, symlink, compiled-Python, Rust-path, skipped-folder and big-code-file "
-                         "rules, which stay on")
+                         "the non-ASCII identifier, symlink, compiled-Python, Rust-path, skipped-folder, big-code-file "
+                         "and pickle rules, which stay on")
     ap.add_argument("--region-extent", choices=("note", "flag"),
                     help="a region-extent read (place.half): a NOTE (default; the overseer's ruling, Nov 25) or a (b) "
                          "hit; default: the exam's libscan_region_extent, absent = note")
