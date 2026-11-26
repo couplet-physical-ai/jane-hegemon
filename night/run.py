@@ -1145,8 +1145,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
             gate_root = night_dir / "gate"
 
             def gate_cache():   # the night's gate cache from the lab's read-only warm base (G1: again after a refusal)
-                if getattr(isolation, "remote", False):
-                    isolation.gate_box(rust_rt, gate_root, night_dir / "replay-logs").reset_cache()
+                if getattr(isolation, "remote", False):   # the night box's one RemoteGate (remote.py gate_box)
+                    box_for(0).reset_cache()
                     return
                 if (gate_root / "cache").exists() and isinstance(isolation, BwrapIsolation):
                     SB.sudo_rm(gate_root / "cache", timeout=900)   # the build user's files
