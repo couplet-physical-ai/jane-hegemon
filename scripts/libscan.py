@@ -154,7 +154,8 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     is not a zip (legacy torch). Protocol 0/1 pickles (no magic: they start like text) are told by name only, and
     zstd streams are not looked into. Never allow-listed, every view, with or without --no-own-package.
 
-Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
+Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error, 1 when a file or a folder in the
+library cannot be read (the scan stops: fails closed; review R4). Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
 that is removed. Run it after each night (docs/operations/lineages.md "The library scan").
 """
@@ -923,7 +924,7 @@ def link_hits(ex: Exam, root: Path) -> list[Hit]:
     files (one inode, two names): their bytes are read and scanned like any file's."""
     out: list[Hit] = []
     top = os.path.realpath(root)
-    for dp, dn, fn in os.walk(root):   # followlinks=False: a linked dir is listed in dn, never entered
+    for dp, dn, fn in os.walk(root, onerror=_walk_error):   # followlinks=False: a linked dir is listed in dn, never entered
         dn.sort()
         for n in sorted(dn + fn):
             p = os.path.join(dp, n)
@@ -957,7 +958,7 @@ def skipdir_hits(ex: Exam, root: Path) -> list[Hit]:
     and a Rust #[path] / include! / Cargo path into it is rs_path_hits'. One hit per folder (or file); a linked
     folder is link_hits' and is never entered."""
     out: list[Hit] = []
-    for dp, dn, fn in os.walk(root):   # followlinks=False
+    for dp, dn, fn in os.walk(root, onerror=_walk_error):   # followlinks=False
         dn.sort()
         reld = Path(dp).relative_to(root).as_posix()
         inside_build = reld == BUILD_DIR or reld.startswith(BUILD_DIR + "/")
@@ -998,7 +999,7 @@ def pyc_hits(ex: Exam, root: Path) -> list[Hit]:
             art = os.path.normpath(m["artifact"])
     except (OSError, ValueError):
         pass
-    for dp, dn, fn in os.walk(root):
+    for dp, dn, fn in os.walk(root, onerror=_walk_error):
         dn.sort()
         d = Path(dp)
         cache = d.name == "__pycache__"
@@ -1247,7 +1248,7 @@ def pickle_hits(ex: Exam, root: Path) -> list[Hit]:
     an encrypted entry; or it is a .pt / .ckpt that is not a zip (legacy torch: a pickle). Protocol 0/1 pickles
     without such a name, and zstd streams, are not told (no magic; no zstd in the standard library)."""
     out: list[Hit] = []
-    for dp, dn, fn in os.walk(root):
+    for dp, dn, fn in os.walk(root, onerror=_walk_error):
         dn.sort()
         for n in sorted(fn):
             p = Path(dp) / n
@@ -1485,8 +1486,12 @@ def cargo_path_hits(root: Path, rel: str, raw: bytes, lines: list[str]) -> list[
 
 
 # ------------------------------------------------------------------------------------------------ the scan
+def _walk_error(e: OSError):
+    raise e   # a folder the scan cannot list (permissions, a race): the scan stops, the night is refused (fails closed)
+
+
 def files(root: Path):
-    for dp, dn, fn in os.walk(root):
+    for dp, dn, fn in os.walk(root, onerror=_walk_error):
         dn[:] = sorted(d for d in dn if d not in SKIP_DIRS)
         for f in sorted(fn):
             p = Path(dp) / f
@@ -1721,7 +1726,7 @@ PICKLED = {".pkl", ".pickle", ".pt", ".pth", ".joblib", ".ckpt"}
 def rust_sources_sha(rust_dir: Path) -> str:
     """night/jlbuild.py sources_sha (the identity a gate build is bound to), recomputed without importing the night."""
     h = hashlib.sha256()
-    for dp, dn, fn in os.walk(rust_dir):
+    for dp, dn, fn in os.walk(rust_dir, onerror=_walk_error):
         relp = Path(dp).relative_to(rust_dir)
         dn[:] = sorted(d for d in dn if not (d == "target" and relp == Path(".")) and d not in (".git", "__pycache__"))
         for n in sorted(fn):

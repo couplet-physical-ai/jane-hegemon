@@ -10,6 +10,9 @@ R1. An include_str! / include_bytes! whose literal names a file inside a folder 
 R2. An .npy dtype string numpy accepts but never writes ('object', 'object_', 'float64', ...) fails closed (a pickle
     hit): numpy reads 'object' as the object dtype (allow_pickle). Every dtype string numpy writes reads as before
     (checked against real numpy 2.5.5 files: scratch/jh-scan-fixes/npcheck.py).
+R4. A folder the scan cannot list (permissions) makes the scan stop with an error (exit 1: the night treats it as
+    void, fails closed), as an unreadable file does; before, os.walk dropped it silently and the code inside was never
+    read. Every walk of the library does so, the skipped folders' walks (links, compiled Python, pickles) too.
 
 Fixtures use made-up names only (no task id anywhere).
 
@@ -21,6 +24,8 @@ import hashlib
 import json
 import os
 import re
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -204,6 +209,48 @@ class NpyDtypeStrings(Base):
                 self.plant(f"models/s{k}.npy", npyd([("x", s), (("t", "y"), [("z", "<u2")])]))
         self.plant("models/w.npz", zipped({"w.npy": npy(), "v.npy": npyd("<M8[ns]")}))
         self.assert_same_as_without()
+
+
+@unittest.skipIf(os.geteuid() == 0, "root reads a mode-000 folder")
+class UnreadableFolder(Base):
+    """R4 (fix3)."""
+    KIND = ""
+    RULE = "_walk_error"
+
+    def locked(self, rel: str) -> Path:
+        self.plant(f"{rel}/x.py", READ)
+        d = self.lib / rel
+        d.chmod(0)
+        self.addCleanup(d.chmod, 0o755)
+        return d
+
+    def test_e3_unreadable_folder_fails_closed(self):
+        self.locked("library/sub")
+        for extra in ((), ("--no-own-package",)):
+            with self.assertRaises(PermissionError, msg=extra):
+                self.scan(*extra)
+        p = subprocess.run([sys.executable, str(Path(L.__file__)), "--library", str(self.lib), "--exam", str(self.exam),
+                            "--lineage", "2", "--allow", str(self.allow), "--json", str(self.tmp / "o.json")],
+                           capture_output=True, text=True, timeout=120, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        self.assertEqual(p.returncode, 1, p.stdout[-300:])   # the night: rc not 0 / 3 / 4 -> void
+        with mock.patch.object(L, "_walk_error", lambda e: None):   # the gap at 5955c5d6: the folder dropped silently
+            code, res = self.scan()
+        self.assertIn(code, (0, 4), res["hits"])
+        self.assertFalse([h for h in res["hits"] if h["where"].startswith("library/sub")])
+
+    def test_unreadable_skipped_folder_fails_closed_too(self):
+        self.locked("library/.pytest_cache")   # files() never lists it; the pickle / link / pyc walks do
+        with self.assertRaises(PermissionError):
+            self.scan("--no-own-package")
+
+    def test_readable_library_is_unchanged(self):
+        self.plant("library/sub/x.py", "X = 1\n")
+        self.plant("library/.pytest_cache/v/cache/lastfailed", "{}\n")
+        for extra in ((), ("--no-own-package",)):
+            code, res = self.scan(*extra)
+            with mock.patch.object(L, "_walk_error", lambda e: None):
+                old_code, old = self.scan(*extra)
+            self.assertEqual((code, res["hits"], res["files"]), (old_code, old["hits"], old["files"]), extra)
 
 
 if __name__ == "__main__":

@@ -438,6 +438,12 @@ start like text), so they are told by name only, and zstd streams are not looked
 and exam, with or without `--no-own-package`. Past libraries hold no pickle (counts in `diag/scan-line-binding.md`,
 Addendum 4).
 
+**An unreadable folder fails closed (review R4, Nov 26).** A folder in the library the scan cannot list (permissions)
+now stops the scan with exit 1, as an unreadable file always did; the night treats any exit but 0 / 3 / 4 as void.
+Before, the folder was dropped silently and the code in it never read. Every walk of the library does so, including
+the walks into the skipped folders (links, compiled Python, pickles). A night's snapshot is always readable by the
+driver (`pull_tar` leaves it `u+rwX`), so this cannot void an honest night.
+
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 
