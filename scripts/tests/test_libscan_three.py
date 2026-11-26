@@ -149,5 +149,71 @@ class Links(Base):
         self.assert_same_as_without()
 
 
+# ------------------------------------------------------------------------------------------------ 2. compiled Python
+def _pyc(src: str) -> bytes:
+    """A real .pyc of `src` (header + marshalled code), made in memory."""
+    import importlib.util  # noqa: PLC0415
+    import marshal  # noqa: PLC0415
+    return importlib.util.MAGIC_NUMBER + b"\0" * 12 + marshal.dumps(compile(src, "x.py", "exec"))
+
+
+class CompiledPython(Base):
+    KIND = L.PYC
+    RULE = "pyc_hits"
+
+    def test_planted_sourceless_pyc_is_refused(self):
+        self.plant("library/helper.pyc", _pyc(ASCII_HITS))   # importable as library.helper; the scan sees no code
+        code, res = self.scan()
+        self.assertEqual(code, 3, res["hits"])
+        self.assertEqual(self.places(res), {"library/helper.pyc:1"})
+        self.assertEqual(self.mine(res)[0]["cat"], "b")
+        old_code, old = self.scan_without_rule()   # the gap: only `strings` read it (ids and tokens)
+        self.assertEqual(old_code, 0, old["hits"])
+
+    def test_pycache_without_source_pyc_next_to_source_and_pyo(self):
+        self.plant("library/__pycache__/gone.cpython-312.pyc", _pyc("X = 1\n"))   # no library/gone.py
+        self.plant("library/r2.pyc", _pyc(CLEAN_R2))   # next to r2.py: still a hit (strict: only __pycache__)
+        self.plant("models/target/x.pyo", b"\0")       # inside a dir the scan skips: still a hit
+        code, res = self.scan()
+        self.assertEqual(code, 3)
+        self.assertEqual(self.places(res), {"library/__pycache__/gone.cpython-312.pyc:1", "library/r2.pyc:1",
+                                            "models/target/x.pyo:1"})
+
+    def test_stray_extension_module_pth_and_zip(self):
+        self.plant("library/build.json", json.dumps({"artifact": "library/jane_lib.abi3.so"}))
+        self.plant("library/jane_lib.abi3.so", b"\x7fELF" + b"\0" * 60)   # the recorded artifact: not this rule's
+        self.plant("library/extra.cpython-312-x86_64-linux-gnu.so", b"\x7fELF" + b"\0" * 60)
+        self.plant("models/w.pyd", b"MZ")
+        self.plant("library/paths.pth", "import os\n")
+        import io  # noqa: PLC0415
+        import zipfile  # noqa: PLC0415
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("m.py", ASCII_HITS)
+        self.plant("models/table.bin", buf.getvalue())   # a zip under another name
+        self.plant("models/pkg.egg", buf.getvalue())
+        for extra in ((), ("--no-own-package",)):
+            code, res = self.scan(*extra)
+            self.assertEqual(code, 3, extra)
+            self.assertEqual(self.places(res), {"library/extra.cpython-312-x86_64-linux-gnu.so:1", "models/w.pyd:1",
+                                                "library/paths.pth:1", "models/table.bin:1", "models/pkg.egg:1"}, extra)
+
+    def test_never_allow_listed_and_on_without_own_package(self):
+        self.plant("library/helper.pyc", _pyc("X = 1\n"))
+        self.assert_never_allowed("library/helper.pyc")
+
+    def test_near_misses_no_hit(self):
+        self.plant("library/__pycache__/r2.cpython-312.pyc", _pyc(CLEAN_R2))   # with its source: dropped on ship
+        self.plant("library/build.json", json.dumps({"artifact": "library/jane_lib.abi3.so"}))
+        self.plant("library/jane_lib.abi3.so", b"\x7fELF" + b"\0" * 60)
+        self.plant("library/notes_pyc.txt", "a .pyc is compiled Python\n")
+        self.plant("models/hand.json", "{}\n")
+        self.assert_same_as_without()
+
+    def test_untouched_library_same_result(self):
+        self.plant("library/bad.py", ASCII_HITS)
+        self.assert_same_as_without()
+
+
 if __name__ == "__main__":
     unittest.main()

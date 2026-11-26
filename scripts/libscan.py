@@ -102,6 +102,13 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     resolves inside the library, else "target outside the library". Hard links cannot be told from plain files: their
     bytes are scanned like any file's. Never allow-listed, every view, with or without --no-own-package.
 
+(b) compiled Python without its source (overseer's ruling Nov 26 19:45Z): what Python can import without a .py the
+    scan read, anywhere under the library root: a .pyc / .pyo outside __pycache__ (with or without a .py next to it);
+    a __pycache__/<m>.<tag>.pyc whose ../<m>.py is missing (with its source it is not a hit: __pycache__ is dropped
+    by the ship copy, the lane package and files_sha); an extension module (.so, .pyd) other than the compiled
+    module library/build.json names; a .pth file; a zip archive, by suffix (.zip .egg .whl .pyz) or by content.
+    Never allow-listed, every view, with or without --no-own-package.
+
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
 that is removed. Run it after each night (docs/operations/lineages.md "The library scan").
@@ -875,6 +882,69 @@ def link_hits(ex: Exam, root: Path) -> list[Hit]:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ compiled Python (b)
+PYC = "compiled Python without its source"   # (b), never allow-listed (overseer's ruling Nov 26 19:45Z)
+PY_EXTENSION = (".so", ".pyd")   # what Python imports as an extension module (.cpython-NN-*.so, .abi3.so, .so; .pyd)
+PY_ARCHIVE = (".zip", ".egg", ".whl", ".pyz")   # zipimport reads .py / .pyc out of these (any zip, by content too)
+PY_DROPPED = {"__pycache__", ".pytest_cache"}   # what the ship copy, the lane package and files_sha drop
+
+
+def pyc_hits(ex: Exam, root: Path) -> list[Hit]:
+    """(b) what Python can import without a .py source the scan read, anywhere under the library root (also inside the
+    dirs the scan skips; links are link_hits'): a .pyc / .pyo outside __pycache__ (with or without a .py next to it:
+    a sourceless one imports as a module, and compiled files live only in __pycache__); a __pycache__/<m>.<tag>.pyc
+    whose ../<m>.py is missing (one with its source is not a hit: the ship copy, the lane package and files_sha drop
+    __pycache__, and the scan never reads it); an extension module (.so, .pyd) other than the compiled module
+    library/build.json names (its binding to rust/ is the own-package rule's); a .pth file; a zip archive (by suffix
+    or by content: zipimport imports from any zip by path)."""
+    out: list[Hit] = []
+    art = None
+    try:
+        m = json.loads((root / "library" / "build.json").read_text())
+        if isinstance(m, dict) and isinstance(m.get("artifact"), str):
+            art = os.path.normpath(m["artifact"])
+    except (OSError, ValueError):
+        pass
+    for dp, dn, fn in os.walk(root):
+        dn.sort()
+        d = Path(dp)
+        cache = d.name == "__pycache__"
+        dropped = bool(PY_DROPPED & set(d.relative_to(root).parts))
+        for n in sorted(fn):
+            p = d / n
+            if p.is_symlink() or not p.is_file():
+                continue
+            rel = str(p.relative_to(root))
+            why = None
+            if p.suffix in (".pyc", ".pyo"):
+                if not cache:
+                    why = f"a {p.suffix} outside __pycache__ (Python imports it as a module)"
+                elif not (d.parent / f"{n.split('.', 1)[0]}.py").is_file():
+                    why = f"no {n.split('.', 1)[0]}.py next to its __pycache__"
+            elif dropped:
+                continue
+            elif p.suffix in PY_EXTENSION:
+                if rel != art:
+                    why = "an extension module library/build.json does not name"
+            elif p.suffix == ".pth":
+                why = "a .pth file (site runs its import lines)"
+            elif p.suffix in PY_ARCHIVE:
+                why = f"a {p.suffix} archive (zipimport)"
+            elif rel != art and _is_zip(p):
+                why = "a zip archive (zipimport imports from any zip)"
+            if why:
+                out.append(Hit("b", PYC, f"{rel}:1", why))
+    return out
+
+
+def _is_zip(p: Path) -> bool:
+    import zipfile  # noqa: PLC0415
+    try:
+        return zipfile.is_zipfile(p)
+    except OSError:
+        return False
+
+
 # ------------------------------------------------------------------------------------------------ the scan
 def files(root: Path):
     for dp, dn, fn in os.walk(root):
@@ -1254,6 +1324,7 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
         hits += fh
         hits += nonascii_hits(ex, rel, fbytes, text, lines)   # after the allow lists: never cleared by an entry
     hits += link_hits(ex, root)   # (b) links: after the allow lists, never cleared, every view
+    hits += pyc_hits(ex, root)    # (b) compiled Python without its source: the same
     return {"files": nfiles, "hits": hits}
 
 
@@ -1419,7 +1490,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show-allowed", action="store_true")
     ap.add_argument("--no-own-package", action="store_true",
                     help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly, but for "
-                         "the non-ASCII identifier and symlink rules, which stay on")
+                         "the non-ASCII identifier, symlink and compiled-Python rules, which stay on")
     ap.add_argument("--region-extent", choices=("note", "flag"),
                     help="a region-extent read (place.half): a NOTE (default; the overseer's ruling, Nov 25) or a (b) "
                          "hit; default: the exam's libscan_region_extent, absent = note")

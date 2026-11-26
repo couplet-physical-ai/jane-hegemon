@@ -366,6 +366,15 @@ dangling or not, at any depth, also inside `target/`, `.git`, `__pycache__` and 
 The night's snapshot check already refuses a link before a rehearsal; this makes the scan say so on its own. Never
 allow-listed; on for every view and exam, with or without `--no-own-package`.
 
+**Compiled Python without its source (b; overseer's ruling Nov 26 19:45Z).** Python imports more than `.py` files,
+and the scan reads compiled files only through `strings`. So these are (b) hits, anywhere under the library root: a
+`.pyc` / `.pyo` outside `__pycache__` (with or without a `.py` next to it: strict, compiled files live only in
+`__pycache__`); a `__pycache__/<m>.<tag>.pyc` whose `../<m>.py` is missing (one WITH its source is no hit: the ship
+copy, the lane package and the library's hash all drop `__pycache__`); an extension module (`.so`, `.pyd`) other than
+the compiled module `library/build.json` names (its binding to `rust/` stays the own-package rule's); a `.pth` file;
+a zip archive, by suffix (`.zip`, `.egg`, `.whl`, `.pyz`) or by content (zipimport imports from any zip). Never
+allow-listed; every view and exam, with or without `--no-own-package`.
+
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 
