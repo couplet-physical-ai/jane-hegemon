@@ -554,13 +554,31 @@ class Starting(Base):
         self.assertEqual(R.starting_nights(self.box.id), 0)
 
     def test_agent_again_checks_the_route_first(self):
+        """Re-review B1: the resume's route check runs first; a failed one is recorded and NOT raised (raising reran
+        the whole night and lost the first part's passing rehearsal); the resumed part's start goes on."""
         iso = R.RemoteIsolation.__new__(R.RemoteIsolation)
         iso.network, iso.host, iso.cap_min, iso.dir = True, self.host, 240, self.tmp / "floor" / "n-w"
         iso.t, iso.route, iso.route_resume, iso._route_key = {}, None, None, KEY
-        with mock.patch.object(R, "night_route", side_effect=R.NoModelRoute("no route")):
-            with self.assertRaises(R.NoModelRoute):
+        R.mark_starting(self.host.id, str(iso.dir))
+        order = []
+
+        class Went(Exception):
+            pass
+
+        def bash(*a, **k):
+            order.append("start")
+            raise Went()
+        iso.host = mock.Mock(wraps=self.host, id=self.host.id)
+        iso.host.bash = bash
+        with mock.patch.object(R, "night_route", side_effect=lambda *a, **k: order.append("route") or (_ for _ in ()).throw(
+                R.NoModelRoute("night box x: no model through its tunnel (http 529; then timed out)"))):
+            with self.assertRaises(Went):                 # past the check: the next step is the resumed part's start
                 iso.agent_again(["phi"], timeout_s=60, stdout=None, stderr=None, env={})
-        self.assertEqual(self.fake.calls, [])            # nothing moved aside, the resumed part never started
+        self.assertEqual(order, ["route", "start"])
+        self.assertIn("http 529", iso.route_resume["failed"])
+        self.assertNotIn(KEY, json.dumps(iso.route_resume))
+        self.assertEqual(iso.t["resume_route_s"], iso.route_resume["s"])
+        self.assertEqual(R.starting_nights(self.host.id), 0)   # no mark left behind by the failed check
 
     def test_cleanup_drops_the_mark(self):
         nd = self.tmp / "floor" / "n-w"

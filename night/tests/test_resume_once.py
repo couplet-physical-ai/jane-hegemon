@@ -383,6 +383,47 @@ class NightBox(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_a_failed_route_check_before_the_resume_does_not_rerun_the_night(self):
+        """Re-review B1 (jh-tunnel-night): lineage 11 resumes below 5 wins and ships from 2, so the first part can hold
+        a passing rehearsal. A failed route check before the resume raises nothing (stage/round.py would rerun the
+        whole night and lose that library): it is recorded, and the resumed part starts on the box as before."""
+        from night.tests.test_remote import FakeHost
+        from night import remote as R
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            with mock.patch.dict(os.environ, {"FLEET_DIR": str(tmp / "fleet")}):
+                fh = FakeHost(tmp)
+                fh.canned["put.py"] = (0, b"PUT_OK\n", b"")
+                fh.canned["bash -s"] = (0, b"pid=4343\nrc=\n", b"")
+                rt = tmp / "floor" / "rt" / "abc"
+                (rt / "py" / "lib" / "python3.12").mkdir(parents=True, exist_ok=True)
+                nd = tmp / "floor" / "n-0123456789"
+                iso = R.RemoteIsolation(rt, network=True, host=fh.host)
+                iso.dir, iso.work, iso.home, iso.spool = nd, nd / "work", nd / "home", nd / "spool"
+                for d in (iso.work, iso.home, iso.spool / "req", iso.spool / "resp", nd / "gw"):
+                    d.mkdir(parents=True, exist_ok=True)
+                for d in ("spool/req", "spool/resp", ".agent", "gw"):
+                    (Path(fh.map(str(nd))) / d).mkdir(parents=True, exist_ok=True)
+                iso.sandbox = SB.Sandbox(rt=iso.rt, work=iso.work, home=iso.home, uid=1002, gid=1002, gw_dir=nd / "gw",
+                                         rw=[(iso.spool, iso.spool_inside)])
+                first = R.RemoteProc(iso, 4242, None, None)
+                first.returncode = 0
+                iso.proc, iso.relay = first, R.RemoteRelay()
+
+                def no_route(*a, **k):
+                    raise R.NoModelRoute("night box jh-night-x: no model through its tunnel (http 529; then timed out)")
+                with mock.patch.object(SB.Sandbox, "write_identity"), mock.patch.object(iso, "start_mirror") as sm, \
+                        mock.patch.object(R, "night_route", no_route):
+                    p = iso.agent_again(["/opt/phi/phi", "-p", "--continue"], timeout_s=900, stdout=None, stderr=None,
+                                        env={})
+                self.assertEqual((p.pid, iso.proc), (4343, p))            # the resumed part started
+                sm.assert_called_once()
+                self.assertIn("no model through its tunnel", iso.route_resume["failed"])
+                self.assertIn("resume_route_s", iso.t)
+                self.assertNotIn("checks", iso.route_resume)              # a failed check's record, not a passed one's
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 DATA = Path("/data/jane-hegemon/runs/lineage-9/rounds")
 

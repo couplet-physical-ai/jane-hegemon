@@ -1511,9 +1511,22 @@ class RemoteIsolation(BwrapIsolation):
         out, err, stdin and argv.json are moved aside to <name>.1 first (the mirror reads the new part's output from 0,
         and its rc only when the new part ends); the first part's relay is still running (cleanup stops it), so no
         second one. Otherwise exactly agent()'s start, its route check included (review N1: the first part's agent has
-        ended, so nothing counted this night as live; a failed check is NoModelRoute, as at the night's start)."""
+        ended, so nothing counted this night as live). A failed check here is recorded (night.json remote.route_resume
+        `failed`) and never raised (re-review B1): a resume must not cost the night its first part."""
         if self.network:
-            self.route_resume = night_route(self.host, self._route_key, self.cap_min, night=str(self.dir))
+            t_r = time.time()
+            try:
+                self.route_resume = night_route(self.host, self._route_key, self.cap_min, night=str(self.dir))
+            except NoModelRoute as e:
+                # re-review B1 (overseer ruling, Nov 26 02:40Z): a failed route check before the RESUME never reruns the
+                # night. The first part may hold a passing rehearsal (lineage 11: resume below 5, ship floor 2), and
+                # raising here sent the whole night back to stage/round.py's wait-and-rerun, which threw that library
+                # away. Recorded and logged; the resumed part starts as it did before this check existed, and
+                # night/run.py _resume_ship keeps the first part's passing rehearsal when the resumed part gets nowhere.
+                self.route_resume = {"failed": str(e)[:400], "s": round(time.time() - t_r, 1)}
+                drop_starting(self.host.id, str(self.dir))
+                log(f"night {self.dir.name}: resume: the route check failed ({str(e)[:200]}); the night is NOT rerun: "
+                    f"the resumed part starts anyway and the first part's rehearsal decides if it gets nowhere")
             self.t["resume_route_s"] = self.route_resume["s"]
         t0 = time.time()
         a = self.dir / ".agent"
