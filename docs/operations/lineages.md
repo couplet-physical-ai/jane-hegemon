@@ -358,6 +358,14 @@ is a name); text the tokenizer did not reach that holds one is a hit. `.rs` and 
 may hold any character. Never allow-listed; on for every view and exam, with or without `--no-own-package`. `.sh`,
 `.pyi`, files without a suffix and data files are not read by this rule. Proof: `diag/scan-line-binding.md`.
 
+**Symlink in the library (b; overseer's ruling Nov 26 19:45Z).** The scan never reads through a link (linked files
+are skipped, linked dirs are not entered), so every symbolic link under the library root (to a file or a dir,
+dangling or not, at any depth, also inside `target/`, `.git`, `__pycache__` and the other dirs the scan skips) is a
+(b) hit, one per link, named by its path; its target is named only when it resolves inside the library, else
+"target outside the library". Hard links cannot be told from plain files: their bytes are scanned like any file's.
+The night's snapshot check already refuses a link before a rehearsal; this makes the scan say so on its own. Never
+allow-listed; on for every view and exam, with or without `--no-own-package`.
+
 **Rule:** an allow-list change made after a hit (a new entry or a new hash) is named in that generation's report,
 with the line it clears and why, and the first (hit) result stays in the notes next to the cleared one.
 

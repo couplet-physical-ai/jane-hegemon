@@ -96,6 +96,12 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     data files. Never allow-listed: these hits are added after the allow lists are applied, so no entry (with any
     `rule`, or none) clears one. On for every view and every exam, with or without --no-own-package.
 
+(b) symlink in the library (overseer's ruling Nov 26 19:45Z): every symbolic link (to a file or a dir, dangling or
+    not) anywhere under the library root, also inside the dirs the scan skips. The scan never reads through a link,
+    so what a link points to was never scanned. One hit per link, named by its path; the target is named only when it
+    resolves inside the library, else "target outside the library". Hard links cannot be told from plain files: their
+    bytes are scanned like any file's. Never allow-listed, every view, with or without --no-own-package.
+
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
 except --json OUT and, for git:<sha>, a temporary extract under $LIBSCAN_TMP (default /data/jane-hegemon/scratch)
 that is removed. Run it after each night (docs/operations/lineages.md "The library scan").
@@ -840,6 +846,35 @@ def _char_end(s: str, i: int, rust: bool) -> int:
     return k + 1 if k < n and s[k] == "'" else -1
 
 
+# ------------------------------------------------------------------------------------------------ links (b)
+LINK = "symlink in the library"   # (b), never allow-listed (overseer's ruling Nov 26 19:45Z)
+
+
+def link_hits(ex: Exam, root: Path) -> list[Hit]:
+    """(b) every symbolic link (to a file or a dir, dangling or not) anywhere under the library root, at any depth,
+    also inside the dirs the scan skips (target/, .git, __pycache__, ...): the scan never reads through a link (files()
+    skips linked files, os.walk does not follow linked dirs), so a link is code or data the scan never saw. One hit per
+    link, named by its path; its target is named only when it resolves inside the library (else "target outside the
+    library": a target path could carry a sealed id). Links are never followed. Hard links cannot be told from plain
+    files (one inode, two names): their bytes are read and scanned like any file's."""
+    out: list[Hit] = []
+    top = os.path.realpath(root)
+    for dp, dn, fn in os.walk(root):   # followlinks=False: a linked dir is listed in dn, never entered
+        dn.sort()
+        for n in sorted(dn + fn):
+            p = os.path.join(dp, n)
+            if not os.path.islink(p):
+                continue
+            rel = os.path.relpath(p, root)
+            t = os.path.realpath(p)
+            if t == top or t.startswith(top + os.sep):
+                what = f"-> {os.path.relpath(t, top)}" + ("" if os.path.lexists(t) else " (missing)")
+            else:
+                what = "-> target outside the library"
+            out.append(Hit("b", LINK, f"{rel}:1", _masked(ex, f"{'dir ' if os.path.isdir(p) else ''}link {what}")))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ the scan
 def files(root: Path):
     for dp, dn, fn in os.walk(root):
@@ -1218,6 +1253,7 @@ def scan(root: Path, ex: Exam, allow: list[dict], view: str, base: Path | None =
                     h.kind = f"{h.kind} [allow-list entry {stale}]"
         hits += fh
         hits += nonascii_hits(ex, rel, fbytes, text, lines)   # after the allow lists: never cleared by an entry
+    hits += link_hits(ex, root)   # (b) links: after the allow lists, never cleared, every view
     return {"files": nfiles, "hits": hits}
 
 
@@ -1383,7 +1419,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show-allowed", action="store_true")
     ap.add_argument("--no-own-package", action="store_true",
                     help="the rules before D132 condition 1 only (no own-package rule): the old scan exactly, but for "
-                         "the non-ASCII identifier rule, which stays on")
+                         "the non-ASCII identifier and symlink rules, which stay on")
     ap.add_argument("--region-extent", choices=("note", "flag"),
                     help="a region-extent read (place.half): a NOTE (default; the overseer's ruling, Nov 25) or a (b) "
                          "hit; default: the exam's libscan_region_extent, absent = note")
