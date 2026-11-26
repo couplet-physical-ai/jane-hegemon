@@ -471,7 +471,8 @@ class _Names(ast.NodeVisitor):
 def py_names(raw: bytes) -> str | None:
     """A Python file's NAMES (the guard of a line-bound entry): sha256 of its bindings in order with their scope and of
     the set of identifiers it uses, as Python parses the bytes. None, so the line route stays shut, for a file that is
-    not strict utf-8, carries a coding cookie or a BOM, has a line break other than \\n, or does not parse."""
+    not strict utf-8, carries a coding cookie or a BOM, has a line break other than \\n, holds a name that is not
+    ASCII, or does not parse."""
     try:
         text = raw.decode("utf-8")
         enc, _first = tokenize.detect_encoding(io.BytesIO(raw).readline)
@@ -479,6 +480,14 @@ def py_names(raw: bytes) -> str | None:
         return None
     if enc != "utf-8" or text.startswith("\ufeff") or LINE_BREAKS.search(text) \
             or re.search(r"^[ \t\f]*#.*?coding[:=]", "\n".join(text.split("\n")[:2]), re.M):
+        return None
+    # a name with a non-ASCII letter: Python folds lookalike letters (NFKC), so a bold "i" + "mportlib" IS importlib to
+    # the parser while no text rule matches it; the names below would show nothing new (review, Nov 26)
+    try:
+        if not text.isascii() and any(t.type == tokenize.NAME and not t.string.isascii()
+                                      for t in tokenize.generate_tokens(io.StringIO(text).readline)):
+            return None
+    except (tokenize.TokenError, SyntaxError, ValueError, RecursionError, MemoryError):
         return None
     try:
         tree = ast.parse(raw)

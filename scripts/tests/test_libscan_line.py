@@ -211,6 +211,30 @@ class LineBinding(unittest.TestCase):
                 self.use([repo_entry()])
                 self.assert_refused(src, guard=True)
 
+    def test_v_lookalike_letters_in_names_shut_the_route(self):
+        """Review (Nov 26): Python reads a name written with lookalike letters (a mathematical bold i + "mportlib") as
+        the plain name, so the file's names show nothing new and no text rule matches the line. A file with any
+        non-ASCII name never takes the line route. A non-ASCII comment or string does not shut it."""
+        bi = "\U0001d422"
+        variants = {
+            "redirected loader": edit(N3, "    lib = _lib()", f'    lib = {bi}mportlib.{bi}mport_module("jhlib_" "other.library.r1").make(_Sup())'),
+            "new dynamic import": edit(N3, "    lib = _lib()", f'    lib = _lib()\n    {bi}mportlib.{bi}mport_module("lear" "ning.eval.tasks")'),
+            "relative to __package__": edit(N3, "    lib = _lib()", f'    lib = {bi}mportlib.{bi}mport_module(f"{{__package__}}" ".r2").make(_Sup())'),
+        }
+        for name, src in variants.items():
+            with self.subTest(variant=name):
+                lines = src.decode().splitlines()
+                self.assertIn(L4, lines)
+                self.assertIn(L21, lines)   # both allowed lines kept byte for byte
+                self.assertIsNone(L.py_names(src))
+                code, res = self.scan(src)
+                self.assertEqual(code, 3, res["hits"])
+                self.assertEqual(self.where(res, "b"), {f"{REL}:4", f"{REL}:21"})
+        for name, src in (("comment", edit(N3, "import pytest\n", "import pytest\n# caf\u00e9, \U0001d422\n")),
+                          ("string", edit(N3, "import pytest\n", 'import pytest\n_NOTE = "caf\u00e9 \U0001d422"\n'))):
+            with self.subTest(harmless=name):
+                self.assertIsNotNone(L.py_names(src))
+
     # ---- what the guard lets through and what it shuts
     def test_data_and_expression_edits_keep_the_route(self):
         for name, src in (
