@@ -269,7 +269,10 @@ class RustPaths(Base):
             "a meta passed to a macro": 'macro_rules! m { ($m:meta) => { #[$m] mod n; } }\nm!(path = "notes.md");\n',
             "an attribute a macro names": 'macro_rules! m { ($a:ident, $v:literal) => { #[$a = $v] mod n; } }\n',
             "mod in a skipped dir": "mod target;\n",
+            "a test-only file into the module": '#[path = "../tests/t.rs"]\nmod t;\n',
+            "include! of a test-only file": 'include!("../tests/t.rs");\n',
         }
+        self.plant("rust/jl/tests/t.rs", "pub fn t() {}\n")   # tests/: the own-package rule does not read it
         self.plant("rust/jl/src/target/y.rs", "pub fn y() {}\n")
         for name, body in cases.items():
             with self.subTest(name):
@@ -294,7 +297,9 @@ class RustPaths(Base):
                 code, res = self.scan("--no-own-package")
                 self.assertEqual(code, 3, (name, res["hits"]))
                 self.assertTrue({h["where"].split(":")[0] for h in self.mine(res)} == {"rust/jl/Cargo.toml"}, name)
-        self.plant("rust/jl/Cargo.toml", '[package]\nname = "jl"\nversion = "0.1.0"\n')
+        self.plant("rust/jl/tests/t.rs", "pub fn t() {}\n")
+        self.plant("rust/jl/Cargo.toml", '[package]\nname = "jl"\nversion = "0.1.0"\n\n[[test]]\nname = "t"\npath = "tests/t.rs"\n')
+        self.plant("rust/jl-core/rust-toolchain", "1.99.0\n")   # the legacy form: a channel name, no hit
         self.plant("rust/.cargo/config.toml", '[build]\nrustc-wrapper = "x"\n')
         self.plant("rust/rust-toolchain.toml", '[toolchain]\npath = "/opt/t"\n')
         code, res = self.scan()

@@ -116,10 +116,11 @@ changed". `python3 scripts/libscan.py --names FILE` prints a file's names sha256
     include!(..) (any spelling of the name: std::include!, `use .. include as x`) whose value is not ONE string
     literal naming an existing .rs file inside the library and outside the dirs the scan skips (a macro-built value
     such as concat!(env!("OUT_DIR"), ..), a non-.rs file, `..` that leaves the library, an absolute path, no such
-    file: all fail closed); an attribute whose name a macro supplies (#[$a = ..]); `mod target;` (its file is in a
+    file, a test-only file under a crate's tests/ or benches/ pulled into non-test code: all fail closed); an attribute whose name a macro supplies (#[$a = ..]); `mod target;` (its file is in a
     dir the scan skips). In a Cargo.toml: a [lib] / [[bin]] / [[test]] / [[bench]] / [[example]] path or the build
     script that is not such a file, a dependency path outside the library or in a skipped dir, a file that does not
-    parse; a rust-toolchain file with a `path`; any .cargo/config file. include_str! / include_bytes! are data (the
+    parse ([[test]] / [[bench]] / [[example]] targets may name tests/ files); a rust-toolchain file with a `path`
+    (the legacy one-line form names a channel only: no hit); any .cargo/config file. include_str! / include_bytes! are data (the
     own-package rule's). Never allow-listed, every view, with or without --no-own-package.
 
 Exit 0 clean, 3 on any (a) or (b) hit, 4 on (c) only, 2 on a usage or input error. Read-only: nothing is written
@@ -1119,6 +1120,8 @@ def _rs_target(root: Path, rel: str, lit: str, kind: str) -> str | None:
             return "leaves the library"
         if SKIP_DIRS & set(Path(n).parts):
             return "in a dir the scan skips"
+        if rust_test_only(n) and not rust_test_only(rel) and kind not in ("cargo:test", "cargo:bench", "cargo:example"):
+            return "a test-only file (tests/, benches/: the own-package rule does not read it as module code)"
     for c in cands:
         p = root / os.path.normpath(str(c))
         if p.is_file() and not p.is_symlink() and not any(x.is_symlink() for x in p.parents if root in x.parents):
@@ -1136,6 +1139,8 @@ def cargo_path_hits(root: Path, rel: str, raw: bytes, lines: list[str]) -> list[
         return f"{rel}:{k}"
     if Path(rel).parent.name == ".cargo":
         return [Hit("b", RSPATH, f"{rel}:1", "a cargo config (build tools, wrappers, linker: fails closed)")]
+    if name == "rust-toolchain" and re.fullmatch(rb"\s*[A-Za-z0-9._-]+\s*", raw):
+        return []   # the legacy form: a channel name only
     try:
         d = tomllib.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as e:
@@ -1152,7 +1157,7 @@ def cargo_path_hits(root: Path, rel: str, raw: bytes, lines: list[str]) -> list[
         for t in ([ts] if isinstance(ts, dict) else ts if isinstance(ts, list) else []):
             p = t.get("path") if isinstance(t, dict) else None
             if p is not None:
-                why = _rs_target(root, rel, p, "cargo") if isinstance(p, str) else "not a string"
+                why = _rs_target(root, rel, p, f"cargo:{key}") if isinstance(p, str) else "not a string"
                 if why:
                     out.append(Hit("b", RSPATH, at(p if isinstance(p, str) else "path"), f"[{key}] path: {why}"))
     b = (d.get("package") or {}).get("build") if isinstance(d.get("package"), dict) else None

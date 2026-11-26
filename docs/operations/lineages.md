@@ -382,7 +382,8 @@ allow-listed; every view and exam, with or without `--no-own-package`.
 `include!(..)` (any spelling: `std::include!`, a `use .. include as x`) is a (b) hit unless its value is ONE string
 literal naming an existing `.rs` file inside the library and outside the dirs the scan skips. So a non-`.rs` target,
 a value a macro builds (`concat!(env!("OUT_DIR"), ..)`: build-script output), a `..` that leaves the library, an
-absolute path and a missing file are all hits; so are an attribute whose name a macro supplies (`#[$a = ..]`) and
+absolute path, a missing file and a crate's `tests/` or `benches/` file pulled into non-test code (the own-package
+rule reads those as test-only) are all hits; so are an attribute whose name a macro supplies (`#[$a = ..]`) and
 `mod target;`. In a `Cargo.toml`: a target's `path` or the `build` script that is not such a file, a dependency path
 outside the library or in a skipped dir, a file that does not parse; a `rust-toolchain` file with a `path`; any
 `.cargo/config`. `include_str!` / `include_bytes!` are data (the own-package rule's). Never allow-listed; every view
