@@ -218,3 +218,36 @@ devbox, as designed.
 - **The fix:** `night/remote.py` `tree_lock`, a local flock per (box, tree) around the mark check and the sync, so a
   tree syncs once across every round process.
 - **Timeout:** a holder waits at most 65 min. After that it gets RemoteError and its night falls back to the devbox.
+
+## The model route at every night start (Nov 26, jh-tunnel-night)
+
+At 00:59:47Z Nov 26 the gateway tunnels of two night boxes ended at their 12-hour bound (`timeout 43200 ssh -N -R`).
+The tunnel was made only in `Host.prepare` (once per round process), so nothing re-made it: two nights started with no
+route to the model, got zero output twice and ended the round, while `night_preflight` (run from the devbox) said ok.
+Now `RemoteIsolation.agent` calls `night_route` right before Jane starts (and `agent_again` before a resumed part):
+- **Tunnel:** `stage/lanes.py ensure_tunnel` every night (alive: returns at once; dead: made again). A night box's
+  tunnel is made with its own bound, 72 h (`ensure_tunnel(box, bound_s=...)`, `NIGHT_TUNNEL_BOUND_S`, env
+  `JH_NIGHT_TUNNEL_BOUND_S`), kept in the record as `bound`: a generation runs 20-28 h with nights live nearly all the
+  time, so a 12-hour tunnel would end under live nights. Lanes keep 12 h: their call, argv and record are unchanged, and
+  a record without `bound` reads as 12 h. If the record says the tunnel reaches its bound before now + the night's
+  cap + 30 min, it is re-made (at 72 h) when no other night is live on the box; with one live it is kept and logged.
+  "Live" = an agent running there (pick_host's count) or a night that passed its check and has not started its agent
+  yet (a mark under `/data/floor/rt/.remote-<box>-starting/`, dropped when the agent's pid is up or the night ends).
+  Every night start logs the tunnel's age and what is left of its bound; `night.json` `remote.route` has `age_min`,
+  `left_min`, `bound_h` and `made` (true / false).
+- **Lock:** the per-box lock (`tree_lock` "tunnel") is held only while the tunnel is made or re-made, never across a
+  model call: nights on one box check at once. Not taken in 15 min: `NoModelRoute` (never a plain RemoteError).
+- **Model check from the box:** one call through `https://llm.dev.exowatt.com:18443/v1/messages` with the night's key,
+  endpoint and model (`night_preflight`'s request). The key travels on ssh's stdin into `curl --config -` only (a `"` or
+  `\` in it is escaped for curl's config). Pass = HTTP 200 with text and billed tokens; any other reply (a null token
+  count, a reply that is not a JSON object) is a failed check. A failure: one re-make (no other night live; none when
+  another night re-made the tunnel meanwhile) and one more call; still failing: `NoModelRoute` (a RemoteError).
+- **Round:** `NoModelRoute` never goes to the devbox fallback: the night waits 10 min (`JH_NIGHT_ROUTE_WAIT_S`) and
+  tries again, at most 3 tries; `pick_host` skips a box whose check failed (or whose tunnel could not be made in
+  `Host.prepare`) in the last 15 min while another box is up, and then keeps the per-box limit (exam
+  `night_slots.per_box`): with every other box at it, the night waits in `pick_host` for room. After 3 the round fails
+  with "no night box had a route to the model". A remote night whose model never answered gets 3 tries 10 min apart
+  (devbox nights: 2, as before). A lost box (BoxLost, other RemoteError) still reruns on the devbox. A tunnel that
+  cannot be made in `Host.prepare` is `NoModelRoute` too (it used to end the round).
+- **Jane's clock:** the night's deadline is fixed when the night starts (`night/run.py` `_run_night`), before the box is
+  picked; the pick, the route step and any wait for room come out of the night's own cap, like the rest of its setup.

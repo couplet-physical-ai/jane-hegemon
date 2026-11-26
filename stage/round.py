@@ -1208,6 +1208,25 @@ def night_fallback_record(run: Path, cand_id: str, k: int, exc: BaseException) -
     log(f"night {cand_id} #{k}: night box failed ({why}); rerun on the devbox")
 
 
+# jh-tunnel-night (Nov 26): a night box with no route to the model (night/remote.py NoModelRoute: its per-box model check
+# failed twice, one tunnel re-make between) is not a lost box: the night waits and tries again on a healthy box (the
+# failed box is skipped while another is up), never on the devbox (D92: 3 GB there, <= 2 at once) and never without a
+# model. A night whose model never answered is tried again the same way. Both only with JH_NIGHT_REMOTE=1.
+NIGHT_ROUTE_TRIES = 3
+NIGHT_ROUTE_WAIT_S = float(os.environ.get("JH_NIGHT_ROUTE_WAIT_S") or 600)
+
+
+def route_failure(exc: BaseException) -> bool:
+    """night/remote.py NoModelRoute (a night.remote loaded before it has none: False, the old path)."""
+    if not remote_failure(exc):
+        return False
+    try:
+        from night.remote import NoModelRoute  # noqa: PLC0415
+    except Exception:  # noqa: BLE001
+        return False
+    return isinstance(exc, NoModelRoute)
+
+
 def remote_failure(exc: BaseException) -> bool:
     """A failure of the night box itself (night/remote.py RemoteError, BoxLost included), never Jane's or the rig's."""
     if os.environ.get("JH_NIGHT_REMOTE") != "1":
@@ -1286,19 +1305,34 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                              **({"driver": driver} if driver else {}))   # no fallback: the call exactly as before
 
         def night_or_fallback() -> dict:
-            """Remote nights: a lost or unreachable night box -> the same night from scratch on the devbox."""
-            try:
-                return one_night()
-            except Exception as e:  # noqa: BLE001
-                if not remote_failure(e):
-                    raise
-                night_fallback_record(run, cand_id, k, e)
-                with devbox_fallback_slot(run, cand_id, k):
-                    return one_night({"force_local": True})
+            """Remote nights: a lost or unreachable night box -> the same night from scratch on the devbox; a box with no
+            route to the model (NoModelRoute) -> wait NIGHT_ROUTE_WAIT_S and try again, at most NIGHT_ROUTE_TRIES."""
+            for route_try in range(1, NIGHT_ROUTE_TRIES + 1):
+                try:
+                    return one_night()
+                except Exception as e:  # noqa: BLE001
+                    if not remote_failure(e):
+                        raise
+                    if not route_failure(e):
+                        night_fallback_record(run, cand_id, k, e)
+                        with devbox_fallback_slot(run, cand_id, k):
+                            return one_night({"force_local": True})
+                    why = f"{type(e).__name__}: {e}"[:300]
+                    event(run, {"event": "night-route-wait", "candidate": cand_id, "night": int(k), "try": route_try,
+                                "of": NIGHT_ROUTE_TRIES, "wait_s": NIGHT_ROUTE_WAIT_S, "reason": why})
+                    if route_try == NIGHT_ROUTE_TRIES:
+                        raise RuntimeError(f"night {cand_id} #{k}: no night box had a route to the model in "
+                                           f"{NIGHT_ROUTE_TRIES} tries ({why})") from e
+                    log(f"night {cand_id} #{k}: no route to the model on its box ({why}); try {route_try + 1} of "
+                        f"{NIGHT_ROUTE_TRIES} in {NIGHT_ROUTE_WAIT_S / 60:.0f} min")
+                    time.sleep(NIGHT_ROUTE_WAIT_S)
+            raise AssertionError("unreachable")
 
+        remote = os.environ.get("JH_NIGHT_REMOTE") == "1"
+        tries = NIGHT_ROUTE_TRIES if remote else 2   # jh-tunnel-night: remote nights get a third, 10 min apart
         with night_slot(run, cand_id, k):   # D63 (JH_NIGHT_SLOTS, lineage 4+); without it: a no-op
             night_preflight()
-            for attempt in (1, 2):
+            for attempt in range(1, tries + 1):
                 res = night_or_fallback()
                 u = res.get("usage") or {}
                 if int(u.get("output") or 0) > 0 and int(u.get("messages") or 0) > 0:
@@ -1306,9 +1340,15 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                 # the night's model never answered (relay, key or endpoint): an apparatus failure, never a "no change"
                 event(run, {"event": "night-failed", "candidate": cand_id, "attempt": attempt,
                             "reason": f"no model output (messages {u.get('messages')}, output tokens {u.get('output')}, errors {u.get('errors')})"})
-                if attempt == 2:
-                    raise RuntimeError(f"night {cand_id}: the model never answered twice: {u}")
-                log(f"night {cand_id}: no model output; preflight + one retry")
+                if attempt == tries:
+                    raise RuntimeError(f"night {cand_id}: the model never answered "
+                                       f"{'twice' if tries == 2 else f'{tries} times'}: {u}")
+                if remote:   # the next try's per-box model check (night/remote.py night_route) gates Jane's start
+                    log(f"night {cand_id}: no model output; try {attempt + 1} of {tries} in "
+                        f"{NIGHT_ROUTE_WAIT_S / 60:.0f} min (preflight + the box's own check first)")
+                    time.sleep(NIGHT_ROUTE_WAIT_S)
+                else:
+                    log(f"night {cand_id}: no model output; preflight + one retry")
                 night_preflight()
     jdump(done, res)
     return res
