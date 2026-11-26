@@ -981,7 +981,9 @@ def remake_tunnel(box) -> None:
         pf.unlink(missing_ok=True)
     try:
         LN.ensure_tunnel(box)
-    except RuntimeError as e:   # the old forward can hold the box's port a moment after its ssh ended
+    except RuntimeError as e:   # the old forward can hold the box's port a moment after its ssh ended (the new ssh exits)
+        if LN._tunnel_alive(LN.read_json(pf, {})):
+            raise   # up but the gateway does not answer through it: a second try changes nothing
         log(f"night box {box.name or box.id}: new tunnel failed once ({e}); again in 5 s")
         time.sleep(5)
         LN.ensure_tunnel(box)
@@ -1060,10 +1062,14 @@ def night_route(host: "Host", key: str | None, cap_min: float | None, night: str
 
     try:
         with tree_lock(host.id, "tunnel", timeout_s=ROUTE_LOCK_S):
+            pid0 = tunnel_record(host.id).get("pid")
             try:
                 LN.ensure_tunnel(host.box)   # alive: returns at once; dead: made again (lanes' own function, unchanged)
             except RuntimeError as e:
                 raise NoModelRoute(f"gateway tunnel to {name}: {e}") from e
+            if tunnel_record(host.id).get("pid") != pid0:
+                rec["made"] = "no live tunnel: made again" if pid0 else "no tunnel: made"
+                log(f"night {Path(str(night)).name if night else '-'}: tunnel to {name}: {rec['made']}")
             left = tunnel_left_s(tunnel_record(host.id))
             rec["left_min"] = round(left / 60, 1)
             if left < need:

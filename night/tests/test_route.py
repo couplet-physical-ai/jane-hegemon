@@ -121,8 +121,14 @@ class TunnelAtNightStart(Base):
         self.assertTrue(LN._tunnel_alive(t))
         self.assertGreater(rec["left_min"], 700)
         self.assertEqual(rec["remade"], [])
+        self.assertEqual(rec["made"], "no tunnel: made")
         self.assertEqual(len(rec["checks"]), 1)
         self.assertEqual(rec["ssh_calls"], 1)            # the model check only
+        LN._kill_tunnel(t)
+        os.waitpid(int(t["pid"]), 0)
+        rec = R.night_route(self.host, KEY, 240)
+        self.assertEqual(rec["made"], "no live tunnel: made again")
+        self.assertNotEqual(R.tunnel_record(self.box.id)["pid"], t["pid"])
         self.no_key_anywhere()
 
     def test_alive_with_enough_life_is_kept(self):
@@ -218,6 +224,14 @@ class ModelCheck(Base):
         self.host.runner = run
         with self.assertRaises(R.NoModelRoute):
             R.night_route(self.host, KEY, 240)
+
+    def test_remade_tunnel_that_does_not_answer_is_not_tried_twice(self):
+        LN.ensure_tunnel(self.box)
+        self.fake.gateway = False
+        n = sum(1 for c in self.fake.calls if c[0][0] == "B.ssh" and "curl" in c[0][1])
+        with self.assertRaises(RuntimeError):
+            R.remake_tunnel(self.box)
+        self.assertEqual(sum(1 for c in self.fake.calls if c[0][0] == "B.ssh" and "curl" in c[0][1]), n + 1)
 
     def test_dead_tunnel_that_cannot_be_made_is_no_model_route(self):
         self.fake.gateway = False   # ensure_tunnel's own curl: no answer through it
