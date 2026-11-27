@@ -140,3 +140,32 @@ test("D105 item 1: the operator's switch and the start trigger", () => {
   }
   assert.equal(devStarted(RUN, ["g3-a", "g3-b"]), true);
 });
+
+test("R2 (D133): a voided candidate gets no numbers: its round's instrument-void ruling, or a void generation", () => {
+  const V = join(T, "runs-void", "lineage-8");
+  cpSync(RUN, V, { recursive: true });
+  // a round voided by an operator ruling: that candidate only
+  mkdirSync(join(V, "rounds", E178), { recursive: true });
+  writeFileSync(join(V, "rounds", E178, "instrument-void.json"), JSON.stringify({ reason: "apparatus", by: "test" }));
+  let r = pairingReport(V, 1, RULE)!;
+  const e = r.candidates.find((c) => c.id === E178)!;
+  assert.equal(e.void, true);
+  assert.equal(e.official, null);
+  assert.deepEqual(e.nights, []);
+  assert.ok(r.candidates.filter((c) => c.id !== E178).every((c) => c.official !== null && !c.void));
+  let d = pairingDossier(r).join("\n");
+  const row = d.split("\n").find((l) => l.includes(E178))!;
+  assert.match(row, /void \(apparatus\): not measured/);
+  assert.ok(!/ΔO [+-]\d/.test(row), row);
+  assert.ok(!pairingLines(r).find((l) => l.includes(E178))!.match(/ΔO [+-]\d/));
+  // no voided candidate is anyone's base-only comparison
+  assert.ok(r.candidates.every((c) => c.base?.id !== E178));
+  // a void generation (record.json `void`): every candidate of it
+  rmSync(join(V, "rounds", E178, "instrument-void.json"));
+  const rp = join(V, "gens", "gen-1", "record.json");
+  writeFileSync(rp, JSON.stringify({ ...JSON.parse(readFileSync(rp, "utf8")), void: "operator void: apparatus" }));
+  r = pairingReport(V, 1, RULE)!;
+  assert.ok(r.candidates.length > 0 && r.candidates.every((c) => c.void === true && c.official === null));
+  d = pairingDossier(r).join("\n");
+  assert.ok(!d.split("\n").filter((l) => l.startsWith("| ") && l.includes("(g1-")).some((l) => /ΔO [+-]\d/.test(l)));
+});

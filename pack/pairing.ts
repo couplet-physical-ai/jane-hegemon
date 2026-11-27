@@ -93,6 +93,9 @@ export interface CandidatePairing {
   /** the champion scored in the same generation (D105 item 1, switch on): this candidate against it */
   vsRepeat?: Delta | null;
   passed?: boolean; promoted?: boolean;
+  /** R2 (D133): its round was voided (rounds/<id>/instrument-void.json) or its generation is void (record.json `void`,
+   * gens/gen-K/void.json): no numbers at all, "void (apparatus): not measured" (a void result is never evidence) */
+  void?: true;
 }
 
 export interface PairingReport {
@@ -195,7 +198,9 @@ export function pairingReport(runDir: string, gen: number, rule: PromotionRule,
   const sameLib = nn >= 2 && champLibs.length >= 2 && champLibs[0].library !== null && champLibs[0].library === champLibs[1].library;
   const noise = sameLib ? pairDelta(nightView(champ, 1), nightView(champ, 0), rule) : null;
   const rec = readJ<{ candidates?: { id: string; passed?: boolean; screenedOut?: boolean; compare?: { objective?: Delta; parts?: Record<string, { delta: number; lower: number }> } }[];
-    winner?: string | null; at?: string }>(join(runDir, "gens", `gen-${gen}`, "record.json"));
+    winner?: string | null; at?: string; void?: unknown }>(join(runDir, "gens", `gen-${gen}`, "record.json"));
+  // R2 (D133): a void generation (the core's record.json `void`, the pack's gens/gen-K/void.json) gives no candidate numbers
+  const genVoid = Boolean(rec?.void) || readJ<{ void?: unknown }>(join(runDir, "gens", `gen-${gen}`, "void.json"))?.void === true;
   const cands = generationCandidates(runDir, gen);
   const repeatRuns = readJ<RunScore[]>(join(runDir, "evals", `${repeatTag(gen)}.json`));
   const out: CandidatePairing[] = [];
@@ -203,6 +208,10 @@ export function pairingReport(runDir: string, gen: number, rule: PromotionRule,
   for (const c of cands) {
     const runs = opts.dev?.[c.id] ?? readJ<RunScore[]>(join(runDir, "evals", `g${gen}-${c.id}-dev.json`));
     if (!runs) continue;
+    if (genVoid || existsSync(join(runDir, "rounds", c.id, "instrument-void.json"))) {
+      out.push({ id: c.id, label: c.label, official: null, nights: [], void: true });
+      continue;
+    }
     dev.set(c.id, runs);
     const libs = nightLibraries(runDir, c.id);
     const n = nightCount(runs);
@@ -224,6 +233,7 @@ export function pairingReport(runDir: string, gen: number, rule: PromotionRule,
   // a base-only candidate: B's changes are all in C, byte for byte, and C changes more (lineage 8 gen 1: the start
   // library alone, and two candidates that carried it plus their own change)
   for (const c of out) {
+    if (c.void) continue;
     const cc = cands.find((x) => x.id === c.id)?.changed ?? {};
     const bases = cands.filter((b) => b.id !== c.id && dev.has(b.id) && Object.keys(b.changed).length > 0 &&
       Object.keys(b.changed).length < Object.keys(cc).length && Object.entries(b.changed).every(([p, t]) => p in cc && sameText(cc[p], t)));
@@ -250,6 +260,7 @@ export function pairingReport(runDir: string, gen: number, rule: PromotionRule,
   return report;
 }
 
+export const VOID_TXT = "void (apparatus): not measured";
 const sg = (x: number | undefined | null, d = 3) => (typeof x === "number" ? `${x >= 0 ? "+" : ""}${x.toFixed(d)}` : "-");
 const dTxt = (d: Delta | null | undefined) => (d ? `ΔO ${sg(d.delta)} [${sg(d.ci90[0])}, ${sg(d.ci90[1])}]` : "ΔO -");
 const nightTxt = (n: NightLibrary & { O: number | null }) =>
@@ -261,7 +272,8 @@ export function pairingLines(r: PairingReport): string[] {
     `${r.champion.nights.map(nightTxt).join(" | ")}; repeat noise ${r.champion.noise ? `(night 1 - night 0, same library) ${dTxt(r.champion.noise)}` : "not measured (its nights ran different libraries)"}` +
     (r.repeat ? `; same-generation champion ${r.repeat.status === "done" ? `${r.repeat.tag} (${r.repeat.n} cells): drift ${dTxt(r.repeat.drift)}` +
       `${r.repeat.unsafe ? "; unsafe: rig drift" : ""}` : `${r.repeat.tag} pending`}` : "");
-  return [head, ...r.candidates.map((c) => `gen ${r.gen} pairing ${c.id} "${c.label}": ${dTxt(c.official)} (mean of nights, the gate's) = ` +
+  return [head, ...r.candidates.map((c) => c.void ? `gen ${r.gen} pairing ${c.id} "${c.label}": ${VOID_TXT}` :
+    `gen ${r.gen} pairing ${c.id} "${c.label}": ${dTxt(c.official)} (mean of nights, the gate's) = ` +
     c.nights.map((n) => `${nightTxt(n)} ${dTxt(n.vsChampion)}`).join(" | ") +
     (c.base ? `; vs base-only ${c.base.id} (shares ${c.base.shared.join(", ")}): ${dTxt(c.base.d)}` : "") +
     (c.vsRepeat !== undefined ? `; vs the same-generation champion: ${dTxt(c.vsRepeat)}` : "") +
@@ -284,6 +296,10 @@ export function pairingDossier(r: PairingReport | null): string[] {
     "| candidate | ΔO, mean of nights (the rule's) | per night: library, outcome, ΔO | vs a base-only candidate | vs the champion measured in the same generation |",
     "|---|---|---|---|---|"];
   for (const c of r.candidates) {
+    if (c.void) {
+      lines.push(`| ${c.label} (${c.id}) | ${VOID_TXT} | - | - | - |`);
+      continue;
+    }
     lines.push(`| ${c.label} (${c.id}) | ${dTxt(c.official)} | ${c.nights.map((n) => `${n.night}: ${n.library ?? "?"} ${n.shipped ? "shipped" : "kept"} ${dTxt(n.vsChampion)}`).join("; ")} | ` +
       `${c.base ? `${c.base.id}: ${dTxt(c.base.d)}` : "-"} | ${c.vsRepeat !== undefined ? dTxt(c.vsRepeat) : "-"} |`);
   }
