@@ -1,6 +1,8 @@
 <!-- Lab diagnoses for the drafter (overseer, Nov 19). Read by pack/pack.ts readDiagnosis() at dossier time and shown in
 the "Lab diagnoses" section. Aggregate mechanisms only: never a task id, task name, scenario, seed or held-out token
-(such lines are withheld automatically). Newest first; each entry dated with the lineage/generation it comes from. -->
+(such lines are withheld automatically). First-time orders as counts only, never their failure text, scene, object
+or stop sentence (D133: scripts/dossier_check.py fails the pack when a first-time task's situation is here). Newest
+first; each entry dated with the lineage/generation it comes from. -->
 ### Where the start library loses with help off, and what help-on does on those orders (Nov 25, this run's first generation: twelve copies of one library)
 
 - **How this was measured.** This run's first nights shipped nothing: their rehearsals did not fit in the night when
@@ -19,8 +21,7 @@ the "Lab diagnoses" section. Aggregate mechanisms only: never a task id, task na
   when the routine has said what is wrong with the item's pose, re-targeting loses and re-grasping wins.
 - **The smaller always-lost groups, in the routine's own words:** the item hangs on the dock's lip instead of
   sitting in it (3 orders); an item lying on its side cannot be stood up (2); no arm reaches both a grasp and a
-  release (2); a drawer is not open far enough for the next step (1). First-time orders: a box stands across its
-  cradle's line, a quarter turn from where it is read (2); a carton lies label down (1).
+  release (2); a drawer is not open far enough for the next step (1).
 - **Where copies of the same library disagree: insertion** (8 of its 36 orders): a part that goes in turned on its
   key, a part not found at the pick spot. These are coin flips on one library. A rehearsal can tie or win on them
   by luck: do not read one round's win there as a fix, and do not spend a night on them first.
@@ -125,7 +126,7 @@ Where the hybrid start library lost L2-on cells the champion won (one first-time
 - Jane's answer decided every cell: REGRASP 4 of 4 succeeded; REPLAN_TO_OBSERVED 0 of 7; GIVE_UP 0 of 1 (a misread frame).
 - Why agreeing fails: when her answer is the same action as the fast layer's, its pending recovery runs. The
   look-again recovery widens the search and plants the closest-sized object as a stand-in target, with a size test
-  that only bounds the footprint from above: here a thin, wall-like shape near the container. The routine plans on
+  that only bounds the footprint from above. The routine plans on
   the stand-in, its own pose check is skipped, and no arm reaches it. With L2 off the same stand-in is planted in
   every such cell, so the generic procedure loses them all on its own (the champion loses them too, by never
   releasing the recovery).
