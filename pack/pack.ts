@@ -1150,9 +1150,10 @@ export function noveltyLint(files: Files, champion: Files, prior: () => PriorCan
   const problems = noveltyProblems(files, champion, pri, draftSeen.changes,
     { vlaPerGen: opts.vlaPerGen, perGen: opts.perGen, novel: novelExemption(cls, draftSeen.kinds), comboSlot: need !== null, baseLines,
       // a candidate whose nights were cut off before any rehearsal finished was never measured: carrying it again is no
-      // near-duplicate (Hegemon, Nov 18). D92: nor is a rig-voided one the operator ruled to carry
+      // near-duplicate (Hegemon, Nov 18). D92: nor is a rig-voided one the operator ruled to carry. R3 (D133): nor any
+      // voided round or a candidate of a void generation (a void result measured nothing)
       untested: new Set([...(led?.candidates ?? []).filter((c) => c.effect.status === "not-measured").map((c) => c.id),
-        ...carryRuled(pri), ...(opts.neverTested ?? [])]) });
+        ...carryRuled(pri), ...voidedRounds(pri), ...(opts.neverTested ?? [])]) });
   // first-time steering (overseer, Nov 19): one F candidate a generation (lineages with first-time tasks); the last slot
   // is sent back once none is, and the requirement is waived after F_MISSES_MAX refused attempts in a draft
   const isF = fTarget(files, champion);
@@ -1202,6 +1203,24 @@ export function carryRuled(prior: PriorCandidate[], runsRoot: string = process.e
     }
   }
   return out;
+}
+
+/** R3 (D133): the prior candidates whose round was voided: an instrument-void ruling (rounds/<id>/instrument-void.json,
+ * with or without a carry) or a void generation (gens/gen-K/record.json `void`, gens/gen-K/void.json `void: true`). A void
+ * result measured nothing, so a faithful re-draft of the mechanism is no near-duplicate. */
+export function voidedRounds(prior: PriorCandidate[], runsRoot: string = process.env.JH_RUNS ?? "/data/jane-hegemon/runs"): string[] {
+  const readJ = (p: string): Record<string, unknown> | null => {
+    try {
+      return JSON.parse(readFileSync(p, "utf8")) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  };
+  return prior.filter((p) => {
+    if (existsSync(join(runsRoot, p.lineage, "rounds", p.id, "instrument-void.json"))) return true;
+    const g = join(runsRoot, p.lineage, "gens", `gen-${p.gen}`);
+    return Boolean(readJ(join(g, "record.json"))?.void) || readJ(join(g, "void.json"))?.void === true;
+  }).map((p) => p.id);
 }
 
 const championDigest = (champion: Files): string => createHash("sha256").update(JSON.stringify(Object.entries(champion).sort())).digest("hex");
@@ -2885,6 +2904,130 @@ export function _resetNoveltyDraft(): void {
   mergeSlot = null;
 }
 
+// ---------------------------------------------------------------- D133: the first-time leak check
+// Lineage 11 generation 1 (voided): lineages/diagnosis.md described two first-time dev tasks' stop situations, the
+// dossier carried it to the drafter and a candidate's night text carried it to Jane. First-time tasks reach the drafter
+// as AGGREGATES only. scripts/dossier_check.py matches the exam's distinctive first-time terms (dev and sealed task
+// definitions and stop sentences, less what the lineage's train shift logs and seed harness hold); the pack runs it on
+// the dossier before the drafter call (a hit in the lab's own text stops the pack; a hit in an earlier candidate's own
+// words leaves that paragraph out) and in the lint on every candidate (files it changed, label, rationale).
+export type FtLeakHit = { path: string; line: number; kind: "first-time-dev" | "sealed"; task?: string; terms?: string[] };
+export type FtPiece = "lab" | "cands";
+export const FT_LEFT_OUT = "(left out: names a first-time task's situation; D133)";
+export const FT_LEAK_SCRIPT = join(REPO, "scripts", "dossier_check.py");
+
+/** On for an exam with first-time dev tasks (lineage 11+ and every exam with a frozen first-time split). */
+export function ftLeakOn(exam: { first_time?: { dev?: unknown } }): boolean {
+  const dev = exam.first_time?.dev;
+  return Array.isArray(dev) && dev.length > 0;
+}
+
+/** The check needs the lineage's train shift logs (its allow-set): a run dir with at least one round's
+ * night/workspace/shiftlogs. Without them (a fixture run, a lineage before its first night) the check is off and says
+ * so on stderr, once per run dir. */
+const ftReadyMemo = new Map<string, boolean>();
+export function ftLeakReady(runDir: string | null | undefined): boolean {
+  if (!runDir) return false;
+  if (!ftReadyMemo.has(runDir)) {
+    const rounds = join(runDir, "rounds");
+    let ok = false;
+    try {
+      ok = existsSync(rounds) && readdirSync(rounds).some((id) => existsSync(join(rounds, id, "night", "workspace", "shiftlogs")));
+    } catch {
+      ok = false;
+    }
+    if (!ok) console.error(`D133: no train shift logs under ${runDir}/rounds/*/night/workspace/shiftlogs: the first-time leak check is OFF for this run`);
+    ftReadyMemo.set(runDir, ok);
+  }
+  return ftReadyMemo.get(runDir) as boolean;
+}
+
+/** The check on named texts: its hits (never a sealed word: a sealed hit is a location). Throws when it cannot run. The
+ * train-log term cache: RUN/dossier-check (JH_DOSSIER_CHECK_CACHE overrides: tests never write into a run dir). */
+export function ftLeakCheck(texts: Record<string, string>, opts: { exam: string; runDir?: string | null }): FtLeakHit[] {
+  if (!Object.keys(texts).length) return [];
+  const args = [FT_LEAK_SCRIPT, "--exam", opts.exam, "--stdin-json",
+    ...(opts.runDir ? ["--run", opts.runDir, "--cache", process.env.JH_DOSSIER_CHECK_CACHE ?? join(opts.runDir, "dossier-check")] : [])];
+  const r = spawnSync(PY, args, { cwd: REPO, encoding: "utf8", timeout: 600_000, input: JSON.stringify({ texts }),
+    maxBuffer: 256 * 1024 * 1024, env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", GIT_TERMINAL_PROMPT: "0" } });
+  if (r.status !== 0 && r.status !== 3) {
+    throw new Error(`D133: the first-time leak check could not run (exit ${r.status ?? r.signal}): ${String(r.stderr ?? r.error ?? "").slice(-400)}`);
+  }
+  return (JSON.parse(r.stdout) as { hits: FtLeakHit[] }).hits;
+}
+
+/** Blocks of lines (runs of non-blank lines; a fenced block is one block, blank lines and all): [start, end). */
+export function textBlocks(lines: string[]): [number, number][] {
+  const out: [number, number][] = [];
+  let start = -1, fence = false;
+  for (let i = 0; i <= lines.length; i++) {
+    const l = i < lines.length ? lines[i] : "";
+    if (i < lines.length && /^\s*```/.test(l)) fence = !fence;
+    const blank = i === lines.length || (!fence && l.trim() === "" && !/^\s*```/.test(l));
+    if (!blank && start < 0) start = i;
+    if (blank && start >= 0) { out.push([start, i]); start = -1; }
+  }
+  return out;
+}
+
+/** The dossier's pieces, checked block by block. A hit in a "lab" piece (the lab's own text: evidence, night report,
+ * diagnoses, budgets) or in `extra` (the champion's files) stops the pack; a hit in a "cands" piece (earlier
+ * candidates' labels, rationales, changed lines, queued and prior ideas) leaves that block out with FT_LEFT_OUT. The
+ * joined pieces are the dossier unchanged when nothing hits. */
+export function ftLeakGuard(pieces: [FtPiece, string][], opts: { on: boolean; exam: string; runDir?: string | null;
+  extra?: Record<string, string>; check?: typeof ftLeakCheck }): string {
+  if (!opts.on) return pieces.map(([, s]) => s).join("");
+  const split = pieces.map(([k, s]) => { const lines = s.split("\n"); return { k, lines, blocks: textBlocks(lines) }; });
+  const texts: Record<string, string> = {};
+  for (const [name, t] of Object.entries(opts.extra ?? {})) texts[`extra:${name}`] = t;
+  split.forEach((p, i) => p.blocks.forEach(([a, b], j) => { texts[`${i}:${j}`] = p.lines.slice(a, b).join("\n"); }));
+  const hits = (opts.check ?? ftLeakCheck)(texts, opts);
+  const where = (h: FtLeakHit): string => {
+    if (h.path.startsWith("extra:")) return `${h.path.slice(6)} line ${h.line}`;
+    const [i, j] = h.path.split(":").map(Number);
+    const p = split[i];
+    const at = p.blocks[j][0] + h.line - 1;
+    const head = [...p.lines.slice(0, at + 1)].reverse().find((l) => /^#{2,4} /.test(l)) ?? "(no heading)";
+    return `"${head.slice(0, 100)}" (${h.kind === "sealed" ? "a sealed task" : `first-time dev ${h.task}`})`;
+  };
+  const stop = hits.filter((h) => h.path.startsWith("extra:") || split[Number(h.path.split(":")[0])]?.k !== "cands");
+  if (stop.length) {
+    throw new Error(`D133: the dossier names a first-time task's situation (${stop.length} place(s): ${[...new Set(stop.map(where))]
+      .slice(0, 6).join("; ")}); the pack stops before the drafter sees it. First-time tasks reach the drafter as aggregates ` +
+      "only: take the situation out of its source (lineages/diagnosis.md, a night report, the champion's files) and run " +
+      "scripts/dossier_check.py on it.");
+  }
+  const drop = new Set(hits.map((h) => h.path));
+  if (drop.size) console.error(`D133: ${drop.size} block(s) of earlier candidates' own words left out of the dossier: ` +
+    [...new Set(hits.map(where))].slice(0, 6).join("; "));
+  return split.map((p, i) => {
+    const out = [...p.lines];
+    for (let j = p.blocks.length - 1; j >= 0; j--) {
+      if (!drop.has(`${i}:${j}`)) continue;
+      const [a, b] = p.blocks[j];
+      out.splice(a, b - a, FT_LEFT_OUT);
+    }
+    return out.join("\n");
+  }).join("");
+}
+
+/** The lint's check (D133): the files a candidate changes (against the champion), its label and rationale. The problem
+ * never quotes the matched words. */
+export function ftLeakLint(candidate: Files, champion: Files | undefined, meta: { label?: string; rationale?: string } | undefined,
+  opts: { exam: string; runDir?: string | null; check?: typeof ftLeakCheck }): string[] {
+  const texts: Record<string, string> = {};
+  for (const [p, t] of Object.entries(candidate)) if (typeof t === "string" && champion?.[p] !== t) texts[`file:${p}`] = t;
+  if (meta?.label) texts.label = meta.label;
+  if (meta?.rationale) texts.rationale = meta.rationale;
+  const hits = (opts.check ?? ftLeakCheck)(texts, opts);
+  if (!hits.length) return [];
+  const at = [...new Set(hits.map((h) => h.path === "label" ? "its label" : h.path === "rationale" ? `its rationale (line ${h.line})`
+    : `${h.path.slice(5)} line ${h.line}`))];
+  return [`D133: the candidate names a first-time task's situation (${at.slice(0, 8).join(", ")}). First-time tasks reach ` +
+    "the drafter only as aggregates (scores per family); a candidate must not describe a first-time task's failure text, " +
+    "scene, object or stop sentence. Write the mechanism in general words, without that situation."];
+}
+
 /** lineages/diagnosis.md (overseer, Nov 19): read at dossier time, so a new diagnosis needs no restart. */
 export function readDiagnosis(path = join(REPO, "lineages", "diagnosis.md")): string | null {
   try {
@@ -3410,8 +3553,8 @@ async function dossier(context: DossierContext, regression?: RegressionGate, car
     lines.push("", "## The champion's last night (train pool only)", "", "```json", JSON.stringify(round.night ?? {}, null, 1).slice(0, 4000), "```");
     const report = join(context.runDir, "rounds", context.champion.id, "night", "report.md");
     if (existsSync(report)) lines.push("", "### Its night report (Jane's own words)", "", (await readFile(report, "utf8")).slice(0, 6000));
-    const fail = join(context.runDir, "rounds", context.champion.id, "arms", "failures.md");
-    if (existsSync(fail)) lines.push("", "### Dev failures by kind (routine's own failure text, aggregated)", "", (await readFile(fail, "utf8")).slice(0, 4000));
+    // D133: no "Dev failures by kind" table (arms/failures.md): dev failure text can be a first-time task's stop sentence,
+    // and the drafter sees first-time tasks as aggregates only (nothing writes that file since D44; it is not read)
   }
   return lines.join("\n");
 }
@@ -3537,6 +3680,9 @@ export default function janePack(): Pack {
   const labDir = process.env.JH_LAB_DIR ?? `/data/jane-hegemon/lab/${examFile.lab_commit}`;
   const frozen = frozenFiles(examFile, labDir);
   const fake = process.env.JH_FAKE === "1";
+  // D133: the first-time leak check (dossier and lint) for an exam with first-time dev tasks, never in a fake run
+  const ftLeak = !fake && ftLeakOn(examFile as { first_time?: { dev?: unknown } });
+  let ftRunDir: string | null = null;   // the run dir of the last dossier: the lint reads its train logs too
   const started = new Map<string, Promise<string>>();
   // D78 + D92: a generation's required drafts, the same for the dossier and requiredDrafts: the start library first (only
   // with the exam key), then the carried candidates (as many as leave the drafter one slot). `fields`: a carry keeps its
@@ -4263,32 +4409,44 @@ export default function janePack(): Pack {
         // D105 (reporting only): the last generation per night, its repeat noise, shared bases, the same-generation champion
         + (context.runDir && context.generation >= 2 && context.domain?.name === "harness"
           ? pairingDossier(await pairingUpdate(context.runDir, context.generation - 1)).map((l) => `\n${l}`).join("") : "");
-      if (!noveltyOn() || context.domain?.name !== "harness") return text;
-      return `${text}\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}` +
-        `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile), undefined, examFile.start_library,
+      // D133: every piece is checked for a first-time task's situation before the drafter sees it (ftLeakGuard)
+      ftRunDir = context.runDir ?? ftRunDir;
+      // the core's own sections (the champion's files, the candidate memory with each rationale's first 600 characters)
+      // cannot be filtered here: a hit in them stops the pack
+      const guard = { on: ftLeak && ftLeakReady(context.runDir), exam: EXAM_PATH, runDir: context.runDir ?? null, extra: Object.fromEntries([
+        ...Object.entries(context.champion.files ?? {}).map(([p, t]) => [`the champion's ${p}`, t]),
+        ...(context.memory ?? []).map((m, i) => [`candidate memory entry ${i + 1}`,
+          `${String((m as { label?: unknown }).label ?? "")}\n${String((m as { rationale?: unknown }).rationale ?? "").slice(0, 600)}`]),
+      ]) };
+      if (!noveltyOn() || context.domain?.name !== "harness") return ftLeakGuard([["lab", text]], guard);
+      return ftLeakGuard([
+        ["lab", text],
+        ["cands", `\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}`],
+        ["cands", `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile), undefined, examFile.start_library,
           new Set((plan?.carry.drafts ?? []).map((d) => d.round)),
-          (examFile as { ledger_base_in_champion?: unknown }).ledger_base_in_champion === true).map((l) => `\n${l}`).join("")}` +
-        `${diagnosisDossier(readDiagnosis()).map((l) => `\n${l}`).join("")}` +
-        `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}` +
-        `${(context.runDir ? timeBudgetDossier(context.runDir, 120, vlmOn(examFile) && vlmRefreshOn(examFile)
-          ? (examFile.night?.vlm_refresh?.max_min ?? 10) : undefined) : []).map((l) => `\n${l}`).join("")}` +
-        `${(ftFrozen(examFile) ? firstTimeDossier(ledgerOrNone(), examLineage() ?? 1) : []).map((l) => `\n${l}`).join("")}` +
-        `${(startLibraryOn(examFile) ? startLibraryDossier(examFile, context.champion.files,
+          (examFile as { ledger_base_in_champion?: unknown }).ledger_base_in_champion === true).map((l) => `\n${l}`).join("")}`],
+        ["lab", `${diagnosisDossier(readDiagnosis()).map((l) => `\n${l}`).join("")}`],
+        ["lab", `${libraryDossier(championLibrary(context.runDir, context.champion.id)).map((l) => `\n${l}`).join("")}`],
+        ["lab", `${(context.runDir ? timeBudgetDossier(context.runDir, 120, vlmOn(examFile) && vlmRefreshOn(examFile)
+          ? (examFile.night?.vlm_refresh?.max_min ?? 10) : undefined) : []).map((l) => `\n${l}`).join("")}`],
+        ["cands", `${(ftFrozen(examFile) ? firstTimeDossier(ledgerOrNone(), examLineage() ?? 1) : []).map((l) => `\n${l}`).join("")}`],
+        ["cands", `${(startLibraryOn(examFile) ? startLibraryDossier(examFile, context.champion.files,
           plan?.startLibrary.draft ?? null, draftCount(), plan?.taken ?? 1, plan?.descends ?? {}) : [])
-          .map((l) => `\n${l}`).join("")}` +
-        `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}` +
-        `${(plan?.nullDraft ? nullDossier(draftCount()) : []).map((l) => `\n${l}`).join("")}` +
-        `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null
+          .map((l) => `\n${l}`).join("")}`],
+        ["cands", `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}`],
+        ["lab", `${(plan?.nullDraft ? nullDossier(draftCount()) : []).map((l) => `\n${l}`).join("")}`],
+        ["cands", `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null
           ? testedDossier(candidatesTestedOf(examFile as { candidates_tested?: unknown }) as number, plan?.carry.waiting ?? [],
             // the D122 ruling: the queued ideas of this generation, oldest first, with their own words (no ids)
             (plan?.carry.drafts ?? []).map((d) => ({ d, o: d.origin ?? { round: d.round, gen: d.gen, choice: -1 } }))
               .sort((a, b) => queueOrder(a.o, b.o)).map(({ d, o }) => ({ label: d.label, gen: o.gen, rationale: queueSummary(d.rationale),
                 ...(d.note ? { note: d.note } : {}) })),
             context.generation) : [])
-          .map((l) => `\n${l}`).join("")}` +
+          .map((l) => `\n${l}`).join("")}`],
         // Hegemon's ruling 2 (exam candidates_tested): the previous lineage's never-tested ideas, first drafting dossier only
-        `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null && context.generation === 1
-          ? priorIdeasDossier(priorLineageIdeas(context.runDir ?? null)) : []).map((l) => `\n${l}`).join("")}`;
+        ["cands", `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null && context.generation === 1
+          ? priorIdeasDossier(priorLineageIdeas(context.runDir ?? null)) : []).map((l) => `\n${l}`).join("")}`],
+      ], guard);
     },
     lint: (candidate: Files, champion?: Files, domain?: Domain, meta?: { label?: string; rationale?: string; fields?: Record<string, unknown> }) => {
       const harness = noveltyOn() && champion && (!domain || domain.name === "harness") && !fake;
@@ -4298,6 +4456,9 @@ export default function janePack(): Pack {
           ...(START_LIBRARY in candidate && startLibraryOn(examFile)
             ? { startLibraryDescends: seedDescendsFrom(examFile.start_library, seedLibraryDir()) } : {}) }),
         ...(harness && champion ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
+        // D133: every candidate, required ones too (a carried candidate's own words are checked like a new draft's)
+        ...(ftLeak && (!domain || domain.name === "harness") && ftLeakReady(ftRunDir)
+          ? ftLeakLint(candidate, champion, meta, { exam: EXAM_PATH, runDir: ftRunDir }) : []),
       ];
       // D78: exactly the candidate requiredDrafts put in (once): exempt from D51 / D62 / D75 / first-time steering. D92: so
       // is each carried one, an F candidate only when fTarget says so (the start library is one by D78)
@@ -4335,6 +4496,7 @@ export default function janePack(): Pack {
     // D92 addendum: then the candidates a rig defect voided that the operator ruled to carry into this generation
     requiredDrafts: (rctx: { generation: number; domain: Domain; champion: Files; runDir: string }): DraftedCandidate[] => {
       if (rctx.domain?.name !== "harness") return [];
+      ftRunDir = rctx.runDir ?? ftRunDir;   // D133: the lint of these drafts reads this run's train logs
       _resetRequired();   // a new generation
       const plan = requiredPlan(rctx.generation, rctx.champion, rctx.runDir, true);
       const out: DraftedCandidate[] = [];

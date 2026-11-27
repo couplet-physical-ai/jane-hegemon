@@ -277,12 +277,15 @@ def train_sets(run: Path) -> list[Path]:
 
 
 def train_terms(run: Path | None, cache: Path | None) -> tuple[set[str], dict]:
-    """Every term of the lineage's train shift logs (text files under rounds/*/night/workspace/shiftlogs). Cached per
-    train set (content sha of its trainset.json, else of its file list) as plain terms (train text is not secret)."""
+    """Every term of the lineage's train shift logs (text files under rounds/*/night/workspace/shiftlogs: the Veil's
+    logs a night is given). Cached per run dir, one entry per train set (sha of its trainset.json and file list), as
+    plain terms (train text is not secret); a new round's train set is read and added on the next check; a cached
+    set whose files were pruned since still counts."""
     if run is None or not run.is_dir():
         return set(), {"train_sets": 0, "train_files": 0}
     store: dict[str, list[str]] = {}
-    cf = cache / f"train-terms-v{CACHE_VERSION}.json" if cache else None
+    rid = hashlib.sha256(str(run.resolve()).encode()).hexdigest()[:12]   # one cache file per run dir
+    cf = cache / f"train-terms-v{CACHE_VERSION}-{rid}.json" if cache else None
     if cf and cf.exists():
         try:
             store = json.loads(cf.read_text())
@@ -315,6 +318,8 @@ def train_terms(run: Path | None, cache: Path | None) -> tuple[set[str], dict]:
         store[key] = sorted(got)
         out |= got
         changed = True
+    for key, got in store.items():   # train sets cached earlier whose files are gone (pruned) still count
+        out.update(got)
     if cf and changed:
         try:
             cf.parent.mkdir(parents=True, exist_ok=True)

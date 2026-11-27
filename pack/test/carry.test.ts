@@ -9,8 +9,8 @@ import { test } from "node:test";
 import { F_NEED_MESSAGE } from "../fsteer.ts";
 import {
   _internal, _resetNoveltyDraft, carriedBefore, carriedDrafts, carriedRounds, carryDossier, carryRationalePrefix, carryRuled,
-  carryRulings, championFilesById, championIdAt, HARNESS_FILES, noveltyLint, pendRequired, rebaseOnto, REPO, shortReason,
-  START_LIBRARY, startLibraryDossier, takeRequired, takeRequiredDraft, veilHits,
+  carryRulings, championFilesById, championIdAt, HARNESS_FILES, noveltyLint, noveltyProblems, pendRequired, type PriorCandidate,
+  rebaseOnto, REPO, shortReason, START_LIBRARY, startLibraryDossier, takeRequired, takeRequiredDraft, veilHits, voidedRounds,
 } from "../pack.ts";
 
 type Files = Record<string, string>;
@@ -304,4 +304,25 @@ test("D92 pack object: requiredDrafts puts the start library first, then the car
   // no start library this generation: the carry is the only required draft
   const noSl = packRun(BASE, 4, false);
   assert.deepEqual(noSl.required.map((d: { label: string }) => d.label), ["carried-combo-every-rung-carries-code"]);
+});
+
+test("R3 (D133): a voided round, with or without a carry, or of a void generation, is exempt from the near-duplicate check", () => {
+  const prior = (run: string): PriorCandidate[] => [{ id: ROUND, label: "combo-every-rung-carries-code", lineage: run.split("/").pop()!, gen: 3,
+    files: VOIDED }];
+  const dup = (run: string, untested: Set<string>) => noveltyProblems(VOIDED, BASE, prior(run), [], { untested })
+    .some((p) => /near-duplicate/.test(p));
+  withRun({}, (run) => {
+    assert.deepEqual(voidedRounds(prior(run), join(run, "..")), []);
+    assert.equal(dup(run, new Set(voidedRounds(prior(run), join(run, "..")))), true);
+  });
+  withRun({ ruling: { reason: "apparatus: a teacher leak; draft it again", by: "hegemon", ts: "t" } }, (run) => {
+    assert.deepEqual(voidedRounds(prior(run), join(run, "..")), [ROUND]);
+    assert.equal(dup(run, new Set(voidedRounds(prior(run), join(run, "..")))), false);
+  });
+  withRun({ record: true, extra: (run) => {
+    const rp = join(run, "gens", "gen-3", "record.json");
+    writeFileSync(rp, JSON.stringify({ ...JSON.parse(readFileSync(rp, "utf8")), void: "operator void: apparatus" }));
+  } }, (run) => assert.deepEqual(voidedRounds(prior(run), join(run, "..")), [ROUND]));
+  withRun({ extra: (run) => writeFileSync(join(run, "gens", "gen-3", "void.json"), JSON.stringify({ void: true })) },
+    (run) => assert.deepEqual(voidedRounds(prior(run), join(run, "..")), [ROUND]));
 });

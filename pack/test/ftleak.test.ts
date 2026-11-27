@@ -1,0 +1,113 @@
+// node --test pack/test/ftleak.test.ts  (D133: the first-time leak check in the pack: dossier guard + lint)
+// Synthetic hits come from a stub check; the real check (scripts/dossier_check.py) runs on the devbox's lineage-11
+// leak when that run is there. No first-time word is written here: the stubs match on placeholders.
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { test } from "node:test";
+import { FT_LEFT_OUT, type FtLeakHit, ftLeakCheck, ftLeakGuard, ftLeakLint, ftLeakOn, ftLeakReady, textBlocks } from "../pack.ts";
+
+const RUN11 = "/data/jane-hegemon/runs/lineage-11";
+const EXAM11 = join(import.meta.dirname, "..", "exams", "lineage-11.json");
+const DIAG = join(import.meta.dirname, "..", "..", "lineages", "diagnosis.md");
+const real = existsSync(join(RUN11, "gens", "gen-1", "dossier.md"));
+process.env.JH_DOSSIER_CHECK_CACHE = mkdtempSync(join(tmpdir(), "jh-ftleak-"));   // never RUN/dossier-check
+
+// a stub check: a block that holds the placeholder WORD is a hit on the line that holds it
+const stub = (word = "ZZLEAK") => (texts: Record<string, string>): FtLeakHit[] =>
+  Object.entries(texts).flatMap(([path, t]) => t.split("\n").flatMap((l, i) => l.includes(word)
+    ? [{ path, line: i + 1, kind: "first-time-dev" as const, task: "F1", terms: [word.toLowerCase()] }] : []));
+
+test("ftLeakOn: on with first-time dev tasks only", () => {
+  assert.equal(ftLeakOn({ first_time: { dev: ["x"] } }), true);
+  assert.equal(ftLeakOn({ first_time: { dev: [] } }), false);
+  assert.equal(ftLeakOn({}), false);
+  assert.equal(ftLeakOn(JSON.parse(readFileSync(EXAM11, "utf8"))), true);
+});
+
+test("ftLeakReady: on only for a run dir that holds a round's train shift logs (the allow-set)", () => {
+  const t = mkdtempSync(join(tmpdir(), "jh-ftready-"));
+  assert.equal(ftLeakReady(null), false);
+  assert.equal(ftLeakReady(t), false);
+  const u = mkdtempSync(join(tmpdir(), "jh-ftready-"));
+  mkdirSync(join(u, "rounds", "g0-x", "night", "workspace", "shiftlogs"), { recursive: true });
+  assert.equal(ftLeakReady(u), true);
+  if (real) assert.equal(ftLeakReady(RUN11), true);
+});
+
+test("textBlocks: blank lines split, a fenced block stays one block", () => {
+  const lines = ["", "## A", "one", "", "```diff", "+x", "", "+y", "```", "", "two"];
+  assert.deepEqual(textBlocks(lines), [[1, 3], [4, 9], [10, 11]]);
+});
+
+test("ftLeakGuard: off or clean = the pieces joined unchanged", () => {
+  const pieces: ["lab" | "cands", string][] = [["lab", "## A\nx"], ["cands", "\n\n## B\ny\n"]];
+  assert.equal(ftLeakGuard(pieces, { on: false, exam: "e" }), "## A\nx\n\n## B\ny\n");
+  assert.equal(ftLeakGuard(pieces, { on: true, exam: "e", check: stub() }), "## A\nx\n\n## B\ny\n");
+});
+
+test("ftLeakGuard: a hit in the lab's own text stops the pack, without quoting the words", () => {
+  assert.throws(() => ftLeakGuard([["lab", "\n## Lab diagnoses\n\n- a line with ZZLEAK in it\n"], ["cands", "\nok\n"]],
+    { on: true, exam: "e", check: stub() }), (e: Error) => /D133: the dossier names a first-time task's situation/.test(e.message)
+    && /Lab diagnoses/.test(e.message) && !/ZZLEAK|zzleak/.test(e.message));
+});
+
+test("ftLeakGuard: a hit in the champion's files stops the pack", () => {
+  assert.throws(() => ftLeakGuard([["lab", "ok"]], { on: true, exam: "e", check: stub(), extra: { "skills/x.md": "a\nZZLEAK\n" } }),
+    /D133: .*skills\/x\.md line 2/);
+});
+
+test("ftLeakGuard: a hit in an earlier candidate's own words leaves that block out, the rest stays", () => {
+  const cands = "\n## Component ledger\n\nintro\n\n#### l11/g1/x/crystallizer-skill\n```diff\n+ok\n\n+ZZLEAK here\n```\n\nafter";
+  const out = ftLeakGuard([["lab", "## A\nx"], ["cands", cands]], { on: true, exam: "e", check: stub() });
+  assert.equal(out, `## A\nx\n## Component ledger\n\nintro\n\n${FT_LEFT_OUT}\n\nafter`);
+});
+
+test("ftLeakLint: the changed files, label and rationale; the problem names places, never the words", () => {
+  const champion = { "skills/a.md": "same ZZLEAK", "skills/b.md": "old" };
+  assert.deepEqual(ftLeakLint({ "skills/a.md": "same ZZLEAK", "skills/b.md": "new" }, champion, { label: "l", rationale: "r" },
+    { exam: "e", check: stub() }), []);
+  const p = ftLeakLint({ "skills/b.md": "new\nZZLEAK" }, champion, { label: "l", rationale: "why\nZZLEAK" }, { exam: "e", check: stub() });
+  assert.equal(p.length, 1);
+  assert.match(p[0], /D133: the candidate names a first-time task's situation \(skills\/b\.md line 2, its rationale \(line 2\)\)/);
+  assert.ok(!/ZZLEAK|zzleak/.test(p[0]));
+});
+
+const files = (dir: string): Record<string, string> => {
+  const out: Record<string, string> = {};
+  const walk = (d: string) => {
+    for (const f of readdirSync(d)) {
+      const p = join(d, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (f !== "candidate.json") out[relative(dir, p)] = readFileSync(p, "utf8");
+    }
+  };
+  walk(dir);
+  return out;
+};
+
+test("real check, lineage 11: the gen-1 dossier stops the pack at the leak; the fixed diagnosis passes", { skip: !real }, () => {
+  const opts = { on: true, exam: EXAM11, runDir: RUN11 };
+  const gen1 = readFileSync(join(RUN11, "gens", "gen-1", "dossier.md"), "utf8");
+  const hits = ftLeakCheck({ dossier: gen1 }, opts);
+  assert.deepEqual([...new Set(hits.map((h) => h.line))].sort((a, b) => a - b), [1291, 1292]);
+  assert.throws(() => ftLeakGuard([["lab", gen1]], opts), /D133: the dossier names a first-time task's situation/);
+  const diag = readFileSync(DIAG, "utf8");
+  assert.equal(ftLeakGuard([["lab", diag]], opts), diag);
+});
+
+test("real check, lineage 11: the lint refuses the voided and the deferred candidate, passes the null", { skip: !real }, () => {
+  const seed = files(join(RUN11, "seed"));
+  const cands = join(RUN11, "gens", "gen-1", "cands");
+  const opts = { exam: EXAM11, runDir: RUN11 };
+  for (const id of ["g1-189d7ae3b18e99b4", "g1-b8535f681b537c21"]) {
+    const meta = JSON.parse(readFileSync(join(cands, id, "candidate.json"), "utf8")) as { label: string; rationale: string };
+    const p = ftLeakLint(files(join(cands, id)), seed, meta, opts);
+    assert.equal(p.length, 1, id);
+    assert.match(p[0], /skills\/crystallizer\/SKILL\.md line/);
+    assert.ok(!/quarter|label down|across/i.test(p[0]), "the problem quotes the words");
+  }
+  const nul = JSON.parse(readFileSync(join(cands, "g1-9df0f27eba88b39c", "candidate.json"), "utf8")) as { label: string; rationale: string };
+  assert.deepEqual(ftLeakLint(files(join(cands, "g1-9df0f27eba88b39c")), seed, nul, opts), []);
+});
