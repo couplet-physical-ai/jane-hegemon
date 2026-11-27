@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-26T09:21:12Z",
+ "built_at": "2026-11-27T09:11:35Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -4151,8 +4151,25 @@
     "l11/g1/untyped-failures-change-something-first/crystallizer-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "voided",
+    "verdict": "void (apparatus fault on the teacher's side; overseer ruling Nov 27): never measured, untested",
+    "nightsVoided": [
+     3,
+     6
+    ],
+    "nights": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "note": "round voided for an instrument defect: never measured"
    },
    "kind": "combination",
    "includes": [
@@ -4168,21 +4185,27 @@
    "components": [],
    "effect": {
     "status": "null candidate",
+    "verdict": "void: generation 1 was void (apparatus fault on the teacher's side; overseer ruling Nov 27): no verdict",
+    "nights": [
+     true,
+     true
+    ],
     "note": "the champion's files unchanged, re-run as the generation's control: credits no idea"
    },
    "kind": "new"
   },
   {
    "id": "g1-b8535f681b537c21",
-   "label": "turn-the-item-then-go-on",
+   "label": "withdrawn candidate (g1-b8535f681b537c21)",
    "lineage": 11,
    "gen": 1,
    "components": [
-    "l11/g1/turn-the-item-then-go-on/crystallizer-skill"
+    "l11/g1/withdrawn-candidate-g1-b8535f681b537c21/crystallizer-skill"
    ],
    "effect": {
-    "status": "screened",
-    "note": "deferred untested (D122: one candidate per generation): carried into the next generation"
+    "status": "voided",
+    "verdict": "withdrawn untested (generation 1 void: apparatus fault on the teacher's side)",
+    "note": "round voided for an instrument defect: never measured"
    },
    "kind": "new"
   }
@@ -7562,9 +7585,9 @@
    }
   },
   {
-   "id": "l11/g1/turn-the-item-then-go-on/crystallizer-skill",
+   "id": "l11/g1/withdrawn-candidate-g1-b8535f681b537c21/crystallizer-skill",
    "candidate": "g1-b8535f681b537c21",
-   "label": "turn-the-item-then-go-on",
+   "label": "withdrawn candidate (g1-b8535f681b537c21)",
    "lineage": 11,
    "gen": 1,
    "area": "crystallizer-skill",
