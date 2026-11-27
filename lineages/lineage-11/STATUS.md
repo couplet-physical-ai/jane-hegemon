@@ -33,3 +33,9 @@ A family score measures Jane's decisions and recoveries on top of a scripted mot
 
 - **Era-1 line** (pick-and-place only, the 30 retained scenarios): K 0.941; lineage 10's champion on the same 30 scenarios: K 0.872.
 <!-- /lineages.py: first-time -->
+
+<!-- lineages.py: verdicts -->
+## Generations (updated every generation by the driver)
+
+- gen 1: **void** (D113 rule 3): operator void (overseer ruling Nov 27): apparatus: teacher leak. lineages/diagnosis.md (commit a6615d22) put two first-time dev tasks' stop situations in plain words into the drafter's dossier (pack readDiagnosis -> gens/gen-1/dossier.md); the drafter wrote them into g1-189d7ae3b18e99b4's night text; no promotion, the champion is not retained, the plateau count does not move; its candidates go to the next generation
+<!-- /lineages.py: verdicts -->
