@@ -2925,22 +2925,21 @@ export function ftLeakOn(exam: { first_time?: { dev?: unknown } }): boolean {
 
 /** The check needs the lineage's train shift logs (its allow-set): a run dir with at least one round's
  * night/workspace/shiftlogs. Without them (a fixture run, a lineage before its first night) the check is off and says
- * so on stderr, once per run dir. */
-const ftReadyMemo = new Map<string, boolean>();
+ * so on stderr each time; once they are there it stays on for the process. */
+const ftReadyMemo = new Set<string>();
 export function ftLeakReady(runDir: string | null | undefined): boolean {
   if (!runDir) return false;
-  if (!ftReadyMemo.has(runDir)) {
-    const rounds = join(runDir, "rounds");
-    let ok = false;
-    try {
-      ok = existsSync(rounds) && readdirSync(rounds).some((id) => existsSync(join(rounds, id, "night", "workspace", "shiftlogs")));
-    } catch {
-      ok = false;
-    }
-    if (!ok) console.error(`D133: no train shift logs under ${runDir}/rounds/*/night/workspace/shiftlogs: the first-time leak check is OFF for this run`);
-    ftReadyMemo.set(runDir, ok);
+  if (ftReadyMemo.has(runDir)) return true;
+  const rounds = join(runDir, "rounds");
+  let ok = false;
+  try {
+    ok = existsSync(rounds) && readdirSync(rounds).some((id) => existsSync(join(rounds, id, "night", "workspace", "shiftlogs")));
+  } catch {
+    ok = false;
   }
-  return ftReadyMemo.get(runDir) as boolean;
+  if (ok) ftReadyMemo.add(runDir);
+  else console.error(`D133: no train shift logs under ${runDir}/rounds/*/night/workspace/shiftlogs: the first-time leak check is OFF for this dossier or lint`);
+  return ok;
 }
 
 /** The check on named texts: its hits (never a sealed word: a sealed hit is a location). Throws when it cannot run. The

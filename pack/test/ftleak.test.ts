@@ -31,6 +31,7 @@ test("ftLeakReady: on only for a run dir that holds a round's train shift logs (
   assert.equal(ftLeakReady(null), false);
   assert.equal(ftLeakReady(t), false);
   const u = mkdtempSync(join(tmpdir(), "jh-ftready-"));
+  assert.equal(ftLeakReady(u), false);   // a lineage before its first night: off, and not remembered as off
   mkdirSync(join(u, "rounds", "g0-x", "night", "workspace", "shiftlogs"), { recursive: true });
   assert.equal(ftLeakReady(u), true);
   if (real) assert.equal(ftLeakReady(RUN11), true);
