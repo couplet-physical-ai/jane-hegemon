@@ -17,7 +17,8 @@ Distinctive terms of an exam (built in memory, never written, never printed for 
     breaks a clause): 3-grams (contiguous), 2-grams (the next word or the one after it, so "label face down" also
     yields "label down"), and 1-grams.
   - ALLOWED (not distinctive): a term in the lineage's TRAIN shift logs (the text files of every round's
-    night/workspace/shiftlogs: what Jane's nights are given) or in the seed harness text (RUN/seed). A known task's
+    night/workspace/shiftlogs: what Jane's nights are given), in the seed harness text (RUN/seed, RUN/seed-harness) or
+    in its start library's source and notes (RUN/seed-library). A known task's
     definition alone does not allow a term (Jane never reads task definitions). A 1-gram counts only if it is also
     absent from the known tasks' text and the repo's docs (ordinary words of this project) and has >= 6 letters.
   - the train-log term set is cached per train set (RUN/.../trainset.json content sha) under --cache: train text is
@@ -331,7 +332,12 @@ def train_terms(run: Path | None, cache: Path | None) -> tuple[set[str], dict]:
     return out, {"train_sets": len(train_sets(run)), "train_files": files}
 
 
+LIB_SUFFIXES = {".rs", ".py", ".md", ".toml", ".txt"}
+
+
 def seed_terms(run: Path | None) -> set[str]:
+    """Words already in Jane's reach before any draft: the seed harness (RUN/seed, RUN/seed-harness) and the source
+    and notes of its start library (RUN/seed-library: .rs .py .md .toml .txt, no build folder)."""
     out: set[str] = set()
     if run is None:
         return out
@@ -340,6 +346,11 @@ def seed_terms(run: Path | None) -> set[str]:
             for p in sorted(d.rglob("*")):
                 if p.is_file() and p.suffix in TEXT_SUFFIXES:
                     out |= terms(file_text(p))
+    lib = run / "seed-library"
+    if lib.is_dir():
+        for p in sorted(lib.rglob("*")):
+            if p.is_file() and p.suffix in LIB_SUFFIXES and not {"target", ".git", "__pycache__"} & set(p.relative_to(lib).parts):
+                out |= terms(file_text(p))
     return out
 
 

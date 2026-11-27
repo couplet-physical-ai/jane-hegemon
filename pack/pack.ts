@@ -2914,6 +2914,7 @@ export function _resetNoveltyDraft(): void {
 export type FtLeakHit = { path: string; line: number; kind: "first-time-dev" | "sealed"; task?: string; terms?: string[] };
 export type FtPiece = "lab" | "cands";
 export const FT_LEFT_OUT = "(left out: names a first-time task's situation; D133)";
+export const NIGHT_HEAD = "\n## The champion's last night (train pool only)";
 export const FT_LEAK_SCRIPT = join(REPO, "scripts", "dossier_check.py");
 
 /** On for an exam with first-time dev tasks (lineage 11+ and every exam with a frozen first-time split). */
@@ -3550,7 +3551,7 @@ async function dossier(context: DossierContext, regression?: RegressionGate, car
   const roundPath = join(context.runDir, "rounds", context.champion.id, "round.json");
   if (existsSync(roundPath)) {
     const round = JSON.parse(await readFile(roundPath, "utf8")) as Record<string, unknown>;
-    lines.push("", "## The champion's last night (train pool only)", "", "```json", JSON.stringify(round.night ?? {}, null, 1).slice(0, 4000), "```");
+    lines.push("", NIGHT_HEAD.slice(1), "", "```json", JSON.stringify(round.night ?? {}, null, 1).slice(0, 4000), "```");
     const report = join(context.runDir, "rounds", context.champion.id, "night", "report.md");
     if (existsSync(report)) lines.push("", "### Its night report (Jane's own words)", "", (await readFile(report, "utf8")).slice(0, 6000));
     // D133: no "Dev failures by kind" table (arms/failures.md): dev failure text can be a first-time task's stop sentence,
@@ -4402,13 +4403,18 @@ export default function janePack(): Pack {
       // D78 + D92: the same required drafts requiredDrafts puts in next (the start library, then carries)
       const plan = context.domain?.name === "harness"
         ? requiredPlan(context.generation, context.champion.files, context.runDir, false, context.champion.id) : null;
-      const text = await dossier(context, regression, plan && context.runDir ? carriedRounds(context.runDir, context.generation,
-        [...plan.carry.drafts.map((d) => d.round), ...(plan.carry.merges ?? []).map((m) => m.round)]) : undefined)
+      const base = await dossier(context, regression, plan && context.runDir ? carriedRounds(context.runDir, context.generation,
+        [...plan.carry.drafts.map((d) => d.round), ...(plan.carry.merges ?? []).map((m) => m.round)]) : undefined);
+      const more = ""
         // D99 (exam `era: 2` only): per-family aggregates of the champion's dev runs
         + era2Dossier(context.championRuns, examFile as Era2Exam).map((l) => `\n${l}`).join("")
         // D105 (reporting only): the last generation per night, its repeat noise, shared bases, the same-generation champion
         + (context.runDir && context.generation >= 2 && context.domain?.name === "harness"
           ? pairingDossier(await pairingUpdate(context.runDir, context.generation - 1)).map((l) => `\n${l}`).join("") : "");
+      // D133: the champion's last night (its summary and Jane's night report: Jane's own words, from the train pool) is
+      // checked like an earlier candidate's words: a block that hits is left out, it never stops the pack
+      const cut = base.indexOf(NIGHT_HEAD);
+      const head: [FtPiece, string][] = cut < 0 ? [["lab", base]] : [["lab", base.slice(0, cut)], ["cands", base.slice(cut)]];
       // D133: every piece is checked for a first-time task's situation before the drafter sees it (ftLeakGuard)
       ftRunDir = context.runDir ?? ftRunDir;
       // the core's own sections (the champion's files, the candidate memory with each rationale's first 600 characters)
@@ -4418,9 +4424,9 @@ export default function janePack(): Pack {
         ...(context.memory ?? []).map((m, i) => [`candidate memory entry ${i + 1}`,
           `${String((m as { label?: unknown }).label ?? "")}\n${String((m as { rationale?: unknown }).rationale ?? "").slice(0, 600)}`]),
       ]) };
-      if (!noveltyOn() || context.domain?.name !== "harness") return ftLeakGuard([["lab", text]], guard);
+      if (!noveltyOn() || context.domain?.name !== "harness") return ftLeakGuard([...head, ["lab", more]], guard);
       return ftLeakGuard([
-        ["lab", text],
+        ...head, ["lab", more],
         ["cands", `\n${noveltyDossier(examFile, priorCandidates(), context.champion.files).join("\n")}`],
         ["cands", `${componentsSection(context.runDir, context.champion.files, harnessFiles(examFile), undefined, examFile.start_library,
           new Set((plan?.carry.drafts ?? []).map((d) => d.round)),

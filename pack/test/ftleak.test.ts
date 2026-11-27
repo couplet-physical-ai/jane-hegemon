@@ -2,11 +2,11 @@
 // Synthetic hits come from a stub check; the real check (scripts/dossier_check.py) runs on the devbox's lineage-11
 // leak when that run is there. No first-time word is written here: the stubs match on placeholders.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { FT_LEFT_OUT, type FtLeakHit, ftLeakCheck, ftLeakGuard, ftLeakLint, ftLeakOn, ftLeakReady, textBlocks } from "../pack.ts";
+import { _internal, FT_LEFT_OUT, type FtLeakHit, ftLeakCheck, ftLeakGuard, ftLeakLint, ftLeakOn, ftLeakReady, NIGHT_HEAD, textBlocks } from "../pack.ts";
 
 const RUN11 = "/data/jane-hegemon/runs/lineage-11";
 const EXAM11 = join(import.meta.dirname, "..", "exams", "lineage-11.json");
@@ -72,6 +72,22 @@ test("ftLeakLint: the changed files, label and rationale; the problem names plac
   assert.equal(p.length, 1);
   assert.match(p[0], /D133: the candidate names a first-time task's situation \(skills\/b\.md line 2, its rationale \(line 2\)\)/);
   assert.ok(!/ZZLEAK|zzleak/.test(p[0]));
+});
+
+test("the champion's last night (Jane's night report) is its own piece: the dossier emits NIGHT_HEAD before it", async () => {
+  const run = mkdtempSync(join(tmpdir(), "jh-ftnight-"));
+  mkdirSync(join(run, "rounds", "g0-x", "night"), { recursive: true });
+  writeFileSync(join(run, "rounds", "g0-x", "round.json"), JSON.stringify({ night: { shipped: true } }));
+  writeFileSync(join(run, "rounds", "g0-x", "night", "report.md"), "# Night report\n\nJane's words ZZLEAK\n");
+  const text = await _internal.dossier({ generation: 1, domain: {} as never, champion: { id: "g0-x", label: "seed", dir: run, files: {} },
+    championRuns: [], memory: [], runDir: run });
+  const cut = text.indexOf(NIGHT_HEAD);
+  assert.ok(cut > 0);
+  assert.ok(text.slice(cut).includes("ZZLEAK") && !text.slice(0, cut).includes("ZZLEAK"));
+  // as the pack splits it: the report's block is left out, the pack does not stop
+  const out = ftLeakGuard([["lab", text.slice(0, cut)], ["cands", text.slice(cut)]], { on: true, exam: "e", check: stub() });
+  assert.ok(out.includes(FT_LEFT_OUT) && !out.includes("ZZLEAK"));
+  assert.ok(!text.includes("Dev failures by kind"));
 });
 
 const files = (dir: string): Record<string, string> => {
