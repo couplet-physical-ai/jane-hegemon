@@ -112,6 +112,24 @@ class CodeGateCache(unittest.TestCase):
         g(3)
         self.assertEqual(g.resets, 1)   # a command ran in the gate's sandbox: the next gate starts from the base
 
+    def test_a_gate_call_that_raised_is_never_accepted_through_an_earlier_offer(self):
+        # review (diag/gate-cache-review.md F1): offer 1 passed its gate and is in its draft scan (rehearsals run on
+        # their own threads); offer 2's gate ran its commands (cache written) and then raised out of the gate (an
+        # install that failed: no run row). Offer 1's accepted(1) must not mark the cache clean: offer 2 was never
+        # accepted, so offer 3 starts from the base.
+        g = Gate()
+        g.answers = [verdict(True), verdict(True), verdict(True)]
+        g(1)
+        with mock.patch.object(JL, "run_gate", side_effect=lambda *a, **k: g.answers.pop(0)), \
+                mock.patch.object(JL, "install_artifact", side_effect=FileNotFoundError("the built module")):
+            with self.assertRaises(FileNotFoundError):
+                g.cg(Path("/nonexistent"), 2)
+        self.assertEqual(g.cg.runs[-1]["n"], 1)   # no row for the call that raised
+        g.cg.accepted(1)
+        self.assertFalse(g.cg.clean)
+        g(3)
+        self.assertEqual(g.resets, 2)            # before offer 2 (offer 1 not yet accepted) and before offer 3
+
     def test_without_reset_the_gate_is_as_before(self):
         g = Gate(reset=False)
         g.answers = [verdict(False, "build"), verdict(True), verdict(True)]

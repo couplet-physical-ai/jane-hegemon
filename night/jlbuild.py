@@ -1035,17 +1035,21 @@ class CodeGate:
     # scan refusal, or a rig error, the next gate starts from the base. None: the cache lasts the night (as before).
     reset: object = None
     clean: bool = True           # the cache holds only the base and accepted offers' writes
+    # the number of the LAST gate call if that call passed and returned; None while a gate runs and after a call that
+    # failed or raised (no run row): accepted(n) binds to the last call, not to runs[-1] (review F1)
+    passed_n: object = field(default=None, init=False)
 
     def accepted(self, n: int) -> None:
         """Offer n passed the gate and the draft scan (or the night has no draft scan): its cache state may stay."""
         with self.lock:
-            if self.runs and self.runs[-1]["n"] == n and self.runs[-1]["ok"]:
+            if self.passed_n == n:
                 self.clean = True
 
     def __call__(self, snap: Path, n: int) -> dict:
         with self.lock:
             t0 = time.time()
             reset_s = None
+            self.passed_n = None
             try:
                 if self.reset is not None and not self.clean:   # G1: nothing of an unaccepted offer is built on
                     self.reset()
@@ -1070,6 +1074,7 @@ class CodeGate:
                 row.update(artifact_sha256=m["sha256"], bytes=m["bytes"], module=m["module"],
                            glibc_max_needed=m["glibc_max_needed"], replay=m["gates"]["replay"])
             self.runs.append(row)
+            self.passed_n = n if g["ok"] else None
             if self.on_event:
                 self.on_event({"what": "code-gate", **{k: v for k, v in row.items() if k != "steps"},
                                "step_s": {s["step"]: s["wall_s"] for s in g.get("steps") or []}})
