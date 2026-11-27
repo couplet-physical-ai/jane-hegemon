@@ -19,9 +19,6 @@ first; each entry dated with the lineage/generation it comes from. -->
   on REGRASP. The 25 losses end on REPLAN_TO_OBSERVED (12), on no remote answer at all (8: the library ended the
   order without asking), on RETRY_STAGE (4), on REGRASP (1). This is the Nov 19 entry below again, on new orders:
   when the routine has said what is wrong with the item's pose, re-targeting loses and re-grasping wins.
-- **The smaller always-lost groups, in the routine's own words:** the item hangs on the dock's lip instead of
-  sitting in it (3 orders); an item lying on its side cannot be stood up (2); no arm reaches both a grasp and a
-  release (2); a drawer is not open far enough for the next step (1).
 - **Where copies of the same library disagree: insertion** (8 of its 36 orders): a part that goes in turned on its
   key, a part not found at the pick spot. These are coin flips on one library. A rehearsal can tie or win on them
   by luck: do not read one round's win there as a fix, and do not spend a night on them first.
@@ -97,8 +94,7 @@ What a candidate can change (generic, any procedure):
 - Eight nights started from the same library with the same day log. Seven shipped libraries of about the same
   strength (they won 16 or 17 of the orders their rehearsal re-ran, after 61 to 121 minutes). One shipped after 48
   minutes and a single rehearsal round in which it won 3 orders: its library came out about 0.06 lower on the overall
-  measure, and it had not learned a recovery (reaching a goal past an obstruction in the way of a hinged part) that
-  all seven others learned from the same day log.
+  measure, and it had not learned a recovery that all seven others learned from the same day log.
 - Across earlier runs about one night in eleven came out weak in this way. The difference between two nights
   of one unchanged set of files can be as large as the effect of any single idea measured so far, so an idea that makes weak nights rarer is
   worth more than an idea that adds a small gain to a good night.
