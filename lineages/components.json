@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-27T09:11:35Z",
+ "built_at": "2026-11-27T10:12:43Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 66,
-  "components": 144,
+  "candidates": 69,
+  "components": 146,
   "promising": 23,
   "untested": 9
  },
@@ -4208,6 +4208,50 @@
     "note": "round voided for an instrument defect: never measured"
    },
    "kind": "new"
+  },
+  {
+   "id": "g2-77aae20fee97cc56",
+   "label": "untyped-failures-change-something-first",
+   "lineage": 11,
+   "gen": 2,
+   "components": [
+    "l11/g2/untyped-failures-change-something-first/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "combination",
+   "includes": [
+    "l4/g2/generic-half-recoveries-checked-across-procedures/crystallizer-skill",
+    "l5/g1/combo-name-the-item-and-floor-notes/crystallizer-skill"
+   ]
+  },
+  {
+   "id": "g2-9df0f27eba88b39c",
+   "label": "null-candidate",
+   "lineage": 11,
+   "gen": 2,
+   "components": [],
+   "effect": {
+    "status": "null candidate",
+    "note": "the champion's files unchanged, re-run as the generation's control: credits no idea"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g2-b494bb29096b2066",
+   "label": "day-answers-are-tomorrows-labels-stop-words-pick-the-step",
+   "lineage": 11,
+   "gen": 2,
+   "components": [
+    "l11/g2/day-answers-are-tomorrows-labels-stop-words-pick-the-step/realtime-skill"
+   ],
+   "effect": {
+    "status": "screened",
+    "note": "deferred untested (D122: one candidate per generation): carried into the next generation"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -7607,6 +7651,53 @@
    "changed": {
     "added": 61,
     "removed": 20
+   }
+  },
+  {
+   "id": "l11/g2/untyped-failures-change-something-first/crystallizer-skill",
+   "candidate": "g2-77aae20fee97cc56",
+   "label": "untyped-failures-change-something-first",
+   "lineage": 11,
+   "gen": 2,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The generic half: every answer changes something",
+    "Failures the library cannot type: change something first",
+    "The procedure",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 64,
+    "removed": 17
+   }
+  },
+  {
+   "id": "l11/g2/day-answers-are-tomorrows-labels-stop-words-pick-the-step/realtime-skill",
+   "candidate": "g2-b494bb29096b2066",
+   "label": "day-answers-are-tomorrows-labels-stop-words-pick-the-step",
+   "lineage": 11,
+   "gen": 2,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "How to decide",
+    "Shift summary (shift end)",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 25,
+    "removed": 3
    }
   }
  ]
