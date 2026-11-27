@@ -2954,6 +2954,7 @@ export function ftLeakCheck(texts: Record<string, string>, opts: { exam: string;
   if (r.status !== 0 && r.status !== 3) {
     throw new Error(`D133: the first-time leak check could not run (exit ${r.status ?? r.signal}): ${String(r.stderr ?? r.error ?? "").slice(-400)}`);
   }
+  for (const l of String(r.stderr ?? "").split("\n")) if (l.startsWith("dossier_check: WARNING")) console.error(`D133: ${l}`);
   return (JSON.parse(r.stdout) as { hits: FtLeakHit[] }).hits;
 }
 

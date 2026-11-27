@@ -467,8 +467,8 @@ def build(exam_path: Path, run: Path | None = None, cache: Path | None = None, r
     sealed_texts: list[list[str]] = []
     try:
         rel = str(exam_path.resolve().relative_to(repo.resolve()))
-    except ValueError:
-        rel = None
+    except ValueError:   # an exam outside this checkout: its namesake under pack/exams/ gives the history
+        rel = f"pack/exams/{exam_path.name}" if (repo / "pack" / "exams" / exam_path.name).exists() else None
     if rel:
         sealed_texts = [package_text(tj, rt) for tj, rt in sealed_packages(rel, set(dev), repo)]
     n_sealed = len(sealed_texts)
@@ -486,7 +486,14 @@ def build(exam_path: Path, run: Path | None = None, cache: Path | None = None, r
     sealed_terms = [distinctive(t) for t in sealed_texts]
     dv = set().union(*dev_terms.values()) if dev_terms else set()
     sv = set().union(*sealed_terms) if sealed_terms else set()
-    stats = {"dev_tasks": len(dev_texts), "dev_missing": missing, "sealed_tasks": n_sealed,
+    want = (ft.get("split_draw") or {}).get("heldout") if isinstance(ft.get("split_draw"), dict) else None
+    if isinstance(want, int) and n_sealed < want:
+        print(f"dossier_check: WARNING the sealed side is incomplete: {n_sealed} of {want} sealed tasks read from the exam's "
+              "git history (a shallow clone, or the exam outside this checkout): sealed text is checked only for those",
+              file=sys.stderr)
+    if missing:
+        print(f"dossier_check: WARNING {missing} first-time dev task package(s) missing under {tasks_dir}", file=sys.stderr)
+    stats = {"dev_tasks": len(dev_texts), "dev_missing": missing, "sealed_tasks": n_sealed, "sealed_expected": want,
              "terms_dev": len(dv), "terms_sealed": len(sv),
              "terms_by_n": {str(n): sum(1 for g in dv | sv if g.count(" ") + 1 == n) for n in (1, 2, 3)},
              "strong_2grams": sum(1 for ts in [*dev_terms.values(), *sealed_terms] for g, st in ts.items() if st and g.count(" ") == 1),
