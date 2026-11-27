@@ -8509,6 +8509,9 @@ not allow it, because Jane never reads task definitions. Where it acts:
   rationale. The repair message never quotes the words.
 - **The CLI**, for back-audits: exit 0 clean, 3 hit, 1 error.
 
-The "Dev failures by kind" table is no longer read. The D105 pairing paragraph gives a voided candidate no numbers
-("void (apparatus): not measured"). A voided round's mechanism can be re-drafted without a near-duplicate refusal.
+The "Dev failures by kind" table is no longer read. A voided candidate's rows in the pairing and regression-gate
+tables read "void (apparatus): not measured", with no numbers and no verdict. A voided round's mechanism can be
+re-drafted without a near-duplicate refusal. A void ruling with `withhold_label: true` keeps the candidate's label out of
+every table the pack builds ("withdrawn candidate (<id>)"), because that label was itself the remedy the leak
+suggested.
 The exam digest is unchanged: `32383d781b14dc0b` for lineage 11.
