@@ -8484,3 +8484,31 @@ overseer, because the adoption rested on the gate. Report: `/data/jane-hegemon/d
   score is read by no criterion.
 - **F ≥ 0.90** is a target, not a gate criterion, read on the champion's point value: **0.900 on the 6 tasks,
   exactly at the target and not above it** (234 of 260 cells over its two nights).
+
+## D133: first-time tasks reach the drafter as aggregates only; a check stops the pack and refuses a candidate otherwise (Hegemon, Nov 27; overseer ruling: lineage 11 generation 1 void)
+
+**Why.** Hegemon's own lab diagnosis (`lineages/diagnosis.md`, Nov 25 entry) described two first-time dev tasks'
+stop situations in plain words. The pack copies that file into the drafter's dossier, the drafter wrote the words
+into a candidate's night text, and Jane's nights put them into its libraries' word lists. First-time tasks whose
+routines stop with those words flipped. The overseer ruled it test contamination: generation 1's result is void.
+
+**The rule.** The drafter sees first-time content as aggregates only: scores per family or per part. Never a
+first-time task's failure text, scene, object, stop sentence or scenario name, whether it comes from the lab's own
+text (diagnoses, evidence, night reports) or from an earlier candidate's label, rationale or changed lines. Counts that
+include first-time orders may stay.
+
+**The check** (`scripts/dossier_check.py`; diag `/data/jane-hegemon/diag/dossier-clean.md`). The exam's first-time
+dev and sealed tasks give distinctive word n-grams: their task definitions' situation fields and the stop sentences
+their routines emit. Sealed packages are read from the exam's git history in memory and never printed. A term is
+allowed only when the lineage's train shift logs or its seed harness hold it. A known task's definition alone does
+not allow it, because Jane never reads task definitions. Where it acts:
+- **The dossier, before the drafter call.** A hit in the lab's own text, the champion's files or the core's candidate
+  memory stops the pack. A hit in an earlier candidate's own words leaves that block out, with
+  "left out: names a first-time task's situation".
+- **The lint.** It checks every candidate, required ones included: the files it changes, its label and its
+  rationale. The repair message never quotes the words.
+- **The CLI**, for back-audits: exit 0 clean, 3 hit, 1 error.
+
+The "Dev failures by kind" table is no longer read. The D105 pairing paragraph gives a voided candidate no numbers
+("void (apparatus): not measured"). A voided round's mechanism can be re-drafted without a near-duplicate refusal.
+The exam digest is unchanged: `32383d781b14dc0b` for lineage 11.
