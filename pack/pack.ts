@@ -3030,7 +3030,10 @@ export function ftLeakLint(candidate: Files, champion: Files | undefined, meta: 
     : `${h.path.slice(5)} line ${h.line}`))];
   return [`D133: the candidate names a first-time task's situation (${at.slice(0, 8).join(", ")}). First-time tasks reach ` +
     "the drafter only as aggregates (scores per family); a candidate must not describe a first-time task's failure text, " +
-    "scene, object or stop sentence. Write the mechanism in general words, without that situation."];
+    "scene, object or stop sentence. Write the mechanism in general words, without that situation. To repair: rewrite " +
+    "every line named above completely, in different words (keep its meaning; do not just move it or edit other lines). " +
+    "The check matches wording, and the matched words are never shown: a line that describes no such situation can still " +
+    "match by chance, and it too must be reworded."];
 }
 
 /** lineages/diagnosis.md (overseer, Nov 19): read at dossier time, so a new diagnosis needs no restart. */

@@ -72,6 +72,8 @@ test("ftLeakLint: the changed files, label and rationale; the problem names plac
   const p = ftLeakLint({ "skills/b.md": "new\nZZLEAK" }, champion, { label: "l", rationale: "why\nZZLEAK" }, { exam: "e", check: stub() });
   assert.equal(p.length, 1);
   assert.match(p[0], /D133: the candidate names a first-time task's situation \(skills\/b\.md line 2, its rationale \(line 2\)\)/);
+  assert.match(p[0], /rewrite every line named above completely, in different words/);   // a chance match can be repaired
+  assert.match(p[0], /the matched words are never shown/);
   assert.ok(!/ZZLEAK|zzleak/.test(p[0]));
 });
 
