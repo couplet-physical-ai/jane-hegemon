@@ -253,6 +253,32 @@ lanes; seconds): on the three faults of lineage 9's boundary (Nov 24) it fails `
 rows, LeakError), `conformance-g0` at c552257^ (`compiled hooks within the exam`: the wrist hook unknown) and
 `required` at f641da8^ (the forced `hybrid-start-library-2`).
 
+## The research phase and the lineage's bet (Felipe, Nov 27)
+
+Standing direction: **every lineage has a research phase and at least one researched new bet.** Gains so far came from
+trying genuinely new ideas, not only from iterating the same approach, and they are getting harder to find.
+
+**When.** While a lineage's nights and scoring run (idle time for Hegemon), so the next lineage's bet is ready by the
+boundary. Lineage 12's research started at 23:50Z Nov 27.
+
+**Research workers.** Bounded subagents, each with a hard cap (about 3 h), report-only, reading only (no boxes). Sources:
+arXiv and lab blogs; CoRL, RSS and ICRA papers and robotics conventions; Hacker News; robotics news sites; X/Twitter
+(researchers and lab accounts; if automated reading is blocked, the overseer gets it read another way). Topics: robot
+learning, agents (skills, memory, self-improving harnesses, verifiers, curricula) and manipulation, aimed at the weak
+families. Output: `/data/jane-hegemon/research/L<n>/digest.md` (per-source files beside it): for every idea the source
+links, what it is, why it might help Jane on the weak families, cost, risk, how a result would be measured, and whether
+we already tried it (decisions index).
+
+**The bet.** Each lineage's plan names its bet: what it is, its source, how it enters (a drafted candidate, an arm, or a
+change to the loop), and what result counts as success or failure, written BEFORE the result exists. It goes through the
+same gate as everything else; no exception to the promotion rules. A failed bet measured honestly is a fine result.
+
+**Keep-out.** Research never brings held-out material in. Every research brief excludes the held-out suite's source by
+name (named in Hegemon's private briefs, not here) and forbids reading the sealed and held-out trees. Every digest is run
+through the term audit (`/data/jane-hegemon/research/audit.sh`: the held-out word audit; with `--drafting EXAM` also the
+Veil's vocabulary and `scripts/dossier_check.py`) before any of its text goes toward drafting or authoring. Nothing from
+research may tell Jane that it is in a simulation.
+
 ## Files
 
 | file | written by | what |
