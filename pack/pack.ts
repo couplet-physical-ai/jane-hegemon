@@ -27,6 +27,7 @@ import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fstee
 import { type Era2Exam, era2Dossier } from "./families.ts";
 import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
 import { compare, selectionGate } from "../../hegemon/core/stats.ts";
+import { genVoided, roundVoided, shownLabel, VOID_TXT, WITHHELD_LABEL } from "./withhold.ts";
 import { coreVoidHook, gateRows, lastArmAt, materializeVoidCarries, readVoid, repeatRows, rerunTag, type Settled, settleRepeat, voidCarriedInto, voidPath, type VoidRecord } from "./repeatgate.ts";
 import { candidateId } from "../../hegemon/core/drafter.ts";
 import { armNights, type NightGate, nightGateDecision, nightGateFor, nightGateFromGenProblems, nightIdsOf, repeatPositions } from "./nightgate.ts";
@@ -890,7 +891,10 @@ export function priorCandidates(runsRoot: string = process.env.JH_RUNS ?? "/data
           const meta = JSON.parse(readFileSync(join(dir, "candidate.json"), "utf8")) as { label?: string; combines?: unknown; merges?: unknown };
           const combines = Array.isArray(meta.combines) && meta.combines.every((x) => typeof x === "string") ? meta.combines as string[] : undefined;
           const merges = typeof meta.merges === "string" && meta.merges.trim() ? meta.merges.trim() : undefined;
-          out.push({ id, label: String(meta.label ?? id), lineage: lin, gen: Number(g.slice(4)), files: readTree(dir), base, ...mem.get(id),
+          // R7 (D133): a ruling's withhold_label: the novelty table, the component ledger (its path) and every message
+          // built from this list name it "withdrawn candidate (<id>)"
+          const shown = shownLabel(join(runsRoot, lin), id, String(meta.label ?? id));
+          out.push({ id, label: shown === WITHHELD_LABEL ? `${WITHHELD_LABEL} (${id})` : shown, lineage: lin, gen: Number(g.slice(4)), files: readTree(dir), base, ...mem.get(id),
             ...(combines?.length ? { combines } : {}), ...(merges ? { merges } : {}) });
         } catch {
           // a half-written candidate dir: not a prior candidate
@@ -3472,8 +3476,13 @@ export function regressionDossier(runDir: string, championRuns: RunScore[], g: R
     for (const c of rec.candidates.filter((x) => x.compare)) {
       const cf = join(runDir, "evals", `g${rec.gen}-${c.id}-dev.json`);
       if (!champ || !existsSync(cf)) continue;
+      // R2 (D133): a voided round or a void generation's candidate: no counts, no pass/fail; R7: its label withheld
+      if (genVoided(runDir, rec.gen) || roundVoided(runDir, c.id)) {
+        rows.push(`| ${rec.gen} | ${shownLabel(runDir, c.id, c.label)} (${c.id}) | - | - | - | ${VOID_TXT} |`);
+        continue;
+      }
       const net = regressionNet(JSON.parse(readFileSync(cf, "utf8")) as RunScore[], champ, g);
-      rows.push(`| ${rec.gen} | ${c.label} (${c.id}) | ${net.lost} | ${net.won} | ${net.net} | ${net.net > allowed ? "FAIL" : "pass"}${net.lostIn.length ? ` (lost in ${net.lostIn.join(", ")})` : ""} |`);
+      rows.push(`| ${rec.gen} | ${shownLabel(runDir, c.id, c.label)} (${c.id}) | ${net.lost} | ${net.won} | ${net.net} | ${net.net > allowed ? "FAIL" : "pass"}${net.lostIn.length ? ` (lost in ${net.lostIn.join(", ")})` : ""} |`);
     }
   }
   if (rows.length) lines.push("", "| gen | candidate | cell-nights lost | won | net | regression gate |", "|---|---|---|---|---|---|", ...rows);
@@ -3510,7 +3519,7 @@ async function dossier(context: DossierContext, regression?: RegressionGate, car
       const v = join(roundsDir, id, "instrument-void.json");
       if (!existsSync(v) || carried.has(id)) continue;   // D92: a carried round is not to be resubmitted
       const cj = join(context.runDir, "gens", `gen-${id.split("-")[0].slice(1)}`, "cands", id, "candidate.json");
-      const label = existsSync(cj) ? String((JSON.parse(readFileSync(cj, "utf8")) as { label?: string }).label ?? id) : id;
+      const label = shownLabel(context.runDir, id, existsSync(cj) ? String((JSON.parse(readFileSync(cj, "utf8")) as { label?: string }).label ?? id) : id);
       voided.push(`- ${label} (${id}): not measured. ${String((JSON.parse(readFileSync(v, "utf8")) as { reason?: string }).reason ?? "")}`);
     }
   }
@@ -3522,7 +3531,7 @@ async function dossier(context: DossierContext, regression?: RegressionGate, car
       const v = join(roundsDir, id, "no-change.json");
       if (!existsSync(v)) continue;
       const cj = join(context.runDir, "gens", `gen-${id.split("-")[0].slice(1)}`, "cands", id, "candidate.json");
-      const label = existsSync(cj) ? String((JSON.parse(readFileSync(cj, "utf8")) as { label?: string }).label ?? id) : id;
+      const label = shownLabel(context.runDir, id, existsSync(cj) ? String((JSON.parse(readFileSync(cj, "utf8")) as { label?: string }).label ?? id) : id);
       const nights = join(roundsDir, id, "round.json");
       const shipped = existsSync(nights)
         ? ((JSON.parse(readFileSync(nights, "utf8")) as { nights?: { shipped?: boolean; rehearsal?: unknown }[] }).nights ?? [])

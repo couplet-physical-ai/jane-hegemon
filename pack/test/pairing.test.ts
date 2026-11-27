@@ -160,6 +160,12 @@ test("R2 (D133): a voided candidate gets no numbers: its round's instrument-void
   assert.ok(!pairingLines(r).find((l) => l.includes(E178))!.match(/ΔO [+-]\d/));
   // no voided candidate is anyone's base-only comparison
   assert.ok(r.candidates.every((c) => c.base?.id !== E178));
+  // R7: the ruling's withhold_label: the row names "withdrawn candidate", never the label
+  const label = e.label;
+  writeFileSync(join(V, "rounds", E178, "instrument-void.json"), JSON.stringify({ reason: "apparatus", by: "test", withhold_label: true }));
+  const rw = pairingReport(V, 1, RULE)!;
+  const dw = pairingDossier(rw).join("\n") + pairingLines(rw).join("\n");
+  assert.ok(dw.includes(`withdrawn candidate (${E178})`) && !dw.includes(label));
   // a void generation (record.json `void`): every candidate of it
   rmSync(join(V, "rounds", E178, "instrument-void.json"));
   const rp = join(V, "gens", "gen-1", "record.json");

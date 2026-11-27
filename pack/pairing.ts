@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from
 import { basename, join, resolve } from "node:path";
 import type { PromotionRule, RunScore } from "../../hegemon/core/pack.ts";
 import { compare, ruleObjective } from "../../hegemon/core/stats.ts";
+import { genVoided, roundVoided, shownLabel, VOID_TXT } from "./withhold.ts";
 
 /** The champion repeat's tag in generation `gen` (evals/<tag>.json, rounds/<champion>/arms/<tag>-off[-nK].json). */
 export const repeatTag = (gen: number): string => `g${gen}-champ-repeat`;
@@ -170,7 +171,7 @@ function generationCandidates(runDir: string, gen: number): { id: string; label:
     const meta = readJ<{ label?: string; changed?: string[] }>(join(g, "cands", id, "candidate.json")) ?? {};
     const files = candFiles(join(g, "cands", id));
     const changed = Object.fromEntries((meta.changed ?? []).filter((p) => p in files).map((p) => [p, files[p]]));
-    return { id, label: meta.label ?? id, changed };
+    return { id, label: shownLabel(runDir, id, meta.label ?? id), changed };   // R7: a withheld label is never shown
   });
 }
 
@@ -200,7 +201,7 @@ export function pairingReport(runDir: string, gen: number, rule: PromotionRule,
   const rec = readJ<{ candidates?: { id: string; passed?: boolean; screenedOut?: boolean; compare?: { objective?: Delta; parts?: Record<string, { delta: number; lower: number }> } }[];
     winner?: string | null; at?: string; void?: unknown }>(join(runDir, "gens", `gen-${gen}`, "record.json"));
   // R2 (D133): a void generation (the core's record.json `void`, the pack's gens/gen-K/void.json) gives no candidate numbers
-  const genVoid = Boolean(rec?.void) || readJ<{ void?: unknown }>(join(runDir, "gens", `gen-${gen}`, "void.json"))?.void === true;
+  const genVoid = genVoided(runDir, gen);
   const cands = generationCandidates(runDir, gen);
   const repeatRuns = readJ<RunScore[]>(join(runDir, "evals", `${repeatTag(gen)}.json`));
   const out: CandidatePairing[] = [];
@@ -208,7 +209,7 @@ export function pairingReport(runDir: string, gen: number, rule: PromotionRule,
   for (const c of cands) {
     const runs = opts.dev?.[c.id] ?? readJ<RunScore[]>(join(runDir, "evals", `g${gen}-${c.id}-dev.json`));
     if (!runs) continue;
-    if (genVoid || existsSync(join(runDir, "rounds", c.id, "instrument-void.json"))) {
+    if (genVoid || roundVoided(runDir, c.id)) {
       out.push({ id: c.id, label: c.label, official: null, nights: [], void: true });
       continue;
     }
@@ -260,7 +261,7 @@ export function pairingReport(runDir: string, gen: number, rule: PromotionRule,
   return report;
 }
 
-export const VOID_TXT = "void (apparatus): not measured";
+export { VOID_TXT };
 const sg = (x: number | undefined | null, d = 3) => (typeof x === "number" ? `${x >= 0 ? "+" : ""}${x.toFixed(d)}` : "-");
 const dTxt = (d: Delta | null | undefined) => (d ? `ΔO ${sg(d.delta)} [${sg(d.ci90[0])}, ${sg(d.ci90[1])}]` : "ΔO -");
 const nightTxt = (n: NightLibrary & { O: number | null }) =>

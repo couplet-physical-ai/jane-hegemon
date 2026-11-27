@@ -307,6 +307,10 @@ export function candidateEffect(runDir: string, gen: number, id: string, verdict
   if (laneStarvedGens(runDir).has(gen)) e.laneStarved = true;
   if (existsSync(join(rounds, "null-candidate.json")))   // D122: the pack's marker (rounds/<id>/null-candidate.json)
     return { ...e, status: "null candidate", note: "the champion's files unchanged, re-run as the generation's control: credits no idea" };
+  // D133: an instrument-void ruling wins over a deferral (a deferred candidate withdrawn when its generation was voided is
+  // not "carried into the next generation")
+  if (existsSync(join(rounds, "instrument-void.json")))
+    return { ...e, status: "voided", note: "round voided for an instrument defect: never measured" };
   if (existsSync(join(rounds, "deferred.json"))) {   // D122: one candidate per generation; this one was carried untested
     // Hegemon's ruling 2 (Nov 24): still in the queue when its lineage ended -> never tested, not carried; the next
     // lineage's first dossier lists it as an untested idea (pack.ts priorLineageIdeas)
@@ -316,8 +320,6 @@ export function candidateEffect(runDir: string, gen: number, id: string, verdict
         "not carried; listed as an untested idea in the next lineage's first dossier" };
     return { ...e, status: "screened", note: "deferred untested (D122: one candidate per generation): carried into the next generation" };
   }
-  if (existsSync(join(rounds, "instrument-void.json")))
-    return { ...e, status: "voided", note: "round voided for an instrument defect: never measured" };
   const invalid = existsSync(rounds) ? readdirSync(rounds).find((f) => /^[a-z0-9_]+-invalid\.json$/.test(f)) : undefined;
   if (invalid)   // D59/D61: a learned skill's training job failed or overran (rounds/<id>/<skill>-invalid.json)
     return { ...e, status: "invalid", note: `the ${invalid.replace("-invalid.json", "")} training job failed or overran: never scored` };
