@@ -65,6 +65,25 @@ An episode whose check cannot run (no digest, no server log) is apparatus-invali
    swings by REVERSAL_RAD_S or more in the opposite direction within REVERSAL_WINDOW_S, not commanded (with the lab's
    commanded q per frame: the commanded speeds' swing does not explain it; else: its arm held at both frames). Counted
    (`m.reversal_kicks`) and named as a pointer, never decisive alone.
+12. THROUGH A SURFACE (Hegemon 11:00Z Nov 28: silent 480/64 blow-ups scored valid, a held container ending INSIDE the
+   bench 0.35 m below its top with no PhysX line): a prop whose centre is more than THROUGH_M below the top of the
+   support it started on while inside that support's footprint, and not resting on the floor or on a lower declared
+   surface there, at its final pose or in two consecutive 10 Hz samples. The support = the kit task's own work
+   surfaces (task.json routine_cfg: every {center, half, surface_z}, stage frame): the highest surface at most
+   SUPPORT_REACH_M below the prop's start centre (preferring one whose box holds the start), its footprint = every
+   declared region at that height. Starts: the watch's first sample, else the layout's `at`; ends: the watch, the
+   referee's final poses (result.gt.objects). A cell that is not a kit cell, or a task without declared surfaces, has
+   no support geometry: `m.support_geometry` names the gap and the criterion does not run.
+   NOT COVERED (no static geometry in the trace): a body inside any OTHER static collider (a wall, a fixture, the
+   bench's side). The lab must record the static colliders' world boxes at episode start (lab_autonomy.collision
+   environment_from_usd already builds them) for that test.
+13. UNEXPLAINED DISPLACEMENT: a tracked body (watch `w`, task object `p`) moving horizontally between two 10 Hz samples
+   (both off the floor) faster than the arms can move anything: the larger arm's fastest hand-speed bound (HAND_REACH_M
+   x summed |J1-J5 speed| + WRIST_RADIUS_M x |J6 speed|, 0.1 s average) over the preceding UNEXPLAINED_WINDOW_S (a
+   thrown body keeps the speed it was given), plus UNEXPLAINED_SLACK_MPS. Vertical speed is never judged here (a
+   falling body is gravity's). The bound is loose during fast transit moves (L11/L12 cells: summed J1-J5 up to ~8 rad/s,
+   i.e. above the 5 m/s speed criterion) and tight while the arms hold or move slowly (median 0.2-0.7 rad/s); a
+   forward-kinematics hand path (the lab tree's URDF + trace rig) would tighten it (named gap).
 Without v2 (absent or v1): every row, measure and digest exactly as before.
 No limit is put on any robot or simulator: this only reads what the episode recorded.
 Stdlib only.
@@ -120,6 +139,16 @@ CAP_TURN_MAX_DEG = 50.0            # overseer 05:17Z Nov 28: > 50 deg past the s
 REVERSAL_RAD_S = 6.0               # v2 reversal kick: the swing (SET bottle proposal: +/-6 rad/s) ...
 REVERSAL_WINDOW_S = 0.2            # ... within this
 DIGEST_V3 = 3                      # the probe's digest version under v2 (classes counted)
+THROUGH_M = 0.03                   # v2 criterion 12: a prop centre this far below its start support's top, in its footprint
+SUPPORT_REACH_M = 0.30             # ... the support is at most this far below the prop's start centre
+SUPPORT_START_GROW_M = 0.05        # ... a region holds the start when the start is within its box grown by this
+SAME_SURFACE_M = 0.005             # ... regions at the same height (+-) are one support's footprint
+HAND_REACH_M = 0.8                 # v2 criterion 13: metres of hand travel per radian of J1-J5 motion (a bound: >= reach)
+WRIST_RADIUS_M = 0.15              # ... per radian of J6 (wrist roll: a held body sits near the roll axis)
+HAND_AVG_FRAMES = 3                # ... the hand bound averaged over this many 30 Hz frames (0.1 s)
+UNEXPLAINED_SLACK_MPS = 0.5        # ... plus this (a body tipping or settling)
+UNEXPLAINED_WINDOW_S = 1.0         # ... the arms' fastest motion over this long before the sample explains it
+REPO = Path(__file__).resolve().parents[1]
 OVERFLOW_CLASSES = ("capacity", "miss_interactions", "broadphase", "buffer_overflow")
 
 
@@ -493,6 +522,140 @@ def _place_problems(name: str, pts: list, frame: str, pointers: list | None = No
     return out
 
 
+def task_surfaces(d: Path, spec: dict | None = None) -> tuple[list | None, dict, str]:
+    """v2 criterion 12: (the kit task's declared work surfaces [(cx, cy, hx, hy, surface_z)] in the stage frame, the
+    layout's start positions {prop: xyz}, the source or the gap). From the cell's spec (`spec`, else the pulled dir's
+    spec.json): params.kit.tid -> REPO/tasks/<tid>/task.json routine_cfg (every dict with center, half and a numeric
+    surface_z), params.kit.layout.items (`at`). None: no support geometry (the gap named)."""
+    if spec is None:
+        try:
+            spec = json.loads((Path(d) / "spec.json").read_text())
+        except (OSError, ValueError):
+            return None, {}, "gap: no spec.json in the episode dir"
+    kit = ((spec.get("params") or {}).get("kit") or {}) if isinstance(spec, dict) else {}
+    tid = kit.get("tid") if isinstance(kit, dict) else None
+    if not isinstance(tid, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", tid):
+        return None, {}, "gap: not a kit cell (no params.kit.tid): no support geometry"
+    starts = {n: _xyz(it.get("at")) for n, it in ((kit.get("layout") or {}).get("items") or {}).items()
+              if isinstance(it, dict) and not it.get("absent") and _xyz(it.get("at"))}
+    try:
+        task = json.loads((REPO / "tasks" / tid / "task.json").read_text())
+    except (OSError, ValueError):
+        return None, starts, f"gap: tasks/{tid}/task.json unreadable"
+    out: list = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            c, h, z = o.get("center"), o.get("half"), _num(o.get("surface_z"))
+            if z is not None and isinstance(c, list) and isinstance(h, list) and len(c) >= 2 and len(h) >= 2 \
+                    and all(_num(x) is not None for x in (*c[:2], *h[:2])):
+                out.append((float(c[0]), float(c[1]), abs(float(h[0])), abs(float(h[1])), z))
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(task.get("routine_cfg") or {})
+    if not out:
+        return None, starts, f"gap: tasks/{tid} declares no work surface (routine_cfg center/half/surface_z)"
+    return sorted(set(out)), starts, f"tasks/{tid}/task.json routine_cfg ({len(set(out))} surfaces)"
+
+
+def _inside(r: tuple, xy, grow: float = 0.0) -> bool:
+    return abs(xy[0] - r[0]) <= r[2] + grow and abs(xy[1] - r[1]) <= r[3] + grow
+
+
+def support_of(regions: list, start: list) -> tuple[float, list] | None:
+    """(support top, its footprint regions) of a prop that started with its centre at `start` (stage frame): the
+    highest declared surface at most SUPPORT_REACH_M below the centre (one whose box, grown SUPPORT_START_GROW_M,
+    holds the start first); its footprint = every region at that height. None: no declared surface under it."""
+    z0 = start[2]
+    cands = [r for r in regions if r[4] <= z0 + SAME_SURFACE_M and z0 - r[4] <= SUPPORT_REACH_M]
+    if not cands:
+        return None
+    held = [r for r in cands if _inside(r, start, SUPPORT_START_GROW_M)]
+    s = max(r[4] for r in (held or cands))
+    return s, [r for r in regions if abs(r[4] - s) <= SAME_SURFACE_M]
+
+
+def through_surface(name: str, regions: list, start: list, pts: list) -> str | None:
+    """v2 criterion 12 for one prop: `pts` = its later stage-frame positions in time order (the last = its final pose).
+    -> the reason, or None."""
+    sup = support_of(regions, start)
+    if sup is None or not pts:
+        return None
+    s, foot = sup
+
+    def bad(p) -> bool:
+        if p[2] >= s - THROUGH_M or p[2] - FLOOR_STAGE_Z <= ON_FLOOR_M or not any(_inside(r, p) for r in foot):
+            return False
+        # resting on a lower declared surface there (a drawer, a sink) is a place, not a penetration
+        return not any(r[4] < s - SAME_SURFACE_M and _inside(r, p) and p[2] >= r[4] - THROUGH_M for r in regions)
+    flags = [bad(p) for p in pts]
+    hit = None
+    if flags[-1]:
+        hit = pts[-1]
+    else:
+        for i in range(len(flags) - 1):
+            if flags[i] and flags[i + 1]:
+                hit = pts[i + 1]
+                break
+    if hit is None:
+        return None
+    return (f"{name} through its support: centre {s - hit[2]:.3f} m below the top of the surface it started on "
+            f"(z {hit[2]:.3f} vs {s:.3f}) inside its footprint at ({hit[0]:.3f}, {hit[1]:.3f})"
+            f"{' at its final pose' if flags[-1] else ' for two 10 Hz samples'}")
+
+
+def arm_motion(ex: list) -> list:
+    """[(t, a bound on how fast either hand can move anything, m/s)] from the executor frames (30 Hz): per arm
+    HAND_REACH_M x the summed |speed| of J1-J5 + WRIST_RADIUS_M x |J6 speed| (a held body sits near the roll axis), the
+    larger arm, averaged over HAND_AVG_FRAMES frames (a one-frame reading spike is not a hand moving)."""
+    raw = []
+    for a, b in zip(ex, ex[1:]):
+        dt = b["t"] - a["t"]
+        if dt <= 1e-6:
+            continue
+        best = 0.0
+        for side in ("left", "right"):
+            qa, qb = a.get(f"{side}_q"), b.get(f"{side}_q")
+            if isinstance(qa, list) and isinstance(qb, list) and len(qa) == len(qb) >= 6:
+                d = [abs(y - x) / dt if _num(x) is not None and _num(y) is not None else 0.0 for x, y in zip(qa, qb)]
+                best = max(best, HAND_REACH_M * sum(d[:5]) + WRIST_RADIUS_M * sum(d[5:6]))
+        raw.append((b["t"], best))
+    n = HAND_AVG_FRAMES
+    return [(raw[i][0], sum(v for _, v in raw[max(0, i - n + 1):i + 1]) / len(raw[max(0, i - n + 1):i + 1]))
+            for i in range(len(raw))]
+
+
+def unexplained(ser: dict, ex: list, m: dict) -> list[str]:
+    """v2 criterion 13: per tracked body (watch `w:`, task object `p:`), the horizontal speed between two 10 Hz samples
+    (both off the floor) above what the arms explain. Records m.unexplained_max (the largest speed / bound ratio)."""
+    mo = arm_motion(ex)
+    out, worst = [], [0.0, None, None, None, None]
+    if not mo:
+        m["unexplained_max"] = {"ratio": None, "why": "gap: no executor frames"}
+        return out
+    for name, pts in ser.items():
+        if not name.startswith(("w:", "p:")):
+            continue
+        for (t0, a, fr), (t1, b, _) in zip(pts, pts[1:]):
+            dt = t1 - t0
+            fl = _floor(fr)
+            if dt < 0.05 or a[2] - fl <= ON_FLOOR_M or b[2] - fl <= ON_FLOOR_M:
+                continue
+            v = math.dist(a[:2], b[:2]) / dt
+            bound = max([s for t, s in mo if t0 - UNEXPLAINED_WINDOW_S <= t <= t1] or [0.0]) + UNEXPLAINED_SLACK_MPS
+            if v / bound > worst[0]:
+                worst = [v / bound, name, round(t1, 3), round(v, 3), round(bound, 3)]
+            if v > bound and not any(o.startswith(f"unexplained displacement: {name} ") for o in out):
+                out.append(f"unexplained displacement: {name} moved {v:.2f} m/s horizontally at t {t1:.2f} s; the arms' "
+                           f"fastest motion in the {UNEXPLAINED_WINDOW_S:g} s before explains at most {bound:.2f} m/s")
+    m["unexplained_max"] = {"ratio": round(worst[0], 3), "body": worst[1], "t": worst[2], "mps": worst[3],
+                            "bound_mps": worst[4]}
+    return out
+
+
 def transients_by_task(rows: list) -> dict:
     """Ruling B' condition 1: the closing-hand transients of a set of lane rows (each row's `blowup_check`), per task and
     arm: {task: {side: {"episodes": n, "events": n, "max_rad_s": v}}}, plus the kick-check coverage gaps per task
@@ -521,7 +684,8 @@ def transients_by_task(rows: list) -> dict:
     return out
 
 
-def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac", key: str | None = None) -> dict:
+def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac", key: str | None = None,
+         spec: dict | None = None) -> dict:
     """Check one pulled episode dir. -> {"verdict": "ok" | "blowup" | "apparatus", "why": [...], "m": {measures}}.
     "blowup": the episode is invalid (BLOWUP); "apparatus": the check could not run (invalid, retried).
     `key` "v2" (exam blowup_check v2): criteria 8-11 too, and a blowup verdict carries `reason` (the first decisive
@@ -643,6 +807,21 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac", k
         a, b = _xyz(a), _xyz(s1.get(n))
         if a and b and f"w:{n}" not in ser:
             why += _place_problems(f"snap:{n}", [a, b], "robot", pointers)
+    if v2:                                    # 12. through a surface, 13. unexplained displacement
+        regs, starts, src = task_surfaces(d, spec)
+        m["support_geometry"] = src
+        if regs:
+            finals = {n: _xyz(v) for n, v in (((res.get("gt") or {}) if isinstance(res.get("gt"), dict) else {})
+                                             .get("objects") or {}).items() if _xyz(v)}
+            for n in sorted(set(starts) | {k[2:] for k in ser if k.startswith("w:")}):
+                wp = [p for _, p, fr in ser.get(f"w:{n}", []) if fr == "stage"]
+                start = wp[0] if wp else starts.get(n)
+                later = (wp[1:] if wp else []) + ([finals[n]] if n in finals else [])
+                if start and later:
+                    hit = through_surface(n, regs, start, later)
+                    if hit:
+                        why.append(hit)
+        why += unexplained(ser, ex, m)
     dr = [(n, v) for n, v in (res.get("drift_mm") or {}).items() if isinstance(v, (int, float))]
     m["max_drift_mm"] = max([v for _, v in dr] or [0.0])
     for n, v in dr:

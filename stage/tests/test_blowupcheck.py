@@ -11,6 +11,7 @@ import copy
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from stage import blowupcheck as BC
@@ -622,6 +623,118 @@ class V2(unittest.TestCase):
         self.assertEqual(BC.key({"blowup_check": "v2"}), "v2")
         from stage import round as R
         self.assertEqual(R.exam_job_keys({"blowup": "invalid", "blowup_check": "v2"})["blowup_check"], "v2")
+
+
+class Surfaces(unittest.TestCase):
+    """v2 criteria 12 (through the support it started on) and 13 (unexplained displacement); Hegemon 11:00Z Nov 28:
+    silent 480/64 blow-ups scored valid (a held container thrown 1-3.4 m, one ending inside the bench)."""
+    TASK = {"id": "TX", "routine_cfg": {"pick": {"center": [0.45, 0.0], "half": [0.10, 0.10], "surface_z": 0.786},
+                                        "sink": {"center": [0.45, 0.05], "half": [0.03, 0.03], "surface_z": 0.70},
+                                        "place": {"center": [0.30, -0.20], "half": [0.02, 0.02], "surface_z": 0.79}}}
+    SPEC = {"params": {"kit": {"tid": "TX", "layout": {"items": {"box": {"at": [0.45, -0.02, 0.83]},
+                                                                  "gone": {"absent": True}}}}}}
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        (self.tmp / "repo" / "tasks" / "TX").mkdir(parents=True)
+        (self.tmp / "repo" / "tasks" / "TX" / "task.json").write_text(json.dumps(self.TASK))
+        self._repo = mock.patch.object(BC, "REPO", self.tmp / "repo")
+        self._repo.start()
+
+    def tearDown(self):
+        self._repo.stop()
+        self._tmp.cleanup()
+
+    def _scan(self, name, final=None, watch=None, still=False, spec=SPEC, key="v2"):
+        def f(tr, res):
+            if final is not None:
+                res["gt"] = {**(res.get("gt") or {}), "objects": {"box": [*final, 0.0, 0.0, 0.0, 1.0]}}
+            if watch is not None:
+                for e, w in zip(tr["trace"], watch):
+                    e["w"] = {"box": w}
+            if still:
+                ex = tr["exec"]
+                for i in range(len(ex)):
+                    ex[i] = {**ex[i], "left_q": list(ex[0]["left_q"]), "right_q": list(ex[0]["right_q"]),
+                             "left_tau": list(ex[0]["left_tau"]), "right_tau": list(ex[0]["right_tau"]),
+                             "left_g": ex[0]["left_g"], "right_g": ex[0]["right_g"]}
+                    if i % 2:   # tiny reading noise, so the robot is not 'frozen'
+                        ex[i]["left_tau"] = [x + 0.01 for x in ex[i]["left_tau"]]
+        ep = _ep(self.tmp / name, "p4a_ok", mutate=f)
+        if spec is not None:
+            (ep / "spec.json").write_text(json.dumps(spec))
+        return BC.scan(ep, key=key)
+
+    def test_support_of(self):
+        regs, starts, src = BC.task_surfaces(self.tmp, self.SPEC)
+        self.assertEqual(len(regs), 3)
+        self.assertEqual(starts, {"box": [0.45, -0.02, 0.83]})
+        self.assertTrue(src.startswith("tasks/TX/task.json routine_cfg (3 surfaces)"))
+        s, foot = BC.support_of(regs, [0.45, -0.02, 0.83])
+        self.assertEqual(s, 0.786)
+        self.assertEqual(sorted(r[4] for r in foot), [0.786, 0.79])   # within 5 mm: the same deck (L11 tasks: 0.786 / 0.79)
+        self.assertIsNone(BC.support_of(regs, [0.45, 0.0, 1.30]))   # nothing within 0.30 m below
+
+    def test_final_pose_inside_the_bench_is_invalid(self):
+        s = self._scan("in", final=[0.45, 0.02, 0.436])         # 0.35 m below the top, over the bench's work area
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertEqual(s["reason"], BC.REASON_PHYSICS)
+        self.assertTrue(any(w.startswith("box through its support: centre 0.350 m below the top of the surface it "
+                                         "started on") and w.endswith("at its final pose") for w in s["why"]), s["why"])
+        self.assertEqual(self._scan("v1", final=[0.45, 0.02, 0.436], key=None)["verdict"], "ok")
+
+    def test_places_that_are_not_penetrations(self):
+        for name, final in (("ontop", [0.40, 0.05, 0.80]),        # on the bench
+                            ("floor", [0.45, 0.02, 0.05]),        # on the floor under it: off the table (a pointer)
+                            ("outside", [0.80, 0.30, 0.43]),      # outside every declared region (a lower shelf)
+                            ("sink", [0.45, 0.05, 0.72])):        # on a lower declared surface (the sink)
+            s = self._scan(name, final=final)
+            self.assertEqual(s["verdict"], "ok", (name, s["why"]))
+        s = self._scan("sinkdeep", final=[0.45, 0.05, 0.60])     # 0.10 m below the sink's own surface
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+
+    def test_watch_two_samples_or_the_end(self):
+        n = 45
+        one = [[0.45, -0.02, 0.83]] * 10 + [[0.45, 0.0, 0.70]] + [[0.45, 0.0, 0.83]] * (n - 11)
+        self.assertEqual(self._scan("one", watch=one)["verdict"], "ok")          # one sample: not judged alone
+        two = [[0.45, -0.02, 0.83]] * 10 + [[0.45, 0.0, 0.70]] * 2 + [[0.45, 0.0, 0.83]] * (n - 12)
+        s = self._scan("two", watch=two)
+        self.assertEqual(s["verdict"], "blowup")
+        self.assertTrue(any("for two 10 Hz samples" in w for w in s["why"]), s["why"])
+
+    def test_no_support_geometry_is_named(self):
+        self.assertEqual(self._scan("nospec", spec=None)["m"]["support_geometry"], "gap: no spec.json in the episode dir")
+        self.assertTrue(self._scan("notkit", spec={"params": {}})["m"]["support_geometry"].startswith("gap: not a kit cell"))
+        self.assertTrue(self._scan("badtid", spec={"params": {"kit": {"tid": "../x"}}})["m"]["support_geometry"]
+                        .startswith("gap: not a kit cell"))
+
+    def test_unexplained_displacement(self):
+        n = 45
+        jump = [[0.45, -0.02, 0.83]] * 20 + [[0.45 + 0.2 * k, -0.02, 0.83] for k in range(1, 4)] + [[1.05, -0.02, 0.83]] * (n - 23)
+        s = self._scan("still", watch=jump, still=True, spec={"params": {}})   # 2 m/s while both arms hold
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertTrue(any(w.startswith("unexplained displacement: w:box moved 2.00 m/s horizontally") for w in s["why"]),
+                        s["why"])
+        self.assertEqual(s["m"]["unexplained_max"]["bound_mps"], BC.UNEXPLAINED_SLACK_MPS)
+        # the recorded P4a episode's own arm motion explains its task object, and a still body: ok
+        ok = self._scan("rec", watch=[[0.45, -0.02, 0.83]] * n, spec={"params": {}})
+        self.assertEqual(ok["verdict"], "ok", ok["why"])
+        self.assertLess(ok["m"]["unexplained_max"]["ratio"], 1.0)
+        # a body falling straight down (gravity's), or sliding on the floor: never judged here
+        fall = [[0.45, -0.02, 0.83]] * 20 + [[0.45, -0.02, max(0.83 - 0.25 * k, 0.05)] for k in range(1, n - 19)]
+        self.assertFalse(any(w.startswith("unexplained") for w in self._scan("fall", watch=fall, still=True,
+                                                                             spec={"params": {}})["why"]))
+        slide = [[0.45 + 0.2 * k, -0.02, 0.04] for k in range(n)]
+        self.assertFalse(any(w.startswith("unexplained") for w in self._scan("slide", watch=slide, still=True,
+                                                                              spec={"params": {}})["why"]))
+
+    def test_arm_motion_bound(self):
+        ex = [{"t": i / 30, "left_q": [0.3 * i, 0, 0, 0, 0, 0.0], "right_q": [0.0] * 6} for i in range(10)]
+        mo = BC.arm_motion(ex)
+        self.assertAlmostEqual(mo[-1][1], BC.HAND_REACH_M * 9.0, places=6)     # 0.3 rad per 1/30 s on J1
+        ex6 = [{"t": i / 30, "left_q": [0, 0, 0, 0, 0, 0.3 * i], "right_q": [0.0] * 6} for i in range(10)]
+        self.assertAlmostEqual(BC.arm_motion(ex6)[-1][1], BC.WRIST_RADIUS_M * 9.0, places=6)
 
 
 class Rows(unittest.TestCase):
