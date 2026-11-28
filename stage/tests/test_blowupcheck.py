@@ -93,9 +93,9 @@ class Scan(unittest.TestCase):
     def test_recorded_tube_off_the_table(self):
         with tempfile.TemporaryDirectory() as d:
             s = BC.scan(_ep(Path(d), "t984_tube_on_floor"))
-            self.assertEqual(s["verdict"], "blowup")
-            self.assertEqual(s["why"], ["snap:tube_red off the table (from 0.816 m to 0.010 m above the floor)",
-                                        "pointer: " + "kick check not run (gap: no episode.log)"])
+            # Hegemon Nov 28: off the table alone is a scored failure (pointer), never INVALID
+            self.assertEqual(s["verdict"], "ok")
+            self.assertIn("snap:tube_red off the table (from 0.816 m to 0.010 m above the floor)", s["m"]["pointers"])
 
     def test_non_finite_pose(self):
         def nan(tr, res):
@@ -135,7 +135,7 @@ class Scan(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             s = BC.scan(_ep(Path(d), "p4a_ok", mutate=watch))
             w = " | ".join(s["why"])
-            self.assertIn("w:cap off the table", w)
+            self.assertIn("pointer: w:cap off the table", w)   # named beside the decisive ones
             self.assertIn("w:bolt below the floor", w)
             self.assertIn("w:jar", w)
 

@@ -362,8 +362,10 @@ def _floor(frame: str) -> float:
     return FLOOR_ROBOT_Z if frame == "robot" else FLOOR_STAGE_Z
 
 
-def _place_problems(name: str, pts: list, frame: str) -> list[str]:
-    """Off the table / through the floor / thrown far, for one body's positions in time order (first = start)."""
+def _place_problems(name: str, pts: list, frame: str, pointers: list | None = None) -> list[str]:
+    """Through the floor / thrown far (decisive), for one body's positions in time order (first = start). Off the table
+    is a POINTER only (Hegemon, Nov 28): a robot that knocks a part off the table has failed for real, and an INVALID
+    verdict would drop that arm's own failure from the score; it is named beside a decisive criterion when one fires."""
     if not pts:
         return []
     fl = _floor(frame)
@@ -372,8 +374,8 @@ def _place_problems(name: str, pts: list, frame: str) -> list[str]:
     lo = min(p[2] for p in pts)
     if lo < fl - BELOW_FLOOR_M:
         out.append(f"{name} below the floor ({lo - fl:+.3f} m)")
-    elif z0 - fl >= OFF_TABLE_FROM_M and lo - fl <= ON_FLOOR_M:
-        out.append(f"{name} off the table (from {z0 - fl:.3f} m to {lo - fl:.3f} m above the floor)")
+    elif z0 - fl >= OFF_TABLE_FROM_M and lo - fl <= ON_FLOOR_M and pointers is not None:
+        pointers.append(f"{name} off the table (from {z0 - fl:.3f} m to {lo - fl:.3f} m above the floor)")
     far = max(math.dist(p[:2], pts[0][:2]) for p in pts)
     if far > FAR_M:
         out.append(f"{name} {far:.2f} m from where it started")
@@ -491,7 +493,7 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
                 v = math.dist(a, b) / dt
                 if v > vmax:
                     vmax, vbody = v, name
-        why += _place_problems(name, [p for _, p, _ in pts], pts[0][2])
+        why += _place_problems(name, [p for _, p, _ in pts], pts[0][2], pointers)
     for e in tr.get("trace") or []:          # 7. the watch's PhysX linear speed per prop (lineage 12 kit watch)
         for n, v in (e.get("wv") or {}).items():
             v = _num(v)
@@ -505,7 +507,7 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
     for n, a in s0.items():
         a, b = _xyz(a), _xyz(s1.get(n))
         if a and b and f"w:{n}" not in ser:
-            why += _place_problems(f"snap:{n}", [a, b], "robot")
+            why += _place_problems(f"snap:{n}", [a, b], "robot", pointers)
     dr = [(n, v) for n, v in (res.get("drift_mm") or {}).items() if isinstance(v, (int, float))]
     m["max_drift_mm"] = max([v for _, v in dr] or [0.0])
     for n, v in dr:
