@@ -12,11 +12,13 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -28,6 +30,7 @@ EXAM11 = REPO / "pack" / "exams" / "lineage-11.json"
 VOIDED = "g1-189d7ae3b18e99b4"
 DEFERRED = "g1-b8535f681b537c21"
 NULL = "g1-9df0f27eba88b39c"
+LEAK_GENS = re.compile(r"g[01]-")   # rounds/<round>: the generations up to the leak (gen 1)
 
 
 def tid(n: int) -> str:
@@ -138,7 +141,13 @@ class Lineage11Leak(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         os.environ.pop("JH_TASKS_DIR", None)
-        cls.ts = D.build(EXAM11, RUN11, Path(cls.tmp.name) / "cache")
+        # The allowed side as it stood when the leak's candidates were drafted and queued: the train logs of the
+        # rounds of generations 0 and 1. Lineage 11 ran on into generation 2 after these cases were written, and the
+        # check allows by design any term in ANY round's train logs (in Jane's reach from then on), so against the
+        # whole run a term of a leaked line that a generation-2 train log happens to hold no longer counts.
+        every = D.train_sets
+        with mock.patch.object(D, "train_sets", lambda run: [p for p in every(run) if LEAK_GENS.match(p.parts[-4])]):
+            cls.ts = D.build(EXAM11, RUN11, Path(cls.tmp.name) / "cache")
 
     @classmethod
     def tearDownClass(cls):
