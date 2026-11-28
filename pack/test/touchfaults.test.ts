@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ERA2_TOUCH_FILES, era2TouchFiles, frozenFiles, REPO } from "../pack.ts";
+import { ERA2_TOUCH_FILES, era2TouchFiles, frozenFiles, REPO, TOUCH_RECORD_FILES } from "../pack.ts";
 
 const exam = (n: number) => JSON.parse(readFileSync(join(REPO, "pack", "exams", `lineage-${n}.json`), "utf8"));
 const touch = ERA2_TOUCH_FILES.map((p) => join(REPO, p));
@@ -25,4 +25,18 @@ test("D99 touch faults: an era-2 exam freezes the reading, its faults and the sp
     assert.deepEqual([...after].sort(), [...before, ...touch].sort());
   }
   for (const f of touch) assert.ok(existsSync(f), f);
+});
+
+test("lineage 12 force record: touch_record: true adds the physics estimator; absent (lineage 11) changes nothing", () => {
+  const e11 = exam(11);
+  assert.equal(e11.touch_record, undefined);
+  assert.deepEqual(era2TouchFiles(e11), touch);
+  for (const v of [false, "true", 1]) assert.deepEqual(era2TouchFiles({ ...e11, touch_record: v }), touch);
+  const rec = TOUCH_RECORD_FILES.map((p) => join(REPO, p));
+  assert.deepEqual(era2TouchFiles({ ...e11, touch_record: true }), [...touch, ...rec]);
+  assert.deepEqual(era2TouchFiles({ era: 1, touch_record: true }), []);
+  const before = frozenFiles(e11, "/lab");
+  const after = frozenFiles({ ...e11, touch_record: true }, "/lab");
+  assert.deepEqual([...after].sort(), [...before, ...rec].sort());
+  for (const f of rec) assert.ok(existsSync(f), f);
 });

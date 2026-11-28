@@ -217,8 +217,10 @@ class StartLibrarySmoke(unittest.TestCase):
         touch = "touchspec" in (self.src / "stage/round.py").read_text()
         act = "RECORDED_CEILING" in (self.src / "sim/mujoco/model.py").read_text()
         p9 = "966000" in ex
+        l12 = "def _touch_keys(" in (self.src / "floor/hook.py").read_text()   # L12 boundary: the touch record's hook
         d3 = ("e25720155a3f6551" if "SPLIT_PAGES" not in ex else "8f1ca15166a49c09" if not touch
-              else (("1000fde6facd3673" if d110 else "73ba584d042c6995") if p9 else "71894d58fe17e25e") if act
+              else ((("a5730951e5aef9aa" if l12 else "1000fde6facd3673") if d110 else "73ba584d042c6995") if p9
+                    else "71894d58fe17e25e") if act
               else "7bb227ff3fccd5f0" if p9 else "e4b76ff7d4093b8b")
         for n, digest in ((2, None), (3, d3)):
             env = {**self.env, "JH_EXAM": str(self.src / f"pack/exams/lineage-{n}.json")}

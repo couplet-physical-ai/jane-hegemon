@@ -327,7 +327,8 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     if routing:   # lineage 3+ (D33): L2-off cells of gated conditions run on MuJoCo lanes (stage/routing.py); a rehearsal
         job["routing"] = routing   # under night.rehearsal_backend "isaac" (lineage 4+) has none: every cell on Isaac
     if phase == "rehearse":   # Jane's night feedback only; scored arms always run every cell (lanes.JobRun.tail_cutoff)
-        job["tail_cutoff"] = {"after_s": REHEARSAL_TAIL_S}
+        from stage import wallcap as WC  # noqa: PLC0415 - L12 boundary: the tail cut-off scaled at 480 x 64 (episode_wall)
+        job["tail_cutoff"] = {"after_s": WC.scaled(REHEARSAL_TAIL_S) if WC.key(EXAM) else REHEARSAL_TAIL_S}
     if timeout_s:   # a rehearsal repeat (lineage 3+): bounded by the night's deadline; unfinished cells end invalid
         job["timeout_s"] = float(timeout_s)
     if tags:   # the arm's name (+ night): lanes copy them onto every shift-started / shift-scored (arm_tags)
@@ -365,11 +366,16 @@ def exam_job_keys(exam: dict) -> dict:
     boot = exam_lane_boot(exam)
     if boot:
         out["lane_boot"] = boot
+    from stage import blowupcheck as BC  # noqa: PLC0415 - lineage 12+: the lane path's fail-loud blow-up check
+    if BC.key(exam):
+        out["blowup_check"] = BC.key(exam)
     # D122 addendum item 8 (exam gpu_kinds, lineage 11+; era2-l11-gate-fix): the scheduler routes by the map of THIS exam,
     # the one round.py labels rehearsals and names caches with (never stage/exam.py's pack/exam.json); absent: nothing
     out.update(GK.job_keys(exam))
     from stage import laneweight as LW  # noqa: PLC0415 - lane weights from the lineage's own exam, only with a key
     out.update(LW.job_keys(exam))
+    from stage import wallcap as WC  # noqa: PLC0415 - L12 boundary: episode wall caps at 480 x 64 (episode_wall)
+    out.update(WC.job_keys(exam))
     return out
 
 
@@ -510,6 +516,29 @@ def kit_dressing(specs: list[dict], k: str) -> list[dict]:
     return out
 
 
+def exam_kit_colour(exam: dict) -> str | None:
+    """The exam's `tasks_kit.colour` (lineage 12+, the kit colour fault, overseer 17:36Z Nov 27): "linear" = the world
+    whose task setting layers hold decoded (linear) Orb colours (tasks/kit/colour.py). Every kit cell carries
+    `params.kit.colour` and tasks/kit/stage.py refuses a setting layer without the stamp, so a task left in the old
+    colour space can never run inside that world. Absent: None (lineages 1-11, specs untouched). Any other value fails
+    closed."""
+    k = (exam.get("tasks_kit") or {}).get("colour")
+    if k is None:
+        return None
+    if k != "linear":
+        raise ValueError(f"exam tasks_kit.colour {k!r}: the only value is 'linear' (tasks/kit/colour.py)")
+    return k
+
+
+def kit_colour(specs: list[dict], k: str) -> list[dict]:
+    """Every kit spec (params.kit) carries `params.kit.colour: <k>`; other specs (P4a) untouched."""
+    out = []
+    for s in specs:
+        kit = (s.get("params") or {}).get("kit")
+        out.append({**s, "params": {**s["params"], "kit": {**kit, "colour": k}}} if isinstance(kit, dict) else s)
+    return out
+
+
 def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: dict | None = None) -> list[dict]:
     """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
     subclass, which honours the harness setting `escalation.repeat_family_after`. Exam `veil.camera_model: "usb-v2"`
@@ -529,6 +558,14 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
     kd = exam_kit_dressing(exam)
     if kd:   # D66: the kit's dressing level-3 key on every first-time kit cell
         specs = kit_dressing(specs, kd)
+    kc = exam_kit_colour(exam)
+    if kc:   # lineage 12+: the kit colour fix; the box refuses an undecoded setting layer (tasks/kit/stage.py)
+        specs = kit_colour(specs, kc)
+    from stage import blowupcheck as BC  # noqa: PLC0415
+    bw = BC.key(exam)
+    if bw:   # lineage 12+ (exam blowup_check): every kit cell's GT monitor records every prop at 10 Hz (trace `w`)
+        specs = [{**s, "params": {**s["params"], "kit": {**s["params"]["kit"], "watch": bw}}}
+                 if isinstance((s.get("params") or {}).get("kit"), dict) else s for s in specs]
     dress = exam_lab_dressing(exam)
     if dress:
         specs = [{**s, "lab_dressing": dress} if s.get("task") in DRESSED_TASKS else s for s in specs]
@@ -552,12 +589,15 @@ def _look(exam: dict, specs: list[dict], look: dict | None) -> list[dict]:
     """D61: last, stage/vlmspec.py: a VLM candidate's look skill on every cell (hook floor.vlm). Without the exam key
     `vlm` or a look skill: the specs as they are (the same list). Then D99: exam `era >= 2` adds floor.touch (the
     wrist force reading and force moves, stage/touchspec.py); without the key, the same list. Last, D108: exam
-    `library_view: "narrow"` gives every library cell the narrow view (stage/viewspec.py); without it, the same list."""
+    `library_view: "narrow"` gives every library cell the narrow view (stage/viewspec.py); without it, the same list.
+    Then exam `episode_wall` (L12 boundary): every cell's `wall_rate` and every floor cell's live policy clock hook
+    (stage/wallcap.py spec_keys); without it, the same list."""
     from stage import touchspec, viewspec  # noqa: PLC0415
+    from stage import wallcap as WC  # noqa: PLC0415
     if look is None or not exam.get("vlm"):
-        return viewspec.apply(exam, touchspec.apply(exam, specs))
+        return WC.spec_keys(exam, viewspec.apply(exam, touchspec.apply(exam, specs)))
     from stage import vlmspec  # noqa: PLC0415
-    return viewspec.apply(exam, touchspec.apply(exam, vlmspec.apply(exam, specs, look)))
+    return WC.spec_keys(exam, viewspec.apply(exam, touchspec.apply(exam, vlmspec.apply(exam, specs, look))))
 
 
 REHEARSAL_TAIL_S = int(os.environ.get("JH_REHEARSAL_TAIL_S", "1200"))
@@ -2022,14 +2062,65 @@ def _fake_base() -> Path:
 
 
 # ---------------------------------------------------------------------------------------------------- RunScore
+def invalid_gate(exam: dict | None = None) -> float | None:
+    """Exam `invalid_task_gate` (L12 boundary, overseer ruling Nov 28 05:39Z; pack/invalidgate.ts): {"max_frac": f},
+    0 < f < 1 (the ruling: 0.05) -> f; absent -> None (lineages 1-11: every RunScore exactly as before). Anything else
+    fails closed."""
+    g = (EXAM if exam is None else exam).get("invalid_task_gate")
+    if g is None:
+        return None
+    f = g.get("max_frac") if isinstance(g, dict) else None
+    if isinstance(f, bool) or not isinstance(f, (int, float)) or not 0 < f < 1:
+        raise ValueError(f"exam invalid_task_gate {g!r}: want {{\"max_frac\": 0.05}} (a fraction in (0, 1))")
+    return float(f)
+
+
+def episode_counts(rows: list[dict | None]) -> dict:
+    """Exam `invalid_task_gate`: the INVALID count of a cell's scored episodes, keyed on each episode's own invalid flag
+    and reason, never on a task id: {episodes: those that ran (a row that is not a cut-off), episodes_invalid: those
+    that ran and came back invalid, and (when any) invalid_reason: their distinct reasons}. `rows`: the cell's lane rows
+    (its L2-off row and, when it has one, its L2-on row: both are scored episodes)."""
+    ran = [r for r in rows if r is not None and not r.get("cutoff")]
+    bad = [r for r in ran if not r.get("valid")]
+    out: dict = {"episodes": len(ran), "episodes_invalid": len(bad)}
+    why = list(dict.fromkeys(str(r.get("invalid_reason") or "invalid")[:160] for r in bad))
+    if why:
+        out["invalid_reason"] = "; ".join(why)[:300]
+    turns = [float(r["cap_turn_past_seat_deg"]) for r in ran if isinstance(r.get("cap_turn_past_seat_deg"), (int, float))
+             and not isinstance(r.get("cap_turn_past_seat_deg"), bool)]
+    if turns:   # a cap task's judge wrote the cap's turn past its seat (blowup_check v2 reads it): the cell's largest
+        out["cap_turn_past_seat_deg_max"] = round(max(turns), 2)
+    to = timed_out_counts(ran)
+    if to:      # episode_wall (L12 boundary): the cell's TIMED-OUT attempts per cause (absent when none was cut)
+        out["timed_out"] = to
+    return out
+
+
+def timed_out_counts(rows: list[dict]) -> dict:
+    """episode_wall (stage/wallcap.py "TIMED-OUT split"): {cause: n} over the rows' TIMED-OUT attempts (lane rows carry
+    `timed_out_attempts`, every attempt of the cell; a row without it counts its own cause once); {} when none."""
+    out: dict = {}
+    for r in rows:
+        att = r.get("timed_out_attempts")
+        if isinstance(att, dict) and att:
+            for c, n in att.items():
+                out[c] = out.get(c, 0) + int(n or 0)
+        elif r.get("timed_out_cause"):
+            out[r["timed_out_cause"]] = out.get(r["timed_out_cause"], 0) + 1
+    return {c: n for c, n in sorted(out.items()) if n}
+
+
 def to_runscores(off_rows: list[dict], on_rows: list[dict], tag: str, overhead_usd: float = 0.0) -> list[dict]:
     on = {(r["scenario"], r["rep"]): r for r in on_rows}
     n = max(1, len(off_rows))
+    gate = invalid_gate() is not None   # L12 boundary: each cell's INVALID episode count for the gate filter
     out = []
     for r in off_rows:
         o = on.get((r["scenario"], r["rep"]))
         m = {"strict": float(bool(r.get("strict"))), "l1_ms_p95": r.get("l1_ms_p95"),
              "usd": round(float(r.get("usd") or 0) + float((o or {}).get("usd") or 0) + overhead_usd / n, 4)}
+        if gate:
+            m.update(episode_counts([r, o]))
         if o is not None and o.get("valid"):
             m.update(success_on=float(bool(o.get("success"))), llm_calls_on=o.get("llm_calls"),
                      realtime_calls_on=o.get("realtime_calls"))
@@ -2071,6 +2162,23 @@ def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str,
         valid = all(r is not None and r["valid"] for r in rs)
         m: dict = {"usd": round(sum(float(r["metrics"].get("usd") or 0) for r in rs if r) + overhead_usd / n, 4),
                    "nights": len(rs), "night_scores": [r["score"] if r and r["valid"] else None for r in rs]}
+        if invalid_gate() is not None:   # L12 boundary: the cell's INVALID episodes over every night
+            m["episodes"] = sum(int(r["metrics"].get("episodes") or 0) for r in rs if r)
+            m["episodes_invalid"] = sum(int(r["metrics"].get("episodes_invalid") or 0) for r in rs if r)
+            why = list(dict.fromkeys(w for r in rs if r and r["metrics"].get("invalid_reason")
+                                     for w in str(r["metrics"]["invalid_reason"]).split("; ")))
+            if why:
+                m["invalid_reason"] = "; ".join(why)[:300]
+            turns = [r["metrics"]["cap_turn_past_seat_deg_max"] for r in rs
+                     if r and isinstance(r["metrics"].get("cap_turn_past_seat_deg_max"), (int, float))]
+            if turns:
+                m["cap_turn_past_seat_deg_max"] = max(turns)
+            to: dict = {}
+            for r in rs:   # episode_wall: the cell's TIMED-OUT attempts per cause, over every night
+                for c, k in ((r or {}).get("metrics", {}).get("timed_out") or {}).items():
+                    to[c] = to.get(c, 0) + int(k or 0)
+            if to:
+                m["timed_out"] = dict(sorted(to.items()))
         if night_ids is not None:
             m["night_ids"] = list(night_ids)
         if valid:

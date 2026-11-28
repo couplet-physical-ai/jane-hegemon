@@ -22,11 +22,11 @@ over "World"
     {
         def "Looks4"
         {
-            def Material "cD_board_1851_1843_1796"
+            def Material "cD_board_1678_1662_1567"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cD_board_1851_1843_1796/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cD_board_1851_1843_1796/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cD_board_1851_1843_1796/Shader.outputs:out>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cD_board_1678_1662_1567/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cD_board_1678_1662_1567/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cD_board_1678_1662_1567/Shader.outputs:out>
 
                 def Shader "Shader"
                 {
@@ -34,11 +34,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 0.6
-                    color3f inputs:diffuse_color_constant = (0.9255, 0.9216, 0.898)
+                    color3f inputs:diffuse_color_constant = (0.8388, 0.8308, 0.7835)
                     asset inputs:diffuse_texture = @../../kit/realism/assets4/cartons/D_board.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.851, 1.843, 1.796)
+                    color3f inputs:diffuse_tint = (1.678, 1.662, 1.567)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/assets4/cartons/D_normal.jpg@ (
                         colorSpace = "raw"
@@ -52,11 +52,11 @@ over "World"
                 }
             }
 
-            def Material "cD_detail_1820_1804_1749"
+            def Material "cD_detail_1614_1583_1476"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cD_detail_1820_1804_1749/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cD_detail_1820_1804_1749/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cD_detail_1820_1804_1749/Shader.outputs:out>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cD_detail_1614_1583_1476/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cD_detail_1614_1583_1476/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cD_detail_1614_1583_1476/Shader.outputs:out>
 
                 def Shader "Shader"
                 {
@@ -64,11 +64,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 0.6
-                    color3f inputs:diffuse_color_constant = (0.9098, 0.902, 0.8745)
+                    color3f inputs:diffuse_color_constant = (0.807, 0.7913, 0.7379)
                     asset inputs:diffuse_texture = @../../kit/realism/assets4/cartons/D_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.82, 1.804, 1.749)
+                    color3f inputs:diffuse_tint = (1.614, 1.583, 1.476)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/assets4/cartons/D_normal.jpg@ (
                         colorSpace = "raw"
@@ -82,11 +82,11 @@ over "World"
                 }
             }
 
-            def Material "cB_detail_1900_1867_1760"
+            def Material "cB_detail_1692_1611_1410"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_detail_1900_1867_1760/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_detail_1900_1867_1760/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_detail_1900_1867_1760/Shader.outputs:out>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_detail_1692_1611_1410/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_detail_1692_1611_1410/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_detail_1692_1611_1410/Shader.outputs:out>
 
                 def Shader "Shader"
                 {
@@ -94,11 +94,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 0.6
-                    color3f inputs:diffuse_color_constant = (0.954, 0.9334, 0.88)
+                    color3f inputs:diffuse_color_constant = (0.8461, 0.8054, 0.7051)
                     asset inputs:diffuse_texture = @../../kit/realism/assets4/cartons/B_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.9, 1.867, 1.76)
+                    color3f inputs:diffuse_tint = (1.692, 1.611, 1.41)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/assets4/cartons/B_normal.jpg@ (
                         colorSpace = "raw"
@@ -112,11 +112,11 @@ over "World"
                 }
             }
 
-            def Material "cB_detail_1632_0767_0233"
+            def Material "cB_detail_1330_0255_0026"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_detail_1632_0767_0233/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_detail_1632_0767_0233/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_detail_1632_0767_0233/Shader.outputs:out>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_detail_1330_0255_0026/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_detail_1330_0255_0026/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_detail_1330_0255_0026/Shader.outputs:out>
 
                 def Shader "Shader"
                 {
@@ -124,11 +124,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 0.6
-                    color3f inputs:diffuse_color_constant = (0.8158, 0.3835, 0.1165)
+                    color3f inputs:diffuse_color_constant = (0.6652, 0.1274, 0.0131)
                     asset inputs:diffuse_texture = @../../kit/realism/assets4/cartons/B_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.632, 0.767, 0.233)
+                    color3f inputs:diffuse_tint = (1.33, 0.255, 0.026)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/assets4/cartons/B_normal.jpg@ (
                         colorSpace = "raw"
@@ -142,11 +142,11 @@ over "World"
                 }
             }
 
-            def Material "cB_albedo_1600_1600_1600"
+            def Material "cB_albedo_1498_1270_0853"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_albedo_1600_1600_1600/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_albedo_1600_1600_1600/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_albedo_1600_1600_1600/Shader.outputs:out>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_albedo_1498_1270_0853/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_albedo_1498_1270_0853/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_albedo_1498_1270_0853/Shader.outputs:out>
 
                 def Shader "Shader"
                 {
@@ -154,11 +154,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 0.6
-                    color3f inputs:diffuse_color_constant = (0.6668, 0.5112, 0.326)
+                    color3f inputs:diffuse_color_constant = (0.4312, 0.2401, 0.0922)
                     asset inputs:diffuse_texture = @../../kit/realism/assets4/cartons/B_albedo.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.6, 1.6, 1.6)
+                    color3f inputs:diffuse_tint = (1.498, 1.27, 0.853)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/assets4/cartons/B_normal.jpg@ (
                         colorSpace = "raw"
@@ -172,11 +172,11 @@ over "World"
                 }
             }
 
-            def Material "cA_detail_0333_0703_1082"
+            def Material "cA_detail_0049_0211_0530"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cA_detail_0333_0703_1082/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cA_detail_0333_0703_1082/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cA_detail_0333_0703_1082/Shader.outputs:out>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cA_detail_0049_0211_0530/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cA_detail_0049_0211_0530/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cA_detail_0049_0211_0530/Shader.outputs:out>
 
                 def Shader "Shader"
                 {
@@ -184,11 +184,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 0.6
-                    color3f inputs:diffuse_color_constant = (0.1664, 0.3517, 0.5408)
+                    color3f inputs:diffuse_color_constant = (0.0243, 0.1056, 0.2649)
                     asset inputs:diffuse_texture = @../../kit/realism/assets4/cartons/A_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.333, 0.703, 1.082)
+                    color3f inputs:diffuse_tint = (0.049, 0.211, 0.53)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/assets4/cartons/A_normal.jpg@ (
                         colorSpace = "raw"
@@ -202,11 +202,11 @@ over "World"
                 }
             }
 
-            def Material "cB_detail_1781_1741_1639"
+            def Material "cB_detail_1528_1453_1267"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_detail_1781_1741_1639/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_detail_1781_1741_1639/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_detail_1781_1741_1639/Shader.outputs:out>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_detail_1528_1453_1267/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_detail_1528_1453_1267/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_detail_1528_1453_1267/Shader.outputs:out>
 
                 def Shader "Shader"
                 {
@@ -214,11 +214,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 0.6
-                    color3f inputs:diffuse_color_constant = (0.8904, 0.8707, 0.8195)
+                    color3f inputs:diffuse_color_constant = (0.7641, 0.7264, 0.6337)
                     asset inputs:diffuse_texture = @../../kit/realism/assets4/cartons/B_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.781, 1.741, 1.639)
+                    color3f inputs:diffuse_tint = (1.528, 1.453, 1.267)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/assets4/cartons/B_normal.jpg@ (
                         colorSpace = "raw"
@@ -232,11 +232,11 @@ over "World"
                 }
             }
 
-            def Material "cD_detail_1775_0834_0254"
+            def Material "cD_detail_1447_0277_0029"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cD_detail_1775_0834_0254/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cD_detail_1775_0834_0254/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cD_detail_1775_0834_0254/Shader.outputs:out>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cD_detail_1447_0277_0029/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cD_detail_1447_0277_0029/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cD_detail_1447_0277_0029/Shader.outputs:out>
 
                 def Shader "Shader"
                 {
@@ -244,11 +244,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 0.6
-                    color3f inputs:diffuse_color_constant = (0.8876, 0.4172, 0.1268)
+                    color3f inputs:diffuse_color_constant = (0.7237, 0.1386, 0.0143)
                     asset inputs:diffuse_texture = @../../kit/realism/assets4/cartons/D_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.775, 0.834, 0.254)
+                    color3f inputs:diffuse_tint = (1.447, 0.277, 0.029)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/assets4/cartons/D_normal.jpg@ (
                         colorSpace = "raw"
@@ -262,11 +262,11 @@ over "World"
                 }
             }
 
-            def Material "cB_detail_1729_1690_1591"
+            def Material "cB_detail_1483_1410_1230"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_detail_1729_1690_1591/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_detail_1729_1690_1591/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_detail_1729_1690_1591/Shader.outputs:out>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks4/cB_detail_1483_1410_1230/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks4/cB_detail_1483_1410_1230/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks4/cB_detail_1483_1410_1230/Shader.outputs:out>
 
                 def Shader "Shader"
                 {
@@ -274,11 +274,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 0.6
-                    color3f inputs:diffuse_color_constant = (0.8643, 0.8452, 0.7955)
+                    color3f inputs:diffuse_color_constant = (0.7417, 0.7051, 0.6151)
                     asset inputs:diffuse_texture = @../../kit/realism/assets4/cartons/B_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.729, 1.69, 1.591)
+                    color3f inputs:diffuse_tint = (1.483, 1.41, 1.23)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/assets4/cartons/B_normal.jpg@ (
                         colorSpace = "raw"
@@ -305,7 +305,7 @@ over "World"
                 float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
                 int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
                 int[] faceVertexIndices = [0, 1, 2, 1, 0, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11, 10, 11, 12, 10, 12, 13, 12, 14, 13, 15, 14, 12, 11, 9, 16, 17, 16, 9, 11, 18, 12, 15, 12, 18, 18, 11, 16, 18, 19, 15, 16, 19, 18, 20, 15, 19, 16, 17, 21, 16, 21, 19, 19, 22, 20, 21, 22, 19, 21, 17, 23, 23, 22, 21, 24, 23, 17, 22, 25, 20, 23, 25, 22, 20, 25, 26, 27, 23, 24, 23, 27, 25, 27, 24, 28, 29, 28, 24, 27, 30, 25, 30, 27, 28, 25, 30, 26, 28, 29, 31, 31, 29, 32, 32, 33, 31, 28, 34, 30, 28, 31, 34, 30, 34, 26, 31, 33, 34, 35, 26, 34, 35, 34, 33]
-                rel material:binding = </World/Dressing/Looks4/cD_board_1851_1843_1796>
+                rel material:binding = </World/Dressing/Looks4/cD_board_1678_1662_1567>
                 normal3f[] normals = [(-0.015738, -0.031477, -0.999381), (0.015738, 0.031477, -0.999381), (0.015738, -0.031477, -0.999381), (-0.015738, 0.031477, -0.999381), (-0.015738, 0.031477, 0.999381), (-0.015738, -0.031477, 0.999381), (0.015738, 0.031477, 0.999381), (0.015738, -0.031477, 0.999381), (0.015738, 0.031477, 0.999381), (0.015738, -0.031477, 0.999381), (0.998392, 0.031445, 0.047168), (0.998392, -0.031445, 0.047168), (0.998392, -0.031445, -0.047168), (0.998392, 0.031445, -0.047168), (0.015738, 0.031477, -0.999381), (0.015738, -0.031477, -0.999381), (0.015729, -0.998762, 0.047186), (-0.015738, -0.031477, 0.999381), (0.015729, -0.998762, -0.047186), (-0.015729, -0.998762, -0.047186), (-0.015738, -0.031477, -0.999381), (-0.015729, -0.998762, 0.047186), (-0.998392, -0.031445, -0.047168), (-0.998392, -0.031445, 0.047168), (-0.015738, 0.031477, 0.999381), (-0.998392, 0.031445, -0.047168), (-0.015738, 0.031477, -0.999381), (-0.998392, 0.031445, 0.047168), (-0.015729, 0.998762, 0.047186), (0.015738, 0.031477, 0.999381), (-0.015729, 0.998762, -0.047186), (0.015729, 0.998762, 0.047186), (0.998392, 0.031445, 0.047168), (0.998392, 0.031445, -0.047168), (0.015729, 0.998762, -0.047186), (0.015738, 0.031477, -0.999381)] (
                     interpolation = "vertex"
                 )
@@ -325,7 +325,7 @@ over "World"
                 float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
                 int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
                 int[] faceVertexIndices = [0, 1, 2, 1, 0, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11, 10, 11, 12, 10, 12, 13, 12, 14, 13, 15, 14, 12, 11, 9, 16, 17, 16, 9, 11, 18, 12, 15, 12, 18, 18, 11, 16, 18, 19, 15, 16, 19, 18, 20, 15, 19, 16, 17, 21, 16, 21, 19, 19, 22, 20, 21, 22, 19, 21, 17, 23, 23, 22, 21, 24, 23, 17, 22, 25, 20, 23, 25, 22, 20, 25, 26, 27, 23, 24, 23, 27, 25, 27, 24, 28, 29, 28, 24, 27, 30, 25, 30, 27, 28, 25, 30, 26, 28, 29, 31, 31, 29, 32, 32, 33, 31, 28, 34, 30, 28, 31, 34, 30, 34, 26, 31, 33, 34, 35, 26, 34, 35, 34, 33]
-                rel material:binding = </World/Dressing/Looks4/cD_detail_1820_1804_1749>
+                rel material:binding = </World/Dressing/Looks4/cD_detail_1614_1583_1476>
                 normal3f[] normals = [(-0.015738, -0.031477, -0.999381), (0.015738, 0.031477, -0.999381), (0.015738, -0.031477, -0.999381), (-0.015738, 0.031477, -0.999381), (-0.015738, 0.031477, 0.999381), (-0.015738, -0.031477, 0.999381), (0.015738, 0.031477, 0.999381), (0.015738, -0.031477, 0.999381), (0.015738, 0.031477, 0.999381), (0.015738, -0.031477, 0.999381), (0.998392, 0.031445, 0.047168), (0.998392, -0.031445, 0.047168), (0.998392, -0.031445, -0.047168), (0.998392, 0.031445, -0.047168), (0.015738, 0.031477, -0.999381), (0.015738, -0.031477, -0.999381), (0.015729, -0.998762, 0.047186), (-0.015738, -0.031477, 0.999381), (0.015729, -0.998762, -0.047186), (-0.015729, -0.998762, -0.047186), (-0.015738, -0.031477, -0.999381), (-0.015729, -0.998762, 0.047186), (-0.998392, -0.031445, -0.047168), (-0.998392, -0.031445, 0.047168), (-0.015738, 0.031477, 0.999381), (-0.998392, 0.031445, -0.047168), (-0.015738, 0.031477, -0.999381), (-0.998392, 0.031445, 0.047168), (-0.015729, 0.998762, 0.047186), (0.015738, 0.031477, 0.999381), (-0.015729, 0.998762, -0.047186), (0.015729, 0.998762, 0.047186), (0.998392, 0.031445, 0.047168), (0.998392, 0.031445, -0.047168), (0.015729, 0.998762, -0.047186), (0.015738, 0.031477, -0.999381)] (
                     interpolation = "vertex"
                 )
@@ -356,7 +356,7 @@ over "World"
                 float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
                 int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
                 int[] faceVertexIndices = [0, 1, 2, 1, 0, 3, 4, 5, 6, 5, 4, 7, 8, 9, 10, 9, 8, 11, 12, 9, 11, 9, 12, 13, 13, 12, 14, 15, 14, 12, 11, 8, 16, 17, 16, 8, 11, 18, 12, 15, 12, 18, 16, 18, 11, 18, 19, 15, 16, 19, 18, 20, 15, 19, 16, 17, 21, 21, 19, 16, 20, 19, 22, 21, 22, 19, 21, 17, 23, 23, 22, 21, 24, 23, 17, 22, 25, 20, 23, 25, 22, 26, 20, 25, 23, 24, 27, 25, 23, 27, 25, 28, 26, 27, 28, 25, 27, 24, 29, 29, 28, 27, 30, 29, 24, 28, 31, 26, 29, 31, 28, 32, 26, 31, 31, 33, 32, 29, 30, 34, 34, 31, 29, 34, 33, 31, 34, 30, 35, 35, 33, 34]
-                rel material:binding = </World/Dressing/Looks4/cB_detail_1900_1867_1760>
+                rel material:binding = </World/Dressing/Looks4/cB_detail_1692_1611_1410>
                 normal3f[] normals = [(-0.015744, -0.015744, -0.999752), (0.015744, 0.015744, -0.999752), (0.015744, -0.015744, -0.999752), (-0.015744, 0.015744, -0.999752), (-0.015744, -0.015744, 0.999752), (0.015744, 0.015744, 0.999752), (-0.015744, 0.015744, 0.999752), (0.015744, -0.015744, 0.999752), (0.015744, 0.015744, 0.999752), (-0.015744, 0.999752, 0.015744), (-0.015744, 0.015744, 0.999752), (0.015744, 0.999752, 0.015744), (0.015744, 0.999752, -0.015744), (-0.015744, 0.999752, -0.015744), (-0.015744, 0.015744, -0.999752), (0.015744, 0.015744, -0.999752), (0.999752, 0.015744, 0.015744), (0.015744, -0.015744, 0.999752), (0.999752, 0.015744, -0.015744), (0.999752, -0.015744, -0.015744), (0.015744, -0.015744, -0.999752), (0.999752, -0.015744, 0.015744), (0.015744, -0.999752, -0.015744), (0.015744, -0.999752, 0.015744), (-0.015744, -0.015744, 0.999752), (-0.015744, -0.999752, -0.015744), (-0.015744, -0.015744, -0.999752), (-0.015744, -0.999752, 0.015744), (-0.999752, -0.015744, -0.015744), (-0.999752, -0.015744, 0.015744), (-0.015744, 0.015744, 0.999752), (-0.999752, 0.015744, -0.015744), (-0.015744, 0.015744, -0.999752), (-0.015744, 0.999752, -0.015744), (-0.999752, 0.015744, 0.015744), (-0.015744, 0.999752, 0.015744)] (
                     interpolation = "vertex"
                 )
@@ -399,7 +399,7 @@ over "World"
                 float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
                 int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
                 int[] faceVertexIndices = [0, 1, 2, 1, 0, 3, 4, 5, 6, 5, 4, 7, 8, 9, 10, 9, 8, 11, 12, 9, 11, 9, 12, 13, 13, 12, 14, 15, 14, 12, 11, 8, 16, 17, 16, 8, 11, 18, 12, 15, 12, 18, 16, 18, 11, 18, 19, 15, 16, 19, 18, 20, 15, 19, 16, 17, 21, 21, 19, 16, 20, 19, 22, 21, 22, 19, 21, 17, 23, 23, 22, 21, 24, 23, 17, 22, 25, 20, 23, 25, 22, 26, 20, 25, 23, 24, 27, 25, 23, 27, 25, 28, 26, 27, 28, 25, 27, 24, 29, 29, 28, 27, 30, 29, 24, 28, 31, 26, 29, 31, 28, 32, 26, 31, 31, 33, 32, 29, 30, 34, 34, 31, 29, 34, 33, 31, 34, 30, 35, 35, 33, 34]
-                rel material:binding = </World/Dressing/Looks4/cB_detail_1632_0767_0233>
+                rel material:binding = </World/Dressing/Looks4/cB_detail_1330_0255_0026>
                 normal3f[] normals = [(0.015744, 0.015744, -0.999752), (-0.015744, -0.015744, -0.999752), (-0.015744, 0.015744, -0.999752), (0.015744, -0.015744, -0.999752), (0.015744, 0.015744, 0.999752), (-0.015744, -0.015744, 0.999752), (0.015744, -0.015744, 0.999752), (-0.015744, 0.015744, 0.999752), (-0.015744, -0.015744, 0.999752), (0.015744, -0.999752, 0.015744), (0.015744, -0.015744, 0.999752), (-0.015744, -0.999752, 0.015744), (-0.015744, -0.999752, -0.015744), (0.015744, -0.999752, -0.015744), (0.015744, -0.015744, -0.999752), (-0.015744, -0.015744, -0.999752), (-0.999752, -0.015744, 0.015744), (-0.015744, 0.015744, 0.999752), (-0.999752, -0.015744, -0.015744), (-0.999752, 0.015744, -0.015744), (-0.015744, 0.015744, -0.999752), (-0.999752, 0.015744, 0.015744), (-0.015744, 0.999752, -0.015744), (-0.015744, 0.999752, 0.015744), (0.015744, 0.015744, 0.999752), (0.015744, 0.999752, -0.015744), (0.015744, 0.015744, -0.999752), (0.015744, 0.999752, 0.015744), (0.999752, 0.015744, -0.015744), (0.999752, 0.015744, 0.015744), (0.015744, -0.015744, 0.999752), (0.999752, -0.015744, -0.015744), (0.015744, -0.015744, -0.999752), (0.015744, -0.999752, -0.015744), (0.999752, -0.015744, 0.015744), (0.015744, -0.999752, 0.015744)] (
                     interpolation = "vertex"
                 )
@@ -442,7 +442,7 @@ over "World"
                 float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
                 int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
                 int[] faceVertexIndices = [0, 1, 2, 1, 0, 3, 4, 5, 6, 5, 4, 7, 8, 9, 10, 9, 8, 11, 12, 9, 11, 9, 12, 13, 13, 12, 14, 15, 14, 12, 11, 8, 16, 17, 16, 8, 11, 18, 12, 15, 12, 18, 16, 18, 11, 18, 19, 15, 16, 19, 18, 20, 15, 19, 16, 17, 21, 21, 19, 16, 20, 19, 22, 21, 22, 19, 21, 17, 23, 23, 22, 21, 24, 23, 17, 22, 25, 20, 23, 25, 22, 26, 20, 25, 23, 24, 27, 25, 23, 27, 25, 28, 26, 27, 28, 25, 27, 24, 29, 29, 28, 27, 30, 29, 24, 28, 31, 26, 29, 31, 28, 32, 26, 31, 31, 33, 32, 29, 30, 34, 34, 31, 29, 34, 33, 31, 34, 30, 35, 35, 33, 34]
-                rel material:binding = </World/Dressing/Looks4/cB_albedo_1600_1600_1600>
+                rel material:binding = </World/Dressing/Looks4/cB_albedo_1498_1270_0853>
                 normal3f[] normals = [(-0.015744, -0.015744, -0.999752), (0.015744, 0.015744, -0.999752), (0.015744, -0.015744, -0.999752), (-0.015744, 0.015744, -0.999752), (-0.015744, -0.015744, 0.999752), (0.015744, 0.015744, 0.999752), (-0.015744, 0.015744, 0.999752), (0.015744, -0.015744, 0.999752), (0.015744, 0.015744, 0.999752), (-0.015744, 0.999752, 0.015744), (-0.015744, 0.015744, 0.999752), (0.015744, 0.999752, 0.015744), (0.015744, 0.999752, -0.015744), (-0.015744, 0.999752, -0.015744), (-0.015744, 0.015744, -0.999752), (0.015744, 0.015744, -0.999752), (0.999752, 0.015744, 0.015744), (0.015744, -0.015744, 0.999752), (0.999752, 0.015744, -0.015744), (0.999752, -0.015744, -0.015744), (0.015744, -0.015744, -0.999752), (0.999752, -0.015744, 0.015744), (0.015744, -0.999752, -0.015744), (0.015744, -0.999752, 0.015744), (-0.015744, -0.015744, 0.999752), (-0.015744, -0.999752, -0.015744), (-0.015744, -0.015744, -0.999752), (-0.015744, -0.999752, 0.015744), (-0.999752, -0.015744, -0.015744), (-0.999752, -0.015744, 0.015744), (-0.015744, 0.015744, 0.999752), (-0.999752, 0.015744, -0.015744), (-0.015744, 0.015744, -0.999752), (-0.015744, 0.999752, -0.015744), (-0.999752, 0.015744, 0.015744), (-0.015744, 0.999752, 0.015744)] (
                     interpolation = "vertex"
                 )
@@ -485,7 +485,7 @@ over "World"
                 float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
                 int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
                 int[] faceVertexIndices = [0, 1, 2, 1, 0, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 11, 10, 9, 12, 10, 11, 13, 10, 12, 12, 14, 13, 14, 12, 15, 9, 16, 11, 12, 11, 17, 17, 15, 12, 17, 11, 16, 9, 18, 16, 19, 15, 17, 17, 16, 19, 15, 19, 20, 21, 16, 18, 19, 16, 21, 18, 22, 21, 19, 21, 23, 23, 20, 19, 23, 21, 22, 18, 24, 22, 25, 20, 23, 23, 22, 25, 20, 25, 26, 27, 22, 24, 25, 22, 27, 28, 27, 24, 24, 29, 28, 25, 27, 30, 30, 26, 25, 30, 27, 28, 31, 26, 30, 30, 28, 31, 26, 31, 32, 33, 32, 31, 31, 28, 34, 31, 34, 33, 34, 28, 29, 33, 34, 35, 35, 34, 29]
-                rel material:binding = </World/Dressing/Looks4/cA_detail_0333_0703_1082>
+                rel material:binding = </World/Dressing/Looks4/cA_detail_0049_0211_0530>
                 normal3f[] normals = [(-0.007873, -0.015746, -0.999845), (0.007873, 0.015746, -0.999845), (0.007873, -0.015746, -0.999845), (-0.007873, 0.015746, -0.999845), (-0.007873, 0.015746, 0.999845), (-0.007873, -0.015746, 0.999845), (0.007873, 0.015746, 0.999845), (0.007873, -0.015746, 0.999845), (-0.007873, -0.015746, -0.999845), (0.007873, -0.015746, -0.999845), (-0.007873, -0.999845, -0.015746), (0.007873, -0.999845, -0.015746), (0.007873, -0.999845, 0.015746), (-0.007873, -0.999845, 0.015746), (-0.007873, -0.015746, 0.999845), (0.007873, -0.015746, 0.999845), (0.999752, -0.015744, -0.015744), (0.999752, -0.015744, 0.015744), (0.007873, 0.015746, -0.999845), (0.999752, 0.015744, 0.015744), (0.007873, 0.015746, 0.999845), (0.999752, 0.015744, -0.015744), (0.007873, 0.999845, -0.015746), (0.007873, 0.999845, 0.015746), (-0.007873, 0.015746, -0.999845), (-0.007873, 0.999845, 0.015746), (-0.007873, 0.015746, 0.999845), (-0.007873, 0.999845, -0.015746), (-0.999752, 0.015744, -0.015744), (-0.007873, -0.015746, -0.999845), (-0.999752, 0.015744, 0.015744), (-0.999752, -0.015744, 0.015744), (-0.007873, -0.015746, 0.999845), (-0.007873, -0.999845, 0.015746), (-0.999752, -0.015744, -0.015744), (-0.007873, -0.999845, -0.015746)] (
                     interpolation = "vertex"
                 )
@@ -528,7 +528,7 @@ over "World"
                 float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
                 int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
                 int[] faceVertexIndices = [0, 1, 2, 1, 0, 3, 4, 5, 6, 5, 4, 7, 8, 9, 10, 9, 8, 11, 12, 9, 11, 9, 12, 13, 13, 12, 14, 15, 14, 12, 11, 8, 16, 17, 16, 8, 11, 18, 12, 15, 12, 18, 16, 18, 11, 18, 19, 15, 16, 19, 18, 20, 15, 19, 16, 17, 21, 21, 19, 16, 20, 19, 22, 21, 22, 19, 21, 17, 23, 23, 22, 21, 24, 23, 17, 22, 25, 20, 23, 25, 22, 26, 20, 25, 23, 24, 27, 25, 23, 27, 25, 28, 26, 27, 28, 25, 27, 24, 29, 29, 28, 27, 30, 29, 24, 28, 31, 26, 29, 31, 28, 32, 26, 31, 31, 33, 32, 29, 30, 34, 34, 31, 29, 34, 33, 31, 34, 30, 35, 35, 33, 34]
-                rel material:binding = </World/Dressing/Looks4/cB_detail_1781_1741_1639>
+                rel material:binding = </World/Dressing/Looks4/cB_detail_1528_1453_1267>
                 normal3f[] normals = [(-0.015744, -0.015744, -0.999752), (0.015744, 0.015744, -0.999752), (0.015744, -0.015744, -0.999752), (-0.015744, 0.015744, -0.999752), (-0.015744, -0.015744, 0.999752), (0.015744, 0.015744, 0.999752), (-0.015744, 0.015744, 0.999752), (0.015744, -0.015744, 0.999752), (0.015744, 0.015744, 0.999752), (-0.015744, 0.999752, 0.015744), (-0.015744, 0.015744, 0.999752), (0.015744, 0.999752, 0.015744), (0.015744, 0.999752, -0.015744), (-0.015744, 0.999752, -0.015744), (-0.015744, 0.015744, -0.999752), (0.015744, 0.015744, -0.999752), (0.999752, 0.015744, 0.015744), (0.015744, -0.015744, 0.999752), (0.999752, 0.015744, -0.015744), (0.999752, -0.015744, -0.015744), (0.015744, -0.015744, -0.999752), (0.999752, -0.015744, 0.015744), (0.015744, -0.999752, -0.015744), (0.015744, -0.999752, 0.015744), (-0.015744, -0.015744, 0.999752), (-0.015744, -0.999752, -0.015744), (-0.015744, -0.015744, -0.999752), (-0.015744, -0.999752, 0.015744), (-0.999752, -0.015744, -0.015744), (-0.999752, -0.015744, 0.015744), (-0.015744, 0.015744, 0.999752), (-0.999752, 0.015744, -0.015744), (-0.015744, 0.015744, -0.999752), (-0.015744, 0.999752, -0.015744), (-0.999752, 0.015744, 0.015744), (-0.015744, 0.999752, 0.015744)] (
                     interpolation = "vertex"
                 )
@@ -571,7 +571,7 @@ over "World"
                 float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
                 int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
                 int[] faceVertexIndices = [0, 1, 2, 1, 0, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11, 10, 11, 12, 10, 12, 13, 12, 14, 13, 15, 14, 12, 11, 9, 16, 17, 16, 9, 11, 18, 12, 15, 12, 18, 18, 11, 16, 18, 19, 15, 16, 19, 18, 20, 15, 19, 16, 17, 21, 16, 21, 19, 19, 22, 20, 21, 22, 19, 21, 17, 23, 23, 22, 21, 24, 23, 17, 22, 25, 20, 23, 25, 22, 20, 25, 26, 27, 23, 24, 23, 27, 25, 27, 24, 28, 29, 28, 24, 27, 30, 25, 30, 27, 28, 25, 30, 26, 28, 29, 31, 31, 29, 32, 32, 33, 31, 28, 34, 30, 28, 31, 34, 30, 34, 26, 31, 33, 34, 35, 26, 34, 35, 34, 33]
-                rel material:binding = </World/Dressing/Looks4/cD_detail_1775_0834_0254>
+                rel material:binding = </World/Dressing/Looks4/cD_detail_1447_0277_0029>
                 normal3f[] normals = [(-0.015738, -0.031477, -0.999381), (0.015738, 0.031477, -0.999381), (0.015738, -0.031477, -0.999381), (-0.015738, 0.031477, -0.999381), (-0.015738, 0.031477, 0.999381), (-0.015738, -0.031477, 0.999381), (0.015738, 0.031477, 0.999381), (0.015738, -0.031477, 0.999381), (0.015738, 0.031477, 0.999381), (0.015738, -0.031477, 0.999381), (0.998392, 0.031445, 0.047168), (0.998392, -0.031445, 0.047168), (0.998392, -0.031445, -0.047168), (0.998392, 0.031445, -0.047168), (0.015738, 0.031477, -0.999381), (0.015738, -0.031477, -0.999381), (0.015729, -0.998762, 0.047186), (-0.015738, -0.031477, 0.999381), (0.015729, -0.998762, -0.047186), (-0.015729, -0.998762, -0.047186), (-0.015738, -0.031477, -0.999381), (-0.015729, -0.998762, 0.047186), (-0.998392, -0.031445, -0.047168), (-0.998392, -0.031445, 0.047168), (-0.015738, 0.031477, 0.999381), (-0.998392, 0.031445, -0.047168), (-0.015738, 0.031477, -0.999381), (-0.998392, 0.031445, 0.047168), (-0.015729, 0.998762, 0.047186), (0.015738, 0.031477, 0.999381), (-0.015729, 0.998762, -0.047186), (0.015729, 0.998762, 0.047186), (0.998392, 0.031445, 0.047168), (0.998392, 0.031445, -0.047168), (0.015729, 0.998762, -0.047186), (0.015738, 0.031477, -0.999381)] (
                     interpolation = "vertex"
                 )
@@ -614,7 +614,7 @@ over "World"
                 float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
                 int[] faceVertexCounts = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
                 int[] faceVertexIndices = [0, 1, 2, 1, 0, 3, 4, 5, 6, 5, 4, 7, 8, 9, 10, 9, 8, 11, 12, 9, 11, 9, 12, 13, 13, 12, 14, 15, 14, 12, 11, 8, 16, 17, 16, 8, 11, 18, 12, 15, 12, 18, 16, 18, 11, 18, 19, 15, 16, 19, 18, 20, 15, 19, 16, 17, 21, 21, 19, 16, 20, 19, 22, 21, 22, 19, 21, 17, 23, 23, 22, 21, 24, 23, 17, 22, 25, 20, 23, 25, 22, 26, 20, 25, 23, 24, 27, 25, 23, 27, 25, 28, 26, 27, 28, 25, 27, 24, 29, 29, 28, 27, 30, 29, 24, 28, 31, 26, 29, 31, 28, 32, 26, 31, 31, 33, 32, 29, 30, 34, 34, 31, 29, 34, 33, 31, 34, 30, 35, 35, 33, 34]
-                rel material:binding = </World/Dressing/Looks4/cB_detail_1729_1690_1591>
+                rel material:binding = </World/Dressing/Looks4/cB_detail_1483_1410_1230>
                 normal3f[] normals = [(-0.015744, -0.015744, -0.999752), (0.015744, 0.015744, -0.999752), (0.015744, -0.015744, -0.999752), (-0.015744, 0.015744, -0.999752), (-0.015744, -0.015744, 0.999752), (0.015744, 0.015744, 0.999752), (-0.015744, 0.015744, 0.999752), (0.015744, -0.015744, 0.999752), (0.015744, 0.015744, 0.999752), (-0.015744, 0.999752, 0.015744), (-0.015744, 0.015744, 0.999752), (0.015744, 0.999752, 0.015744), (0.015744, 0.999752, -0.015744), (-0.015744, 0.999752, -0.015744), (-0.015744, 0.015744, -0.999752), (0.015744, 0.015744, -0.999752), (0.999752, 0.015744, 0.015744), (0.015744, -0.015744, 0.999752), (0.999752, 0.015744, -0.015744), (0.999752, -0.015744, -0.015744), (0.015744, -0.015744, -0.999752), (0.999752, -0.015744, 0.015744), (0.015744, -0.999752, -0.015744), (0.015744, -0.999752, 0.015744), (-0.015744, -0.015744, 0.999752), (-0.015744, -0.999752, -0.015744), (-0.015744, -0.015744, -0.999752), (-0.015744, -0.999752, 0.015744), (-0.999752, -0.015744, -0.015744), (-0.999752, -0.015744, 0.015744), (-0.015744, 0.015744, 0.999752), (-0.999752, 0.015744, -0.015744), (-0.015744, 0.015744, -0.999752), (-0.015744, 0.999752, -0.015744), (-0.999752, 0.015744, 0.015744), (-0.015744, 0.999752, 0.015744)] (
                     interpolation = "vertex"
                 )

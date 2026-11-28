@@ -9,12 +9,12 @@ over "World"
     {
         def "Looks"
         {
-            def Material "s_concrete_08400_08400_08200_55_0"
+            def Material "s_concrete_02945_02945_02800_55_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_concrete_08400_08400_08200_55_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_concrete_08400_08400_08200_55_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_concrete_08400_08400_08200_55_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_concrete_08400_08400_08200_55_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_concrete_02945_02945_02800_55_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_concrete_02945_02945_02800_55_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_concrete_02945_02945_02800_55_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_concrete_02945_02945_02800_55_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -22,11 +22,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.42, 0.42, 0.41)
+                    color3f inputs:diffuse_color_constant = (0.14731899, 0.14731899, 0.13998489)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/concrete_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.84, 0.84, 0.82)
+                    color3f inputs:diffuse_tint = (0.2946, 0.2946, 0.28)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/concrete_normal.jpg@ (
                         colorSpace = "raw"
@@ -45,18 +45,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.42, 0.42, 0.41)
+                    color3f inputs:diffuseColor = (0.14731899, 0.14731899, 0.13998489)
                     float inputs:roughness = 0.62500006
                     token outputs:surface
                 }
             }
 
-            def Material "s_fabric_02353_02431_02587_79_0"
+            def Material "s_fabric_00260_00274_00304_79_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_fabric_02353_02431_02587_79_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_fabric_02353_02431_02587_79_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_fabric_02353_02431_02587_79_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_fabric_02353_02431_02587_79_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_fabric_00260_00274_00304_79_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_fabric_00260_00274_00304_79_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_fabric_00260_00274_00304_79_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_fabric_00260_00274_00304_79_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -64,11 +64,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.117647, 0.121569, 0.129412)
+                    color3f inputs:diffuse_color_constant = (0.012983021, 0.013702152, 0.01520856)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/fabric_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.2353, 0.2431, 0.2588)
+                    color3f inputs:diffuse_tint = (0.026, 0.0274, 0.0304)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/fabric_normal.jpg@ (
                         colorSpace = "raw"
@@ -87,18 +87,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.117647, 0.121569, 0.129412)
+                    color3f inputs:diffuseColor = (0.012983021, 0.013702152, 0.01520856)
                     float inputs:roughness = 1
                     token outputs:surface
                 }
             }
 
-            def Material "s_coated_04784_05175_05568_44_0"
+            def Material "s_coated_00932_01090_01260_44_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -106,11 +106,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.239216, 0.258824, 0.278431)
+                    color3f inputs:diffuse_color_constant = (0.046665207, 0.054480467, 0.06300985)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/coated_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.4784, 0.5176, 0.5569)
+                    color3f inputs:diffuse_tint = (0.0933, 0.109, 0.126)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/coated_normal.jpg@ (
                         colorSpace = "raw"
@@ -129,18 +129,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.239216, 0.258824, 0.278431)
+                    color3f inputs:diffuseColor = (0.046665207, 0.054480467, 0.06300985)
                     float inputs:roughness = 0.37499997
                     token outputs:surface
                 }
             }
 
-            def Material "s_brushed_14510_14902_15216_15_9"
+            def Material "s_brushed_09703_10298_10790_15_9"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_brushed_14510_14902_15216_15_9/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_brushed_14510_14902_15216_15_9/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_brushed_14510_14902_15216_15_9/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_brushed_14510_14902_15216_15_9/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_brushed_09703_10298_10790_15_9/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_brushed_09703_10298_10790_15_9/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_brushed_09703_10298_10790_15_9/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_brushed_09703_10298_10790_15_9/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -148,11 +148,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.72549, 0.745098, 0.760784)
+                    color3f inputs:diffuse_color_constant = (0.48514962, 0.5149176, 0.53947896)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/brushed_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.451, 1.4902, 1.5216)
+                    color3f inputs:diffuse_tint = (0.9703, 1.0298, 1.079)
                     float inputs:metallic_constant = 0.95
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/brushed_normal.jpg@ (
                         colorSpace = "raw"
@@ -171,18 +171,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.72549, 0.745098, 0.760784)
+                    color3f inputs:diffuseColor = (0.48514962, 0.5149176, 0.53947896)
                     float inputs:roughness = 0
                     token outputs:surface
                 }
             }
 
-            def Material "s_cardboard_18196_17961_17255_79_0"
+            def Material "s_cardboard_16138_15671_14314_79_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_18196_17961_17255_79_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_18196_17961_17255_79_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_18196_17961_17255_79_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_18196_17961_17255_79_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_16138_15671_14314_79_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_16138_15671_14314_79_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_16138_15671_14314_79_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_16138_15671_14314_79_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -190,11 +190,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.909804, 0.898039, 0.862745)
+                    color3f inputs:diffuse_color_constant = (0.8069524, 0.7835373, 0.7156933)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/cardboard_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.8196, 1.7961, 1.7255)
+                    color3f inputs:diffuse_tint = (1.6139, 1.5671, 1.4314)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/cardboard_normal.jpg@ (
                         colorSpace = "raw"
@@ -213,18 +213,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.909804, 0.898039, 0.862745)
+                    color3f inputs:diffuseColor = (0.8069524, 0.7835373, 0.7156933)
                     float inputs:roughness = 1
                     token outputs:surface
                 }
             }
 
-            def Material "s_cardboard_12863_10196_07059_79_0"
+            def Material "s_cardboard_07425_04465_02044_79_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -232,11 +232,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.643137, 0.509804, 0.352941)
+                    color3f inputs:diffuse_color_constant = (0.37123734, 0.22322804, 0.10224163)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/cardboard_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.2863, 1.0196, 0.7059)
+                    color3f inputs:diffuse_tint = (0.7425, 0.4465, 0.2045)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/cardboard_normal.jpg@ (
                         colorSpace = "raw"
@@ -255,18 +255,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.643137, 0.509804, 0.352941)
+                    color3f inputs:diffuseColor = (0.37123734, 0.22322804, 0.10224163)
                     float inputs:roughness = 1
                     token outputs:surface
                 }
             }
 
-            def Material "s_cardboard_17255_17098_16471_79_0"
+            def Material "s_cardboard_14314_14021_12890_79_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_17255_17098_16471_79_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_17255_17098_16471_79_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_17255_17098_16471_79_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_17255_17098_16471_79_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_14314_14021_12890_79_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_14314_14021_12890_79_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_14314_14021_12890_79_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_14314_14021_12890_79_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -274,11 +274,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.862745, 0.854902, 0.823529)
+                    color3f inputs:diffuse_color_constant = (0.7156933, 0.701102, 0.644479)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/cardboard_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.7255, 1.7098, 1.6471)
+                    color3f inputs:diffuse_tint = (1.4314, 1.4022, 1.289)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/cardboard_normal.jpg@ (
                         colorSpace = "raw"
@@ -297,18 +297,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.862745, 0.854902, 0.823529)
+                    color3f inputs:diffuseColor = (0.7156933, 0.701102, 0.644479)
                     float inputs:roughness = 1
                     token outputs:surface
                 }
             }
 
-            def Material "s_coated_03608_07451_10824_55_0"
+            def Material "s_coated_00546_02289_05083_55_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_03608_07451_10824_55_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_03608_07451_10824_55_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_03608_07451_10824_55_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_coated_03608_07451_10824_55_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_00546_02289_05083_55_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_00546_02289_05083_55_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_00546_02289_05083_55_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_coated_00546_02289_05083_55_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -316,11 +316,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.180392, 0.372549, 0.541176)
+                    color3f inputs:diffuse_color_constant = (0.027320847, 0.11443536, 0.25415164)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/coated_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.3608, 0.7451, 1.0824)
+                    color3f inputs:diffuse_tint = (0.0546, 0.2289, 0.5083)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/coated_normal.jpg@ (
                         colorSpace = "raw"
@@ -339,18 +339,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.180392, 0.372549, 0.541176)
+                    color3f inputs:diffuseColor = (0.027320847, 0.11443536, 0.25415164)
                     float inputs:roughness = 0.62500006
                     token outputs:surface
                 }
             }
 
-            def Material "s_plastic_17020_14431_02431_44_0"
+            def Material "s_plastic_13877_09586_00274_44_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_plastic_17020_14431_02431_44_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_plastic_17020_14431_02431_44_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_plastic_17020_14431_02431_44_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_plastic_17020_14431_02431_44_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_plastic_13877_09586_00274_44_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_plastic_13877_09586_00274_44_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_plastic_13877_09586_00274_44_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_plastic_13877_09586_00274_44_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -358,11 +358,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.85098, 0.721569, 0.121569)
+                    color3f inputs:diffuse_color_constant = (0.693871, 0.47932073, 0.013702152)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/plastic_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.702, 1.4431, 0.2431)
+                    color3f inputs:diffuse_tint = (1.3877, 0.9586, 0.0274)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/plastic_normal.jpg@ (
                         colorSpace = "raw"
@@ -381,18 +381,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.85098, 0.721569, 0.121569)
+                    color3f inputs:diffuseColor = (0.693871, 0.47932073, 0.013702152)
                     float inputs:roughness = 0.375
                     token outputs:surface
                 }
             }
 
-            def Material "s_coated_07137_07608_08078_44_0"
+            def Material "s_coated_02092_02391_02713_44_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_07137_07608_08078_44_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_07137_07608_08078_44_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_07137_07608_08078_44_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_coated_07137_07608_08078_44_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_02092_02391_02713_44_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_02092_02391_02713_44_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_02092_02391_02713_44_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_coated_02092_02391_02713_44_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -400,11 +400,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.356863, 0.380392, 0.403922)
+                    color3f inputs:diffuse_color_constant = (0.104616635, 0.119538315, 0.13563363)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/coated_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.7137, 0.7608, 0.8078)
+                    color3f inputs:diffuse_tint = (0.2092, 0.2391, 0.2713)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/coated_normal.jpg@ (
                         colorSpace = "raw"
@@ -423,18 +423,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.356863, 0.380392, 0.403922)
+                    color3f inputs:diffuseColor = (0.104616635, 0.119538315, 0.13563363)
                     float inputs:roughness = 0.37499997
                     token outputs:surface
                 }
             }
 
-            def Material "s_block_14510_14353_13647_85_0"
+            def Material "s_block_09703_09471_08465_85_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_block_14510_14353_13647_85_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_block_14510_14353_13647_85_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_block_14510_14353_13647_85_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_block_14510_14353_13647_85_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_block_09703_09471_08465_85_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_block_09703_09471_08465_85_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_block_09703_09471_08465_85_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_block_09703_09471_08465_85_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -442,11 +442,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.72549, 0.717647, 0.682353)
+                    color3f inputs:diffuse_color_constant = (0.48514962, 0.47353142, 0.42326778)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/block_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.451, 1.4353, 1.3647)
+                    color3f inputs:diffuse_tint = (0.9703, 0.9471, 0.8465)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/block_normal.jpg@ (
                         colorSpace = "raw"
@@ -465,18 +465,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.72549, 0.717647, 0.682353)
+                    color3f inputs:diffuseColor = (0.48514962, 0.47353142, 0.42326778)
                     float inputs:roughness = 1
                     token outputs:surface
                 }
             }
 
-            def Material "s_stainless_04627_05804_06824_44_5"
+            def Material "s_stainless_00875_01370_01906_44_5"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_04627_05804_06824_44_5/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_04627_05804_06824_44_5/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_04627_05804_06824_44_5/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_04627_05804_06824_44_5/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_00875_01370_01906_44_5/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_00875_01370_01906_44_5/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_00875_01370_01906_44_5/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_00875_01370_01906_44_5/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -484,11 +484,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.231373, 0.290196, 0.341176)
+                    color3f inputs:diffuse_color_constant = (0.043735195, 0.06847813, 0.09530719)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/stainless_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.4627, 0.5804, 0.6824)
+                    color3f inputs:diffuse_tint = (0.0875, 0.137, 0.1906)
                     float inputs:metallic_constant = 0.5
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/stainless_normal.jpg@ (
                         colorSpace = "raw"
@@ -507,18 +507,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.231373, 0.290196, 0.341176)
+                    color3f inputs:diffuseColor = (0.043735195, 0.06847813, 0.09530719)
                     float inputs:roughness = 0.37499997
                     token outputs:surface
                 }
             }
 
-            def Material "s_stainless_12078_12706_13176_44_5"
+            def Material "s_stainless_06463_07226_07831_44_5"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_12078_12706_13176_44_5/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_12078_12706_13176_44_5/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_12078_12706_13176_44_5/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_12078_12706_13176_44_5/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_06463_07226_07831_44_5/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_06463_07226_07831_44_5/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_06463_07226_07831_44_5/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_06463_07226_07831_44_5/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -526,11 +526,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.603922, 0.635294, 0.658824)
+                    color3f inputs:diffuse_color_constant = (0.32314372, 0.36130667, 0.39157313)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/stainless_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.2078, 1.2706, 1.3176)
+                    color3f inputs:diffuse_tint = (0.6463, 0.7226, 0.7831)
                     float inputs:metallic_constant = 0.5
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/stainless_normal.jpg@ (
                         colorSpace = "raw"
@@ -549,18 +549,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.603922, 0.635294, 0.658824)
+                    color3f inputs:diffuseColor = (0.32314372, 0.36130667, 0.39157313)
                     float inputs:roughness = 0.37499997
                     token outputs:surface
                 }
             }
 
-            def Material "s_cardboard_18275_18039_17255_79_0"
+            def Material "s_cardboard_16297_15826_14314_79_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_18275_18039_17255_79_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_18275_18039_17255_79_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_18275_18039_17255_79_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_18275_18039_17255_79_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_16297_15826_14314_79_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_16297_15826_14314_79_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_16297_15826_14314_79_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_16297_15826_14314_79_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -568,11 +568,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.913725, 0.901961, 0.862745)
+                    color3f inputs:diffuse_color_constant = (0.8148456, 0.79129845, 0.7156933)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/cardboard_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.8275, 1.8039, 1.7255)
+                    color3f inputs:diffuse_tint = (1.6297, 1.5826, 1.4314)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/cardboard_normal.jpg@ (
                         colorSpace = "raw"
@@ -591,18 +591,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.913725, 0.901961, 0.862745)
+                    color3f inputs:diffuseColor = (0.8148456, 0.79129845, 0.7156933)
                     float inputs:roughness = 1
                     token outputs:surface
                 }
             }
 
-            def Material "s_cardboard_18902_18745_18196_79_0"
+            def Material "s_cardboard_17592_17263_16138_79_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_18902_18745_18196_79_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_18902_18745_18196_79_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_18902_18745_18196_79_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_18902_18745_18196_79_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_17592_17263_16138_79_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_17592_17263_16138_79_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_17592_17263_16138_79_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_17592_17263_16138_79_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -610,11 +610,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.945098, 0.937255, 0.909804)
+                    color3f inputs:diffuse_color_constant = (0.8796223, 0.86315745, 0.8069524)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/cardboard_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.8902, 1.8745, 1.8196)
+                    color3f inputs:diffuse_tint = (1.7592, 1.7263, 1.6139)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/cardboard_normal.jpg@ (
                         colorSpace = "raw"
@@ -633,18 +633,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.945098, 0.937255, 0.909804)
+                    color3f inputs:diffuseColor = (0.8796223, 0.86315745, 0.8069524)
                     float inputs:roughness = 1
                     token outputs:surface
                 }
             }
 
-            def Material "s_stainless_07294_08314_09020_44_5"
+            def Material "s_stainless_02189_02883_03429_44_5"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_07294_08314_09020_44_5/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_07294_08314_09020_44_5/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_07294_08314_09020_44_5/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_07294_08314_09020_44_5/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_02189_02883_03429_44_5/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_02189_02883_03429_44_5/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_02189_02883_03429_44_5/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_02189_02883_03429_44_5/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -652,11 +652,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.364706, 0.415686, 0.45098)
+                    color3f inputs:diffuse_color_constant = (0.10946179, 0.14412828, 0.1714408)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/stainless_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.7294, 0.8314, 0.902)
+                    color3f inputs:diffuse_tint = (0.2189, 0.2883, 0.3429)
                     float inputs:metallic_constant = 0.5
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/stainless_normal.jpg@ (
                         colorSpace = "raw"
@@ -675,18 +675,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.364706, 0.415686, 0.45098)
+                    color3f inputs:diffuseColor = (0.10946179, 0.14412828, 0.1714408)
                     float inputs:roughness = 0.37499997
                     token outputs:surface
                 }
             }
 
-            def Material "s_stainless_15765_16000_16157_44_5"
+            def Material "s_stainless_11681_12077_12344_44_5"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_15765_16000_16157_44_5/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_15765_16000_16157_44_5/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_15765_16000_16157_44_5/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_15765_16000_16157_44_5/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_11681_12077_12344_44_5/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_11681_12077_12344_44_5/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_11681_12077_12344_44_5/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_11681_12077_12344_44_5/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -694,11 +694,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.788235, 0.8, 0.807843)
+                    color3f inputs:diffuse_color_constant = (0.58407795, 0.60382736, 0.6172064)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/stainless_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.5765, 1.6, 1.6157)
+                    color3f inputs:diffuse_tint = (1.1682, 1.2077, 1.2344)
                     float inputs:metallic_constant = 0.5
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/stainless_normal.jpg@ (
                         colorSpace = "raw"
@@ -717,18 +717,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.788235, 0.8, 0.807843)
+                    color3f inputs:diffuseColor = (0.58407795, 0.60382736, 0.6172064)
                     float inputs:roughness = 0.37499997
                     token outputs:surface
                 }
             }
 
-            def Material "s_plastic_09569_03294_02824_50_0"
+            def Material "s_plastic_03892_00463_00353_50_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_plastic_09569_03294_02824_50_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_plastic_09569_03294_02824_50_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_plastic_09569_03294_02824_50_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_plastic_09569_03294_02824_50_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_plastic_03892_00463_00353_50_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_plastic_03892_00463_00353_50_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_plastic_03892_00463_00353_50_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_plastic_03892_00463_00353_50_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -736,11 +736,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.478431, 0.164706, 0.141176)
+                    color3f inputs:diffuse_color_constant = (0.1946175, 0.023153398, 0.017641854)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/plastic_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.9569, 0.3294, 0.2824)
+                    color3f inputs:diffuse_tint = (0.3892, 0.0463, 0.0353)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/plastic_normal.jpg@ (
                         colorSpace = "raw"
@@ -759,18 +759,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.478431, 0.164706, 0.141176)
+                    color3f inputs:diffuseColor = (0.1946175, 0.023153398, 0.017641854)
                     float inputs:roughness = 0.5
                     token outputs:surface
                 }
             }
 
-            def Material "s_cardboard_12548_09804_06039_79_0"
+            def Material "s_cardboard_07030_04102_01484_79_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_12548_09804_06039_79_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_12548_09804_06039_79_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_12548_09804_06039_79_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_12548_09804_06039_79_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_07030_04102_01484_79_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_07030_04102_01484_79_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_07030_04102_01484_79_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_07030_04102_01484_79_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -778,11 +778,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.627451, 0.490196, 0.301961)
+                    color3f inputs:diffuse_color_constant = (0.35153264, 0.20507866, 0.074213676)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/cardboard_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.2549, 0.9804, 0.6039)
+                    color3f inputs:diffuse_tint = (0.7031, 0.4102, 0.1484)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/cardboard_normal.jpg@ (
                         colorSpace = "raw"
@@ -801,18 +801,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.627451, 0.490196, 0.301961)
+                    color3f inputs:diffuseColor = (0.35153264, 0.20507866, 0.074213676)
                     float inputs:roughness = 1
                     token outputs:surface
                 }
             }
 
-            def Material "s_cardboard_18510_18275_17490_79_0"
+            def Material "s_cardboard_16776_16297_14758_79_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -820,11 +820,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.92549, 0.913725, 0.87451)
+                    color3f inputs:diffuse_color_constant = (0.83879864, 0.8148456, 0.73791075)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/cardboard_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.851, 1.8275, 1.749)
+                    color3f inputs:diffuse_tint = (1.6776, 1.6297, 1.4758)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/cardboard_normal.jpg@ (
                         colorSpace = "raw"
@@ -843,18 +843,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.92549, 0.913725, 0.87451)
+                    color3f inputs:diffuseColor = (0.83879864, 0.8148456, 0.73791075)
                     float inputs:roughness = 1
                     token outputs:surface
                 }
             }
 
-            def Material "s_stainless_06196_06745_07216_44_5"
+            def Material "s_stainless_01564_01860_02140_44_5"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_06196_06745_07216_44_5/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_06196_06745_07216_44_5/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_06196_06745_07216_44_5/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_06196_06745_07216_44_5/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_stainless_01564_01860_02140_44_5/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_stainless_01564_01860_02140_44_5/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_stainless_01564_01860_02140_44_5/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_stainless_01564_01860_02140_44_5/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -862,11 +862,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.309804, 0.337255, 0.360784)
+                    color3f inputs:diffuse_color_constant = (0.07818746, 0.09305902, 0.107022904)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/stainless_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.6196, 0.6745, 0.7216)
+                    color3f inputs:diffuse_tint = (0.1564, 0.1861, 0.214)
                     float inputs:metallic_constant = 0.5
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/stainless_normal.jpg@ (
                         colorSpace = "raw"
@@ -885,18 +885,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.309804, 0.337255, 0.360784)
+                    color3f inputs:diffuseColor = (0.07818746, 0.09305902, 0.107022904)
                     float inputs:roughness = 0.37499997
                     token outputs:surface
                 }
             }
 
-            def Material "s_plastic_17020_10039_03294_50_0"
+            def Material "s_plastic_13877_04317_00463_50_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -904,11 +904,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.85098, 0.501961, 0.164706)
+                    color3f inputs:diffuse_color_constant = (0.693871, 0.2158607, 0.023153398)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/plastic_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.702, 1.0039, 0.3294)
+                    color3f inputs:diffuse_tint = (1.3877, 0.4317, 0.0463)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/plastic_normal.jpg@ (
                         colorSpace = "raw"
@@ -927,18 +927,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.85098, 0.501961, 0.164706)
+                    color3f inputs:diffuseColor = (0.693871, 0.2158607, 0.023153398)
                     float inputs:roughness = 0.5
                     token outputs:surface
                 }
             }
 
-            def Material "s_fabric_18980_18980_18667_69_0"
+            def Material "s_cardboard_17758_17758_17100_69_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_fabric_18980_18980_18667_69_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_fabric_18980_18980_18667_69_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_fabric_18980_18980_18667_69_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_fabric_18980_18980_18667_69_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_cardboard_17758_17758_17100_69_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_cardboard_17758_17758_17100_69_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_cardboard_17758_17758_17100_69_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_cardboard_17758_17758_17100_69_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -946,22 +946,22 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.94902, 0.94902, 0.933333)
-                    asset inputs:diffuse_texture = @../../kit/realism/textures/v2/fabric_detail.jpg@ (
+                    color3f inputs:diffuse_color_constant = (0.887924, 0.887924, 0.85499185)
+                    asset inputs:diffuse_texture = @../../kit/realism/textures/v2/cardboard_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (1.898, 1.898, 1.8667)
+                    color3f inputs:diffuse_tint = (1.7758, 1.7758, 1.71)
                     float inputs:metallic_constant = 0
-                    asset inputs:normalmap_texture = @../../kit/realism/textures/v2/fabric_normal.jpg@ (
+                    asset inputs:normalmap_texture = @../../kit/realism/textures/v2/cardboard_normal.jpg@ (
                         colorSpace = "raw"
                     )
                     bool inputs:project_uvw = 1
                     float inputs:reflection_roughness_constant = 0.99999994
                     float inputs:reflection_roughness_texture_influence = 0.6
-                    asset inputs:reflectionroughness_texture = @../../kit/realism/textures/v2/fabric_rough.jpg@ (
+                    asset inputs:reflectionroughness_texture = @../../kit/realism/textures/v2/cardboard_rough.jpg@ (
                         colorSpace = "raw"
                     )
-                    float2 inputs:texture_scale = (2, 2)
+                    float2 inputs:texture_scale = (1.25, 1.25)
                     bool inputs:world_or_object = 1
                     token outputs:out
                 }
@@ -969,18 +969,18 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.94902, 0.94902, 0.933333)
+                    color3f inputs:diffuseColor = (0.887924, 0.887924, 0.85499185)
                     float inputs:roughness = 0.99999994
                     token outputs:surface
                 }
             }
 
-            def Material "s_coated_09569_02196_01724_55_0"
+            def Material "s_coated_03892_00231_00160_55_0"
             {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_09569_02196_01724_55_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_09569_02196_01724_55_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_09569_02196_01724_55_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_coated_09569_02196_01724_55_0/Preview.outputs:surface>
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_03892_00231_00160_55_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_03892_00231_00160_55_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_03892_00231_00160_55_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_coated_03892_00231_00160_55_0/Preview.outputs:surface>
 
                 def Shader "Shader"
                 {
@@ -988,11 +988,11 @@ over "World"
                     uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
                     uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
                     float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.478431, 0.109804, 0.0862745)
+                    color3f inputs:diffuse_color_constant = (0.1946175, 0.011612258, 0.008023191)
                     asset inputs:diffuse_texture = @../../kit/realism/textures/v2/coated_detail.jpg@ (
                         colorSpace = "sRGB"
                     )
-                    color3f inputs:diffuse_tint = (0.9569, 0.2196, 0.1725)
+                    color3f inputs:diffuse_tint = (0.3892, 0.0232, 0.016)
                     float inputs:metallic_constant = 0
                     asset inputs:normalmap_texture = @../../kit/realism/textures/v2/coated_normal.jpg@ (
                         colorSpace = "raw"
@@ -1011,7 +1011,7 @@ over "World"
                 def Shader "Preview"
                 {
                     uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.478431, 0.109804, 0.0862745)
+                    color3f inputs:diffuseColor = (0.1946175, 0.011612258, 0.008023191)
                     float inputs:roughness = 0.62500006
                     token outputs:surface
                 }
@@ -2898,7 +2898,7 @@ over "World"
                 float3[] extent = [(-4, -3, 0.0020000008), (4, 3, 0.0020000008)]
                 int[] faceVertexCounts = [4]
                 int[] faceVertexIndices = [0, 1, 2, 3]
-                rel material:binding = </World/Dressing/Looks/s_concrete_08400_08400_08200_55_0>
+                rel material:binding = </World/Dressing/Looks/s_concrete_02945_02945_02800_55_0>
                 normal3f[] normals = [(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 0, 1)] (
                     interpolation = "faceVarying"
                 )
@@ -7143,132 +7143,132 @@ over "World"
         {
             over "visual_0"
             {
-                rel material:binding = </World/Dressing/Looks/s_fabric_02353_02431_02587_79_0>
+                rel material:binding = </World/Dressing/Looks/s_fabric_00260_00274_00304_79_0>
             }
 
             over "visual_2"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0>
             }
 
             over "visual_15"
             {
-                rel material:binding = </World/Dressing/Looks/s_brushed_14510_14902_15216_15_9>
+                rel material:binding = </World/Dressing/Looks/s_brushed_09703_10298_10790_15_9>
             }
 
             over "visual_37"
             {
-                rel material:binding = </World/Dressing/Looks/s_brushed_14510_14902_15216_15_9>
+                rel material:binding = </World/Dressing/Looks/s_brushed_09703_10298_10790_15_9>
             }
 
             over "visual_39"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18196_17961_17255_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16138_15671_14314_79_0>
             }
 
             over "visual_40"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0>
             }
 
             over "visual_41"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_17255_17098_16471_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_14314_14021_12890_79_0>
             }
 
             over "visual_42"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_03608_07451_10824_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00546_02289_05083_55_0>
             }
 
             over "visual_43"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0>
             }
 
             over "visual_44"
             {
-                rel material:binding = </World/Dressing/Looks/s_brushed_14510_14902_15216_15_9>
+                rel material:binding = </World/Dressing/Looks/s_brushed_09703_10298_10790_15_9>
             }
 
             over "visual_46"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18196_17961_17255_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16138_15671_14314_79_0>
             }
 
             over "visual_47"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0>
             }
 
             over "visual_48"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_17255_17098_16471_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_14314_14021_12890_79_0>
             }
 
             over "visual_49"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_03608_07451_10824_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00546_02289_05083_55_0>
             }
 
             over "visual_50"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0>
             }
 
             over "visual_51"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_17020_14431_02431_44_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_13877_09586_00274_44_0>
             }
 
             over "visual_117"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0>
             }
 
             over "visual_119"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0>
             }
 
             over "visual_121"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0>
             }
 
             over "visual_123"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0>
             }
 
             over "visual_125"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_04784_05175_05568_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_44_0>
             }
 
             over "visual_127"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_07137_07608_08078_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_02092_02391_02713_44_0>
             }
 
             over "visual_129"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_07137_07608_08078_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_02092_02391_02713_44_0>
             }
 
             over "visual_131"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_07137_07608_08078_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_02092_02391_02713_44_0>
             }
 
             over "visual_133"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_07137_07608_08078_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_02092_02391_02713_44_0>
             }
 
             over "visual_135"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_07137_07608_08078_44_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_02092_02391_02713_44_0>
             }
         }
 
@@ -7276,272 +7276,272 @@ over "World"
         {
             over "visual_0"
             {
-                rel material:binding = </World/Dressing/Looks/s_block_14510_14353_13647_85_0>
+                rel material:binding = </World/Dressing/Looks/s_block_09703_09471_08465_85_0>
             }
 
             over "visual_1"
             {
-                rel material:binding = </World/Dressing/Looks/s_block_14510_14353_13647_85_0>
+                rel material:binding = </World/Dressing/Looks/s_block_09703_09471_08465_85_0>
             }
 
             over "visual_2"
             {
-                rel material:binding = </World/Dressing/Looks/s_block_14510_14353_13647_85_0>
+                rel material:binding = </World/Dressing/Looks/s_block_09703_09471_08465_85_0>
             }
 
             over "visual_5"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_04627_05804_06824_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_00875_01370_01906_44_5>
             }
 
             over "visual_6"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_12078_12706_13176_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_06463_07226_07831_44_5>
             }
 
             over "visual_7"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_04627_05804_06824_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_00875_01370_01906_44_5>
             }
 
             over "visual_11"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18275_18039_17255_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16297_15826_14314_79_0>
             }
 
             over "visual_12"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18902_18745_18196_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_17592_17263_16138_79_0>
             }
 
             over "visual_13"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18275_18039_17255_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16297_15826_14314_79_0>
             }
 
             over "visual_14"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18902_18745_18196_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_17592_17263_16138_79_0>
             }
 
             over "visual_15"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18275_18039_17255_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16297_15826_14314_79_0>
             }
 
             over "visual_16"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18902_18745_18196_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_17592_17263_16138_79_0>
             }
 
             over "visual_17"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_07294_08314_09020_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_02189_02883_03429_44_5>
             }
 
             over "visual_18"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_15765_16000_16157_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_11681_12077_12344_44_5>
             }
 
             over "visual_19"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_15765_16000_16157_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_11681_12077_12344_44_5>
             }
 
             over "visual_20"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_15765_16000_16157_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_11681_12077_12344_44_5>
             }
 
             over "visual_21"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_15765_16000_16157_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_11681_12077_12344_44_5>
             }
 
             over "visual_22"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_09569_03294_02824_50_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_03892_00463_00353_50_0>
             }
 
             over "visual_24"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_12548_09804_06039_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_07030_04102_01484_79_0>
             }
 
             over "visual_25"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_26"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_27"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_28"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_29"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_30"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_31"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_12548_09804_06039_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_07030_04102_01484_79_0>
             }
 
             over "visual_32"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_33"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_34"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_35"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_36"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_37"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18510_18275_17490_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16776_16297_14758_79_0>
             }
 
             over "visual_38"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_06196_06745_07216_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_01564_01860_02140_44_5>
             }
 
             over "visual_39"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_06196_06745_07216_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_01564_01860_02140_44_5>
             }
 
             over "visual_40"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_06196_06745_07216_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_01564_01860_02140_44_5>
             }
 
             over "visual_41"
             {
-                rel material:binding = </World/Dressing/Looks/s_stainless_06196_06745_07216_44_5>
+                rel material:binding = </World/Dressing/Looks/s_stainless_01564_01860_02140_44_5>
             }
 
             over "visual_42"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0>
             }
 
             over "visual_43"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0>
             }
 
             over "visual_44"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18196_17961_17255_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16138_15671_14314_79_0>
             }
 
             over "visual_46"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0>
             }
 
             over "visual_48"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0>
             }
 
             over "visual_49"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0>
             }
 
             over "visual_50"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_17255_17098_16471_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_14314_14021_12890_79_0>
             }
 
             over "visual_52"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_03608_07451_10824_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00546_02289_05083_55_0>
             }
 
             over "visual_54"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0>
             }
 
             over "visual_55"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0>
             }
 
             over "visual_56"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_18196_17961_17255_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_16138_15671_14314_79_0>
             }
 
             over "visual_58"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_12863_10196_07059_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_07425_04465_02044_79_0>
             }
 
             over "visual_60"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0>
             }
 
             over "visual_61"
             {
-                rel material:binding = </World/Dressing/Looks/s_plastic_17020_10039_03294_50_0>
+                rel material:binding = </World/Dressing/Looks/s_plastic_13877_04317_00463_50_0>
             }
 
             over "visual_62"
             {
-                rel material:binding = </World/Dressing/Looks/s_cardboard_17255_17098_16471_79_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_14314_14021_12890_79_0>
             }
 
             over "visual_64"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_03608_07451_10824_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00546_02289_05083_55_0>
             }
 
             over "visual_66"
             {
-                rel material:binding = </World/Dressing/Looks/s_fabric_18980_18980_18667_69_0>
+                rel material:binding = </World/Dressing/Looks/s_cardboard_17758_17758_17100_69_0>
             }
 
             over "visual_75"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_09569_02196_01724_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_03892_00231_00160_55_0>
             }
         }
     }

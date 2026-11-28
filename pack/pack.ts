@@ -15,7 +15,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -31,6 +31,7 @@ import { genVoided, roundVoided, shownLabel, VOID_TXT, WITHHELD_LABEL } from "./
 import { coreVoidHook, gateRows, lastArmAt, materializeVoidCarries, readVoid, repeatRows, rerunTag, type Settled, settleRepeat, voidCarriedInto, voidPath, type VoidRecord } from "./repeatgate.ts";
 import { candidateId } from "../../hegemon/core/drafter.ts";
 import { armNights, type NightGate, nightGateDecision, nightGateFor, nightGateFromGenProblems, nightIdsOf, repeatPositions } from "./nightgate.ts";
+import { type InvalidGate, invalidGateFor, type InvalidTasks, invalidTaskLines } from "./invalidgate.ts";
 import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -415,8 +416,12 @@ export function startLibraryFiles(exam: Pick<ExamFile, "start_library">): string
 /** D99 (exam `era` >= 2): the wrist reading, the force moves' wiring and the wrist sensor's faults (the hook, its fault
  * module, and what puts both and the exam's `sense_touch` table on a cell) join the exam digest; [] for lineages 1-8. */
 export const ERA2_TOUCH_FILES = ["floor/touch.py", "floor/touchfaults.py", "stage/touchspec.py"];
-export function era2TouchFiles(exam: { era?: unknown }): string[] {
-  return Number(exam.era ?? 1) >= 2 ? ERA2_TOUCH_FILES.map((p) => join(REPO, p)) : [];
+/** Lineage 12+ (exam `touch_record: true`, the force bet's part 1): the fixed estimator of every force move's physics
+ * block joins them (it decides what the shift log and Jane's realtime sensors carry). */
+export const TOUCH_RECORD_FILES = ["floor/touchphysics.py"];
+export function era2TouchFiles(exam: { era?: unknown; touch_record?: unknown }): string[] {
+  if (Number(exam.era ?? 1) < 2) return [];
+  return [...ERA2_TOUCH_FILES, ...(exam.touch_record === true ? TOUCH_RECORD_FILES : [])].map((p) => join(REPO, p));
 }
 
 /** The drafter's objective: the lineage objective plus, only when the exam allows it, the repeat-family lever's text. */
@@ -3669,7 +3674,7 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     // D78: which library a candidate starts from (its start-library.json against the exam's pin), with start_library
     ...startLibraryFiles(examFile),
     // D99: the wrist reading and its faults, with the exam's `era` (2+)
-    ...era2TouchFiles(examFile as { era?: unknown }),
+    ...era2TouchFiles(examFile as { era?: unknown; touch_record?: unknown }),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions
@@ -3857,6 +3862,11 @@ export default function janePack(): Pack {
   // era2-l11-gate-fix (review item 7b): no generation can run the old gate by accident (from_gen must agree)
   const fromGenProblems = nightGateFromGenProblems(examFile as { night_gate?: unknown });
   if (fromGenProblems.length) throw new Error(`exam night_gate refused (D122/D113): ${fromGenProblems.join("; ")}`);
+  // L12 boundary (exam invalid_task_gate, overseer Nov 28): a task above max_frac INVALID in any arm leaves the night
+  // gate's comparison for every arm (pack/invalidgate.ts); it needs the night gate (the only gate that sees every arm)
+  const invalidGate: InvalidGate | undefined = invalidGateFor(examFile as { invalid_task_gate?: unknown });
+  if (invalidGate && !nightGate) throw new Error("exam invalid_task_gate needs night_gate (the comparison it filters)");
+  const invalidLogged = new Set<string>();
   const nullFrom = nullCandidateFrom(examFile as { null_candidate?: unknown });
   const candidatesTested = candidatesTestedOf(examFile as { candidates_tested?: unknown });
   /** era2-l11-gate-fix (review item 8a, exam candidates_tested): the pack's screen failed in this generation: nothing is
@@ -4283,7 +4293,18 @@ export default function janePack(): Pack {
     }
     const lean = (examFile as { lean_nights?: { on_nights?: unknown } }).lean_nights?.on_nights;
     const d = nightGateDecision({ runDir, gen, id, nullId, cand, inc, exam, rule, g, onNights: Array.isArray(lean) ? lean.length : null,
-      secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }) });
+      secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }), ...(invalidGate ? { invalidGate } : {}) });
+    const inv = d.record.invalid_tasks as InvalidTasks | undefined;
+    const invKey = `${runDir}#${gen}#${id}#${JSON.stringify(inv?.dropped.map((x) => x.task) ?? [])}#${JSON.stringify(inv?.timed_out ?? {})}`;
+    if (inv && (inv.dropped.length || inv.uncounted.length || Object.keys(inv.timed_out ?? {}).length) && !invalidLogged.has(invKey)) {
+      invalidLogged.add(invKey);   // once per candidate, generation, drop set and process (the gate can be asked again)
+      try {   // the generation report's lines (reporting; the record in gens/gen-K/night-gate.json holds every count)
+        const ts = new Date().toISOString();
+        appendFileSync(join(runDir, "lineage.log"), invalidTaskLines(inv, gen, id).map((l) => `${ts} ${l}\n`).join(""));
+      } catch (e) {
+        console.error(`invalid-task gate lines gen ${gen}: ${e instanceof Error ? e.message : String(e)} (reporting only)`);
+      }
+    }
     if (d.void) nightVoids.set(`${runDir}#${gen}`, d.void);
     if (d.notJudged) nightNotJudged.set(`${runDir}#${gen}#${id}`, d.notJudged);   // the hook voids the generation
     else if (!d.void && id !== nullId) nightJudged.add(`${runDir}#${gen}#${id}`);

@@ -36,6 +36,24 @@ class Doc(unittest.TestCase):
         self.assertIn(TD.REFERENCE, d["readme"])
         self.assertEqual(TD.for_exam({"era": 3})["readme"], d["readme"])
 
+    def test_touch_record_adds_the_physics_section(self):
+        """Lineage 12+ (exam touch_record): the reference gets "What the hand felt" (the physics block, the shift log's
+        force lines) and the README a paragraph; without the key (lineage 11's exam) nothing changes."""
+        base = TD.for_exam({"era": 2})
+        self.assertEqual(TD.for_exam({"era": 2, "touch_record": False}), base)
+        self.assertEqual(TD.for_exam({"era": 2, "touch_record": "yes"}), base)
+        d = TD.for_exam({"era": 2, "touch_record": True})
+        ref = d["reference"][TD.REFERENCE]
+        self.assertTrue(ref.startswith(base["reference"][TD.REFERENCE]))
+        self.assertNotIn("<!--", ref)
+        for name in ("physics", "push_n", "side_n", "grip_ratio", "stiffness_n_per_mm", "gave_way", "load_change_n",
+                     "wrist push", "touch <move>", "_last_touch"):
+            self.assertIn(name, ref)
+        self.assertTrue(d["readme"].startswith(base["readme"]))
+        self.assertEqual(core.lint(d["readme"]), [])
+        self.assertEqual(core.lint(ref), [])
+        self.assertIsNone(TD.for_exam({"touch_record": True}))   # Era 1: nothing
+
     def test_veil_clean(self):
         d = TD.for_exam({"era": 2})
         self.assertEqual(core.lint(d["readme"]), [])

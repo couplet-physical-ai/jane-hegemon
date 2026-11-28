@@ -1,0 +1,32 @@
+{
+ "_doc": "Per task, its normal closed finger reading (m): the 1st percentile of the per-episode lowest finger reading over its lineage-11 lane episodes (all 41,820, scratch/jh-l12-side/fp3.jsonl; jh-l12-side Nov 28). stage/blowupcheck.py finger pointer: a cell's finger more than FINGER_MARGIN_M below its own task's normal (Hegemon Nov 28: never a verdict alone, the fingers have no end stop and some rigs read a constant offset closed, e.g. T914/T917 -11.4 mm). Rebuild from lineage 12's gen-0 lanes (480/64) the same way; a task without a row uses FINGER_DEFAULT_NORMAL_M.",
+ "finger_min_m": {
+  "P4a": 0.0073,
+  "T461": 0.029,
+  "T535": 0.0323,
+  "T552": 0.0323,
+  "T562": 0.0322,
+  "T567": 0.0298,
+  "T576": 0.0323,
+  "T831": 0.0065,
+  "T832": 0.0068,
+  "T850": 0.0065,
+  "T860": 0.0116,
+  "T861": 0.0107,
+  "T872": 0.0235,
+  "T873": 0.0273,
+  "T875": 0.0348,
+  "T881": 0.0055,
+  "T883": 0.0054,
+  "T886": 0.0323,
+  "T914": -0.0115,
+  "T917": -0.0115,
+  "T932": 0.0068,
+  "T937": -0.0102,
+  "T953": 0.0078,
+  "T965": 0.0116,
+  "T984": 0.0059,
+  "T994": -0.0058
+ },
+ "source": "lineage-11 lane episodes, world-l10 (240 Hz), lab ff45e74"
+}

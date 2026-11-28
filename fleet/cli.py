@@ -145,6 +145,11 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--box")
     e.add_argument("--all", action="store_true")
 
+    kt = sub.add_parser("keep-tags", help="move the shutoff tag of every running booked jh-era2-* box ahead of its "
+                                          "bookings (cron every 5 min); exit 1 on alerts")
+    kt.add_argument("--dry-run", action="store_true")
+    kt.add_argument("--box", help="only this box (e.g. right after a booking)")
+
     bu = sub.add_parser("budget", help="record a campaign's spend cap (starts/stops nothing)")
     bu.add_argument("--campaign", required=True)
     bu.add_argument("--max-usd", type=float, required=True)
@@ -210,6 +215,9 @@ def main(argv=None) -> int:
             print(json.dumps(d, indent=2)) if args.json else show_status(d)
         elif args.cmd == "extend":
             print(json.dumps(ops.cmd_extend(args.hours, args.campaign, args.box, args.all), indent=2))
+        elif args.cmd == "keep-tags":
+            r = ops.cmd_keep_tags(dry_run=args.dry_run, box_id=args.box)
+            return EXIT_ERR if r["alerts"] else EXIT_OK
         elif args.cmd == "budget":
             print(json.dumps(ops.cmd_budget(args.campaign, args.max_usd, args.why), indent=2))
         elif args.cmd == "down":

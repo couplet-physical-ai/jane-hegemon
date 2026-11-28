@@ -158,6 +158,54 @@ the typed answers are `WristReading`, `WristZeroed`, `ContactMove`, `SlideMove` 
 every answer says `ok: false`, reason "no wrist reading".
 <!-- /jane -->
 
+<!-- jane: record -->
+## What the hand felt: the `physics` block and the force lines in the shift logs
+
+Every force move (`move_until_contact`, `press_and_slide`, `spiral_search`; the library's and the routine's own)
+reports a `physics` block worked out from the move's own wrist record (the push on the hand as a vector, every
+reading the move took). It is one fixed calculation for every move: nothing in it depends on the order, and none of it
+says whether a value is enough. Every value comes with its uncertainty (`unc`, one standard deviation); `spread` is the
+reading-to-reading spread.
+
+| key | what it is |
+|---|---|
+| `frames` | how many readings the move took |
+| `contact` | `made`, `lost`: where contact began and ended, as fractions of the move (`move_until_contact`: of `max_travel`; `press_and_slide`: of the stroke, 0 = before the slide starts, 1 = its end; `spiral_search`: of `max_radius`), `unc` = one reading's step |
+| `push_n` | the push along the direction the move pressed in, N, while in contact: `mean`, `spread`, `unc` |
+| `side_n` | the push across that direction (its size), N, while in contact: `mean`, `spread`, `unc` |
+| `grip_ratio` | side over push: `value`, `unc`; `sliding: true` = over the readings in which the hand slid across the surface (a friction estimate), `false` = over all contact readings |
+| `stiffness_n_per_mm` | how fast the push rose per mm while the hand closed in: `value`, `unc`; `move_until_contact` per mm of the hand's commanded travel (the arm's own give is in it), the other two per mm of the hand's measured travel; null when fewer than 3 readings saw it rise |
+| `gave_way` | sudden drops of the push: `at` (fraction of the move), `from_n`, `drop_n`, `over_mm` (hand travel during the drop), `unc_n`; a drop counts when it is at least 1 N and 5 times the reading's own jitter, at least 30 % of the push, within 5 readings and 3 mm, and the next reading is as low |
+| `load_change_n` | how much the weight the hand carries changed, before the first contact against right after the move (+ heavier, - lighter): `value`, `unc`; null when the hand still touches something at the end (`move_until_contact` and `spiral_search` stay pressed) |
+| `reading` | the reading's own quality over the move: `noise_n`, `repeats` (readings that repeated the previous one: no new value arrived; left out), `spikes` (single readings far off their neighbours; left out) |
+
+Contact counts when the push (the median of 3 readings) is over 0.5 N, or over 3 times the reading's noise before
+the contact if that is larger, two readings in a row; it ends below 0.6 of that level three readings in a row. `wrist_force` answers
+`physics` = `frames` 1 and `load_change_n` = the carried weight's change since the last zero; `zero_wrist`: the carried
+weight's change against the previous zero. The latest move of each arm stays in `sup.touch.last[arm]` (`move`,
+`finished`, `t_end`, `physics`), and the calls you answer during the shift carry it as `<arm>_last_touch`
+(`ago_s` = seconds since the move ended). In the Rust library the block arrives in the typed answer's `more`, under
+`physics`.
+
+**In the shift logs**, every order's `shift.log` carries:
+
+- `wrist push {'step': ..., 'left': [x, y, z], 'left_peak': p, 'right': [x, y, z], 'right_peak': p}` at the end of
+  every step (a step is one caption of the routine, the `stage` its calls name): each wrist's push at the step's end
+  (N, bench frame) and the largest push during the step (N), both read through the median of 3 readings (one
+  reading's spike is not a push); a hand whose push stayed under 1 N through the step is left out, so
+  `wrist push {'step': ...}` alone means neither hand felt anything;
+- `touch <move> {'arm': ..., 'finished': ..., 'physics': {...}}` after every force move, with `reason` when it did not
+  finish and `'by': 'library'` when the library asked for it; `touch zero_wrist {...}` when the library took a new
+  zero (its `physics` holds the carried weight's change). Readings (`wrist_force`) get no line: the step lines carry
+  the wrist.
+
+The push is the reading less the wrist's last zero: the shift's start, or the last force move's own zero (each move
+zeroes first unless told not to), so a part held through a move's zero no longer shows in the readings after it.
+The sensor readings in every call are the wrist's latest reading (the last 1/30 s). Like any force sensor the reading
+has noise and can drift slowly, spike for one reading or repeat itself for a moment when no new value arrives: an
+event smaller than its uncertainty, or seen once, is not a pattern.
+<!-- /jane: record -->
+
 ## Notes for Hegemon
 
 - **The convention.** The sensor reads the load on the wrist (gripper weight + external push), gripper frame, torque
@@ -196,3 +244,38 @@ every answer says `ok: false`, reason "no wrist reading".
   (`night/touchdoc.py`).
 - **Rehearsal / MuJoCo.** `sim/mujoco/serve.py` installs the same plugin (cfrc_int of the hand body), so a MuJoCo lane
   on a lab tree with `wrist_sense.py` gives the same reading.
+- **The force record (lineage 12+, exam key `touch_record: true`; the force bet's part 1, jh-l12-force).** Off without
+  the key (every earlier exam: specs, digest and behaviour unchanged). With it (stage/touchspec.py puts
+  `touch.record` on every floor cell; pack.ts `TOUCH_RECORD_FILES` adds floor/touchphysics.py to the digest):
+  - *The recorder* (floor/touch.py `Recorder`): at before_policy, after the shift-start zeros, the three moves of
+    `lab_autonomy.force_moves` are wrapped as module attributes (restored at after_policy), so the kit routines' own
+    moves (`FM.force_hold_move` in tasks/kit/wiping.py, the insertion's guarded move and spiral) and the library's
+    alike are recorded; a move called inside another (the slide's and the spiral's approach) belongs to the outer one.
+    For its duration the move's sensor instance has `read` / `contact_of` shadowed (values unchanged): the per-frame
+    push VECTOR (the lab's trace keeps only the component along the move) and the raw world load (the carried
+    weight). No lab change: lab ff45e74 as the lanes use it.
+  - *The estimator* (floor/touchphysics.py, stdlib, fixed constants, no task input): joins the vectors with the lab's
+    own trace rows (time, else order) for progress and hand position and computes the `physics` block (keys fixed by
+    the frozen candidate text research/L12/candidate: contact, push_n, side_n, grip_ratio, stiffness_n_per_mm,
+    gave_way, load_change_n; plus frames and reading). It lands in the move's StepResult `info["physics"]` (so the
+    library's answer and the Rust `more` carry it), in `sup.touch.last[arm]`, and in one episode.log line (logger
+    floor.touchlog) that veil/logs.py maps to `touch <move> {...}` in the night's shift.log.
+  - *Faults (hard cells).* The estimator sees only what the faulty sensor delivers: spikes are removed by a 3-frame
+    median and counted (`reading.spikes`); dropouts are detected by the reading's own time stamp repeating while the
+    clock advances (`reading.repeats`) and left out; noise raises the contact level (3 x free-air noise) and the
+    gave-way level (5 x jitter, at least 1 N, 30 %, persisting a frame); drift since the move's zero biases push and
+    load change (~0.1-0.2 N over a 10 s move); lag shifts events by 1-2 frames. Unit check: 60 hard-profile cells of a
+    clean 5 N stroke with 1 N contact jitter: 0 spurious gave-way, 0 contact lost along the stroke.
+  - *The frame read and the step lines.* TouchHook.on_frame reads both wrists every frame (one request) unless a
+    recorded call is reading itself, and closes a step (a span of the routine's caption) with one line (logger
+    floor.wristlog -> `wrist push {...}`). **Semantics change for every reader:** `wrist.read` answers the mean since
+    the previous read of that arm, so a sparse reader (the monitor's and decisions' `<arm>_wrist_force_n`) used to get
+    the mean over its whole period; now every read in a frame is served that frame's reading (floor/touch.py
+    `_frame_cache` on the sensor's `_request`), i.e. the last 1/30 s. Per-frame readers (moves, zeros, the tool-use
+    grip probe) get exactly the values they got before. On hard cells the faulty sensor's history is now dense, so its
+    lag is exact everywhere (it was nearest-stored for sparse reads). Both arms, a boundary change.
+  - *Jane's realtime calls* (floor/hook.py `_touch_keys`): decide and accept messages carry `<arm>_last_touch`
+    ({move, finished, ago_s, physics}) once a move was made in the order; the `<arm>_wrist_force_n` keys were already
+    there on era-2 exams (lineage 11's calls.jsonl shows them). The L1 monitor rows do not (size).
+  - *The night* (night/touchdoc.py): reference/touch.md adds the record section ("What the hand felt") and the README a
+    paragraph.

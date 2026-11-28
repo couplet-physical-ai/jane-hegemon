@@ -760,7 +760,9 @@ def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args and args[0] == "inside":
         return inside(args[1:])
-    if not args or args[0] not in ("learning.eval.batch", "tasks.kit.batch", "veil.dressing.batch", "veil.lighting.batch"):
+    # tasks.kit.wallbatch (exam episode_wall, L12 boundary): one of the four, run inside it, its cut episodes TIMED-OUT
+    if not args or args[0] not in ("learning.eval.batch", "tasks.kit.batch", "veil.dressing.batch", "veil.lighting.batch",
+                                   "tasks.kit.wallbatch"):
         print(f"floor.epsandbox: unknown batch module {args[:1]}", file=sys.stderr)
         return 2
     import runpy   # noqa: PLC0415

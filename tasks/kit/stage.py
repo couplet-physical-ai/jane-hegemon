@@ -134,8 +134,32 @@ def _level4_root(task: dict, cld: str, setting_text: str, seed: int) -> tuple[st
     return cld, lines
 
 
+_RATE = re.compile(r"(custom uint physxScene:timeStepsPerSecond = )(\d+)")
+SERVER_TICK_HZ = 240   # the lab server's tick (robots/tools/serve_lab.py): it runs rate / 240 PhysX steps per tick
+
+
+def task_rate(task: dict, phys: str) -> str:
+    """task.json "physics_hz" (lineage 12; jh-set-ziplock rate proposal part 4): the task's own physics rate authored on
+    its episode stage's PhysicsScene, a whole multiple of the server tick (the lab server runs physics_hz / 240 PhysX
+    steps per 1/240 s tick and refuses a rate that does not divide it; refused here first). 240 = one step per tick,
+    the old world's rate, for comparisons. Absent, or equal to the lab stage's own rate: the scene text is unchanged."""
+    hz = task.get("physics_hz")
+    if hz is None:
+        return phys
+    if isinstance(hz, bool) or not isinstance(hz, (int, float)) or int(hz) != hz or int(hz) <= 0 or int(hz) % SERVER_TICK_HZ:
+        raise ValueError(f"{task['id']}: physics_hz {hz!r}: a whole multiple of the lab server's {SERVER_TICK_HZ} Hz tick "
+                         f"(240, 480, 960, ...)")
+    m = _RATE.search(phys)
+    if not m:
+        raise ValueError(f"{task['id']}: physics_hz {hz}: the lab stage's PhysicsScene authors no timeStepsPerSecond")
+    if int(m.group(2)) == int(hz):
+        return phys
+    return phys[:m.start(2)] + str(int(hz)) + phys[m.end(2):]
+
+
 def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     cld, phys = lab_parts(lab_repo)
+    phys = task_rate(task, phys)
     lay = kit["layout"]
     bench = task.get("bench") or {}
     bx, by = (bench.get("at") or [0.0, 0.0])[:2]
@@ -182,6 +206,11 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
                      + jov.get(name, "") + '        }\n')
     lights = []
     st = setting.read_text()
+    if kit.get("colour") is not None:   # lineage 12+ (exam tasks_kit.colour): the world of decoded Orb colours; a setting
+        from .colour import MARK_VALUE, text_is_linear   # noqa: PLC0415  layer without the stamp is refused, never run
+        if kit["colour"] != MARK_VALUE or not text_is_linear(st):
+            raise ValueError(f"{task['id']}: params.kit.colour {kit['colour']!r} but {setting} is not a decoded layer "
+                             f"(python3 -m tasks.kit.colourfix {task['id']})")
     cld, var = _level4_root(task, cld, st, kit.get("seed", 0))
     if int(task.get("dressing_level") or 1) == 8:   # D99 note 20: the camera's response is the sensor's (linear tone
         from .realism import level8   # noqa: PLC0415  operator instead of lab-world's ACES); levels 1-7 unchanged

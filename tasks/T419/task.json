@@ -373,8 +373,8 @@
  "scene_sha256": {
   "mjcf": "a475e7ae1ae910f01cf18fbd323b2e192c02a9a600b2091c02e0a3f971374984",
   "usd": "49ae6c9cc303ac46c92f033dc56da0292e9e7055d76611a9443de69d09b5507e",
-  "isaac": "298524cb335c2b1dccb9d82b516bf0d109e452476b68d84760e2a7d1ea267ddc",
-  "realism": "fbc1e68e27af3fd5ceeb082b581ee554e1da484b69ee24aaef3c8ea19e6b2a61",
+  "isaac": "eb0aabd18fb6e46077641398898008faadddd5162d4489223893af6137c99f7e",
+  "realism": "3566d2fe811833c4f57ce67bafff2baef4bc14af2eb2f06bfaf15889eca30d01",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
  },
  "validation": {

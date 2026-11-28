@@ -716,8 +716,35 @@ def show(b: dict) -> str:
             + (f" ({hold_state(b, now())}; ends 10 min after it is gone)" if b.get("hold") else ""))
 
 
+def keep_tags_spawn(box_id: str) -> None:
+    """Detached `python3 -m fleet keep-tags --box ID` (log: $FLEET_DIR/tag-keeper.log): the fleet's keeper moves the box's
+    shutoff tag ahead of all its live bookings, in every store. Never blocks; tests replace it."""
+    log = Path(os.environ.get("FLEET_DIR", "/data/jane-hegemon/fleet")) / "tag-keeper.log"
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "AWS_PAGER": ""}
+    env.setdefault("AWS_PROFILE", "exowatt-sso")
+    with open(log, "a") as out:
+        subprocess.Popen(["timeout", "300", sys.executable, "-m", "fleet", "keep-tags", "--box", box_id],
+                         cwd=str(REPO), env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                         start_new_session=True)
+
+
+_keeper_spawn = keep_tags_spawn
+
+
+def keep_tags_after_booking(box_id: str) -> None:
+    """Bookings auto-extend their box's tag (Nov 28, after setsk-1 auto-offed at its tag under live bookings): run the
+    fleet keeper for the booked box. A failure is a warning: the booking stands (the keeper's */5 cron retries)."""
+    if os.environ.get("ERA2_TIE_SHUTOFF", "1") == "0" or os.environ.get("ERA2_KEEP_TAGS", "1") == "0":
+        return
+    try:
+        _keeper_spawn(box_id)
+    except Exception as e:  # noqa: BLE001 - never fail the booking
+        print(f"warning: fleet keep-tags --box {box_id} not started: {type(e).__name__}: {e}", file=sys.stderr)
+
+
 def cmd_book(a) -> int:
     b = _book(a)
+    keep_tags_after_booking(b["box"])
     print(show(b))
     print(f"release: python3 scripts/era2_box.py release --id {b['id']}")
     return 0

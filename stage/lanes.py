@@ -70,9 +70,11 @@ from pathlib import Path
 from fleet import config as fconfig
 from fleet import state as fstate
 
+from . import blowupcheck as BC
 from . import box as B
 from . import cellpkg as CP
 from floor import epsandbox as ES
+from . import wallcap as WC
 from . import gpukind as GK
 from . import safekill as SK
 from . import exam
@@ -486,6 +488,7 @@ class FleetView:
 PROBE = r'''
 import json, os
 Q = json.loads(QJSON)
+#DIGEST_PY#
 H = os.path.expanduser("~")
 def alive(pid):
     if pid <= 1:   # signal hygiene (stage/safekill.py, inline: no repo here): os.kill(-1|0, 0) "succeeds"
@@ -539,9 +542,16 @@ for name, ln in Q.items():
     for key, rel in ln["cells"].items():
         d = run + "/" + rel
         cells[key] = {"claim": mt(d + "/.claim"), "spec": mt(d + "/spec.json"), "result": mt(d + "/result.json")}
+        if ln.get("digest") and cells[key]["result"]:   # lineage 12+ (blowup_check): the server-log digest, before the pull
+            try:
+                jh_digest(d, ver=ln["digest"] if type(ln["digest"]) is int else 2)   # 3 under blowup_check v2
+            except Exception as e:
+                cells[key]["digest_error"] = repr(e)[:200]
     out["lanes"][name] = {"pid": pid, "alive": bool(pid) and alive(pid), "exit": ex, "cells": cells}
 print("JHPROBE=" + json.dumps(out))
 '''
+
+PROBE = PROBE.replace("#DIGEST_PY#", BC.DIGEST_PY.strip("\n"))
 
 # Stop OUR lanes by recorded pid only: the setsid leader in ~/jane-lanes/<lane>/pid (its process group) and the
 # lane's Isaac servers (run/servers/*.pid, their own process groups), after checking they belong to us. Plus every
@@ -685,6 +695,13 @@ def launch_script(lane: dict) -> str:
     env = lane.get("env") or B.env_prelude(lane["lab_commit"])
     batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
+    if lane.get("wall_cap"):   # L12 boundary (exam episode_wall, stage/wallcap.py): a cut episode = a TIMED-OUT result
+        if lane.get("batch"):
+            raise ValueError(f"lane {name}: episode_wall covers Isaac lanes only, not {lane['batch'][:60]!r}")
+        # with the episode sandbox (below) floor.epsandbox runs tasks.kit.wallbatch, which wraps the sandbox's run:
+        # `python -u <epsandbox copy> tasks.kit.wallbatch --inner <batch module> ...`
+        batch = batch.replace(f"python -u -m {batch_module(lane['specs'])} ",
+                              f"python -u -m tasks.kit.wallbatch --inner {batch_module(lane['specs'])} ", 1)
     if lane.get("cellpkg"):   # D108 rule 7 (exam task_packages): the lane's package only, gone when the lane ends
         env = env + "\n" + CP.lane_lines(name, lane.get("lab_commit"), lane.get("src_content")).rstrip("\n")
     sweep = CP.sweep_lines(name) if lane.get("cellpkg") else ""
@@ -711,7 +728,7 @@ prog() {{ n=$(find "$L" -name result.json 2>/dev/null | wc -l); printf '{{"units
 # stall watchdog: an episode whose log has not moved for STALL_S is wedged (Nov 17: a sim hung 30 min at t=30 s with a
 # 60 min episode cap). Kill that episode (the batch's own child, by exact pid); the batch re-attempts it, then scores it
 # invalid (infra) if it wedges again. Legit episodes log every plan step (longest valid shift so far: 31 min, never silent).
-STALL_S={STALL_S}
+STALL_S={int(lane.get("stall_s") or STALL_S)}
 # children of pid $1, read straight from /proc/<pid>/stat (field 4 = ppid): no procps (pgrep/ps) needed on the box
 kids() {{ local s r; for s in /proc/[0-9]*/stat; do read -r r < "$s" 2>/dev/null || continue; r=${{r##*") "}}; r=${{r#* }}
   if [ "${{r%% *}}" = "$1" ]; then s=${{s#/proc/}}; echo "${{s%/stat}}"; fi; done; }}
@@ -1149,6 +1166,7 @@ def _hook_parts(res: dict) -> tuple[dict, dict]:
 
 
 BLOWUP_INVALID = "apparatus: physics blow-up"
+BLOWUP_CHECK_INVALID = "apparatus: blow-up check could not run"   # lineage 12+: no server-log digest etc. (retried)
 LOOK_INVALID = "apparatus: look skill unavailable"   # D76: a VLM arm's cell that ran without its look skill
 BOOT_INVALID = "apparatus: lane boot"   # D109 rule 2: a cell whose server did not boot as the exam asks
 LANE_BOOTS = ("paused",)   # the lab's learning/eval/batch.py boot_args (LAB_BOOT) accepts exactly these
@@ -1254,18 +1272,40 @@ def blowup_final(res: dict | None, blowup: str | None) -> bool:
     return blowup == "invalid" and physics_blowup(res)
 
 
+def final_invalid(job: dict, reason: str | None) -> bool:
+    """An invalid row that is never retried: a physics blow-up (exam blowup "invalid"); under blowup_check v2 the
+    integrity and cap over-turn reasons. Every other invalid row is retried up to max_attempts, as before, including
+    a TIMED-OUT episode under episode_wall that is APPARATUS-caused ("timed out (apparatus): ...") or UNATTRIBUTED
+    ("timed out (unattributed; treated as apparatus): ...") (Hegemon Nov 28 + the overseer's split ~11:45Z,
+    stage/wallcap.py "TIMED-OUT split": the cut attempt's dir is kept aside under _attempts/ with its TIMED-OUT result,
+    never overwritten, and the retry runs in a fresh dir on another lane; a cell whose last attempt also timed out stays
+    INVALID with that reason and counts in the invalid-task gate). A POLICY-caused time-out is no invalid row at all:
+    it is a scored failure (valid, failure_mode "timed_out_policy"), never retried (no free re-roll)."""
+    r = str(reason or "")
+    return r == BLOWUP_INVALID or r.startswith(BC.FINAL_V2_PREFIXES)
+
+
 def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = None, boot: str | None = None) -> dict:
     """One row per cell. `blowup` is the exam's `blowup` key: None (lineages 1-2) keeps the lab's BAKEOFF A3 scoring (a
     second blow-up is a valid failure); "invalid" marks any blow-up row invalid (apparatus, not the robot's failure).
     `boot` is the job's `lane_boot` (D109 rule 2): a result that does not show that boot is apparatus (invalid,
     retried); None (lineages 1-9) changes nothing."""
     jh = spec.get("jh") or {}
-    bp = boot_problem(boot, res) if res else None
+    # episode_wall (L12 boundary): a TIMED-OUT result that is already invalid (apparatus / unattributed) keeps its own
+    # reason (a cut episode never wrote its boot); a policy-caused one carries the boot mark() took from the lane's
+    # LAB_BOOT and the episode's server log, and is checked like any row
+    bp = boot_problem(boot, res) if res and not (res.get("timed_out") and not res.get("valid")) else None
     if bp and not meta.get("invalid_reason"):
         meta = {**meta, "invalid_reason": f"{BOOT_INVALID}: {bp}"}
     res = res or {}
     if blowup_final(res, blowup) and not meta.get("invalid_reason"):
         meta = {**meta, "invalid_reason": BLOWUP_INVALID}
+    scan = meta.get("blowup_scan")   # lineage 12+ (job key blowup_check): the fail-loud check of the pulled episode
+    if scan and scan.get("verdict") == "blowup" and meta.get("invalid_reason") in (None, "") :
+        # v2 names its first decisive class (integrity, cap over-turn); v1 / a physics blow-up: BLOWUP_INVALID
+        meta = {**meta, "invalid_reason": scan.get("reason") or BLOWUP_INVALID}
+    elif scan and scan.get("verdict") == "apparatus" and res.get("valid") and not meta.get("invalid_reason"):
+        meta = {**meta, "invalid_reason": f"{BLOWUP_CHECK_INVALID}: {'; '.join(scan.get('why') or [])}"[:400]}
     crystal, floor = _hook_parts(res)
     rt = int(floor.get("realtime_calls") or 0)
     if "llm_calls_jev" in crystal:   # floor.hook: llm_calls already counts Jev + Jane
@@ -1282,6 +1322,8 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
     # like a lost box: the cell is invalid and retried, never scored as the robot's own outcome (ADOPTION-RULE: an
     # inference-provider outage is invalid, never a failure)
     jane_down = rt > 0 and int(floor.get("realtime_ok") or 0) == 0 and rt_usd == 0.0
+    # v2 (L12 boundary): the cap over-turn a cap task's judge measured, on every row that has it (the gate report reads it)
+    cap_turn = ((scan or {}).get("m") or {}).get("cap_turn_past_seat_deg")
     if jane_down and not meta.get("invalid_reason"):
         meta = {**meta, "invalid_reason": f"jane unreachable: {rt} realtime call(s), none answered"}
     # D76: a VLM arm's cell that ran without its look skill is apparatus, retried like a lost box, never scored as the
@@ -1326,6 +1368,16 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         # D109 rule 2: the server's boot and the policy's start step, as the lab records them under LAB_BOOT (lineage
         # 10+); a result without them (lineages 1-9) leaves the row unchanged
         **({k: res[k] for k in ("lane_boot", "boot_steps", "t0_steps") if k in res} if "lane_boot" in res else {}),
+        # lineage 12+ (job key blowup_check, stage/blowupcheck.py): every row states its blow-up check (verdict, why,
+        # the measures: PhysX invalid-transform lines, fastest body, robot freeze, ...); absent without the key
+        **({"blowup_check": meta["blowup_scan"]} if meta.get("blowup_scan") else {}),
+        **({"cap_turn_past_seat_deg": cap_turn} if cap_turn is not None else {}),
+        # episode_wall (L12 boundary, stage/wallcap.py "TIMED-OUT split"): a cut episode's cause and its accounting;
+        # absent on every episode that was not cut (no result before the key has timed_out)
+        **({"timed_out_cause": WC.cause_of(res),
+            "timed_out_acct": {k: res.get(k) for k in ("wall_s", "wall_cap_s", "policy_s", "apparatus_s",
+                                                       "sim_reached_s", "allowance_s")}}
+           if res.get("timed_out") else {}),
     }
 
 
@@ -1666,7 +1718,8 @@ class JobRun:
         self.sdir.mkdir(parents=True, exist_ok=True)
         st = {"id": self.id, "seq": self.seq, "rows": self.rows,
               "cells": {k: {**{x: c[x] for x in ("status", "attempts", "lost", "avoid", "started")},
-                            **({"look_invalid": c["look_invalid"]} if c.get("look_invalid") else {})}
+                            **({"look_invalid": c["look_invalid"]} if c.get("look_invalid") else {}),
+                            **({"timed_out": c["timed_out"]} if c.get("timed_out") else {})}
                         for k, c in self.cells.items()}}
         tmp = self.sdir / f"state.json.tmp.{os.getpid()}.{threading.get_ident()}"
         tmp.write_text(json.dumps(st, indent=1, default=str))
@@ -1681,6 +1734,8 @@ class JobRun:
                                      avoid=list(c.get("avoid") or []), started=bool(c.get("started")))
                 if c.get("look_invalid"):   # D76
                     self.cells[k]["look_invalid"] = int(c["look_invalid"])
+                if isinstance(c.get("timed_out"), dict):   # episode_wall: the cell's TIMED-OUT attempts per cause
+                    self.cells[k]["timed_out"] = {x: int(v) for x, v in c["timed_out"].items()}
         rows = st.get("rows") or {}
         for k in self.order:
             res = read_json(self.out / k / "result.json", None)
@@ -1690,9 +1745,11 @@ class JobRun:
                 continue
             c = self.cells[k]
             c["attempts"] = max(c["attempts"], 1)
-            if res.get("valid") or c["attempts"] >= self.job["max_attempts"] or blowup_final(res, self.job.get("blowup")):
-                self.rows[k] = rows.get(k) or build_row(self.specs[k], res, {"attempts": c["attempts"]}, self.job.get("blowup"),
-                                                            self.job.get("lane_boot"))
+            bm = self._blowup_meta(k, res) if k not in rows else {}
+            if (res.get("valid") or c["attempts"] >= self.job["max_attempts"] or blowup_final(res, self.job.get("blowup"))
+                    or (bm.get("blowup_scan") or {}).get("verdict") == "blowup"):
+                self.rows[k] = rows.get(k) or build_row(self.specs[k], res, {"attempts": c["attempts"], **bm},
+                                                            self.job.get("blowup"), self.job.get("lane_boot"))
                 self.rows[k].setdefault("backend", self.job.get("backend") or "isaac")
                 c["status"] = "done"
         done = sum(1 for c in self.cells.values() if c["status"] == "done")
@@ -1868,7 +1925,10 @@ class JobRun:
             if b is None:
                 self.lose(names, "box left the fleet (spot interruption / stopped)", release=True)
                 continue
-            q = {n: {"run": self.lanes[n]["run"], "cells": {k: ep_rel(self.specs[k]) for k in self.lanes[n]["cells"]}}
+            q = {n: {"run": self.lanes[n]["run"], "cells": {k: ep_rel(self.specs[k]) for k in self.lanes[n]["cells"]},
+                     # v2 (L12 boundary): the digest counts PhysX error lines per class (digest v3)
+                     **({"digest": BC.DIGEST_V3 if self.job.get("blowup_check") == "v2" else True}
+                        if self.job.get("blowup_check") else {})}
                  for n in names}
             res = self.ops.probe(b, q)
             if res is None:
@@ -1969,6 +2029,19 @@ class JobRun:
         self.rows[k]["backend"] = self.job.get("backend") or "isaac"
         self.cells[k].update(status="done", lane=None)
 
+    def _blowup_meta(self, k: str, res: dict | None) -> dict:
+        """Lineage 12+ (job key `blowup_check`, stage/blowupcheck.py): {"blowup_scan": the pulled episode's check};
+        {} without the key, so every other job's rows are exactly as before."""
+        if not self.job.get("blowup_check"):
+            return {}
+        try:
+            if self.job.get("blowup_check") == "v2":   # L12 boundary: integrity, cap over-turn, classes, reversal
+                return {"blowup_scan": BC.scan(self.out / k, res, self.job.get("backend") or "isaac", "v2",
+                                               spec=self.specs.get(k))}   # the cell's own spec: params.kit (supports)
+            return {"blowup_scan": BC.scan(self.out / k, res, self.job.get("backend") or "isaac")}
+        except Exception as e:  # noqa: BLE001 - a check that cannot run is apparatus (retried), never a pass
+            return {"blowup_scan": {"verdict": "apparatus", "why": [f"check failed: {e!r}"[:300]], "m": {}}}
+
     def _scored(self, k: str, res: dict, b: dict, lane: str, lane_s: float | None) -> None:
         c = self.cells[k]
         c["attempts"] += 1
@@ -1977,6 +2050,7 @@ class JobRun:
         slots = max(1, int(b.get("lanes_fit") or 0), self.ledger.box_lanes(b["id"]))
         meta = {"lane_s": lane_s, "usd_h": b.get("usd_h"), "lanes_on_box": slots,
                 "box": b.get("name") or b["id"], "gpu": self.ops.gpu(b["id"]) or b.get("type"), "attempts": c["attempts"]}
+        meta.update(self._blowup_meta(k, res))
         row = build_row(self.specs[k], res, meta, self.job.get("blowup"), self.job.get("lane_boot"))
         if self.kinds and k in self.kinds and row.get("valid") and not GK.gpu_matches(self.gk_exam, self.kinds[k], row.get("gpu")):
             # D122 addendum item 8 (D114 rule 4 generalised): a row whose GPU is not its kind's is refused, never scored
@@ -1989,13 +2063,19 @@ class JobRun:
             c["look_invalid"] = int(c.get("look_invalid") or 0) + 1
         if c.get("look_invalid"):
             row["look_invalid_attempts"] = int(c["look_invalid"])
+        if row.get("timed_out_cause"):   # episode_wall: every TIMED-OUT attempt of the cell, per cause (the report counts them)
+            c.setdefault("timed_out", {})
+            c["timed_out"][row["timed_out_cause"]] = int(c["timed_out"].get(row["timed_out_cause"]) or 0) + 1
+        if c.get("timed_out"):
+            row["timed_out_attempts"] = dict(c["timed_out"])
         self._event("shift-scored", k, {"box": b["id"], "box_name": b.get("name"), "lane": lane}
                     | {x: row[x] for x in ("valid", "success", "strict", "llm_calls", "l1_ms_p95", "usd", "wall_s")}
                     | {x: row[x] for x in ("realtime_calls", "jane_ok", "jane_err", "jev_err", "invalid_reason")}
-                    | {x: row[x] for x in ("l1_errors_total", "l1_errors") if x in row},   # D56, only with a count
+                    | {x: row[x] for x in ("l1_errors_total", "l1_errors") if x in row}   # D56, only with a count
+                    | {x: row[x] for x in ("timed_out_cause",) if x in row},   # episode_wall: a cut episode's cause
                     attempt=c["attempts"])
         c["started"] = False
-        if row["valid"] or c["attempts"] >= self.job["max_attempts"] or row["invalid_reason"] == BLOWUP_INVALID:
+        if row["valid"] or c["attempts"] >= self.job["max_attempts"] or final_invalid(self.job, row["invalid_reason"]):
             self.rows[k] = row
             c.update(status="done", lane=None)
             return
@@ -2365,6 +2445,7 @@ class JobRun:
         lane.update(self._look_lane(lane["specs"]))
         lane.update(self._warm_lane([k]))
         lane.update(self._boot_lane())
+        lane.update(WC.lane_keys(self.job, lane["specs"]))   # L12 boundary (exam episode_wall); {} without the key
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001
@@ -2460,6 +2541,7 @@ class JobRun:
         lane.update(self._look_lane(lane["specs"]))
         lane.update(self._warm_lane(keys))
         lane.update(self._boot_lane())
+        lane.update(WC.lane_keys(self.job, lane["specs"]))   # L12 boundary (exam episode_wall); {} without the key
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001 - the cells stay queued; the box sits out 5 min
