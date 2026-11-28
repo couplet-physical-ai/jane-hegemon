@@ -164,6 +164,32 @@ def task_world_problems(exam: dict, want: dict) -> list[str]:
     return bad
 
 
+PHYSICS_KEYS = ("physics_hz", "position_iterations")   # lineage 12+ world_marker.values (the lab-wide rate / count)
+SCENE_ATTR = re.compile(r"physxScene:(timeStepsPerSecond|minPositionIterationCount|maxPositionIterationCount) = (\d+)")
+
+
+def physics_wanted(exam: dict) -> dict | None:
+    """{physics_hz, position_iterations} the exam's world names (world_marker.values, lineage 12+: 480 Hz, 64
+    scene-wide), else None (lineages 1-11: no row)."""
+    v = ((exam.get("world_marker") or {}).get("values")) or {}
+    if not any(k in v for k in PHYSICS_KEYS):
+        return None
+    return {k: (None if v.get(k) is None else int(v[k])) for k in PHYSICS_KEYS}
+
+
+def lab_physics(lab_dir: Path) -> dict:
+    """A lab tree's scene physics as every episode stage copies it (tasks/kit/stage.py lab_parts: the lab stage's
+    PhysicsScene): timeStepsPerSecond, and the scene-wide position count when min == max (the clamp every body's own
+    count goes into; None when the stage leaves it to the bodies)."""
+    try:
+        a = dict(SCENE_ATTR.findall((Path(lab_dir) / "scenes/stage/physical_ai_lab_stage.usda").read_text()))
+    except OSError as e:
+        return {"error": f"lab stage: {e!r}"[:200]}
+    lo, hi = a.get("minPositionIterationCount"), a.get("maxPositionIterationCount")
+    return {"physics_hz": int(a["timeStepsPerSecond"]) if "timeStepsPerSecond" in a else None,
+            "position_iterations": int(lo) if lo is not None and lo == hi else None}
+
+
 def colour_problems(exam: dict) -> list[str]:
     """Lineage 12+ (exam `tasks_kit.colour` / `world_marker.values.kit_colour` "linear": the kit colour fix): public exam
     tasks whose setting layer is not decoded (tasks/kit/colour.py stamp; fix: python3 -m tasks.kit.colourfix TID).
@@ -264,6 +290,11 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
             lambda: os.environ.get("LAB_RESQUEEZE") in (None, exp["world"]["LAB_RESQUEEZE"]))
         chk("exam tasks' world keys (task.json finger_pads / actuators / resqueeze)", [],
             lambda: task_world_problems(exam, exp["world"]))
+    pw = physics_wanted(exam)
+    if pw:   # lineage 12+: the lab-wide rate and count the world names, in the lab tree every episode stage copies
+        lab = exp["lab_commit"]
+        chk(f"lab tree physics (host {LAB_ROOT}/{lab}/scenes/stage/physical_ai_lab_stage.usda)", pw,
+            lambda: lab_physics(LAB_ROOT / lab))
     if kit_colour_wanted(exam):   # lineage 12+: the kit colour fix (lineages 1-11 have no such key: no rows)
         chk("exam tasks' setting layers decoded (tasks_kit.colour / world_marker.values.kit_colour)", [],
             lambda: colour_problems(exam))
