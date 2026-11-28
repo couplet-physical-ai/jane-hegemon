@@ -1,0 +1,543 @@
+"""Fail-loud blow-up check on the lane path (lineage 12+, exam key `blowup_check: "v1"`; overseer rulings Nov 27:
+"Blow-ups are INVALID, including silent ones").
+
+Why: the lab's own check (learning/eval/episode.py sim_blowup) reads the ROBOT's executor frames only, and the runner
+never saw the Isaac server log (stage/lanes.py PULL_EXCLUDE drops server_*.log, and the box run dir is deleted at
+cleanup), so a blow-up of a prop (a 0.57 g strap link, a 14 g cap thrown with its bottle) scored as an ordinary valid
+success or failure (diag/lineage-physx-warn-scan.md, diag/pad-contact-existing.md, diag/silent-freeze-scan.md: when the
+PhysX state goes non-finite omni.physx stops writing those bodies' transforms, so their poses look FROZEN, not NaN, and
+the only certain mark is the server log's "Invalid PhysX transform detected" line, one per body per frame).
+
+What makes an episode INVALID (never a scored failure or success; with the exam's `blowup: "invalid"` the cell is
+final, no retry, as for the lab's own sim_blowup):
+1. the Isaac server log has any "Invalid PhysX transform" line (box-side digest `server_log_digest.json`, written into
+   the episode dir by the lane probe before the pull: counts over the whole log, the first hits, a short head and tail;
+   bounded to DIGEST_MAX_BYTES of text, never the log itself);
+2. a non-finite number (NaN / Infinity) in trace.json or result.json;
+3. the robot frozen: every joint q, torque and finger reading of both arms bit-identical for FREEZE_S or longer (a
+   stepping simulation never repeats them; L9-L11's longest run: 0.5 s);
+4. any tracked body faster than SPEED_MPS between two 10 Hz samples (the task object `p`, the stations `st`, and the
+   kit's per-prop watch `w`, tasks/kit/register.py); L9-L11's fastest: 3.42 m/s, a ball dropped 0.5-0.6 m;
+5. any prop off the table: it started at least OFF_TABLE_FROM_M above the floor and is later within ON_FLOOR_M of it,
+   or below the floor, or more than FAR_M from where it started (snap0 / snap1, the watch, the referee's final poses);
+   a body that moved more than FAR_M (drift_mm) the same;
+6. (Hegemon Nov 28, from an analogue author's silent blow-ups: no warning line, the part tipped but stayed on the
+   table) a KICK on the robot's own 30 Hz executor frames: (a) a joint moving faster than HOLD_KICK_RAD_S while its arm
+   has no commanded move. PROXY (Hegemon ruling B', Nov 28): the lane trace carries no commanded joint targets or
+   velocities and no gripper command, so the commanded motion is read from the routine's own move log in episode.log
+   (every `plan` / `linear` line: side, start, duration; outside those windows plus HOLD_SETTLE_S the arm is commanded
+   to hold, speed ~0); a scripted episode whose log has no move line commanded none (the arm holds throughout; L11:
+   3,907 such episodes, every joint below 0.006 rad/s); any other policy without move lines is reported as a coverage
+   gap (`hold_coverage`), never a silent pass. EXCEPT while the same hand's finger is closing (falls more than
+   CLOSING_FALL_M within +-CLOSING_WINDOW_S): a gripper close dragging the wrist (T937's drawer-handle close) is counted
+   per arm as a "closing-hand transient" pointer in every row (`closing_hand_transients`), never decisive.
+   REPLACED BY measured/commanded once the lab logs the commanded joint target per executor frame (`<side>_q_cmd`, 6
+   values): then a joint whose measured speed differs from its commanded speed by more than HOLD_KICK_RAD_S is a kick at
+   any time, and the move-log proxy is not used for that arm (`hold_coverage` "commanded q per frame").
+   During a commanded move, absolute bounds:
+   J1-J5 faster than JOINT_SPEED_RAD_S, the wrist roll J6 faster than WRIST_ROLL_RAD_S (its no-load speed: planned
+   rolls reach 12.9 rad/s), or any joint's velocity changing by more than JOINT_DV_RAD_S in one frame; (c) a joint
+   torque reading more than TAU_SPIKE_X times the drive's recorded ceiling (TAU_CEILING_NM: 28 N m J1-J3, 10 N m
+   J4-J6), or a capacity trip (the controls layer's monitor) reporting |dq| of CAP_TRIP_DQ_RAD_S or more.
+   POINTERS (named with a verdict, never one alone): a finger reading below its own task's normal closed reading
+   (FINGER_NORMALS: the fingers have no end stop, an empty hand that keeps closing reads below zero, and some rigs read
+   a constant offset closed, e.g. -11.4 mm; a part that slipped out is a loss, not a blow-up), a torque jump on a
+   holding arm larger than any lineage 11 showed. The finger forced open on a holding arm is only measured: the trace
+   has no gripper command, so it cannot be told from a commanded open (L11: median 3.9 mm per 0.17 s);
+7. any prop flung: the kit's watch (tasks/kit/register.py, lineage 12) records each prop's PhysX linear speed at every
+   10 Hz sample (`wv`), so a body thrown at a release that lands back on the table is still caught by criterion 4.
+An episode whose check cannot run (no digest, no server log) is apparatus-invalid and retried, never scored.
+No limit is put on any robot or simulator: this only reads what the episode recorded.
+Stdlib only.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+from pathlib import Path
+
+KEY_VALUES = ("v1",)
+DIGEST = "server_log_digest.json"
+WARN = "Invalid PhysX transform"
+DIGEST_MAX_BYTES = 64_000          # the digest's text (hits + head + tail) at most this; counts cover the whole log
+SPEED_MPS = 5.0
+FREEZE_S = 1.0
+FAR_M = 3.0
+OFF_TABLE_FROM_M = 0.30            # a prop this far above the floor at the start was on a table, shelf or bench
+ON_FLOOR_M = 0.12                  # ... and this close to the floor later is off it
+BELOW_FLOOR_M = 0.05               # below the floor by more than this: through it
+FLOOR_ROBOT_Z = -0.842             # the floor in the robot (bench) frame: the OpenYAM cell at lift_height "max" (0.842 m)
+FLOOR_STAGE_Z = 0.0                # the floor in a kit task's stage frame (Orb: Z up, floor at 0)
+EXEC_KEYS = ("left_q", "right_q", "left_g", "right_g", "left_tau", "right_tau")
+JOINT_SPEED_RAD_S = 6.0            # J1-J5 between two consecutive 30 Hz executor frames (L11 planned max 4.4)
+WRIST_ROLL_RAD_S = 20.94           # J6: its motor's no-load speed (planned wrist rolls reach 12.9 rad/s in L11, smoothly)
+HOLD_KICK_RAD_S = 2.0              # any joint of an arm with no commanded move (an analogue kick: 3.6-4.3 rad/s vs ~0.2)
+HOLD_SETTLE_S = 0.3                # after a commanded move's end the arm is still settling onto its target
+CMD_WINDOW_S = 0.1                 # q_cmd mode: a measured speed is compared with the nearest commanded speed within +-this
+CLOSING_WINDOW_S = 0.25            # B': a kick within this of the same hand's finger falling ...
+CLOSING_FALL_M = 0.003             # ... by more than this is a closing-hand transient (pointer), not a kick
+EPISODE_LINE = re.compile(r"EPISODE \S+ (\w+) seed")
+MOVE_LINE = re.compile(r"\[t=([\d.]+)\] (?:plan|linear) \{.*?'side': '(left|right)'.*?'duration': ([\d.]+)")
+POINTER_WINDOW_S = 0.17            # finger forced open / torque jump: over this window (5 frames) on a holding arm
+TAU_JUMP_NM = 10.0                 # pointer: a joint's torque changing this much within the window while its arm holds
+                                   # (L11 max 9.2 N m: gripper closes and contacts move the holding torques by several)
+FINGER_MARGIN_M = 0.002            # pointer: this far below the task's normal closed reading
+JOINT_DV_RAD_S = 8.0               # any joint: its velocity changing this much between two consecutive frame pairs (an
+                                   # unramped jump or a one-frame glitch; planned moves ramp by ~3.6 rad/s a frame)
+FINGER_DEFAULT_NORMAL_M = -0.0125  # a task with no normal of its own: the deepest close-on-nothing reading in L11
+NORMALS = Path(__file__).resolve().parent / "blowup_normals.json"   # {"finger_min_m": {task: m}} per task, from lanes
+TAU_CEILING_NM = (28.0, 28.0, 28.0, 10.0, 10.0, 10.0)   # the drives' recorded maxForce (world-l10 actuators "recorded")
+TAU_SPIKE_X = 3.0                  # a torque reading this many times the ceiling: a solver spike, not the motor
+CAP_TRIP_DQ_RAD_S = 15.0           # a capacity trip reporting this joint speed (|dq| ~20 rad/s in the observed ones)
+FRAME_DT_MAX_S = 0.05              # consecutive executor frames are 1/30 s apart; a larger gap is a reset, not a jump
+CAP_TRIP = re.compile(r"capacity trip on joint(\d): \|tau\| ([\d.]+) N\*m \(peak [\d.]+\), \|dq\| ([\d.]+) rad/s")
+
+
+def key(exam_or_job: dict) -> str | None:
+    """The exam's / job's `blowup_check` ("v1"), None when absent (lineages 1-11: nothing changes). Other values fail."""
+    v = (exam_or_job or {}).get("blowup_check")
+    if v is None:
+        return None
+    if v not in KEY_VALUES:
+        raise ValueError(f"blowup_check {v!r}: want one of {list(KEY_VALUES)} or absent")
+    return str(v)
+
+
+# ------------------------------------------------------------------------------------------- box side (the probe)
+# Inline python for the lane probe (stage/lanes.py PROBE): `digest(epdir)` writes DIGEST once per finished episode.
+DIGEST_PY = r'''
+def jh_digest(d, warn="Invalid PhysX transform", cap=64000):
+    import glob, json, os, re
+    p = d + "/server_log_digest.json"
+    if os.path.exists(p) or not os.path.exists(d + "/result.json"):
+        return
+    out = {"v": 2, "files": []}
+    err = re.compile(r"\[(Error|Fatal)\]", re.I)
+    ovf = re.compile(r"increase \w*capacity|miss(es)? interactions|broad.?phase\W.*overflow|overflow.*broad.?phase", re.I)
+    for f in sorted(glob.glob(d + "/server_*.log")):
+        r = {"name": os.path.basename(f), "bytes": os.path.getsize(f), "lines": 0, "warn": 0, "warn_first": [],
+             "errors": 0, "error_first": [], "overflow": 0, "overflow_first": [], "head": [], "tail": []}
+        tail = []
+        with open(f, "rb") as fh:
+            for raw in fh:
+                r["lines"] += 1
+                s = raw.decode("utf-8", "replace").rstrip("\n")[:300]
+                if len(r["head"]) < 30:
+                    r["head"].append(s)
+                tail.append(s)
+                if len(tail) > 60:
+                    tail.pop(0)
+                if ovf.search(s):
+                    r["overflow"] += 1
+                    if len(r["overflow_first"]) < 10:
+                        r["overflow_first"].append([r["lines"], s])
+                if warn in s:
+                    r["warn"] += 1
+                    if len(r["warn_first"]) < 10:
+                        r["warn_first"].append([r["lines"], s])
+                elif err.search(s):
+                    r["errors"] += 1
+                    if len(r["error_first"]) < 10:
+                        r["error_first"].append([r["lines"], s])
+        r["tail"] = tail
+        out["files"].append(r)
+    txt = json.dumps(out)
+    while len(txt) > cap and any(x["head"] or x["tail"] for x in out["files"]):
+        for x in out["files"]:
+            x["head"], x["tail"] = x["head"][: len(x["head"]) // 2], x["tail"][len(x["tail"]) // 2:]
+        out["trimmed"] = True
+        txt = json.dumps(out)
+    tmp = p + ".tmp"
+    with open(tmp, "w") as fh:
+        fh.write(txt)
+    os.replace(tmp, p)
+'''
+
+
+# ------------------------------------------------------------------------------------------- runner side
+def _read(p: Path) -> str | None:
+    try:
+        return p.read_text(errors="replace")
+    except OSError:
+        return None
+
+
+def _xyz(v) -> list | None:
+    if isinstance(v, (list, tuple)) and len(v) >= 3 and all(isinstance(x, (int, float)) for x in v[:3]):
+        return [float(x) for x in v[:3]]
+    return None
+
+
+def _series(trace: list) -> dict:
+    """{body: [(t, xyz, frame)]} from the 10 Hz trace: `p` (task object, robot frame), `st` (stations, robot frame),
+    `w` (the kit's prop watch, stage frame)."""
+    out: dict = {}
+    for e in trace or []:
+        t = e.get("t")
+        if not isinstance(t, (int, float)):
+            continue
+        p = _xyz(e.get("p"))
+        if p:
+            out.setdefault("p:task_object", []).append((float(t), p, "robot"))
+        for src, fr in (("st", "robot"), ("w", "stage")):
+            for n, v in (e.get(src) or {}).items():
+                q = _xyz(v)
+                if q:
+                    out.setdefault(f"{src}:{n}", []).append((float(t), q, fr))
+    return out
+
+
+def _num(v) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and math.isfinite(v) else None
+
+
+def planned_moves(log_text: str | None) -> tuple[dict | None, str]:
+    """The commanded arm moves of an episode from the routine's own move log (episode.log: lab_autonomy.transfer's
+    `[t=<start>] plan|linear {... 'side': ..., 'duration': ...}` lines). -> ({side: [(start, end)]} or None, coverage):
+    a scripted episode with no move line commanded none (every frame is a hold); no log, or another policy without move
+    lines: (None, the gap named), and the hold criterion cannot run for it (the row says so)."""
+    if log_text is None:
+        return None, "gap: no episode.log"
+    out: dict = {"left": [], "right": []}
+    for t, side, dur in MOVE_LINE.findall(log_text):
+        out[side].append((float(t), float(t) + float(dur)))
+    if out["left"] or out["right"]:
+        return out, "move log"
+    pol = EPISODE_LINE.search(log_text)
+    if pol and pol.group(1) == "scripted":
+        return out, "scripted, no move commanded: hold throughout"
+    return None, f"gap: policy {pol.group(1) if pol else '(no EPISODE line)'} logs no plan/linear move"
+
+
+def _holding(moves: dict | None, side: str, t: float) -> bool:
+    """The arm is commanded to hold at sim time t: no commanded move from 0.05 s before its start to HOLD_SETTLE_S
+    after its end."""
+    if moves is None:
+        return False
+    return not any(t0 - 0.05 <= t <= t1 + HOLD_SETTLE_S for t0, t1 in moves.get(side) or [])
+
+
+def _closing(fs: list, side: str, t: float) -> bool:
+    """B': the hand's finger falls by more than CLOSING_FALL_M within +-CLOSING_WINDOW_S of t (a gripper close)."""
+    g = [x for f in fs if abs(f["t"] - t) <= CLOSING_WINDOW_S + 1e-9 for x in [_num(f.get(f"{side}_g"))] if x is not None]
+    return bool(g) and min(g) - g[0] < -CLOSING_FALL_M
+
+
+def finger_normal(task: str | None) -> tuple[float, str]:
+    """The task's own normal closed finger reading (the deepest its lineage-11 lane runs read; blowup_normals.json),
+    else FINGER_DEFAULT_NORMAL_M. -> (metres, source)."""
+    try:
+        table = json.loads(NORMALS.read_text()).get("finger_min_m") or {}
+    except (OSError, ValueError):
+        table = {}
+    if task and isinstance(table.get(task), (int, float)):
+        return float(table[task]), f"{task}'s normal"
+    return FINGER_DEFAULT_NORMAL_M, "no normal for the task: the L11 deepest close"
+
+
+def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = None) -> dict:
+    """Criterion 6 on the executor frames: the fastest J1-J5 and J6 step, the largest one-frame velocity change, the
+    fastest joint of an arm with no commanded move (`moves`, planned_moves), the lowest finger reading, the largest
+    torque reading over the recorded ceiling, and the pointers' measures on a holding arm (finger forced open, torque
+    jump over POINTER_WINDOW_S), each with its arm, joint and time."""
+    m = {"joint_speed_max": [0.0, None, None, None], "wrist_roll_speed_max": [0.0, None, None],
+         "joint_dv_max": [0.0, None, None, None], "hold_speed_max": [0.0, None, None, None],
+         "finger_min_m": [None, None, None], "tau_ceiling_ratio_max": [0.0, None, None, None],
+         "hold_finger_open_m": [0.0, None, None], "hold_tau_jump_nm": [0.0, None, None, None],
+         "commanded_moves": None if moves is None else {k: len(v) for k, v in moves.items()},
+         "hold_coverage": {}, "closing_hand_transients": {}}
+    W = max(1, round(POINTER_WINDOW_S * 30))
+    CW = max(1, round(CMD_WINDOW_S * 30))
+    for side in ("left", "right"):
+        cmd = bool(ex) and all(isinstance(f.get(f"{side}_q_cmd"), list) for f in ex)   # the lab's commanded q per frame
+        m["hold_coverage"][side] = "commanded q per frame" if cmd else coverage
+        vs: list = []                    # [(t, [v_j or None] * 6, [commanded v_j or None] * 6)] per frame pair
+        for a, b in zip(ex, ex[1:]):
+            dt = b["t"] - a["t"]
+            row, crow = [None] * 6, [None] * 6
+            for key, r in ((f"{side}_q", row), (f"{side}_q_cmd", crow)):
+                q0, q1 = a.get(key), b.get(key)
+                if 0 < dt <= FRAME_DT_MAX_S and isinstance(q0, list) and isinstance(q1, list):
+                    for j, (x, y) in enumerate(zip(q0[:6], q1[:6])):
+                        x, y = _num(x), _num(y)
+                        if x is not None and y is not None:
+                            r[j] = (y - x) / dt
+            vs.append((b["t"], row, crow))
+        tr: dict = {}                    # this arm's closing-hand transients (B')
+        for k, (t, row, crow) in enumerate(vs):
+            hold = _holding(moves, side, t)
+            for j, sv in enumerate(row):
+                if sv is None:
+                    continue
+                v = abs(sv)
+                if j < 5 and v > m["joint_speed_max"][0]:
+                    m["joint_speed_max"] = [round(v, 3), side, j + 1, round(t, 3)]
+                elif j == 5 and v > m["wrist_roll_speed_max"][0]:
+                    m["wrist_roll_speed_max"] = [round(v, 3), side, round(t, 3)]
+                prev = vs[k - 1][1][j] if k > 0 else None
+                if prev is not None and abs(sv - prev) > m["joint_dv_max"][0]:
+                    m["joint_dv_max"] = [round(abs(sv - prev), 3), side, j + 1, round(t, 3)]
+                if cmd:                  # measured against commanded (replaces the move-log proxy for this arm)
+                    # against the NEAREST commanded speed within +-CMD_WINDOW_S: a commanded target STEP (a new plan
+                    # re-anchored to the measured pose, or a move whose first waypoint jumps) gives one frame of
+                    # huge commanded speed the servo never follows; it is not a kick (jh-l12-cost, Nov 28: T937 J4
+                    # re-anchor 9.9 rad/s commanded vs 0.21 measured; T965 0.107 rad step). A kick is measured motion
+                    # that no nearby command explains.
+                    cw = [vs[i][2][j] for i in range(max(0, k - CW), min(len(vs), k + CW + 1))
+                          if vs[i][2][j] is not None]
+                    kv = min(abs(sv - c) for c in cw) if cw else None
+                else:
+                    kv = v if hold else None
+                if kv is None:
+                    continue
+                if kv > HOLD_KICK_RAD_S and _closing(ex, side, t):
+                    if not tr or t - tr["last_t"] > HOLD_SETTLE_S:
+                        tr["events"] = tr.get("events", 0) + 1
+                    tr.setdefault("first_t", round(t, 3))
+                    tr["last_t"] = round(t, 3)
+                    if kv > tr.get("max_rad_s", 0.0):
+                        tr.update(max_rad_s=round(kv, 3), joint=j + 1, t=round(t, 3))
+                elif kv > m["hold_speed_max"][0]:
+                    m["hold_speed_max"] = [round(kv, 3), side, j + 1, round(t, 3)]
+        if tr:
+            m["closing_hand_transients"][side] = {k: tr[k] for k in ("events", "max_rad_s", "joint", "t", "first_t")}
+        for k in range(W, len(ex)):      # the pointers, on a holding arm, over the window ending at frame k
+            a, b = ex[k - W], ex[k]
+            if not (0 < b["t"] - a["t"] <= W * FRAME_DT_MAX_S) or not _holding(moves, side, b["t"]) \
+                    or not _holding(moves, side, a["t"]):
+                continue
+            g0, g1 = _num(a.get(f"{side}_g")), _num(b.get(f"{side}_g"))
+            if g0 is not None and g1 is not None and g1 - g0 > m["hold_finger_open_m"][0]:
+                m["hold_finger_open_m"] = [round(g1 - g0, 5), side, round(b["t"], 3)]
+            t0, t1 = a.get(f"{side}_tau"), b.get(f"{side}_tau")
+            if isinstance(t0, list) and isinstance(t1, list):
+                for j, (x, y) in enumerate(zip(t0[:6], t1[:6])):
+                    x, y = _num(x), _num(y)
+                    if x is not None and y is not None and abs(y - x) > m["hold_tau_jump_nm"][0]:
+                        m["hold_tau_jump_nm"] = [round(abs(y - x), 3), side, j + 1, round(b["t"], 3)]
+    for f in ex:
+        for side in ("left", "right"):
+            g = _num(f.get(f"{side}_g"))
+            if g is not None and (m["finger_min_m"][0] is None or g < m["finger_min_m"][0]):
+                m["finger_min_m"] = [round(g, 5), side, round(f["t"], 3)]
+            tau = f.get(f"{side}_tau")
+            if isinstance(tau, list):
+                for j, (x, c) in enumerate(zip(tau, TAU_CEILING_NM)):
+                    x = _num(x)
+                    if x is not None and abs(x) / c > m["tau_ceiling_ratio_max"][0]:
+                        m["tau_ceiling_ratio_max"] = [round(abs(x) / c, 3), side, j + 1, round(f["t"], 3)]
+    return m
+
+
+def robot_problems(m: dict) -> list[str]:
+    """The decisive robot criteria (each alone makes the episode a blow-up)."""
+    out = []
+    v, side, j, t = m["hold_speed_max"]
+    if v > HOLD_KICK_RAD_S:
+        how = ("faster than its commanded speed" if m["hold_coverage"].get(side) == "commanded q per frame"
+               else "while its arm had no commanded move")
+        out.append(f"{side} J{j} kicked: {v:.1f} rad/s {how} (t {t} s; bound {HOLD_KICK_RAD_S})")
+    v, side, j, t = m["joint_speed_max"]
+    if v > JOINT_SPEED_RAD_S:
+        out.append(f"{side} J{j} at {v:.1f} rad/s between two executor frames (t {t} s; bound {JOINT_SPEED_RAD_S})")
+    v, side, t = m["wrist_roll_speed_max"]
+    if v > WRIST_ROLL_RAD_S:
+        out.append(f"{side} wrist roll J6 at {v:.1f} rad/s (t {t} s; bound {WRIST_ROLL_RAD_S})")
+    v, side, j, t = m["joint_dv_max"]
+    if v > JOINT_DV_RAD_S:
+        out.append(f"{side} J{j} jumped: its velocity changed by {v:.1f} rad/s in one 1/30 s frame (t {t} s)")
+    r, side, j, t = m["tau_ceiling_ratio_max"]
+    if r > TAU_SPIKE_X:
+        out.append(f"{side} J{j} torque reading {r:.1f} x its recorded ceiling {TAU_CEILING_NM[j - 1]:g} N m (t {t} s)")
+    return out
+
+
+def robot_pointers(m: dict, task: str | None) -> list[str]:
+    """Signs that never decide alone (named with a verdict made by a decisive criterion)."""
+    out = []
+    g, side, t = m["finger_min_m"]
+    norm, src = finger_normal(task)
+    if g is not None and g < norm - FINGER_MARGIN_M:
+        out.append(f"{side} finger reading {1000 * g:.1f} mm, below {src} {1000 * norm:.1f} mm (t {t} s)")
+    for side, tr in sorted((m.get("closing_hand_transients") or {}).items()):
+        out.append(f"closing-hand transient: {side} J{tr['joint']} up to {tr['max_rad_s']:.1f} rad/s while the {side} "
+                   f"hand closed ({tr['events']} event(s), first at t {tr['first_t']} s)")
+    gaps = sorted({c for c in (m.get("hold_coverage") or {}).values() if c and c.startswith("gap")})
+    for g in gaps:
+        out.append(f"kick check not run ({g})")
+    d, side, j, t = m["hold_tau_jump_nm"]
+    if d > TAU_JUMP_NM:
+        out.append(f"{side} J{j} torque jumped {d:.1f} N m in {POINTER_WINDOW_S} s while its arm held (t {t} s)")
+    return out
+
+
+def _floor(frame: str) -> float:
+    return FLOOR_ROBOT_Z if frame == "robot" else FLOOR_STAGE_Z
+
+
+def _place_problems(name: str, pts: list, frame: str, pointers: list | None = None) -> list[str]:
+    """Through the floor / thrown far (decisive), for one body's positions in time order (first = start). Off the table
+    is a POINTER only (Hegemon, Nov 28): a robot that knocks a part off the table has failed for real, and an INVALID
+    verdict would drop that arm's own failure from the score; it is named beside a decisive criterion when one fires."""
+    if not pts:
+        return []
+    fl = _floor(frame)
+    z0 = pts[0][2]
+    out = []
+    lo = min(p[2] for p in pts)
+    if lo < fl - BELOW_FLOOR_M:
+        out.append(f"{name} below the floor ({lo - fl:+.3f} m)")
+    elif z0 - fl >= OFF_TABLE_FROM_M and lo - fl <= ON_FLOOR_M and pointers is not None:
+        pointers.append(f"{name} off the table (from {z0 - fl:.3f} m to {lo - fl:.3f} m above the floor)")
+    far = max(math.dist(p[:2], pts[0][:2]) for p in pts)
+    if far > FAR_M:
+        out.append(f"{name} {far:.2f} m from where it started")
+    return out
+
+
+def transients_by_task(rows: list) -> dict:
+    """Ruling B' condition 1: the closing-hand transients of a set of lane rows (each row's `blowup_check`), per task and
+    arm: {task: {side: {"episodes": n, "events": n, "max_rad_s": v}}}, plus the kick-check coverage gaps per task
+    {task: {"gaps": {coverage: n}}}. For the generation report; a known item for the pad/contact canary."""
+    out: dict = {}
+    for r in rows or []:
+        bc = (r or {}).get("blowup_check") or {}
+        m = bc.get("m") or {}
+        task = str(r.get("task") or (r.get("cell_key") or "?").split("/")[0])
+        for side, tr in (m.get("closing_hand_transients") or {}).items():
+            e = out.setdefault(task, {}).setdefault(side, {"episodes": 0, "events": 0, "max_rad_s": 0.0})
+            e["episodes"] += 1
+            e["events"] += int(tr.get("events") or 0)
+            e["max_rad_s"] = max(e["max_rad_s"], float(tr.get("max_rad_s") or 0.0))
+        for c in set((m.get("hold_coverage") or {}).values()):
+            if c and str(c).startswith("gap"):
+                g = out.setdefault(task, {}).setdefault("gaps", {})
+                g[c] = g.get(c, 0) + 1
+    return out
+
+
+def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -> dict:
+    """Check one pulled episode dir. -> {"verdict": "ok" | "blowup" | "apparatus", "why": [...], "m": {measures}}.
+    "blowup": the episode is invalid (BLOWUP); "apparatus": the check could not run (invalid, retried)."""
+    d = Path(ep_dir)
+    why: list[str] = []
+    m: dict = {}
+    app: list[str] = []
+    # 1. the server log, through the box-side digest (not on MuJoCo: no PhysX)
+    if backend != "mujoco":
+        dg = None
+        raw = _read(d / DIGEST)
+        if raw is None:
+            app.append("no server-log digest")
+        else:
+            try:
+                dg = json.loads(raw)
+            except ValueError:
+                app.append("unreadable server-log digest")
+        if dg is not None:
+            files = dg.get("files") or []
+            m["server_logs"] = len(files)
+            m["physx_invalid_lines"] = sum(int(f.get("warn") or 0) for f in files)
+            m["server_error_lines"] = sum(int(f.get("errors") or 0) for f in files)
+            # PhysX GPU capacity overflow (aggregate pairs, found/lost pairs, broadphase): contacts are MISSED, so parts
+            # pass through each other or kick (SET padlock, Nov 28: gpuTotalAggregatePairsCapacity 1024 overflowed ->
+            # locks through their slabs and a kick-open). Digest v1 did not count it (0 = not seen, not "none").
+            m["physx_overflow_lines"] = sum(int(f.get("overflow") or 0) for f in files)
+            m["digest_version"] = dg.get("v")
+            if m["physx_overflow_lines"]:
+                first = next((f["overflow_first"][0] for f in files if f.get("overflow_first")), [None, ""])
+                why.append(f"{m['physx_overflow_lines']} PhysX capacity-overflow line(s) in the server log (missed "
+                           f"contacts), first at line {first[0]}: {str(first[1])[:160]}")
+            if not files:
+                app.append("no server log in the episode dir")
+            if m["physx_invalid_lines"]:
+                first = next((f["warn_first"][0] for f in files if f.get("warn_first")), [None, ""])
+                why.append(f"{m['physx_invalid_lines']} 'Invalid PhysX transform' line(s) in the server log, first at "
+                           f"line {first[0]}: {str(first[1])[:160]}")
+    # 2. non-finite numbers
+    nf = [0]
+
+    def _const(tok):            # json's NaN / Infinity / -Infinity tokens (numbers only, never text inside a string)
+        nf[0] += 1
+        return float(tok.replace("Infinity", "inf"))
+
+    tr: dict = {}
+    ttxt = _read(d / "trace.json")
+    if ttxt:
+        try:
+            tr = json.loads(ttxt, parse_constant=_const)
+        except ValueError:
+            app.append("unreadable trace.json")
+    rtxt = _read(d / "result.json")
+    if rtxt:
+        try:
+            r2 = json.loads(rtxt, parse_constant=_const)
+            res = r2 if res is None else res
+        except ValueError:
+            pass
+    res = res or {}
+    m["nonfinite_tokens"] = nf[0]
+    if nf[0]:
+        why.append(f"{nf[0]} non-finite number(s) in trace.json / result.json")
+    # 3. the robot frozen
+    ex = [f for f in (tr.get("exec") or []) if isinstance(f, dict) and isinstance(f.get("t"), (int, float))]
+    best, start = 0.0, None
+    for a, b in zip(ex, ex[1:]):
+        if all(b.get(k) == a.get(k) for k in EXEC_KEYS) and any(a.get(k) is not None for k in EXEC_KEYS):
+            start = a["t"] if start is None else start
+            best = max(best, b["t"] - start)
+        else:
+            start = None
+    m["robot_frozen_s"] = round(best, 3)
+    if best >= FREEZE_S:
+        why.append(f"robot frozen for {best:.2f} s (every joint, torque and finger reading bit-identical)")
+    log = _read(d / "episode.log")
+    rm = robot_measures(ex, *planned_moves(log))  # 6. the robot's own frames, against the commanded moves
+    m.update(rm)
+    why += robot_problems(rm)
+    task = str(res.get("task") or "") or None
+    pointers = robot_pointers(rm, task)
+    m["pointers"] = pointers
+    trips = [(int(j), float(tq), float(dq)) for j, tq, dq in CAP_TRIP.findall(" ".join(
+        (x or "")[:2_000_000] for x in (rtxt, log)))]
+    m["capacity_trip_dq_max"] = max([dq for _, _, dq in trips] or [0.0])
+    for j, tq, dq in trips:
+        if dq >= CAP_TRIP_DQ_RAD_S:
+            why.append(f"capacity trip on J{j} at |dq| {dq:.1f} rad/s (|tau| {tq:.1f} N m)")
+            break
+    # 4. speeds and 5. places, per tracked body
+    ser = _series(tr.get("trace") or [])
+    vmax, vbody = 0.0, None
+    for name, pts in ser.items():
+        for (t0, a, _), (t1, b, _) in zip(pts, pts[1:]):
+            dt = t1 - t0
+            if dt >= 0.02:
+                v = math.dist(a, b) / dt
+                if v > vmax:
+                    vmax, vbody = v, name
+        why += _place_problems(name, [p for _, p, _ in pts], pts[0][2], pointers)
+    for e in tr.get("trace") or []:          # 7. the watch's PhysX linear speed per prop (lineage 12 kit watch)
+        for n, v in (e.get("wv") or {}).items():
+            v = _num(v)
+            if v is not None and v > vmax:
+                vmax, vbody = v, f"wv:{n} (PhysX speed at t {e.get('t')} s)"
+    m["max_body_speed_mps"] = round(vmax, 3)
+    if vmax > SPEED_MPS:
+        why.append(f"{vbody} at {vmax:.2f} m/s between two 10 Hz samples")
+    s0 = ((tr.get("snap0") or {}).get("props")) or {}
+    s1 = ((tr.get("snap1") or {}).get("props")) or {}
+    for n, a in s0.items():
+        a, b = _xyz(a), _xyz(s1.get(n))
+        if a and b and f"w:{n}" not in ser:
+            why += _place_problems(f"snap:{n}", [a, b], "robot", pointers)
+    dr = [(n, v) for n, v in (res.get("drift_mm") or {}).items() if isinstance(v, (int, float))]
+    m["max_drift_mm"] = max([v for _, v in dr] or [0.0])
+    for n, v in dr:
+        if v > 1000 * FAR_M:
+            why.append(f"{n} moved {v / 1000:.2f} m (drift_mm)")
+    why = list(dict.fromkeys(why))
+    if why:                                   # the pointers are named only beside a decisive criterion
+        why += [f"pointer: {p}" for p in pointers]
+    verdict = "blowup" if why else ("apparatus" if app else "ok")
+    return {"verdict": verdict, "why": why or app, "m": m}

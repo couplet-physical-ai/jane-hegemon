@@ -164,6 +164,51 @@ def task_world_problems(exam: dict, want: dict) -> list[str]:
     return bad
 
 
+PHYSICS_KEYS = ("physics_hz", "position_iterations")   # lineage 12+ world_marker.values (the lab-wide rate / count)
+SCENE_ATTR = re.compile(r"physxScene:(timeStepsPerSecond|minPositionIterationCount|maxPositionIterationCount) = (\d+)")
+
+
+def physics_wanted(exam: dict) -> dict | None:
+    """{physics_hz, position_iterations} the exam's world names (world_marker.values, lineage 12+: 480 Hz, 64
+    scene-wide), else None (lineages 1-11: no row)."""
+    v = ((exam.get("world_marker") or {}).get("values")) or {}
+    if not any(k in v for k in PHYSICS_KEYS):
+        return None
+    return {k: (None if v.get(k) is None else int(v[k])) for k in PHYSICS_KEYS}
+
+
+def lab_physics(lab_dir: Path) -> dict:
+    """A lab tree's scene physics as every episode stage copies it (tasks/kit/stage.py lab_parts: the lab stage's
+    PhysicsScene): timeStepsPerSecond, and the scene-wide position count when min == max (the clamp every body's own
+    count goes into; None when the stage leaves it to the bodies)."""
+    try:
+        a = dict(SCENE_ATTR.findall((Path(lab_dir) / "scenes/stage/physical_ai_lab_stage.usda").read_text()))
+    except OSError as e:
+        return {"error": f"lab stage: {e!r}"[:200]}
+    lo, hi = a.get("minPositionIterationCount"), a.get("maxPositionIterationCount")
+    return {"physics_hz": int(a["timeStepsPerSecond"]) if "timeStepsPerSecond" in a else None,
+            "position_iterations": int(lo) if lo is not None and lo == hi else None}
+
+
+def colour_problems(exam: dict) -> list[str]:
+    """Lineage 12+ (exam `tasks_kit.colour` / `world_marker.values.kit_colour` "linear": the kit colour fix): public exam
+    tasks whose setting layer is not decoded (tasks/kit/colour.py stamp; fix: python3 -m tasks.kit.colourfix TID).
+    Sealed held-out tasks are not in this checkout: their packages are checked where they are built."""
+    from tasks.kit.colour import text_is_linear  # noqa: PLC0415
+    bad = []
+    for blk in ("first_time", "graduated", "first_time_carry"):
+        for tid in sorted((exam.get(blk) or {}).get("tasks") or {}):
+            p = REPO / "tasks" / tid / "isaac" / "setting.usda"
+            if p.exists() and not text_is_linear(p.read_text()):
+                bad.append(tid)
+    return bad
+
+
+def kit_colour_wanted(exam: dict) -> bool:
+    return "linear" in ((exam.get("tasks_kit") or {}).get("colour"),
+                        ((exam.get("world_marker") or {}).get("values") or {}).get("kit_colour"))
+
+
 def task_json_shas(exam: dict) -> dict:
     """{TID: sha256 of tasks/<TID>/task.json in this checkout} for every first-time and graduated task of the exam."""
     out = {}
@@ -212,6 +257,8 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
     chk("round EXAM is the exam file", True, lambda: R.EXAM == exam)
     chk("round job lab_commit", exp["lab_commit"], lambda: str(R.EXAM.get("lab_commit") or X.lab_commit()))
     chk("round job blowup", exp["blowup"], lambda: R.exam_job_keys(R.EXAM).get("blowup", R.EXAM.get("blowup")))
+    if exam.get("blowup_check"):   # lineage 12+: the lane path's fail-loud blow-up check (stage/blowupcheck.py)
+        chk("round job blowup_check", exam["blowup_check"], lambda: R.exam_job_keys(R.EXAM).get("blowup_check"))
     chk("round job backend", exp["backend"], lambda: R.EXAM.get("backend", "isaac"))
     from stage import bootconf as BC  # noqa: PLC0415 - D109 rule 2: rows only with the key `lane_boot`
     for name, want, fn in BC.host_checks(exp):
@@ -245,6 +292,17 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
             lambda: os.environ.get("LAB_RESQUEEZE") in (None, exp["world"]["LAB_RESQUEEZE"]))
         chk("exam tasks' world keys (task.json finger_pads / actuators / resqueeze)", [],
             lambda: task_world_problems(exam, exp["world"]))
+    pw = physics_wanted(exam)
+    if pw:   # lineage 12+: the lab-wide rate and count the world names, in the lab tree every episode stage copies
+        lab = exp["lab_commit"]
+        chk(f"lab tree physics (host {LAB_ROOT}/{lab}/scenes/stage/physical_ai_lab_stage.usda)", pw,
+            lambda: lab_physics(LAB_ROOT / lab))
+    if kit_colour_wanted(exam):   # lineage 12+: the kit colour fix (lineages 1-11 have no such key: no rows)
+        chk("exam tasks' setting layers decoded (tasks_kit.colour / world_marker.values.kit_colour)", [],
+            lambda: colour_problems(exam))
+        chk("exam tasks_kit.colour and world_marker.values.kit_colour agree", "linear",
+            lambda: ((exam.get("tasks_kit") or {}).get("colour") if (exam.get("tasks_kit") or {}).get("colour") ==
+                     ((exam.get("world_marker") or {}).get("values") or {}).get("kit_colour") else "disagree"))
     for name, want, fn in compiled_checks(exam, exp):
         chk(name, want, fn)
     return out
@@ -286,6 +344,11 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
     rows = [
         ("compiled job lab_commit", exp["lab_commit"], lambda: dev().get("lab_commit")),
         ("compiled job blowup", exp["blowup"], lambda: dev().get("blowup")),
+        *([("compiled job blowup_check", exam["blowup_check"], lambda: dev().get("blowup_check")),
+           ("compiled kit cells watch every prop (params.kit.watch)", True,
+            lambda: all(((c.get("params") or {}).get("kit") or {}).get("watch") == exam["blowup_check"]
+                        for c in dev()["cells"] if isinstance((c.get("params") or {}).get("kit"), dict)))]
+          if exam.get("blowup_check") else []),
         ("compiled job backend", exp["backend"], lambda: dev().get("backend")),
         *__import__("stage.bootconf", fromlist=["compiled_rows"]).compiled_rows(exp, dev),   # D109 rule 2, key only
         ("compiled hooks within the exam's", True,

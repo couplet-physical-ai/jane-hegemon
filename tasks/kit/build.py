@@ -30,6 +30,7 @@ import sys
 import zlib
 from pathlib import Path
 
+from . import colour as COL
 from . import textures as TX
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,6 +126,9 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
         UsdGeom.Xform.Define(stage, p) if p != "/World/SettingLooks" else UsdGeom.Scope.Define(stage, p)
     # Looks (visual materials) first: the copied items bind them
     Sdf.CopySpec(src, "/Scene/World/Looks", dst, "/World/SettingLooks")
+    # lineage-12 world change (kit colour fault): Orb's colour looks carry the sRGB value in the linear diffuseColor;
+    # decoded here, once, before finishes / texture_looks / the realism levels read it (tasks/kit/colour.py)
+    linear_looks(stage)
     root = src.GetPrimAtPath("/Scene/World")
     moved = {}
     for child in root.nameChildren:
@@ -188,12 +192,49 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
         print("wiping:", json.dumps(wipe_author(stage, tj)))
     for lname, spec in sorted(((ir.get("other") or {}).get("light") or {}).items()):
         _lux(stage, f"/World/Lights/{lname}", spec)
-    dst.customLayerData = {"exowatt:task": tdir.name, "doc": f"tasks/{tdir.name} setting (tasks.kit.build from scene.orb); do not hand-edit"}
+    dst.customLayerData = {"exowatt:task": tdir.name, "doc": f"tasks/{tdir.name} setting (tasks.kit.build from scene.orb); do not hand-edit",
+                           COL.MARK_KEY: COL.MARK_VALUE}
     out.parent.mkdir(parents=True, exist_ok=True)
     txt = dst.ExportToString()
     out.write_text(txt)
     if tj.get("dressing_local"):
         write_dressing_manifest(tdir, urls)
+
+
+def linear_looks(stage, scope: str = "/World/SettingLooks") -> int:
+    """Decode every Orb colour look's diffuseColor (an sRGB value, tasks/kit/colour.py) to linear, in place, and every
+    finishes copy of one; a texture scale made from it (texture_looks) follows. -> how many looks changed. A look whose
+    value is neither its name's sRGB colour nor its decode is refused (ColourError), never guessed."""
+    from pxr import Gf, UsdShade
+
+    root = stage.GetPrimAtPath(scope)
+    n = 0
+    if not root or not root.IsValid():
+        return 0
+    for prim in root.GetChildren():
+        look = COL.look_name(prim.GetName())
+        if prim.GetTypeName() != "Material" or look is None:
+            continue
+        sh = UsdShade.Shader(stage.GetPrimAtPath(f"{prim.GetPath()}/Shader"))
+        if not sh or sh.GetIdAttr().Get() != "UsdPreviewSurface":
+            continue
+        dc = sh.GetInput("diffuseColor")
+        v = dc.Get() if dc else None
+        if v is None:
+            continue
+        lin, changed = COL.decode_look(look, v)
+        if not changed:
+            continue
+        dc.Set(Gf.Vec3f(*lin))
+        tx = stage.GetPrimAtPath(f"{prim.GetPath()}/tex")
+        if tx and tx.IsValid():
+            sc = UsdShade.Shader(tx).GetInput("scale")
+            s = sc.Get() if sc else None
+            if s is not None:
+                c = Gf.Vec3f(*lin)
+                sc.Set(Gf.Vec4f(c[0], c[1], c[2], s[3]))
+        n += 1
+    return n
 
 
 FINISH_KEYS = {"roughness": "roughness", "metallic": "metallic", "clearcoat": "clearcoat",

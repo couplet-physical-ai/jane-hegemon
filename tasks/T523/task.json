@@ -503,11 +503,11 @@
  "scene_sha256": {
   "mjcf": "cbc834ec12eb61b549f9391eb89f4e7fbec3e9e67e5acdc3709c79d3338d0796",
   "usd": "36426de6327a8fa420dd69802d7f469944c5ffbd6154fc4a65420ed36860cbca",
-  "isaac": "7b03a3e295520713ffb7d32d5b84aee8d55c07a0c09228cef5295b8b38ae7542",
-  "realism": "47197a4e447d76be3e48f2bc8d6fc664191c419fb67bd5878db19ddce45e9a7c",
+  "isaac": "b3a5a14b483b7b33f9b562a20e319e7d9527308f588ddce6e4176cfea105118f",
+  "realism": "8acc9db220e3ca893cafb552359ef633e9df8b99dc8d6e8efae90272bc7efe1d",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "6d45a0aed9ff658b6cf5cbd403390ab98be80ae2ed1fba2db2d7c493b34f0b98",
-  "realism4": "1a79d0f67ed28f46321a9abd89df8fb18850cc888feb244c51f5d0060eb25723"
+  "realism3": "c07b98bf3ea6db93e02b5eab39c43e8024f85f7db4b9eb4a5b205e6bc834ad06",
+  "realism4": "d24f35416922bd540c116e2c712126a1fb897794e1f357f532dd90b38c9b4abb"
  },
  "validation": {
   "seed_check": {

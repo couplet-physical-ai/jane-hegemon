@@ -182,6 +182,11 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
                      + jov.get(name, "") + '        }\n')
     lights = []
     st = setting.read_text()
+    if kit.get("colour") is not None:   # lineage 12+ (exam tasks_kit.colour): the world of decoded Orb colours; a setting
+        from .colour import MARK_VALUE, text_is_linear   # noqa: PLC0415  layer without the stamp is refused, never run
+        if kit["colour"] != MARK_VALUE or not text_is_linear(st):
+            raise ValueError(f"{task['id']}: params.kit.colour {kit['colour']!r} but {setting} is not a decoded layer "
+                             f"(python3 -m tasks.kit.colourfix {task['id']})")
     cld, var = _level4_root(task, cld, st, kit.get("seed", 0))
     if int(task.get("dressing_level") or 1) == 8:   # D99 note 20: the camera's response is the sensor's (linear tone
         from .realism import level8   # noqa: PLC0415  operator instead of lab-world's ACES); levels 1-7 unchanged

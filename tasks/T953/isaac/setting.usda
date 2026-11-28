@@ -2,6 +2,7 @@
 (
     customLayerData = {
         string doc = "tasks/T953 setting (tasks.kit.build from scene.orb); do not hand-edit"
+        string "exowatt:colour_space" = "linear"
         string "exowatt:task" = "T953"
     }
     defaultPrim = "World"
@@ -7882,7 +7883,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.42, 0.42, 0.41)
+                color3f inputs:diffuseColor = (0.14731899, 0.14731899, 0.13998489)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_107_107_105_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -7902,7 +7903,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.42, 0.42, 0.41, 0.2)
+                float4 inputs:scale = (0.14731899, 0.14731899, 0.13998489, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_107_107_105_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -7925,7 +7926,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.02, 0.02, 0.02)
+                color3f inputs:diffuseColor = (0.0015479876, 0.0015479876, 0.0015479876)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_5_5_5_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -7945,7 +7946,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.02, 0.02, 0.02, 0.2)
+                float4 inputs:scale = (0.0015479876, 0.0015479876, 0.0015479876, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_5_5_5_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -7968,7 +7969,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.721569, 0.737255, 0.760784)
+                color3f inputs:diffuseColor = (0.47932073, 0.5028866, 0.53947896)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_184_188_194_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -7988,7 +7989,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.721569, 0.737255, 0.760784, 0.2)
+                float4 inputs:scale = (0.47932073, 0.5028866, 0.53947896, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_184_188_194_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8011,7 +8012,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.788235, 0.8, 0.819608)
+                color3f inputs:diffuseColor = (0.58407795, 0.60382736, 0.6375971)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_201_204_209_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8031,7 +8032,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.788235, 0.8, 0.819608, 0.2)
+                float4 inputs:scale = (0.58407795, 0.60382736, 0.6375971, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_201_204_209_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8054,7 +8055,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.901961, 0.901961, 0.901961)
+                color3f inputs:diffuseColor = (0.79129845, 0.79129845, 0.79129845)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_230_230_230_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8074,7 +8075,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.901961, 0.901961, 0.901961, 0.2)
+                float4 inputs:scale = (0.79129845, 0.79129845, 0.79129845, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_230_230_230_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8097,7 +8098,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.0352941, 0.0352941, 0.0392157)
+                color3f inputs:diffuseColor = (0.0027317416, 0.0027317416, 0.0030352708)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_9_9_10_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8117,7 +8118,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.0352941, 0.0352941, 0.0392157, 0.2)
+                float4 inputs:scale = (0.0027317416, 0.0027317416, 0.0030352708, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_9_9_10_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8140,7 +8141,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.741176, 0.745098, 0.760784)
+                color3f inputs:diffuseColor = (0.5088806, 0.5149176, 0.53947896)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_189_190_194_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8160,7 +8161,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.741176, 0.745098, 0.760784, 0.2)
+                float4 inputs:scale = (0.5088806, 0.5149176, 0.53947896, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_189_190_194_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8183,7 +8184,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.780392, 0.780392, 0.8)
+                color3f inputs:diffuseColor = (0.57112455, 0.57112455, 0.60382736)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_199_199_204_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8203,7 +8204,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.780392, 0.780392, 0.8, 0.2)
+                float4 inputs:scale = (0.57112455, 0.57112455, 0.60382736, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_199_199_204_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8226,7 +8227,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.95, 0.95, 0.95)
+                color3f inputs:diffuseColor = (0.8900054, 0.8900054, 0.8900054)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_242_242_242_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8246,7 +8247,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.95, 0.95, 0.95, 0.2)
+                float4 inputs:scale = (0.8900054, 0.8900054, 0.8900054, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_242_242_242_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8269,7 +8270,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.0313725, 0.0313725, 0.0313725)
+                color3f inputs:diffuseColor = (0.002428212, 0.002428212, 0.002428212)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_8_8_8_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8289,7 +8290,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.0313725, 0.0313725, 0.0313725, 0.2)
+                float4 inputs:scale = (0.002428212, 0.002428212, 0.002428212, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_8_8_8_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8312,7 +8313,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.0117647, 0.0117647, 0.0117647)
+                color3f inputs:diffuseColor = (0.00091058045, 0.00091058045, 0.00091058045)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_3_3_3_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8332,7 +8333,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.0117647, 0.0117647, 0.0117647, 0.2)
+                float4 inputs:scale = (0.00091058045, 0.00091058045, 0.00091058045, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_3_3_3_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8355,7 +8356,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.0431373, 0.0431373, 0.0431373)
+                color3f inputs:diffuseColor = (0.0033465396, 0.0033465396, 0.0033465396)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_11_11_11_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8375,7 +8376,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.0431373, 0.0431373, 0.0431373, 0.2)
+                float4 inputs:scale = (0.0033465396, 0.0033465396, 0.0033465396, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_11_11_11_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8398,7 +8399,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.117647, 0.121569, 0.129412)
+                color3f inputs:diffuseColor = (0.012983021, 0.013702152, 0.01520856)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_30_31_33_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.8
@@ -8418,7 +8419,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.7)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.117647, 0.121569, 0.129412, 0.2)
+                float4 inputs:scale = (0.012983021, 0.013702152, 0.01520856, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_30_31_33_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8441,7 +8442,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.356863, 0.380392, 0.403922)
+                color3f inputs:diffuseColor = (0.104616635, 0.119538315, 0.13563363)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_91_97_103_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.4
                 float inputs:opacity = 1
@@ -8462,7 +8463,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.325)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.356863, 0.380392, 0.403922, 0.25)
+                float4 inputs:scale = (0.104616635, 0.119538315, 0.13563363, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_91_97_103_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8485,7 +8486,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.94902, 0.94902, 0.933333)
+                color3f inputs:diffuseColor = (0.887924, 0.887924, 0.85499185)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_242_242_238_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.7
@@ -8505,7 +8506,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.59999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.94902, 0.94902, 0.933333, 0.2)
+                float4 inputs:scale = (0.887924, 0.887924, 0.85499185, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_242_242_238_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8522,7 +8523,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.0823529, 0.0823529, 0.0823529)
+                color3f inputs:diffuseColor = (0.0074990266, 0.0074990266, 0.0074990266)
                 float inputs:opacity = 1
                 float inputs:roughness = 0.6
                 token outputs:surface
@@ -8542,7 +8543,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.85098, 0.407843, 0.121569)
+                color3f inputs:diffuseColor = (0.693871, 0.13843152, 0.013702152)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_217_104_31_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.45
@@ -8562,7 +8563,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.35)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.85098, 0.407843, 0.121569, 0.2)
+                float4 inputs:scale = (0.693871, 0.13843152, 0.013702152, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_217_104_31_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8585,7 +8586,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.72549, 0.745098, 0.760784)
+                color3f inputs:diffuseColor = (0.48514962, 0.5149176, 0.53947896)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_185_190_194_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.95
                 float inputs:opacity = 1
@@ -8606,7 +8607,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.025000006)
                 asset inputs:file = @./textures/brushed.png@
-                float4 inputs:scale = (0.72549, 0.745098, 0.760784, 0.25)
+                float4 inputs:scale = (0.48514962, 0.5149176, 0.53947896, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_185_190_194_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8629,7 +8630,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.835294, 0.85098, 0.862745)
+                color3f inputs:diffuseColor = (0.6653871, 0.693871, 0.7156933)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_213_217_220_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.95
                 float inputs:opacity = 1
@@ -8650,7 +8651,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.025000006)
                 asset inputs:file = @./textures/brushed.png@
-                float4 inputs:scale = (0.835294, 0.85098, 0.862745, 0.25)
+                float4 inputs:scale = (0.6653871, 0.693871, 0.7156933, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_213_217_220_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8673,7 +8674,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.764706, 0.784314, 0.8)
+                color3f inputs:diffuseColor = (0.5457247, 0.57758087, 0.60382736)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_195_200_204_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.95
                 float inputs:opacity = 1
@@ -8694,7 +8695,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.025000006)
                 asset inputs:file = @./textures/brushed.png@
-                float4 inputs:scale = (0.764706, 0.784314, 0.8, 0.25)
+                float4 inputs:scale = (0.5457247, 0.57758087, 0.60382736, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_195_200_204_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8717,7 +8718,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.901961, 0.890196, 0.854902)
+                color3f inputs:diffuseColor = (0.79129845, 0.76815104, 0.701102)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_230_227_218_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.85
@@ -8737,7 +8738,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.75)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.901961, 0.890196, 0.854902, 0.2)
+                float4 inputs:scale = (0.79129845, 0.76815104, 0.701102, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_230_227_218_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8760,7 +8761,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.184314, 0.372549, 0.372549)
+                color3f inputs:diffuseColor = (0.028426116, 0.11443536, 0.11443536)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_47_95_95_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -8780,7 +8781,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.184314, 0.372549, 0.372549, 0.2)
+                float4 inputs:scale = (0.028426116, 0.11443536, 0.11443536, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_47_95_95_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8803,7 +8804,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.705882, 0.541176, 0.345098)
+                color3f inputs:diffuseColor = (0.45641053, 0.25415164, 0.09758732)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_180_138_88_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.85
@@ -8823,7 +8824,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.75)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.705882, 0.541176, 0.345098, 0.2)
+                float4 inputs:scale = (0.45641053, 0.25415164, 0.09758732, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_180_138_88_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8846,7 +8847,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.541176, 0.227451, 0.133333)
+                color3f inputs:diffuseColor = (0.25415164, 0.042311415, 0.015996225)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_138_58_34_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -8866,7 +8867,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.541176, 0.227451, 0.133333, 0.2)
+                float4 inputs:scale = (0.25415164, 0.042311415, 0.015996225, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_138_58_34_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8889,7 +8890,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.541176, 0.415686, 0.266667)
+                color3f inputs:diffuseColor = (0.25415164, 0.14412828, 0.05780558)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_138_106_68_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.85
@@ -8909,7 +8910,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.75)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.541176, 0.415686, 0.266667, 0.2)
+                float4 inputs:scale = (0.25415164, 0.14412828, 0.05780558, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_138_106_68_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8932,7 +8933,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.913725, 0.905882, 0.878431)
+                color3f inputs:diffuseColor = (0.8148456, 0.799102, 0.7454035)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_233_231_224_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -8952,7 +8953,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.913725, 0.905882, 0.878431, 0.2)
+                float4 inputs:scale = (0.8148456, 0.799102, 0.7454035, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_233_231_224_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -8975,7 +8976,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.239216, 0.258824, 0.278431)
+                color3f inputs:diffuseColor = (0.046665207, 0.054480467, 0.06300985)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_61_66_71_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.4
                 float inputs:opacity = 1
@@ -8996,7 +8997,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.325)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.239216, 0.258824, 0.278431, 0.25)
+                float4 inputs:scale = (0.046665207, 0.054480467, 0.06300985, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_61_66_71_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9019,7 +9020,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.752941, 0.223529, 0.168627)
+                color3f inputs:diffuseColor = (0.52711487, 0.04091505, 0.024157515)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_192_57_43_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.45
@@ -9039,7 +9040,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.35)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.752941, 0.223529, 0.168627, 0.2)
+                float4 inputs:scale = (0.52711487, 0.04091505, 0.024157515, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_192_57_43_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9062,7 +9063,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.105882, 0.109804, 0.117647)
+                color3f inputs:diffuseColor = (0.010960036, 0.011612258, 0.012983021)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_27_28_30_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.8
@@ -9082,7 +9083,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.7)
                 asset inputs:file = @./textures/rubber.png@
-                float4 inputs:scale = (0.105882, 0.109804, 0.117647, 0.2)
+                float4 inputs:scale = (0.010960036, 0.011612258, 0.012983021, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_27_28_30_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9105,7 +9106,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.890196, 0.764706, 0.121569)
+                color3f inputs:diffuseColor = (0.76815104, 0.5457247, 0.013702152)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_227_195_31_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -9125,7 +9126,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.890196, 0.764706, 0.121569, 0.2)
+                float4 inputs:scale = (0.76815104, 0.5457247, 0.013702152, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_227_195_31_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9142,7 +9143,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.784314, 0.65098, 0.25098)
+                color3f inputs:diffuseColor = (0.57758087, 0.38132548, 0.051269297)
                 custom float inputs:metallic = 0.9
                 float inputs:opacity = 1
                 float inputs:roughness = 0.25
@@ -9163,7 +9164,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.180392, 0.419608, 0.227451)
+                color3f inputs:diffuseColor = (0.027320847, 0.14702739, 0.042311415)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_46_107_58_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.45
@@ -9183,7 +9184,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.35)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.180392, 0.419608, 0.227451, 0.2)
+                float4 inputs:scale = (0.027320847, 0.14702739, 0.042311415, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_46_107_58_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9206,7 +9207,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.909804, 0.901961, 0.87451)
+                color3f inputs:diffuseColor = (0.8069524, 0.79129845, 0.73791075)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_232_230_223_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.7
@@ -9226,7 +9227,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.59999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.909804, 0.901961, 0.87451, 0.2)
+                float4 inputs:scale = (0.8069524, 0.79129845, 0.73791075, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_232_230_223_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9249,7 +9250,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.94902, 0.941176, 0.909804)
+                color3f inputs:diffuseColor = (0.887924, 0.87136614, 0.8069524)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_242_240_232_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.7
@@ -9269,7 +9270,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.59999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.94902, 0.941176, 0.909804, 0.2)
+                float4 inputs:scale = (0.887924, 0.87136614, 0.8069524, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_242_240_232_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9292,7 +9293,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.85098, 0.803922, 0.690196)
+                color3f inputs:diffuseColor = (0.693871, 0.6104963, 0.4341535)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_217_205_176_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -9312,7 +9313,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.85098, 0.803922, 0.690196, 0.2)
+                float4 inputs:scale = (0.693871, 0.6104963, 0.4341535, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_217_205_176_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9335,7 +9336,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.603922, 0.541176, 0.415686)
+                color3f inputs:diffuseColor = (0.32314372, 0.25415164, 0.14412828)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_154_138_106_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -9355,7 +9356,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.603922, 0.541176, 0.415686, 0.2)
+                float4 inputs:scale = (0.32314372, 0.25415164, 0.14412828, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_154_138_106_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9378,7 +9379,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.956863, 0.94902, 0.917647)
+                color3f inputs:diffuseColor = (0.9046617, 0.887924, 0.8227856)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_244_242_234_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.7
@@ -9398,7 +9399,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.59999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.956863, 0.94902, 0.917647, 0.2)
+                float4 inputs:scale = (0.9046617, 0.887924, 0.8227856, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_244_242_234_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9421,7 +9422,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.164706, 0.164706, 0.164706)
+                color3f inputs:diffuseColor = (0.023153398, 0.023153398, 0.023153398)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_42_42_42_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.5
@@ -9441,7 +9442,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.4)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.164706, 0.164706, 0.164706, 0.2)
+                float4 inputs:scale = (0.023153398, 0.023153398, 0.023153398, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_42_42_42_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9464,7 +9465,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.717647, 0.698039, 0.65098)
+                color3f inputs:diffuseColor = (0.47353142, 0.4452009, 0.38132548)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_183_178_166_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.85
@@ -9484,7 +9485,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.75)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.717647, 0.698039, 0.65098, 0.2)
+                float4 inputs:scale = (0.47353142, 0.4452009, 0.38132548, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_183_178_166_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9508,7 +9509,7 @@ def Xform "World"
             {
                 uniform token info:id = "UsdPreviewSurface"
                 custom float inputs:clearcoat = 0.15
-                color3f inputs:diffuseColor = (0.494118, 0.478431, 0.447059)
+                color3f inputs:diffuseColor = (0.2086372, 0.1946175, 0.16826954)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_126_122_114_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -9528,7 +9529,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/speckle.png@
-                float4 inputs:scale = (0.494118, 0.478431, 0.447059, 0.2)
+                float4 inputs:scale = (0.2086372, 0.1946175, 0.16826954, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_126_122_114_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9552,7 +9553,7 @@ def Xform "World"
             {
                 uniform token info:id = "UsdPreviewSurface"
                 custom float inputs:clearcoat = 0.15
-                color3f inputs:diffuseColor = (0.541176, 0.498039, 0.423529)
+                color3f inputs:diffuseColor = (0.25415164, 0.21223056, 0.14995947)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_138_127_108_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -9572,7 +9573,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/speckle.png@
-                float4 inputs:scale = (0.541176, 0.498039, 0.423529, 0.2)
+                float4 inputs:scale = (0.25415164, 0.21223056, 0.14995947, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_138_127_108_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9595,7 +9596,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.603922, 0.498039, 0.345098)
+                color3f inputs:diffuseColor = (0.32314372, 0.21223056, 0.09758732)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_154_127_88_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.75
@@ -9615,7 +9616,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.65)
                 asset inputs:file = @./textures/wood.png@
-                float4 inputs:scale = (0.603922, 0.498039, 0.345098, 0.2)
+                float4 inputs:scale = (0.32314372, 0.21223056, 0.09758732, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_154_127_88_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9638,7 +9639,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.721569, 0.52549, 0.180392)
+                color3f inputs:diffuseColor = (0.47932073, 0.23839736, 0.027320847)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_184_134_46_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -9658,7 +9659,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.721569, 0.52549, 0.180392, 0.2)
+                float4 inputs:scale = (0.47932073, 0.23839736, 0.027320847, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_184_134_46_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9681,7 +9682,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.227451, 0.227451, 0.235294)
+                color3f inputs:diffuseColor = (0.042311415, 0.042311415, 0.045186162)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_58_58_60_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -9701,7 +9702,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.227451, 0.227451, 0.235294, 0.2)
+                float4 inputs:scale = (0.042311415, 0.042311415, 0.045186162, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_58_58_60_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9724,7 +9725,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.74902, 0.701961, 0.603922)
+                color3f inputs:diffuseColor = (0.52099615, 0.45078605, 0.32314372)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_191_179_154_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -9744,7 +9745,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.74902, 0.701961, 0.603922, 0.2)
+                float4 inputs:scale = (0.52099615, 0.45078605, 0.32314372, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_191_179_154_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9767,7 +9768,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.180392, 0.290196, 0.211765)
+                color3f inputs:diffuseColor = (0.027320847, 0.06847813, 0.03688955)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_46_74_54_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -9787,7 +9788,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.180392, 0.290196, 0.211765, 0.2)
+                float4 inputs:scale = (0.027320847, 0.06847813, 0.03688955, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_46_74_54_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9810,7 +9811,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.352941, 0.184314, 0.270588)
+                color3f inputs:diffuseColor = (0.10224163, 0.028426116, 0.05951114)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_90_47_69_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -9830,7 +9831,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.352941, 0.184314, 0.270588, 0.2)
+                float4 inputs:scale = (0.10224163, 0.028426116, 0.05951114, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_90_47_69_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9853,7 +9854,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.14902, 0.203922, 0.309804)
+                color3f inputs:diffuseColor = (0.01938245, 0.034339946, 0.07818746)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_38_52_79_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -9873,7 +9874,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.14902, 0.203922, 0.309804, 0.2)
+                float4 inputs:scale = (0.01938245, 0.034339946, 0.07818746, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_38_52_79_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9896,7 +9897,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.435294, 0.415686, 0.384314)
+                color3f inputs:diffuseColor = (0.15896074, 0.14412828, 0.122138955)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_111_106_98_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -9916,7 +9917,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.435294, 0.415686, 0.384314, 0.2)
+                float4 inputs:scale = (0.15896074, 0.14412828, 0.122138955, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_111_106_98_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9939,7 +9940,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.639216, 0.415686, 0.227451)
+                color3f inputs:diffuseColor = (0.366253, 0.14412828, 0.042311415)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_163_106_58_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -9959,7 +9960,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.639216, 0.415686, 0.227451, 0.2)
+                float4 inputs:scale = (0.366253, 0.14412828, 0.042311415, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_163_106_58_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -9982,7 +9983,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.658824, 0.52549, 0.352941)
+                color3f inputs:diffuseColor = (0.39157313, 0.23839736, 0.10224163)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_168_134_90_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.75
@@ -10002,7 +10003,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.65)
                 asset inputs:file = @./textures/wood.png@
-                float4 inputs:scale = (0.658824, 0.52549, 0.352941, 0.2)
+                float4 inputs:scale = (0.39157313, 0.23839736, 0.10224163, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_168_134_90_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10025,7 +10026,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.356863, 0.372549, 0.388235)
+                color3f inputs:diffuseColor = (0.104616635, 0.11443536, 0.12477162)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_91_95_99_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10045,7 +10046,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/speckle.png@
-                float4 inputs:scale = (0.356863, 0.372549, 0.388235, 0.2)
+                float4 inputs:scale = (0.104616635, 0.11443536, 0.12477162, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_91_95_99_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10068,7 +10069,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.811765, 0.768627, 0.635294)
+                color3f inputs:diffuseColor = (0.6239609, 0.55201066, 0.36130667)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_207_196_162_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10088,7 +10089,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/speckle.png@
-                float4 inputs:scale = (0.811765, 0.768627, 0.635294, 0.2)
+                float4 inputs:scale = (0.6239609, 0.55201066, 0.36130667, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_207_196_162_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10111,7 +10112,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.560784, 0.647059, 0.541176)
+                color3f inputs:diffuseColor = (0.27467695, 0.37626237, 0.25415164)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_143_165_138_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10131,7 +10132,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/speckle.png@
-                float4 inputs:scale = (0.560784, 0.647059, 0.541176, 0.2)
+                float4 inputs:scale = (0.27467695, 0.37626237, 0.25415164, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_143_165_138_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10154,7 +10155,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.654902, 0.662745, 0.635294)
+                color3f inputs:diffuseColor = (0.38642946, 0.3967551, 0.36130667)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_167_169_162_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10174,7 +10175,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/speckle.png@
-                float4 inputs:scale = (0.654902, 0.662745, 0.635294, 0.2)
+                float4 inputs:scale = (0.38642946, 0.3967551, 0.36130667, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_167_169_162_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10197,7 +10198,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.247059, 0.309804, 0.419608)
+                color3f inputs:diffuseColor = (0.049706638, 0.07818746, 0.14702739)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_63_79_107_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10217,7 +10218,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/speckle.png@
-                float4 inputs:scale = (0.247059, 0.309804, 0.419608, 0.2)
+                float4 inputs:scale = (0.049706638, 0.07818746, 0.14702739, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_63_79_107_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10240,7 +10241,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.290196, 0.309804, 0.333333)
+                color3f inputs:diffuseColor = (0.06847813, 0.07818746, 0.09084152)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_74_79_85_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.45
                 float inputs:opacity = 1
@@ -10261,7 +10262,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.375)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.290196, 0.309804, 0.333333, 0.25)
+                float4 inputs:scale = (0.06847813, 0.07818746, 0.09084152, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_74_79_85_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10284,7 +10285,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.435294, 0.462745, 0.486275)
+                color3f inputs:diffuseColor = (0.15896074, 0.18116418, 0.20155668)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_111_118_124_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.45
                 float inputs:opacity = 1
@@ -10305,7 +10306,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.375)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.435294, 0.462745, 0.486275, 0.25)
+                float4 inputs:scale = (0.15896074, 0.18116418, 0.20155668, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_111_118_124_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10328,7 +10329,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.886275, 0.866667, 0.815686)
+                color3f inputs:diffuseColor = (0.76052547, 0.7230557, 0.6307566)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_226_221_208_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.85
@@ -10348,7 +10349,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.75)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.886275, 0.866667, 0.815686, 0.2)
+                float4 inputs:scale = (0.76052547, 0.7230557, 0.6307566, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_226_221_208_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10371,7 +10372,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.647059, 0.486275, 0.309804)
+                color3f inputs:diffuseColor = (0.37626237, 0.20155668, 0.07818746)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_165_124_79_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.85
@@ -10391,7 +10392,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.75)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.647059, 0.486275, 0.309804, 0.2)
+                float4 inputs:scale = (0.37626237, 0.20155668, 0.07818746, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_165_124_79_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10414,7 +10415,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.721569, 0.576471, 0.372549)
+                color3f inputs:diffuseColor = (0.47932073, 0.29177108, 0.11443536)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_184_147_95_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10434,7 +10435,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.721569, 0.576471, 0.372549, 0.2)
+                float4 inputs:scale = (0.47932073, 0.29177108, 0.11443536, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_184_147_95_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10457,7 +10458,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.164706, 0.172549, 0.188235)
+                color3f inputs:diffuseColor = (0.023153398, 0.025186853, 0.02955675)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_42_44_48_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.45
                 float inputs:opacity = 1
@@ -10478,7 +10479,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.375)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.164706, 0.172549, 0.188235, 0.25)
+                float4 inputs:scale = (0.023153398, 0.025186853, 0.02955675, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_42_44_48_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10501,7 +10502,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.788235, 0.643137, 0.431373)
+                color3f inputs:diffuseColor = (0.58407795, 0.37123734, 0.15592681)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_201_164_110_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10521,7 +10522,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.788235, 0.643137, 0.431373, 0.2)
+                float4 inputs:scale = (0.58407795, 0.37123734, 0.15592681, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_201_164_110_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10544,7 +10545,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.607843, 0.482353, 0.309804)
+                color3f inputs:diffuseColor = (0.32777792, 0.19806938, 0.07818746)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_155_123_79_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10564,7 +10565,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.607843, 0.482353, 0.309804, 0.2)
+                float4 inputs:scale = (0.32777792, 0.19806938, 0.07818746, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_155_123_79_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10587,7 +10588,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.541176, 0.423529, 0.266667)
+                color3f inputs:diffuseColor = (0.25415164, 0.14995947, 0.05780558)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_138_108_68_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10607,7 +10608,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.541176, 0.423529, 0.266667, 0.2)
+                float4 inputs:scale = (0.25415164, 0.14995947, 0.05780558, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_138_108_68_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10630,7 +10631,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.478431, 0.164706, 0.117647)
+                color3f inputs:diffuseColor = (0.1946175, 0.023153398, 0.012983021)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_122_42_30_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.5
@@ -10650,7 +10651,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.4)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.478431, 0.164706, 0.117647, 0.2)
+                float4 inputs:scale = (0.1946175, 0.023153398, 0.012983021, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_122_42_30_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10673,7 +10674,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.639216, 0.517647, 0.352941)
+                color3f inputs:diffuseColor = (0.366253, 0.23074003, 0.10224163)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_163_132_90_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10693,7 +10694,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.639216, 0.517647, 0.352941, 0.2)
+                float4 inputs:scale = (0.366253, 0.23074003, 0.10224163, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_163_132_90_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10716,7 +10717,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.121569, 0.227451, 0.372549)
+                color3f inputs:diffuseColor = (0.013702152, 0.042311415, 0.11443536)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_31_58_95_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.5
@@ -10736,7 +10737,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.4)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.121569, 0.227451, 0.372549, 0.2)
+                float4 inputs:scale = (0.013702152, 0.042311415, 0.11443536, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_31_58_95_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10759,7 +10760,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.580392, 0.462745, 0.301961)
+                color3f inputs:diffuseColor = (0.2961381, 0.18116418, 0.074213676)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_148_118_77_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.95
@@ -10779,7 +10780,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.84999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.580392, 0.462745, 0.301961, 0.2)
+                float4 inputs:scale = (0.2961381, 0.18116418, 0.074213676, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_148_118_77_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10802,7 +10803,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.478431, 0.415686, 0.321569)
+                color3f inputs:diffuseColor = (0.1946175, 0.14412828, 0.08437641)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_122_106_82_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.75
@@ -10822,7 +10823,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.65)
                 asset inputs:file = @./textures/wood.png@
-                float4 inputs:scale = (0.478431, 0.415686, 0.321569, 0.2)
+                float4 inputs:scale = (0.1946175, 0.14412828, 0.08437641, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_122_106_82_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10845,7 +10846,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.85098, 0.788235, 0.627451)
+                color3f inputs:diffuseColor = (0.693871, 0.58407795, 0.35153264)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_217_201_160_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.85
@@ -10865,7 +10866,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.75)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.85098, 0.788235, 0.627451, 0.2)
+                float4 inputs:scale = (0.693871, 0.58407795, 0.35153264, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_217_201_160_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10888,7 +10889,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.352941, 0.376471, 0.403922)
+                color3f inputs:diffuseColor = (0.10224163, 0.11697094, 0.13563363)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_90_96_103_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.45
                 float inputs:opacity = 1
@@ -10909,7 +10910,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.375)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.352941, 0.376471, 0.403922, 0.25)
+                float4 inputs:scale = (0.10224163, 0.11697094, 0.13563363, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_90_96_103_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10932,7 +10933,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.784314, 0.654902, 0.478431)
+                color3f inputs:diffuseColor = (0.57758087, 0.38642946, 0.1946175)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_200_167_122_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.75
@@ -10952,7 +10953,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.65)
                 asset inputs:file = @./textures/wood.png@
-                float4 inputs:scale = (0.784314, 0.654902, 0.478431, 0.2)
+                float4 inputs:scale = (0.57758087, 0.38642946, 0.1946175, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_200_167_122_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -10975,7 +10976,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.227451, 0.239216, 0.258824)
+                color3f inputs:diffuseColor = (0.042311415, 0.046665207, 0.054480467)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_58_61_66_255/tex.outputs:rgb>
                 custom float inputs:metallic = 0.45
                 float inputs:opacity = 1
@@ -10996,7 +10997,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.375)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.227451, 0.239216, 0.258824, 0.25)
+                float4 inputs:scale = (0.042311415, 0.046665207, 0.054480467, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_58_61_66_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11019,7 +11020,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.180392, 0.545098, 0.341176)
+                color3f inputs:diffuseColor = (0.027320847, 0.25818282, 0.09530719)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_46_139_87_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.5
@@ -11039,7 +11040,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.4)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.180392, 0.545098, 0.341176, 0.2)
+                float4 inputs:scale = (0.027320847, 0.25818282, 0.09530719, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_46_139_87_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11062,7 +11063,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.913725, 0.956863, 0.92549)
+                color3f inputs:diffuseColor = (0.8148456, 0.9046617, 0.83879864)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_233_244_236_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.5
@@ -11082,7 +11083,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.4)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.913725, 0.956863, 0.92549, 0.2)
+                float4 inputs:scale = (0.8148456, 0.9046617, 0.83879864, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_233_244_236_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11099,7 +11100,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.72549, 0.788235, 0.847059)
+                color3f inputs:diffuseColor = (0.48514962, 0.58407795, 0.6866857)
                 float inputs:opacity = 1
                 float inputs:roughness = 0.08
                 token outputs:surface
@@ -11119,7 +11120,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.839216, 0.831373, 0.8)
+                color3f inputs:diffuseColor = (0.6724437, 0.65837556, 0.60382736)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_214_212_204_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.5
@@ -11139,7 +11140,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.4)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.839216, 0.831373, 0.8, 0.2)
+                float4 inputs:scale = (0.6724437, 0.65837556, 0.60382736, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_214_212_204_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11162,7 +11163,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.682353, 0.701961, 0.721569)
+                color3f inputs:diffuseColor = (0.42326778, 0.45078605, 0.47932073)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_174_179_184_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -11182,7 +11183,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.682353, 0.701961, 0.721569, 0.2)
+                float4 inputs:scale = (0.42326778, 0.45078605, 0.47932073, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_174_179_184_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11205,7 +11206,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.141176, 0.156863, 0.172549)
+                color3f inputs:diffuseColor = (0.017641854, 0.021219073, 0.025186853)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_36_40_44_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -11225,7 +11226,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.141176, 0.156863, 0.172549, 0.2)
+                float4 inputs:scale = (0.017641854, 0.021219073, 0.025186853, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_36_40_44_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11248,7 +11249,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.109804, 0.109804, 0.109804)
+                color3f inputs:diffuseColor = (0.011612258, 0.011612258, 0.011612258)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_28_28_28_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -11268,7 +11269,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.109804, 0.109804, 0.109804, 0.2)
+                float4 inputs:scale = (0.011612258, 0.011612258, 0.011612258, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_28_28_28_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11291,7 +11292,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.541176, 0.352941, 0.168627)
+                color3f inputs:diffuseColor = (0.25415164, 0.10224163, 0.024157515)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_138_90_43_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -11311,7 +11312,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.541176, 0.352941, 0.168627, 0.2)
+                float4 inputs:scale = (0.25415164, 0.10224163, 0.024157515, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_138_90_43_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11334,7 +11335,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.905882, 0.890196, 0.847059)
+                color3f inputs:diffuseColor = (0.799102, 0.76815104, 0.6866857)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_231_227_216_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -11354,7 +11355,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/grime.png@
-                float4 inputs:scale = (0.905882, 0.890196, 0.847059, 0.2)
+                float4 inputs:scale = (0.799102, 0.76815104, 0.6866857, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_231_227_216_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11377,7 +11378,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.92549, 0.917647, 0.894118)
+                color3f inputs:diffuseColor = (0.83879864, 0.8227856, 0.77582294)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/c_236_234_228_255/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.7
@@ -11397,7 +11398,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.59999996)
                 asset inputs:file = @./textures/fibre.png@
-                float4 inputs:scale = (0.92549, 0.917647, 0.894118, 0.2)
+                float4 inputs:scale = (0.83879864, 0.8227856, 0.77582294, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/c_236_234_228_255/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11474,7 +11475,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.682353, 0.701961, 0.721569)
+                color3f inputs:diffuseColor = (0.42326778, 0.45078605, 0.47932073)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/deck_rake_c_174_179_184_255_f0/tex.outputs:rgb>
                 custom float inputs:metallic = 0.9
                 float inputs:opacity = 1
@@ -11495,7 +11496,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.17500001)
                 asset inputs:file = @./textures/brushed.png@
-                float4 inputs:scale = (0.682353, 0.701961, 0.721569, 0.25)
+                float4 inputs:scale = (0.42326778, 0.45078605, 0.47932073, 0.25)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/deck_rake_c_174_179_184_255_f0/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11518,7 +11519,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.141176, 0.156863, 0.172549)
+                color3f inputs:diffuseColor = (0.017641854, 0.021219073, 0.025186853)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/deck_rake_c_36_40_44_255_f1/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.55
@@ -11538,7 +11539,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.45000002)
                 asset inputs:file = @./textures/plastic.png@
-                float4 inputs:scale = (0.141176, 0.156863, 0.172549, 0.2)
+                float4 inputs:scale = (0.017641854, 0.021219073, 0.025186853, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/deck_rake_c_36_40_44_255_f1/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11562,7 +11563,7 @@ def Xform "World"
             {
                 uniform token info:id = "UsdPreviewSurface"
                 custom float inputs:clearcoat = 0.3
-                color3f inputs:diffuseColor = (0.541176, 0.352941, 0.168627)
+                color3f inputs:diffuseColor = (0.25415164, 0.10224163, 0.024157515)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/deck_rake_c_138_90_43_255_f2/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.35
@@ -11582,7 +11583,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.25)
                 asset inputs:file = @./textures/wood.png@
-                float4 inputs:scale = (0.541176, 0.352941, 0.168627, 0.2)
+                float4 inputs:scale = (0.25415164, 0.10224163, 0.024157515, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/deck_rake_c_138_90_43_255_f2/st.outputs:result>
                 token inputs:wrapS = "repeat"
@@ -11605,7 +11606,7 @@ def Xform "World"
             def Shader "Shader"
             {
                 uniform token info:id = "UsdPreviewSurface"
-                color3f inputs:diffuseColor = (0.109804, 0.109804, 0.109804)
+                color3f inputs:diffuseColor = (0.011612258, 0.011612258, 0.011612258)
                 color3f inputs:diffuseColor.connect = </World/SettingLooks/deck_rake_c_28_28_28_255_f3/tex.outputs:rgb>
                 float inputs:opacity = 1
                 float inputs:roughness = 0.85
@@ -11625,7 +11626,7 @@ def Xform "World"
                 uniform token info:id = "UsdUVTexture"
                 float4 inputs:bias = (0, 0, 0, 0.75)
                 asset inputs:file = @./textures/rubber.png@
-                float4 inputs:scale = (0.109804, 0.109804, 0.109804, 0.2)
+                float4 inputs:scale = (0.011612258, 0.011612258, 0.011612258, 0.2)
                 token inputs:sourceColorSpace = "raw"
                 float2 inputs:st.connect = </World/SettingLooks/deck_rake_c_28_28_28_255_f3/st.outputs:result>
                 token inputs:wrapS = "repeat"
