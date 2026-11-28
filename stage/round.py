@@ -365,6 +365,9 @@ def exam_job_keys(exam: dict) -> dict:
     boot = exam_lane_boot(exam)
     if boot:
         out["lane_boot"] = boot
+    from stage import blowupcheck as BC  # noqa: PLC0415 - lineage 12+: the lane path's fail-loud blow-up check
+    if BC.key(exam):
+        out["blowup_check"] = BC.key(exam)
     # D122 addendum item 8 (exam gpu_kinds, lineage 11+; era2-l11-gate-fix): the scheduler routes by the map of THIS exam,
     # the one round.py labels rehearsals and names caches with (never stage/exam.py's pack/exam.json); absent: nothing
     out.update(GK.job_keys(exam))
@@ -555,6 +558,11 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
     kc = exam_kit_colour(exam)
     if kc:   # lineage 12+: the kit colour fix; the box refuses an undecoded setting layer (tasks/kit/stage.py)
         specs = kit_colour(specs, kc)
+    from stage import blowupcheck as BC  # noqa: PLC0415
+    bw = BC.key(exam)
+    if bw:   # lineage 12+ (exam blowup_check): every kit cell's GT monitor records every prop at 10 Hz (trace `w`)
+        specs = [{**s, "params": {**s["params"], "kit": {**s["params"]["kit"], "watch": bw}}}
+                 if isinstance((s.get("params") or {}).get("kit"), dict) else s for s in specs]
     dress = exam_lab_dressing(exam)
     if dress:
         specs = [{**s, "lab_dressing": dress} if s.get("task") in DRESSED_TASKS else s for s in specs]

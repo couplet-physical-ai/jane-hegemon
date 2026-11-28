@@ -135,11 +135,11 @@ def make_spec_class():
             from .multistep import monitor_class, traced   # noqa: PLC0415 - D99 family 9 (gt_cfg goals only)
 
             if traced(self.meta) and stask is not None:
-                return monitor_class(T)(self, bench, stask, policy, self.meta)
+                return _watch(monitor_class(T)(self, bench, stask, policy, self.meta), bench, stask)
             names = tracked(self.meta)
             if not names or stask is None:
-                return mon
-            return _track_class(T)(self, bench, stask, policy, names)
+                return _watch(mon, bench, stask)
+            return _watch(_track_class(T)(self, bench, stask, policy, names), bench, stask)
 
         def default_setup(self, bench, task, rng) -> dict:
             raise ValueError(f"{self.name}: kit episodes always carry params (tasks.kit.base_episode)")
@@ -171,10 +171,43 @@ def make_spec_class():
                     drift[name] = None
             if hasattr(stask, "setup"):
                 stask.setup(kit)
+            if kit.get("watch"):   # lineage 12+ (exam blowup_check): the GT monitor's 10 Hz sample also records every
+                stask._kit_watch = sorted(n for n, it in (kit["layout"].get("items") or {}).items()   # prop (_watch)
+                                          if not it.get("absent"))
             return {"setup": f"tasks.kit {kit['tid']} {kit['condition']}", "condition": kit["condition"], "profile": kit["profile"],
                     "layout": kit["layout"], "setup_drift_mm": drift}
 
     return KitTask
+
+
+def _watch(mon, bench, stask):
+    """Lineage 12+ (exam `blowup_check`, params.kit.watch; stage/blowupcheck.py): the GT monitor's 10 Hz trace entry
+    also carries `w` = {prop: stage-frame position} for every prop of the layout, so the runner can see a prop thrown
+    (> 5 m/s), off the table or non-finite. Read-only (the simulator's poses; nothing the routine or a policy reads:
+    trace.json is written at the end). Without the key the monitor is returned untouched."""
+    names = getattr(stask, "_kit_watch", None) if stask is not None else None
+    if not names or mon is None or not hasattr(mon, "sample"):
+        return mon
+    import numpy as np   # noqa: PLC0415
+
+    orig = mon.sample
+    S_W = getattr(mon, "S_W", np.eye(4))
+
+    def sample(t: float, station_objects=()):
+        e = orig(t, station_objects)
+        w = {}
+        for n in names:
+            try:
+                p = np.asarray(bench.world[n].pose.position, float)
+                w[n] = [round(float(v), 4) for v in (S_W @ np.array([*p, 1.0]))[:3]]
+            except Exception:  # noqa: BLE001 - a prop the server cannot place is recorded as missing, never invented
+                w[n] = None
+        if isinstance(e, dict):
+            e["w"] = w
+        return e
+
+    mon.sample = sample
+    return mon
 
 
 def _track_class(T):
