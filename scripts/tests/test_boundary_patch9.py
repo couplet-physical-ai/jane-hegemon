@@ -137,12 +137,19 @@ class Patch9(unittest.TestCase):
             if int(u.get("for_lineage") or 0) <= 9:                   # the union lineage 9 was frozen against: none
                 self.assertFalse(hit)
             else:
-                # A later freeze's union (lineage 10's, 20:48:59Z Nov 24, sources incl. "lineage-9 exam" and
-                # "runs/lineage-9") holds what lineage 9 itself drew from these pages, as it should; nothing else may
-                # be in them (47 seeds there, exactly lineage 9's own, at lineage 10's freeze)
-                own = {int(s) for v in SC.exam_seeds(json.loads((REPO / "pack/exams/lineage-9.json").read_text())).values()
-                       for s in v if inside(s)}
-                self.assertFalse([s for s in hit if s not in own])
+                # A later freeze's union holds what the exams from lineage 9 on drew from these pages, as it should:
+                # they stay the driver's SEED_PAGES and each exam scores its own offsets of every stride
+                # (seed_scheme.owned: lineage 10 dev 6-11 / guard 0-3 next to lineage 9's dev 0-5 / guard 12-15).
+                # Nothing else may be in them. Lineage 10's freeze (20:48:59Z Nov 24): exactly lineage 9's own 47;
+                # lineage 11's (21:49Z Nov 25, sources incl. "lineage-10 exam" and "runs/lineage-10"): lineage 9's
+                # and lineage 10's own, disjoint.
+                own = set()
+                for n in range(9, int(u["for_lineage"])):
+                    ex = json.loads((REPO / f"pack/exams/lineage-{n}.json").read_text())
+                    own |= {int(s) for v in SC.exam_seeds(ex).values() for s in v if inside(s)}
+                stray = [s for s in hit if s not in own]      # a count in the message, never the seeds
+                self.assertEqual(len(stray), 0, f"used seed(s) in lineage 9's pages that no exam from lineage 9 to "
+                                                f"{int(u['for_lineage']) - 1} drew")
 
 
 class Step1Seeds(unittest.TestCase):
