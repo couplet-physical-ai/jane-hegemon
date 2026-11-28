@@ -1274,11 +1274,13 @@ def blowup_final(res: dict | None, blowup: str | None) -> bool:
 
 def final_invalid(job: dict, reason: str | None) -> bool:
     """An invalid row that is never retried: a physics blow-up (exam blowup "invalid"); under blowup_check v2 the
-    integrity and cap over-turn reasons; under episode_wall (L12 boundary) a TIMED-OUT episode (scored INVALID with
-    that reason, never re-run). Every other invalid row is retried up to max_attempts, as before."""
+    integrity and cap over-turn reasons. Every other invalid row is retried up to max_attempts, as before, including
+    a TIMED-OUT episode under episode_wall (Hegemon, Nov 28: a wall cap is apparatus, the episode's sim time is capped
+    by its horizon; the cut attempt's dir is kept aside under _attempts/ with its TIMED-OUT result, never overwritten,
+    and the retry runs in a fresh dir on another lane; a cell whose last attempt also timed out stays INVALID with the
+    TIMED-OUT reason and counts in the invalid-task gate)."""
     r = str(reason or "")
-    return r == BLOWUP_INVALID or r.startswith(BC.FINAL_V2_PREFIXES) \
-        or bool(job.get("episode_wall") and r.startswith(WC.TIMED_OUT + ":"))
+    return r == BLOWUP_INVALID or r.startswith(BC.FINAL_V2_PREFIXES)
 
 
 def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = None, boot: str | None = None) -> dict:

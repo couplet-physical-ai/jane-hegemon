@@ -1,6 +1,6 @@
 """L12 boundary, exam key `episode_wall: "480x64"` (stage/wallcap.py, tasks/kit/wallbatch.py): every wall cap the
 lane path and the validation batch set is today's x the measured 480 x 64 slowdown; a cut episode is a TIMED-OUT
-INVALID row, final (never re-run). Without the key every cap, lane script and row is exactly as before."""
+INVALID attempt, retried in a fresh dir up to max_attempts (the cut attempt kept aside, never overwritten). Without the key every cap, lane script and row is exactly as before."""
 from __future__ import annotations
 
 import os
@@ -81,7 +81,7 @@ class LaneScript(unittest.TestCase):
 
     def test_timed_out_rows_are_final_only_under_the_key(self):
         why = "timed out: the episode's wall cap 14520 s cut it after 14521 s (exam episode_wall; never re-run in place)"
-        self.assertTrue(L.final_invalid({"episode_wall": "480x64"}, why))
+        self.assertFalse(L.final_invalid({"episode_wall": "480x64"}, why))   # retried in a fresh dir (Hegemon Nov 28)
         self.assertFalse(L.final_invalid({}, why))
         self.assertTrue(L.final_invalid({}, L.BLOWUP_INVALID))
         self.assertTrue(L.final_invalid({}, "apparatus: integrity: tether_intact false"))
