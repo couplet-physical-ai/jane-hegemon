@@ -698,9 +698,8 @@ def launch_script(lane: dict) -> str:
     if lane.get("wall_cap"):   # L12 boundary (exam episode_wall, stage/wallcap.py): a cut episode = a TIMED-OUT result
         if lane.get("batch"):
             raise ValueError(f"lane {name}: episode_wall covers Isaac lanes only, not {lane['batch'][:60]!r}")
-        if lane.get("epsb"):
-            raise ES.SandboxError(f"lane {name}: episode_wall with the episode sandbox is not supported (floor.epsandbox "
-                                  "runs only the four batch modules)")
+        # with the episode sandbox (below) floor.epsandbox runs tasks.kit.wallbatch, which wraps the sandbox's run:
+        # `python -u <epsandbox copy> tasks.kit.wallbatch --inner <batch module> ...`
         batch = batch.replace(f"python -u -m {batch_module(lane['specs'])} ",
                               f"python -u -m tasks.kit.wallbatch --inner {batch_module(lane['specs'])} ", 1)
     if lane.get("cellpkg"):   # D108 rule 7 (exam task_packages): the lane's package only, gone when the lane ends

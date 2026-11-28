@@ -75,8 +75,9 @@ class LaneScript(unittest.TestCase):
         self.assertIn(f"{3600.0 / 1080:.3f}", s)
         with self.assertRaises(ValueError):
             L.launch_script({**lane, "batch": "python -u -m sim.mujoco.batch"})
-        with self.assertRaises(L.ES.SandboxError):
-            L.launch_script({**lane, "epsb": True})
+        sb = L.launch_script({**lane, "epsb": True})   # the episode sandbox runs the wall batch, which runs the inner one
+        self.assertRegex(sb, r'python -u \$HOME/jh/epsb-bin/[0-9a-f]+\.py tasks\.kit\.wallbatch --inner tasks\.kit\.batch ')
+        self.assertNotIn("python -u -m tasks.kit.wallbatch", sb)
 
     def test_timed_out_rows_are_final_only_under_the_key(self):
         why = "timed out: the episode's wall cap 14520 s cut it after 14521 s (exam episode_wall; never re-run in place)"
