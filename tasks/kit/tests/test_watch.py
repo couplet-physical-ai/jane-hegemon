@@ -14,15 +14,10 @@ except ImportError:      # pragma: no cover
     HAVE_NP = False
 
 
-def _bench(poses: dict):
-    world = {n: types.SimpleNamespace(pose=types.SimpleNamespace(position=p)) for n, p in poses.items()}
-
-    class W(dict):
-        def __getitem__(self, k):
-            if k not in world:
-                raise KeyError(k)
-            return world[k]
-    return types.SimpleNamespace(world=W())
+def _bench(poses: dict, vel: dict | None = None):
+    props = [types.SimpleNamespace(name=n, pose=types.SimpleNamespace(position=p), linear_velocity=(vel or {}).get(n, [0, 0, 0]))
+             for n, p in poses.items()]
+    return types.SimpleNamespace(world=types.SimpleNamespace(list=lambda: props))
 
 
 class Mon:
@@ -40,12 +35,25 @@ class Watch(unittest.TestCase):
     def test_records_every_prop_in_the_stage_frame(self):
         from tasks.kit.register import _watch
         st = types.SimpleNamespace(_kit_watch=["cap", "gone", "jar"])
-        m = _watch(Mon(), _bench({"cap": [0.4, 0.1, -0.02], "jar": [0.5, 0.0, float("nan")]}), st)
+        m = _watch(Mon(), _bench({"cap": [0.4, 0.1, -0.02], "jar": [0.5, 0.0, float("nan")]},
+                                 {"cap": [3.0, 4.0, 0.0]}), st)
         e = m.sample(1.0)
         self.assertEqual(e["t"], 1.0)
         self.assertEqual(e["w"]["cap"], [0.4, 0.1, 0.822])
+        self.assertEqual(e["wv"]["cap"], 5.0)            # the PhysX linear speed, m/s (a flung body)
+        self.assertEqual(e["wv"]["jar"], 0.0)
         self.assertIsNone(e["w"]["gone"])                 # a prop the server cannot place: missing, never invented
+        self.assertIsNone(e["wv"]["gone"])
         self.assertTrue(math.isnan(e["w"]["jar"][2]))     # a non-finite pose is kept as it is (the check reads it)
+
+    def test_a_failed_read_is_missing(self):
+        from tasks.kit.register import _watch
+
+        def boom():
+            raise RuntimeError("server gone")
+        b = types.SimpleNamespace(world=types.SimpleNamespace(list=boom))
+        e = _watch(Mon(), b, types.SimpleNamespace(_kit_watch=["cap"])).sample(2.0)
+        self.assertEqual((e["w"], e["wv"]), ({"cap": None}, {"cap": None}))
 
     def test_without_the_key_the_monitor_is_untouched(self):
         from tasks.kit.register import _watch

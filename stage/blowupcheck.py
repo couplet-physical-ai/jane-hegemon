@@ -20,7 +20,15 @@ final, no retry, as for the lab's own sim_blowup):
    kit's per-prop watch `w`, tasks/kit/register.py); L9-L11's fastest: 3.42 m/s, a ball dropped 0.5-0.6 m;
 5. any prop off the table: it started at least OFF_TABLE_FROM_M above the floor and is later within ON_FLOOR_M of it,
    or below the floor, or more than FAR_M from where it started (snap0 / snap1, the watch, the referee's final poses);
-   a body that moved more than FAR_M (drift_mm) the same.
+   a body that moved more than FAR_M (drift_mm) the same;
+6. (Hegemon 01:3xZ Nov 28, from an analogue author's silent blow-ups: no warning line, the part tipped but stayed on the
+   table) on the robot's own 30 Hz executor frames: (a) an arm joint J1-J5 faster than JOINT_SPEED_RAD_S between two
+   consecutive frames, or the wrist roll J6 faster than WRIST_ROLL_RAD_S (planned moves reach ~7.2 rad/s on J6, so it
+   has its own bound); (b) a finger reading past fully closed (below FINGER_PAST_CLOSED_M); (c) a joint torque reading
+   more than TAU_SPIKE_X times the drive's recorded ceiling (TAU_CEILING_NM: 28 N m J1-J3, 10 N m J4-J6), or a
+   capacity trip (the controls layer's monitor) reporting |dq| of CAP_TRIP_DQ_RAD_S or more;
+7. any prop flung: the kit's watch (tasks/kit/register.py, lineage 12) records each prop's PhysX linear speed at every
+   10 Hz sample (`wv`), so a body thrown at a release that lands back on the table is still caught by criterion 4.
 An episode whose check cannot run (no digest, no server log) is apparatus-invalid and retried, never scored.
 No limit is put on any robot or simulator: this only reads what the episode recorded.
 Stdlib only.
@@ -29,6 +37,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 
 KEY_VALUES = ("v1",)
@@ -44,6 +53,17 @@ BELOW_FLOOR_M = 0.05               # below the floor by more than this: through 
 FLOOR_ROBOT_Z = -0.842             # the floor in the robot (bench) frame: the OpenYAM cell at lift_height "max" (0.842 m)
 FLOOR_STAGE_Z = 0.0                # the floor in a kit task's stage frame (Orb: Z up, floor at 0)
 EXEC_KEYS = ("left_q", "right_q", "left_g", "right_g", "left_tau", "right_tau")
+JOINT_SPEED_RAD_S = 6.0            # J1-J5 between two consecutive 30 Hz executor frames (L11 planned max 4.4)
+WRIST_ROLL_RAD_S = 20.94           # J6: its motor's no-load speed (planned wrist rolls reach 12.9 rad/s in L11, smoothly)
+JOINT_DV_RAD_S = 8.0               # any joint: its velocity changing this much between two consecutive frame pairs (an
+                                   # unramped jump or a one-frame glitch; planned moves ramp by ~3.6 rad/s a frame)
+FINGER_PAST_CLOSED_M = -0.015      # the finger reading (m; 0.044 open) below this: past fully closed. A close on nothing
+                                   # reads -11 to -12.x mm in the compliant-pad world (L11: fist presses, drawer pushes)
+TAU_CEILING_NM = (28.0, 28.0, 28.0, 10.0, 10.0, 10.0)   # the drives' recorded maxForce (world-l10 actuators "recorded")
+TAU_SPIKE_X = 3.0                  # a torque reading this many times the ceiling: a solver spike, not the motor
+CAP_TRIP_DQ_RAD_S = 15.0           # a capacity trip reporting this joint speed (|dq| ~20 rad/s in the observed ones)
+FRAME_DT_MAX_S = 0.05              # consecutive executor frames are 1/30 s apart; a larger gap is a reset, not a jump
+CAP_TRIP = re.compile(r"capacity trip on joint(\d): \|tau\| ([\d.]+) N\*m \(peak [\d.]+\), \|dq\| ([\d.]+) rad/s")
 
 
 def key(exam_or_job: dict) -> str | None:
@@ -135,6 +155,74 @@ def _series(trace: list) -> dict:
     return out
 
 
+def _num(v) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and math.isfinite(v) else None
+
+
+def robot_measures(ex: list) -> dict:
+    """Criterion 6 on the executor frames: the fastest J1-J5 and J6 step, the lowest finger reading, the largest torque
+    reading over the recorded ceiling, each with its arm, joint and time."""
+    m = {"joint_speed_max": [0.0, None, None, None], "wrist_roll_speed_max": [0.0, None, None],
+         "joint_dv_max": [0.0, None, None, None],
+         "finger_min_m": [None, None, None], "tau_ceiling_ratio_max": [0.0, None, None, None]}
+    for side in ("left", "right"):
+        vs: list = []                    # [(t, [v_j or None] * 6)] per consecutive frame pair (None across a gap)
+        for a, b in zip(ex, ex[1:]):
+            dt = b["t"] - a["t"]
+            q0, q1 = a.get(f"{side}_q"), b.get(f"{side}_q")
+            row = [None] * 6
+            if 0 < dt <= FRAME_DT_MAX_S and isinstance(q0, list) and isinstance(q1, list):
+                for j, (x, y) in enumerate(zip(q0[:6], q1[:6])):
+                    x, y = _num(x), _num(y)
+                    if x is not None and y is not None:
+                        row[j] = (y - x) / dt
+            vs.append((b["t"], row))
+        for k, (t, row) in enumerate(vs):
+            for j, sv in enumerate(row):
+                if sv is None:
+                    continue
+                v = abs(sv)
+                if j < 5 and v > m["joint_speed_max"][0]:
+                    m["joint_speed_max"] = [round(v, 3), side, j + 1, round(t, 3)]
+                elif j == 5 and v > m["wrist_roll_speed_max"][0]:
+                    m["wrist_roll_speed_max"] = [round(v, 3), side, round(t, 3)]
+                prev = vs[k - 1][1][j] if k > 0 else None
+                if prev is not None and abs(sv - prev) > m["joint_dv_max"][0]:
+                    m["joint_dv_max"] = [round(abs(sv - prev), 3), side, j + 1, round(t, 3)]
+    for f in ex:
+        for side in ("left", "right"):
+            g = _num(f.get(f"{side}_g"))
+            if g is not None and (m["finger_min_m"][0] is None or g < m["finger_min_m"][0]):
+                m["finger_min_m"] = [round(g, 5), side, round(f["t"], 3)]
+            tau = f.get(f"{side}_tau")
+            if isinstance(tau, list):
+                for j, (x, c) in enumerate(zip(tau, TAU_CEILING_NM)):
+                    x = _num(x)
+                    if x is not None and abs(x) / c > m["tau_ceiling_ratio_max"][0]:
+                        m["tau_ceiling_ratio_max"] = [round(abs(x) / c, 3), side, j + 1, round(f["t"], 3)]
+    return m
+
+
+def robot_problems(m: dict) -> list[str]:
+    out = []
+    v, side, j, t = m["joint_speed_max"]
+    if v > JOINT_SPEED_RAD_S:
+        out.append(f"{side} J{j} at {v:.1f} rad/s between two executor frames (t {t} s; bound {JOINT_SPEED_RAD_S})")
+    v, side, t = m["wrist_roll_speed_max"]
+    if v > WRIST_ROLL_RAD_S:
+        out.append(f"{side} wrist roll J6 at {v:.1f} rad/s (t {t} s; bound {WRIST_ROLL_RAD_S})")
+    v, side, j, t = m["joint_dv_max"]
+    if v > JOINT_DV_RAD_S:
+        out.append(f"{side} J{j} jumped: its velocity changed by {v:.1f} rad/s in one 1/30 s frame (t {t} s)")
+    g, side, t = m["finger_min_m"]
+    if g is not None and g < FINGER_PAST_CLOSED_M:
+        out.append(f"{side} finger reading {1000 * g:.1f} mm, past fully closed (t {t} s)")
+    r, side, j, t = m["tau_ceiling_ratio_max"]
+    if r > TAU_SPIKE_X:
+        out.append(f"{side} J{j} torque reading {r:.1f} x its recorded ceiling {TAU_CEILING_NM[j - 1]:g} N m (t {t} s)")
+    return out
+
+
 def _floor(frame: str) -> float:
     return FLOOR_ROBOT_Z if frame == "robot" else FLOOR_STAGE_Z
 
@@ -223,6 +311,16 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
     m["robot_frozen_s"] = round(best, 3)
     if best >= FREEZE_S:
         why.append(f"robot frozen for {best:.2f} s (every joint, torque and finger reading bit-identical)")
+    rm = robot_measures(ex)              # 6. the robot's own frames
+    m.update(rm)
+    why += robot_problems(rm)
+    trips = [(int(j), float(tq), float(dq)) for j, tq, dq in CAP_TRIP.findall(" ".join(
+        (_read(d / n) or "")[:2_000_000] for n in ("result.json", "episode.log")))]
+    m["capacity_trip_dq_max"] = max([dq for _, _, dq in trips] or [0.0])
+    for j, tq, dq in trips:
+        if dq >= CAP_TRIP_DQ_RAD_S:
+            why.append(f"capacity trip on J{j} at |dq| {dq:.1f} rad/s (|tau| {tq:.1f} N m)")
+            break
     # 4. speeds and 5. places, per tracked body
     ser = _series(tr.get("trace") or [])
     vmax, vbody = 0.0, None
@@ -234,6 +332,11 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
                 if v > vmax:
                     vmax, vbody = v, name
         why += _place_problems(name, [p for _, p, _ in pts], pts[0][2])
+    for e in tr.get("trace") or []:          # 7. the watch's PhysX linear speed per prop (lineage 12 kit watch)
+        for n, v in (e.get("wv") or {}).items():
+            v = _num(v)
+            if v is not None and v > vmax:
+                vmax, vbody = v, f"wv:{n} (PhysX speed at t {e.get('t')} s)"
     m["max_body_speed_mps"] = round(vmax, 3)
     if vmax > SPEED_MPS:
         why.append(f"{vbody} at {vmax:.2f} m/s between two 10 Hz samples")

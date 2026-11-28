@@ -182,8 +182,9 @@ def make_spec_class():
 
 def _watch(mon, bench, stask):
     """Lineage 12+ (exam `blowup_check`, params.kit.watch; stage/blowupcheck.py): the GT monitor's 10 Hz trace entry
-    also carries `w` = {prop: stage-frame position} for every prop of the layout, so the runner can see a prop thrown
-    (> 5 m/s), off the table or non-finite. Read-only (the simulator's poses; nothing the routine or a policy reads:
+    also carries `w` = {prop: stage-frame position} and `wv` = {prop: PhysX linear speed, m/s} for every prop of the
+    layout (one world.list per sample), so the runner can see a prop thrown (> 5 m/s, also one that lands back on the
+    table), off the table or non-finite. Read-only (the simulator's state; nothing the routine or a policy reads:
     trace.json is written at the end). Without the key the monitor is returned untouched."""
     names = getattr(stask, "_kit_watch", None) if stask is not None else None
     if not names or mon is None or not hasattr(mon, "sample"):
@@ -195,15 +196,22 @@ def _watch(mon, bench, stask):
 
     def sample(t: float, station_objects=()):
         e = orig(t, station_objects)
-        w = {}
+        try:
+            live = {p.name: p for p in bench.world.list()}
+        except Exception:  # noqa: BLE001 - a failed read is recorded as missing, never invented
+            live = {}
+        w, wv = {}, {}
         for n in names:
-            try:
-                p = np.asarray(bench.world[n].pose.position, float)
-                w[n] = [round(float(v), 4) for v in (S_W @ np.array([*p, 1.0]))[:3]]
-            except Exception:  # noqa: BLE001 - a prop the server cannot place is recorded as missing, never invented
-                w[n] = None
+            p = live.get(n)
+            if p is None:
+                w[n] = wv[n] = None
+                continue
+            x = np.asarray(p.pose.position, float)
+            w[n] = [round(float(v), 4) for v in (S_W @ np.array([*x, 1.0]))[:3]]
+            lv = np.asarray(getattr(p, "linear_velocity", (np.nan,) * 3), float)
+            wv[n] = round(float(np.linalg.norm(lv)), 4)
         if isinstance(e, dict):
-            e["w"] = w
+            e["w"], e["wv"] = w, wv
         return e
 
     mon.sample = sample

@@ -145,6 +145,117 @@ class Scan(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(BC.scan(_ep(Path(d), "p4a_ok", mutate=floor_ball))["verdict"], "ok")
 
+    # criterion 6 (Hegemon, Nov 28: silent blow-ups with no warning line, the part tipped but stayed on the table)
+    def _robot(self, mutate) -> dict:
+        with tempfile.TemporaryDirectory() as d:
+            return BC.scan(_ep(Path(d), "p4a_ok", mutate=mutate))
+
+    def test_recorded_robot_is_within_every_bound(self):
+        s = self._robot(None)
+        self.assertLess(s["m"]["joint_speed_max"][0], BC.JOINT_SPEED_RAD_S)
+        self.assertLess(s["m"]["wrist_roll_speed_max"][0], BC.WRIST_ROLL_RAD_S)
+        self.assertGreater(s["m"]["finger_min_m"][0], BC.FINGER_PAST_CLOSED_M)
+        self.assertLess(s["m"]["tau_ceiling_ratio_max"][0], BC.TAU_SPIKE_X)
+
+    @staticmethod
+    def _jump(side, j, rad_s, i=40, stay=False):
+        """Frame i+1's joint j moved at rad_s from frame i: a one-frame glitch (back at frame i+2), or with `stay` a
+        step that stays (every later frame shifted by the same amount)."""
+        def f(tr, res):
+            ex = tr["exec"]
+            dt = ex[i + 1]["t"] - ex[i]["t"]
+            off = ex[i][f"{side}_q"][j - 1] + rad_s * dt - ex[i + 1][f"{side}_q"][j - 1]
+            for k in range(i + 1, 60 if stay else i + 2):
+                q = list(ex[k][f"{side}_q"])
+                q[j - 1] += off
+                ex[k] = {**ex[k], f"{side}_q": q}
+        return f
+
+    def test_arm_joint_jump(self):
+        s = self._robot(self._jump("left", 2, 8.0, stay=True))
+        self.assertEqual(s["verdict"], "blowup")
+        self.assertTrue(any(w.startswith("left J2 at 8.0 rad/s") for w in s["why"]), s["why"])
+        self.assertEqual(self._robot(self._jump("left", 2, 5.0, stay=True))["verdict"], "ok")
+        self.assertEqual(self._robot(self._jump("left", 5, 5.5, stay=True))["verdict"], "ok")
+        s = self._robot(self._jump("left", 2, 5.0))         # 5 rad/s out and back in one frame: a glitch
+        self.assertTrue(any(w.startswith("left J2 jumped") for w in s["why"]), s["why"])
+
+    def test_wrist_roll_has_its_own_bound(self):
+        def ramp(peak):        # a planned wrist roll: a smooth bell over 9 frames (L11: up to 12.9 rad/s)
+            def f(tr, res):
+                ex = tr["exec"]
+                prof = [0.5, 3.7, 7.3, 10.4, 1.0, 10.4, 7.3, 3.7, 0.5]
+                q = ex[30]["right_q"][5]
+                for i, v in enumerate(prof):
+                    k = 31 + i
+                    q += (peak if v == 1.0 else v * peak / 12.9) / 30.0
+                    ex[k] = {**ex[k], "right_q": [*ex[k]["right_q"][:5], q]}
+                for k in range(31 + len(prof), 60):
+                    ex[k] = {**ex[k], "right_q": [*ex[k]["right_q"][:5], q]}
+            return f
+        self.assertEqual(self._robot(ramp(12.9))["verdict"], "ok")
+        s = self._robot(ramp(22.0))
+        self.assertEqual(s["verdict"], "blowup")
+        self.assertTrue(any("wrist roll J6 at 22.0" in w for w in s["why"]), s["why"])
+
+    def test_unramped_jump_of_any_joint(self):
+        s = self._robot(self._jump("right", 6, 9.0))          # below J6's bound, but out of nothing in one frame
+        self.assertEqual(s["verdict"], "blowup")
+        self.assertTrue(any(w.startswith("right J6 jumped: its velocity changed by 18.0 rad/s") for w in s["why"]),
+                        s["why"])
+
+    def test_a_reset_between_frames_is_not_a_jump(self):
+        def gap(tr, res):
+            ex = tr["exec"]
+            for k in range(41, len(ex)):                  # 1 rad, but 0.5 s later (a reset / restart pre-roll)
+                q = list(ex[k]["left_q"])
+                q[0] += 1.0
+                ex[k] = {**ex[k], "t": ex[k]["t"] + 0.5, "left_q": q}
+        self.assertEqual(self._robot(gap)["verdict"], "ok")
+
+    def test_finger_past_closed(self):
+        def g(v):
+            def f(tr, res):
+                tr["exec"][50] = {**tr["exec"][50], "right_g": v}
+            return f
+        self.assertEqual(self._robot(g(-0.0118))["verdict"], "ok")      # a close on nothing (L11: -11 to -12.x mm)
+        s = self._robot(g(-0.0181))
+        self.assertEqual(s["verdict"], "blowup")
+        self.assertIn("right finger reading -18.1 mm, past fully closed", s["why"][0])
+
+    def test_torque_spike(self):
+        def tq(j, v):
+            def f(tr, res):
+                tau = list(tr["exec"][20]["left_tau"])
+                tau[j - 1] = v
+                tr["exec"][20] = {**tr["exec"][20], "left_tau": tau}
+            return f
+        self.assertEqual(self._robot(tq(2, -80.0))["verdict"], "ok")               # 2.9 x 28
+        s = self._robot(tq(5, 35.0))                                                 # 3.5 x 10
+        self.assertEqual(s["verdict"], "blowup")
+        self.assertIn("left J5 torque reading 3.5 x its recorded ceiling 10 N m", s["why"][0])
+
+    def test_capacity_trip_at_blowup_speed(self):
+        line = "step failed: capacity trip on joint{}: |tau| {} N*m (peak 40.0), |dq| {} rad/s"
+        with tempfile.TemporaryDirectory() as d:
+            ep = _ep(Path(d), "p4a_ok")
+            (ep / "episode.log").write_text("x\n" + line.format(4, "6.10", "5.20") + "\n")
+            self.assertEqual(BC.scan(ep)["verdict"], "ok")                          # an ordinary trip: the policy's
+            (ep / "episode.log").write_text(line.format(2, "41.30", "19.85") + "\n")
+            s = BC.scan(ep)
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertIn("capacity trip on J2 at |dq| 19.9 rad/s", s["why"][0])
+
+    def test_prop_flung_at_a_release_lands_on_the_table(self):
+        def fling(tr, res):        # the watch: on the table throughout, 7 m/s PhysX speed at one 10 Hz sample only
+            for i, e in enumerate(tr["trace"]):
+                e["w"] = {"cap": [0.5, 0.0, 0.80], "jar": [0.5, 0.2, 0.80 + (0.05 if i == 21 else 0.0)]}
+                e["wv"] = {"cap": 0.0, "jar": 7.0 if i == 21 else 0.01}
+        with tempfile.TemporaryDirectory() as d:
+            s = BC.scan(_ep(Path(d), "p4a_ok", mutate=fling))
+        self.assertEqual(s["verdict"], "blowup")
+        self.assertTrue(any(w.startswith("wv:jar (PhysX speed at t") and "7.00 m/s" in w for w in s["why"]), s["why"])
+
     def test_cannot_run_is_apparatus(self):
         with tempfile.TemporaryDirectory() as d:
             ep = _ep(Path(d), "p4a_ok", server=None)          # no server log at all
