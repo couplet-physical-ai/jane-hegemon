@@ -22,6 +22,12 @@ FPS = 30.0
 K_N_PER_M, MU, WEIGHT = 5000.0, 0.5, 9.0
 
 
+class Arr(list):
+    """A numpy array's truth test: ambiguous for more than one element (the kit routines pass arrays)."""
+    def __bool__(self):
+        raise ValueError("The truth value of an array with more than one element is ambiguous")
+
+
 class World:
     def __init__(self):
         self.z = {"left": 0.004, "right": 0.05}
@@ -252,10 +258,12 @@ class RecordTest(unittest.TestCase):
         for _ in range(5):
             ex.frame()
         ex.capture.overlay["caption"] = "wipe: stroke 1"
-        r = self.fm.force_hold_move(ex, "left", [0, 0, 1], [0.04, 0, 0], force=5.0)   # as a kit routine calls it
+        r = self.fm.force_hold_move(ex, "left", Arr([0.0, 0.0, 1.0]), Arr([0.04, 0.0, 0.0]), force=5.0,
+                                    sensor=h.touch.sensor)               # as a kit routine calls it (numpy arrays)
         self.assertTrue(r.ok)
         ph = r.info["physics"]
         moves = [m for n, m in self.cap.lines if n == "floor.touchlog"]
+        self.assertEqual(h.touch.rec.errors, 0)
         self.assertEqual(len(moves), 1, moves)                   # the inner approach is the outer move's
         self.assertTrue(moves[0].startswith("[t=") and " press_and_slide {'arm': 'left', 'finished': True" in moves[0])
         self.assertNotIn("'by'", moves[0])

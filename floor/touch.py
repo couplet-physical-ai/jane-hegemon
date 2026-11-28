@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 
 from floor import touchphysics as TP
 
@@ -202,14 +203,14 @@ def move_frames(name: str, a: dict, info: dict, ctl: list) -> tuple[list[dict], 
     tdir, L = None, 0.0
     if name == "force_hold_move":
         n = TP.unit(a.get("normal")) or [0.0, 0.0, 1.0]
-        v = TP.vec(a.get("stroke") or [0, 0, 0])
+        v = TP.vec(a["stroke"] if a.get("stroke") is not None else [0, 0, 0])   # numpy arrays: never `or`
         vn = sum(x * y for x, y in zip(v, n))
         v = [x - vn * y for x, y in zip(v, n)]
         L = math.sqrt(sum(x * x for x in v))
         tdir = [x / L for x in v] if L > 1e-9 else None
     tm0, tm1 = (float(main[0][0]), float(main[-1][0])) if main else (0.0, 0.0)
-    max_travel = float(a.get("max_travel") or 0.0)
-    max_radius = float(a.get("max_radius") or 0.0)
+    max_travel = float(a["max_travel"]) if a.get("max_travel") is not None else 0.0
+    max_radius = float(a["max_radius"]) if a.get("max_radius") is not None else 0.0
     frames, prev_stamp, prev_t, a_end, path, lastP = [], None, None, 0.0, 0.0, None
     for (t, stamp, f), (k, r) in pairs:
         fr = {"t": t, "f": f, "stale": stamp is not None and stamp == prev_stamp and prev_t is not None and t > prev_t}
@@ -604,6 +605,7 @@ class TouchHook:
         self.record = bool(((spec or {}).get("touch") or {}).get("record"))   # exam key touch_record
         self.steps = Steps()
         self.live = False
+        self.frame_reads, self.frame_read_s = 0, 0.0   # the frame read's own cost (wall), reported
 
     def on_start(self, ctx, bench, stask) -> None:
         self.bench = bench
@@ -620,7 +622,11 @@ class TouchHook:
             self.steps.step(name or "(starting)")
             if tc.busy == 0:
                 tt = float(getattr(ex, "t", t) or 0.0)
-                for arm, v in tc.frame_read().items():
+                w0 = time.perf_counter()
+                got = tc.frame_read()
+                self.frame_read_s += time.perf_counter() - w0
+                self.frame_reads += 1
+                for arm, v in got.items():
                     self.steps.feed(tt, arm, v)
         except Exception as e:  # noqa: BLE001 - a failed frame read never stops the robot
             tc.errors += 1
@@ -670,7 +676,8 @@ class TouchHook:
                "wired": self.sup is not None}
         if t.recording:
             out["record"] = {"moves": t.rec.n if t.rec else 0, "move_errors": t.rec.errors if t.rec else 0,
-                             "steps": self.steps.lines}
+                             "steps": self.steps.lines, "frame_reads": self.frame_reads,
+                             "frame_read_ms": round(1e3 * self.frame_read_s / max(1, self.frame_reads), 3)}
         if self.tf is not None:
             from floor import touchfaults  # noqa: PLC0415
             out["faults"] = touchfaults.report(self.tf, ctx, ex)

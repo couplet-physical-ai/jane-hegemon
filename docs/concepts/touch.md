@@ -242,3 +242,38 @@ event smaller than its uncertainty, or seen once, is not a pattern.
   (`night/touchdoc.py`).
 - **Rehearsal / MuJoCo.** `sim/mujoco/serve.py` installs the same plugin (cfrc_int of the hand body), so a MuJoCo lane
   on a lab tree with `wrist_sense.py` gives the same reading.
+- **The force record (lineage 12+, exam key `touch_record: true`; the force bet's part 1, jh-l12-force).** Off without
+  the key (every earlier exam: specs, digest and behaviour unchanged). With it (stage/touchspec.py puts
+  `touch.record` on every floor cell; pack.ts `TOUCH_RECORD_FILES` adds floor/touchphysics.py to the digest):
+  - *The recorder* (floor/touch.py `Recorder`): at before_policy, after the shift-start zeros, the three moves of
+    `lab_autonomy.force_moves` are wrapped as module attributes (restored at after_policy), so the kit routines' own
+    moves (`FM.force_hold_move` in tasks/kit/wiping.py, the insertion's guarded move and spiral) and the library's
+    alike are recorded; a move called inside another (the slide's and the spiral's approach) belongs to the outer one.
+    For its duration the move's sensor instance has `read` / `contact_of` shadowed (values unchanged): the per-frame
+    push VECTOR (the lab's trace keeps only the component along the move) and the raw world load (the carried
+    weight). No lab change: lab ff45e74 as the lanes use it.
+  - *The estimator* (floor/touchphysics.py, stdlib, fixed constants, no task input): joins the vectors with the lab's
+    own trace rows (time, else order) for progress and hand position and computes the `physics` block (keys fixed by
+    the frozen candidate text research/L12/candidate: contact, push_n, side_n, grip_ratio, stiffness_n_per_mm,
+    gave_way, load_change_n; plus frames and reading). It lands in the move's StepResult `info["physics"]` (so the
+    library's answer and the Rust `more` carry it), in `sup.touch.last[arm]`, and in one episode.log line (logger
+    floor.touchlog) that veil/logs.py maps to `touch <move> {...}` in the night's shift.log.
+  - *Faults (hard cells).* The estimator sees only what the faulty sensor delivers: spikes are removed by a 3-frame
+    median and counted (`reading.spikes`); dropouts are detected by the reading's own time stamp repeating while the
+    clock advances (`reading.repeats`) and left out; noise raises the contact level (3 x free-air noise) and the
+    gave-way level (5 x jitter, at least 1 N, 30 %, persisting a frame); drift since the move's zero biases push and
+    load change (~0.1-0.2 N over a 10 s move); lag shifts events by 1-2 frames. Unit check: 60 hard-profile cells of a
+    clean 5 N stroke with 1 N contact jitter: 0 spurious gave-way, 0 contact lost along the stroke.
+  - *The frame read and the step lines.* TouchHook.on_frame reads both wrists every frame (one request) unless a
+    recorded call is reading itself, and closes a step (a span of the routine's caption) with one line (logger
+    floor.wristlog -> `wrist push {...}`). **Semantics change for every reader:** `wrist.read` answers the mean since
+    the previous read of that arm, so a sparse reader (the monitor's and decisions' `<arm>_wrist_force_n`) used to get
+    the mean over its whole period; now every read in a frame is served that frame's reading (floor/touch.py
+    `_frame_cache` on the sensor's `_request`), i.e. the last 1/30 s. Per-frame readers (moves, zeros, the tool-use
+    grip probe) get exactly the values they got before. On hard cells the faulty sensor's history is now dense, so its
+    lag is exact everywhere (it was nearest-stored for sparse reads). Both arms, a boundary change.
+  - *Jane's realtime calls* (floor/hook.py `_touch_keys`): decide and accept messages carry `<arm>_last_touch`
+    ({move, finished, ago_s, physics}) once a move was made in the order; the `<arm>_wrist_force_n` keys were already
+    there on era-2 exams (lineage 11's calls.jsonl shows them). The L1 monitor rows do not (size).
+  - *The night* (night/touchdoc.py): reference/touch.md adds the `<!-- jane: record -->` section and the README a
+    paragraph.
