@@ -278,7 +278,8 @@ class RecordTest(unittest.TestCase):
         self.assertIn("'step': 'wipe: stroke 1'", steps[1])
         rec = eval(steps[1].split(" push ", 1)[1])               # the shift log's dict style
         self.assertGreater(rec["left_peak"], 4.0)
-        self.assertEqual(rec["right"], [0.0, 0.0, 0.0])
+        self.assertNotIn("right", rec)                           # the idle hand felt nothing: left out
+        self.assertEqual(eval(steps[0].split(" push ", 1)[1]), {"step": "approach"})
 
     def test_library_call_answers_physics_and_says_who_asked(self):
         h, ex, sup, ctx = self._start()
@@ -334,6 +335,30 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(self.cap.lines, [])
         self.assertNotIn("record", h.after_policy(ctx, ex, None))
         self.assertEqual(T.last_touch_keys(sup.touch, ex.t), {})
+
+
+class StepsTest(unittest.TestCase):
+    def test_spike_is_no_peak_and_quiet_arms_are_left_out(self):
+        st = T.Steps()
+        cap = Lines()
+        lg = logging.getLogger("floor.wristlog")
+        lg.addHandler(cap)
+        lg.setLevel(logging.INFO)
+        try:
+            st.step("carry")
+            for i in range(10):
+                st.feed(i / FPS, "left", [0.0, 0.0, 8.0 if i == 4 else -2.0])   # a held part, one 8 N spike
+                st.feed(i / FPS, "right", [0.1, 0.0, 0.2])
+            st.step("place")
+            st.feed(1.0, "left", [0.0, 0.0, 0.1])
+            st.flush()
+        finally:
+            lg.removeHandler(cap)
+        a = eval(cap.lines[0][1].split(" push ", 1)[1])
+        self.assertEqual(a, {"step": "carry", "left": [0.0, 0.0, -2.0], "left_peak": 2.0})
+        b = eval(cap.lines[1][1].split(" push ", 1)[1])
+        self.assertEqual(b["step"], "place")
+        self.assertEqual(b["left"], [0.0, 0.0, -2.0])          # median of the last 3: the part still reads
 
 
 class ShiftLogTest(unittest.TestCase):

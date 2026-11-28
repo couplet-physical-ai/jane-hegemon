@@ -191,7 +191,9 @@ weight's change against the previous zero. The latest move of each arm stays in 
 
 - `wrist push {'step': ..., 'left': [x, y, z], 'left_peak': p, 'right': [x, y, z], 'right_peak': p}` at the end of
   every step (a step is one caption of the routine, the `stage` its calls name): each wrist's push at the step's end
-  (N, bench frame) and the largest push during the step (N);
+  (N, bench frame) and the largest push during the step (N), both read through the median of 3 readings (one
+  reading's spike is not a push); a hand whose push stayed under 0.5 N through the step is left out, so
+  `wrist push {'step': ...}` alone means neither hand felt anything;
 - `touch <move> {'arm': ..., 'finished': ..., 'physics': {...}}` after every force move, with `reason` when it did not
   finish and `'by': 'library'` when the library asked for it.
 

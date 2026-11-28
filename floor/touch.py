@@ -31,7 +31,8 @@ spec; without it nothing below runs and the hook behaves exactly as before):
   frame's reading, so a reader that read every frame before sees the same values; a sparse reader, e.g. a decision's
   sensors, now gets the last frame's mean instead of the mean since its previous read), and each step of the routine
   (a span of the routine's caption) gets one line at its end (logger floor.wristlog; shift log `wrist push {...}`):
-  each wrist's push at the step's end and its peak during the step (N, bench frame);
+  each wrist's push at the step's end and its peak during the step (N, bench frame; a 3-reading median; a hand under
+  0.5 N throughout is left out);
 - `sup.touch.last[arm]` keeps the latest move per arm (move, finished, physics, end time) for Jane's realtime calls
   (floor/hook.py adds it to their sensors as `<arm>_last_touch`).
 """
@@ -242,7 +243,11 @@ def move_frames(name: str, a: dict, info: dict, ctl: list) -> tuple[list[dict], 
 
 class Steps:
     """The routine's steps (spans of its caption) and each wrist's push in them: at a step's end, one line with each
-    wrist's push at the end and its peak (largest size) during the step (N, bench frame, the reading less its zero)."""
+    wrist's push at the end and its peak (largest size) during the step (N, bench frame, the reading less its zero).
+    Both are read through a 3-reading median of the wrist's stream (a single-reading spike is no push); an arm whose
+    push stayed under QUIET_N (end and peak) is left out of the line (`{'step': ...}` alone: both hands quiet)."""
+
+    QUIET_N = 0.5
 
     def __init__(self):
         self.name: str | None = None
@@ -250,13 +255,17 @@ class Steps:
         self.end: dict = {}
         self.peak: dict = {}
         self.prev: dict = {}
+        self.buf: dict = {a: [] for a in ARMS}     # the stream's last 3 readings per arm (across steps)
         self.frames = 0
         self.lines = 0
 
     def feed(self, t: float, arm: str, v) -> None:
-        v = TP.vec(v)
-        self.end[arm] = v
-        self.peak[arm] = max(self.peak.get(arm, 0.0), math.sqrt(sum(x * x for x in v)))
+        b = self.buf.setdefault(arm, [])
+        b.append(TP.vec(v))
+        del b[:-3]
+        med = [sorted(c)[len(c) // 2] if len(c) != 2 else min(c, key=abs) for c in zip(*b)]   # 2 readings: the smaller
+        self.end[arm] = med
+        self.peak[arm] = max(self.peak.get(arm, 0.0), math.sqrt(sum(x * x for x in med)))
         self.t = t
         self.frames += 1
 
@@ -272,7 +281,10 @@ class Steps:
                 end = self.end.get(arm, self.prev.get(arm))
                 if end is None:
                     continue
-                pk = self.peak.get(arm, math.sqrt(sum(x * x for x in end)))
+                size = math.sqrt(sum(x * x for x in end))
+                pk = max(self.peak.get(arm, size), size)
+                if pk < self.QUIET_N:
+                    continue
                 rec[arm] = _v1(end)
                 rec[f"{arm}_peak"] = _n1(pk)
             steplog.info("[t=%.2f] push %s", self.t or 0.0, rec)
