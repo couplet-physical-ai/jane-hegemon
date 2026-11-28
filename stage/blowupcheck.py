@@ -21,12 +21,20 @@ final, no retry, as for the lab's own sim_blowup):
 5. any prop off the table: it started at least OFF_TABLE_FROM_M above the floor and is later within ON_FLOOR_M of it,
    or below the floor, or more than FAR_M from where it started (snap0 / snap1, the watch, the referee's final poses);
    a body that moved more than FAR_M (drift_mm) the same;
-6. (Hegemon 01:3xZ Nov 28, from an analogue author's silent blow-ups: no warning line, the part tipped but stayed on the
-   table) on the robot's own 30 Hz executor frames: (a) an arm joint J1-J5 faster than JOINT_SPEED_RAD_S between two
-   consecutive frames, or the wrist roll J6 faster than WRIST_ROLL_RAD_S (planned moves reach ~7.2 rad/s on J6, so it
-   has its own bound); (b) a finger reading past fully closed (below FINGER_PAST_CLOSED_M); (c) a joint torque reading
-   more than TAU_SPIKE_X times the drive's recorded ceiling (TAU_CEILING_NM: 28 N m J1-J3, 10 N m J4-J6), or a
-   capacity trip (the controls layer's monitor) reporting |dq| of CAP_TRIP_DQ_RAD_S or more;
+6. (Hegemon Nov 28, from an analogue author's silent blow-ups: no warning line, the part tipped but stayed on the
+   table) a KICK on the robot's own 30 Hz executor frames: (a) a joint moving faster than HOLD_KICK_RAD_S while its arm
+   has no commanded move (the lane trace carries no commanded joint targets or velocities, so the commanded motion is
+   read from the routine's own move log in episode.log: every `plan` / `linear` line, side, start and duration; outside
+   those windows plus HOLD_SETTLE_S the arm is commanded to hold, speed ~0); during a commanded move, absolute bounds:
+   J1-J5 faster than JOINT_SPEED_RAD_S, the wrist roll J6 faster than WRIST_ROLL_RAD_S (its no-load speed: planned
+   rolls reach 12.9 rad/s), or any joint's velocity changing by more than JOINT_DV_RAD_S in one frame; (c) a joint
+   torque reading more than TAU_SPIKE_X times the drive's recorded ceiling (TAU_CEILING_NM: 28 N m J1-J3, 10 N m
+   J4-J6), or a capacity trip (the controls layer's monitor) reporting |dq| of CAP_TRIP_DQ_RAD_S or more.
+   POINTERS (named with a verdict, never one alone): a finger reading below its own task's normal closed reading
+   (FINGER_NORMALS: the fingers have no end stop, an empty hand that keeps closing reads below zero, and some rigs read
+   a constant offset closed, e.g. -11.4 mm; a part that slipped out is a loss, not a blow-up), a torque jump on a
+   holding arm larger than any lineage 11 showed. The finger forced open on a holding arm is only measured: the trace
+   has no gripper command, so it cannot be told from a commanded open (L11: median 3.9 mm per 0.17 s);
 7. any prop flung: the kit's watch (tasks/kit/register.py, lineage 12) records each prop's PhysX linear speed at every
    10 Hz sample (`wv`), so a body thrown at a release that lands back on the table is still caught by criterion 4.
 An episode whose check cannot run (no digest, no server log) is apparatus-invalid and retried, never scored.
@@ -55,10 +63,17 @@ FLOOR_STAGE_Z = 0.0                # the floor in a kit task's stage frame (Orb:
 EXEC_KEYS = ("left_q", "right_q", "left_g", "right_g", "left_tau", "right_tau")
 JOINT_SPEED_RAD_S = 6.0            # J1-J5 between two consecutive 30 Hz executor frames (L11 planned max 4.4)
 WRIST_ROLL_RAD_S = 20.94           # J6: its motor's no-load speed (planned wrist rolls reach 12.9 rad/s in L11, smoothly)
+HOLD_KICK_RAD_S = 2.0              # any joint of an arm with no commanded move (an analogue kick: 3.6-4.3 rad/s vs ~0.2)
+HOLD_SETTLE_S = 0.3                # after a commanded move's end the arm is still settling onto its target
+MOVE_LINE = re.compile(r"\[t=([\d.]+)\] (?:plan|linear) \{.*?'side': '(left|right)'.*?'duration': ([\d.]+)")
+POINTER_WINDOW_S = 0.17            # finger forced open / torque jump: over this window (5 frames) on a holding arm
+TAU_JUMP_NM = 10.0                 # pointer: a joint's torque changing this much within the window while its arm holds
+                                   # (L11 max 9.2 N m: gripper closes and contacts move the holding torques by several)
+FINGER_MARGIN_M = 0.002            # pointer: this far below the task's normal closed reading
 JOINT_DV_RAD_S = 8.0               # any joint: its velocity changing this much between two consecutive frame pairs (an
                                    # unramped jump or a one-frame glitch; planned moves ramp by ~3.6 rad/s a frame)
-FINGER_PAST_CLOSED_M = -0.015      # the finger reading (m; 0.044 open) below this: past fully closed. A close on nothing
-                                   # reads -11 to -12.x mm in the compliant-pad world (L11: fist presses, drawer pushes)
+FINGER_DEFAULT_NORMAL_M = -0.0125  # a task with no normal of its own: the deepest close-on-nothing reading in L11
+NORMALS = Path(__file__).resolve().parent / "blowup_normals.json"   # {"finger_min_m": {task: m}} per task, from lanes
 TAU_CEILING_NM = (28.0, 28.0, 28.0, 10.0, 10.0, 10.0)   # the drives' recorded maxForce (world-l10 actuators "recorded")
 TAU_SPIKE_X = 3.0                  # a torque reading this many times the ceiling: a solver spike, not the motor
 CAP_TRIP_DQ_RAD_S = 15.0           # a capacity trip reporting this joint speed (|dq| ~20 rad/s in the observed ones)
@@ -159,12 +174,49 @@ def _num(v) -> float | None:
     return float(v) if isinstance(v, (int, float)) and math.isfinite(v) else None
 
 
-def robot_measures(ex: list) -> dict:
-    """Criterion 6 on the executor frames: the fastest J1-J5 and J6 step, the lowest finger reading, the largest torque
-    reading over the recorded ceiling, each with its arm, joint and time."""
+def planned_moves(log_text: str | None) -> dict | None:
+    """The commanded arm moves of an episode from the routine's own move log (episode.log: lab_autonomy.transfer's
+    `[t=<start>] plan|linear {... 'side': ..., 'duration': ...}` lines): {side: [(start, end)]}; None when the episode
+    has no log or no move line (then no hold criterion: the absolute bounds only)."""
+    if log_text is None:
+        return None
+    out: dict = {"left": [], "right": []}
+    for t, side, dur in MOVE_LINE.findall(log_text):
+        out[side].append((float(t), float(t) + float(dur)))
+    return out if out["left"] or out["right"] else None   # no move line at all: a policy that logs none (unknown)
+
+
+def _holding(moves: dict | None, side: str, t: float) -> bool:
+    """The arm is commanded to hold at sim time t: no commanded move from 0.05 s before its start to HOLD_SETTLE_S
+    after its end."""
+    if moves is None:
+        return False
+    return not any(t0 - 0.05 <= t <= t1 + HOLD_SETTLE_S for t0, t1 in moves.get(side) or [])
+
+
+def finger_normal(task: str | None) -> tuple[float, str]:
+    """The task's own normal closed finger reading (the deepest its lineage-11 lane runs read; blowup_normals.json),
+    else FINGER_DEFAULT_NORMAL_M. -> (metres, source)."""
+    try:
+        table = json.loads(NORMALS.read_text()).get("finger_min_m") or {}
+    except (OSError, ValueError):
+        table = {}
+    if task and isinstance(table.get(task), (int, float)):
+        return float(table[task]), f"{task}'s normal"
+    return FINGER_DEFAULT_NORMAL_M, "no normal for the task: the L11 deepest close"
+
+
+def robot_measures(ex: list, moves: dict | None = None) -> dict:
+    """Criterion 6 on the executor frames: the fastest J1-J5 and J6 step, the largest one-frame velocity change, the
+    fastest joint of an arm with no commanded move (`moves`, planned_moves), the lowest finger reading, the largest
+    torque reading over the recorded ceiling, and the pointers' measures on a holding arm (finger forced open, torque
+    jump over POINTER_WINDOW_S), each with its arm, joint and time."""
     m = {"joint_speed_max": [0.0, None, None, None], "wrist_roll_speed_max": [0.0, None, None],
-         "joint_dv_max": [0.0, None, None, None],
-         "finger_min_m": [None, None, None], "tau_ceiling_ratio_max": [0.0, None, None, None]}
+         "joint_dv_max": [0.0, None, None, None], "hold_speed_max": [0.0, None, None, None],
+         "finger_min_m": [None, None, None], "tau_ceiling_ratio_max": [0.0, None, None, None],
+         "hold_finger_open_m": [0.0, None, None], "hold_tau_jump_nm": [0.0, None, None, None],
+         "commanded_moves": None if moves is None else {k: len(v) for k, v in moves.items()}}
+    W = max(1, round(POINTER_WINDOW_S * 30))
     for side in ("left", "right"):
         vs: list = []                    # [(t, [v_j or None] * 6)] per consecutive frame pair (None across a gap)
         for a, b in zip(ex, ex[1:]):
@@ -178,6 +230,7 @@ def robot_measures(ex: list) -> dict:
                         row[j] = (y - x) / dt
             vs.append((b["t"], row))
         for k, (t, row) in enumerate(vs):
+            hold = _holding(moves, side, t)
             for j, sv in enumerate(row):
                 if sv is None:
                     continue
@@ -186,9 +239,25 @@ def robot_measures(ex: list) -> dict:
                     m["joint_speed_max"] = [round(v, 3), side, j + 1, round(t, 3)]
                 elif j == 5 and v > m["wrist_roll_speed_max"][0]:
                     m["wrist_roll_speed_max"] = [round(v, 3), side, round(t, 3)]
+                if hold and v > m["hold_speed_max"][0]:
+                    m["hold_speed_max"] = [round(v, 3), side, j + 1, round(t, 3)]
                 prev = vs[k - 1][1][j] if k > 0 else None
                 if prev is not None and abs(sv - prev) > m["joint_dv_max"][0]:
                     m["joint_dv_max"] = [round(abs(sv - prev), 3), side, j + 1, round(t, 3)]
+        for k in range(W, len(ex)):      # the pointers, on a holding arm, over the window ending at frame k
+            a, b = ex[k - W], ex[k]
+            if not (0 < b["t"] - a["t"] <= W * FRAME_DT_MAX_S) or not _holding(moves, side, b["t"]) \
+                    or not _holding(moves, side, a["t"]):
+                continue
+            g0, g1 = _num(a.get(f"{side}_g")), _num(b.get(f"{side}_g"))
+            if g0 is not None and g1 is not None and g1 - g0 > m["hold_finger_open_m"][0]:
+                m["hold_finger_open_m"] = [round(g1 - g0, 5), side, round(b["t"], 3)]
+            t0, t1 = a.get(f"{side}_tau"), b.get(f"{side}_tau")
+            if isinstance(t0, list) and isinstance(t1, list):
+                for j, (x, y) in enumerate(zip(t0[:6], t1[:6])):
+                    x, y = _num(x), _num(y)
+                    if x is not None and y is not None and abs(y - x) > m["hold_tau_jump_nm"][0]:
+                        m["hold_tau_jump_nm"] = [round(abs(y - x), 3), side, j + 1, round(b["t"], 3)]
     for f in ex:
         for side in ("left", "right"):
             g = _num(f.get(f"{side}_g"))
@@ -204,7 +273,12 @@ def robot_measures(ex: list) -> dict:
 
 
 def robot_problems(m: dict) -> list[str]:
+    """The decisive robot criteria (each alone makes the episode a blow-up)."""
     out = []
+    v, side, j, t = m["hold_speed_max"]
+    if v > HOLD_KICK_RAD_S:
+        out.append(f"{side} J{j} kicked: {v:.1f} rad/s while its arm had no commanded move (t {t} s; bound "
+                   f"{HOLD_KICK_RAD_S})")
     v, side, j, t = m["joint_speed_max"]
     if v > JOINT_SPEED_RAD_S:
         out.append(f"{side} J{j} at {v:.1f} rad/s between two executor frames (t {t} s; bound {JOINT_SPEED_RAD_S})")
@@ -214,12 +288,22 @@ def robot_problems(m: dict) -> list[str]:
     v, side, j, t = m["joint_dv_max"]
     if v > JOINT_DV_RAD_S:
         out.append(f"{side} J{j} jumped: its velocity changed by {v:.1f} rad/s in one 1/30 s frame (t {t} s)")
-    g, side, t = m["finger_min_m"]
-    if g is not None and g < FINGER_PAST_CLOSED_M:
-        out.append(f"{side} finger reading {1000 * g:.1f} mm, past fully closed (t {t} s)")
     r, side, j, t = m["tau_ceiling_ratio_max"]
     if r > TAU_SPIKE_X:
         out.append(f"{side} J{j} torque reading {r:.1f} x its recorded ceiling {TAU_CEILING_NM[j - 1]:g} N m (t {t} s)")
+    return out
+
+
+def robot_pointers(m: dict, task: str | None) -> list[str]:
+    """Signs that never decide alone (named with a verdict made by a decisive criterion)."""
+    out = []
+    g, side, t = m["finger_min_m"]
+    norm, src = finger_normal(task)
+    if g is not None and g < norm - FINGER_MARGIN_M:
+        out.append(f"{side} finger reading {1000 * g:.1f} mm, below {src} {1000 * norm:.1f} mm (t {t} s)")
+    d, side, j, t = m["hold_tau_jump_nm"]
+    if d > TAU_JUMP_NM:
+        out.append(f"{side} J{j} torque jumped {d:.1f} N m in {POINTER_WINDOW_S} s while its arm held (t {t} s)")
     return out
 
 
@@ -311,11 +395,15 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
     m["robot_frozen_s"] = round(best, 3)
     if best >= FREEZE_S:
         why.append(f"robot frozen for {best:.2f} s (every joint, torque and finger reading bit-identical)")
-    rm = robot_measures(ex)              # 6. the robot's own frames
+    log = _read(d / "episode.log")
+    rm = robot_measures(ex, planned_moves(log))   # 6. the robot's own frames, against the commanded moves
     m.update(rm)
     why += robot_problems(rm)
+    task = str(res.get("task") or "") or None
+    pointers = robot_pointers(rm, task)
+    m["pointers"] = pointers
     trips = [(int(j), float(tq), float(dq)) for j, tq, dq in CAP_TRIP.findall(" ".join(
-        (_read(d / n) or "")[:2_000_000] for n in ("result.json", "episode.log")))]
+        (x or "")[:2_000_000] for x in (rtxt, log)))]
     m["capacity_trip_dq_max"] = max([dq for _, _, dq in trips] or [0.0])
     for j, tq, dq in trips:
         if dq >= CAP_TRIP_DQ_RAD_S:
@@ -352,5 +440,7 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
         if v > 1000 * FAR_M:
             why.append(f"{n} moved {v / 1000:.2f} m (drift_mm)")
     why = list(dict.fromkeys(why))
+    if why:                                   # the pointers are named only beside a decisive criterion
+        why += [f"pointer: {p}" for p in pointers]
     verdict = "blowup" if why else ("apparatus" if app else "ok")
     return {"verdict": verdict, "why": why or app, "m": m}

@@ -154,7 +154,8 @@ class Scan(unittest.TestCase):
         s = self._robot(None)
         self.assertLess(s["m"]["joint_speed_max"][0], BC.JOINT_SPEED_RAD_S)
         self.assertLess(s["m"]["wrist_roll_speed_max"][0], BC.WRIST_ROLL_RAD_S)
-        self.assertGreater(s["m"]["finger_min_m"][0], BC.FINGER_PAST_CLOSED_M)
+        self.assertGreater(s["m"]["finger_min_m"][0], BC.FINGER_DEFAULT_NORMAL_M)
+        self.assertEqual(s["m"]["pointers"], [])
         self.assertLess(s["m"]["tau_ceiling_ratio_max"][0], BC.TAU_SPIKE_X)
 
     @staticmethod
@@ -213,15 +214,73 @@ class Scan(unittest.TestCase):
                 ex[k] = {**ex[k], "t": ex[k]["t"] + 0.5, "left_q": q}
         self.assertEqual(self._robot(gap)["verdict"], "ok")
 
-    def test_finger_past_closed(self):
-        def g(v):
+    # the kick (Hegemon Nov 28): measured against the commanded motion, read from the routine's own move log
+    MOVE = ("2026-11-26 06:57:49,141 lab_autonomy.transfer [t={t:.2f}] linear {{'label': 'x', 'side': '{side}', "
+            "'waypoints': 3, 'duration': {d}, 'capacity_ok': True, 'timing': 'contact'}}")
+
+    def _kick(self, rad_s, logged_move_over_kick: bool, joint=5):
+        """P4a's frames; the left arm holds still from frame 40 on (its last commanded move ends 0.4 s before); a
+        joint of it moves at rad_s for 5 frames (0.17 s, as the analogue's kick) from frame 50."""
+        def f(tr, res):
+            ex = tr["exec"]
+            hold = list(ex[40]["left_q"])
+            for k in range(40, 60):
+                q = list(hold)
+                if 50 <= k < 55:
+                    q[joint - 1] += rad_s * (ex[k]["t"] - ex[49]["t"])
+                elif k >= 55:
+                    q[joint - 1] += rad_s * (ex[54]["t"] - ex[49]["t"])
+                ex[k] = {**ex[k], "left_q": q}
+        with tempfile.TemporaryDirectory() as d:
+            ep = _ep(Path(d), "p4a_ok", mutate=f)
+            ex = json.loads((ep / "trace.json").read_text())["exec"]
+            t40, t50 = ex[40]["t"], ex[50]["t"]
+            lines = [self.MOVE.format(t=ex[0]["t"], side="left", d=round(t40 - 0.4 - ex[0]["t"], 2)),
+                     self.MOVE.format(t=ex[0]["t"], side="right", d=60.0)]
+            if logged_move_over_kick:
+                lines.append(self.MOVE.format(t=t50 - 0.1, side="left", d=0.5))
+            (ep / "episode.log").write_text("Warning: x\n" + "\n".join(lines) + "\n")
+            return BC.scan(ep)
+
+    def test_kick_while_the_arm_holds(self):
+        s = self._kick(3.8, False)
+        self.assertEqual(s["verdict"], "blowup")
+        self.assertTrue(any(w.startswith("left J5 kicked: 3.8 rad/s while its arm had no commanded move") for w in s["why"]),
+                        s["why"])
+        self.assertEqual(s["m"]["commanded_moves"], {"left": 1, "right": 1})
+
+    def test_the_same_motion_commanded_is_no_kick(self):
+        self.assertEqual(self._kick(3.8, True)["verdict"], "ok")
+        self.assertEqual(self._kick(1.5, False)["verdict"], "ok")      # below the hold bound
+
+    def test_no_move_log_no_hold_criterion(self):
+        with tempfile.TemporaryDirectory() as d:
+            ep = _ep(Path(d), "p4a_ok")                     # no episode.log: commanded motion unknown
+            s = BC.scan(ep)
+            self.assertIsNone(s["m"]["commanded_moves"])
+            self.assertEqual(s["verdict"], "ok")
+
+    def test_finger_below_its_task_normal_is_a_pointer_only(self):
+        def g(v, kick=False):
             def f(tr, res):
                 tr["exec"][50] = {**tr["exec"][50], "right_g": v}
+                if kick:
+                    Scan._jump("left", 2, 8.0, stay=True)(tr, res)
             return f
-        self.assertEqual(self._robot(g(-0.0118))["verdict"], "ok")      # a close on nothing (L11: -11 to -12.x mm)
-        s = self._robot(g(-0.0181))
+        s = self._robot(g(-0.0181))        # an empty hand that kept closing (no end stop): never a blow-up alone (P4a)
+        self.assertEqual(s["verdict"], "ok")
+        self.assertIn("right finger reading -18.1 mm, below", s["m"]["pointers"][0])
+        s = self._robot(g(-0.0181, kick=True))   # with a kick it is named beside the verdict
         self.assertEqual(s["verdict"], "blowup")
-        self.assertIn("right finger reading -18.1 mm, past fully closed", s["why"][0])
+        self.assertTrue(any(w.startswith("pointer: right finger reading -18.1 mm") for w in s["why"]), s["why"])
+        self.assertEqual(self._robot(g(0.0060))["m"]["pointers"], [])   # P4a's normal closed reading is 7.3 mm
+
+    def test_finger_normal_is_the_tasks_own(self):
+        n, src = BC.finger_normal("T914")
+        self.assertAlmostEqual(n, -0.0115, places=4)      # T914's rig reads -11.4/-11.5 mm closed in every cell
+        self.assertGreater(BC.finger_normal("P4a")[0], 0.005)
+        self.assertIn("T914", src)
+        self.assertEqual(BC.finger_normal("T000")[0], BC.FINGER_DEFAULT_NORMAL_M)
 
     def test_torque_spike(self):
         def tq(j, v):
