@@ -153,6 +153,41 @@ class Row(unittest.TestCase):
                     self.assertEqual(json.loads(p.read_text())["deep"], 3)
 
 
+class LaterDeep(unittest.TestCase):
+    """Audit v2 (Hegemon 20:0xZ): later crossings below -0.5 mm of a pair already in contact, by pair kind."""
+    V2 = {**AUDIT, "v": 2, "later_deep": 4, "later_deepest_mm": -2.7, "later_deepest_pair": ["Props/a", "Props/b"],
+          "by_kind": {"prop-prop": {"first": 3, "first_deep": 1, "first_deepest_mm": -0.7, "later_deep": 1,
+                                    "later_deepest_mm": -2.7, "deep_steps": 2},
+                      "robot-prop": {"first": 9, "first_deep": 0, "first_deepest_mm": 0.0, "later_deep": 3,
+                                     "later_deepest_mm": -0.8, "deep_steps": 40}},
+          "later_events": [[2.5, 1200, "Props/a", "Props/b", -2.7, -0.3]]}
+    LINE = ('2026-11-28 20:01:02 [INFO] lab_robots.deep_contact: DEEP_LATER_CONTACT {"t":2.5,"step":1200,"a":"Props/a",'
+            '"b":"Props/b","kind":"prop-prop","sep_mm":-2.7,"prev_sep_mm":-0.3}')
+
+    def test_row_and_summary(self):
+        with tempfile.TemporaryDirectory() as td:
+            ep = _ep(Path(td), audit=self.V2)
+            r = DCA.row(ep, None)
+            self.assertEqual((r["later_deep"], r["later_deepest_mm"], r["later_deepest_pair"]), (4, -2.7, ["Props/a", "Props/b"]))
+            self.assertEqual(r["by_kind"]["robot-prop"]["later_deep"], 3)
+            self.assertEqual(r["later_events"][0][4:], [-2.7, -0.3])
+            s = DCA.shift_summary([{"cell_key": "T994-nominal-reg-s1", DCA.KEY: r},
+                                   {"cell_key": "T994-nominal-reg-s2", DCA.KEY: r}])
+            self.assertEqual((s["later_deep"], s["episodes_with_later_deep"], s["later_deepest_mm"]), (8, 2, -2.7))
+            self.assertEqual(s["by_kind"]["prop-prop"], {"first": 6, "first_deep": 2, "first_deepest_mm": -0.7,
+                                                         "later_deep": 2, "later_deepest_mm": -2.7})
+            self.assertEqual(s["by_task"]["T994"]["later_deepest_pair"], ["Props/a", "Props/b"])
+
+    def test_digest_counts_later_lines(self):
+        with tempfile.TemporaryDirectory() as td:
+            ep = _ep(Path(td), server=SERVER + [self.LINE])
+            f = json.loads((ep / BC.DIGEST).read_text())["files"][0]
+            self.assertEqual((f["deep"]["events"], f["deep"]["later_events"]), (1, 1))
+            r = DCA.row(ep, {})
+            self.assertEqual(r["source"], "server_log")
+            self.assertEqual(r["later_events"][0][2:], ["Props/a", "Props/b", -2.7, -0.3])
+
+
 class Summary(unittest.TestCase):
     def test_per_shift_and_per_task(self):
         rows = [{"cell_key": "T994-nominal-reg-s1", "deep_contact_audit": {"v": 1, "deep": 2, "first_contacts": 30,

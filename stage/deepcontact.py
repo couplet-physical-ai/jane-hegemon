@@ -10,7 +10,9 @@ first reported below -0.5 mm: n per row".
 How: with the key the lane exports LAB_DEEP_CONTACT_AUDIT=1 (lane.sh, both the server and the episode inherit it), so
 the lab (physical-ai-lab branch world-l12-offset, robots/lab_autonomy/deep_contact.py) reads PhysX's contact report
 after every physics step and counts, per episode, every prop pair's FIRST reported contact (prop-prop, robot-prop,
-prop-setting) whose smallest separation is below -0.5 mm. The episode writes the answer into result.json
+prop-setting) whose smallest separation is below -0.5 mm (first-deep), and every LATER crossing below -0.5 mm of a pair
+already in contact (later-deep onsets: Hegemon 20:0xZ, the box-box edge-edge wrong-normal class), by pair kind
+(robot-prop, prop-prop, prop-setting), with the deepest of each. The episode writes the answer into result.json
 `deep_contact_audit`; the server also logs `DEEP_CONTACT_AUDIT {json}` (cumulative, every 480 steps and at the end)
 and `DEEP_FIRST_CONTACT {json}` (each deep event, the first 50) lines, which the lane probe's box-side server-log digest
 (stage/blowupcheck.py DIGEST_PY, `dca=True`) copies into server_log_digest.json `deep` before the pull (the server log
@@ -76,7 +78,7 @@ def _from_digest(ep_dir: Path) -> dict | None:
     except (OSError, ValueError):
         return None
     best = None
-    n_events, first = 0, []
+    n_events, first, n_later, later = 0, [], 0, []
     for f in dg.get("files") or []:
         d = f.get("deep") or {}
         s = d.get("last_summary")
@@ -84,13 +86,19 @@ def _from_digest(ep_dir: Path) -> dict | None:
             best = s
         n_events += int(d.get("events") or 0)
         first += list(d.get("first") or [])
-    if best is None and not n_events:
+        n_later += int(d.get("later_events") or 0)
+        later += list(d.get("later_first") or [])
+    if best is None and not n_events and not n_later:
         return None
     out = dict(best or {"on": True, "v": 1})
     out["log_event_lines"] = n_events
+    out["log_later_lines"] = n_later
     if first and "events" not in out:
         out["events"] = [[e.get("t"), e.get("step"), e.get("a"), e.get("b"), e.get("sep_mm")] for e in first
                          if isinstance(e, dict)]
+    if later and "later_events" not in out:
+        out["later_events"] = [[e.get("t"), e.get("step"), e.get("a"), e.get("b"), e.get("sep_mm"), e.get("prev_sep_mm")]
+                               for e in later if isinstance(e, dict)]
     return out
 
 
@@ -113,6 +121,12 @@ def row(ep_dir: Path, res: dict | None) -> dict:
            "first_contacts": int(a.get("first_contacts") or 0), "deep": int(a.get("deep") or 0),
            "deepest_mm": _num(a.get("deepest_mm")) if _num(a.get("deepest_mm")) is not None else 0.0,
            "deepest_pair": a.get("deepest_pair"), "steps": int(a.get("steps") or 0)}
+    if "later_deep" in a:   # lab audit v2: later crossings below -0.5 mm of a pair already in contact, by pair kind
+        out["later_deep"] = int(a.get("later_deep") or 0)
+        out["later_deepest_mm"] = _num(a.get("later_deepest_mm")) if _num(a.get("later_deepest_mm")) is not None else 0.0
+        out["later_deepest_pair"] = a.get("later_deepest_pair")
+    if isinstance(a.get("by_kind"), dict):
+        out["by_kind"] = {k: dict(v) for k, v in sorted(a["by_kind"].items()) if isinstance(v, dict)}
     if _num(a.get("implied_mps_max")) is not None:
         out["implied_mps_max"] = _num(a.get("implied_mps_max"))
     if _num(a.get("cost_ms_per_step")) is not None:
@@ -121,6 +135,8 @@ def row(ep_dir: Path, res: dict | None) -> dict:
         out["pairs"] = {k: list(v[:2]) for k, v in pairs[:ROW_PAIRS]}
     if a.get("events"):
         out["events"] = list(a["events"])[:ROW_EVENTS]
+    if a.get("later_events"):
+        out["later_events"] = list(a["later_events"])[:ROW_EVENTS]
     if a.get("errors"):
         out["errors"] = a["errors"]
     return out
@@ -130,7 +146,8 @@ def shift_summary(rows: list[dict]) -> dict:
     """Per shift (one lanes job): episodes, with an audit, with >= 1 deep first contact, total deep, deepest; and per
     task the same plus its deepest pair. Report-only."""
     out = {"v": 1, "deep_mm": DEEP_MM, "episodes": 0, "audited": 0, "missing": 0, "episodes_with_deep": 0, "deep": 0,
-           "first_contacts": 0, "deepest_mm": 0.0, "by_task": {}}
+           "first_contacts": 0, "deepest_mm": 0.0, "episodes_with_later_deep": 0, "later_deep": 0, "later_deepest_mm": 0.0,
+           "by_kind": {}, "by_task": {}}
     for r in rows or []:
         a = (r or {}).get(KEY)
         out["episodes"] += 1
@@ -138,7 +155,8 @@ def shift_summary(rows: list[dict]) -> dict:
             continue
         task = str(r.get("task") or (r.get("cell_key") or "?").split("/")[0].split("-")[0])
         t = out["by_task"].setdefault(task, {"audited": 0, "episodes_with_deep": 0, "deep": 0, "deepest_mm": 0.0,
-                                             "deepest_pair": None})
+                                             "deepest_pair": None, "later_deep": 0, "later_deepest_mm": 0.0,
+                                             "later_deepest_pair": None})
         if a.get("missing"):
             out["missing"] += 1
             continue
@@ -156,7 +174,29 @@ def shift_summary(rows: list[dict]) -> dict:
             out["deepest_mm"] = dm
         if dm is not None and dm < t["deepest_mm"]:
             t["deepest_mm"], t["deepest_pair"] = dm, a.get("deepest_pair")
+        ld = int(a.get("later_deep") or 0)
+        out["later_deep"] += ld
+        t["later_deep"] += ld
+        if ld:
+            out["episodes_with_later_deep"] += 1
+        lm = _num(a.get("later_deepest_mm"))
+        if lm is not None and lm < out["later_deepest_mm"]:
+            out["later_deepest_mm"] = lm
+        if lm is not None and lm < t["later_deepest_mm"]:
+            t["later_deepest_mm"], t["later_deepest_pair"] = lm, a.get("later_deepest_pair")
+        for kind, kv in (a.get("by_kind") or {}).items():
+            if not isinstance(kv, dict):
+                continue
+            o = out["by_kind"].setdefault(kind, {"first": 0, "first_deep": 0, "first_deepest_mm": 0.0, "later_deep": 0,
+                                                 "later_deepest_mm": 0.0})
+            for c in ("first", "first_deep", "later_deep"):
+                o[c] += int(kv.get(c) or 0)
+            for c in ("first_deepest_mm", "later_deepest_mm"):
+                v = _num(kv.get(c))
+                if v is not None and v < o[c]:
+                    o[c] = v
     out["by_task"] = dict(sorted(out["by_task"].items()))
+    out["by_kind"] = dict(sorted(out["by_kind"].items()))
     return out
 
 
