@@ -57,6 +57,13 @@ python -m fleet up --campaign X --lanes N --hours H --approve [--max-usd D] [pla
 python -m fleet status [--json] [--no-quota]   # also writes /data/jane-hegemon/fleet/status.json; the tick for
                                          # capacity/throughput/guests: */5 * * * * … timeout 600 python3 -m fleet status --no-quota
 python -m fleet extend --hours H (--campaign X | --box ID | --all)
+python -m fleet keep-tags [--dry-run] [--box ID]   # a running booked jh-era2-* box never reaches its shutoff tag:
+                                         # tag >= max(latest live booking expiry + 60 min, now + 120 min), else extend
+                                         # (extend's guard + on-box check) to max(expiry + 180 min, now + 4 h), <= 12 h;
+                                         # never shortens; stopped-but-booked / cap / unreadable store / failed extend =
+                                         # alert (tag-keeper.alert, exit 1). Stores: config.BOOKING_STORES or
+                                         # $FLEET_BOOKING_STORES. cron */5 (log tag-keeper.log); `era2_box.py book` runs it
+                                         # for the booked box
 python -m fleet down (--campaign X | --box ID | --all) [--terminate] [--unreachable-ok]
 python -m fleet idle-sweep [--dry-run] [--campaign X | --campaign-prefix P]
                                          # cron it: */5 * * * * cd ~/src/jane-hegemon && timeout 900 python3 -m fleet idle-sweep
@@ -277,6 +284,7 @@ mutating call and launch name that matches a guest; nothing else ever runs on a 
 | `mutations.jsonl` | append-only journal of every mutating AWS call: `{ts, op, region, ids, why, rc, err}` |
 | `quota-cache.json` | quota values for `status` (15 min TTL; `quota` and `plan` always read live) |
 | `known_hosts.d/<instance-id>` | pinned host key per instance |
+| `tag-keeper.log` / `tag-keeper.alert` | `keep-tags` (cron */5): one dated line per extension / alerts (kept >= 1 h after the last, then `.alert.old`) |
 
 ## `status.json` schema (stable; the console reads it)
 

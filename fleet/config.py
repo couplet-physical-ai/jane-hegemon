@@ -284,6 +284,26 @@ def fleet_dir() -> str:
     return os.environ.get("FLEET_DIR", "/data/jane-hegemon/fleet")
 
 
+# `fleet keep-tags` (Nov 28, after setsk-1 auto-offed at its 17:40Z shutoff tag under live bookings): a running
+# jh-era2-* box with a live booking in ANY of these stores (scripts/era2_box.py's store, set/'s shadow and the walled
+# jhsk store; they mirror each other) never reaches its exowatt:shutoff-at. $FLEET_BOOKING_STORES (os.pathsep-separated)
+# overrides the list. A store that cannot be read is an alert, never skipped.
+BOOKING_STORES = ["/data/jane-hegemon/era2/bookings.json", "/data/jane-hegemon/set/era2/bookings.json",
+                  "/data/jane-hegemon-sk/era2/bookings.json"]
+KEEP_TAGS_PREFIX = "jh-era2-"
+KEEP_MARGIN_AFTER_EXPIRY_S = 60 * 60     # the tag must stay >= latest booking expiry + this ...
+KEEP_MIN_AHEAD_S = 120 * 60              # ... and >= now + this; else it is extended to
+KEEP_TARGET_AFTER_EXPIRY_S = 180 * 60    # max(latest expiry + this, now + KEEP_MIN_H, needed), capped at MAX_HOURS
+KEEP_MIN_H = 4.0
+
+
+def booking_stores() -> list[str]:
+    env = os.environ.get("FLEET_BOOKING_STORES")
+    if env:
+        return [p for p in env.split(os.pathsep) if p]
+    return list(BOOKING_STORES)
+
+
 def guest_pool() -> list[dict]:
     import json
     out = [dict(g) for g in GUEST_POOL]

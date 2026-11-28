@@ -1,4 +1,4 @@
-"""Commands: audit, quota, plan, up, status, extend, down, idle-sweep, gate.
+"""Commands: audit, quota, plan, up, status, extend, keep-tags, down, idle-sweep, gate.
 
 Mutations always: fresh describe → guard (tag + state file + deny-list) → one permitted aws call.
 State-file writes are short locked sections; nothing is held locked across waits or ssh.
@@ -781,6 +781,138 @@ def cmd_extend(hours: float, campaign=None, box_id=None, all_=False) -> dict:
                                                    f", autooff verified={res['verified']}"))
         results.append(res)
     return {"results": results}
+
+
+# ---------------------------------------------------------------- keep-tags
+# Nov 28 17:40Z: setsk-1 auto-offed at its exowatt:shutoff-at while it held live bookings (the on-box gpubox-autooff
+# reads only the tag and stays the dead-man switch). keep-tags moves the tag of every running jh-era2-* box ahead of its
+# live bookings (cron every 5 min, plus `era2_box.py book` for its box); bookings alone drive it, no manual list. It
+# never stops, starts or shortens anything: a booked box found stopped, a tag the 12 h cap cannot move far enough, an
+# unreadable store or a failed extend is an alert (<FLEET_DIR>/tag-keeper.alert, exit 1).
+
+def _hm(t) -> str:
+    return time.strftime("%m-%d %H:%MZ", time.gmtime(t)) if t else "none"
+
+
+def _iso(t) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def keep_tags_alert_path() -> str:
+    return os.path.join(config.fleet_dir(), "tag-keeper.alert")
+
+
+def read_bookings(stores: list[str], now: float) -> tuple[dict, list[str]]:
+    """-> ({box id: [(booking id, expiry), ...]}, [unreadable-store alerts]). Live = expiry > now, not released, has a
+    box. A booking id seen in several stores (they mirror each other) counts once, at its latest expiry."""
+    seen: dict = {}
+    problems = []
+    for p in stores:
+        try:
+            with open(p) as f:
+                d = json.load(f)
+            rows = d.get("bookings") if isinstance(d, dict) else None
+            if not isinstance(rows, list):
+                raise ValueError("no bookings list")
+        except (OSError, ValueError) as e:
+            problems.append(f"booking store {p} unreadable: {type(e).__name__}: {e}")
+            continue
+        for b in rows:
+            if not isinstance(b, dict):
+                continue
+            exp = b.get("expiry") or 0
+            if not isinstance(exp, (int, float)) or exp <= now or b.get("released") or not b.get("box"):
+                continue
+            key = b.get("id") or (p, id(b))
+            if key not in seen or exp > seen[key][1]:
+                seen[key] = (b["box"], exp)
+    out: dict = {}
+    for key, (box, exp) in seen.items():
+        out.setdefault(box, []).append((key, exp))
+    return out, problems
+
+
+def keep_tags_plan(boxes: list[dict], bookings: dict, now: float) -> list[dict]:
+    """Pure. boxes: state records (id, name, state, shutoff_at); bookings: {box id: [(booking id, expiry), ...]}.
+    -> rows {action: extend|alert, id, name, bookings, latest, shutoff_at, needed, hours, why}; boxes with no live
+    booking or a tag already far enough ahead get no row."""
+    rows = []
+    for b in boxes:
+        lst = bookings.get(b["id"])
+        if not lst:
+            continue
+        latest = max(e for _, e in lst)
+        so = b.get("shutoff_at") or 0
+        row = {"id": b["id"], "name": b.get("name"), "bookings": [i for i, _ in lst], "latest": latest,
+               "shutoff_at": so, "needed": None, "hours": 0.0}
+        if b.get("state") != "running":
+            rows.append({**row, "action": "alert", "why": f"booked but {b.get('state')}"})
+            continue
+        need = max(latest + config.KEEP_MARGIN_AFTER_EXPIRY_S, now + config.KEEP_MIN_AHEAD_S)
+        row["needed"] = need
+        if so >= need:
+            continue
+        target = max(latest + config.KEEP_TARGET_AFTER_EXPIRY_S, now + config.KEEP_MIN_H * 3600, need)
+        hours = min(float(config.MAX_HOURS), (target - now) / 3600)
+        if now + hours * 3600 <= so + 60:   # never shorten (the 12 h cap can land the target before the tag)
+            rows.append({**row, "action": "alert", "why": f"shutoff {_hm(so)} < needed {_hm(need)} beyond the "
+                                                          f"{config.MAX_HOURS} h cap (not shortened)"})
+            continue
+        why = f"shutoff {_hm(so)} < needed {_hm(need)}"
+        if now + hours * 3600 < need:
+            why += f" (capped at {config.MAX_HOURS} h)"
+        rows.append({**row, "action": "extend", "hours": round(hours, 3), "why": why})
+    return rows
+
+
+def cmd_keep_tags(dry_run=False, box_id=None, stores=None, now=None) -> dict:
+    t = _now() if now is None else now
+    stores = config.booking_stores() if stores is None else list(stores)
+    bookings, problems = read_bookings(stores, t)
+    st, _ = _sync()
+    boxes = [b for b in state.active_boxes(st, None, box_id)
+             if str(b.get("campaign") or "").startswith(config.KEEP_TAGS_PREFIX)]
+    rows = keep_tags_plan(boxes, bookings, t)
+    alerts = [f"[{_iso(t)}] ALERT keep-tags: {p}" for p in problems]
+    extended = []
+    for r in rows:
+        tag = f"{r['id']} ({r['name']})"
+        ids = ",".join(str(i) for i in r["bookings"])
+        if r["action"] == "alert":
+            alerts.append(f"[{_iso(t)}] ALERT keep-tags: {tag} {r['why']} (bookings {ids})")
+            continue
+        if dry_run:
+            log(f"{_iso(t)} keep-tags DRY: would extend {tag} by {r['hours']:.1f} h: {r['why']} (bookings {ids})")
+            continue
+        try:
+            res = cmd_extend(r["hours"], box_id=r["id"])
+            x = (res.get("results") or [{}])[0]
+            if not x:
+                raise Refused(f"refused: {r['id']} is not an active box here")
+            new = x.get("shutoff_at")
+            log(f"{_iso(t)} keep-tags: extended {tag} shutoff {_hm(r['shutoff_at'])} -> {_hm(new)} "
+                f"(+{r['hours']:.1f} h; bookings {ids}, latest expiry {_hm(r['latest'])}; verified {x.get('verified')})")
+            extended.append({**r, "new_shutoff_at": new, "verified": x.get("verified")})
+            if x.get("verified") is False:
+                alerts.append(f"[{_iso(t)}] ALERT keep-tags: {tag} extended to {_hm(new)} but the box's autooff "
+                              "did not confirm the new deadline")
+        except Exception as e:  # noqa: BLE001 - a failed extend must be loud, never silent
+            alerts.append(f"[{_iso(t)}] ALERT keep-tags: FAILED to extend {tag}: {r['why']}: "
+                          f"{type(e).__name__}: {e}")
+    for line in alerts:
+        log(line)
+    ap = keep_tags_alert_path()
+    if not dry_run:
+        if alerts:
+            with open(ap, "a") as f:
+                f.write("\n".join(alerts) + "\n")
+        elif not box_id and os.path.exists(ap) and t - os.path.getmtime(ap) > 3600:
+            os.replace(ap, ap + ".old")   # an alert stays visible for at least 1 h after the last one
+    n_ext = sum(1 for r in rows if r["action"] == "extend")
+    log(f"{_iso(t)} keep-tags: {len(boxes)} era2 boxes, {sum(len(v) for v in bookings.values())} live bookings in "
+        f"{len(stores) - len(problems)}/{len(stores)} stores, {n_ext} to extend, {len(alerts)} alerts"
+        + (" (dry run)" if dry_run else ""))
+    return {"boxes": len(boxes), "rows": rows, "extended": extended, "alerts": alerts, "dry_run": bool(dry_run)}
 
 
 # ---------------------------------------------------------------- down / idle-sweep
