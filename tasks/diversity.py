@@ -7,6 +7,9 @@
     python3 -m tasks.diversity sync                         status from task.json `pool` and the exams, written back
     python3 -m tasks.diversity labels                       the public ledger's per-label counts (never the sealed part)
     python3 -m tasks.diversity lighting --step N [--gate]   the lighting mix of the READY Era-2 tasks (D99 note 9)
+    python3 -m tasks.diversity reseal [--dry-run]           held-out entries to the sealed supplement and back (the
+                                                           freeze runs it; counts only, exit 2 on a read/write problem)
+    python3 -m tasks.diversity unsealed                     public entries without a package (exit 1 when any)
 
 `tasks/diversity-ledger.json` holds authoring metadata only, one entry per task ever authored (the known task P4a
 included): the actions its goal needs (`verbs`), the objects the robot acts on (`objects`: class, colour, material,
@@ -351,6 +354,154 @@ def ready_era2(ledger: dict) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ reseal
+# A TID entry belongs where its package is: a package in tasks/ -> the public ledger; no package (the freeze `git rm`s
+# the held-out ones) -> the sealed supplement only. P4a (the known task, not a TID; no package in tasks/) never moves.
+def _has_package(tasks_dir: Path, t) -> bool:
+    return (Path(tasks_dir) / str(t) / "task.json").is_file()
+
+
+def _moves(t) -> bool:
+    return isinstance(t, str) and bool(TID.match(t))
+
+
+def unsealed_public(ledger: dict, tasks_dir: Path = REPO / "tasks") -> int:
+    """The number of public TID entries without a package in tasks_dir (a held-out entry left public). Count only."""
+    return sum(1 for e in ledger.get("tasks") or []
+               if _moves(e.get("task")) and not _has_package(tasks_dir, e["task"]))
+
+
+def plan_reseal(public: list[dict], sealed: list[dict], tasks_dir: Path) -> tuple[list[dict], list[dict], dict]:
+    """-> (new public entries, new sealed entries, counts). Pure. A public TID entry without a package moves to the
+    sealed supplement (appended); a sealed TID entry whose package is present moves back (appended to the public
+    entries). Two copies of one task: the copy on the side the task belongs to is kept, the other dropped (counted;
+    `differing` when the two are not equal). Order is kept otherwise, so a no-op plan returns the inputs' order."""
+    n = {"moved_to_sealed": 0, "moved_back": 0, "duplicates_dropped": 0, "differing": 0}
+    sealed_by: dict[str, dict] = {}
+    for e in sealed:
+        sealed_by.setdefault(e.get("task"), e)
+    public_by: dict[str, dict] = {}
+    for e in public:
+        public_by.setdefault(e.get("task"), e)
+
+    def dup(kept: dict, dropped: dict) -> None:
+        n["duplicates_dropped"] += 1
+        n["differing"] += kept != dropped
+
+    new_pub, to_sealed, sealed_ids = [], [], set(sealed_by)
+    for e in public:
+        t = e.get("task")
+        if _moves(t) and not _has_package(tasks_dir, t):
+            if t in sealed_ids:
+                dup(sealed_by[t], e)
+            else:
+                to_sealed.append(e)
+                sealed_ids.add(t)
+                n["moved_to_sealed"] += 1
+        else:
+            new_pub.append(e)
+    kept_pub = {e.get("task"): e for e in new_pub}
+    new_sea, back = [], []
+    for e in sealed:
+        t = e.get("task")
+        if _moves(t) and _has_package(tasks_dir, t):
+            if t in kept_pub:
+                dup(kept_pub[t], e)
+            else:
+                back.append(e)
+                kept_pub[t] = e
+                n["moved_back"] += 1
+        else:
+            new_sea.append(e)
+    return new_pub + back, new_sea + to_sealed, n
+
+
+def _dump(d: dict) -> str:
+    """Exactly the format `sync` writes (diff-minimal)."""
+    return json.dumps(d, indent=1, ensure_ascii=False) + "\n"
+
+
+def _atomic_write(path: Path, text: str, mode: int) -> None:
+    """temp file in the same dir (owned by the caller, `mode` from its creation), fsync, rename over `path`."""
+    import tempfile
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _fail(what: str, ex: BaseException) -> int:
+    # the leak rule: no content of either file in a message (the exception class only, never its text)
+    print(f"refusing: {what} ({type(ex).__name__}); nothing moved", file=sys.stderr)
+    return 2
+
+
+def reseal_cli(ledger_path: Path, sealed_path: Path, tasks_dir: Path, dry_run: bool = False) -> int:
+    """The `reseal` command: fail closed (exit 2) on any read/write problem; prints counts only."""
+    try:
+        led = load(ledger_path)
+        if not isinstance(led.get("tasks"), list):
+            raise ValueError("tasks is not a list")
+    except (OSError, ValueError) as ex:
+        return _fail("the public ledger could not be read", ex)
+    if not Path(tasks_dir).is_dir() or not any(Path(tasks_dir).glob("T*/task.json")):
+        # a wrong tasks dir would seal every public entry
+        print("refusing: no task package under the tasks dir; nothing moved", file=sys.stderr)
+        return 2
+    doc = None
+    try:
+        if sealed_path.exists():
+            doc = json.loads(sealed_path.read_text())
+            if not isinstance(doc, dict) or not isinstance(doc.get("tasks", []), list):
+                raise ValueError("not a supplement")
+    except (OSError, ValueError) as ex:
+        return _fail("the sealed supplement could not be read", ex)
+    sealed = list((doc or {}).get("tasks") or [])
+    public = list(led["tasks"])
+    new_pub, new_sea, n = plan_reseal(public, sealed, tasks_dir)
+    pub_changed, sea_changed = new_pub != public, new_sea != sealed
+    line = (f"reseal: {n['moved_to_sealed']} moved to sealed, {n['moved_back']} moved back, "
+            f"{n['duplicates_dropped']} duplicate(s) dropped ({n['differing']} differing)")
+    if dry_run or not (pub_changed or sea_changed):
+        print(line + ("; dry run, nothing written" if dry_run else "; nothing to write"))
+        return 0
+    try:
+        if sea_changed:
+            d = sealed_path.parent
+            d.mkdir(mode=0o700, parents=True, exist_ok=True)
+            m = d.stat().st_mode & 0o777
+            if m & 0o077:
+                os.chmod(d, m & 0o700)   # tighten only (never widen what the owner set)
+            out = dict(doc) if doc is not None else {"schema": SCHEMA, "tasks": []}
+            # the entries moving back stay sealed until the public ledger has them: a crash in between leaves a
+            # duplicate (the next reseal drops it), never a lost entry
+            gained = [e for e in new_sea if e not in sealed]
+            interim = sealed + gained
+            if interim != sealed:
+                out["tasks"] = interim
+                _atomic_write(sealed_path, _dump(out), 0o600)
+        if pub_changed:
+            mode = ledger_path.stat().st_mode & 0o777
+            _atomic_write(ledger_path, _dump({**led, "tasks": new_pub}), mode)
+        if sea_changed and new_sea != interim:
+            out["tasks"] = new_sea
+            _atomic_write(sealed_path, _dump(out), 0o600)
+    except OSError as ex:
+        return _fail("a ledger file could not be written", ex)
+    print(line + "; written")
+    return 0
+
+
 # ------------------------------------------------------------------------------------------------ CLI
 def labels(ledger: dict) -> dict:
     """Per-label counts of the PUBLIC ledger only (never merged with the sealed supplement)."""
@@ -361,7 +512,7 @@ def labels(ledger: dict) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m tasks.diversity", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("report", "check", "sync", "labels", "lighting"))
+    ap.add_argument("cmd", choices=("report", "check", "sync", "labels", "lighting", "reseal", "unsealed"))
     ap.add_argument("--step", type=int, default=1, help="lighting: the Era-2 step (1 reports only; 2+ gates)")
     ap.add_argument("--gate", action="store_true", help="lighting: exit 1 on a violation at a gating step")
     ap.add_argument("--ledger", default=str(LEDGER))
@@ -369,7 +520,19 @@ def main(argv=None) -> int:
     ap.add_argument("--write", action="store_true", help="report: write the section into lineages/FIRST-TIME.md")
     ap.add_argument("--first-time", default=str(FIRST_TIME))
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--tasks-dir", default=None, help="reseal / unsealed: the task packages (default: the ledger's dir)")
+    ap.add_argument("--dry-run", action="store_true", help="reseal: counts only, nothing written")
     a = ap.parse_args(argv)
+    tasks_dir = Path(a.tasks_dir) if a.tasks_dir else Path(a.ledger).parent
+    if a.cmd == "reseal":
+        return reseal_cli(Path(a.ledger), Path(a.sealed) if a.sealed else SEALED, tasks_dir, a.dry_run)
+    if a.cmd == "unsealed":
+        try:
+            k = unsealed_public(load(Path(a.ledger)), tasks_dir)
+        except (OSError, ValueError) as ex:
+            return _fail("the public ledger could not be read", ex)
+        print(f"unsealed public entries (a public entry without its package): {k}")
+        return 1 if k else 0
     led = load(Path(a.ledger))
     sealed = load_sealed(Path(a.sealed) if a.sealed else None)
     if a.cmd == "check":

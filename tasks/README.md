@@ -642,7 +642,9 @@ loaded drawer's goal near T931's 100 mm or the part light and behind the blind b
 scene type, the lighting label, the kit recovery its challenge calls for, its status, lineage and batch. It is authoring
 metadata only, from the controlled `vocabulary` in the same file. A new package adds its entry **in the same commit**
 (CI: `tasks/tests/test_diversity_ledger.py`). Held-out tasks live only in the sealed supplement
-(`/data/jane-hegemon/sealed/diversity/heldout.json`). `python3 -m tasks.diversity report` prints the effective number
+(`/data/jane-hegemon/sealed/diversity/heldout.json`); `scripts/freeze.sh` moves them there itself (`python3 -m
+tasks.diversity reseal`, after the held-out packages leave the checkout, in the Vault digest commit; a returned package's
+entry moves back). `python3 -m tasks.diversity report` prints the effective number
 per axis (Hill q=1, `night.diversity`) over every task, the tasks in exams, the ready pool and each batch, plus the
 weakest axis the next batch should target. `--write` updates lineages/FIRST-TIME.md; `sync` and `check` keep the
 ledger honest. See docs/concepts/diversity.md.

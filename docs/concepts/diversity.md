@@ -42,6 +42,8 @@ printed. `labels` shows per-label counts of the public part only.
     python3 -m tasks.diversity sync           # status from task.json pool + the exams
     python3 -m tasks.diversity report [--write] [--json]
     python3 -m tasks.diversity labels         # public ledger only
+    python3 -m tasks.diversity reseal [--dry-run]   # held-out entries -> sealed, returned ones back (the freeze runs it)
+    python3 -m tasks.diversity unsealed       # public entries without a package (the freeze's post-check)
 
 The report covers three sets: (a) every task ever authored, (b) the tasks that entered an exam (in-exam or graduated,
 held-out included), and (c) the ready pool. It also gives each authoring batch. For each it shows the effective number
