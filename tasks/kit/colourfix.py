@@ -40,12 +40,13 @@ def setting_path(td: Path) -> Path:
 
 def in_scope(task: dict) -> bool:
     """A task the colour fix is applied to with the world change: every task that can enter an exam (pool ready,
-    pending or prototype; an Era-2 task without a pool). Dropped tasks and the pool-less Era-1 batch (T301-T308,
-    T590, T591: in no exam since lineage 9) keep their layers; re-admitting one needs this tool first (the
-    conformance row `kit_colour` refuses an exam task whose layer is not decoded)."""
+    pending or prototype; an Era-2 task without a pool; a trial-arm variant, which shares its base task's layers).
+    Dropped tasks and the pool-less Era-1 batch (in no exam since lineage 9) keep their layers; re-admitting one needs
+    this tool first (the conformance row `kit_colour` refuses an exam task whose layer is not decoded). Devbox build
+    tool: it reads task.json fields the box bundle drops (pool), never runs on a box."""
     pool = task.get("pool")
     return (pool in ("ready", "pending", "prototype") or (pool is None and task.get("family") is not None)
-            or bool(task.get("variant_of")))   # a trial arm (T590 / T591 of T490) shares its base task's layers
+            or bool(task.get("variant_of")))   # a trial arm shares its base task's layers
 
 
 def scope_tids(root: Path) -> list[str]:
@@ -103,7 +104,7 @@ def _keys(td: Path) -> dict:
 
 
 def built_as(td: Path) -> str:
-    """The task id the realism layers were built under: a re-id (D127: T872 = T972's package under a new id) keeps
+    """The task id the realism layers were built under: a re-id (D127: a package under a new id) keeps
     its parent's layers, whose seeds and docs come from the parent's id. Read from the level-2 layer's doc."""
     p = Path(td) / "isaac" / "realism.usda"
     if p.exists():

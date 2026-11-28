@@ -216,7 +216,8 @@ class KnownTasks(Env):
         known = {"tasks/kit/articulated.py:157",   # s.get("note"): a joint spec's own note inside task.json "articulated"
                  "floor/realtime.py:341", "floor/realtime.py:352",   # floor's own skip counter "notes"
                  "tasks/kit/realism/level6.py:205", "tasks/kit/realism/level6.py:308",   # devbox build tool, variant_of
-                 "tasks/kit/realism/level6.py:309"}
+                 "tasks/kit/realism/level6.py:309",
+                 "tasks/kit/colourfix.py:47"}   # devbox build tool (lineage 12 colour fix): the task's pool
         hits = []
         for root in ("tasks/kit", "floor", "veil"):
             for p in sorted((REPO / root).rglob("*.py")):
