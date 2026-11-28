@@ -92,6 +92,64 @@ class RepoLayers(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(p.read_bytes()).hexdigest(), pin, f"{td.name}: setting.usda != pin")
 
 
+LAB_STAGE = ('#usda 1.0\n(\n    customLayerData = {\n        dictionary renderSettings = {\n'
+             '            double "rtx:post:tonemap:fNumber" = 5\n        }\n    }\n)\ndef Xform "World"\n{\n'
+             '    def PhysicsScene "PhysicsScene" (\n        prepend apiSchemas = ["PhysxSceneAPI"]\n    )\n    {\n'
+             '        custom bool physxScene:enableGPUDynamics = 1\n    }\n}\n')
+SETTING_OLD = '#usda 1.0\n(\n    customLayerData = {\n        string "exowatt:task" = "T999"\n    }\n)\n\ndef Xform "World"\n{\n}\n'
+SETTING_NEW = SETTING_OLD.replace('        string "exowatt:task"', '        string "exowatt:colour_space" = "linear"\n        string "exowatt:task"')
+
+
+class ExamKey(unittest.TestCase):
+    """Exam tasks_kit.colour "linear" (lineage 12+): every kit cell carries params.kit.colour and the box refuses an
+    undecoded setting layer; absent (lineages 1-11): specs and stage text exactly as before."""
+
+    def test_round_key(self):
+        from stage import round as R
+        self.assertIsNone(R.exam_kit_colour({}))
+        self.assertIsNone(R.exam_kit_colour({"tasks_kit": {"dressing": "x"}}))
+        self.assertEqual(R.exam_kit_colour({"tasks_kit": {"colour": "linear"}}), "linear")
+        with self.assertRaises(ValueError):
+            R.exam_kit_colour({"tasks_kit": {"colour": "srgb"}})
+        specs = [{"task": "P4a", "params": {}}, {"task": "T984", "params": {"kit": {"seed": 1}}}]
+        out = R.kit_colour(specs, "linear")
+        self.assertEqual(out[0], specs[0])
+        self.assertEqual(out[1]["params"]["kit"], {"seed": 1, "colour": "linear"})
+        self.assertNotIn("colour", specs[1]["params"]["kit"])           # the input is not mutated
+
+    def _stage(self, d: Path, setting: str, kit_extra: dict) -> str:
+        from tasks.kit import stage as KS
+        lab = d / "lab"
+        (lab / "scenes/stage").mkdir(parents=True, exist_ok=True)
+        (lab / "robots").mkdir(exist_ok=True)
+        (lab / "robots/openyam_cell.usda").write_text("#usda 1.0\n")
+        (lab / KS.LAB_STAGE).write_text(LAB_STAGE)
+        (d / "T999/isaac").mkdir(parents=True, exist_ok=True)
+        (d / "T999/isaac/setting.usda").write_text(setting)
+        kit = {"condition": "nominal", "seed": 1, "layout": {"items": {}}, **kit_extra}
+        return KS.stage_text({"id": "T999"}, d / "T999/isaac/setting.usda", kit, lab)
+
+    def test_box_refuses_an_undecoded_layer_only_under_the_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            before = self._stage(d, SETTING_OLD, {})                        # lineages 1-11: no key, runs as before
+            self.assertIn("physxScene:enableGPUDynamics = 1", before)
+            with self.assertRaises(ValueError):
+                self._stage(d, SETTING_OLD, {"colour": "linear"})
+            with self.assertRaises(ValueError):
+                self._stage(d, SETTING_NEW, {"colour": "srgb"})
+            after = self._stage(d, SETTING_NEW, {"colour": "linear"})
+            self.assertEqual(after, self._stage(d, SETTING_NEW, {}))       # the key adds no line to the stage
+
+    def test_conformance_row(self):
+        from stage import conformance as C
+        self.assertFalse(C.kit_colour_wanted({}))
+        self.assertTrue(C.kit_colour_wanted({"world_marker": {"values": {"kit_colour": "linear"}}}))
+        self.assertEqual(C.colour_problems({"graduated": {"tasks": ["T984", "T461"]}}), [])
+        self.assertEqual(C.colour_problems({"graduated": {"tasks": ["T984"]}, "first_time": {"tasks": {"T301": {}}}}),
+                         ["T301"])     # a pool-less Era-1 task keeps its old layer: refused if an exam ever names it
+
+
 def _has_pxr() -> bool:
     try:
         import pxr  # noqa: F401

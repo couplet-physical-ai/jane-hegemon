@@ -164,6 +164,25 @@ def task_world_problems(exam: dict, want: dict) -> list[str]:
     return bad
 
 
+def colour_problems(exam: dict) -> list[str]:
+    """Lineage 12+ (exam `tasks_kit.colour` / `world_marker.values.kit_colour` "linear": the kit colour fix): public exam
+    tasks whose setting layer is not decoded (tasks/kit/colour.py stamp; fix: python3 -m tasks.kit.colourfix TID).
+    Sealed held-out tasks are not in this checkout: their packages are checked where they are built."""
+    from tasks.kit.colour import text_is_linear  # noqa: PLC0415
+    bad = []
+    for blk in ("first_time", "graduated", "first_time_carry"):
+        for tid in sorted((exam.get(blk) or {}).get("tasks") or {}):
+            p = REPO / "tasks" / tid / "isaac" / "setting.usda"
+            if p.exists() and not text_is_linear(p.read_text()):
+                bad.append(tid)
+    return bad
+
+
+def kit_colour_wanted(exam: dict) -> bool:
+    return "linear" in ((exam.get("tasks_kit") or {}).get("colour"),
+                        ((exam.get("world_marker") or {}).get("values") or {}).get("kit_colour"))
+
+
 def task_json_shas(exam: dict) -> dict:
     """{TID: sha256 of tasks/<TID>/task.json in this checkout} for every first-time and graduated task of the exam."""
     out = {}
@@ -245,6 +264,12 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
             lambda: os.environ.get("LAB_RESQUEEZE") in (None, exp["world"]["LAB_RESQUEEZE"]))
         chk("exam tasks' world keys (task.json finger_pads / actuators / resqueeze)", [],
             lambda: task_world_problems(exam, exp["world"]))
+    if kit_colour_wanted(exam):   # lineage 12+: the kit colour fix (lineages 1-11 have no such key: no rows)
+        chk("exam tasks' setting layers decoded (tasks_kit.colour / world_marker.values.kit_colour)", [],
+            lambda: colour_problems(exam))
+        chk("exam tasks_kit.colour and world_marker.values.kit_colour agree", "linear",
+            lambda: ((exam.get("tasks_kit") or {}).get("colour") if (exam.get("tasks_kit") or {}).get("colour") ==
+                     ((exam.get("world_marker") or {}).get("values") or {}).get("kit_colour") else "disagree"))
     for name, want, fn in compiled_checks(exam, exp):
         chk(name, want, fn)
     return out

@@ -510,6 +510,29 @@ def kit_dressing(specs: list[dict], k: str) -> list[dict]:
     return out
 
 
+def exam_kit_colour(exam: dict) -> str | None:
+    """The exam's `tasks_kit.colour` (lineage 12+, the kit colour fault, overseer 17:36Z Nov 27): "linear" = the world
+    whose task setting layers hold decoded (linear) Orb colours (tasks/kit/colour.py). Every kit cell carries
+    `params.kit.colour` and tasks/kit/stage.py refuses a setting layer without the stamp, so a task left in the old
+    colour space can never run inside that world. Absent: None (lineages 1-11, specs untouched). Any other value fails
+    closed."""
+    k = (exam.get("tasks_kit") or {}).get("colour")
+    if k is None:
+        return None
+    if k != "linear":
+        raise ValueError(f"exam tasks_kit.colour {k!r}: the only value is 'linear' (tasks/kit/colour.py)")
+    return k
+
+
+def kit_colour(specs: list[dict], k: str) -> list[dict]:
+    """Every kit spec (params.kit) carries `params.kit.colour: <k>`; other specs (P4a) untouched."""
+    out = []
+    for s in specs:
+        kit = (s.get("params") or {}).get("kit")
+        out.append({**s, "params": {**s["params"], "kit": {**kit, "colour": k}}} if isinstance(kit, dict) else s)
+    return out
+
+
 def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: dict | None = None) -> list[dict]:
     """Exam `escalation_triggers: ["repeat_family"]` (lineage 3+, D32): the floor hook becomes floor.escalation's
     subclass, which honours the harness setting `escalation.repeat_family_after`. Exam `veil.camera_model: "usb-v2"`
@@ -529,6 +552,9 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
     kd = exam_kit_dressing(exam)
     if kd:   # D66: the kit's dressing level-3 key on every first-time kit cell
         specs = kit_dressing(specs, kd)
+    kc = exam_kit_colour(exam)
+    if kc:   # lineage 12+: the kit colour fix; the box refuses an undecoded setting layer (tasks/kit/stage.py)
+        specs = kit_colour(specs, kc)
     dress = exam_lab_dressing(exam)
     if dress:
         specs = [{**s, "lab_dressing": dress} if s.get("task") in DRESSED_TASKS else s for s in specs]
