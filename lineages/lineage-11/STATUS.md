@@ -38,4 +38,5 @@ A family score measures Jane's decisions and recoveries on top of a scripted mot
 ## Generations (updated every generation by the driver)
 
 - gen 1: **void** (D113 rule 3): operator void (overseer ruling Nov 27): apparatus: teacher leak. lineages/diagnosis.md (commit a6615d22) put two first-time dev tasks' stop situations in plain words into the drafter's dossier (pack readDiagnosis -> gens/gen-1/dossier.md); the drafter wrote them into g1-189d7ae3b18e99b4's night text; no promotion, the champion is not retained, the plateau count does not move; its candidates go to the next generation
+- gen 2: **promoted** g2-77aae20fee97cc56 "untyped-failures-change-something-first" (ΔO +0.216, ΔF -)
 <!-- /lineages.py: verdicts -->
