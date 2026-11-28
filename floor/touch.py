@@ -149,8 +149,9 @@ class _Reads:
             if side == self.side:
                 try:
                     v, t = TP.vec(c), self._t()
-                    self.ctl.append((t, _stamp(rd), v))
-                    self.touch.steps_feed(t, side, v)
+                    if not self.ctl or self.ctl[-1][0] != t:   # one per frame: another reader's read in the same
+                        self.ctl.append((t, _stamp(rd), v))      # frame (the monitor's sensors) is the same reading
+                        self.touch.steps_feed(t, side, v)
                 except Exception:  # noqa: BLE001
                     pass
             return c

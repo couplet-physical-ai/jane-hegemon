@@ -309,6 +309,22 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(set(keys), {"left_last_touch", "right_last_touch"})
         self.assertEqual(keys["right_last_touch"]["move"], "move_until_contact")
 
+    def test_a_monitor_read_in_the_same_frame_is_not_a_second_frame(self):
+        """The supervisor's monitor reads the sensors (both wrists) on frames inside a move: the move's record keeps one
+        reading per frame (the frame cache serves both the same values)."""
+        h, ex, sup, ctx = self._start()
+
+        class Monitor:
+            def on_frame(self, ctx_, ex_, t):
+                sup._sensors()   # the touch hook's wrapper: Touch.sensors() -> wrist_force per arm
+
+        ex.hooks.insert(0, Monitor())
+        r = self.fm.force_hold_move(ex, "left", [0, 0, 1], [0.04, 0, 0], force=5.0)
+        rows = len(r.info["approach"]["trace"]) + len(r.info["trace"])
+        self.assertEqual(r.info["physics"]["frames"], rows)
+        self.assertEqual(r.info["physics"]["gave_way"], [])
+        h.after_policy(ctx, ex, None)
+
     def test_gave_way_and_lost_load(self):
         h, ex, sup, ctx = self._start()
         r = self.fm.force_hold_move(ex, "left", [0, 0, 1], [0.04, 0, 0], force=5.0, give_at=0.5)
