@@ -234,7 +234,7 @@ class Health(unittest.TestCase):
         self.assertEqual((rc, out), (0, ["archive health: re-entered from a health check; skipped"]))
         with open(self.adir / "health.lock", "w") as f:
             fcntl.flock(f, fcntl.LOCK_EX)
-            rc, out, _ = self.health()
+            rc, out, _ = self.health(dict(self.env, JH_ARCHIVE_HEALTH_WAIT="1"))
         self.assertEqual((rc, out), (0, ["archive health: another health check is running; skipped"]))
 
 

@@ -1471,8 +1471,8 @@ open(sys.argv[2], "w").write(json.dumps(row) + "\n")' "$tmp/result.json" "$stamp
 cmd_health() {
   if [ -n "${JH_ARCHIVE_IN_HEALTH:-}" ]; then echo "archive health: re-entered from a health check; skipped"; return 0; fi
   export JH_ARCHIVE_IN_HEALTH=1
-  exec 6>"$ADIR/health.lock"
-  if ! flock -n 6; then echo "archive health: another health check is running; skipped"; return 0; fi
+  exec 6>"$ADIR/health.lock"      # a concurrent check (the watch timer, a heartbeat) takes ~20 s: wait for it
+  if ! flock -w "${JH_ARCHIVE_HEALTH_WAIT:-90}" 6; then echo "archive health: another health check is running; skipped"; return 0; fi
   local out rc
   out=$(mktemp -p "$ADIR/staging" health.XXXXXX)
   cmd_lag > "$out" 2>&1; rc=$?
