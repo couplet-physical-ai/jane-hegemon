@@ -190,6 +190,10 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
     if tj.get("wiping"):   # D99 family 6: wiper / surface marks, contact reports, the pad's compliance (tasks.kit.wiping)
         from .wiping import author as wipe_author   # noqa: PLC0415
         print("wiping:", json.dumps(wipe_author(stage, tj)))
+    # R21 (jh-l12-offsetfloor): the contact-offset floor on every collider that works through no clearance, after every
+    # other collider author (their own offsets stay); task.json "offset_floor": false keeps the package as before
+    from . import offsetfloor as OFL   # noqa: PLC0415
+    print("offset floor:", json.dumps(OFL.apply(stage, tj)))
     for lname, spec in sorted(((ir.get("other") or {}).get("light") or {}).items()):
         _lux(stage, f"/World/Lights/{lname}", spec)
     dst.customLayerData = {"exowatt:task": tdir.name, "doc": f"tasks/{tdir.name} setting (tasks.kit.build from scene.orb); do not hand-edit",

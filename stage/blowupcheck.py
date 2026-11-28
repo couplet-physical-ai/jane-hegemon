@@ -167,12 +167,15 @@ def key(exam_or_job: dict) -> str | None:
 # ------------------------------------------------------------------------------------------- box side (the probe)
 # Inline python for the lane probe (stage/lanes.py PROBE): `digest(epdir)` writes DIGEST once per finished episode.
 DIGEST_PY = r'''
-def jh_digest(d, warn="Invalid PhysX transform", cap=64000, ver=2):
+def jh_digest(d, warn="Invalid PhysX transform", cap=64000, ver=2, dca=False):
     import glob, json, os, re
     p = d + "/server_log_digest.json"
     if os.path.exists(p) or not os.path.exists(d + "/result.json"):
         return
     out = {"v": 3 if ver >= 3 else 2, "files": []}
+    # exam deep_contact_audit (stage/deepcontact.py): the lab's DEEP_CONTACT_AUDIT / DEEP_FIRST_CONTACT /
+    # DEEP_LATER_CONTACT lines; off: none
+    drx = re.compile(r"(DEEP_CONTACT_AUDIT|DEEP_FIRST_CONTACT|DEEP_LATER_CONTACT) (\{.*\})") if dca else None
     err = re.compile(r"\[(Error|Fatal)\]", re.I)
     ovf = re.compile(r"increase \w*capacity|miss(es)? interactions|broad.?phase\W.*overflow|overflow.*broad.?phase", re.I)
     cls = {"capacity": re.compile(r"increase \S*capacity|PxGpuDynamicsMemoryConfig::\w*capacity", re.I),
@@ -185,10 +188,30 @@ def jh_digest(d, warn="Invalid PhysX transform", cap=64000, ver=2):
              "errors": 0, "error_first": [], "overflow": 0, "overflow_first": [], "head": [], "tail": []}
         if cls:
             r["classes"] = dict.fromkeys(list(cls) + ["physx_error_other"], 0)
+        if drx:
+            r["deep"] = {"summaries": 0, "last_summary": None, "events": 0, "first": [], "later_events": 0, "later_first": []}
         tail = []
         with open(f, "rb") as fh:
             for raw in fh:
                 r["lines"] += 1
+                if drx and b"DEEP_" in raw:
+                    mm = drx.search(raw.decode("utf-8", "replace"))
+                    if mm:
+                        try:
+                            js = json.loads(mm.group(2))
+                        except ValueError:
+                            js = None
+                        if isinstance(js, dict) and mm.group(1) == "DEEP_CONTACT_AUDIT":
+                            r["deep"]["summaries"] += 1
+                            r["deep"]["last_summary"] = js
+                        elif isinstance(js, dict) and mm.group(1) == "DEEP_FIRST_CONTACT":
+                            r["deep"]["events"] += 1
+                            if len(r["deep"]["first"]) < 20:
+                                r["deep"]["first"].append(js)
+                        elif isinstance(js, dict):
+                            r["deep"]["later_events"] += 1
+                            if len(r["deep"]["later_first"]) < 20:
+                                r["deep"]["later_first"].append(js)
                 s = raw.decode("utf-8", "replace").rstrip("\n")[:300]
                 if len(r["head"]) < 30:
                     r["head"].append(s)

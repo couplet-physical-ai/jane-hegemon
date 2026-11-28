@@ -71,6 +71,7 @@ from fleet import config as fconfig
 from fleet import state as fstate
 
 from . import blowupcheck as BC
+from . import deepcontact as DCA
 from . import box as B
 from . import cellpkg as CP
 from floor import epsandbox as ES
@@ -542,9 +543,9 @@ for name, ln in Q.items():
     for key, rel in ln["cells"].items():
         d = run + "/" + rel
         cells[key] = {"claim": mt(d + "/.claim"), "spec": mt(d + "/spec.json"), "result": mt(d + "/result.json")}
-        if ln.get("digest") and cells[key]["result"]:   # lineage 12+ (blowup_check): the server-log digest, before the pull
-            try:
-                jh_digest(d, ver=ln["digest"] if type(ln["digest"]) is int else 2)   # 3 under blowup_check v2
+        if (ln.get("digest") or ln.get("dca")) and cells[key]["result"]:   # lineage 12+ (blowup_check): the server-log digest
+            try:   # 3 under blowup_check v2; dca: + the deep-contact audit's lines (exam deep_contact_audit)
+                jh_digest(d, ver=ln["digest"] if type(ln.get("digest")) is int else 2, **({"dca": True} if ln.get("dca") else {}))
             except Exception as e:
                 cells[key]["digest_error"] = repr(e)[:200]
     out["lanes"][name] = {"pid": pid, "alive": bool(pid) and alive(pid), "exit": ex, "cells": cells}
@@ -723,7 +724,7 @@ cat > "$L/lane.sh" <<'JH_LANE_EOF'
 #!/bin/bash
 # one jane-hegemon lane (stage/lanes.py): the setsid session leader; batch + progress loop are its children
 L={run}; D=~/jane-lanes/{name}
-{keys}{env}{boot_line(lane)}
+{keys}{env}{boot_line(lane)}{DCA.lane_line(lane)}
 prog() {{ n=$(find "$L" -name result.json 2>/dev/null | wc -l); printf '{{"units": %s, "unit": "episode", "expected_per_h": %s, "ts": %s}}\\n' "$n" {lane["expected_per_h"]:.3f} "$(date +%s)" > "$D/progress.tmp" && mv "$D/progress.tmp" "$D/progress"; }}
 # stall watchdog: an episode whose log has not moved for STALL_S is wedged (Nov 17: a sim hung 30 min at t=30 s with a
 # 60 min episode cap). Kill that episode (the batch's own child, by exact pid); the batch re-attempts it, then scores it
@@ -1724,6 +1725,8 @@ class JobRun:
         tmp = self.sdir / f"state.json.tmp.{os.getpid()}.{threading.get_ident()}"
         tmp.write_text(json.dumps(st, indent=1, default=str))
         os.replace(tmp, self.sdir / "state.json")
+        if DCA.key(self.job):   # exam deep_contact_audit (report-only): the shift's summary beside its state
+            DCA.write_summary(self.sdir, list(self.rows.values()))
 
     def resume(self) -> None:
         st = read_json(self.sdir / "state.json", {})
@@ -1750,6 +1753,8 @@ class JobRun:
                     or (bm.get("blowup_scan") or {}).get("verdict") == "blowup"):
                 self.rows[k] = rows.get(k) or build_row(self.specs[k], res, {"attempts": c["attempts"], **bm},
                                                             self.job.get("blowup"), self.job.get("lane_boot"))
+                if DCA.key(self.job) and DCA.KEY not in self.rows[k]:   # report-only
+                    self.rows[k][DCA.KEY] = DCA.row(self.out / k, res)
                 self.rows[k].setdefault("backend", self.job.get("backend") or "isaac")
                 c["status"] = "done"
         done = sum(1 for c in self.cells.values() if c["status"] == "done")
@@ -1928,7 +1933,9 @@ class JobRun:
             q = {n: {"run": self.lanes[n]["run"], "cells": {k: ep_rel(self.specs[k]) for k in self.lanes[n]["cells"]},
                      # v2 (L12 boundary): the digest counts PhysX error lines per class (digest v3)
                      **({"digest": BC.DIGEST_V3 if self.job.get("blowup_check") == "v2" else True}
-                        if self.job.get("blowup_check") else {})}
+                        if self.job.get("blowup_check") else {}),
+                     # exam deep_contact_audit (stage/deepcontact.py, report-only): the digest copies the audit's lines
+                     **({"dca": True} if DCA.key(self.job) else {})}
                  for n in names}
             res = self.ops.probe(b, q)
             if res is None:
@@ -2052,6 +2059,8 @@ class JobRun:
                 "box": b.get("name") or b["id"], "gpu": self.ops.gpu(b["id"]) or b.get("type"), "attempts": c["attempts"]}
         meta.update(self._blowup_meta(k, res))
         row = build_row(self.specs[k], res, meta, self.job.get("blowup"), self.job.get("lane_boot"))
+        if DCA.key(self.job):   # exam deep_contact_audit: report-only, never a score / validity / retry input
+            row[DCA.KEY] = DCA.row(self.out / k, res)
         if self.kinds and k in self.kinds and row.get("valid") and not GK.gpu_matches(self.gk_exam, self.kinds[k], row.get("gpu")):
             # D122 addendum item 8 (D114 rule 4 generalised): a row whose GPU is not its kind's is refused, never scored
             row.update(valid=False, success=False, strict=False,
@@ -2446,6 +2455,7 @@ class JobRun:
         lane.update(self._warm_lane([k]))
         lane.update(self._boot_lane())
         lane.update(WC.lane_keys(self.job, lane["specs"]))   # L12 boundary (exam episode_wall); {} without the key
+        lane.update(DCA.lane_keys(self.job))   # exam deep_contact_audit (report-only); {} without the key
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001
@@ -2542,6 +2552,7 @@ class JobRun:
         lane.update(self._warm_lane(keys))
         lane.update(self._boot_lane())
         lane.update(WC.lane_keys(self.job, lane["specs"]))   # L12 boundary (exam episode_wall); {} without the key
+        lane.update(DCA.lane_keys(self.job))   # exam deep_contact_audit (report-only); {} without the key
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001 - the cells stay queued; the box sits out 5 min
