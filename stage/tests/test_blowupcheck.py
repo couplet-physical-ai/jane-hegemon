@@ -439,6 +439,191 @@ class Scan(unittest.TestCase):
             BC.key({"blowup_check": "on"})
 
 
+def _digest_v3(ep: Path) -> None:
+    """The probe's digest at version 3 (blowup_check v2), replacing the v2 digest _ep wrote."""
+    (ep / BC.DIGEST).unlink()
+    ns: dict = {}
+    exec(BC.DIGEST_PY, ns)          # noqa: S102
+    ns["jh_digest"](str(ep), ver=BC.DIGEST_V3)
+
+
+class V2(unittest.TestCase):
+    """blowup_check v2 (L12 boundary): apparatus integrity, cap over-turn, PhysX error classes (digest v3), reversal
+    kicks (report-only). v1 ignores all of them."""
+
+    def _scan(self, d: Path, name="p4a_ok", server=SERVER_OK, mutate=None, key="v2", v3=True, log=None) -> dict:
+        ep = _ep(d, name, server, mutate)
+        if v3:
+            _digest_v3(ep)
+        if log is not None:
+            (ep / "episode.log").write_text(log)
+        return BC.scan(ep, key=key)
+
+    def test_clean_episode_passes_and_v1_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            s1 = self._scan(Path(d) / "a", key=None, v3=False)
+            s1b = self._scan(Path(d) / "b", key="v1", v3=False)
+            self.assertEqual(s1, s1b)
+            self.assertNotIn("reversal_kicks", s1["m"])
+            self.assertNotIn("physx_error_classes", s1["m"])
+            s2 = self._scan(Path(d) / "c")
+            self.assertEqual(s2["verdict"], "ok", s2["why"])
+            self.assertNotIn("reason", s2)
+            self.assertEqual(s2["m"]["physx_error_classes"], dict.fromkeys((*BC.OVERFLOW_CLASSES, "physx_error_other"), 0))
+            self.assertEqual(s2["m"]["digest_version"], 3)
+            self.assertEqual({k: s2["m"]["reversal_kicks"][k]["events"] for k in ("left", "right")}, {"left": 0, "right": 0})
+            for k, v in s1["m"].items():          # every v1 measure is the same under v2
+                self.assertEqual(s2["m"][k], v, k) if k not in ("digest_version", "pointers") else None
+
+    def test_apparatus_integrity_false_is_invalid(self):
+        def tether(ok):
+            def f(tr, res):
+                res["gt"] = {**(res.get("gt") or {}), "apparatus": {"tether_intact": ok, "note": "x"}}
+            return f
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", mutate=tether(False))
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertEqual(s["reason"], "apparatus: integrity: tether_intact false")
+            self.assertIn("apparatus integrity broken: tether_intact false", s["why"])
+            self.assertEqual(s["m"]["apparatus_intact"], {"tether_intact": False})
+            ok = self._scan(Path(d) / "b", mutate=tether(True))
+            self.assertEqual(ok["verdict"], "ok")
+            self.assertEqual(ok["m"]["apparatus_intact"], {"tether_intact": True})
+            self.assertEqual(self._scan(Path(d) / "c", mutate=tether(False), key="v1", v3=False)["verdict"], "ok")
+
+    def test_cap_over_turn_past_50_deg_is_invalid(self):
+        def cap(deg):
+            def f(tr, res):
+                res["gt"] = {**(res.get("gt") or {}), "cap": {"turn_past_seat_deg": deg}}
+            return f
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", mutate=cap(63.4))
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertEqual(s["reason"], "apparatus: cap over-turn: 63.4 deg past its seat > 50")
+            self.assertEqual(s["m"]["cap_turn_past_seat_deg"], 63.4)
+            ok = self._scan(Path(d) / "b", mutate=cap(20.0))      # the ruled ~20 deg at 480/64: admitted, logged
+            self.assertEqual(ok["verdict"], "ok")
+            self.assertEqual(ok["m"]["cap_turn_past_seat_deg"], 20.0)
+            self.assertEqual(self._scan(Path(d) / "c", mutate=cap(50.0))["verdict"], "ok")   # the bound itself passes
+            self.assertEqual(self._scan(Path(d) / "d", mutate=cap(63.4), key="v1", v3=False)["verdict"], "ok")
+
+    def test_physics_comes_first_in_the_reason(self):
+        def both(tr, res):
+            res["gt"] = {"apparatus": {"tether_intact": False}}
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d), server=SERVER_OK + [WARN_LINE], mutate=both)
+            self.assertEqual(s["reason"], BC.REASON_PHYSICS)
+            self.assertIn("apparatus integrity broken: tether_intact false", s["why"])
+
+    def test_physx_error_classes_per_episode(self):
+        lines = {   # PhysX 5 GPU messages (the SET padlock line, and the buffer / broad-phase families)
+            "capacity": "[Error] [omni.physx.plugin] PhysX error: The application needs to increase "
+                        "PxGpuDynamicsMemoryConfig::foundLostAggregatePairsCapacity to 1300",
+            "miss": "[Error] [omni.physx.plugin] PhysX error: ..., otherwise, the simulation will miss interactions",
+            "buffer": "[Error] [omni.physx.plugin] PhysX error: Contact buffer overflow detected, please increase its size "
+                      "to at least 1572864 in the scene desc!",
+            "stack": "[Error] [omni.physx.plugin] PhysX error: PxGpuDynamicsMemoryConfig::collisionStackSize buffer "
+                     "overflow detected, please increase its size to at least 72222224. Contacts have been dropped.",
+            "broad": "[Error] [omni.physx.plugin] PhysX error: GPU broadphase: found pair count exceeds the maximum number",
+            "other": "[Error] [omni.physx.plugin] PhysX error: PxRigidDynamic::setGlobalPose: pose is not valid.",
+        }
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", server=SERVER_OK + list(lines.values()))
+            self.assertEqual(s["m"]["physx_error_classes"],
+                             {"capacity": 1, "miss_interactions": 1, "broadphase": 1, "buffer_overflow": 2,
+                              "physx_error_other": 1})
+            self.assertEqual(s["m"]["physx_overflow_lines"], 5)          # each overflow line once
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertEqual(s["reason"], BC.REASON_PHYSICS)
+            self.assertIn("pointer: 1 other PhysX [Error] line(s) in the server log", s["why"])
+            # what digest v2 (v1's) missed: a capacity line without the miss-interactions tail and the buffer overflows
+            s1 = self._scan(Path(d) / "b", server=SERVER_OK + [lines["capacity"], lines["buffer"], lines["stack"]],
+                            key="v1", v3=False)
+            self.assertEqual(s1["m"]["physx_overflow_lines"], 0)
+            s2 = self._scan(Path(d) / "c", server=SERVER_OK + [lines["capacity"], lines["buffer"], lines["stack"]])
+            self.assertEqual(s2["m"]["physx_overflow_lines"], 3)
+            self.assertEqual(s2["verdict"], "blowup")
+            # an other-PhysX error alone is a pointer, never decisive
+            s3 = self._scan(Path(d) / "e", server=SERVER_OK + [lines["other"]])
+            self.assertEqual(s3["verdict"], "ok")
+            self.assertIn("1 other PhysX [Error] line(s) in the server log", s3["m"]["pointers"])
+
+    def test_digest_v2_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            ep = _ep(Path(d), "p4a_ok", SERVER_OK + [WARN_LINE])
+            dg = json.loads((ep / BC.DIGEST).read_text())
+            self.assertEqual(dg["v"], 2)
+            self.assertNotIn("classes", dg["files"][0])
+            _digest_v3(ep)
+            dg3 = json.loads((ep / BC.DIGEST).read_text())
+            self.assertEqual(dg3["v"], 3)
+            self.assertEqual({k: v for k, v in dg3["files"][0].items() if k != "classes"}, dg["files"][0])
+
+    @staticmethod
+    def _reversal(cmd_follows: bool = False, closing: bool = True, swing: float = 3.5):
+        """The left J5 swings +swing -> -swing rad/s over two frames while the arm holds (frames 50-54), and (closing)
+        while the left hand closes: B' exempts the kick (closing-hand transient), the reversal is counted."""
+        def f(tr, res):
+            ex = tr["exec"]
+            hold = list(ex[40]["left_q"])
+            dt = ex[51]["t"] - ex[50]["t"]
+            off = {51: swing * dt, 52: 2 * swing * dt, 53: swing * dt}
+            for k in range(40, 60):
+                q = list(hold)
+                q[4] += off.get(k, 0.0)
+                ex[k] = {**ex[k], "left_q": q}
+                if closing:
+                    ex[k]["left_g"] = max(0.044 - 0.0025 * max(k - 45, 0), 0.028)
+                if cmd_follows:
+                    ex[k]["left_q_cmd"] = list(q)
+            if cmd_follows:
+                for k in [*range(0, 40), *range(60, len(ex))]:
+                    ex[k] = {**ex[k], "left_q_cmd": list(ex[k]["left_q"])}
+                for k in range(len(ex)):
+                    ex[k] = {**ex[k], "right_q_cmd": list(ex[k]["right_q"])}
+        return f
+
+    def _kick_log(self, d: Path, mutate, key="v2"):
+        ep = _ep(d, "p4a_ok", mutate=mutate)
+        _digest_v3(ep)
+        ex = json.loads((ep / "trace.json").read_text())["exec"]
+        t40 = ex[40]["t"]
+        mv = Scan.MOVE
+        (ep / "episode.log").write_text("\n".join([mv.format(t=ex[0]["t"], side="left", d=round(t40 - 0.4 - ex[0]["t"], 2)),
+                                                   mv.format(t=ex[0]["t"], side="right", d=60.0)]) + "\n")
+        return BC.scan(ep, key=key)
+
+    def test_reversal_kick_is_report_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = self._kick_log(Path(d) / "a", self._reversal())
+            self.assertEqual(s["verdict"], "ok", s["why"])               # B': the closing hand exempts the kick
+            rv = s["m"]["reversal_kicks"]["left"]
+            self.assertEqual((rv["events"], rv["joint"], rv["closing"]), (1, 5, True))
+            self.assertAlmostEqual(rv["max_rad_s"], 7.0, places=1)
+            self.assertTrue(any(p.startswith("reversal kick (report-only): left J5 +3.5 -> -3.5 rad/s within 0.07 s")
+                                for p in s["m"]["pointers"]), s["m"]["pointers"])
+            rows = [{"task": "T937", "blowup_check": s}]
+            self.assertEqual(BC.transients_by_task(rows)["T937"]["reversal_kicks"],
+                             {"left": {"episodes": 1, "events": 1, "max_rad_s": 7.0}})
+            # the same swing commanded (q_cmd follows it): not a reversal kick
+            s = self._kick_log(Path(d) / "b", self._reversal(cmd_follows=True))
+            self.assertEqual(s["m"]["reversal_kicks"]["left"]["events"], 0)
+            # a smaller swing (5 rad/s): none
+            s = self._kick_log(Path(d) / "c", self._reversal(swing=2.5))
+            self.assertEqual(s["m"]["reversal_kicks"]["left"]["events"], 0)
+            # no closing hand: the kick rule already decides it (decisive), and the reversal is named beside it
+            s = self._kick_log(Path(d) / "e", self._reversal(closing=False))
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertTrue(any(w.startswith("pointer: reversal kick") for w in s["why"]), s["why"])
+            # v1: no reversal measure at all
+            self.assertNotIn("reversal_kicks", self._kick_log(Path(d) / "f", self._reversal(), key=None)["m"])
+
+    def test_key_values(self):
+        self.assertEqual(BC.key({"blowup_check": "v2"}), "v2")
+        from stage import round as R
+        self.assertEqual(R.exam_job_keys({"blowup": "invalid", "blowup_check": "v2"})["blowup_check"], "v2")
+
+
 class Rows(unittest.TestCase):
     SPEC = {"seed": 960000, "cell_key": "T984/nominal/reg#0", "jh": {"scenario": "T984/nominal/reg", "rep": 0}}
 
@@ -468,6 +653,28 @@ class Rows(unittest.TestCase):
         self.assertFalse(row["valid"])
         self.assertTrue(row["invalid_reason"].startswith(L.BLOWUP_CHECK_INVALID))
         self.assertNotEqual(row["invalid_reason"], L.BLOWUP_INVALID)
+
+    def test_v2_reasons_and_cap_field(self):
+        res = {"valid": True, "success": True, "lane_boot": "paused", "boot_steps": 0}
+        for reason in ("apparatus: integrity: tether_intact false", "apparatus: cap over-turn: 63.4 deg past its seat > 50"):
+            scan = {"verdict": "blowup", "why": ["x"], "m": {"cap_turn_past_seat_deg": 63.4}, "reason": reason}
+            row = L.build_row(self.SPEC, res, {"blowup_scan": scan}, "invalid", "paused")
+            self.assertFalse(row["valid"])
+            self.assertEqual(row["invalid_reason"], reason)
+            self.assertTrue(row["invalid_reason"].startswith(BC.FINAL_V2_PREFIXES))
+            self.assertEqual(row["cap_turn_past_seat_deg"], 63.4)
+        ok = L.build_row(self.SPEC, res, {"blowup_scan": {"verdict": "ok", "why": [], "m": {"cap_turn_past_seat_deg": 12.0}}},
+                         "invalid", "paused")
+        self.assertTrue(ok["valid"])
+        self.assertEqual(ok["cap_turn_past_seat_deg"], 12.0)
+        v1 = L.build_row(self.SPEC, res, {"blowup_scan": {"verdict": "ok", "why": [], "m": {}}}, "invalid", "paused")
+        self.assertNotIn("cap_turn_past_seat_deg", v1)
+        self.assertFalse(BC.REASON_PHYSICS.startswith(BC.FINAL_V2_PREFIXES))
+        self.assertEqual(BC.REASON_PHYSICS, L.BLOWUP_INVALID)
+
+    def test_probe_digest_version(self):
+        self.assertIn("jh_digest(d, ver=", L.PROBE)
+        compile(L.PROBE.replace("QJSON", repr("{}")), "probe", "exec")
 
     def test_round_keys(self):
         from stage import round as R

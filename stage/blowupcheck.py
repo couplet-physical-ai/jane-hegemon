@@ -47,6 +47,25 @@ final, no retry, as for the lab's own sim_blowup):
 7. any prop flung: the kit's watch (tasks/kit/register.py, lineage 12) records each prop's PhysX linear speed at every
    10 Hz sample (`wv`), so a body thrown at a release that lands back on the table is still caught by criterion 4.
 An episode whose check cannot run (no digest, no server log) is apparatus-invalid and retried, never scored.
+
+`blowup_check: "v2"` (L12 boundary, jh-l12-boundary-js, Nov 28) = everything in v1, plus:
+8. APPARATUS INTEGRITY (overseer, T781 tether, Nov 28): any `result.gt.apparatus.<part>_intact` that is false (a
+   task's judge writes it, e.g. tether_intact) makes the episode INVALID with the reason `apparatus: integrity:
+   <part>_intact false` (final, like a blow-up: a sim fault, never the arm's failure). Generic: every `*_intact` key.
+9. CAP OVER-TURN (overseer 05:17Z / 05:39Z / 06:12Z Nov 28): `result.gt.cap.turn_past_seat_deg` (written by a cap
+   task's judge: the cap's own turn past its first seat) above CAP_TURN_MAX_DEG makes the episode INVALID with the
+   reason `apparatus: cap over-turn: ...` (final; model fault). Recorded in every row that has it.
+10. PhysX error lines BY CLASS (digest v3): v2's digest counted one union of the capacity-overflow lines; v3 also counts
+   each class per episode (`capacity`: "increase PxGpuDynamicsMemoryConfig::...Capacity", `miss_interactions`: "will
+   miss interactions", `broadphase`: broad-phase overflow / pair limit, `buffer_overflow`: "Contact / Patch /
+   collisionStackSize buffer overflow ... increase its size", "contacts have been dropped") and other PhysX [Error]
+   lines (`physx_error_other`, a pointer). Any line of the four overflow classes is INVALID (missed contacts), as in
+   v2 (whose regex missed a capacity line without the "miss interactions" tail and every buffer overflow).
+11. REVERSAL KICK (SET bottle proposal, Nov 28 08:09Z L12 list (b); report-only in B'): a joint's measured speed
+   swings by REVERSAL_RAD_S or more in the opposite direction within REVERSAL_WINDOW_S, not commanded (with the lab's
+   commanded q per frame: the commanded speeds' swing does not explain it; else: its arm held at both frames). Counted
+   (`m.reversal_kicks`) and named as a pointer, never decisive alone.
+Without v2 (absent or v1): every row, measure and digest exactly as before.
 No limit is put on any robot or simulator: this only reads what the episode recorded.
 Stdlib only.
 """
@@ -57,7 +76,7 @@ import math
 import re
 from pathlib import Path
 
-KEY_VALUES = ("v1",)
+KEY_VALUES = ("v1", "v2")
 DIGEST = "server_log_digest.json"
 WARN = "Invalid PhysX transform"
 DIGEST_MAX_BYTES = 64_000          # the digest's text (hits + head + tail) at most this; counts cover the whole log
@@ -92,6 +111,16 @@ TAU_SPIKE_X = 3.0                  # a torque reading this many times the ceilin
 CAP_TRIP_DQ_RAD_S = 15.0           # a capacity trip reporting this joint speed (|dq| ~20 rad/s in the observed ones)
 FRAME_DT_MAX_S = 0.05              # consecutive executor frames are 1/30 s apart; a larger gap is a reset, not a jump
 CAP_TRIP = re.compile(r"capacity trip on joint(\d): \|tau\| ([\d.]+) N\*m \(peak [\d.]+\), \|dq\| ([\d.]+) rad/s")
+# v2 (L12 boundary): the INVALID reasons a v2 scan names (the first decisive class); every one is final (no retry)
+REASON_PHYSICS = "apparatus: physics blow-up"     # = stage/lanes.py BLOWUP_INVALID
+REASON_INTEGRITY = "apparatus: integrity"         # result.gt.apparatus.<part>_intact false
+REASON_CAP = "apparatus: cap over-turn"           # result.gt.cap.turn_past_seat_deg > CAP_TURN_MAX_DEG
+FINAL_V2_PREFIXES = (REASON_INTEGRITY + ":", REASON_CAP + ":")
+CAP_TURN_MAX_DEG = 50.0            # overseer 05:17Z Nov 28: > 50 deg past the seat = model fault (real seat stops it)
+REVERSAL_RAD_S = 6.0               # v2 reversal kick: the swing (SET bottle proposal: +/-6 rad/s) ...
+REVERSAL_WINDOW_S = 0.2            # ... within this
+DIGEST_V3 = 3                      # the probe's digest version under v2 (classes counted)
+OVERFLOW_CLASSES = ("capacity", "miss_interactions", "broadphase", "buffer_overflow")
 
 
 def key(exam_or_job: dict) -> str | None:
@@ -99,6 +128,8 @@ def key(exam_or_job: dict) -> str | None:
     v = (exam_or_job or {}).get("blowup_check")
     if v is None:
         return None
+    if not isinstance(v, str):
+        raise ValueError(f"blowup_check {v!r}: want one of {list(KEY_VALUES)} or absent")
     if v not in KEY_VALUES:
         raise ValueError(f"blowup_check {v!r}: want one of {list(KEY_VALUES)} or absent")
     return str(v)
@@ -107,17 +138,24 @@ def key(exam_or_job: dict) -> str | None:
 # ------------------------------------------------------------------------------------------- box side (the probe)
 # Inline python for the lane probe (stage/lanes.py PROBE): `digest(epdir)` writes DIGEST once per finished episode.
 DIGEST_PY = r'''
-def jh_digest(d, warn="Invalid PhysX transform", cap=64000):
+def jh_digest(d, warn="Invalid PhysX transform", cap=64000, ver=2):
     import glob, json, os, re
     p = d + "/server_log_digest.json"
     if os.path.exists(p) or not os.path.exists(d + "/result.json"):
         return
-    out = {"v": 2, "files": []}
+    out = {"v": 3 if ver >= 3 else 2, "files": []}
     err = re.compile(r"\[(Error|Fatal)\]", re.I)
     ovf = re.compile(r"increase \w*capacity|miss(es)? interactions|broad.?phase\W.*overflow|overflow.*broad.?phase", re.I)
+    cls = {"capacity": re.compile(r"increase \S*capacity|PxGpuDynamicsMemoryConfig::\w*capacity", re.I),
+           "miss_interactions": re.compile(r"miss(es)? interactions", re.I),
+           "broadphase": re.compile(r"broad.?phase\W.*(overflow|too many|exceed|max(imum)? number)|overflow.*broad.?phase", re.I),
+           "buffer_overflow": re.compile(r"buffer overflow|increase its size|contacts have been dropped", re.I)} if ver >= 3 else {}
+    pxe = re.compile(r"physx", re.I)
     for f in sorted(glob.glob(d + "/server_*.log")):
         r = {"name": os.path.basename(f), "bytes": os.path.getsize(f), "lines": 0, "warn": 0, "warn_first": [],
              "errors": 0, "error_first": [], "overflow": 0, "overflow_first": [], "head": [], "tail": []}
+        if cls:
+            r["classes"] = dict.fromkeys(list(cls) + ["physx_error_other"], 0)
         tail = []
         with open(f, "rb") as fh:
             for raw in fh:
@@ -128,7 +166,10 @@ def jh_digest(d, warn="Invalid PhysX transform", cap=64000):
                 tail.append(s)
                 if len(tail) > 60:
                     tail.pop(0)
-                if ovf.search(s):
+                hit = [k for k, rx in cls.items() if rx.search(s)]
+                for k in hit:
+                    r["classes"][k] += 1
+                if ovf.search(s) or hit:
                     r["overflow"] += 1
                     if len(r["overflow_first"]) < 10:
                         r["overflow_first"].append([r["lines"], s])
@@ -140,6 +181,8 @@ def jh_digest(d, warn="Invalid PhysX transform", cap=64000):
                     r["errors"] += 1
                     if len(r["error_first"]) < 10:
                         r["error_first"].append([r["lines"], s])
+                    if cls and not hit and not ovf.search(s) and pxe.search(s):
+                        r["classes"]["physx_error_other"] += 1
         r["tail"] = tail
         out["files"].append(r)
     txt = json.dumps(out)
@@ -236,7 +279,54 @@ def finger_normal(task: str | None) -> tuple[float, str]:
     return FINGER_DEFAULT_NORMAL_M, "no normal for the task: the L11 deepest close"
 
 
-def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = None) -> dict:
+def _reversals(vs: list, side: str, cmd: bool, moves: dict | None, ex: list, out: dict) -> None:
+    """v2 criterion 11 (report-only): per joint, a measured speed that swings by REVERSAL_RAD_S or more to the opposite
+    sign within REVERSAL_WINDOW_S, not commanded. `vs` = robot_measures' [(t, measured v * 6, commanded v * 6)] of one
+    arm. With the commanded q per frame: the swing minus the commanded swing (the commanded speeds within +-CMD_WINDOW_S
+    of each end that explain it best) must still reach the bound; without: the arm holds (no commanded move) at both
+    frames, and a reversal inside a commanded move is not judged (counted in `unjudged`). Adds to `out` (events, the
+    largest, per arm)."""
+    cw_n = max(1, round(CMD_WINDOW_S * 30))
+    rec = out.setdefault(side, {"events": 0, "unjudged": 0, "max_rad_s": 0.0})
+    for j in range(6):
+        last = None
+        for a, (ta, ra, _ca) in enumerate(vs):
+            va = ra[j]
+            if va is None:
+                continue
+            best = None
+            for b in range(a + 1, len(vs)):
+                tb, rb, _cb = vs[b]
+                if tb - ta > REVERSAL_WINDOW_S + 1e-9:
+                    break
+                vb = rb[j]
+                if vb is None or va * vb >= 0 or abs(vb - va) < REVERSAL_RAD_S:
+                    continue
+                if cmd:
+                    near = lambda i: [vs[x][2][j] for x in range(max(0, i - cw_n), min(len(vs), i + cw_n + 1))  # noqa: E731
+                                      if vs[x][2][j] is not None]
+                    ca, cb = near(a), near(b)
+                    if not ca or not cb:
+                        continue
+                    resid = min(abs((vb - va) - (y - x)) for x in ca for y in cb)
+                elif _holding(moves, side, ta) and _holding(moves, side, tb):
+                    resid = abs(vb - va)
+                else:
+                    rec["unjudged"] += 1
+                    continue
+                if resid >= REVERSAL_RAD_S and (best is None or resid > best[0]):
+                    best = (resid, va, vb, tb - ta)
+            if best is None:
+                continue
+            if last is None or ta - last > REVERSAL_WINDOW_S:
+                rec["events"] += 1
+            last = ta
+            if best[0] > rec["max_rad_s"]:
+                rec.update(max_rad_s=round(best[0], 3), joint=j + 1, t=round(ta, 3), within_s=round(best[3], 3),
+                           from_rad_s=round(best[1], 3), to_rad_s=round(best[2], 3), closing=_closing(ex, side, ta))
+
+
+def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = None, reversal: bool = False) -> dict:
     """Criterion 6 on the executor frames: the fastest J1-J5 and J6 step, the largest one-frame velocity change, the
     fastest joint of an arm with no commanded move (`moves`, planned_moves), the lowest finger reading, the largest
     torque reading over the recorded ceiling, and the pointers' measures on a holding arm (finger forced open, torque
@@ -302,6 +392,8 @@ def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = N
                     m["hold_speed_max"] = [round(kv, 3), side, j + 1, round(t, 3)]
         if tr:
             m["closing_hand_transients"][side] = {k: tr[k] for k in ("events", "max_rad_s", "joint", "t", "first_t")}
+        if reversal:                     # v2 criterion 11 (report-only)
+            _reversals(vs, side, cmd, moves, ex, m.setdefault("reversal_kicks", {}))
         for k in range(W, len(ex)):      # the pointers, on a holding arm, over the window ending at frame k
             a, b = ex[k - W], ex[k]
             if not (0 < b["t"] - a["t"] <= W * FRAME_DT_MAX_S) or not _holding(moves, side, b["t"]) \
@@ -363,6 +455,11 @@ def robot_pointers(m: dict, task: str | None) -> list[str]:
     for side, tr in sorted((m.get("closing_hand_transients") or {}).items()):
         out.append(f"closing-hand transient: {side} J{tr['joint']} up to {tr['max_rad_s']:.1f} rad/s while the {side} "
                    f"hand closed ({tr['events']} event(s), first at t {tr['first_t']} s)")
+    for side, rv in sorted((m.get("reversal_kicks") or {}).items()):   # v2 only (absent in v1 measures)
+        if rv.get("events"):
+            out.append(f"reversal kick (report-only): {side} J{rv['joint']} {rv['from_rad_s']:+.1f} -> {rv['to_rad_s']:+.1f} "
+                       f"rad/s within {rv['within_s']:.2f} s, not commanded (t {rv['t']} s; {rv['events']} event(s)"
+                       f"{'; the hand was closing' if rv.get('closing') else ''})")
     gaps = sorted({c for c in (m.get("hold_coverage") or {}).values() if c and c.startswith("gap")})
     for g in gaps:
         out.append(f"kick check not run ({g})")
@@ -414,12 +511,22 @@ def transients_by_task(rows: list) -> dict:
             if c and str(c).startswith("gap"):
                 g = out.setdefault(task, {}).setdefault("gaps", {})
                 g[c] = g.get(c, 0) + 1
+        for side, rv in (m.get("reversal_kicks") or {}).items():   # v2 rows only: the report-only reversal kicks
+            if rv.get("events"):
+                e = out.setdefault(task, {}).setdefault("reversal_kicks", {}).setdefault(
+                    side, {"episodes": 0, "events": 0, "max_rad_s": 0.0})
+                e["episodes"] += 1
+                e["events"] += int(rv["events"])
+                e["max_rad_s"] = max(e["max_rad_s"], float(rv.get("max_rad_s") or 0.0))
     return out
 
 
-def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -> dict:
+def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac", key: str | None = None) -> dict:
     """Check one pulled episode dir. -> {"verdict": "ok" | "blowup" | "apparatus", "why": [...], "m": {measures}}.
-    "blowup": the episode is invalid (BLOWUP); "apparatus": the check could not run (invalid, retried)."""
+    "blowup": the episode is invalid (BLOWUP); "apparatus": the check could not run (invalid, retried).
+    `key` "v2" (exam blowup_check v2): criteria 8-11 too, and a blowup verdict carries `reason` (the first decisive
+    class: REASON_PHYSICS, REASON_INTEGRITY or REASON_CAP, with what fired). None / "v1": exactly v1."""
+    v2 = key == "v2"
     d = Path(ep_dir)
     why: list[str] = []
     m: dict = {}
@@ -445,6 +552,9 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
             # locks through their slabs and a kick-open). Digest v1 did not count it (0 = not seen, not "none").
             m["physx_overflow_lines"] = sum(int(f.get("overflow") or 0) for f in files)
             m["digest_version"] = dg.get("v")
+            if v2 and any(isinstance(f.get("classes"), dict) for f in files):   # digest v3: per class, per episode
+                m["physx_error_classes"] = {k: sum(int((f.get("classes") or {}).get(k) or 0) for f in files)
+                                            for k in (*OVERFLOW_CLASSES, "physx_error_other")}
             if m["physx_overflow_lines"]:
                 first = next((f["overflow_first"][0] for f in files if f.get("overflow_first")), [None, ""])
                 why.append(f"{m['physx_overflow_lines']} PhysX capacity-overflow line(s) in the server log (missed "
@@ -493,11 +603,13 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
     if best >= FREEZE_S:
         why.append(f"robot frozen for {best:.2f} s (every joint, torque and finger reading bit-identical)")
     log = _read(d / "episode.log")
-    rm = robot_measures(ex, *planned_moves(log))  # 6. the robot's own frames, against the commanded moves
+    rm = robot_measures(ex, *planned_moves(log), reversal=v2)  # 6. the robot's own frames, against the commanded moves
     m.update(rm)
     why += robot_problems(rm)
     task = str(res.get("task") or "") or None
     pointers = robot_pointers(rm, task)
+    if v2 and (m.get("physx_error_classes") or {}).get("physx_error_other"):
+        pointers.append(f"{m['physx_error_classes']['physx_error_other']} other PhysX [Error] line(s) in the server log")
     m["pointers"] = pointers
     trips = [(int(j), float(tq), float(dq)) for j, tq, dq in CAP_TRIP.findall(" ".join(
         (x or "")[:2_000_000] for x in (rtxt, log)))]
@@ -537,7 +649,28 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
         if v > 1000 * FAR_M:
             why.append(f"{n} moved {v / 1000:.2f} m (drift_mm)")
     why = list(dict.fromkeys(why))
+    reason = REASON_PHYSICS if why else None
+    if v2:                                    # 8. apparatus integrity, 9. cap over-turn (a task's judge writes them)
+        gt = res.get("gt") if isinstance(res.get("gt"), dict) else {}
+        ap = gt.get("apparatus") if isinstance(gt.get("apparatus"), dict) else {}
+        intact = {k: v for k, v in ap.items() if str(k).endswith("_intact")}
+        if intact:
+            m["apparatus_intact"] = intact
+        broken = sorted(k for k, v in intact.items() if v is False)
+        if broken:
+            why.append("apparatus integrity broken: " + ", ".join(f"{k} false" for k in broken))
+            reason = reason or f"{REASON_INTEGRITY}: {', '.join(f'{k} false' for k in broken)}"
+        cp = gt.get("cap") if isinstance(gt.get("cap"), dict) else {}
+        turn = _num(cp.get("turn_past_seat_deg"))
+        if turn is not None:
+            m["cap_turn_past_seat_deg"] = round(turn, 2)
+            if turn > CAP_TURN_MAX_DEG:
+                why.append(f"cap turned {turn:.1f} deg past its seat (> {CAP_TURN_MAX_DEG:g} deg: model fault)")
+                reason = reason or f"{REASON_CAP}: {turn:.1f} deg past its seat > {CAP_TURN_MAX_DEG:g}"
     if why:                                   # the pointers are named only beside a decisive criterion
         why += [f"pointer: {p}" for p in pointers]
     verdict = "blowup" if why else ("apparatus" if app else "ok")
-    return {"verdict": verdict, "why": why or app, "m": m}
+    out = {"verdict": verdict, "why": why or app, "m": m}
+    if v2 and verdict == "blowup":
+        out["reason"] = reason
+    return out

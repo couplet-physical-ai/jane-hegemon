@@ -543,7 +543,7 @@ for name, ln in Q.items():
         cells[key] = {"claim": mt(d + "/.claim"), "spec": mt(d + "/spec.json"), "result": mt(d + "/result.json")}
         if ln.get("digest") and cells[key]["result"]:   # lineage 12+ (blowup_check): the server-log digest, before the pull
             try:
-                jh_digest(d)
+                jh_digest(d, ver=ln["digest"] if type(ln["digest"]) is int else 2)   # 3 under blowup_check v2
             except Exception as e:
                 cells[key]["digest_error"] = repr(e)[:200]
     out["lanes"][name] = {"pid": pid, "alive": bool(pid) and alive(pid), "exit": ex, "cells": cells}
@@ -1278,7 +1278,8 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         meta = {**meta, "invalid_reason": BLOWUP_INVALID}
     scan = meta.get("blowup_scan")   # lineage 12+ (job key blowup_check): the fail-loud check of the pulled episode
     if scan and scan.get("verdict") == "blowup" and meta.get("invalid_reason") in (None, "") :
-        meta = {**meta, "invalid_reason": BLOWUP_INVALID}
+        # v2 names its first decisive class (integrity, cap over-turn); v1 / a physics blow-up: BLOWUP_INVALID
+        meta = {**meta, "invalid_reason": scan.get("reason") or BLOWUP_INVALID}
     elif scan and scan.get("verdict") == "apparatus" and res.get("valid") and not meta.get("invalid_reason"):
         meta = {**meta, "invalid_reason": f"{BLOWUP_CHECK_INVALID}: {'; '.join(scan.get('why') or [])}"[:400]}
     crystal, floor = _hook_parts(res)
@@ -1297,6 +1298,8 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
     # like a lost box: the cell is invalid and retried, never scored as the robot's own outcome (ADOPTION-RULE: an
     # inference-provider outage is invalid, never a failure)
     jane_down = rt > 0 and int(floor.get("realtime_ok") or 0) == 0 and rt_usd == 0.0
+    # v2 (L12 boundary): the cap over-turn a cap task's judge measured, on every row that has it (the gate report reads it)
+    cap_turn = ((scan or {}).get("m") or {}).get("cap_turn_past_seat_deg")
     if jane_down and not meta.get("invalid_reason"):
         meta = {**meta, "invalid_reason": f"jane unreachable: {rt} realtime call(s), none answered"}
     # D76: a VLM arm's cell that ran without its look skill is apparatus, retried like a lost box, never scored as the
@@ -1344,6 +1347,7 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         # lineage 12+ (job key blowup_check, stage/blowupcheck.py): every row states its blow-up check (verdict, why,
         # the measures: PhysX invalid-transform lines, fastest body, robot freeze, ...); absent without the key
         **({"blowup_check": meta["blowup_scan"]} if meta.get("blowup_scan") else {}),
+        **({"cap_turn_past_seat_deg": cap_turn} if cap_turn is not None else {}),
     }
 
 
@@ -1889,7 +1893,9 @@ class JobRun:
                 self.lose(names, "box left the fleet (spot interruption / stopped)", release=True)
                 continue
             q = {n: {"run": self.lanes[n]["run"], "cells": {k: ep_rel(self.specs[k]) for k in self.lanes[n]["cells"]},
-                     **({"digest": True} if self.job.get("blowup_check") else {})}
+                     # v2 (L12 boundary): the digest counts PhysX error lines per class (digest v3)
+                     **({"digest": BC.DIGEST_V3 if self.job.get("blowup_check") == "v2" else True}
+                        if self.job.get("blowup_check") else {})}
                  for n in names}
             res = self.ops.probe(b, q)
             if res is None:
@@ -1996,6 +2002,8 @@ class JobRun:
         if not self.job.get("blowup_check"):
             return {}
         try:
+            if self.job.get("blowup_check") == "v2":   # L12 boundary: integrity, cap over-turn, classes, reversal
+                return {"blowup_scan": BC.scan(self.out / k, res, self.job.get("backend") or "isaac", "v2")}
             return {"blowup_scan": BC.scan(self.out / k, res, self.job.get("backend") or "isaac")}
         except Exception as e:  # noqa: BLE001 - a check that cannot run is apparatus (retried), never a pass
             return {"blowup_scan": {"verdict": "apparatus", "why": [f"check failed: {e!r}"[:300]], "m": {}}}
@@ -2027,7 +2035,8 @@ class JobRun:
                     | {x: row[x] for x in ("l1_errors_total", "l1_errors") if x in row},   # D56, only with a count
                     attempt=c["attempts"])
         c["started"] = False
-        if row["valid"] or c["attempts"] >= self.job["max_attempts"] or row["invalid_reason"] == BLOWUP_INVALID:
+        if row["valid"] or c["attempts"] >= self.job["max_attempts"] or row["invalid_reason"] == BLOWUP_INVALID \
+                or str(row["invalid_reason"] or "").startswith(BC.FINAL_V2_PREFIXES):   # v2: final like a blow-up
             self.rows[k] = row
             c.update(status="done", lane=None)
             return
