@@ -303,6 +303,8 @@ class RecordTest(unittest.TestCase):
         self.assertIsNone(r["physics"]["load_change_n"])         # still pressed: not measurable
         z = sup.touch.zero_wrist("right")
         self.assertIn("physics", z)
+        self.assertIn(" zero_wrist {'arm': 'right', 'finished': True, 'by': 'library'",
+                      [m for n, m in self.cap.lines if n == "floor.touchlog"][-1])
         wf = sup.touch.wrist_force("left")
         self.assertEqual(wf["physics"]["frames"], 1)
         keys = T.last_touch_keys(sup.touch, ex.t)

@@ -487,6 +487,8 @@ class Touch:
                 u = TP._sd(ws) / math.sqrt(len(ws)) if len(ws) > 1 else 0.0
                 ph["load_change_n"] = {"value": round(TP.carried(TP.vec(b)) - TP.carried(TP.vec(prev)), 2),
                                        "unc": round(math.sqrt(2) * u, 2)}
+            movelog.info("[t=%.2f] zero_wrist %s", float(getattr(self.ex, "t", 0.0) or 0.0),
+                         {"arm": arm, "finished": True, "by": "library", "physics": ph})
             return {"ok": True, "arm": arm, "hand_load_n": _plain(b), "physics": ph}
         except Exception as e:  # noqa: BLE001
             self.errors += 1

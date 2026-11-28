@@ -195,7 +195,9 @@ weight's change against the previous zero. The latest move of each arm stays in 
   reading's spike is not a push); a hand whose push stayed under 0.5 N through the step is left out, so
   `wrist push {'step': ...}` alone means neither hand felt anything;
 - `touch <move> {'arm': ..., 'finished': ..., 'physics': {...}}` after every force move, with `reason` when it did not
-  finish and `'by': 'library'` when the library asked for it.
+  finish and `'by': 'library'` when the library asked for it; `touch zero_wrist {...}` when the library took a new
+  zero (its `physics` holds the carried weight's change). Readings (`wrist_force`) get no line: the step lines carry
+  the wrist.
 
 The push is the reading less the wrist's last zero: the shift's start, or the last force move's own zero (each move
 zeroes first unless told not to), so a part held through a move's zero no longer shows in the readings after it.
@@ -275,5 +277,5 @@ event smaller than its uncertainty, or seen once, is not a pattern.
   - *Jane's realtime calls* (floor/hook.py `_touch_keys`): decide and accept messages carry `<arm>_last_touch`
     ({move, finished, ago_s, physics}) once a move was made in the order; the `<arm>_wrist_force_n` keys were already
     there on era-2 exams (lineage 11's calls.jsonl shows them). The L1 monitor rows do not (size).
-  - *The night* (night/touchdoc.py): reference/touch.md adds the `<!-- jane: record -->` section and the README a
+  - *The night* (night/touchdoc.py): reference/touch.md adds the record section ("What the hand felt") and the README a
     paragraph.
