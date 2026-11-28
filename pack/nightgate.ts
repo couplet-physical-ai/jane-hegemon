@@ -23,6 +23,7 @@ import { join } from "node:path";
 import * as coreLoop from "../../hegemon/core/loop.ts";
 import type { Pack, PromotionRule, RunScore } from "../../hegemon/core/pack.ts";
 import { compare, objective, pairByRep, seededRandom, selectionGate } from "../../hegemon/core/stats.ts";
+import { dropTasks, type InvalidGate, type InvalidTasks, invalidTaskFilter, taskOf } from "./invalidgate.ts";
 import { championOf, repeatTag } from "./pairing.ts";
 import { gateRows } from "./repeatgate.ts";
 
@@ -483,7 +484,10 @@ export interface NightDecision {
 export function nightGateDecision(o: { runDir: string; gen: number; id: string; nullId: string | null; cand: RunScore[];
   inc: RunScore[]; exam: Exam; rule: PromotionRule; g: NightGate; secondary: (cand: RunScore[], base: RunScore[]) => string[];
   /** D122 item 4 (exam lean_nights): the number of help-on nights per arm; null: every night */
-  onNights?: number | null }): NightDecision {
+  onNights?: number | null;
+  /** L12 boundary (exam invalid_task_gate): a task above max_frac INVALID in any arm (candidate, champion repeat, null)
+   * is left out of this comparison for every arm (pack/invalidgate.ts); undefined: nothing changes */
+  invalidGate?: InvalidGate }): NightDecision {
   const { runDir, gen, id, nullId, g } = o;
   const got = gateRows(runDir, gen, o.exam);
   if ("void" in got) {
@@ -497,24 +501,42 @@ export function nightGateDecision(o: { runDir: string; gen: number; id: string; 
         "does not judge without them");
     }
   }
+  // L12 boundary (exam invalid_task_gate): per task and arm, the INVALID fraction of this generation's scored episodes;
+  // a task above max_frac in ANY arm leaves the comparison for every arm (the stored rows too), and the expected dev
+  // cells of the 90 % bars shrink by its cells. Without the key: the rows and the bars exactly as before.
+  let cand = o.cand, inc = o.inc, rep = got.rows;
+  let expected = coreLoop.expectedRuns(o.exam, "dev");
+  let inv: InvalidTasks | null = null;
+  if (o.invalidGate) {
+    inv = invalidTaskFilter({ candidate: o.cand, "champion repeat": got.rows, null: nul }, o.invalidGate);
+    const drop = new Set(inv.dropped.map((d) => d.task));
+    if (drop.size) {
+      const cells = Math.max(...[o.cand, got.rows, nul ?? []].map((rs) => rs.filter((r) => drop.has(taskOf(r.scenarioId))).length));
+      cand = dropTasks(cand, drop);
+      inc = dropTasks(inc, drop);
+      rep = dropTasks(rep, drop);
+      if (nul) nul = dropTasks(nul, drop);
+      expected = Math.max(0, expected - cells);
+    }
+  }
+  const invRec = inv ? { invalid_tasks: inv } : {};
   const champId = championOf(runDir, gen) ?? "";
   const specPath = join(runDir, "rounds", champId, `${repeatTag(gen)}.scenarios.json`);
   let positions: number[];
   let ids: number[] | null = null;
   try {
     const spec = JSON.parse(readFileSync(specPath, "utf8")) as { night_positions?: number[]; night_ids?: number[] };
-    positions = spec.night_positions ?? [...Array(armNights(o.inc, "the champion's stored")).keys()];
+    positions = spec.night_positions ?? [...Array(armNights(inc, "the champion's stored")).keys()];
     ids = Array.isArray(spec.night_ids) ? spec.night_ids : null;
   } catch {
     throw new Error(`D122/D113 rule 4: the champion repeat's request (${specPath}) is not there: the gate cannot tell which ` +
       "stored nights it re-scored");
   }
-  const status = baselineStatus(o.inc, got.rows, positions, nul, coreLoop.expectedRuns(o.exam, "dev"), o.rule, g, `g${gen}-pooled`,
-    o.onNights ?? null, ids);
+  const status = baselineStatus(inc, rep, positions, nul, expected, o.rule, g, `g${gen}-pooled`, o.onNights ?? null, ids);
   // era2-l11-gate-fix (item 5): the offset reading (re-score minus stored on the re-scored nights' common cells), every mode
   let offset: Offset | { error: string };
   try {
-    offset = offsetOf(o.inc, got.rows, positions);
+    offset = offsetOf(inc, rep, positions);
   } catch (e) {
     offset = { error: e instanceof Error ? e.message : String(e) };
   }
@@ -523,16 +545,16 @@ export function nightGateDecision(o: { runDir: string; gen: number; id: string; 
     cells: status.pooled?.cells ?? null, drift: status.drift ?? null, offset };
   if (status.void) {
     return { reasons: [`generation ${gen} is void (D122/D113): ${status.void}: no selection`],
-      void: { cause: status.void, drift: Boolean(status.drift?.trip) }, record: { void: status.void, baseline: base } };
+      void: { cause: status.void, drift: Boolean(status.drift?.trip) }, record: { void: status.void, baseline: base, ...invRec } };
   }
   if (id === nullId) {
     return { reasons: ["null candidate (D122): its nights are part of the pooled baseline; it is never a candidate, never promoted " +
-      "and credits no idea"], record: { null: true, baseline: base } };
+      "and credits no idea"], record: { null: true, baseline: base, ...invRec } };
   }
-  const v = nightVerdict(o.cand, status, o.rule, g, o.secondary);
+  const v = nightVerdict(cand, status, o.rule, g, o.secondary);
   return { reasons: v.reasons, ...(v.notJudged ? { notJudged: v.notJudged } : {}),
     record: { reasons: v.reasons, term: v.term ?? null, raw: v.raw ?? null, compare: v.compare ?? null, baseline: base,
-      ...(v.notJudged ? { not_judged: v.notJudged } : {}) } };
+      ...(v.notJudged ? { not_judged: v.notJudged } : {}), ...invRec } };
 }
 
 function readRowsAt(p: string): RunScore[] | null {

@@ -2056,14 +2056,44 @@ def _fake_base() -> Path:
 
 
 # ---------------------------------------------------------------------------------------------------- RunScore
+def invalid_gate(exam: dict | None = None) -> float | None:
+    """Exam `invalid_task_gate` (L12 boundary, overseer ruling Nov 28 05:39Z; pack/invalidgate.ts): {"max_frac": f},
+    0 < f < 1 (the ruling: 0.05) -> f; absent -> None (lineages 1-11: every RunScore exactly as before). Anything else
+    fails closed."""
+    g = (EXAM if exam is None else exam).get("invalid_task_gate")
+    if g is None:
+        return None
+    f = g.get("max_frac") if isinstance(g, dict) else None
+    if isinstance(f, bool) or not isinstance(f, (int, float)) or not 0 < f < 1:
+        raise ValueError(f"exam invalid_task_gate {g!r}: want {{\"max_frac\": 0.05}} (a fraction in (0, 1))")
+    return float(f)
+
+
+def episode_counts(rows: list[dict | None]) -> dict:
+    """Exam `invalid_task_gate`: the INVALID count of a cell's scored episodes, keyed on each episode's own invalid flag
+    and reason, never on a task id: {episodes: those that ran (a row that is not a cut-off), episodes_invalid: those
+    that ran and came back invalid, and (when any) invalid_reason: their distinct reasons}. `rows`: the cell's lane rows
+    (its L2-off row and, when it has one, its L2-on row: both are scored episodes)."""
+    ran = [r for r in rows if r is not None and not r.get("cutoff")]
+    bad = [r for r in ran if not r.get("valid")]
+    out: dict = {"episodes": len(ran), "episodes_invalid": len(bad)}
+    why = list(dict.fromkeys(str(r.get("invalid_reason") or "invalid")[:160] for r in bad))
+    if why:
+        out["invalid_reason"] = "; ".join(why)[:300]
+    return out
+
+
 def to_runscores(off_rows: list[dict], on_rows: list[dict], tag: str, overhead_usd: float = 0.0) -> list[dict]:
     on = {(r["scenario"], r["rep"]): r for r in on_rows}
     n = max(1, len(off_rows))
+    gate = invalid_gate() is not None   # L12 boundary: each cell's INVALID episode count for the gate filter
     out = []
     for r in off_rows:
         o = on.get((r["scenario"], r["rep"]))
         m = {"strict": float(bool(r.get("strict"))), "l1_ms_p95": r.get("l1_ms_p95"),
              "usd": round(float(r.get("usd") or 0) + float((o or {}).get("usd") or 0) + overhead_usd / n, 4)}
+        if gate:
+            m.update(episode_counts([r, o]))
         if o is not None and o.get("valid"):
             m.update(success_on=float(bool(o.get("success"))), llm_calls_on=o.get("llm_calls"),
                      realtime_calls_on=o.get("realtime_calls"))
@@ -2105,6 +2135,13 @@ def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str,
         valid = all(r is not None and r["valid"] for r in rs)
         m: dict = {"usd": round(sum(float(r["metrics"].get("usd") or 0) for r in rs if r) + overhead_usd / n, 4),
                    "nights": len(rs), "night_scores": [r["score"] if r and r["valid"] else None for r in rs]}
+        if invalid_gate() is not None:   # L12 boundary: the cell's INVALID episodes over every night
+            m["episodes"] = sum(int(r["metrics"].get("episodes") or 0) for r in rs if r)
+            m["episodes_invalid"] = sum(int(r["metrics"].get("episodes_invalid") or 0) for r in rs if r)
+            why = list(dict.fromkeys(w for r in rs if r and r["metrics"].get("invalid_reason")
+                                     for w in str(r["metrics"]["invalid_reason"]).split("; ")))
+            if why:
+                m["invalid_reason"] = "; ".join(why)[:300]
         if night_ids is not None:
             m["night_ids"] = list(night_ids)
         if valid:

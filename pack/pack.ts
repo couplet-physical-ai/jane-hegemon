@@ -15,7 +15,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -31,6 +31,7 @@ import { genVoided, roundVoided, shownLabel, VOID_TXT, WITHHELD_LABEL } from "./
 import { coreVoidHook, gateRows, lastArmAt, materializeVoidCarries, readVoid, repeatRows, rerunTag, type Settled, settleRepeat, voidCarriedInto, voidPath, type VoidRecord } from "./repeatgate.ts";
 import { candidateId } from "../../hegemon/core/drafter.ts";
 import { armNights, type NightGate, nightGateDecision, nightGateFor, nightGateFromGenProblems, nightIdsOf, repeatPositions } from "./nightgate.ts";
+import { type InvalidGate, invalidGateFor, type InvalidTasks, invalidTaskLines } from "./invalidgate.ts";
 import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
@@ -3861,6 +3862,10 @@ export default function janePack(): Pack {
   // era2-l11-gate-fix (review item 7b): no generation can run the old gate by accident (from_gen must agree)
   const fromGenProblems = nightGateFromGenProblems(examFile as { night_gate?: unknown });
   if (fromGenProblems.length) throw new Error(`exam night_gate refused (D122/D113): ${fromGenProblems.join("; ")}`);
+  // L12 boundary (exam invalid_task_gate, overseer Nov 28): a task above max_frac INVALID in any arm leaves the night
+  // gate's comparison for every arm (pack/invalidgate.ts); it needs the night gate (the only gate that sees every arm)
+  const invalidGate: InvalidGate | undefined = invalidGateFor(examFile as { invalid_task_gate?: unknown });
+  if (invalidGate && !nightGate) throw new Error("exam invalid_task_gate needs night_gate (the comparison it filters)");
   const nullFrom = nullCandidateFrom(examFile as { null_candidate?: unknown });
   const candidatesTested = candidatesTestedOf(examFile as { candidates_tested?: unknown });
   /** era2-l11-gate-fix (review item 8a, exam candidates_tested): the pack's screen failed in this generation: nothing is
@@ -4287,7 +4292,16 @@ export default function janePack(): Pack {
     }
     const lean = (examFile as { lean_nights?: { on_nights?: unknown } }).lean_nights?.on_nights;
     const d = nightGateDecision({ runDir, gen, id, nullId, cand, inc, exam, rule, g, onNights: Array.isArray(lean) ? lean.length : null,
-      secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }) });
+      secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }), ...(invalidGate ? { invalidGate } : {}) });
+    const inv = d.record.invalid_tasks as InvalidTasks | undefined;
+    if (inv && (inv.dropped.length || inv.uncounted.length)) {
+      try {   // the generation report's lines (reporting; the record in gens/gen-K/night-gate.json holds every count)
+        const ts = new Date().toISOString();
+        appendFileSync(join(runDir, "lineage.log"), invalidTaskLines(inv, gen, id).map((l) => `${ts} ${l}\n`).join(""));
+      } catch (e) {
+        console.error(`invalid-task gate lines gen ${gen}: ${e instanceof Error ? e.message : String(e)} (reporting only)`);
+      }
+    }
     if (d.void) nightVoids.set(`${runDir}#${gen}`, d.void);
     if (d.notJudged) nightNotJudged.set(`${runDir}#${gen}#${id}`, d.notJudged);   // the hook voids the generation
     else if (!d.void && id !== nullId) nightJudged.add(`${runDir}#${gen}#${id}`);
