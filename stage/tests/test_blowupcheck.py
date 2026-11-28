@@ -90,6 +90,19 @@ class Scan(unittest.TestCase):
             self.assertEqual(s["verdict"], "blowup")
             self.assertIn("3 'Invalid PhysX transform' line(s)", s["why"][0])
 
+    def test_physx_capacity_overflow_line(self):
+        """A GPU capacity overflow means missed contacts (SET padlock, Nov 28): INVALID, counted separately."""
+        ovf = ("2026-11-28T05:40:01Z [9,912ms] [Error] [omni.physx.plugin] PhysX error: The application needs to increase "
+               "PxGpuDynamicsMemoryConfig::totalAggregatePairsCapacity to 2048 , otherwise, the simulation will miss "
+               "interactions")
+        with tempfile.TemporaryDirectory() as d:
+            s = BC.scan(_ep(Path(d), "p4a_ok", SERVER_OK + [ovf] * 2))
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertEqual(s["m"]["physx_overflow_lines"], 2)
+            self.assertTrue(any("capacity-overflow" in w for w in s["why"]), s["why"])
+            s = BC.scan(_ep(Path(d) / "b", "p4a_ok", SERVER_OK))
+            self.assertEqual(s["m"]["physx_overflow_lines"], 0)
+
     def test_recorded_tube_off_the_table(self):
         with tempfile.TemporaryDirectory() as d:
             s = BC.scan(_ep(Path(d), "t984_tube_on_floor"))

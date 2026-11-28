@@ -112,11 +112,12 @@ def jh_digest(d, warn="Invalid PhysX transform", cap=64000):
     p = d + "/server_log_digest.json"
     if os.path.exists(p) or not os.path.exists(d + "/result.json"):
         return
-    out = {"v": 1, "files": []}
+    out = {"v": 2, "files": []}
     err = re.compile(r"\[(Error|Fatal)\]", re.I)
+    ovf = re.compile(r"increase \w*capacity|miss(es)? interactions|broad.?phase\W.*overflow|overflow.*broad.?phase", re.I)
     for f in sorted(glob.glob(d + "/server_*.log")):
         r = {"name": os.path.basename(f), "bytes": os.path.getsize(f), "lines": 0, "warn": 0, "warn_first": [],
-             "errors": 0, "error_first": [], "head": [], "tail": []}
+             "errors": 0, "error_first": [], "overflow": 0, "overflow_first": [], "head": [], "tail": []}
         tail = []
         with open(f, "rb") as fh:
             for raw in fh:
@@ -127,6 +128,10 @@ def jh_digest(d, warn="Invalid PhysX transform", cap=64000):
                 tail.append(s)
                 if len(tail) > 60:
                     tail.pop(0)
+                if ovf.search(s):
+                    r["overflow"] += 1
+                    if len(r["overflow_first"]) < 10:
+                        r["overflow_first"].append([r["lines"], s])
                 if warn in s:
                     r["warn"] += 1
                     if len(r["warn_first"]) < 10:
@@ -435,6 +440,15 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac") -
             m["server_logs"] = len(files)
             m["physx_invalid_lines"] = sum(int(f.get("warn") or 0) for f in files)
             m["server_error_lines"] = sum(int(f.get("errors") or 0) for f in files)
+            # PhysX GPU capacity overflow (aggregate pairs, found/lost pairs, broadphase): contacts are MISSED, so parts
+            # pass through each other or kick (SET padlock, Nov 28: gpuTotalAggregatePairsCapacity 1024 overflowed ->
+            # locks through their slabs and a kick-open). Digest v1 did not count it (0 = not seen, not "none").
+            m["physx_overflow_lines"] = sum(int(f.get("overflow") or 0) for f in files)
+            m["digest_version"] = dg.get("v")
+            if m["physx_overflow_lines"]:
+                first = next((f["overflow_first"][0] for f in files if f.get("overflow_first")), [None, ""])
+                why.append(f"{m['physx_overflow_lines']} PhysX capacity-overflow line(s) in the server log (missed "
+                           f"contacts), first at line {first[0]}: {str(first[1])[:160]}")
             if not files:
                 app.append("no server log in the episode dir")
             if m["physx_invalid_lines"]:
