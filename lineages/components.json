@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-27T10:12:43Z",
+ "built_at": "2026-11-28T10:08:16Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -4218,8 +4218,72 @@
     "l11/g2/untyped-failures-change-something-first/crystallizer-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "PROMOTED",
+    "nights": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": true,
+    "dO": 0.216,
+    "ciO": [
+     0.211,
+     0.221
+    ],
+    "lowerO": 0.212,
+    "dK": 0.004,
+    "ciK": [
+     -0.002,
+     0.01
+    ],
+    "lowerK": -0.001,
+    "dF": 0.428,
+    "ciF": [
+     0.419,
+     0.436
+    ],
+    "lowerF": 0.42,
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 2
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 6
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 6
+     },
+     "object": {
+      "d": 0,
+      "n": 10
+     },
+     "other tasks": {
+      "d": 0.005,
+      "n": 264
+     }
+    },
+    "dCalls": 0.165,
+    "nCalls": 100
    },
    "kind": "combination",
    "includes": [
@@ -4235,6 +4299,11 @@
    "components": [],
    "effect": {
     "status": "null candidate",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
     "note": "the champion's files unchanged, re-run as the generation's control: credits no idea"
    },
    "kind": "new"
@@ -4249,6 +4318,7 @@
    ],
    "effect": {
     "status": "screened",
+    "verdict": "screened out before evaluation",
     "note": "deferred untested (D122: one candidate per generation): carried into the next generation"
    },
    "kind": "new"
