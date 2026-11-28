@@ -1,0 +1,24 @@
+# Archive WATCH (jh-archive-gate, Nov 28 2026; docs/operations/data-archive.md, "Time limits and health"). Every 15 min:
+#  1. archive.sh health: ALERT/WARN lines -> /data/jane-hegemon/archive/health.json (the driver's LAST.md headline)
+#  2. fit_timeouts.py --apply: TimeoutStartSec of every jh-archive-boundary@lineage-N.service = max(4 h, 3 x the
+#     predicted boundary sync), as drop-ins; daemon-reload only when a value changes; status in archive/fit.json
+# Its own small timer, not the fast lane's: a fast pass can wait 30 min on fast.lock, be skipped by ExecCondition
+# (jh-memok) or fail, and the fit and the health check must still run; an archive pass should not reload systemd.
+# Read-only otherwise: never starts, stops, restarts or resets an archive unit. Both steps ignore their exit code here
+# (an ALERT is not this unit's failure; a fit failure is in fit.json, which health reports).
+#   install -m644 scripts/systemd/jh-archive-watch.service scripts/systemd/jh-archive-watch.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now jh-archive-watch.timer
+[Unit]
+Description=jane-hegemon: archive watch (health check; archive unit time limits fitted to the data)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=AWS_PROFILE=exowatt-sso JH_ARCHIVE_SCOPED=1
+# The newer (mtime) of the live checkout's copy and the pinned copy, as the archive units do
+ExecStart=-/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; p=/data/jane-hegemon/archive/bin/archive.sh; { [ -x "$$f" ] && ! [ "$$p" -nt "$$f" ]; } || f=$$p; exec timeout 300 "$$f" health'
+ExecStart=-/bin/sh -c 'f=%h/src/jane-hegemon/scripts/fit_timeouts.py; p=/data/jane-hegemon/archive/bin/fit_timeouts.py; { [ -f "$$f" ] && ! [ "$$p" -nt "$$f" ]; } || f=$$p; exec timeout 120 python3 "$$f" --apply'
+TimeoutStartSec=10min
+Nice=19
+CPUQuota=50%
+MemoryMax=512M

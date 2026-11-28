@@ -26,6 +26,15 @@ if [ "$N" -ge 11 ]; then
   timeout 900 python3 -m stage.neverheld --exam "$JH_EXAM" --lineage "$N" --root "$JH_ROOT" \
     || { echo "refusing: a first-time task was held by an earlier lineage (stage/neverheld.py, above)" >&2; exit 2; }
 fi
+# jh-archive-gate (overseer, Nov 28): lineage N is frozen only once lineage N-1's archive is verified
+# (`scripts/lineages.py archive-check N-1`: archive/verified/lineage-(N-1).json ok, newer than its ended.json and its
+# lineage-(N-1)-end sync row, or a reason in $JH_ROOT/driver/ARCHIVE-WAIVED-lineage-(N-1)). The driver checks it itself
+# before the freeze (boundary step 7a); this is the same check for a driver process started before the gate existed
+# (it pulls this file at the boundary) and for a hand freeze. Lineage 12 on (lineage 11's end), only after N-1 ended.
+if [ "$N" -ge 12 ] && [ -f "$JH_ROOT/runs/lineage-$((N - 1))/ended.json" ]; then
+  JH_ROOT=$JH_ROOT timeout 120 python3 scripts/lineages.py archive-check "$((N - 1))" \
+    || { echo "refusing: lineage $((N - 1))'s archive is not verified (above); the driver starts the verifier; override: a reason in $JH_ROOT/driver/ARCHIVE-WAIVED-lineage-$((N - 1))" >&2; exit 2; }
+fi
 
 # 0a. first-time split (D44; only when the exam has a `first_time` block): the Vault draws which validated first-time
 #     tasks are held out (max(2, round(0.4 n)), n >= 4), seals their packages and cells, and writes the exam's dev TIDs,

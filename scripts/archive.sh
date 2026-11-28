@@ -10,6 +10,9 @@
 #                                                recorded; no slow sources (`--reason lineage-N-end` implies L)
 #   archive.sh lag                               age of each fast prefix's last sync + local files newer than it;
 #                                                exit 1 when the running lineage's run dir is > 45 min behind
+#   archive.sh health                            ALERT lines (exit 1): failed/killed archive units, a boundary sync
+#                                                that died, lag failing, an ended lineage's archive not verified;
+#                                                WARN lines: a sync past 80 % of its limit; writes archive/health.json
 #   archive.sh compare <local-dir> <prefix>      listing proof: local files (no symlinks, no exclusions) vs S3, sizes;
 #                                                files written after the prefix's last sync walk count as live, not gaps
 #   archive.sh restore <prefix> <dest>           download a prefix (and recreate its symlinks); never vault-sealed/
@@ -576,6 +579,247 @@ elif cmd == "compare":            # local prefix s3-ls-file cutoff excluded-file
     res["gap_sample"], res["live_sample"] = gap[:20], live[:5]
     print(json.dumps(res, indent=1))
     sys.exit(1 if gap else 0)
+
+elif cmd == "health":             # adir root lag_rc lag_out_file -> ALERT/WARN lines, health.json; exit 1 on ALERT
+    # jh-archive-gate (overseer, Nov 28 22:25Z): a killed or missing sync is loud. Read-only except health.json.
+    import calendar, subprocess
+    adir, root, lag_rc, lag_out = a[0], a[1], int(a[2]), a[3]
+    now = float(os.environ.get("JH_HEALTH_NOW") or time.time())
+    SC = os.environ.get("JH_SYSTEMCTL") or "systemctl"
+    JC = os.environ.get("JH_JOURNALCTL") or "journalctl"
+    STAMP_FROM = int(os.environ.get("JH_ARCHIVE_STAMP_FROM") or 11)        # lineages that need a verified stamp
+    GRACE = float(os.environ.get("JH_ARCHIVE_STAMP_GRACE_S") or 7200)      # ... 2 h after their ended.json
+    WINDOW = 7 * 86400                                                     # archive.log history that counts
+    JWINDOW_H = 48                                                         # journal history that counts
+    alerts, warns, notes = [], [], []
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    def ep(ts):
+        try:
+            return float(calendar.timegm(time.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S")))
+        except (ValueError, TypeError):
+            return None
+    def run(cmd, t=60):
+        try:
+            r = subprocess.run(["timeout", str(t), *cmd], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            return r.returncode, r.stdout
+        except OSError as e:
+            return 127, str(e)
+    def lin_of(s):
+        m = re.search(r"lineage-(\d+)", s) or re.search(r"\bl(\d+)-end\b", s)
+        return int(m.group(1)) if m else None
+    def show(u):
+        rc, out = run([SC, "--user", "show", u, "-p", "Result", "-p", "ExecMainStatus", "-p", "ActiveState", "-p",
+                       "InactiveEnterTimestamp", "-p", "TimeoutStartUSec", "-p", "RuntimeMaxUSec", "-p",
+                       "InactiveExitTimestampMonotonic", "-p", "InactiveExitTimestamp", "-p", "Type"])
+        return dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+    def usec(v):
+        v = (v or "").strip()
+        if not v or v == "infinity":
+            return None
+        if v.isdigit():
+            return int(v) / 1e6
+        tot, ok = 0.0, False      # systemd's pretty form, e.g. "16h 30min", "4h", "1d 2h", "90s", "500ms"
+        for n, u in re.findall(r"(\d+(?:\.\d+)?)\s*(ms|us|min|month|[smhdwy])", v):
+            tot += float(n) * {"us": 1e-6, "ms": 1e-3, "s": 1, "min": 60, "h": 3600, "d": 86400, "w": 604800,
+                               "month": 2629800, "y": 31557600}[u]; ok = True
+        return tot if ok else None
+    def hours(s):
+        return f"{s / 3600:.1f} h"
+    # --- archive.log: boundary syncs in the fast.lock family (fast and boundary passes hold fast.lock, so their
+    # start/done lines alternate; a start before the previous one's done means the previous holder died)
+    runs_, open_, errs = [], None, []
+    pat = re.compile(r"^\[(\S+)\] sync (start|done) lane=(fast|boundary) reason=(\S+)(?: lineage=(\S+))?"
+                     r"(?: failures=(\d+))?(?: secs=(\d+))?")
+    try:
+        with open(os.path.join(adir, "archive.log"), "rb") as f:
+            size = f.seek(0, 2); f.seek(max(0, size - (24 << 20)))
+            text = f.read().decode(errors="replace")
+    except OSError:
+        text = ""
+    for ln in text.splitlines():
+        if "] ERROR: " in ln and open_ is not None:
+            open_.setdefault("error", ln[ln.index("ERROR: ") + 7:][:200])
+        m = pat.match(ln)
+        if not m:
+            continue
+        t = ep(m.group(1))
+        if t is None or now - t > WINDOW:
+            continue
+        if m.group(2) == "start":
+            if open_ is not None:
+                open_["end"] = "died"; runs_.append(open_)
+            open_ = {"t": t, "ts": m.group(1), "lane": m.group(3), "reason": m.group(4),
+                     "lineage": lin_of(m.group(5) or m.group(4) or "")}
+        elif open_ is not None and m.group(3) == open_["lane"]:
+            open_["end"], open_["failures"], open_["done_ts"] = "done", int(m.group(6) or 0), m.group(1)
+            runs_.append(open_); open_ = None
+    def lock_held(path):
+        try:
+            st = os.stat(path)
+        except OSError:
+            return False
+        dev = f"{os.major(st.st_dev):02x}:{os.minor(st.st_dev):02x}:{st.st_ino}"
+        try:
+            return any(dev in l.split() for l in open("/proc/locks"))
+        except OSError:
+            return False
+    if open_ is not None:
+        if lock_held(os.path.join(adir, "fast.lock")):
+            open_["end"] = "running"
+        else:
+            open_["end"] = "died"
+        runs_.append(open_)
+    # journal: timeouts and failures of jh-archive* units (transient --collect units leave nothing else)
+    jrc, jout = run([JC, "--user", "--no-pager", "-o", "short-iso", "--since", f"-{JWINDOW_H}h", "-u", "jh-archive*",
+                     "--grep", "start operation timed out|reached runtime time limit|Failed with result"], 60)
+    jev = {}
+    for l in jout.splitlines() if jrc in (0, 1) else []:
+        m = re.match(r"^(\S+) \S+ \S+\[\d+\]: (jh-archive[^:\s]*\.service): (.*)$", l)
+        if m:
+            u, what = m.group(2), m.group(3)
+            t = ep(m.group(1)) or 0
+            kind = "timeout" if ("timed out" in what or "time limit" in what or "'timeout'" in what) else "failed"
+            prev = jev.get(u)
+            if prev is None or t >= prev[0]:     # the latest event per unit; a timeout in it keeps the timeout
+                jev[u] = (t, m.group(1)[:19] + "Z", "timeout" if kind == "timeout" or (prev and prev[2] == "timeout"
+                                                                                      and t - prev[0] < 5) else kind)
+    def ok_after(lineage, t):
+        return any(r["lane"] == "boundary" and r["lineage"] == lineage and r["end"] == "done" and r["failures"] == 0
+                   and r["t"] > t for r in runs_)
+    # 1. failed units
+    frc, fout = run([SC, "--user", "list-units", "--all", "--state=failed", "--no-legend", "--plain", "jh-archive*"])
+    failed = [l.split()[0] for l in fout.splitlines() if l.strip()]
+    for u in failed:
+        p = show(u)
+        res = p.get("Result", "?")
+        why = {"timeout": "killed by its time limit", "exit-code": "exited non-zero", "signal": "killed by a signal"}.get(res, res)
+        alerts.append(f"{u} failed: Result={res} ({why}), status {p.get('ExecMainStatus', '?')}, at "
+                      f"{p.get('InactiveEnterTimestamp', '?')}; journalctl --user -u {u} (clear: systemctl --user "
+                      f"reset-failed {u}, once handled)")
+    # 2. boundary syncs that died (killed or crashed) and were not followed by a complete one of the same lineage
+    for r in runs_:
+        if r["lane"] != "boundary":
+            continue
+        if r["end"] == "died" and not ok_after(r["lineage"], r["t"]):
+            how = r.get("error") or "no 'sync done' line: killed or crashed"
+            for u, (t, ts, kind) in jev.items():
+                if kind == "timeout" and lin_of(u) == r["lineage"] and t >= r["t"]:
+                    how = f"killed by its time limit ({u}, journal {ts})"
+            alerts.append(f"boundary sync of lineage-{r['lineage']} (reason={r['reason']}) started {r['ts']} never "
+                          f"finished: {how}; no complete boundary sync of lineage-{r['lineage']} since")
+        elif r["end"] == "done" and r["failures"] and not ok_after(r["lineage"], r["t"]):
+            alerts.append(f"boundary sync of lineage-{r['lineage']} (reason={r['reason']}) started {r['ts']} ended "
+                          f"{r['done_ts']} with failures={r['failures']} (archive.log); none complete since")
+    # journal-only timeouts/failures of units that are gone now (transient, collected)
+    for u, (t, ts, kind) in sorted(jev.items()):
+        if u in failed:
+            continue
+        n = lin_of(u)
+        if "verify" in u:
+            st = None
+            try:
+                st = json.load(open(os.path.join(adir, "verified", f"lineage-{n}.json")))
+            except (OSError, ValueError, TypeError):
+                pass
+            if st and st.get("ok") and (ep(st.get("ts") or "") or 0) > t:
+                continue
+            alerts.append(f"the archive verifier {u} {'was killed by its time limit' if kind == 'timeout' else 'failed'} "
+                          f"at {ts} (journal); no ok stamp since")
+        elif n is not None and not ok_after(n, t) and not any(
+                r["lane"] == "boundary" and r["lineage"] == n and r["end"] == "died" for r in runs_):
+            if any(r["lane"] == "boundary" and r["lineage"] == n and r["end"] == "running" for r in runs_):
+                continue
+            alerts.append(f"{u} {'was killed by its time limit' if kind == 'timeout' else 'failed'} at {ts} (journal); "
+                          f"no complete boundary sync of lineage-{n} since")
+    # 3. running archive units near their limit (WARN at 80 %), or without one
+    arc, aout = run([SC, "--user", "list-units", "--state=active,activating", "--no-legend", "--plain", "--type=service",
+                     "jh-archive*"])
+    try:
+        mono = time.clock_gettime(time.CLOCK_MONOTONIC)
+    except AttributeError:
+        mono = time.monotonic()
+    mono = float(os.environ.get("JH_HEALTH_MONO") or mono)
+    for l in aout.splitlines():
+        if not l.strip():
+            continue
+        u = l.split()[0]
+        p = show(u)
+        st = (p.get("InactiveExitTimestampMonotonic") or "0").strip()
+        if not st.isdigit() or int(st) == 0:
+            continue
+        el = mono - int(st) / 1e6
+        lim = usec(p.get("TimeoutStartUSec")) if p.get("ActiveState") == "activating" else usec(p.get("RuntimeMaxUSec"))
+        if lim is None:
+            lim = usec(p.get("RuntimeMaxUSec"))
+        if lim is None:
+            if el > 4 * 3600 and ("lineage" in u or "end" in u or "verify" in u):
+                warns.append(f"{u} running {hours(el)} without a time limit (no TimeoutStartSec/RuntimeMaxSec)")
+            continue
+        if el >= 0.8 * lim:
+            warns.append(f"{u} running {hours(el)}, {100 * el / lim:.0f} % of its {hours(lim)} limit (started "
+                         f"{p.get('InactiveExitTimestamp', '?')})")
+    # 3b. the watch timer's time-limit fit (scripts/fit_timeouts.py --apply writes fit.json)
+    try:
+        fj = json.load(open(os.path.join(adir, "fit.json")))
+    except (OSError, ValueError):
+        fj = None
+    if isinstance(fj, dict):
+        if not fj.get("ok"):
+            alerts.append(f"fit_timeouts.py --apply failed at {fj.get('ts')}: {str(fj.get('error'))[:200]} (the "
+                          f"archive units' time limits are not being fitted)")
+        elif now - (ep(fj.get("ts") or "") or 0) > 7200:
+            warns.append(f"fit_timeouts.py --apply last ran {fj.get('ts')} (jh-archive-watch.timer stopped?)")
+    # 4. the fast lane's lag check
+    if lag_rc != 0:
+        first = (lines(lag_out) or ["(no output)"])[0]
+        alerts.append(f"archive.sh lag exit {lag_rc}: {first[:200]}")
+    # 5. ended lineages (>= STAMP_FROM): a verified stamp, ok and newer than ended.json, 2 h after the end
+    for e in sorted(os.listdir(os.path.join(root, "runs")) if os.path.isdir(os.path.join(root, "runs")) else []):
+        m = re.fullmatch(r"lineage-(\d+)", e)
+        ended = os.path.join(root, "runs", e, "ended.json")
+        if not m or int(m.group(1)) < STAMP_FROM or not os.path.exists(ended):
+            continue
+        n, em = int(m.group(1)), os.stat(ended).st_mtime
+        age = now - em
+        if age < GRACE:
+            continue
+        wv = os.path.join(os.path.dirname(adir.rstrip("/")), "driver", f"ARCHIVE-WAIVED-lineage-{n}")
+        sp = os.path.join(adir, "verified", f"lineage-{n}.json")
+        why = None
+        try:
+            st = json.load(open(sp))
+        except FileNotFoundError:
+            st, why = None, f"no stamp {sp}"
+        except (OSError, ValueError) as x:
+            st, why = None, f"stamp unreadable ({type(x).__name__})"
+        if st is not None:
+            t_st = ep(st.get("ts") or "") or os.stat(sp).st_mtime
+            if not st.get("ok"):
+                why = "stamp not ok: " + "; ".join(st.get("not_ok_because") or ["ok false"])[:200]
+            elif t_st < em:
+                why = f"stamp {st.get('ts')} is older than ended.json ({iso(em)})"
+        if why and os.path.exists(wv):
+            notes.append(f"lineage {n}: archive not verified ({why}), waived by {wv}: "
+                         f"{open(wv, errors='replace').read().strip()[:160]}")
+        elif why:
+            alerts.append(f"lineage {n} ended {hours(age)} ago and its archive is not verified: {why}")
+    out = {"ts": iso(now), "alerts": alerts, "warns": warns, "notes": notes, "rc": 1 if alerts else 0}
+    tmp = os.path.join(adir, f"health.json.tmp.{os.getpid()}")
+    try:
+        with open(tmp, "w") as f:
+            json.dump(out, f, indent=1); f.write("\n")
+        os.replace(tmp, os.path.join(adir, "health.json"))
+    except OSError:
+        pass
+    for x in alerts:
+        print(f"ALERT: {x}")
+    for x in warns:
+        print(f"WARN: {x}")
+    for x in notes:
+        print(f"note: {x}")
+    print("archive health: OK" if not alerts and not warns else
+          f"archive health: {len(alerts)} alert(s), {len(warns)} warning(s)")
+    sys.exit(1 if alerts else 0)
 PY
 pyh() { python3 -c "$PYH" "$@"; }
 
@@ -1136,7 +1380,11 @@ parse_check_once() {  # prefix localdir running tmp since -> rc; writes $tmp/res
     || { log "parse-check $prefix: listing versions failed"; return 2; }
   PC_PREFIX=$prefix PC_SINCE=$since python3 -c "$PYH" parseplan "$tmp/versions.tsv" "$tmp/inc.txt" "$tmp/keys.jsonl" \
     > "$tmp/plan" || return 2
-  read -r _ _ _ skipped < "$tmp/plan"
+  local pj pm pb t1
+  read -r pj pm pb skipped < "$tmp/plan"
+  t1=$(date +%s)
+  # the time a read-back takes is measured from these two lines (scripts/fit_timeouts.py fits the units' limits to them)
+  log "parse-check $prefix: plan json=${pj:-0} multi=${pm:-0} bytes=${pb:-0} skipped=${skipped:-0} listing_secs=$((t1 - t0))"
   local grp="" cur=""
   flush_chunk() {
     [ ${#inc[@]} -gt 0 ] || return 0
@@ -1150,6 +1398,7 @@ parse_check_once() {  # prefix localdir running tmp since -> rc; writes $tmp/res
     [ ${#inc[@]} -ge 1000 ] && flush_chunk
   done < "$tmp/inc.txt"
   flush_chunk
+  echo "$(( $(date +%s) - t1 ))" > "$tmp/reads_secs"
   PC_PREFIX=$prefix PC_SINCE=$since PC_SKIPPED=${skipped:-0} PC_START=$t0 PC_MARGIN=$PC_MARGIN timeout 600 \
     python3 -c "$PYH" parsecheck "$tmp/keys.jsonl" "$tmp/d" "$local_dir" "$running" \
     "$tmp/result.json" "$tmp/bad.txt" > "$tmp/report"; rc=$?
@@ -1166,14 +1415,15 @@ except Exception:
 }
 
 cmd_parse_check() {
-  local prefix="" fix=0 full=0 local_dir running=0 tmp rc s n stamp since="" first_rc=""
+  local prefix="" fix=0 full=0 local_dir running=0 tmp rc s n stamp since="" first_rc="" pc_t0 reads=0
+  pc_t0=$(date +%s)
   while [ $# -gt 0 ]; do case $1 in --fix) fix=1; shift;; --full) full=1; shift;; *) prefix=${1%/}; shift;; esac; done
   [ -n "$prefix" ] || die "usage: parse-check <prefix> [--full] [--fix]"
   stamp=$ADIR/stamps/$(safe "$prefix").parsecheck
   [ $full = 1 ] || since=$(pc_stamp_read "$stamp")
   [ $full = 0 ] && [ -z "$since" ] && [ -e "$stamp" ] && log "parse-check $prefix: stamp $stamp unreadable; full run"
   [ -n "${AWS_CONFIG_FILE:-}" ] && [ "$AWS_CONFIG_FILE" = "$ADIR/aws-config-fast" ] || use_bw fast
-  local_dir=$(sources | awk -F'|' -v p="$prefix" '$1 == p {print $2; exit}')
+  local_dir=$(sources 2>/dev/null | awk -F'|' -v p="$prefix" '$1 == p {print $2; exit}')
   [ -n "$local_dir" ] || local_dir=$ROOT/$prefix
   case $prefix in runs/lineage-*) [ -d "$local_dir" ] && [ ! -f "$local_dir/ended.json" ] && running=1;; esac
   tmp=$(mktemp -d -p "$ADIR/staging" parse.XXXXXX)
@@ -1197,8 +1447,33 @@ row = {"since": n, "since_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(
 open(sys.argv[2], "w").write(json.dumps(row) + "\n")' "$tmp/result.json" "$stamp.tmp" && mv -f "$stamp.tmp" "$stamp" \
       || log "parse-check $prefix: stamp not written"
   fi
-  log "$(head -1 "$tmp/report" 2>/dev/null || echo "parse-check $prefix: rc=$rc (no report)")$([ $fix = 1 ] && echo " (with --fix)")"
+  reads=$(cat "$tmp/reads_secs" 2>/dev/null || echo 0)
+  log "$(head -1 "$tmp/report" 2>/dev/null || echo "parse-check $prefix: rc=$rc (no report)")$([ $fix = 1 ] && echo " (with --fix)") secs=$(( $(date +%s) - pc_t0 )) reads_secs=${reads:-0}"
   rm -rf --one-file-system -- "$tmp"
+  return $rc
+}
+
+# archive.sh health (jh-archive-gate; overseer, Nov 28 22:25Z: "make a killed or missing sync raise an ALERT"):
+# one `ALERT: ...` line per problem (exit 1), `WARN: ...` lines (exit 0 if no ALERT), then a summary line; the result
+# also goes to $ADIR/health.json (scripts/lineages.py archive_status() shows its first ALERT in LAST.md). ALERT: a failed
+# jh-archive* unit (name, Result, when); a boundary sync that died (archive.log `sync start lane=boundary` without its
+# `sync done`, the journal's timeout if any) or ended with failures, with no complete boundary sync of that lineage
+# since; a collected transient unit's timeout/failure (journal, 48 h); `archive.sh lag` failing; an ended lineage
+# (>= 11) whose stamp archive/verified/lineage-N.json is missing, not ok or older than its ended.json, 2 h after the
+# end (a driver/ARCHIVE-WAIVED-lineage-N file turns that one into a note). WARN: a running jh-archive* unit past 80 %
+# of its time limit, or a lineage sync/verifier running > 4 h without one. Read-only (systemctl show/list-units,
+# journalctl, /proc/locks, the log, the stamps); one health check at a time (health.lock), never re-entered.
+cmd_health() {
+  if [ -n "${JH_ARCHIVE_IN_HEALTH:-}" ]; then echo "archive health: re-entered from a health check; skipped"; return 0; fi
+  export JH_ARCHIVE_IN_HEALTH=1
+  exec 6>"$ADIR/health.lock"
+  if ! flock -n 6; then echo "archive health: another health check is running; skipped"; return 0; fi
+  local out rc
+  out=$(mktemp -p "$ADIR/staging" health.XXXXXX)
+  cmd_lag > "$out" 2>&1; rc=$?
+  timeout 240 python3 -c "$PYH" health "$ADIR" "$ROOT" "$rc" "$out"; rc=$?
+  rm -f "$out"
+  exec 6>&-
   return $rc
 }
 
@@ -1389,6 +1664,7 @@ case "${1:-}" in
   ensure-bucket) shift; cmd_ensure_bucket;;
   lifecycle-check) shift; cmd_lifecycle_check;;
   lag) shift; cmd_lag;;
+  health) shift; cmd_health;;
   compare) shift; cmd_compare "$@";;
   parse-check) shift; cmd_parse_check "$@";;
   sources) sources | column -t -s'|';;
