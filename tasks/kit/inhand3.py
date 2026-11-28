@@ -1,7 +1,7 @@
 """In-hand reorienting, lineage 11 (D99 family 7, era2-l11h-f7): two decisions beyond the carton turn.
 
 Lineage 10's seed library restores every family-7 challenge it met in lineage 10 (end for end via a rest, the relay)
-and not the carton turn of T872/T873 (kit:turn_round). These routines add two more decisions of the same honest kind
+and not the carton turn of the two carton-turning tasks (kit:turn_round). These routines add two more decisions of the same honest kind
 (inhand2's rule, verbatim: a check made before any motion from what the pole camera sees, one fixed sentence with no
 numbers and none of the fast layer's failure keywords, never latched, restored by REGRASP only) whose recovery turns
 the item about another axis than the carton turn's vertical one:

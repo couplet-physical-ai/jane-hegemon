@@ -17,7 +17,7 @@ and 10's tasks import it); the lineage-11 challenges live here and follow tasks/
    the first pulls), never a re-run.
 
 Routines:
-- `make_door_first()` -> DoorFirst: the hinge teacher (articulated.make_hinged, T932's) with one check before the door
+- `make_door_first()` -> DoorFirst: the hinge teacher (articulated.make_hinged, the hinged-door task's) with one check before the door
   is touched: routine_cfg `first` = another door whose edge laps over this one's (a pair of cabinet doors, the second
   leaf's lapping strip in front of the first leaf's free edge). When the pole camera sees that door's handle turned
   less than `free_deg` from its closed pose, the routine stops with `say` (withheld: `kit:<branch>`, default
@@ -26,7 +26,7 @@ Routines:
   kit:unstack, keeps its REPLAN_TO_OBSERVED restore).
 - `make_hold_l11()` -> HoldL11: articulated.make_sequence's teacher whose latch branch `hold_back` (a spring catch held
   drawn with one hand while the other pulls) is restored by REGRASP only (the step-1 `hold` branch also takes
-  REPLAN_TO_OBSERVED and stays as it was for T936/T938).
+  REPLAN_TO_OBSERVED and stays as it was for the two latched-sequence tasks).
 No limits anywhere: nothing clamps a joint, a speed, a force or the workspace.
 """
 from __future__ import annotations

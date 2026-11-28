@@ -4306,7 +4306,7 @@
    "title": "Stand the teak-oil box orange end up in the dispatch tray",
    "batch": "L8 batch 2",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -4529,7 +4529,7 @@
    "title": "Stand the jasmine tea box orange end up in the order tray",
    "batch": "L8 batch 4",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -4555,7 +4555,7 @@
    "title": "Stack the gimp-pin box on the spring box in the job tray",
    "batch": "L8 batch 4",
    "lineage": 9,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place",
     "stack"
@@ -4670,7 +4670,7 @@
    "title": "Seat the needle box in the dispatch drawer insert",
    "batch": "L9 trickle 1",
    "lineage": 9,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -6381,7 +6381,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6501,7 +6501,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6873,7 +6873,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -6954,7 +6954,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7067,7 +7067,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "open/close",
     "push/slide"
@@ -7388,7 +7388,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7415,7 +7415,7 @@
    "family": "articulated",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "open/close"
    ],
@@ -7487,7 +7487,7 @@
    "family": "tool-use",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -7561,7 +7561,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert",
     "reorient/stand-up",
@@ -7590,7 +7590,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "place",
     "sort"
@@ -7623,7 +7623,7 @@
    "family": "wiping-cleaning",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "wipe"
    ],
@@ -7650,7 +7650,7 @@
    "family": "wiping-cleaning",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "wipe"
    ],
