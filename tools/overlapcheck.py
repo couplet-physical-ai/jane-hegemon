@@ -288,7 +288,8 @@ def aggregate(results: list[dict], threshold_mm: float = THRESH_MM, flag_mm: flo
             agg["packages_with_robot_pair"] += 1
         for p in pairs:
             agg["hit_pairs"] += 1
-            agg["hits_by_band"][band(p["worst_mm"])] += 1
+            b = band(p["worst_mm"])
+            agg["hits_by_band"][b] = agg["hits_by_band"].get(b, 0) + 1   # "shallower": only with --threshold-mm < 0.05
             agg["hits_by_kind"][p["kind"]] += 1
             if p["worst_mm"] < -flag_mm:
                 agg["flagged_pairs"] += 1
