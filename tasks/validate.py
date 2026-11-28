@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import ast
 import calendar
+import hashlib
 import json
 import os
 import re
@@ -45,6 +46,13 @@ SEALED = ROOT / "sealed" / "ft-validate"
 CHAMP_HARNESS = Path(os.environ.get("JH_FT_HARNESS", str(ROOT / "sealed" / "agent-widen" / "harness")))
 CHAMP_LIB = ROOT / "libs" / "base-r1"                           # its library (round g0-jane-harness-seed library_in)
 L3_EXAM = REPO / "pack" / "exams" / "lineage-3.json"
+
+
+def out_basename(rdir: str, now_ns: int | None = None) -> str:
+    """A batch --out basename unique to this run: 'out-' + 12 hex of sha256(rdir + start time). The lab names an
+    episode's generated stage dir after the --out basename, so it must never be shared between runs."""
+    t = time.time_ns() if now_ns is None else now_ns
+    return "out-" + hashlib.sha256(f"{rdir}@{t}".encode()).hexdigest()[:12]
 
 
 def wall_caps(budget_s: int | None = None) -> tuple[int, int, str]:
@@ -192,8 +200,14 @@ class Boxed:
             raise RuntimeError(f"mkdir {rdir}: {err[-200:]}")
         if B.rsync(box, str(local / "plan.json"), f"{rdir}/plan.json", 120) != 0:
             raise RuntimeError("rsync plan")
-        cmd = (f"{B.env_prelude(self.commit, self.content)}{boot_export()}; timeout {budget_s} python -u -m {mod} "
-               f"--plan ~/{rdir}/plan.json --out ~/{rdir}/out --lanes {lanes} --port0 {port0} --episode-timeout {ep_s}")
+        # The lab writes each episode's stage under learning/eval/_gen/<basename of --out>/<condition>/: a basename shared
+        # by two batches (every caller's was "out") let two runs of one task + condition + seed on a box rewrite each
+        # other's stage (Nov 28 audit). So the batch gets a per-run basename, a symlink to out/ (results land in out/ as
+        # before; the lab's per-run _gen dir, physical-ai-lab world-l12-gen, makes this belt and braces).
+        oname = out_basename(rdir)
+        cmd = (f"{B.env_prelude(self.commit, self.content)}{boot_export()}; mkdir -p ~/{rdir}/out && "
+               f"ln -sfn out ~/{rdir}/{oname} && timeout {budget_s} python -u -m {mod} "
+               f"--plan ~/{rdir}/plan.json --out ~/{rdir}/{oname} --lanes {lanes} --port0 {port0} --episode-timeout {ep_s}")
         start = (f"nohup setsid bash -c {shlex.quote(cmd)} > ~/{rdir}/batch.log 2>&1 < /dev/null & "
                  f"echo $! > ~/{rdir}/batch.pid; echo started")
         rc, out, err = B.bash(box, start, 60)
