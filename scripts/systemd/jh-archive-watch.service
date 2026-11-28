@@ -21,4 +21,5 @@ ExecStart=-/bin/sh -c 'f=%h/src/jane-hegemon/scripts/fit_timeouts.py; p=/data/ja
 TimeoutStartSec=10min
 Nice=19
 CPUQuota=50%
-MemoryMax=512M
+# 1G: the health check's lag walk (an ended lineage still in the fast set: 4.3M files) fills page cache; 512M was reached on the first run (reclaim, no OOM)
+MemoryMax=1G
