@@ -137,6 +137,27 @@ class Purge(unittest.TestCase):
         self.assertFalse((self.home / "jh/srcs/cLive").exists())   # no live lane names it now
         self.assertIn("jh/src", {x["path"] for x in rep["lines"] if x["do"] == "KEPT"})
 
+    def test_per_run_stage_dirs(self):
+        """physical-ai-lab world-l12-gen (jh-genstage): the batch writes _gen/<lane>/<run tag>/<cond>; the purge still
+        judges and removes the whole _gen/<lane> and the scan names it."""
+        h = self.home
+        gen = h / "jh/lab/b069f37/learning/eval/_gen"
+        for n in ("live-001", "dead-001"):
+            (gen / n / "0123456789/nominal").mkdir(parents=True)
+            (gen / n / "0123456789/nominal/ep_s1.usda").write_text("#usda 1.0\n")
+        old = time.time() - 10 * 3600
+        os.utime(gen / "dead-001", (old, old))
+        rep = self.run_purge(False)
+        self.assertIn("jh/lab/b069f37/learning/eval/_gen/dead-001", self.gone(rep))
+        self.assertFalse((gen / "dead-001").exists())
+        self.assertTrue((gen / "live-001/0123456789/nominal/ep_s1.usda").is_file())
+        self.assertFalse(any("/0123456789" in x["path"] for x in rep["lines"]))
+        r = subprocess.run(["timeout", "60", "python3", "-c", CP.SCAN_PY], capture_output=True, text=True,
+                           env={"HOME": str(h), "PATH": os.environ.get("PATH", "/usr/bin:/bin")})
+        scan = json.loads(r.stdout.split("CELLSCAN ", 1)[1])
+        self.assertIn("jh/lab/b069f37/learning/eval/_gen/live-001", scan["gen"])
+        self.assertFalse(any("0123456789" in g for g in scan["gen"]))
+
     def test_mask(self):
         self.assertEqual(CP.mask(["T001", "T002", "T003"], {"T001"}), "T001 +2 not public")
         self.assertEqual(CP.mask([], set()), "")
@@ -226,6 +247,15 @@ class Sealed(unittest.TestCase):
                      "jh/jane-smoke/x/out/T902-nominal-reg-s960000", "jh/lab/b069f37/robots/T901.txt"):
             self.assertTrue((h / kept).exists(), kept)
         self.assertEqual(self.run_sealed(True)["hits"], [])
+
+    def test_per_run_stage_dir_goes_as_its_lane(self):
+        """world-l12-gen's _gen/<lane>/<run tag>/<cond>/ stage naming a sealed task: the unit is still _gen/<lane>."""
+        d = self.home / "jh/lab/b069f37/learning/eval/_gen/lane-004/abcdef0123/nominal"
+        d.mkdir(parents=True)
+        (d / "ep_s1.usda").write_text("@/x/tasks/T901/isaac/setting.usda@")
+        found = {h["path"]: h["kind"] for h in self.run_sealed(True)["hits"]}
+        self.assertEqual(found.get("jh/lab/b069f37/learning/eval/_gen/lane-004"), "text")
+        self.assertFalse(any("abcdef0123" in p for p in found))
 
     def test_authoring_box_removes_even_in_use(self):
         self.procs.append(subprocess.Popen(["sleep", "60"], cwd=str(self.home / "jh/srcs/cA")))

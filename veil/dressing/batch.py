@@ -19,6 +19,17 @@ from pathlib import Path
 KIT = "tasks.kit.batch"
 
 
+def gen_dir(B, out, cond: str) -> Path:
+    """The episode's generated-stage dir in the lab tree (absolute), the one learning.eval.batch.server_for writes into:
+    the lab's per-run batch.gen_dir(out, cond) = learning/eval/_gen/<out.name>/<run tag>/<cond> (physical-ai-lab
+    world-l12-gen: the run tag is unique per --out realpath, so two runs whose --out dirs share a basename never write
+    the same wrapper), else (an older lab tree) learning/eval/_gen/<out.name>/<cond>. Either way under _gen/<out.name>
+    (a lineage lane's own _gen dir: stage/cellpkg removes it, floor/epsandbox binds it)."""
+    f = getattr(B, "gen_dir", None)
+    rel = f(out, cond) if callable(f) else Path("learning") / "eval" / "_gen" / Path(out).name / cond
+    return Path(B.REPO) / rel
+
+
 def install(B) -> None:
     """Patch learning.eval.batch's server_for (module global, looked up by run_one at call time)."""
     if getattr(B.server_for, "_veil_dressing", False):
@@ -32,7 +43,7 @@ def install(B) -> None:
             from veil import dressing as VD
 
             cond = ((s.get("chaos") or {}).get("name") or "nominal").replace(":", "_")
-            gen = Path(B.REPO) / "learning" / "eval" / "_gen" / Path(out).name / cond
+            gen = gen_dir(B, out, cond)
             stage = str(VD.wrap(stage, lid, gen, repo=Path(B.REPO), tag=f"s{s.get('seed')}"))
         return stage, env
 

@@ -36,7 +36,9 @@ def install_hand(B) -> None:
             from learning.chaos.v2 import ops_hand as H  # noqa: PLC0415
             from learning.chaos.v2.stage import write_layer  # noqa: PLC0415
 
-            gen = Path(B.REPO) / "learning" / "eval" / "_gen" / Path(out).name / "mshand"
+            from veil.dressing.batch import gen_dir  # noqa: PLC0415
+
+            gen = gen_dir(B, out, "mshand")   # the lab's per-run stage dir when it has one (world-l12-gen)
             stage = write_layer(str(stage), str(gen), "mshand", H.hand_usda(),
                                 doc="the person's hand over the episode stage (data.multiscene.batch)")
         return stage, env
