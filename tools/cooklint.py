@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 from collections import Counter
@@ -59,6 +60,26 @@ def compose(pkg: Path, realism: bool, scene_txt: str) -> Path:
     return out
 
 
+OUT = sys.stdout
+
+
+def say(*args) -> None:
+    print(*args, file=OUT, flush=True)
+
+
+def quiet() -> None:
+    """Keep only cooklint's own lines: USD and Isaac write warnings / errors that name prims and files (a composition
+    error, a PhysX parse warning) to fd 1 / 2, so both go to /dev/null and cooklint prints on a saved copy of stdout.
+    Isaac's own kit log file (isaacsim kit/logs) is set to fatal-only."""
+    global OUT
+    sys.stdout.flush()
+    sys.stderr.flush()
+    OUT = os.fdopen(os.dup(1), "w")
+    null = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, 1)
+    os.dup2(null, 2)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("package")
@@ -66,10 +87,21 @@ def main() -> int:
     ap.add_argument("--realism", action="store_true", help="also compose the package's realism layers (highest dressing level present)")
     ap.add_argument("--no-physx", action="store_true")
     ap.add_argument("--threshold-pct", type=float, default=1.0)
+    ap.add_argument("--verbose", action="store_true", help="keep USD / Isaac output (it names prims: never on a sealed package)")
     a = ap.parse_args()
+    if not a.verbose:
+        quiet()
+    try:
+        return run(a)
+    except Exception as ex:   # noqa: BLE001  (the message may name a prim or a file: only its type is printed)
+        say(f"cooklint: failed ({type(ex).__name__}); re-run with --verbose on a non-sealed package to see why")
+        return 3
+
+
+def run(a) -> int:
     pkg = Path(a.package)
     if not (pkg / "isaac" / "setting.usda").exists():
-        print("cooklint: no isaac/setting.usda in the package")
+        say("cooklint: no isaac/setting.usda in the package")
         return 2
     scene_txt = 'def PhysicsScene "PhysicsScene"\n    {\n    }'
     if a.lab:
@@ -82,7 +114,7 @@ def main() -> int:
     if physx:
         try:
             from isaacsim import SimulationApp
-            app = SimulationApp({"headless": True})
+            app = SimulationApp({"headless": True, "extra_args": ["--/log/fileLogLevel=fatal", "--/log/outputStreamLevel=fatal"]})
         except Exception:   # noqa: BLE001
             physx = False
     import numpy as np
@@ -135,18 +167,18 @@ def main() -> int:
             cooked.append((p, apx, dyn))
             continue
         kinds[(f"other {tn}", dyn)] += 1
-    print("cooklint: colliders", sum(kinds.values()))
+    say("cooklint: colliders", sum(kinds.values()))
     for (k, d), n in sorted(kinds.items()):
-        print(f"  {n:6d}  {k}, {d}")
-    print("cooklint: cooked by PhysX (mesh colliders):", len(cooked))
+        say(f"  {n:6d}  {k}, {d}")
+    say("cooklint: cooked by PhysX (mesh colliders):", len(cooked))
     if unresolved:
-        print("cooklint: composition errors (e.g. a dressing mirror not linked on this machine):", unresolved)
+        say("cooklint: composition errors (e.g. a dressing mirror not linked on this machine):", unresolved)
     if not physx:
-        print("cooklint: PhysX loss not measured (no Isaac here, or --no-physx)")
+        say("cooklint: PhysX loss not measured (no Isaac here, or --no-physx)")
         return 0
     meas = [c for c in cooked if c[1] in ("convexHull", "convexDecomposition")]
     if not meas:
-        print(f"cooklint: convex colliders measured: 0; losing > {a.threshold_pct:g} %: 0; max loss %: n/a")
+        say(f"cooklint: convex colliders measured: 0; losing > {a.threshold_pct:g} %: 0; max loss %: n/a")
         app.close()
         return 0
     import omni.physx
@@ -204,8 +236,8 @@ def main() -> int:
             continue
         lose = sum(1 for x in L if x < -a.threshold_pct)
         note = "" if apx == "convexHull" else " (decomposition vs the authored mesh's hull: an approximation by design)"
-        print(f"cooklint: {apx} measured: {len(L)}; losing > {a.threshold_pct:g} %: {lose}; max loss %: {max(0.0, -min(L)):.2f}{note}")
-    print("cooklint: not reported by PhysX:", sum(1 for r in rows if r[4] is None))
+        say(f"cooklint: {apx} measured: {len(L)}; losing > {a.threshold_pct:g} %: {lose}; max loss %: {max(0.0, -min(L)):.2f}{note}")
+    say("cooklint: not reported by PhysX:", sum(1 for r in rows if r[4] is None))
     app.close()
     return 0
 
