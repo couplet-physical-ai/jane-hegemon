@@ -40,3 +40,30 @@ A family score measures Jane's decisions and recoveries on top of a scripted mot
 - gen 1: **void** (D113 rule 3): operator void (overseer ruling Nov 27): apparatus: teacher leak. lineages/diagnosis.md (commit a6615d22) put two first-time dev tasks' stop situations in plain words into the drafter's dossier (pack readDiagnosis -> gens/gen-1/dossier.md); the drafter wrote them into g1-189d7ae3b18e99b4's night text; no promotion, the champion is not retained, the plateau count does not move; its candidates go to the next generation
 - gen 2: **promoted** g2-77aae20fee97cc56 "untyped-failures-change-something-first" (ΔO +0.216, ΔF -)
 <!-- /lineages.py: verdicts -->
+
+## Ended — Nov 28, 18:15Z: ADOPTED
+
+<!-- lineages.py: lineage-11 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **First-time score F** (tasks Jane never saw before; L2 off): held-out 0.972 vs the seed 0.694; dev: seed gen 0 0.501, final champion 0.928 (9 dev / 7 held-out task(s), R 2). F_ref (D83 frozen reference, same dev cells) 0.391: F − F_ref +0.537. F held-out by lineage: 7 0.909, 9 0.955, 11 0.972; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)
+- **Era 2 held-out by family** (the final; D99): O 0.903 vs the seed 0.764; pick-and-place O 0.854 (K 0.833, F 0.875) vs the seed 0.854; insertion and assembly O - (K -, F -) vs the seed -; articulated objects O - (K -, F 1.000) vs the seed -; tool use O - (K -, F 1.000) vs the seed -; wiping and cleaning O - (K -, F 1.000) vs the seed -; in-hand reorienting O - (K -, F 1.000) vs the seed -; precise lab handling O - (K -, F 1.000) vs the seed -; long multi-step jobs O - (K -, F 0.917) vs the seed -.
+  A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion (D99 notes 6-7).
+- **Stop**: `operator: D99 era-2 step end rule (D99 era 2 step 3: the lineage ends at gen 1's verdict (final if promoted)): lineage 11 gen 2 promoted the champion -> lineage 11 ends at this verdict (the final runs: it promoted); lineage 12 seeds from lineage 11 champion g2-77aae20fee97cc56 "untyped-failures-change-something-first" + its night-0 library `243b26b7a8cc3d33` (D99), adopted or not` after gen 2.
+- **Promotions**: gen 2 `g2-77aae20fee97cc56` "untyped-failures-change-something-first".
+- **Final**: ADOPTED by the final: dev_gain ok (delta 0.216, one-sided 90% lower 0.213 (CI90 0.211..0.221)); guard ok (0.9104 vs seed 0.9104 - 0.05); heldout_score ok (objective 0.9028 (known 0.833, first_time 0.972) vs seed 0.7639 (known 0.833, first_time 0.694)); heldout_categories ok ((no categories)); dev_parts ok (known delta 0.006, lower 0.001; first_time delta 0.427, lower 0.421); heldout_parts ok (known delta 0, lower 0; first_time delta 0.278, lower 0.278); pack_dev ok (ok); pack_heldout ok (ok).
+- **Next**: lineage 12, frozen and started by the driver.
+
+### Sealed final record (Hegemon, operator; overseer-ordered, Nov 28)
+- **Report** (aggregates only): [`FINAL.md`](FINAL.md): with and without the 2 sealed tasks whose imported kit module
+  held a gen-1 leaked phrase, the dev-vs-sealed gap, the provenance of gen 2's draft, and the world-artifacts note.
+- **With / without** (first-time held-out F): all 7 sealed tasks: champion 0.972 vs seed 0.694 (+0.278); without the
+  2: 0.962 vs 0.731 (+0.231). The adoption holds on both.
+- **Dev vs sealed gap** (dev F − sealed F, champion): 0.928 − 0.972 = −0.044 (sealed higher; the sealed set is easier
+  for both arms, so the paired gain is the figure to read: dev +0.427, sealed +0.278).
+- **World artifacts** (qualify absolute scores, change no verdict; FINAL.md "World-artifacts note"): 240 Hz step
+  artifacts; the solver flag `physxScene:enableExternalForcesEveryIteration` unauthored (lane-hold friction ~0.85 of
+  converged, half of Coulomb only under applied loads; the two-hand finger pump); the robot's convex hulls cooked
+  0.03-10 % small (pads 0.2-0.4 mm median, arm links up to 0.44 mm); the task kit's colliders are exact shapes. All
+  three are corrected in lineage 12's world.
+- The champion's harness becomes `jane/` (the seed of lineage 12) at the 11 -> 12 boundary, by the driver.
