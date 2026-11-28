@@ -3866,6 +3866,7 @@ export default function janePack(): Pack {
   // gate's comparison for every arm (pack/invalidgate.ts); it needs the night gate (the only gate that sees every arm)
   const invalidGate: InvalidGate | undefined = invalidGateFor(examFile as { invalid_task_gate?: unknown });
   if (invalidGate && !nightGate) throw new Error("exam invalid_task_gate needs night_gate (the comparison it filters)");
+  const invalidLogged = new Set<string>();
   const nullFrom = nullCandidateFrom(examFile as { null_candidate?: unknown });
   const candidatesTested = candidatesTestedOf(examFile as { candidates_tested?: unknown });
   /** era2-l11-gate-fix (review item 8a, exam candidates_tested): the pack's screen failed in this generation: nothing is
@@ -4294,7 +4295,9 @@ export default function janePack(): Pack {
     const d = nightGateDecision({ runDir, gen, id, nullId, cand, inc, exam, rule, g, onNights: Array.isArray(lean) ? lean.length : null,
       secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }), ...(invalidGate ? { invalidGate } : {}) });
     const inv = d.record.invalid_tasks as InvalidTasks | undefined;
-    if (inv && (inv.dropped.length || inv.uncounted.length)) {
+    const invKey = `${runDir}#${gen}#${id}#${JSON.stringify(inv?.dropped.map((x) => x.task) ?? [])}`;
+    if (inv && (inv.dropped.length || inv.uncounted.length) && !invalidLogged.has(invKey)) {
+      invalidLogged.add(invKey);   // once per candidate, generation, drop set and process (the gate can be asked again)
       try {   // the generation report's lines (reporting; the record in gens/gen-K/night-gate.json holds every count)
         const ts = new Date().toISOString();
         appendFileSync(join(runDir, "lineage.log"), invalidTaskLines(inv, gen, id).map((l) => `${ts} ${l}\n`).join(""));
