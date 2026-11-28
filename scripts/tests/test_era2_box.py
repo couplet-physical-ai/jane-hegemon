@@ -49,7 +49,7 @@ class Base(unittest.TestCase):
         d = Path(self.tmp.name)
         (d / "status.json").write_text(json.dumps(status(int(time.time()))))
         self.env = {"ERA2_DIR": str(d / "era2"), "ERA2_STATUS": str(d / "status.json"), "ERA2_NO_REFRESH": "1",
-                    "ERA2_TIE_SHUTOFF": "0"}
+                    "ERA2_TIE_SHUTOFF": "0", "ERA2_KEEP_TAGS": "0"}
         self.old = {k: os.environ.get(k) for k in [*self.env, "JH_LAB_SRC"]}
         os.environ.update(self.env)
         self.t = time.time()
@@ -332,6 +332,59 @@ class ShutoffTie(Base):
             os.environ["ERA2_TIE_SHUTOFF"] = "0"
         self.assertEqual(rc, 0)
         self.assertEqual(len(seen), 1)
+
+
+class KeepTagsAfterBooking(Base):
+    """Nov 28 (setsk-1 auto-offed at its tag under live bookings): a successful `book` runs the fleet keeper for its
+    box (`python3 -m fleet keep-tags --box ID`, detached); a keeper that cannot start never fails the booking."""
+
+    def setUp(self):
+        super().setUp()
+        os.environ.update({"ERA2_TIE_SHUTOFF": "1", "ERA2_KEEP_TAGS": "1"})
+        self.spawned = []
+        self._tie = mock.patch.object(E, "tie_shutoff", lambda box, expiry: "x")
+        self._tie.start()
+
+    def tearDown(self):
+        self._tie.stop()
+        super().tearDown()
+
+    def test_book_triggers_the_keeper_for_its_box(self):
+        with mock.patch.object(E, "_keeper_spawn", self.spawned.append):
+            rc, out = self.book("w1", US1, 1)
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.spawned, [US1])
+        with mock.patch.object(E, "_keeper_spawn", self.spawned.append):
+            self.assertNotEqual(self.book("w2", US1, 99)[0], 0)          # a refused booking: no keeper
+        self.assertEqual(self.spawned, [US1])
+
+    def test_keeper_failure_never_fails_the_booking(self):
+        def boom(box_id):
+            raise OSError("no fork")
+        with mock.patch.object(E, "_keeper_spawn", boom):
+            rc, out = self.book("w1", US1, 1)
+        self.assertEqual(rc, 0)
+        self.assertIn("booked", out)
+
+    def test_spawn_command_is_detached_fleet_keep_tags(self):
+        seen = []
+
+        class P:
+            def __init__(self, argv, **kw):
+                seen.append((argv, kw))
+        with mock.patch.dict(os.environ, {"FLEET_DIR": self.tmp.name}), mock.patch.object(E.subprocess, "Popen", P):
+            E.keep_tags_spawn(US1)
+        argv, kw = seen[0]
+        self.assertEqual(argv[0:2], ["timeout", "300"])
+        self.assertEqual(argv[3:], ["-m", "fleet", "keep-tags", "--box", US1])
+        self.assertTrue(kw["start_new_session"])
+        self.assertIs(kw["stdin"], subprocess.DEVNULL)
+
+    def test_disabled_by_env(self):
+        os.environ["ERA2_KEEP_TAGS"] = "0"
+        with mock.patch.object(E, "_keeper_spawn", self.spawned.append):
+            self.assertEqual(self.book("w1", US1, 1)[0], 0)
+        self.assertEqual(self.spawned, [])
 
 
 class HeldBookings(Base):
