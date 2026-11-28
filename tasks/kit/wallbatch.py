@@ -112,7 +112,7 @@ def expected_call_logs(spec: dict) -> list[str] | None:
 def _call_wall_s(r: dict) -> tuple[float, str]:
     """(the wall seconds a call row blocked the episode, its class): blocking / async (not counted) / injected (no
     real call: an injected outage or 429 skips it) / unmeasured (no latency: the library's own bookkeeping rows, e.g.
-    an L1 hold, accept or default decide) / in_flight (a row marked `in_flight: true`, i.e. a call log written as each
+    an L1 hold, accept or default decide) / failed (ok false or an error: not counted, see below) / in_flight (a row marked `in_flight: true`, i.e. a call log written as each
     call starts; no writer does that today)."""
     if r.get("in_flight") is True:
         return 0.0, "in_flight"
@@ -120,6 +120,12 @@ def _call_wall_s(r: dict) -> tuple[float, str]:
         return 0.0, "async"        # the async Jev monitor (AsyncJev): the sim steps on while it runs
     if r.get("injected") in ("outage", "r429"):
         return 0.0, "injected"
+    if r.get("ok") is False or r.get("error"):
+        # a FAILED call (Hegemon Nov 28): an outage, a 429, a transport timeout - real or injected, which the lab's
+        # records cannot tell apart today (they drop `injected` and `latency_ms_wall`) - is not the policy's own
+        # compute; its wall time is left on the apparatus side (the ruling: when unsure, apparatus). A parse failure
+        # of a model answer also lands here: an undercount of policy time, the same direction.
+        return 0.0, "failed"
     v = r.get("latency_ms_wall", r.get("latency_ms"))
     if v is None:
         return 0.0, "unmeasured"

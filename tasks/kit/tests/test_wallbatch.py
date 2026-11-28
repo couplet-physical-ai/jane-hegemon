@@ -182,6 +182,20 @@ class Split(unittest.TestCase):
         self.assertIn("2 async monitor, 1 injected", " ".join(r["accounting"]["sources"]["policy"]))
         self.assertIn("undercount", r["accounting"]["sources"]["not_counted"])
 
+    def test_failed_call_time_is_not_policy(self):
+        # Hegemon Nov 28: a failed call (ok false / an error: an outage or a timeout, real or injected - the lab's
+        # records cannot tell) is not the policy's compute. Same as the policy-heavy cell, but the 6,000 s Jane call
+        # failed: policy 6004.5 s, apparatus 8515.5 > 3122 allowance -> apparatus (retried), never a scored failure.
+        calls = [{"kind": "decide", "src": "l2j", "latency_ms": 6_000_000.0, "ok": False, "error": "TimeoutError"},
+                 {"kind": "decide", "src": "l2", "latency_ms": 5_000_000.0}, {"kind": "monitor", "src": "l1", "latency_ms": 1000.0},
+                 {"kind": "hold", "src": "l2", "latency_ms": 999_000.0}]
+        with tempfile.TemporaryDirectory() as t:
+            sp = _cut_dir(Path(t), HOOKED, 100.0, plan_ms=[1000.0, 2000.0], calls=calls, server_mode="paused")
+            r = self._mark(sp, env={"LAB_BOOT": "paused"})
+        self.assertNotEqual(r["timed_out_cause"], "policy")
+        self.assertEqual(r["policy_s"], 6004.5)
+        self.assertFalse(r["valid"])
+
     def test_slow_sim_is_apparatus(self):
         # 300 sim s in 14,520 s wall with 60 s of policy: 14458.5 s apparatus > 85 + 300 x 30.37 = 9196
         with tempfile.TemporaryDirectory() as t:
