@@ -489,11 +489,13 @@ class Scanner:
                 arm = stage.GetPrimAtPath(f"/World/Bench/{side}_arm")
                 if arm and arm.GetVariantSets().HasVariantSet("control"):
                     arm.GetVariantSets().GetVariantSet("control").SetVariantSelection("anvil_teleop")
+            self.reported = 0
             for path, p in idx["bodies"].items():
                 q = stage.GetPrimAtPath(path)
                 if q.IsInstanceProxy():
                     continue
                 self._report(q)
+                self.reported += 1
 
     def _report(self, q):
         from pxr import Gf, PhysxSchema, Sdf, UsdPhysics   # noqa: PLC0415
@@ -712,10 +714,16 @@ def controls(sc: "Scanner", task_dir: Path) -> list[dict]:
     # a prop through the robot's right hand: a 30 mm cube centred on the hand link's origin
     idx0 = sc._index(stage)
     hand = sorted(b for b in idx0["bodies"] if b.startswith("/World/Bench/right_arm") and re.search(r"(^|_)(hand|link_?6)$", b.rsplit("/", 1)[-1]))
+    lhand = sorted(b for b in idx0["bodies"] if b.startswith("/World/Bench/left_arm") and re.search(r"(^|_)(hand|link_?6)$", b.rsplit("/", 1)[-1]))
     if hand:
         hp = UsdGeom.Xformable(stage.GetPrimAtPath(hand[0])).ComputeLocalToWorldTransform(0).ExtractTranslation()
         with Usd.EditContext(stage, stage.GetSessionLayer()):
             cube("/World/Props/ctl_robot", (hp[0], hp[1], hp[2]), (0.03, 0.03, 0.03), body=True)
+    if lhand:   # a STATIC cube through the left hand: robot link vs setting at load (the setting side carries no report)
+        lp = UsdGeom.Xformable(stage.GetPrimAtPath(lhand[0])).ComputeLocalToWorldTransform(0).ExtractTranslation()
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            UsdGeom.Xform.Define(stage, "/World/Setting/ctl_rs")
+            cube("/World/Setting/ctl_rs/c", (lp[0], lp[1], lp[2]), (0.03, 0.03, 0.03))
     cache = UsdUtils.StageCache.Get()
     sid = cache.Insert(stage).ToLongInt()
     got: dict = {}
@@ -746,6 +754,11 @@ def controls(sc: "Scanner", task_dir: Path) -> list[dict]:
         ok = (v is None) if exp is None else (v is not None and abs(v[0] - exp) < 0.01)
         out.append({"name": name, "expect_mm": exp, "got_mm": None if v is None else round(v[0], 4),
                     "sides": None if v is None else f"{v[1]}-{v[2]} pass {v[3]}", "ok": ok})
+    rs = [(k, v) for k, v in got.items() if any("ctl_rs" in s for s in k) and "robot" in (v[1], v[2])]
+    out.append({"name": "static cube through the left hand (robot link vs setting, depth not calibrated)", "expect_mm": "< 0",
+                "got_mm": round(min(v[0] for _, v in rs), 4) if rs else None,
+                "sides": f"{len(rs)} robot-link pair(s); bodies with a report {sc.reported} of {len(idx['bodies'])}",
+                "ok": bool(rs)})
     rv = [(k, v) for k, v in got.items() if any("ctl_robot" in s for s in k) and "robot" in (v[1], v[2])]
     out.append({"name": "prop through the right hand (robot pair, depth not calibrated)", "expect_mm": "< 0",
                 "got_mm": round(min(v[0] for _, v in rv), 4) if rv else None,
@@ -753,7 +766,8 @@ def controls(sc: "Scanner", task_dir: Path) -> list[dict]:
                 "ok": bool(rv) and kind_of(rv[0][1][1], rv[0][1][2]) == "articulated-link"})
     expected = ("ctl_ss_", "ctl_pp_", "ctl_ps", "ctl_robot")
     stray = [k for k, v in got.items() if any("ctl_" in s for s in k) and v[0] < -THRESH_MM
-             and not (sum(any(e in s for e in expected) for s in k) == 2 or ("ctl_robot" in " ".join(k)))]
+             and not (sum(any(e in s for e in expected) for s in k) == 2 or ("ctl_robot" in " ".join(k))
+                      or ("ctl_rs" in " ".join(k)))]
     out.append({"name": "control cubes touching anything else (must be none)", "expect_mm": "-", "got_mm": len(stray),
                 "sides": "; ".join(" <-> ".join(k) for k in stray[:3]), "ok": not stray})
     other = [(k, round(v[0], 3)) for k, v in got.items() if not any("ctl_" in s for s in k) and v[0] < -THRESH_MM]
