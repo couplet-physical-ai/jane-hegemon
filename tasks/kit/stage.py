@@ -182,6 +182,12 @@ def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
         raise ValueError(f"{task['id']}: actuators = {act!r} needs a lab pin whose robots/openyam_cell.usda has the "
                          f"actuators variant set with the drive envelope (physical-ai-lab b36dd39 or later)")
     pads_line = (f'\n            string actuators = "{act}"' if act else "") + pads_line
+    # task.json "pad_pairs" (lineage 12, l12-world/padmu.md part 5): {class: [item, ...]} = the items whose finger-pad
+    # pair is the class's sourced value (tasks.kit.padpairs; the cell's pad_pairs variant + collision groups, physical-ai-
+    # lab world-l12-padmu). Absent: the stage text is unchanged.
+    from .padpairs import bench_overs, bench_variant_line   # noqa: PLC0415
+    pads_line += bench_variant_line(task, cell)
+    pp_overs = bench_overs(task, cell)
     props = []
     jov = {}
     if lay.get("joints"):   # D99 family 3: a condition's joint drive changes (tasks.kit.articulated); none = as before
@@ -267,7 +273,7 @@ def Xform "World"
     {{
         float xformOp:rotateZ = {yaw}
         double3 xformOp:translate = ({bx}, {by}, 0)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]{pp_overs}
     }}
 
     over "Props"

@@ -881,5 +881,11 @@
   "dropped": null,
   "kit_sha_note": "checks 1,4,5 (22:05Z) and the reference (21:33Z) ran with kit 1452f9e8454a1b76; the canary-only re-runs at 22:52Z re-hashed tasks/kit after a rebase that brought other families' additive kit files (1f0853e76e1c960f); tasks/kit/articulated.py and routine.py are unchanged between the two"
  },
- "pool": "ready"
+ "pool": "ready",
+ "pad_pairs": {
+  "paper": [
+   "castor_box",
+   "clip_box"
+  ]
+ }
 }

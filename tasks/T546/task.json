@@ -466,5 +466,10 @@
   "passed": false,
   "dropped": "withdrawn without a canary window: its room (ceramics studio glaze-and-clay store after hours) was not admitted (T542, the room's first task, failed D86 pooled 11/7)"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "cone_carton"
+  ]
+ }
 }

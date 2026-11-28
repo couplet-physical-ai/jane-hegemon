@@ -414,5 +414,11 @@
   "passed": false,
   "dropped": "check 2 (champion) failed: task mean 0.0 on 14 valid episodes (2 had no result before the batch budget). The mainline stops at 'the place is not empty' in 8 episodes (its place check reads the bin's walls / the stale bag as an occupant), 'no arm reaches both a grasp and a release' in 3, and trips the pre-grasp capacity check in 2. Teacher: nominal 1.0/0.5, v:stale 0.5/0.5 (learnability passed), seed check ok, canary not run."
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "old_bag",
+   "rx_carton"
+  ]
+ }
 }

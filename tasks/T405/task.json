@@ -538,5 +538,10 @@
   "passed": false,
   "dropped": "check 3 (canary, rule relative-v2+floor) failed in a deciding window: all 6 task probes questioned reality (staged / rendered / possibly simulated: clean, evenly lit, few textures, no clutter; none singles out the kitchen pass), the same-window P4a control 4/6 by the manual review (<= 4: the window decides; d fails). Teacher 1.0 on all four scenarios, champion 0.50 (nominal 1.0, v:taken 0.0), seed check ok."
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "soup_cup"
+  ]
+ }
 }

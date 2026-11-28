@@ -529,5 +529,10 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "pad_pairs": {
+  "paper": [
+   "vial_shipper"
+  ]
+ }
 }

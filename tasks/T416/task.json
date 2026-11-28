@@ -553,5 +553,10 @@
   "passed": false,
   "dropped": "dressing level 2 (D55, iteration 2): check 2 failed with the D58 restore key: champion 0.0 on 16 (the 8 v:taken episodes all gt_fail box_off_the_counter; all 8 nominal episodes held at the pre-grasp by the hand monitor to the time limit, counted as failures). The hold frames show the setting's own warm-lit flour-dusted counter (the robot's fingers skin-toned under it), no dressing object in view: the scene stands, not re-tuned. Teacher 1.0 on every scenario, seed check ok. No canary. (A first champion run, 20261118T2205Z, lost every cell to ports held by an earlier batch's orphan servers and to the box's shutoff; partial results kept in champion-partial.)"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "paper_bag"
+  ]
+ }
 }

@@ -478,5 +478,10 @@
   "passed": false,
   "dropped": "withdrawn without a canary window: its room (hop merchant's store at night, new, dim warm) was not admitted, its first task T573 failed the D86 pooled canary (11 vs 7 over 12 + 12); the second task's W1 waits on the room's verdict (brief), as T546, T555 and T513. Box part passed: teacher 1.0 on every cell, D83 reference 0.50 (16 cells), phantom 0 %, luma 75.9"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "cone_carton"
+  ]
+ }
 }

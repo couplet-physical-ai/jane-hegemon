@@ -689,5 +689,10 @@
   "passed": false,
   "dropped": "not validated further: its room (the loading dock at level 4) failed its second canary window (T478: W1 3/6 vs 3/6 pass, W2 6/6 vs 3/6 fail), and room-first authoring puts tasks only in passing rooms; box checks passed (teacher 1.0 all, reference 0.50, phantom ok)"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "film_case"
+  ]
+ }
 }

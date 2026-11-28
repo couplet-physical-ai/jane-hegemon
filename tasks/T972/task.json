@@ -838,5 +838,10 @@
   "checks_box": "i-0996adfdaa0cda44a (jh-jh-era2-f7-known-1, g7.8xlarge, us-east-1), lab 687fe6d, run sealed/ft-validate/T972/20261123T2129Z",
   "reference_box": "i-0996adfdaa0cda44a (jh-jh-era2-f7-known-1, g7.8xlarge, us-east-1), lab 687fe6d, run sealed/ft-validate/T972/reference/20261123T2130Z",
   "confirmed": "confirmed at 936e765 (lab main b069f37 = 936e765 + docs only; pool-2 i-0c7b4c12aa47986e6, g6e.8xlarge): 10/12 vs 10/12 at 687fe6d (same seeds; the same two cells fail both times, v:blocked/reg s960097 and v:blocked/hard s960117: carton not in the kit tray; nominal, v:facing, v:blocked x reg, hard x offsets 16, 17); non-gating"
+ },
+ "pad_pairs": {
+  "paper": [
+   "bag_box"
+  ]
  }
 }

@@ -284,5 +284,11 @@
    "roughness": 0.3,
    "clearcoat": 0.5
   }
- ]
+ ],
+ "pad_pairs": {
+  "paper": [
+   "bulk_carton",
+   "sku_carton"
+  ]
+ }
 }

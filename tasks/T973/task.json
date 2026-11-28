@@ -837,5 +837,10 @@
   "checks_box": "i-0996adfdaa0cda44a (jh-jh-era2-f7-known-1, g7.8xlarge, us-east-1), lab 687fe6d, run sealed/ft-validate/T973/20261123T2242Z",
   "reference_box": "i-0ddb65a7dbe317504 (jh-jh-era2-contact-1, g7.8xlarge, us-east-2), lab bca04ad, run sealed/ft-validate/T973/reference/20261123T2237Z",
   "confirmed": "confirmed at 936e765 (lab main b069f37 = 936e765 + docs only; pool-2 i-0c7b4c12aa47986e6, g6e.8xlarge): 12/12 vs 12/12 at 687fe6d (same seeds; nominal, v:facing, v:blocked x reg, hard x offsets 16, 17); non-gating"
+ },
+ "pad_pairs": {
+  "paper": [
+   "filter_box"
+  ]
  }
 }

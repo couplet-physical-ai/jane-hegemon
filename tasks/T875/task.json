@@ -2696,5 +2696,10 @@
     "apparatus_replaced": 0
    }
   }
+ },
+ "pad_pairs": {
+  "paper": [
+   "tape_carton"
+  ]
  }
 }
