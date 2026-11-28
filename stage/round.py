@@ -2087,7 +2087,24 @@ def episode_counts(rows: list[dict | None]) -> dict:
              and not isinstance(r.get("cap_turn_past_seat_deg"), bool)]
     if turns:   # a cap task's judge wrote the cap's turn past its seat (blowup_check v2 reads it): the cell's largest
         out["cap_turn_past_seat_deg_max"] = round(max(turns), 2)
+    to = timed_out_counts(ran)
+    if to:      # episode_wall (L12 boundary): the cell's TIMED-OUT attempts per cause (absent when none was cut)
+        out["timed_out"] = to
     return out
+
+
+def timed_out_counts(rows: list[dict]) -> dict:
+    """episode_wall (stage/wallcap.py "TIMED-OUT split"): {cause: n} over the rows' TIMED-OUT attempts (lane rows carry
+    `timed_out_attempts`, every attempt of the cell; a row without it counts its own cause once); {} when none."""
+    out: dict = {}
+    for r in rows:
+        att = r.get("timed_out_attempts")
+        if isinstance(att, dict) and att:
+            for c, n in att.items():
+                out[c] = out.get(c, 0) + int(n or 0)
+        elif r.get("timed_out_cause"):
+            out[r["timed_out_cause"]] = out.get(r["timed_out_cause"], 0) + 1
+    return {c: n for c, n in sorted(out.items()) if n}
 
 
 def to_runscores(off_rows: list[dict], on_rows: list[dict], tag: str, overhead_usd: float = 0.0) -> list[dict]:
@@ -2153,6 +2170,12 @@ def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str,
                      if r and isinstance(r["metrics"].get("cap_turn_past_seat_deg_max"), (int, float))]
             if turns:
                 m["cap_turn_past_seat_deg_max"] = max(turns)
+            to: dict = {}
+            for r in rs:   # episode_wall: the cell's TIMED-OUT attempts per cause, over every night
+                for c, k in ((r or {}).get("metrics", {}).get("timed_out") or {}).items():
+                    to[c] = to.get(c, 0) + int(k or 0)
+            if to:
+                m["timed_out"] = dict(sorted(to.items()))
         if night_ids is not None:
             m["night_ids"] = list(night_ids)
         if valid:

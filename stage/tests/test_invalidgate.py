@@ -59,7 +59,7 @@ class Counts(unittest.TestCase):
 
     def test_nights_sum(self):
         n0 = [_row("a/x/reg", 0), _row("b/x/reg", 0)]
-        n1 = [_row("a/x/reg", 0, False, invalid_reason="timed out: wall cap 14520 s (lineage 12 episode_wall 480x64)"),
+        n1 = [_row("a/x/reg", 0, False, invalid_reason="timed out (apparatus): wall cap 14520 s (lineage 12 episode_wall 480x64)"),
               _row("b/x/reg", 0)]
         n2 = [_row("a/x/reg", 0, False, invalid_reason="apparatus: integrity: tether_intact false"),
               _row("b/x/reg", 0, False, cutoff=True, invalid_reason="night cutoff")]
@@ -67,7 +67,7 @@ class Counts(unittest.TestCase):
             rs = R.to_runscores_nights([n0, n1, n2], [], "g1-x-dev")
         a, b = rs
         self.assertEqual((a["metrics"]["episodes"], a["metrics"]["episodes_invalid"]), (3, 2))
-        self.assertEqual(a["metrics"]["invalid_reason"], "timed out: wall cap 14520 s (lineage 12 episode_wall 480x64); "
+        self.assertEqual(a["metrics"]["invalid_reason"], "timed out (apparatus): wall cap 14520 s (lineage 12 episode_wall 480x64); "
                                                          "apparatus: integrity: tether_intact false")
         self.assertEqual((b["metrics"]["episodes"], b["metrics"]["episodes_invalid"]), (2, 0))   # the cut-off never ran
         self.assertFalse(a["valid"])

@@ -9,15 +9,35 @@ when the cap cuts it there is no result.json, the batch records "no result (time
 episode AGAIN in the same dir (and a resumed batch once more), and the final row says nothing of the cap. Here every
 subprocess.run of the batch process is wrapped: an episode run that `timeout` ended (exit 124, or the run's own
 TimeoutExpired, or 137 at or past the cap) or that the lane's stall watchdog killed (its STALLS line names the spec)
-leaves a result.json {valid: false, timed_out: true, wall_cap_s, wall_s, invalid_reason "timed out: ..."}. The lab batch
-then returns that row as final (not infra), a resumed batch counts it finished, and stage/lanes.py sees an INVALID row
-with the reason (any retry of its own runs in a fresh dir). Nothing else changes: every other subprocess call, every
+leaves a result.json {timed_out: true, timed_out_cause, wall_cap_s, wall_s, the accounting; INVALID with reason
+"timed out (apparatus): ..." / "timed out (unattributed; treated as apparatus): ...", or a scored failure when the
+policy ran out of time (below)}. The lab batch then returns that row as final (not infra), a resumed batch counts it
+finished, and stage/lanes.py sees the row (an INVALID one is retried in a fresh dir; a policy-caused one is final). Nothing else changes: every other subprocess call, every
 episode that wrote its own result, and the inner module are untouched. Stdlib only.
+
+The cut is split by the EPISODE'S OWN time accounting (overseer ruling Nov 28 ~11:45Z; rule, numbers and sources in
+stage/wallcap.py, the constants below are the same values, a test pins them):
+- policy_s = the policy's own wall time from the episode dir: every call log (*calls*.jsonl: each BLOCKING call's
+  latency; an async monitor row, kind monitor not answered by the library inline, is not blocking: the sim stepped
+  on meanwhile) + the planner's plan_ms (episode.log) + the "planners ready in X s" setup line. Unlogged policy
+  compute (perception, the executor's own work, a drawn latency that replaced a longer real call) is NOT counted: an
+  undercount, biased toward apparatus, which the ruling prefers when unsure;
+- sim_reached_s = the last sim time episode.log logged ("[t=...]"); apparatus_s = wall_s - policy_s;
+- allowance_s = SETUP_S + sim_reached_s x R_APP (R_APP: the worst measured apparatus wall s per sim s at 480 x 64 on a
+  full 6-lane box, x 1.25);
+- POLICY iff the accounting is complete (sim time logged, and the call logs the policy kind should leave are there)
+  and apparatus_s <= allowance_s: a SCORED FAILURE (valid true, success false, failure_mode "timed_out_policy"), never
+  retried; APPARATUS iff complete and apparatus_s > allowance_s: INVALID "timed out (apparatus): ..." (retried in a
+  fresh dir); else UNATTRIBUTED: INVALID "timed out (unattributed; treated as apparatus): ..." (retried, flagged);
+- a stall-watchdog cut: apparatus, unless a call log shows a policy call in flight (a row marked in_flight true; no
+  writer emits one today), then the policy's, naming the call; the last episode.log line is recorded either way.
 """
 from __future__ import annotations
 
 import importlib
 import json
+import os
+import re
 import subprocess
 import sys
 import time
@@ -26,6 +46,14 @@ from pathlib import Path
 INNER = ("learning.eval.batch", "tasks.kit.batch", "veil.dressing.batch", "veil.lighting.batch")
 EPISODE_MODULES = ("learning.eval.episode", "tasks.kit.episode")
 TIMED_OUT = "timed out"      # = stage/wallcap.py TIMED_OUT
+R_APP = 30.37                # = stage/wallcap.py R_APP (apparatus wall s per sim s, worst full-6-lane 480/64 run x 1.25)
+SETUP_S = 85                 # = stage/wallcap.py SETUP_S (boot/setup allowance, worst measured x 1.25)
+CAUSE_PREFIX = {"policy": f"{TIMED_OUT} (policy)", "apparatus": f"{TIMED_OUT} (apparatus)",
+                "unattributed": f"{TIMED_OUT} (unattributed; treated as apparatus)"}   # = stage/wallcap.py CAUSE_PREFIX
+CALL_LOGS_HOOKED = ("jev_calls.jsonl",)   # what a hooked scripted episode leaves (learning/vla/jev/supervisor.py _save)
+_SIMT = re.compile(r"\[t=(-?\d+(?:\.\d+)?)\]")
+_PLAN = re.compile(r"'plan_ms': (\d+(?:\.\d+)?)")
+_READY = re.compile(r"planners ready in (\d+(?:\.\d+)?) s")
 
 
 def episode_spec(argv) -> tuple[Path, int] | None:
@@ -60,9 +88,132 @@ def _stalled(spec: Path) -> str | None:
     return None
 
 
+def _read(p: Path) -> str:
+    try:
+        return p.read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def expected_call_logs(spec: dict) -> list[str] | None:
+    """The call logs the episode's policy kind leaves: a scripted episode with a hook (floor.hook / crystal / jev: a Jev
+    supervisor) leaves jev_calls.jsonl, one without a hook none; None for any other policy kind (not known here, so the
+    accounting can never be complete)."""
+    if spec.get("policy") != "scripted":
+        return None
+    return list(CALL_LOGS_HOOKED) if spec.get("hooks") else []
+
+
+def _call_wall_s(r: dict) -> tuple[float, str]:
+    """(the wall seconds a call row blocked the episode, its class): blocking / async (not counted) / injected (no
+    real call: an injected outage or 429 skips it) / unmeasured (no latency: the library's own bookkeeping rows, e.g.
+    an L1 hold, accept or default decide) / in_flight (a row marked `in_flight: true`, i.e. a call log written as each
+    call starts; no writer does that today)."""
+    if r.get("in_flight") is True:
+        return 0.0, "in_flight"
+    if r.get("kind") == "monitor" and r.get("src") != "l1":
+        return 0.0, "async"        # the async Jev monitor (AsyncJev): the sim steps on while it runs
+    if r.get("injected") in ("outage", "r429"):
+        return 0.0, "injected"
+    v = r.get("latency_ms_wall", r.get("latency_ms"))
+    if v is None:
+        return 0.0, "unmeasured"
+    try:
+        return max(0.0, float(v)) / 1000.0, "blocking"
+    except (TypeError, ValueError):
+        return 0.0, "unreadable"
+
+
+def accounting(d: Path, spec: dict, wall_s: float) -> dict:
+    """The episode's own time accounting after a cut (see the module doc): policy_s, sim_reached_s, apparatus_s,
+    allowance_s, whether it is complete, the in-flight calls, the last log line and the sources."""
+    log = _read(d / "episode.log")
+    sims = [float(x) for x in _SIMT.findall(log)]
+    sim = max(sims) if sims else None
+    plans = [float(x) for x in _PLAN.findall(log)]
+    ready = [float(x) for x in _READY.findall(log)]
+    calls_s, n = 0.0, {}
+    flight = []
+    logs = sorted(p.name for p in d.glob("*calls*.jsonl"))
+    for name in logs:
+        for ln in _read(d / name).splitlines():
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                n["unreadable"] = n.get("unreadable", 0) + 1
+                continue
+            if not isinstance(r, dict):
+                continue
+            s, cls = _call_wall_s(r)
+            calls_s += s
+            n[cls] = n.get(cls, 0) + 1
+            if cls == "in_flight":
+                flight.append(f"{name}: {r.get('kind')} {r.get('src') or ''} from sim t {r.get('t_obs', r.get('t_submit'))}"
+                              .replace("  ", " "))
+    need = expected_call_logs(spec)
+    missing = None if need is None else [x for x in need if x not in logs]
+    policy_s = sum(plans) / 1000.0 + sum(ready) + calls_s
+    allowance = SETUP_S + sim * R_APP if sim is not None else None
+    lines = [x for x in log.splitlines() if x.strip()]
+    gaps = []
+    if sim is None:
+        gaps.append("no sim time in episode.log")
+    if need is None:
+        gaps.append(f"policy kind {spec.get('policy')!r}: its call logs are not known")
+    elif missing:
+        gaps.append(f"call log(s) missing: {', '.join(missing)}")
+    return {"policy_s": round(policy_s, 1), "sim_reached_s": sim, "apparatus_s": round(float(wall_s) - policy_s, 1),
+            "allowance_s": round(allowance, 1) if allowance is not None else None, "complete": not gaps, "gaps": gaps,
+            "in_flight": flight, "last_log_line": lines[-1][:300] if lines else None,
+            "sources": {"sim_reached": "episode.log: the last [t=...] sim time",
+                        "policy": [f"episode.log plan_ms: {len(plans)} planner line(s), {sum(plans) / 1000.0:.1f} s",
+                                   f"episode.log planners-ready: {len(ready)} line(s), {sum(ready):.1f} s",
+                                   *(f"{x}: {calls_s:.1f} s over {n.get('blocking', 0)} blocking row(s); not counted: "
+                                     f"{n.get('async', 0)} async monitor, {n.get('injected', 0)} injected (no real call), "
+                                     f"{n.get('unmeasured', 0)} without a latency, {n.get('in_flight', 0)} in flight"
+                                     for x in logs[:1]),
+                                   *(f"also read: {x}" for x in logs[1:])],
+                        "expected_call_logs": need,
+                        "not_counted": "unlogged policy compute (perception, the executor, a drawn latency that replaced "
+                                       "a longer real call): an undercount, biased toward apparatus",
+                        "allowance": f"SETUP_S {SETUP_S} s + sim_reached_s x R_APP {R_APP} (stage/wallcap.py)"}}
+
+
+def _boot(d: Path) -> dict:
+    """The boot of a cut episode, which never wrote its own lane_boot / boot_steps (D109 rule 2): what the lane asked
+    (LAB_BOOT, this batch process's environment, as the lab's episode reads it) and, from the episode's own server log
+    (server_<port>.log, in the episode dir box-side), the mode it booted in: a server that says mode=paused ran no
+    physics until the episode asked (boot_steps 0); without that line boot_steps stays None and the lane's boot check
+    refuses the row (apparatus, retried)."""
+    want = os.environ.get("LAB_BOOT")
+    if not want:
+        return {}
+    srv = " ".join(_read(p)[-200000:] for p in sorted(d.glob("server_*.log")))
+    m = re.search(r"openyam-bench server: .*?mode=(\w+)", srv)
+    mode = m.group(1) if m else None
+    return {"lane_boot": want, "boot_steps": 0 if mode == "paused" else None,
+            "boot_source": f"LAB_BOOT={want}; server log mode={mode}" if mode else f"LAB_BOOT={want}; no server log mode line"}
+
+
+def classify(acc: dict, stall: str | None) -> tuple[str, str]:
+    """(cause, why) of a cut from its accounting: "policy" / "apparatus" / "unattributed" (see the module doc)."""
+    num = (f"wall {acc['wall_s']:.0f} s, policy {acc['policy_s']:.1f} s, apparatus {acc['apparatus_s']:.0f} s, "
+           f"sim reached {acc['sim_reached_s']} s, allowance {acc['allowance_s']} s")
+    if stall:
+        if acc["in_flight"]:
+            return "policy", f"the lane's stall watchdog cut it while a policy call was in flight ({acc['in_flight'][0]}); {stall}"
+        return "apparatus", f"the lane's stall watchdog cut it (episode log silent; {stall}; last line: {acc['last_log_line']})"
+    cap = f"the episode's wall cap {acc['wall_cap_s']} s cut it after {acc['wall_s']:.0f} s"
+    if not acc["complete"]:
+        return "unattributed", f"{cap}; accounting incomplete ({'; '.join(acc['gaps'])}); {num}"
+    if acc["apparatus_s"] <= acc["allowance_s"]:
+        return "policy", f"{cap}; the sim side ran within its measured worst rate, the overrun is the policy's; {num}"
+    return "apparatus", f"{cap}; the sim side ran slower than its measured worst rate; {num}"
+
+
 def mark(spec: Path, cap: int, rc: int | None, wall_s: float) -> dict | None:
-    """Write the TIMED-OUT result of an episode cut by its wall cap or by the stall watchdog; None (nothing written)
-    when the episode left its own result.json or ended for any other reason."""
+    """Write the TIMED-OUT result of an episode cut by its wall cap or by the stall watchdog, split by cause; None
+    (nothing written) when the episode left its own result.json or ended for any other reason."""
     d = spec.parent
     if (d / "result.json").exists():
         return None
@@ -74,14 +225,24 @@ def mark(spec: Path, cap: int, rc: int | None, wall_s: float) -> dict | None:
         s = json.loads(spec.read_text())
     except (OSError, ValueError):
         s = {}
-    why = (f"{TIMED_OUT}: the lane's stall watchdog cut it (episode log silent; {stall})" if stall else
-           f"{TIMED_OUT}: the episode's wall cap {cap} s cut it after {wall_s:.0f} s (exam episode_wall; never re-run in place)")
-    row = {"task": s.get("task"), "policy": s.get("policy"), "seed": s.get("seed"), "valid": False, "success": False,
-           "timed_out": True, "wall_cap_s": int(cap), "wall_s": round(float(wall_s), 1), "exit": rc,
-           "failure_mode": "timed_out", "invalid_reason": why[:400]}
+    s = s if isinstance(s, dict) else {}
+    acc = {**accounting(d, s, wall_s), "wall_s": round(float(wall_s), 1), "wall_cap_s": int(cap)}
+    cause, why = classify(acc, stall)
+    why = f"{CAUSE_PREFIX[cause]}: {why}"[:400]
+    row = {"task": s.get("task"), "policy": s.get("policy"), "seed": s.get("seed"), "timed_out": True,
+           "timed_out_cause": cause, "wall_cap_s": int(cap), "wall_s": acc["wall_s"], "exit": rc,
+           "policy_s": acc["policy_s"], "apparatus_s": acc["apparatus_s"], "sim_reached_s": acc["sim_reached_s"],
+           "allowance_s": acc["allowance_s"], "accounting": {k: acc[k] for k in ("complete", "gaps", "in_flight",
+                                                                                 "last_log_line", "sources")}}
+    if cause == "policy":   # a scored failure: the policy ran out of time, never retried (no free re-roll)
+        row.update(valid=True, success=False, success_referee=False, success_strict=False,
+                   failure_mode="timed_out_policy", invalid_reason=None, timed_out_reason=why, **_boot(d))
+    else:                   # INVALID (apparatus; unattributed is treated as apparatus and flagged): retried, fresh dir
+        row.update(valid=False, success=False, failure_mode="timed_out", invalid_reason=why)
     tmp = d / "result.json.tmp"
     tmp.write_text(json.dumps(row, indent=1))
     tmp.replace(d / "result.json")
+    print(f"[wallbatch] {s.get('task')} seed {s.get('seed')}: {why}", flush=True)
     return row
 
 

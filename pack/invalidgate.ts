@@ -31,7 +31,26 @@ export const taskOf = (scenarioId: string): string => scenarioId.split("/")[0];
 
 export interface ArmCount { invalid: number; episodes: number; frac: number; reasons: string[];
   /** the largest cap turn past its seat a cap task's judge recorded in the arm's cells of the task (blowup_check v2) */
-  cap_turn_max?: number }
+  cap_turn_max?: number;
+  /** exam episode_wall (stage/wallcap.py "TIMED-OUT split"): the arm's TIMED-OUT attempts on the task per cause, absent
+   * when none was cut. policy = scored failures (not INVALID); apparatus and unattributed = INVALID attempts (retried;
+   * only a cell whose last attempt was cut stays INVALID and counts in `invalid`) */
+  timed_out?: TimedOut }
+
+/** TIMED-OUT attempts per cause (stage/round.py `metrics.timed_out`) */
+export type TimedOut = Partial<Record<"policy" | "apparatus" | "unattributed", number>>;
+
+const CAUSES = ["policy", "apparatus", "unattributed"] as const;
+
+function addTimedOut(into: TimedOut | undefined, v: unknown): TimedOut | undefined {
+  if (!v || typeof v !== "object") return into;
+  let out = into;
+  for (const c of CAUSES) {
+    const n = int((v as Record<string, unknown>)[c]);
+    if (n) out = { ...(out ?? {}), [c]: (out?.[c] ?? 0) + n };
+  }
+  return out;
+}
 
 const int = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
 
@@ -50,6 +69,8 @@ export function taskCounts(rows: RunScore[]): Map<string, ArmCount> | null {
     c.episodes += n;
     const turn = r.metrics?.cap_turn_past_seat_deg_max;
     if (typeof turn === "number" && Number.isFinite(turn)) c.cap_turn_max = Math.max(c.cap_turn_max ?? turn, turn);
+    const to = addTimedOut(c.timed_out, r.metrics?.timed_out);
+    if (to) c.timed_out = to;
     const why = r.metrics?.invalid_reason;
     if (bad && typeof why === "string") {
       for (const w of why.split("; ")) if (w && !c.reasons.includes(w) && c.reasons.length < 5) c.reasons.push(w.slice(0, 160));
@@ -68,6 +89,8 @@ export interface InvalidTasks {
   dropped: { task: string; arms: Record<string, ArmCount> }[];
   /** arms whose rows carry no counts (from before the key): they drop nothing */
   uncounted: string[];
+  /** exam episode_wall: each arm's TIMED-OUT attempts per cause over every task (only arms with any; absent when none) */
+  timed_out?: Record<string, TimedOut>;
 }
 
 /** The ruling over the arms of one comparison (`arms`: name -> rows; a null entry is an arm the lineage does not have). */
@@ -86,10 +109,16 @@ export function invalidTaskFilter(arms: Record<string, RunScore[] | null>, g: In
   for (const t of all) {
     const per: Record<string, ArmCount> = {};
     for (const [name, c] of counts) per[name] = c.get(t) ?? { invalid: 0, episodes: 0, frac: 0, reasons: [] };
-    if (Object.values(per).some((c) => c.invalid > 0 || c.cap_turn_max !== undefined)) tasks[t] = per;
+    if (Object.values(per).some((c) => c.invalid > 0 || c.cap_turn_max !== undefined || c.timed_out !== undefined)) tasks[t] = per;
     if (Object.values(per).some((c) => c.frac > g.maxFrac)) dropped.push({ task: t, arms: per });
   }
-  return { max_frac: g.maxFrac, tasks, dropped, uncounted };
+  const timedOut: Record<string, TimedOut> = {};
+  for (const [name, c] of counts) {
+    let to: TimedOut | undefined;
+    for (const x of c.values()) to = addTimedOut(to, x.timed_out);
+    if (to) timedOut[name] = to;
+  }
+  return { max_frac: g.maxFrac, tasks, dropped, uncounted, ...(Object.keys(timedOut).length ? { timed_out: timedOut } : {}) };
 }
 
 /** The rows without the dropped tasks' cells. */
@@ -106,5 +135,9 @@ export function invalidTaskLines(r: InvalidTasks, gen: number, id: string): stri
     `(an arm above ${(100 * r.max_frac).toFixed(0)} % INVALID): ${Object.entries(d.arms).map(([a, c]) => `${a} ${pct(c)}`).join(", ")}` +
     `${[...new Set(Object.values(d.arms).flatMap((c) => c.reasons))].length ? `; reasons: ${[...new Set(Object.values(d.arms).flatMap((c) => c.reasons))].slice(0, 3).join(" | ")}` : ""}`);
   if (r.uncounted.length) out.push(`gen ${gen} invalid-task gate (${id}): no INVALID counts in ${r.uncounted.join(", ")} (rows from before the key): those arms drop nothing`);
+  for (const [a, t] of Object.entries(r.timed_out ?? {})) {   // exam episode_wall: every arm's time-outs, per cause
+    out.push(`gen ${gen} invalid-task gate (${id}): time-outs in ${a}: policy ${t.policy ?? 0} (scored failures), ` +
+      `apparatus ${t.apparatus ?? 0}, unattributed ${t.unattributed ?? 0} (INVALID attempts, retried)`);
+  }
   return out;
 }

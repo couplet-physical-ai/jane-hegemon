@@ -19,9 +19,14 @@ What the key does (absent: every cap, lane script and row exactly as before):
    - the lane's expected episode rate for the starvation check (EXPECTED_EPISODE_S 300, not a cap): x WALL_RATIO_MAX
      3.59 -> 1,080 s;
 2. an episode cut by a wall cap (the episode's `timeout`, or the stall watchdog) is written as a TIMED-OUT result in
-   its own dir (tasks/kit/wallbatch.py, box side: valid false, timed_out true, the cap, the wall seconds, the reason),
-   so the lab batch returns it instead of re-running it in place, and the runner sees it as an INVALID row with that
-   reason (its own retry, if any, runs in a fresh dir; the cut attempt is kept aside, stage/lanes.py _scored).
+   its own dir (tasks/kit/wallbatch.py, box side: timed_out true, the cap, the wall seconds, the cause, the accounting),
+   so the lab batch returns it instead of re-running it in place;
+3. the TIMED-OUT result is split by the EPISODE'S OWN time accounting (overseer ruling Nov 28 ~11:45Z, section
+   "TIMED-OUT split" below): POLICY-caused = a scored failure (valid true, success false, failure_mode
+   "timed_out_policy", never retried); APPARATUS-caused = INVALID "timed out (apparatus): ...", retried in a fresh
+   dir (the cut attempt kept aside under _attempts/, stage/lanes.py _scored); UNATTRIBUTED = INVALID "timed out
+   (unattributed; treated as apparatus): ...", retried, flagged (timed_out_cause "unattributed"), counted per arm in
+   the generation report (stage/round.py episode_counts -> pack/invalidgate.ts).
 
 MEASURED (jh-l12-cost, set-2 g7.8xlarge, 6 lanes busy, nothing else on the GPU; scratch/jh-l12-cost/summary.json and
 window.json; re-read by scratch/jh-l12-boundary-js/wallcap_measure.py -> wallcap-measure.json):
@@ -36,6 +41,46 @@ window.json; re-read by scratch/jh-l12-boundary-js/wallcap_measure.py -> wallcap
   (186 of 256 tasks) 5,851 s (2.5x margin for Jane's waits).
 - the longest silence between two episode.log lines: 480/64 282.5 s (T965 wiping stroke; 78.4 s at 240/32, x3.60),
   every other scene <= 102.6 s: the 2,460 s watchdog keeps 8.7x (today 600 / 78.4 = 7.7x).
+
+TIMED-OUT split (jh-l12-timeout-split; the box-side code is tasks/kit/wallbatch.py accounting/classify/mark, which
+carries the same constants, pinned by stage/tests/test_wallcap.py):
+- WHAT A CUT EPISODE DIR HOLDS (read on lineage 11 lane dirs and the 480 cost runs, read-only): episode.log (wall-clock
+  stamps; "[t=<sim s>]" on the lab's lines; planner "plan" lines carry plan_ms; one "environment + planners ready in X
+  s" line), spec.json, sandbox.json, the server's own log server_<port>.log (box side only: the pull drops it), and NO
+  result.json. trace.json, jev_calls.jsonl and jev_events.json are written only when the policy ends
+  (learning/vla/jev/supervisor.py after_policy -> _save), so a hooked episode cut DURING its policy has no call log.
+  The lab logs NO server step time per episode (the cost runs' ms-per-tick came from their own timing wrapper,
+  scratch/jh-l12-cost/stage/l12serve.py L12_TIMING, not from the lab), so the apparatus side is measured as
+  wall - policy, as below.
+- policy_s = every call log's (*calls*.jsonl) BLOCKING latency (the L1 library inline, Jev decide / accept / hold, Jane
+  realtime l2j: the robot waits each; an async Jev monitor row, kind monitor not from the library, is not counted: the
+  sim steps on meanwhile; an injected outage / 429 made no real call: 0; `latency_ms_wall` when a drawn latency
+  replaced the measured one) + the planner's plan_ms + the planners-ready line. NOT counted: unlogged policy compute
+  (perception, the executor's own work): an undercount, biased toward apparatus, which the ruling prefers.
+- sim_reached_s = the last "[t=...]" sim time in episode.log; apparatus_s = wall_s - policy_s.
+- allowance_s = SETUP_S + sim_reached_s x R_APP.
+  R_APP = 30.37 = 24.293 x 1.25: the worst apparatus wall s per sim s of the 24 runs of the four FULL 6-lane 480/64
+  batches (B1, B3, B5, B9; set-2 g7.8xlarge, lab 0c3f528): T953-nominal-hard-s940120 (B3) wall 386.9 s - policy 1.374
+  s (plan_ms + planners-ready; the cost runs ran the scripted policy with no hook, no call log) = 385.5 s over 15.87 sim
+  s = 24.293; the other 23 runs 15.59-24.19. x 1.25 = the cost gate's 25 % margin rule.
+  SETUP_S = 85 = ceil(67.5 x 1.25): the worst wall from an episode's start (its EPISODE line's clock time minus its
+  wall_s) to its first sim-stamped log line, over the 24 runs (max 20.5 s) and all 4,968 lineage 11 lane episodes of
+  round g2 dev-on*/dev-off* (hooked: library + hook load; max 67.5 s, P4a-v1_different_ball-hard-s967140 dev-off,
+  p50 11.0 s). That wall includes the short pre-policy settle (t0 ~0.5-1.7 sim s), also inside sim_reached_s x R_APP:
+  a small over-allowance, stated.
+  Derived by scratch/jh-l12-timeout-split/derive_r.py -> derive_r.json (read-only; never fit to an outcome).
+- POLICY iff complete (sim time logged, and the call logs the policy kind should leave are present: a scripted
+  episode with a hook leaves jev_calls.jsonl, one without none; any other policy kind is not known: never complete)
+  and apparatus_s <= allowance_s (the sim side ran at its measured worst rate or better, so the overrun is the
+  policy's); APPARATUS iff complete and apparatus_s > allowance_s; else UNATTRIBUTED.
+- A stall-watchdog cut (episode log silent): apparatus, unless a call log shows a policy call in flight (a row marked
+  `in_flight: true`; no writer emits one today), then the policy's, naming the call; the last episode.log line is
+  recorded either way. A row without a latency (the library's own hold / accept / default-decide bookkeeping) is no
+  call in flight and counts 0 s.
+- CONSEQUENCE TODAY (stated plainly): every lane cell is hooked (floor.hook), and its call log appears only when the
+  policy ends, so a cut DURING the policy is UNATTRIBUTED (retried, flagged) and only a cut after the policy ended
+  (the referee's tail) can be split; no lab record shows a call in flight. A POLICY split of a hooked cell needs a
+  call log appended as each call returns (and a row when one starts): a hook/lab change, not made here.
 """
 from __future__ import annotations
 
@@ -51,6 +96,24 @@ VALIDATE_EPISODE_S_240 = 2400   # tasks/validate.py: today's validation batch ep
 VALIDATE_BUDGET_S_240 = 5400    # tasks/validate.py batch(): today's batch budget
 EXPECTED_EPISODE_S_240 = 300    # stage/lanes.py EXPECTED_EPISODE_S (the starvation check's expected rate, not a cap)
 TIMED_OUT = "timed out"         # the reason prefix of a TIMED-OUT row (tasks/kit/wallbatch.py writes it)
+# the TIMED-OUT split (see "TIMED-OUT split" above; tasks/kit/wallbatch.py carries the same values)
+R_APP = 30.37   # apparatus wall s per sim s: worst full-6-lane 480/64 run (T953 B3, 24.293) x 1.25
+SETUP_S = 85    # boot/setup allowance: worst start-to-first-sim-line wall (L11 lane P4a, 67.5 s) x 1.25, rounded up
+CAUSES = ("policy", "apparatus", "unattributed")
+CAUSE_PREFIX = {"policy": f"{TIMED_OUT} (policy)", "apparatus": f"{TIMED_OUT} (apparatus)",
+                "unattributed": f"{TIMED_OUT} (unattributed; treated as apparatus)"}
+
+
+def cause_of(res_or_row: dict | None) -> str | None:
+    """The TIMED-OUT cause of a result / lane row ("policy", "apparatus", "unattributed"), None when it was not cut.
+    A cut marked before the split (reason "timed out: ...", no cause) is apparatus (da4dadf5's rule)."""
+    r = res_or_row or {}
+    c = r.get("timed_out_cause")
+    if c in CAUSES:
+        return c
+    if r.get("timed_out") or str(r.get("invalid_reason") or "").startswith(TIMED_OUT + ":"):
+        return "apparatus"
+    return None
 
 
 def key(exam_or_job: dict) -> str | None:

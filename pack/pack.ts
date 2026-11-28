@@ -4295,8 +4295,8 @@ export default function janePack(): Pack {
     const d = nightGateDecision({ runDir, gen, id, nullId, cand, inc, exam, rule, g, onNights: Array.isArray(lean) ? lean.length : null,
       secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }), ...(invalidGate ? { invalidGate } : {}) });
     const inv = d.record.invalid_tasks as InvalidTasks | undefined;
-    const invKey = `${runDir}#${gen}#${id}#${JSON.stringify(inv?.dropped.map((x) => x.task) ?? [])}`;
-    if (inv && (inv.dropped.length || inv.uncounted.length) && !invalidLogged.has(invKey)) {
+    const invKey = `${runDir}#${gen}#${id}#${JSON.stringify(inv?.dropped.map((x) => x.task) ?? [])}#${JSON.stringify(inv?.timed_out ?? {})}`;
+    if (inv && (inv.dropped.length || inv.uncounted.length || Object.keys(inv.timed_out ?? {}).length) && !invalidLogged.has(invKey)) {
       invalidLogged.add(invKey);   // once per candidate, generation, drop set and process (the gate can be asked again)
       try {   // the generation report's lines (reporting; the record in gens/gen-K/night-gate.json holds every count)
         const ts = new Date().toISOString();

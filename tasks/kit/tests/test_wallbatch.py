@@ -52,7 +52,10 @@ class Mark(unittest.TestCase):
             cut(_argv(spec, 60))
             r = json.loads(res.read_text())
             self.assertEqual((r["valid"], r["timed_out"], r["wall_cap_s"], r["exit"], r["task"]), (False, True, 60, 124, "T965"))
-            self.assertTrue(r["invalid_reason"].startswith("timed out: the episode's wall cap 60 s cut it"))
+            # no episode.log at all: no sim time, the accounting is incomplete -> unattributed (treated as apparatus)
+            self.assertEqual(r["timed_out_cause"], "unattributed")
+            self.assertTrue(r["invalid_reason"].startswith(
+                "timed out (unattributed; treated as apparatus): the episode's wall cap 60 s cut it"), r["invalid_reason"])
             self.assertNotIn("infra", r["invalid_reason"])      # the lab batch returns it as final (no re-run in place)
             res.write_text('{"valid": true}')
             cut(_argv(spec, 60))
@@ -77,7 +80,8 @@ class Mark(unittest.TestCase):
             (Path(t) / "run" / "STALLS").write_text(f"2026-11-28T12:00:00Z stall 2460s: killing episode pid 4242 ({spec})\n")
             W.wrap(lambda argv, *a, **k: subprocess.CompletedProcess(argv, -15))(_argv(spec, 14520))
             r = json.loads(res.read_text())
-            self.assertTrue(r["invalid_reason"].startswith("timed out: the lane's stall watchdog cut it"), r)
+            self.assertTrue(r["invalid_reason"].startswith("timed out (apparatus): the lane's stall watchdog cut it"), r)
+            self.assertEqual(r["timed_out_cause"], "apparatus")
             res.unlink()
             # a crash (exit 1) without a watchdog line for THIS spec: untouched
             (Path(t) / "run" / "STALLS").write_text("2026-11-28T12:00:00Z stall 2460s: killing episode pid 1 (/other/spec.json)\n")
@@ -112,6 +116,140 @@ class Mark(unittest.TestCase):
             self.assertTrue(getattr(subprocess.run, "_jh_wallcap", False))
         finally:
             subprocess.run = orig
+
+
+HOOKED = {"task": "T965", "policy": "scripted", "seed": 940100, "hooks": ["floor.hook:make_hook"]}
+
+
+def _cut_dir(root: Path, spec: dict, sim_t: float | None, plan_ms: list[float] = (), calls: list[dict] | None = None,
+             server_mode: str | None = None, last: str | None = None) -> Path:
+    """A synthetic episode dir as a cut leaves it: spec.json, episode.log (wall stamps, [t=] on the lab's lines, planner
+    plan_ms), maybe jev_calls.jsonl and the server's log; no result.json, no trace.json."""
+    d = root / "run" / str(spec.get("task")) / "s1"
+    d.mkdir(parents=True)
+    (d / "spec.json").write_text(json.dumps(spec))
+    lines = ["2026-11-28 12:00:00,000 lab_autonomy.collision environment_from_usd: 39 colliders",
+             "2026-11-28 12:00:01,000 lab_autonomy.transfer environment + planners ready in 1.5 s"]
+    for i, ms in enumerate(plan_ms):
+        lines.append(f"2026-11-28 12:{1 + i % 50:02d}:00,000 lab_autonomy.transfer [t={0.5 + i}] plan {{'label': 'x', "
+                     f"'plan_ms': {ms}, 'capacity_ok': True}}")
+    if sim_t is not None:
+        lines.append(f"2026-11-28 15:00:00,000 lab_autonomy.transfer [t={sim_t}] linear {{'label': 'lift'}}")
+    if last:
+        lines.append(last)
+    (d / "episode.log").write_text("\n".join(lines) + "\n")
+    if calls is not None:
+        (d / "jev_calls.jsonl").write_text("".join(json.dumps(c) + "\n" for c in calls))
+    if server_mode:
+        (d / "server_9100.log").write_text(f"2026-11-28 11:59:00,000 openyam_bench.server INFO openyam-bench server: "
+                                           f"backend=isaac mode={server_mode} ws://0.0.0.0:9100\n")
+    return d / "spec.json"
+
+
+class Split(unittest.TestCase):
+    """The overseer's split (Nov 28 ~11:45Z) of a cut episode by its own time accounting (stage/wallcap.py)."""
+
+    def test_constants_match_stage_wallcap(self):
+        from stage import wallcap as WC
+        self.assertEqual((W.R_APP, W.SETUP_S, W.CAUSE_PREFIX), (WC.R_APP, WC.SETUP_S, WC.CAUSE_PREFIX))
+        self.assertTrue(all(v.startswith(W.TIMED_OUT + " (") for v in W.CAUSE_PREFIX.values()))
+
+    def _mark(self, spec_path: Path, wall: float = 14520.0, rc: int | None = 124, env: dict | None = None) -> dict:
+        from unittest import mock
+        with mock.patch.dict("os.environ", env or {}, clear=False):
+            if not env:
+                import os
+                os.environ.pop("LAB_BOOT", None)
+            W.mark(spec_path, 14520, rc, wall)
+        return json.loads((spec_path.parent / "result.json").read_text())
+
+    def test_policy_heavy_is_a_scored_failure(self):
+        # 100 sim s reached; Jane / Jev decide calls blocked 12,000 s; async monitor rows (the sim stepped on) and an
+        # injected outage (no real call) are not counted. apparatus = 14520 - 12000 - 3 - 1.5 = 2515.5 <= 85 + 100 x 30.37
+        calls = [{"kind": "decide", "src": "l2j", "latency_ms": 6_000_000.0}, {"kind": "decide", "src": "l2", "latency_ms": 5_000_000.0},
+                 {"kind": "monitor", "src": "l1", "latency_ms": 1000.0}, {"kind": "hold", "src": "l2", "latency_ms": 999_000.0},
+                 {"kind": "monitor", "src": "l2", "latency_ms": 9_000_000.0}, {"kind": "monitor", "latency_ms": 9_000_000.0},
+                 {"kind": "decide", "src": "l2", "latency_ms": 9_000_000.0, "injected": "outage"}]
+        with tempfile.TemporaryDirectory() as t:
+            sp = _cut_dir(Path(t), HOOKED, 100.0, plan_ms=[1000.0, 2000.0], calls=calls, server_mode="paused")
+            r = self._mark(sp, env={"LAB_BOOT": "paused"})
+        self.assertEqual(r["timed_out_cause"], "policy")
+        self.assertEqual((r["valid"], r["success"], r["failure_mode"], r["invalid_reason"]), (True, False, "timed_out_policy", None))
+        self.assertEqual((r["policy_s"], r["sim_reached_s"], r["apparatus_s"], r["allowance_s"]), (12004.5, 100.0, 2515.5, 3122.0))
+        self.assertTrue(r["timed_out_reason"].startswith("timed out (policy): the episode's wall cap 14520 s cut it"))
+        self.assertEqual((r["lane_boot"], r["boot_steps"]), ("paused", 0))   # the boot from the lane and its server log
+        self.assertTrue(r["accounting"]["complete"])
+        self.assertIn("2 async monitor, 1 injected", " ".join(r["accounting"]["sources"]["policy"]))
+        self.assertIn("undercount", r["accounting"]["sources"]["not_counted"])
+
+    def test_slow_sim_is_apparatus(self):
+        # 300 sim s in 14,520 s wall with 60 s of policy: 14458.5 s apparatus > 85 + 300 x 30.37 = 9196
+        with tempfile.TemporaryDirectory() as t:
+            sp = _cut_dir(Path(t), HOOKED, 300.0, plan_ms=[500.0], calls=[{"kind": "decide", "src": "l2j", "latency_ms": 60_000.0}])
+            r = self._mark(sp)
+        self.assertEqual((r["timed_out_cause"], r["valid"], r["failure_mode"]), ("apparatus", False, "timed_out"))
+        self.assertTrue(r["invalid_reason"].startswith("timed out (apparatus): the episode's wall cap 14520 s cut it"))
+        self.assertIn("slower than its measured worst rate", r["invalid_reason"])
+        self.assertNotIn("lane_boot", r)
+
+    def test_missing_call_log_is_unattributed(self):
+        # a hooked episode cut during its policy: jev_calls.jsonl is written only when the policy ends -> incomplete,
+        # even though the numbers alone would say "policy" (5 sim s, tiny apparatus allowance) or "apparatus"
+        with tempfile.TemporaryDirectory() as t:
+            sp = _cut_dir(Path(t), HOOKED, 5.0, plan_ms=[100.0])
+            r = self._mark(sp)
+        self.assertEqual((r["timed_out_cause"], r["valid"]), ("unattributed", False))
+        self.assertTrue(r["invalid_reason"].startswith("timed out (unattributed; treated as apparatus): "))
+        self.assertIn("call log(s) missing: jev_calls.jsonl", r["invalid_reason"])
+        self.assertEqual(r["accounting"]["gaps"], ["call log(s) missing: jev_calls.jsonl"])
+        # no sim time logged, and a policy kind whose call logs are not known: both incomplete
+        with tempfile.TemporaryDirectory() as t:
+            r = self._mark(_cut_dir(Path(t), {"task": "T1", "policy": "scripted"}, None))
+            self.assertEqual((r["timed_out_cause"], r["accounting"]["gaps"]), ("unattributed", ["no sim time in episode.log"]))
+        with tempfile.TemporaryDirectory() as t:
+            r = self._mark(_cut_dir(Path(t), {"task": "T1", "policy": "vla"}, 50.0))
+            self.assertEqual(r["timed_out_cause"], "unattributed")
+            self.assertIn("policy kind 'vla'", r["invalid_reason"])
+        # an unhooked scripted episode needs no call log: complete on its sim time and planner lines
+        with tempfile.TemporaryDirectory() as t:
+            r = self._mark(_cut_dir(Path(t), {"task": "T1", "policy": "scripted"}, 400.0, plan_ms=[10.0]))
+            self.assertEqual(r["timed_out_cause"], "apparatus")   # 14,508.5 > 85 + 400 x 30.37 = 12,233
+
+    def test_watchdog_stall(self):
+        last = "2026-11-28 13:00:00,000 lab_autonomy.transfer [t=42.0] close {'side': 'left'}"
+        with tempfile.TemporaryDirectory() as t:
+            # the library's own bookkeeping rows carry no latency: never a call in flight
+            sp = _cut_dir(Path(t), HOOKED, 40.0, calls=[{"kind": "decide", "src": "l2j", "latency_ms": 900.0},
+                                                        {"kind": "hold", "src": "l1", "ok": True, "hand": 0.1},
+                                                        {"kind": "accept", "src": "l1", "id": "w1", "ok": True}], last=last)
+            (Path(t) / "run" / "STALLS").write_text(f"2026-11-28T14:00:00Z stall 2460s: killing episode pid 7 ({sp})\n")
+            r = self._mark(sp, wall=6000.0, rc=-15)
+            self.assertEqual((r["timed_out_cause"], r["valid"]), ("apparatus", False))
+            self.assertTrue(r["invalid_reason"].startswith("timed out (apparatus): the lane's stall watchdog cut it"))
+            self.assertEqual(r["accounting"]["last_log_line"], last)
+            self.assertIn("[t=42.0] close", r["invalid_reason"])
+            # a call log showing a policy call in flight (a row marked in_flight): the policy's, the call named
+            (sp.parent / "result.json").unlink()
+            (sp.parent / "jev_calls.jsonl").write_text(json.dumps({"kind": "decide", "src": "l2j", "t_obs": 41.9,
+                                                                   "in_flight": True}) + "\n")
+            r = self._mark(sp, wall=6000.0, rc=-15)
+            self.assertEqual((r["timed_out_cause"], r["valid"], r["failure_mode"]), ("policy", True, "timed_out_policy"))
+            self.assertIn("in flight (jev_calls.jsonl: decide l2j from sim t 41.9)", r["timed_out_reason"])
+
+    def test_boot_from_the_server_log(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = _cut_dir(Path(t), HOOKED, 1.0, server_mode="paused").parent
+            from unittest import mock
+            with mock.patch.dict("os.environ", {"LAB_BOOT": "paused"}):
+                self.assertEqual(W._boot(d)["boot_steps"], 0)
+                (d / "server_9100.log").write_text("openyam-bench server: backend=isaac mode=realtime ws://x\n")
+                self.assertEqual((W._boot(d)["lane_boot"], W._boot(d)["boot_steps"]), ("paused", None))
+                (d / "server_9100.log").unlink()
+                self.assertIsNone(W._boot(d)["boot_steps"])
+            with mock.patch.dict("os.environ", {}, clear=False):
+                import os
+                os.environ.pop("LAB_BOOT", None)
+                self.assertEqual(W._boot(d), {})
 
 
 if __name__ == "__main__":

@@ -1275,10 +1275,12 @@ def blowup_final(res: dict | None, blowup: str | None) -> bool:
 def final_invalid(job: dict, reason: str | None) -> bool:
     """An invalid row that is never retried: a physics blow-up (exam blowup "invalid"); under blowup_check v2 the
     integrity and cap over-turn reasons. Every other invalid row is retried up to max_attempts, as before, including
-    a TIMED-OUT episode under episode_wall (Hegemon, Nov 28: a wall cap is apparatus, the episode's sim time is capped
-    by its horizon; the cut attempt's dir is kept aside under _attempts/ with its TIMED-OUT result, never overwritten,
-    and the retry runs in a fresh dir on another lane; a cell whose last attempt also timed out stays INVALID with the
-    TIMED-OUT reason and counts in the invalid-task gate)."""
+    a TIMED-OUT episode under episode_wall that is APPARATUS-caused ("timed out (apparatus): ...") or UNATTRIBUTED
+    ("timed out (unattributed; treated as apparatus): ...") (Hegemon Nov 28 + the overseer's split ~11:45Z,
+    stage/wallcap.py "TIMED-OUT split": the cut attempt's dir is kept aside under _attempts/ with its TIMED-OUT result,
+    never overwritten, and the retry runs in a fresh dir on another lane; a cell whose last attempt also timed out stays
+    INVALID with that reason and counts in the invalid-task gate). A POLICY-caused time-out is no invalid row at all:
+    it is a scored failure (valid, failure_mode "timed_out_policy"), never retried (no free re-roll)."""
     r = str(reason or "")
     return r == BLOWUP_INVALID or r.startswith(BC.FINAL_V2_PREFIXES)
 
@@ -1289,7 +1291,10 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
     `boot` is the job's `lane_boot` (D109 rule 2): a result that does not show that boot is apparatus (invalid,
     retried); None (lineages 1-9) changes nothing."""
     jh = spec.get("jh") or {}
-    bp = boot_problem(boot, res) if res else None
+    # episode_wall (L12 boundary): a TIMED-OUT result that is already invalid (apparatus / unattributed) keeps its own
+    # reason (a cut episode never wrote its boot); a policy-caused one carries the boot mark() took from the lane's
+    # LAB_BOOT and the episode's server log, and is checked like any row
+    bp = boot_problem(boot, res) if res and not (res.get("timed_out") and not res.get("valid")) else None
     if bp and not meta.get("invalid_reason"):
         meta = {**meta, "invalid_reason": f"{BOOT_INVALID}: {bp}"}
     res = res or {}
@@ -1367,6 +1372,12 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         # the measures: PhysX invalid-transform lines, fastest body, robot freeze, ...); absent without the key
         **({"blowup_check": meta["blowup_scan"]} if meta.get("blowup_scan") else {}),
         **({"cap_turn_past_seat_deg": cap_turn} if cap_turn is not None else {}),
+        # episode_wall (L12 boundary, stage/wallcap.py "TIMED-OUT split"): a cut episode's cause and its accounting;
+        # absent on every episode that was not cut (no result before the key has timed_out)
+        **({"timed_out_cause": WC.cause_of(res),
+            "timed_out_acct": {k: res.get(k) for k in ("wall_s", "wall_cap_s", "policy_s", "apparatus_s",
+                                                       "sim_reached_s", "allowance_s")}}
+           if res.get("timed_out") else {}),
     }
 
 
@@ -1707,7 +1718,8 @@ class JobRun:
         self.sdir.mkdir(parents=True, exist_ok=True)
         st = {"id": self.id, "seq": self.seq, "rows": self.rows,
               "cells": {k: {**{x: c[x] for x in ("status", "attempts", "lost", "avoid", "started")},
-                            **({"look_invalid": c["look_invalid"]} if c.get("look_invalid") else {})}
+                            **({"look_invalid": c["look_invalid"]} if c.get("look_invalid") else {}),
+                            **({"timed_out": c["timed_out"]} if c.get("timed_out") else {})}
                         for k, c in self.cells.items()}}
         tmp = self.sdir / f"state.json.tmp.{os.getpid()}.{threading.get_ident()}"
         tmp.write_text(json.dumps(st, indent=1, default=str))
@@ -1722,6 +1734,8 @@ class JobRun:
                                      avoid=list(c.get("avoid") or []), started=bool(c.get("started")))
                 if c.get("look_invalid"):   # D76
                     self.cells[k]["look_invalid"] = int(c["look_invalid"])
+                if isinstance(c.get("timed_out"), dict):   # episode_wall: the cell's TIMED-OUT attempts per cause
+                    self.cells[k]["timed_out"] = {x: int(v) for x, v in c["timed_out"].items()}
         rows = st.get("rows") or {}
         for k in self.order:
             res = read_json(self.out / k / "result.json", None)
@@ -2049,10 +2063,16 @@ class JobRun:
             c["look_invalid"] = int(c.get("look_invalid") or 0) + 1
         if c.get("look_invalid"):
             row["look_invalid_attempts"] = int(c["look_invalid"])
+        if row.get("timed_out_cause"):   # episode_wall: every TIMED-OUT attempt of the cell, per cause (the report counts them)
+            c.setdefault("timed_out", {})
+            c["timed_out"][row["timed_out_cause"]] = int(c["timed_out"].get(row["timed_out_cause"]) or 0) + 1
+        if c.get("timed_out"):
+            row["timed_out_attempts"] = dict(c["timed_out"])
         self._event("shift-scored", k, {"box": b["id"], "box_name": b.get("name"), "lane": lane}
                     | {x: row[x] for x in ("valid", "success", "strict", "llm_calls", "l1_ms_p95", "usd", "wall_s")}
                     | {x: row[x] for x in ("realtime_calls", "jane_ok", "jane_err", "jev_err", "invalid_reason")}
-                    | {x: row[x] for x in ("l1_errors_total", "l1_errors") if x in row},   # D56, only with a count
+                    | {x: row[x] for x in ("l1_errors_total", "l1_errors") if x in row}   # D56, only with a count
+                    | {x: row[x] for x in ("timed_out_cause",) if x in row},   # episode_wall: a cut episode's cause
                     attempt=c["attempts"])
         c["started"] = False
         if row["valid"] or c["attempts"] >= self.job["max_attempts"] or final_invalid(self.job, row["invalid_reason"]):

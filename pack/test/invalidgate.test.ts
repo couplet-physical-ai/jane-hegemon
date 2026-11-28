@@ -68,6 +68,29 @@ test("per task and arm: counts, fractions, the 5 % rule (strictly above), any ar
   assert.match(lines[0], /^gen 1 invalid-task gate \(g1-c\): T781 left out of the gate for both arms \(an arm above 5 % INVALID\): candidate 2 of 4 INVALID \(50.0 %\), champion repeat 0 of 4 INVALID \(0.0 %\); reasons: apparatus: cap over-turn/);
 });
 
+test("episode_wall: TIMED-OUT attempts per cause, per task and per arm; policy-caused = scored failures, not INVALID", () => {
+  const withTo = (rows: RunScore[], s: string, to: Record<string, number>) =>
+    rows.map((x) => (x.scenarioId === s && x.rep === 0 ? { ...x, metrics: { ...x.metrics, timed_out: to } } : x));
+  // candidate: a policy time-out (valid, scored 0) on T781 and an apparatus retry on b; champion repeat: 2 unattributed on c
+  let cand = arm("g1-c-dev", SC, 2, () => [1, 1]);
+  cand = withTo(withTo(cand, "T781/x/reg", { policy: 1 }), "b/x/reg", { apparatus: 1 });
+  const rep = withTo(arm("g1-champ-repeat", SC, 2, () => [1, 1]), "c/x/reg", { unattributed: 2, bogus: 9 });
+  assert.deepEqual(taskCounts(cand)?.get("T781"), { invalid: 0, episodes: 4, frac: 0, reasons: [], timed_out: { policy: 1 } });
+  assert.deepEqual(taskCounts(cand)?.get("d"), { invalid: 0, episodes: 4, frac: 0, reasons: [] });   // unchanged without a cut
+  const r = invalidTaskFilter({ candidate: cand, "champion repeat": rep, null: null }, { maxFrac: 0.05 });
+  assert.deepEqual(r.dropped, []);                              // no INVALID episode: nothing leaves the gate
+  assert.deepEqual(Object.keys(r.tasks).sort(), ["T781", "b", "c"]);
+  assert.deepEqual(r.timed_out, { candidate: { policy: 1, apparatus: 1 }, "champion repeat": { unattributed: 2 } });
+  const lines = invalidTaskLines(r, 3, "g3-c");
+  assert.deepEqual(lines, [
+    "gen 3 invalid-task gate (g3-c): time-outs in candidate: policy 1 (scored failures), apparatus 1, unattributed 0 (INVALID attempts, retried)",
+    "gen 3 invalid-task gate (g3-c): time-outs in champion repeat: policy 0 (scored failures), apparatus 0, unattributed 2 (INVALID attempts, retried)"]);
+  // no time-out anywhere: no timed_out field, no line (the record exactly as before)
+  const plain = invalidTaskFilter({ candidate: arm("g1-c-dev", SC, 2, () => [1, 1]) }, { maxFrac: 0.05 });
+  assert.equal("timed_out" in plain, false);
+  assert.deepEqual(invalidTaskLines(plain, 3, "g3-c"), []);
+});
+
 function runWith(files: Record<string, unknown>): string {
   const run = join(mkdtempSync(join(tmpdir(), "jh-ig-")), "runs", "lineage-77");
   for (const [p, v] of Object.entries(files)) {
