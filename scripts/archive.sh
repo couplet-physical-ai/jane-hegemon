@@ -798,6 +798,11 @@ elif cmd == "health":             # adir root lag_rc lag_out_file -> ALERT/WARN 
                 why = "stamp not ok: " + "; ".join(st.get("not_ok_because") or ["ok false"])[:200]
             elif t_st < em:
                 why = f"stamp {st.get('ts')} is older than ended.json ({iso(em)})"
+            elif isinstance(st.get("refresh"), dict) and st["refresh"].get("ok") is False:
+                rf = st["refresh"]       # verify_refresh.py: a file changed since the verification (allow-listed
+                bad = "; ".join(str(x.get("path")) for x in (rf.get("bad") or [])[:3])   # driver files never count)
+                why = (f"{rf.get('bad_count', len(rf.get('bad') or []))} file(s) changed since the verification are "
+                       f"not in S3 as they are now (refresh {rf.get('started')}: {bad})")
         if why and os.path.exists(wv):
             notes.append(f"lineage {n}: archive not verified ({why}), waived by {wv}: "
                          f"{open(wv, errors='replace').read().strip()[:160]}")

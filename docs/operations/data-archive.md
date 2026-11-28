@@ -238,7 +238,10 @@ one; fast and boundary passes share `fast.lock`, so the next start, or a free lo
 failures, unless a complete boundary sync of that lineage followed; a timeout or failure in the journal (48 h) of a
 collected transient unit; `archive.sh lag` failing; an ended lineage (11 on) whose stamp
 `archive/verified/lineage-N.json` is missing, not ok or older than its `ended.json`, 2 h after it ended (a
-`driver/ARCHIVE-WAIVED-lineage-N` turns it into a note); `fit_timeouts.py --apply` failing. WARNs: an archive unit past
+`driver/ARCHIVE-WAIVED-lineage-N` turns it into a note), or whose stamp's `refresh` (`scripts/verify_refresh.py`,
+pinned in `archive/bin/`) found a file changed since the verification that S3 does not hold as it is now (the driver's
+allow-listed bookkeeping files, `driver.json`, `events.jsonl`, `change-ledger.jsonl`, `NOTES.md`, `STATUS.md` at the
+run dir's top level, never count); `fit_timeouts.py --apply` failing. WARNs: an archive unit past
 80 % of its time limit; a lineage sync or verifier running over 4 h without one; the fit not run for 2 h. Read-only
 (systemctl, journalctl, `/proc/locks`, the log, the stamps); one at a time (`health.lock`) and never re-entered.
 

@@ -178,6 +178,14 @@ class Health(unittest.TestCase):
         self.assertIn("stamp not ok: 3 mismatch", self.alerts(self.health()[1])[0])
         self.ok_stamp(ts=iso(time.time() - 4 * 3600))
         self.assertIn("is older than ended.json", self.alerts(self.health()[1])[0])
+        # files changed after the verification: the allow-listed driver files never alert; a re-verify failure does
+        self.ok_stamp(refresh={"started": iso(time.time() - 60), "ok": True, "allowlisted": [
+            {"path": "driver.json", "s3_current": False}, {"path": "events.jsonl", "s3_current": False}]})
+        self.assertEqual(self.health()[0], 0)
+        self.ok_stamp(refresh={"started": iso(time.time() - 60), "ok": False, "bad_count": 1,
+                               "bad": [{"path": "rounds/x/late.json", "why": "md5 differs"}]})
+        self.assertIn("1 file(s) changed since the verification are not in S3 as they are now (refresh ",
+                      self.alerts(self.health()[1])[0])
         (self.tmp / "driver").mkdir()
         (self.tmp / "driver/ARCHIVE-WAIVED-lineage-11").write_text("overseer: start 12 now\n")
         rc, out, _ = self.health()

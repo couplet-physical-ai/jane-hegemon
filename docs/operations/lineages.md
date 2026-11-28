@@ -128,11 +128,20 @@ Lineage N has ended; the driver prepares N+1. Every step is idempotent and recor
    checklist, freeze or start of lineage N+1 until lineage N's archive is **verified**:
    `/data/jane-hegemon/archive/verified/lineage-N.json` (`archive/bin/verify_sums.py --lineage N --stamp`: every file's
    ETag/md5 or checksum against S3) has `ok: true`, its `ts` is newer than `runs/lineage-N/ended.json` and not older
-   than the latest `lineage-N-end` boundary row in `INDEX.json`, and its `end_sync.ts` is that row. While it is not:
+   than the latest `lineage-N-end` boundary row in `INDEX.json`, its `end_sync.ts` is that row, and its `refresh`
+   (`archive/bin/verify_refresh.py --lineage N`, started after this boundary's step 7) is ok. The refresh exists
+   because the driver keeps writing lineage N's bookkeeping during the boundary (Hegemon, Nov 28 23:00Z): every file
+   changed since the stamp's `verify_started` is either one of the allow-listed top-level driver files (`driver.json`,
+   `events.jsonl`, `change-ledger.jsonl`, `NOTES.md`, `STATUS.md`, `ARCHIVE_ALLOW`; listed with whether S3 has them as
+   they are now; they reach S3 with the next sync of the run dir) or re-verified against S3 (size and md5/multipart
+   ETag; sealed paths size only). The verifier the driver starts gets the same list as `--live-allow`. While it is not:
    - a sync of lineage N running (its unit or an `archive.sh sync … lineage-N` process): wait;
    - the verifier running (`jh-archive-verify-lineage-N-*` or a `verify_sums.py --lineage N` process): wait;
    - no `lineage-N-end` row after `ended.json`, or a stamp that is not ok because something is missing or differs (or
      the sync or read-back failed): the end sync again, at most every 6 h (`END_RESYNC_S`; step 7's start counts);
+   - verified but no refresh after step 7: the driver starts `verify_refresh.py` as `jh-archive-refresh-lineage-N-<k>`
+     (2 h limit; at most every 15 min, `REFRESH_RETRY_S`); a refresh that finds a changed file S3 does not hold as it
+     is now: the end sync again (as above);
    - otherwise (no stamp, a stale one, a live file during the check): the driver starts the verifier itself, at most
      hourly (`VERIFY_RETRY_S`), as the transient unit `jh-archive-verify-lineage-N-<attempt>` (a fresh name per
      attempt and no `--collect`, so a failed run stays visible to `archive.sh health`) with `RuntimeMaxSec` from

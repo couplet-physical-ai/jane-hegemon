@@ -37,6 +37,11 @@ class GateWorld(TL.FakeWorld):
         self.active.add(f"jh-archive-lineage-{m}-end.service")
         return "archive sync started (fake)"
 
+    def archive_refresh(self, m, attempt):
+        self.calls.append(("refresh", m, attempt))
+        self.active.add(f"jh-archive-refresh-lineage-{m}-{attempt}.service")
+        return f"refresh started (fake {attempt})"
+
     def archive_verify(self, m, attempt, out):
         self.calls.append(("verify", m, attempt, str(out)))
         self.active.add(f"jh-archive-verify-lineage-{m}-{attempt}.service")
@@ -82,6 +87,18 @@ class Gate(TL.World_):
               "end_sync": {"reason": "lineage-2-end", "ts": end_ts, "failures": 0} if end_ts else None}
         (self.adir / "verified/lineage-2.json").write_text(json.dumps(st))
 
+    def refresh(self, ok: bool = True, bad=(), allowlisted=(), dt: float = 1):
+        """verify_refresh.py ran (started dt s after the fake now): its result in the stamp."""
+        for u in [u for u in self.w.active if u.startswith("jh-archive-refresh-lineage-2")]:
+            self.w.active.discard(u)
+        sp = self.adir / "verified/lineage-2.json"
+        st = json.loads(sp.read_text())
+        st["refresh"] = {"started": iso(self.w.t + dt), "finished": iso(self.w.t + dt + 5), "changed": len(bad) + len(allowlisted),
+                         "allowlisted": [{"path": a, "mtime": "x", "s3_current": False} for a in allowlisted],
+                         "rehashed": len(bad), "ok": ok, "bad": [{"path": b, "why": "md5 differs"} for b in bad],
+                         "bad_count": len(bad)}
+        sp.write_text(json.dumps(st))
+
     def to_gate(self):
         """lineage 2 ends; the boundary runs steps 1-6 and stops at the gate."""
         self.end_with("plateau: 3 generations without a promotion")
@@ -111,11 +128,19 @@ class Gate(TL.World_):
         self.assertEqual(len([c for c in self.w.calls if c[0] == "verify"]), 1)
         self.assertIn("the checksum verifier is running (jh-archive-verify-lineage-2-1.service)", self.last_md())
         self.stamp(True, 300, row_ts)
+        self.d.tick()          # verified; the refresh (files changed since the verification) is started
+        self.assertEqual(self.froze(), [])
+        self.assertEqual([c for c in self.w.calls if c[0] == "refresh"], [("refresh", 2, 1)])
+        self.assertIn("waiting for a refresh started after", self.last_md().splitlines()[0])
+        self.d.tick()
+        self.assertIn("its refresh is running (jh-archive-refresh-lineage-2-1.service)", self.last_md().splitlines()[0])
+        self.refresh(ok=True, allowlisted=["driver.json", "events.jsonl"])
         self.d.tick()
         self.assertEqual([c[1] for c in self.froze()], [3])
         self.assertEqual(list(self.starts()[-1][1:3]), ["start", "3"])
         b = self.driver_json(2)["boundary"]
         self.assertIn("verified: lineage-2.json ok", b["archive_verified"]["how"])
+        self.assertIn("2 allow-listed driver files, 0 re-verified", b["archive_verified"]["how"])
         self.assertFalse(self.last_md().startswith("BLOCKED"))
         self.assertNotIn("boundary_blocked", self.driver_json(2))
         gate = json.loads((self.tmp / "driver/archive-gate-lineage-2.json").read_text())
@@ -147,6 +172,12 @@ class Gate(TL.World_):
         self.assertEqual(self.froze(), [])
         self.assertIn(f"verified an earlier end sync ({row_ts}; the latest is {new_ts})", self.last_md().splitlines()[0])
         self.stamp(True, 1000, new_ts)
+        self.refresh(ok=False, bad=["rounds/x/late.json"])      # a file written after the verification, not in S3
+        self.d.tick()
+        self.assertEqual(self.froze(), [])
+        self.assertIn("1 file(s) changed since the verification are not in S3 as they are now (rounds/x/late.json: md5 "
+                      "differs)", self.last_md().splitlines()[0])
+        self.refresh(ok=True)
         self.d.tick()
         self.assertEqual([c[1] for c in self.froze()], [3])
 
@@ -155,8 +186,25 @@ class Gate(TL.World_):
         self.to_gate()
         row_ts = self.end_sync_row()
         self.stamp(True, 300, iso(L.parse_iso(row_ts) + 1))
+        self.refresh()
         self.d.tick()
         self.assertEqual([c[1] for c in self.froze()], [3])
+
+    def test_a_refresh_from_before_the_boundary_steps_does_not_count(self):
+        self.to_gate()
+        row_ts = self.end_sync_row()
+        self.stamp(True, 300, row_ts)
+        self.refresh(dt=-3600)          # it ran before step 6: the driver wrote since
+        self.d.tick()
+        self.assertEqual(self.froze(), [])
+        self.assertEqual([c for c in self.w.calls if c[0] == "refresh"], [("refresh", 2, 1)])
+        self.w.t += 60
+        self.d.tick()                   # started 60 s ago, still running: not started again
+        self.assertEqual(len([c for c in self.w.calls if c[0] == "refresh"]), 1)
+        self.w.active.clear()           # it died without a result: started again after REFRESH_RETRY_S
+        self.w.t += L.REFRESH_RETRY_S
+        self.d.tick()
+        self.assertEqual([c[2] for c in self.w.calls if c[0] == "refresh"], [1, 2])
 
     def test_archive_check_cli_and_the_freeze_guard(self):
         """`lineages.py archive-check M` (read-only, exit 0 / 4) is what scripts/freeze.sh runs before freezing lineage
@@ -174,6 +222,10 @@ class Gate(TL.World_):
         r = run()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(r.stdout.startswith("lineage 2's archive: verified: lineage-2.json ok at"), r.stdout)
+        self.refresh(ok=False, bad=["rounds/x/late.json"])
+        r = run()
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn("changed since the verification are not in S3", r.stdout)
         fz = (TL.REPO / "scripts/freeze.sh").read_text()
         guard = fz.index("python3 scripts/lineages.py archive-check")
         self.assertLess(guard, fz.index("python3 -m vault ft-draw"))
@@ -239,6 +291,10 @@ class Gate(TL.World_):
         self.assertNotIn(("archive", 2), self.w.calls)
         b = self.driver_json(2)["boundary"]
         self.assertTrue(b["archive"].startswith("end sync not started: lineage 2's archive is already verified"))
+        self.assertEqual([c for c in self.w.calls if c[0] == "refresh"], [("refresh", 2, 1)])   # only the refresh
+        self.assertEqual(self.froze(), [])
+        self.refresh()
+        self.d.tick()
         self.assertEqual([c[1] for c in self.froze()], [3])
         self.assertTrue(self.starts())
 
@@ -350,7 +406,9 @@ class Commands(unittest.TestCase):
         self.assertIn("--unit=jh-archive-verify-lineage-11-2", ver)
         self.assertNotIn("--collect", ver)
         self.assertTrue(any(x.startswith("RuntimeMaxSec=") for x in ver))
-        self.assertEqual(ver[ver.index("--lineage"):], ["--lineage", "11", "--out", str(tmp / "out"), "--stamp"])
+        self.assertEqual(ver[ver.index("--lineage"):], ["--lineage", "11", "--out", str(tmp / "out"), "--stamp",
+                                                         *[x for f in L.ARCHIVE_ALLOW for x in ("--live-allow", f)]])
+        self.assertEqual(L.ARCHIVE_ALLOW, ("driver.json", "events.jsonl", "change-ledger.jsonl", "NOTES.md", "STATUS.md"))
 
     def test_the_limit_falls_back_when_the_tool_cannot_predict(self):
         w = L.World(dry=True, out=lambda m: None)
