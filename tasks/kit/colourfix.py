@@ -31,7 +31,7 @@ from . import colour as COL
 ROOT = Path(__file__).resolve().parents[1]           # tasks/
 ORB_PYTHON = os.environ.get("ORB_PYTHON", "/data/jane-hegemon/orbsrc/orb-venv/bin/python")
 CHAIN = {1: [], 2: ["build"], 3: ["build", "level3"], 4: ["build", "level3", "level4"],
-         6: ["build", "level3", "level4", "level6"]}
+         6: ["build", "level3", "level6"]}
 
 
 def setting_path(td: Path) -> Path:
@@ -44,7 +44,8 @@ def in_scope(task: dict) -> bool:
     T590, T591: in no exam since lineage 9) keep their layers; re-admitting one needs this tool first (the
     conformance row `kit_colour` refuses an exam task whose layer is not decoded)."""
     pool = task.get("pool")
-    return pool in ("ready", "pending", "prototype") or (pool is None and task.get("family") is not None)
+    return (pool in ("ready", "pending", "prototype") or (pool is None and task.get("family") is not None)
+            or bool(task.get("variant_of")))   # a trial arm (T590 / T591 of T490) shares its base task's layers
 
 
 def scope_tids(root: Path) -> list[str]:
@@ -161,6 +162,50 @@ def _rebuild_as(td: Path, parent: str, mods: list[str], timeout: int) -> None:
         (td / "task.json").write_text(s)
 
 
+SHARED = ("setting.usda", "realism.usda", "realism", "realism3.usda", "realism3", "realism4.usda")
+SHARED_PINS = ("isaac", "realism", "realism_maps", "realism3", "realism4")
+
+
+def _variant_parent(td: Path) -> str | None:
+    """A trial-arm variant (task.json `variant_of`) whose level-2 layer was built as its base task: it carries the base
+    task's setting and realism files byte for byte (tasks/kit/tests/test_level6.py), so it takes the base task's
+    corrected files, never a rebuild of its own."""
+    t = json.loads((Path(td) / "task.json").read_text())
+    p = t.get("variant_of")
+    return p if p and built_as(td) == p else None
+
+
+def copy_from_parent(td: Path, parent: str, timeout: int = 900) -> list[str]:
+    """The variant's shared files and pins from its (already corrected) base task, then its own levels above them
+    (level 5 / 6: built under its own id, as their builders do for a variant). -> the levels rebuilt here."""
+    import shutil   # noqa: PLC0415
+
+    td = Path(td)
+    pd = td.parent / parent
+    if needs_fix(pd):
+        raise SystemExit(f"{td.name}: variant of {parent}, whose setting layer is not corrected yet (fix {parent} first)")
+    for name in SHARED:
+        src, dst = pd / "isaac" / name, td / "isaac" / name
+        if not dst.exists():
+            continue
+        if src.is_dir():
+            shutil.rmtree(dst)
+            shutil.copytree(src, dst)
+        else:
+            shutil.copy2(src, dst)
+    pt = json.loads((pd / "task.json").read_text()).get("scene_sha256") or {}
+    s = (td / "task.json").read_text()
+    own = json.loads(s).get("scene_sha256") or {}
+    for k in SHARED_PINS:
+        if own.get(k) and pt.get(k) and own[k] != pt[k]:
+            s = s.replace(f'"{k}": "{own[k]}"', f'"{k}": "{pt[k]}"', 1)
+    (td / "task.json").write_text(s)
+    lvl = int(json.loads(s).get("dressing_level") or 1)
+    own_mods = [m for m in chain(json.loads(s)) if m in ("level5", "level6")] if lvl >= 5 else []
+    _run_chain(td.name, td.parent, own_mods, timeout)
+    return own_mods
+
+
 def rebuild_realism(td: Path, timeout: int = 900) -> list[str]:
     """Rebuild the task's realism levels on its (corrected) setting layer, under the id they were built with (a
     re-id: its parent's). Refuses when a level's dressing key or the level-2 maps change: the kit code moved since the
@@ -202,6 +247,12 @@ def main(argv=None) -> int:
         raise
     for t in tids:
         td = root / t
+        parent = _variant_parent(td)
+        if parent:   # a trial arm: its base task's corrected files and pins, then its own level 5 / 6
+            rep = {"variant_of": parent, "realism": [] if a.no_realism else copy_from_parent(td, parent)}
+            rep["stamped"] = not needs_fix(td)
+            print(t, json.dumps(rep))
+            continue
         rep = fix_setting(td)
         if not a.no_realism:     # deterministic: a re-run on a corrected layer rebuilds the same bytes
             rep["realism"] = rebuild_realism(td)
