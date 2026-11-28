@@ -80,11 +80,34 @@ carries the same constants, pinned by stage/tests/test_wallcap.py):
 - CONSEQUENCE TODAY (stated plainly): every lane cell is hooked (floor.hook), and its call log appears only when the
   policy ends, so a cut DURING the policy is UNATTRIBUTED (retried, flagged) and only a cut after the policy ended
   (the referee's tail) can be split; no lab record shows a call in flight. A POLICY split of a hooked cell needs a
-  call log appended as each call returns (and a row when one starts): a hook/lab change, not made here.
+  call log appended as each call returns (and a row when one starts): a hook/lab change, not made here. -> Made by
+  the live policy clock below (jh-l12-policy-clock).
+
+Live policy clock (jh-l12-policy-clock, Nov 28; only under the key):
+- spec_keys (stage/round.py exam_hooks, last): every cell with a floor block gets the extra hook CLOCK_HOOK
+  (floor/policyclock.py) after its own hooks; every cell gets `wall_rate` {r_app, rate} (below). Without the key the
+  specs are the same list, byte for byte. conformance.expected adds CLOCK_HOOK to hooks_allowed under the key.
+- floor/policyclock.py swaps the call list of the episode's supervisor (any hook holding a list `calls`) for a list
+  whose append also writes the record to CLOCK_FILE in the episode dir AT ONCE: {t_wall (monotonic s since the hook
+  was made), t_sim, kind, src, latency_ms}, flushed per line; a heartbeat line every HEARTBEAT_S of wall from a daemon
+  thread; start (t_epoch) / policy_start / policy_end lines. The planner's plan_ms stays in episode.log (written live).
+- tasks/kit/wallbatch.py accounting reads CLOCK_FILE FIRST: complete when it exists and its last heartbeat is within
+  CLOCK_FRESH_S of wall before the cut (placed on the clock by the start line's t_epoch); policy_s = plan_ms +
+  planners-ready (episode.log) + the clock's blocking calls (the same classes as above); sim_reached_s = the larger of
+  episode.log's last [t=] and the clock's last t_sim. A stale clock (or none) falls back to the end-of-policy call logs
+  as before; anything not complete stays UNATTRIBUTED (apparatus, retried, flagged).
+- Per-scene apparatus rate: RATES_FILE (stage/wallcap_rates.json) keyed by task (or task/variant), each row the worst
+  measured apparatus wall s per sim s of that scene x MARGIN (stage/wallrates.py derives and merges it from finished
+  full-box 480/64 episode dirs; the L12 re-baselines fill it). rate_for(spec): the scene's row, else the global worst
+  (R_APP, or a slower table row) with the classification marked "rate: global". The rate rides in the spec (`wall_rate`) because the box bundle has no
+  stage/. The table is set before a lineage; changing it mid-lineage changes how cuts are scored (an exam change).
 """
 from __future__ import annotations
 
+import json
 import math
+import os
+from pathlib import Path
 
 KEY_VALUES = ("480x64",)
 SLOWDOWN = 4.03            # worst measured 480/64 / 240/32 physics ms per tick on a full 6-lane box (T965, all-6-busy)
@@ -97,7 +120,7 @@ VALIDATE_BUDGET_S_240 = 5400    # tasks/validate.py batch(): today's batch budge
 EXPECTED_EPISODE_S_240 = 300    # stage/lanes.py EXPECTED_EPISODE_S (the starvation check's expected rate, not a cap)
 TIMED_OUT = "timed out"         # the reason prefix of a TIMED-OUT row (tasks/kit/wallbatch.py writes it)
 # the TIMED-OUT split (see "TIMED-OUT split" above; tasks/kit/wallbatch.py carries the same values)
-R_APP = 30.37   # apparatus wall s per sim s: worst full-6-lane 480/64 run (T953 B3, 24.293) x 1.25
+R_APP = 30.37   # apparatus wall s per sim s: worst full-6-lane 480/64 run (T953 B3, 24.293) x 1.25 (the GLOBAL rate)
 SETUP_S = 85    # boot/setup allowance: worst start-to-first-sim-line wall (L11 lane P4a, 67.5 s) x 1.25, rounded up
 CAUSES = ("policy", "apparatus", "unattributed")
 CAUSE_PREFIX = {"policy": f"{TIMED_OUT} (policy)", "apparatus": f"{TIMED_OUT} (apparatus)",
@@ -160,3 +183,71 @@ def lane_keys(job: dict, specs: list[dict]) -> dict:
         return {}
     return {"episode_timeout": episode_cap_s(specs), "stall_s": STALL_S, "expected_per_h": 3600.0 / EXPECTED_EPISODE_S,
             "wall_cap": key(job)}
+
+
+# ------------------------------------------------------------ live policy clock + per-scene rate (jh-l12-policy-clock)
+CLOCK_HOOK = "floor.policyclock:make_hook"
+CLOCK_FILE = "policy_clock.jsonl"   # = floor/policyclock.py CLOCK_FILE = tasks/kit/wallbatch.py CLOCK_FILE
+HEARTBEAT_S = 30.0                  # = floor/policyclock.py HEARTBEAT_S
+CLOCK_FRESH_S = 60.0                # = tasks/kit/wallbatch.py CLOCK_FRESH_S: a heartbeat this recent before the cut
+MARGIN = 1.25                       # the cost gate's 25 % margin rule (R_APP's, and every table row's)
+RATES_FILE = Path(__file__).with_name("wallcap_rates.json")
+
+
+def load_rates(path: str | os.PathLike | None = None) -> dict:
+    """{scene key: row} of RATES_FILE (every row has `r_app` > 0); {} when the file has no rows."""
+    p = Path(path) if path else RATES_FILE
+    try:
+        doc = json.loads(p.read_text())
+    except FileNotFoundError:
+        return {}
+    rows = doc.get("rates") if isinstance(doc, dict) else None
+    if not isinstance(rows, dict):
+        raise ValueError(f"{p}: want {{\"rates\": {{scene: {{\"r_app\": ...}}}}}}")
+    for k, r in rows.items():
+        v = (r or {}).get("r_app") if isinstance(r, dict) else None
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > 0:
+            raise ValueError(f"{p}: rates[{k!r}].r_app {v!r}: want a number > 0")
+    return rows
+
+
+def scene_keys(spec: dict) -> list[str]:
+    """The rate table keys a cell is looked up under, most specific first: "<task>/<variant>", "<task>". The variant is
+    the scenario's second part ("P4a/v1:pose_far/hard" -> "pose_far", "T914/nominal/hard" -> "nominal")."""
+    task = str(spec.get("task") or "")
+    if not task:
+        return []
+    sc = str((spec.get("floor") or {}).get("scenario") or (spec.get("jh") or {}).get("scenario") or "")
+    parts = sc.split("/")
+    var = parts[1].split(":")[-1] if len(parts) > 1 and parts[0] == task else ""
+    return ([f"{task}/{var}"] if var else []) + [task]
+
+
+def global_rate(rates: dict) -> float:
+    """The global worst rate: R_APP, or a table row's when a re-baseline measured a slower scene."""
+    return max([R_APP] + [float(r["r_app"]) for r in rates.values()])
+
+
+def rate_for(spec: dict, rates: dict | None = None) -> dict:
+    """{"r_app": apparatus wall s per sim s, "rate": "scene <key>" | "global"} of one cell."""
+    rows = load_rates() if rates is None else rates
+    for k in scene_keys(spec):
+        if k in rows:
+            return {"r_app": float(rows[k]["r_app"]), "rate": f"scene {k}"}
+    return {"r_app": global_rate(rows), "rate": "global"}
+
+
+def spec_keys(exam: dict, specs: list[dict]) -> list[dict]:
+    """stage/round.py exam_hooks, last: under the key every cell gets `wall_rate` and every floor cell the clock hook;
+    without it the same list (byte-identical specs)."""
+    if not key(exam):
+        return specs
+    rows = load_rates()
+    out = []
+    for s in specs:
+        s = {**s, "wall_rate": rate_for(s, rows)}
+        hooks = list(s.get("hooks") or [])
+        if "floor" in s and CLOCK_HOOK not in hooks:
+            s["hooks"] = hooks + [CLOCK_HOOK]
+        out.append(s)
+    return out

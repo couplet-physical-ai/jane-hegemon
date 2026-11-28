@@ -17,14 +17,17 @@ episode that wrote its own result, and the inner module are untouched. Stdlib on
 
 The cut is split by the EPISODE'S OWN time accounting (overseer ruling Nov 28 ~11:45Z; rule, numbers and sources in
 stage/wallcap.py, the constants below are the same values, a test pins them):
-- policy_s = the policy's own wall time from the episode dir: every call log (*calls*.jsonl: each BLOCKING call's
-  latency; an async monitor row, kind monitor not answered by the library inline, is not blocking: the sim stepped
-  on meanwhile) + the planner's plan_ms (episode.log) + the "planners ready in X s" setup line. Unlogged policy
+- policy_s = the policy's own wall time from the episode dir: the live policy clock first (policy_clock.jsonl,
+  floor/policyclock.py, written as each call is recorded; used when its last heartbeat is within CLOCK_FRESH_S of the
+  cut), else every end-of-policy call log (*calls*.jsonl): each BLOCKING call's latency (an async monitor row, kind
+  monitor not answered by the library inline, is not blocking: the sim stepped on meanwhile) + the planner's plan_ms (episode.log) + the "planners ready in X s" setup line. Unlogged policy
   compute (perception, the executor's own work, a drawn latency that replaced a longer real call) is NOT counted: an
   undercount, biased toward apparatus, which the ruling prefers when unsure;
-- sim_reached_s = the last sim time episode.log logged ("[t=...]"); apparatus_s = wall_s - policy_s;
-- allowance_s = SETUP_S + sim_reached_s x R_APP (R_APP: the worst measured apparatus wall s per sim s at 480 x 64 on a
-  full 6-lane box, x 1.25);
+- sim_reached_s = the last sim time episode.log logged ("[t=...]"), or the used clock's last t_sim when larger;
+  apparatus_s = wall_s - policy_s;
+- allowance_s = SETUP_S + sim_reached_s x the cell's rate (the spec's `wall_rate`: its scene's row of
+  stage/wallcap_rates.json; without one the global R_APP, the worst measured apparatus wall s per sim s at 480 x 64 on
+  a full 6-lane box x 1.25, and the classification says "rate: global");
 - POLICY iff the accounting is complete (sim time logged, and the call logs the policy kind should leave are there)
   and apparatus_s <= allowance_s: a SCORED FAILURE (valid true, success false, failure_mode "timed_out_policy"), never
   retried; APPARATUS iff complete and apparatus_s > allowance_s: INVALID "timed out (apparatus): ..." (retried in a
@@ -51,6 +54,8 @@ SETUP_S = 85                 # = stage/wallcap.py SETUP_S (boot/setup allowance,
 CAUSE_PREFIX = {"policy": f"{TIMED_OUT} (policy)", "apparatus": f"{TIMED_OUT} (apparatus)",
                 "unattributed": f"{TIMED_OUT} (unattributed; treated as apparatus)"}   # = stage/wallcap.py CAUSE_PREFIX
 CALL_LOGS_HOOKED = ("jev_calls.jsonl",)   # what a hooked scripted episode leaves (learning/vla/jev/supervisor.py _save)
+CLOCK_FILE = "policy_clock.jsonl"        # = stage/wallcap.py CLOCK_FILE: the live policy clock (floor/policyclock.py)
+CLOCK_FRESH_S = 60.0                     # = stage/wallcap.py CLOCK_FRESH_S: a heartbeat this recent before the cut
 _SIMT = re.compile(r"\[t=(-?\d+(?:\.\d+)?)\]")
 _PLAN = re.compile(r"'plan_ms': (\d+(?:\.\d+)?)")
 _READY = re.compile(r"planners ready in (\d+(?:\.\d+)?) s")
@@ -124,36 +129,101 @@ def _call_wall_s(r: dict) -> tuple[float, str]:
         return 0.0, "unreadable"
 
 
-def accounting(d: Path, spec: dict, wall_s: float) -> dict:
+def read_clock(d: Path, now: float) -> dict | None:
+    """The live policy clock (CLOCK_FILE, floor/policyclock.py) of an episode dir at the cut (`now`: epoch s), None
+    when there is none: {fresh, heartbeat_age_s, rows (the call lines), t_sim (the largest), why}. Fresh = its last
+    heartbeat is within CLOCK_FRESH_S of wall before the cut (the start line's t_epoch places the cut on the clock).
+    A torn last line (the cut came mid-write) is skipped."""
+    p = d / CLOCK_FILE
+    if not p.is_file():
+        return None
+    start = hb = None
+    rows, tsim, bad = [], None, 0
+    for ln in _read(p).splitlines():
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            bad += 1
+            continue
+        if not isinstance(r, dict):
+            continue
+        k = r.get("kind")
+        if k == "start":
+            start = start or r
+        elif k == "heartbeat":
+            hb = r
+        elif k not in ("policy_start", "policy_end"):
+            rows.append(r)
+        t = r.get("t_sim")
+        if isinstance(t, (int, float)) and not isinstance(t, bool):
+            tsim = t if tsim is None else max(tsim, t)
+    e0 = (start or {}).get("t_epoch")
+    t_cut = float(now) - float(e0) if isinstance(e0, (int, float)) and not isinstance(e0, bool) else None
+    hb_t = (hb or {}).get("t_wall")
+    age = round(t_cut - float(hb_t), 1) if t_cut is not None and isinstance(hb_t, (int, float)) else None
+    fresh = age is not None and age <= CLOCK_FRESH_S
+    why = (f"{CLOCK_FILE}: last heartbeat {age} s before the cut" if age is not None else
+           f"{CLOCK_FILE}: no start line" if t_cut is None else f"{CLOCK_FILE}: no heartbeat")
+    return {"fresh": fresh, "heartbeat_age_s": age, "rows": rows, "t_sim": tsim, "unreadable": bad, "why": why}
+
+
+def wall_rate(spec: dict) -> tuple[float, str]:
+    """(apparatus wall s per sim s, its label) of the cell: the spec's `wall_rate` (stage/wallcap.py spec_keys: the
+    scene's row of stage/wallcap_rates.json, or the global rate), else the global R_APP, "global"."""
+    w = spec.get("wall_rate")
+    v = w.get("r_app") if isinstance(w, dict) else None
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+        return float(v), str(w.get("rate") or "scene")
+    return R_APP, "global"
+
+
+def accounting(d: Path, spec: dict, wall_s: float, now: float | None = None) -> dict:
     """The episode's own time accounting after a cut (see the module doc): policy_s, sim_reached_s, apparatus_s,
-    allowance_s, whether it is complete, the in-flight calls, the last log line and the sources."""
+    allowance_s, whether it is complete, the in-flight calls, the last log line and the sources. The live policy clock
+    (CLOCK_FILE) is read first; when it is missing or stale, the end-of-policy call logs (*calls*.jsonl) as before."""
     log = _read(d / "episode.log")
     sims = [float(x) for x in _SIMT.findall(log)]
     sim = max(sims) if sims else None
     plans = [float(x) for x in _PLAN.findall(log)]
     ready = [float(x) for x in _READY.findall(log)]
+    clock = read_clock(d, time.time() if now is None else now)
     calls_s, n = 0.0, {}
     flight = []
-    logs = sorted(p.name for p in d.glob("*calls*.jsonl"))
-    for name in logs:
-        for ln in _read(d / name).splitlines():
-            try:
-                r = json.loads(ln)
-            except ValueError:
-                n["unreadable"] = n.get("unreadable", 0) + 1
-                continue
+
+    def tally(name: str, rows) -> None:
+        nonlocal calls_s
+        for r in rows:
             if not isinstance(r, dict):
                 continue
             s, cls = _call_wall_s(r)
             calls_s += s
             n[cls] = n.get(cls, 0) + 1
             if cls == "in_flight":
-                flight.append(f"{name}: {r.get('kind')} {r.get('src') or ''} from sim t {r.get('t_obs', r.get('t_submit'))}"
-                              .replace("  ", " "))
+                flight.append(f"{name}: {r.get('kind')} {r.get('src') or ''} from sim t "
+                              f"{r.get('t_obs', r.get('t_submit', r.get('t_sim')))}".replace("  ", " "))
+
     need = expected_call_logs(spec)
-    missing = None if need is None else [x for x in need if x not in logs]
+    if clock is not None and clock["fresh"]:
+        logs = [CLOCK_FILE]
+        tally(CLOCK_FILE, clock["rows"])
+        n["unreadable"] = n.get("unreadable", 0) + clock["unreadable"]
+        missing = []
+        if clock["t_sim"] is not None:
+            sim = clock["t_sim"] if sim is None else max(sim, float(clock["t_sim"]))
+    else:
+        logs = sorted(p.name for p in d.glob("*calls*.jsonl"))
+        for name in logs:
+            rows = []
+            for ln in _read(d / name).splitlines():
+                try:
+                    rows.append(json.loads(ln))
+                except ValueError:
+                    n["unreadable"] = n.get("unreadable", 0) + 1
+            tally(name, rows)
+        missing = None if need is None else [x for x in need if x not in logs]
+    r_app, rate = wall_rate(spec)
     policy_s = sum(plans) / 1000.0 + sum(ready) + calls_s
-    allowance = SETUP_S + sim * R_APP if sim is not None else None
+    allowance = SETUP_S + sim * r_app if sim is not None else None
     lines = [x for x in log.splitlines() if x.strip()]
     gaps = []
     if sim is None:
@@ -161,11 +231,12 @@ def accounting(d: Path, spec: dict, wall_s: float) -> dict:
     if need is None:
         gaps.append(f"policy kind {spec.get('policy')!r}: its call logs are not known")
     elif missing:
-        gaps.append(f"call log(s) missing: {', '.join(missing)}")
+        gaps.append(f"call log(s) missing: {', '.join(missing)}" + (f" ({clock['why']}: stale)" if clock else ""))
     return {"policy_s": round(policy_s, 1), "sim_reached_s": sim, "apparatus_s": round(float(wall_s) - policy_s, 1),
             "allowance_s": round(allowance, 1) if allowance is not None else None, "complete": not gaps, "gaps": gaps,
-            "in_flight": flight, "last_log_line": lines[-1][:300] if lines else None,
-            "sources": {"sim_reached": "episode.log: the last [t=...] sim time",
+            "in_flight": flight, "last_log_line": lines[-1][:300] if lines else None, "rate": rate, "r_app": r_app,
+            "sources": {"sim_reached": "episode.log: the last [t=...] sim time" + (
+                            f", or {CLOCK_FILE}'s last t_sim when larger" if logs == [CLOCK_FILE] else ""),
                         "policy": [f"episode.log plan_ms: {len(plans)} planner line(s), {sum(plans) / 1000.0:.1f} s",
                                    f"episode.log planners-ready: {len(ready)} line(s), {sum(ready):.1f} s",
                                    *(f"{x}: {calls_s:.1f} s over {n.get('blocking', 0)} blocking row(s); not counted: "
@@ -173,10 +244,13 @@ def accounting(d: Path, spec: dict, wall_s: float) -> dict:
                                      f"{n.get('unmeasured', 0)} without a latency, {n.get('in_flight', 0)} in flight"
                                      for x in logs[:1]),
                                    *(f"also read: {x}" for x in logs[1:])],
+                        "clock": clock["why"] + (" (used)" if logs == [CLOCK_FILE] else " (stale: not used)")
+                                 if clock else f"no {CLOCK_FILE}",
                         "expected_call_logs": need,
                         "not_counted": "unlogged policy compute (perception, the executor, a drawn latency that replaced "
-                                       "a longer real call): an undercount, biased toward apparatus",
-                        "allowance": f"SETUP_S {SETUP_S} s + sim_reached_s x R_APP {R_APP} (stage/wallcap.py)"}}
+                                       "a longer real call, a call still in flight at the cut): an undercount, biased "
+                                       "toward apparatus",
+                        "allowance": f"SETUP_S {SETUP_S} s + sim_reached_s x {r_app} (rate: {rate}; stage/wallcap.py)"}}
 
 
 def _boot(d: Path) -> dict:
@@ -198,7 +272,7 @@ def _boot(d: Path) -> dict:
 def classify(acc: dict, stall: str | None) -> tuple[str, str]:
     """(cause, why) of a cut from its accounting: "policy" / "apparatus" / "unattributed" (see the module doc)."""
     num = (f"wall {acc['wall_s']:.0f} s, policy {acc['policy_s']:.1f} s, apparatus {acc['apparatus_s']:.0f} s, "
-           f"sim reached {acc['sim_reached_s']} s, allowance {acc['allowance_s']} s")
+           f"sim reached {acc['sim_reached_s']} s, allowance {acc['allowance_s']} s, rate: {acc.get('rate', 'global')}")
     if stall:
         if acc["in_flight"]:
             return "policy", f"the lane's stall watchdog cut it while a policy call was in flight ({acc['in_flight'][0]}); {stall}"
@@ -232,7 +306,8 @@ def mark(spec: Path, cap: int, rc: int | None, wall_s: float) -> dict | None:
     row = {"task": s.get("task"), "policy": s.get("policy"), "seed": s.get("seed"), "timed_out": True,
            "timed_out_cause": cause, "wall_cap_s": int(cap), "wall_s": acc["wall_s"], "exit": rc,
            "policy_s": acc["policy_s"], "apparatus_s": acc["apparatus_s"], "sim_reached_s": acc["sim_reached_s"],
-           "allowance_s": acc["allowance_s"], "accounting": {k: acc[k] for k in ("complete", "gaps", "in_flight",
+           "allowance_s": acc["allowance_s"], "rate": acc["rate"], "r_app": acc["r_app"],
+           "accounting": {k: acc[k] for k in ("complete", "gaps", "in_flight",
                                                                                  "last_log_line", "sources")}}
     if cause == "policy":   # a scored failure: the policy ran out of time, never retried (no free re-roll)
         row.update(valid=True, success=False, success_referee=False, success_strict=False,

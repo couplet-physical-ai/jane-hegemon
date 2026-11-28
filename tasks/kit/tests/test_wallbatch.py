@@ -252,5 +252,112 @@ class Split(unittest.TestCase):
                 self.assertEqual(W._boot(d), {})
 
 
+def _clock(d: Path, cut_wall: float, beats: list[tuple[float, float]], calls: list[dict] = (), torn: bool = False) -> None:
+    """A live policy clock (floor/policyclock.py) as a cut leaves it: the start line placed so the cut (now) falls at
+    `cut_wall` on the clock, heartbeats (t_wall, t_sim), call lines."""
+    import time
+    lines = [{"t_wall": 0.0, "t_sim": None, "kind": "start", "t_epoch": round(time.time() - cut_wall, 3)},
+             {"t_wall": 20.0, "t_sim": 0.5, "kind": "policy_start"}]
+    lines += [{"t_wall": 30.0 + i, "t_sim": 1.0 + i, **c} for i, c in enumerate(calls)]
+    lines += [{"t_wall": w, "t_sim": s, "kind": "heartbeat"} for w, s in beats]
+    txt = "".join(json.dumps(x) + "\n" for x in lines) + ('{"t_wall": 14519.9, "t_sim": 9' if torn else "")
+    (d / W.CLOCK_FILE).write_text(txt)
+
+
+class LiveClock(unittest.TestCase):
+    """jh-l12-policy-clock: the accounting reads the live policy clock first (fresh = a heartbeat within 60 s of the
+    cut), then the end-of-policy call logs; the per-scene rate rides in the spec (`wall_rate`)."""
+
+    def _mark(self, sp: Path, wall: float = 14520.0) -> dict:
+        import os
+        os.environ.pop("LAB_BOOT", None)
+        W.mark(sp, 14520, 124, wall)
+        return json.loads((sp.parent / "result.json").read_text())
+
+    def test_constants_match(self):
+        from floor import policyclock as PC
+        from stage import wallcap as WC
+        self.assertEqual((W.CLOCK_FILE, W.CLOCK_FRESH_S), (WC.CLOCK_FILE, WC.CLOCK_FRESH_S))
+        self.assertEqual((PC.CLOCK_FILE, PC.HEARTBEAT_S), (WC.CLOCK_FILE, WC.HEARTBEAT_S))
+        self.assertLess(WC.HEARTBEAT_S * 1.5, WC.CLOCK_FRESH_S + 1e-9)   # one missed beat is still fresh
+
+    def test_policy_heavy_clock_is_a_scored_failure(self):
+        # cut during the policy: no jev_calls.jsonl, but the clock is fresh (heartbeat 10 s before the cut) and shows
+        # 12,000 s blocked on Jane / Jev; the heartbeat's sim time (100 s) is later than episode.log's last [t=] (60 s)
+        calls = [{"kind": "decide", "src": "l2j", "latency_ms": 7_000_000.0}, {"kind": "decide", "src": "l2", "latency_ms": 5_000_000.0},
+                 {"kind": "monitor", "src": "l2", "latency_ms": 9_000_000.0}, {"kind": "decide", "src": "l2", "latency_ms": 1e7, "injected": "r429"}]
+        with tempfile.TemporaryDirectory() as t:
+            sp = _cut_dir(Path(t), HOOKED, 60.0, plan_ms=[1000.0])
+            _clock(sp.parent, 14520.0, [(14480.0, 99.0), (14510.0, 100.0)], calls)
+            r = self._mark(sp)
+        self.assertEqual((r["timed_out_cause"], r["valid"], r["failure_mode"]), ("policy", True, "timed_out_policy"))
+        self.assertEqual((r["policy_s"], r["sim_reached_s"], r["allowance_s"]), (12002.5, 100.0, 3122.0))
+        self.assertIn("policy_clock.jsonl: last heartbeat 10.0 s before the cut (used)", r["accounting"]["sources"]["clock"])
+        self.assertIn("policy_clock.jsonl: 12000.0 s over 2 blocking row(s); not counted: 1 async monitor, 1 injected",
+                      " ".join(r["accounting"]["sources"]["policy"]))
+        self.assertIn("rate: global", r["timed_out_reason"])
+        self.assertEqual((r["rate"], r["r_app"]), ("global", W.R_APP))
+
+    def test_slow_sim_clock_is_apparatus(self):
+        with tempfile.TemporaryDirectory() as t:
+            sp = _cut_dir(Path(t), HOOKED, 290.0, plan_ms=[500.0])
+            _clock(sp.parent, 14520.0, [(14500.0, 300.0)], [{"kind": "decide", "src": "l1", "latency_ms": 3.0}], torn=True)
+            r = self._mark(sp)
+        self.assertEqual((r["timed_out_cause"], r["valid"]), ("apparatus", False))
+        self.assertTrue(r["accounting"]["complete"])
+        self.assertEqual(r["sim_reached_s"], 300.0)
+        self.assertIn("slower than its measured worst rate", r["invalid_reason"])
+
+    def test_clock_stale_before_the_cut(self):
+        # the last heartbeat 4,000 s before the cut (the process wedged): not used; without the end-of-policy log the
+        # cut is unattributed, the gap names the stale clock
+        with tempfile.TemporaryDirectory() as t:
+            sp = _cut_dir(Path(t), HOOKED, 60.0, plan_ms=[100.0])
+            _clock(sp.parent, 14520.0, [(10520.0, 50.0)], [{"kind": "decide", "src": "l2j", "latency_ms": 9e6}])
+            r = self._mark(sp)
+            self.assertEqual((r["timed_out_cause"], r["valid"]), ("unattributed", False))
+            self.assertIn("call log(s) missing: jev_calls.jsonl (policy_clock.jsonl: last heartbeat 4000.0 s before the cut: stale)",
+                          r["invalid_reason"])
+            self.assertIn("(stale: not used)", r["accounting"]["sources"]["clock"])
+            # the policy had ended (its end-of-policy log is there): the old path, complete
+            (sp.parent / "result.json").unlink()
+            (sp.parent / "jev_calls.jsonl").write_text(json.dumps({"kind": "decide", "src": "l2j", "latency_ms": 60_000.0}) + "\n")
+            r = self._mark(sp)
+            self.assertTrue(r["accounting"]["complete"])
+            self.assertEqual((r["timed_out_cause"], r["policy_s"]), ("apparatus", 61.6))
+        # a clock without a heartbeat (cut in the first 30 s) or without its start line is never fresh
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            _clock(d, 25.0, [])
+            self.assertEqual((W.read_clock(d, __import__("time").time())["fresh"],
+                              W.read_clock(d, __import__("time").time())["why"]), (False, "policy_clock.jsonl: no heartbeat"))
+            (d / W.CLOCK_FILE).write_text(json.dumps({"t_wall": 5.0, "kind": "heartbeat"}) + "\n")
+            self.assertFalse(W.read_clock(d, 0.0)["fresh"])
+
+    def test_no_clock_is_the_old_accounting(self):
+        with tempfile.TemporaryDirectory() as t:
+            sp = _cut_dir(Path(t), HOOKED, 5.0, plan_ms=[100.0])
+            self.assertIsNone(W.read_clock(sp.parent, 0.0))
+            r = self._mark(sp)
+        self.assertEqual(r["accounting"]["gaps"], ["call log(s) missing: jev_calls.jsonl"])
+        self.assertEqual(r["accounting"]["sources"]["clock"], "no policy_clock.jsonl")
+
+    def test_scene_rate_from_the_spec(self):
+        # 100 sim s, 2,000 s policy: apparatus 12,518.5 s. Global rate: allowance 3,122 -> apparatus. A scene whose
+        # measured rate is 130 s per sim s: allowance 13,085 -> policy. The row says which rate it used.
+        calls = [{"kind": "decide", "src": "l2j", "latency_ms": 2_000_000.0}]
+        with tempfile.TemporaryDirectory() as t:
+            spec = {**HOOKED, "wall_rate": {"r_app": 130.0, "rate": "scene T965"}}
+            sp = _cut_dir(Path(t), spec, 100.0, plan_ms=[], calls=calls)
+            r = self._mark(sp)
+        self.assertEqual((r["timed_out_cause"], r["rate"], r["r_app"], r["allowance_s"]), ("policy", "scene T965", 130.0, 13085.0))
+        self.assertIn("rate: scene T965", r["timed_out_reason"])
+        with tempfile.TemporaryDirectory() as t:
+            sp = _cut_dir(Path(t), {**HOOKED, "wall_rate": {"r_app": "bad"}}, 100.0, plan_ms=[], calls=calls)
+            r = self._mark(sp)
+        self.assertEqual((r["timed_out_cause"], r["rate"], r["allowance_s"]), ("apparatus", "global", 3122.0))
+        self.assertIn("rate: global", r["invalid_reason"])
+
+
 if __name__ == "__main__":
     unittest.main()

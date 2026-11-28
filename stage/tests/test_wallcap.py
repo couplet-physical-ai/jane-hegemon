@@ -279,3 +279,109 @@ class Lineage11(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PolicyClockSpecs(unittest.TestCase):
+    """jh-l12-policy-clock: under the key every floor cell gets the live policy clock hook (floor/policyclock.py) and
+    every cell its scene's apparatus rate (`wall_rate`); without it the specs are the same list."""
+
+    FLOOR = {"task": "T953", "seed": 1, "policy": "scripted", "hooks": ["floor.liberrors:make_hook"],
+             "floor": {"scenario": "T953/nominal/hard"}}
+    P4A = {"task": "P4a", "seed": 2, "policy": "scripted", "hooks": ["floor.hook:make_hook"],
+           "floor": {"scenario": "P4a/v1:pose_far/hard"}}
+    BARE = {"task": "T994", "seed": 3, "policy": "scripted"}
+
+    def test_without_the_key_nothing(self):
+        specs = [dict(self.FLOOR), dict(self.BARE)]
+        self.assertIs(WC.spec_keys({}, specs), specs)
+        self.assertIs(WC.spec_keys({"episode_wall": None}, specs), specs)
+        before = [dict(s) for s in specs]
+        self.assertEqual(R.exam_hooks({}, specs), before)            # exam_hooks: byte-identical specs
+
+    def test_with_the_key(self):
+        rates = {"T953": {"r_app": 30.37}, "P4a/pose_far": {"r_app": 99.0}}
+        with mock.patch.object(WC, "load_rates", return_value=rates):
+            out = WC.spec_keys({"episode_wall": "480x64"}, [self.FLOOR, self.P4A, self.BARE])
+            again = WC.spec_keys({"episode_wall": "480x64"}, out)
+        self.assertEqual(out[0]["hooks"], ["floor.liberrors:make_hook", WC.CLOCK_HOOK])
+        self.assertEqual(out[0]["wall_rate"], {"r_app": 30.37, "rate": "scene T953"})
+        self.assertEqual(out[1]["wall_rate"], {"r_app": 99.0, "rate": "scene P4a/pose_far"})   # the variant row first
+        self.assertNotIn("hooks", out[2])                                                    # no floor block: no hook
+        self.assertEqual(out[2]["wall_rate"], {"r_app": 99.0, "rate": "global"})   # the global worst: the slowest row
+        self.assertEqual(again[0]["hooks"].count(WC.CLOCK_HOOK), 1)
+        self.assertNotIn(WC.CLOCK_HOOK, self.FLOOR["hooks"])                                 # the input untouched
+
+    def test_exam_hooks_adds_it_last(self):
+        exam = {"episode_wall": "480x64", "era": 2}
+        out = R.exam_hooks(exam, [dict(self.FLOOR)])
+        self.assertEqual(out[0]["hooks"][-1], WC.CLOCK_HOOK)
+        self.assertIn("floor.touch:make_hook", out[0]["hooks"])
+        self.assertIn("wall_rate", out[0])
+
+    def test_conformance_allows_the_hook_only_with_the_key(self):
+        from stage import conformance as C
+        self.assertIn(WC.CLOCK_HOOK, C.expected({"episode_wall": "480x64"})["hooks_allowed"])
+        self.assertNotIn(WC.CLOCK_HOOK, C.expected({})["hooks_allowed"])
+
+    def test_rates_file(self):
+        rows = WC.load_rates()
+        self.assertTrue(rows)                     # seeded from the 24 full 6-lane 480/64 cost runs
+        for k, r in rows.items():
+            self.assertGreater(r["r_app"], 0)
+            self.assertGreaterEqual(r["r_app"], r["worst_rate"] * WC.MARGIN - 1e-9)
+        self.assertEqual(rows["T953"]["r_app"], WC.R_APP)       # the global R's own worst run
+        self.assertEqual(WC.rate_for({"task": "P4a"}), {"r_app": WC.global_rate(rows), "rate": "global"})   # no P4a row
+        self.assertEqual(WC.global_rate(rows), WC.R_APP)        # seeded from the runs R_APP came from
+        self.assertEqual(WC.rate_for({"task": "P4a"}, {"T1": {"r_app": 80.0}}), {"r_app": 80.0, "rate": "global"})
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "r.json"
+            p.write_text(json.dumps({"rates": {"T1": {"r_app": 0}}}))
+            with self.assertRaises(ValueError):
+                WC.load_rates(p)
+            self.assertEqual(WC.load_rates(Path(t) / "none.json"), {})
+
+
+class WallRates(unittest.TestCase):
+    """stage/wallrates.py: per-scene worst apparatus rate x 1.25 from finished episode dirs, merged (only ever up)."""
+
+    def _ep(self, root, name: str, task: str, wall: float, sim: float, plan_ms: float = 0.0, calls=(), **res):
+        import json
+        from pathlib import Path
+        d = Path(root) / name / "ep"
+        d.mkdir(parents=True)
+        (d.parent / "spec.json").write_text(json.dumps({"task": task, "floor": {"scenario": f"{task}/nominal/hard"}}))
+        (d / "result.json").write_text(json.dumps({"task": task, "wall_s": wall, "sim_s": sim, "valid": True, **res}))
+        (d / "episode.log").write_text(f"x [t=1.0] plan {{'plan_ms': {plan_ms}}}\nx environment + planners ready in 1.0 s\n")
+        if calls:
+            (d / "jev_calls.jsonl").write_text("".join(json.dumps(c) + "\n" for c in calls))
+        return str(d)
+
+    def test_derive_and_merge(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from stage import wallrates as WR
+        with tempfile.TemporaryDirectory() as t:
+            dirs = [self._ep(t, "a", "T1", 1001.0, 50.0),                                    # (1001-1)/50 = 20
+                    self._ep(t, "b", "T1", 1201.0, 50.0, plan_ms=0.0,
+                             calls=[{"kind": "decide", "src": "l2j", "latency_ms": 100000.0},   # blocking 100 s
+                                    {"kind": "monitor", "src": "l2", "latency_ms": 9e6}]),       # async: not counted
+                    self._ep(t, "c", "T2", 501.0, 50.0),                                     # 10
+                    self._ep(t, "d", "T2", 9e9, 50.0, timed_out=True),                       # a cut row: skipped
+                    self._ep(t, "e", "T2", 9e9, 50.0, valid=False)]                          # invalid: skipped
+            out = Path(t) / "rates.json"
+            WR.main([*dirs, "--source", "s1", "--out", str(out)])
+            rows = json.loads(out.read_text())["rates"]
+            self.assertEqual(rows["T1"], {"r_app": 27.5, "worst_rate": 22.0, "worst_run": "b", "n": 2, "sources": ["s1"]})
+            self.assertEqual((rows["T2"]["r_app"], rows["T2"]["n"]), (12.5, 1))
+            # merge: a slower new T2 run raises T2; a faster T1 run leaves T1's worst
+            more = [self._ep(t, "f", "T2", 1501.0, 50.0), self._ep(t, "g", "T1", 101.0, 50.0)]
+            WR.main([*more, "--source", "s2", "--out", str(out)])
+            rows = WC.load_rates(out)
+            self.assertEqual((rows["T2"]["r_app"], rows["T2"]["worst_run"], rows["T2"]["n"]), (37.5, "f", 2))
+            self.assertEqual((rows["T1"]["r_app"], rows["T1"]["n"], rows["T1"]["sources"]), (27.5, 3, ["s1", "s2"]))
+            WR.main([more[1], "--source", "s3", "--out", str(out), "--replace"])
+            self.assertEqual(list(WC.load_rates(out)), ["T1"])

@@ -89,6 +89,9 @@ def expected(exam: dict) -> dict:
         hooks |= {TS.TOUCH_HOOK}
     if VS.view(exam) == "narrow":   # D108 rule 3: a narrow exam adds floor.view to every library cell
         hooks |= {VS.VIEW_HOOK}
+    from stage import wallcap as WC  # noqa: PLC0415 - L12 boundary: episode_wall adds the live policy clock hook
+    if WC.key(exam):
+        hooks |= {WC.CLOCK_HOOK}
     rec = vla.get("record") or {}
     return {
         "lab_commit": str(exam.get("lab_commit") or ""),
