@@ -102,7 +102,7 @@ white, luma sharpening, MJPEG q50 4:2:0 at 640 x 480. Not modelled: the fitted l
 frames look fisheye; the twin renders the standard lens: a render-side change), lateral colour and vignetting, the
 ISP's colour matrix, motion blur, rolling shutter and flicker (the hook asks for single instants), fixed pattern. Each
 parameter, its source, the real-vs-sim tables, the guards and the dev-set canary evidence:
-[lineages/lineage-10/feed.md](../../lineages/lineage-10/feed.md). On the development set the feed alone closes none
+[lineages/lineage-10/feed.md](https://github.com/Exowatt-Labs/jane-hegemon/blob/main/lineages/lineage-10/feed.md). On the development set the feed alone closes none
 of the realism gap (doubt rises on the control and the tasks alike), and a truthful camera paragraph for
 `jane/AGENT.md` (`lineages/lineage-10/agent-camera.patch`, D99 note 18, not adopted) does not change task doubt either:
 the remaining doubt is about the scene, not the camera.
