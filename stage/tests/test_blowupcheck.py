@@ -327,8 +327,33 @@ class Scan(unittest.TestCase):
             self.assertEqual(s["verdict"], "ok")
             s = BC.scan(_ep(Path(d) / "b", "p4a_ok", mutate=cmd(False)))
             self.assertEqual(s["verdict"], "blowup")
-            self.assertTrue(any(w.startswith("left J3 kicked: 3.7 rad/s faster than its commanded speed") for w in s["why"]),
-                            s["why"])                    # 4.0 measured against the recorded command's 0.3
+            self.assertTrue(any(w.startswith("left J3 kicked: 3.6 rad/s faster than its commanded speed") for w in s["why"]),
+                            s["why"])                    # 4.0 measured against the nearest recorded command (0.4)
+
+    def test_commanded_target_step_is_no_kick(self):
+        """jh-l12-cost Nov 28 (T937/T965 at 480): the commanded target STEPS in one frame (a new plan re-anchored to the
+        measured pose, or a first waypoint that jumps) and the servo does not follow: not a kick. A measured jump that
+        no nearby command explains still is."""
+        def step(reanchor: bool, kick: bool):
+            def f(tr, res):
+                ex = tr["exec"]
+                for k, fr in enumerate(ex):
+                    ex[k] = {**fr, "left_q_cmd": list(fr["left_q"]), "right_q_cmd": list(fr["right_q"])}
+                # the commanded joint 4 target leaps 0.33 rad at frame 21 (9.9 rad/s over one 1/30 s frame) and stays
+                for k in range(21, len(ex)):
+                    q = list(ex[k]["right_q_cmd"]); q[3] = q[3] - 0.33; ex[k] = {**ex[k], "right_q_cmd": q}
+                if reanchor:          # the plan re-anchors: the command returns to the measured pose next frame
+                    for k in range(22, len(ex)):
+                        ex[k] = {**ex[k], "right_q_cmd": list(ex[k]["right_q"])}
+                if kick:              # an unexplained measured jump of joint 2 later on
+                    Scan._jump("right", 2, 4.0, i=40, stay=True)(tr, res)
+            return f
+        with tempfile.TemporaryDirectory() as d:
+            s = BC.scan(_ep(Path(d) / "a", "p4a_ok", mutate=step(True, False)))
+            self.assertEqual(s["verdict"], "ok", s["why"])
+            s = BC.scan(_ep(Path(d) / "b", "p4a_ok", mutate=step(True, True)))
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertTrue(any(w.startswith("right J2 kicked") for w in s["why"]), s["why"])
 
     def test_finger_below_its_task_normal_is_a_pointer_only(self):
         def g(v, kick=False):

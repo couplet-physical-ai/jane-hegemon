@@ -74,6 +74,7 @@ JOINT_SPEED_RAD_S = 6.0            # J1-J5 between two consecutive 30 Hz executo
 WRIST_ROLL_RAD_S = 20.94           # J6: its motor's no-load speed (planned wrist rolls reach 12.9 rad/s in L11, smoothly)
 HOLD_KICK_RAD_S = 2.0              # any joint of an arm with no commanded move (an analogue kick: 3.6-4.3 rad/s vs ~0.2)
 HOLD_SETTLE_S = 0.3                # after a commanded move's end the arm is still settling onto its target
+CMD_WINDOW_S = 0.1                 # q_cmd mode: a measured speed is compared with the nearest commanded speed within +-this
 CLOSING_WINDOW_S = 0.25            # B': a kick within this of the same hand's finger falling ...
 CLOSING_FALL_M = 0.003             # ... by more than this is a closing-hand transient (pointer), not a kick
 EPISODE_LINE = re.compile(r"EPISODE \S+ (\w+) seed")
@@ -242,6 +243,7 @@ def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = N
          "commanded_moves": None if moves is None else {k: len(v) for k, v in moves.items()},
          "hold_coverage": {}, "closing_hand_transients": {}}
     W = max(1, round(POINTER_WINDOW_S * 30))
+    CW = max(1, round(CMD_WINDOW_S * 30))
     for side in ("left", "right"):
         cmd = bool(ex) and all(isinstance(f.get(f"{side}_q_cmd"), list) for f in ex)   # the lab's commanded q per frame
         m["hold_coverage"][side] = "commanded q per frame" if cmd else coverage
@@ -272,7 +274,14 @@ def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = N
                 if prev is not None and abs(sv - prev) > m["joint_dv_max"][0]:
                     m["joint_dv_max"] = [round(abs(sv - prev), 3), side, j + 1, round(t, 3)]
                 if cmd:                  # measured against commanded (replaces the move-log proxy for this arm)
-                    kv = abs(sv - crow[j]) if crow[j] is not None else None
+                    # against the NEAREST commanded speed within +-CMD_WINDOW_S: a commanded target STEP (a new plan
+                    # re-anchored to the measured pose, or a move whose first waypoint jumps) gives one frame of
+                    # huge commanded speed the servo never follows; it is not a kick (jh-l12-cost, Nov 28: T937 J4
+                    # re-anchor 9.9 rad/s commanded vs 0.21 measured; T965 0.107 rad step). A kick is measured motion
+                    # that no nearby command explains.
+                    cw = [vs[i][2][j] for i in range(max(0, k - CW), min(len(vs), k + CW + 1))
+                          if vs[i][2][j] is not None]
+                    kv = min(abs(sv - c) for c in cw) if cw else None
                 else:
                     kv = v if hold else None
                 if kv is None:
