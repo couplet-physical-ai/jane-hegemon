@@ -14,28 +14,29 @@ Started Nov 25, 13:14Z by the lineage driver (`scripts/lineages.py`) from checko
 <!-- lineages.py: first-time -->
 ## First-time score F (D44; updated every generation by the driver)
 
-- After gen 1: champion `g0-jane-harness-seed` F dev **0.501**; the seed's gen-0 F dev 0.501 (9 first-time-dev task(s) x R 2, 7 sealed for the final). Aggregate only: no task or scenario.
-- **F_ref 0.391** (D83: the frozen reference r1-rs 2c7c6cb5 + lineage 4's seed harness, L2 off, on the same first-time dev cells; 92/92 valid): F − F_ref +0.110 (champion), +0.110 (seed gen 0). The yardstick for cross-lineage claims; never read by the core, the gate, the dossier or the drafter.
-- **Era 2** (D99): O 0.710 (K 0.918, F 0.501); family mean O 0.719. Families are reporting, not gates.
+- After gen 2: champion `g2-77aae20fee97cc56` F dev **0.928**; the seed's gen-0 F dev 0.501 (9 first-time-dev task(s) x R 2, 7 sealed for the final). Aggregate only: no task or scenario.
+- **F_ref 0.391** (D83: the frozen reference r1-rs 2c7c6cb5 + lineage 4's seed harness, L2 off, on the same first-time dev cells; 92/92 valid): F − F_ref +0.537 (champion), +0.110 (seed gen 0). The yardstick for cross-lineage claims; never read by the core, the gate, the dossier or the drafter.
+- **Era 2** (D99): O 0.925 (K 0.922, F 0.928); family mean O 0.954. Families are reporting, not gates.
 
 | family | K | F | O | F_ref (D83) | direct-known reference mean (scored/tasks; admitted <= 0.90) | known scenarios | first-time scenarios |
 |---|---|---|---|---|---|---|---|
-| pick-and-place | 0.941 | 0.938 | 0.939 | 0.500 | - | 30 | 8 |
-| insertion and assembly | 0.787 | - | - | - | 0.625 (1/1) | 12 | 0 |
-| articulated objects | 0.912 | 0.333 | 0.623 | 0.333 | 0.333 (1/1) | 18 | 6 |
-| tool use | 1.000 | 0.333 | 0.667 | 0.333 | 0.333 (1/1) | 6 | 6 |
-| wiping and cleaning | 1.000 | 0.500 | 0.750 | 0.500 | 0.333 (1/1) | 6 | 8 |
-| in-hand reorienting | 0.927 | 0.333 | 0.630 | 0.333 | 0.250 (2/2) | 14 | 6 |
-| precise lab handling | 0.944 | 0.462 | 0.703 | 0.333 | 0.542 (2/2) | 10 | 12 |
-| long multi-step jobs | 0.833 | - | - | - | 0.261 (1/1) | 4 | 0 |
+| pick-and-place | 0.949 | 0.938 | 0.943 | 0.500 | - | 30 | 8 |
+| insertion and assembly | 0.810 | - | - | - | 0.625 (1/1) | 12 | 0 |
+| articulated objects | 0.918 | 1.000 | 0.959 | 0.333 | 0.333 (1/1) | 18 | 6 |
+| tool use | 1.000 | 1.000 | 1.000 | 0.333 | 0.333 (1/1) | 6 | 6 |
+| wiping and cleaning | 1.000 | 1.000 | 1.000 | 0.500 | 0.333 (1/1) | 6 | 8 |
+| in-hand reorienting | 0.923 | 1.000 | 0.961 | 0.333 | 0.250 (2/2) | 14 | 6 |
+| precise lab handling | 0.950 | 0.767 | 0.859 | 0.333 | 0.542 (2/2) | 10 | 12 |
+| long multi-step jobs | 0.778 | - | - | - | 0.261 (1/1) | 4 | 0 |
 
 A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion (D99 notes 6-7).
 
-- **Era-1 line** (pick-and-place only, the 30 retained scenarios): K 0.941; lineage 10's champion on the same 30 scenarios: K 0.872.
+- **Era-1 line** (pick-and-place only, the 30 retained scenarios): K 0.949; lineage 10's champion on the same 30 scenarios: K 0.872.
 <!-- /lineages.py: first-time -->
 
 <!-- lineages.py: verdicts -->
 ## Generations (updated every generation by the driver)
 
 - gen 1: **void** (D113 rule 3): operator void (overseer ruling Nov 27): apparatus: teacher leak. lineages/diagnosis.md (commit a6615d22) put two first-time dev tasks' stop situations in plain words into the drafter's dossier (pack readDiagnosis -> gens/gen-1/dossier.md); the drafter wrote them into g1-189d7ae3b18e99b4's night text; no promotion, the champion is not retained, the plateau count does not move; its candidates go to the next generation
+- gen 2: **promoted** g2-77aae20fee97cc56 "untyped-failures-change-something-first" (ΔO +0.216, ΔF -)
 <!-- /lineages.py: verdicts -->
