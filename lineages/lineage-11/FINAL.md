@@ -38,6 +38,18 @@ message fix pushed 5e6011be; the fourth draft (10:11:44Z Nov 27, first attempt a
 postdraft word check 0 and semcheck 0 flags on all three candidates. Night libraries: the gen-1 leaked phrases occur 0
 times in all 26 shipped libraries; D133 fragments there are at the seed's own rate and no whole sentence is in any
 first-time or sealed task text (diag/l11-g2-leak-check.md). final-scan.json PASS (24 libraries, 0 own-package hits).
+Public ledger entries (found Nov 28): lineage 11's freeze removed the 7 held-out packages but left their 7 entries
+(authoring metadata, titles included) in the public tasks/diversity-ledger.json through the lineage; at lineage 10 such
+entries had been moved to the sealed supplement by hand. No input could read them: the drafter is a tool-less prompt
+call (its recorded system and user prompts are its whole input) and the pack's dossier code never opens the ledger;
+Jane's night sandbox binds no repo path (only its staged runtime, workspace and home under /data/floor); lane bundles
+carry floor/, veil/, jane/, the task kit and the allowed packages, never the ledger (0 of the 65 bundles built on the
+devbox). Checked read-only, counts only: 0 hits of the 7 ids, their titles or the ledger's file name in the 2 dossiers,
+the 32 drafted-candidate and recorded-prompt files, 3,199 night-library files, 280 night prompt and transcript files
+(Jane's full session logs, 322 MB) and 19,880 night-workspace text files; 0 title hits in the drafter's skill and
+objective text (pack/, jane/). The only other repo files naming them are Hegemon-side (the pre-registered adoption rule,
+the exam's planning notes), equally outside every input. From lineage 12 the freeze moves such entries itself
+(scripts/freeze.sh runs tasks.diversity reseal), and a test fails if a public entry has no package.
 
 ## Numbers (final.json)
 | arm | runs | score | objective | known | first-time |
