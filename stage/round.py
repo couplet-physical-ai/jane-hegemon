@@ -376,6 +376,8 @@ def exam_job_keys(exam: dict) -> dict:
     out.update(LW.job_keys(exam))
     from stage import wallcap as WC  # noqa: PLC0415 - L12 boundary: episode wall caps at 480 x 64 (episode_wall)
     out.update(WC.job_keys(exam))
+    from stage import deepcontact as DCA  # noqa: PLC0415 - exam deep_contact_audit (report-only R21 lane audit)
+    out.update(DCA.job_keys(exam))
     return out
 
 
