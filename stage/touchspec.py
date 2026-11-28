@@ -12,6 +12,10 @@ The wrist sensor's faults: an era-2 exam carries `sense_touch` = {profile: table
 stage/variants/touch.toml into it; floor/touchfaults.py implements the keys). A cell whose floor profile has a table
 with any fault on gets it as `touch: {"faults": table}`; reg (all off) and an exam without the key get nothing, so
 their specs are the same as before. Stdlib only.
+
+The force record (exam key `touch_record: true`, lineage 12+, the force bet's part 1): every cell with a floor block
+gets `touch: {"record": true}` (floor/touch.py: every force move's physics block, the per-step wrist push lines and
+the moves' lines in the shift log, the latest move in Jane's realtime sensors). Without the key: nothing added.
 """
 from __future__ import annotations
 
@@ -39,8 +43,15 @@ def apply(exam: dict, specs: list[dict]) -> list[dict]:
             s = {**s, "hooks": hooks + [TOUCH_HOOK]}
         if tf is not None:
             s = {**s, "touch": {**(s.get("touch") or {}), "faults": tf}}
+        if record(exam):
+            s = {**s, "touch": {**(s.get("touch") or {}), "record": True}}
         out.append(s)
     return out
+
+
+def record(exam: dict) -> bool:
+    """The exam's `touch_record` (lineage 12+): true only when the key is exactly true."""
+    return (exam or {}).get("touch_record") is True
 
 
 def faults_for(exam: dict, profile) -> dict | None:

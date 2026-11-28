@@ -13,7 +13,8 @@ What Jane gets (paths inside the workspace):
                                      answer, frames (`dir` + `log`, the layout learning.novel.judges.load_rows reads),
                                      sensors, caption, failure text, next attempt, how the order ended
     shiftlogs/WO-1234/order.json     the work order: station, what was asked, times, outcome, attempts, recoveries
-    shiftlogs/WO-1234/shift.log      the routine's own notes, on the shift clock
+    shiftlogs/WO-1234/shift.log      the routine's own notes, on the shift clock (exam key touch_record: also one
+                                     `wrist push {...}` line per step and one `touch <move> {...}` line per force move)
     shiftlogs/WO-1234/frames/*.jpg   the logged camera frames (metadata stripped)
 
 Mapping: cells (scenario + seed) -> work orders; shifts start at 07:00 (+ a slot per bench) on a real date and the
@@ -396,7 +397,9 @@ _LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)[,.]\d+ (\S+) (.*)$"
 _T = re.compile(r"^\[t=([\d.]+)\]\s*(.*)$")
 _LOGGERS = {"lab_autonomy.transfer": "routine", "lab_autonomy.resume": "routine", "lab_autonomy.executor": "routine",
             "lab_autonomy.perception": "routine", "lab_autonomy.planner": "routine",
-            "novel.crystal": "library", "learning.novel.crystal": "library"}
+            "novel.crystal": "library", "learning.novel.crystal": "library",
+            # exam key touch_record (floor/touch.py, lineage 12+): each force move and each step's wrist push
+            "floor.touchlog": "touch", "floor.wristlog": "wrist"}
 
 
 def shift_log(text: str, clock: ShiftClock) -> str:

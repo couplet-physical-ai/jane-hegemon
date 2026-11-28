@@ -13,6 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 DOC = REPO / "docs" / "concepts" / "touch.md"
 BEGIN, END = "<!-- jane -->", "<!-- /jane -->"
+REC_BEGIN, REC_END = "<!-- jane: record -->", "<!-- /jane: record -->"   # exam key touch_record (lineage 12+)
 REFERENCE = "reference/touch.md"
 
 README = """
@@ -22,6 +23,27 @@ with every sensor reading (`left_wrist_force_n`, `right_wrist_force_n`, `left_wr
 contact, press and slide, spiral search. `reference/touch.md` is the API (`sup.touch`, and for the Rust library
 jl-core's typed requests). Nothing in the library uses it yet.
 """
+
+
+README_RECORD = """
+**What the hand felt.** Every force move (the routine's own and the library's) reports a `physics` block worked out
+from its own wrist record: where contact was made and lost, the push along and across the direction it pressed in,
+`grip_ratio`, `stiffness_n_per_mm`, `gave_way`, `load_change_n`, each with its uncertainty. The shift logs carry it:
+every order's `shift.log` has a `touch <move> {...}` line after every force move and a `wrist push {...}` line at the
+end of every step (each wrist's push at the step's end and its peak during the step). `reference/touch.md`, "What
+the hand felt", explains every field.
+"""
+
+
+def record(exam: dict | None) -> bool:
+    """The exam has `touch_record: true` (lineage 12+; stage/touchspec.py turns the record on in the cells)."""
+    return (exam or {}).get("touch_record") is True
+
+
+def record_section(text: str) -> str:
+    if text.count(REC_BEGIN) != 1 or text.count(REC_END) != 1 or text.index(REC_BEGIN) > text.index(REC_END):
+        raise ValueError(f"{DOC.name}: no single {REC_BEGIN} ... {REC_END} section")
+    return text.split(REC_BEGIN, 1)[1].split(REC_END, 1)[0].strip() + "\n"
 
 
 def era2(exam: dict | None) -> bool:
@@ -43,4 +65,8 @@ def for_exam(exam: dict | None, doc: Path | None = None) -> dict | None:
     """{readme: the paragraph to append, reference: {path: text}} for an era-2 exam, else None."""
     if not era2(exam):
         return None
-    return {"readme": README, "reference": {REFERENCE: jane_section(Path(doc or DOC).read_text())}}
+    text = Path(doc or DOC).read_text()
+    if not record(exam):
+        return {"readme": README, "reference": {REFERENCE: jane_section(text)}}
+    return {"readme": README + README_RECORD,
+            "reference": {REFERENCE: jane_section(text) + "\n" + record_section(text)}}
