@@ -68,6 +68,13 @@ class LaneScript(unittest.TestCase):
             "lab_commit": "cb81121", "expected_per_h": 10.0,
             "specs": [{"task": "T994", "policy": "scripted", "seed": 1, "cell_key": "T994-nominal-reg-s1"}]}
 
+    def test_the_episode_sandbox_passes_the_env(self):
+        """floor/epsandbox.py runs the episode under bwrap --clearenv with the lane's env minus DROP_ENV: the audit's
+        env must not be dropped, or the episode would never ask the server for its counts."""
+        from floor import epsandbox as EPS
+
+        self.assertNotIn(DCA.ENV, EPS.DROP_ENV)
+
     def test_export_only_with_the_key(self):
         base = L.launch_script(self.LANE)
         self.assertNotIn("LAB_DEEP_CONTACT_AUDIT", base)
