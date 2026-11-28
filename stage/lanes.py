@@ -2020,7 +2020,8 @@ class JobRun:
             return {}
         try:
             if self.job.get("blowup_check") == "v2":   # L12 boundary: integrity, cap over-turn, classes, reversal
-                return {"blowup_scan": BC.scan(self.out / k, res, self.job.get("backend") or "isaac", "v2")}
+                return {"blowup_scan": BC.scan(self.out / k, res, self.job.get("backend") or "isaac", "v2",
+                                               spec=self.specs.get(k))}   # the cell's own spec: params.kit (supports)
             return {"blowup_scan": BC.scan(self.out / k, res, self.job.get("backend") or "isaac")}
         except Exception as e:  # noqa: BLE001 - a check that cannot run is apparatus (retried), never a pass
             return {"blowup_scan": {"verdict": "apparatus", "why": [f"check failed: {e!r}"[:300]], "m": {}}}

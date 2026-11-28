@@ -729,6 +729,20 @@ class Surfaces(unittest.TestCase):
         self.assertFalse(any(w.startswith("unexplained") for w in self._scan("slide", watch=slide, still=True,
                                                                               spec={"params": {}})["why"]))
 
+    def test_lane_path_passes_the_cell_spec(self):
+        """stage/lanes.py JobRun._blowup_meta under v2 hands the cell's own spec (params.kit) to the scan, so the support
+        geometry never depends on the pulled spec.json."""
+        def f(tr, res):
+            res["gt"] = {"objects": {"box": [0.45, 0.02, 0.436, 0, 0, 0, 1]}}
+        ep = _ep(self.tmp / "lane", "p4a_ok", mutate=f)
+        stub = type("J", (), {})()
+        stub.job, stub.out, stub.specs = {"blowup_check": "v2"}, ep.parent, {ep.name: self.SPEC}
+        m = L.JobRun._blowup_meta(stub, ep.name, None)
+        self.assertEqual(m["blowup_scan"]["verdict"], "blowup")
+        self.assertTrue(m["blowup_scan"]["m"]["support_geometry"].startswith("tasks/TX/task.json"))
+        stub.job = {"blowup_check": "v1"}
+        self.assertNotIn("support_geometry", L.JobRun._blowup_meta(stub, ep.name, None)["blowup_scan"]["m"])
+
     def test_arm_motion_bound(self):
         ex = [{"t": i / 30, "left_q": [0.3 * i, 0, 0, 0, 0, 0.0], "right_q": [0.0] * 6} for i in range(10)]
         mo = BC.arm_motion(ex)
