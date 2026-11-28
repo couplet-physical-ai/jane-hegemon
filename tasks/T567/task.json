@@ -511,11 +511,11 @@
  "scene_sha256": {
   "mjcf": "7460e6171badb9423f40dce6333e931150235e3277f3b638207926c0b2fd0460",
   "usd": "1235450161a248e0bd2ff2260211b4d86f3ad17f9091a4e6189583fd201384bd",
-  "isaac": "0c638963a22b020c5cb11bcfaec2dc89fb657918ddb8189f70e2a3815d222c47",
-  "realism": "ab6316183986c19eba02564f3b7462d61f770a75771ff4a3b7f85b1fa8677115",
+  "isaac": "394b1289f00ffeb6ce78b7207eae5939b0f26f637ffcea1e9f7b155ea8f36844",
+  "realism": "75506e0d9b8cd7b55f78e3951fc3f11ff98d531285e898837d373eb9a0ecf88f",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "ce451111850127b8c1ba564ccab70b4236be9be6bebc89cf550f4cb763eb67e6",
-  "realism4": "903fb56191f7e777ca174d3f9894dc88d0ce3cd2dd49da382881c504feabb47e"
+  "realism3": "ba08826dafb817fc188098bb526fdd526528f38db154da9bb90a75c3c703757e",
+  "realism4": "26aa6b58ab0a91c3b7521dd63ca55bb042ad8e6c5529e20e4573b96fb74a93b0"
  },
  "design_note": "v2: v:jam removed (v1's teacher failed learnability: v:jam/reg 0/4 and v:jam/hard 0/4, nominal/reg 3/4; the same miss as T548 v1 under the barn's dusk rig, removed as for T548 v2, T532 v2 and T518); the scene is unchanged",
  "validation": {
