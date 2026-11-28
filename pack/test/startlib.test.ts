@@ -56,13 +56,17 @@ test("D78: lineage 3's exam digest is unchanged (e25720155a3f6551)", { skip: !ex
   // - D110: lineage 10's boundary patch (cde18cb3, at the 9 -> 10 boundary) adds 3 words to veil/vocabulary.txt, the `veil`
   //   instrument domain of every exam (that file alone moves it): 1000fde6facd3673. 73ba584d042c6995 verifies at 7d0bc680
   //   (= cde18cb3^).
+  // - L12 boundary (l12-boundary, jh-l12-force's touch record): floor/hook.py, frozen in every exam, gains `_touch_keys`
+  //   (a no-op without the exam key touch_record): a5730951e5aef9aa (1000fde6facd3673 verifies with main's floor/hook.py).
   const ex = readFileSync(join(REPO, "stage", "exam.py"), "utf8");
+  const l12 = readFileSync(join(REPO, "floor", "hook.py"), "utf8").includes("def _touch_keys(");
   const touch = readFileSync(join(REPO, "stage", "round.py"), "utf8").includes("touchspec");
   const act = readFileSync(join(REPO, "sim", "mujoco", "model.py"), "utf8").includes("RECORDED_CEILING");
   const p9 = ex.includes("966000");
   const d110 = /^\\bpxr\\b$/m.test(readFileSync(join(REPO, "veil", "vocabulary.txt"), "utf8"));
   const want = !ex.includes("SPLIT_PAGES") ? "e25720155a3f6551" : !touch ? "8f1ca15166a49c09"
-    : act ? (p9 ? (d110 ? "1000fde6facd3673" : "73ba584d042c6995") : "71894d58fe17e25e") : p9 ? "7bb227ff3fccd5f0" : "e4b76ff7d4093b8b";
+    : act ? (p9 ? (d110 ? (l12 ? "a5730951e5aef9aa" : "1000fde6facd3673") : "73ba584d042c6995") : "71894d58fe17e25e")
+      : p9 ? "7bb227ff3fccd5f0" : "e4b76ff7d4093b8b";
   assert.equal((/exam ([0-9a-f]{16})/.exec(out) ?? [])[1], want);
 });
 
