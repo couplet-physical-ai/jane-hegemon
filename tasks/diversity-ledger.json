@@ -4156,6 +4156,31 @@
    "source": "tasks/T547/task.json"
   },
   {
+   "task": "T549",
+   "title": "Push the cat-treat carton onto the taped spot",
+   "batch": "L8 batch 1",
+   "lineage": 8,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "carton",
+     "colour": "white, orange band",
+     "material": "corrugated cardboard",
+     "state": "carton of cat treats, closed, too wide to grip; set down turned (v:snag)"
+    }
+   ],
+   "scene_type": "retail backroom",
+   "lighting_label": "dim",
+   "challenge_recovery": "reslide",
+   "challenge_recoveries": [
+    "reslide"
+   ],
+   "source": "tasks/T549/task.json"
+  },
+  {
    "task": "T548",
    "title": "Seat the ear-tag box in the order drawer insert",
    "batch": "L8 batch 1",
@@ -4306,7 +4331,7 @@
    "title": "Stand the teak-oil box orange end up in the dispatch tray",
    "batch": "L8 batch 2",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -4529,7 +4554,7 @@
    "title": "Stand the jasmine tea box orange end up in the order tray",
    "batch": "L8 batch 4",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -4555,7 +4580,7 @@
    "title": "Stack the gimp-pin box on the spring box in the job tray",
    "batch": "L8 batch 4",
    "lineage": 9,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place",
     "stack"
@@ -4670,7 +4695,7 @@
    "title": "Seat the needle box in the dispatch drawer insert",
    "batch": "L9 trickle 1",
    "lineage": 9,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert"
    ],
@@ -6381,7 +6406,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6414,6 +6439,46 @@
     "reach_behind"
    ],
    "source": "tasks/T954/task.json"
+  },
+  {
+   "task": "T955",
+   "title": "Rake the book-corner box forward with the shelf rake",
+   "family": "tool-use",
+   "batch": "Era2 step 2 tool use",
+   "lineage": 10,
+   "status": "ready",
+   "verbs": [
+    "use a tool",
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "rake",
+     "colour": "black head, green grip, bare aluminium",
+     "material": "plastic, aluminium, wood",
+     "state": "a hand tool on its rest on the deck (v:tool_moved: left on the deck's other half, turned)"
+    },
+    {
+     "class": "carton",
+     "colour": "white, green band",
+     "material": "printed board",
+     "state": "at the back of the deck, out of reach; drawn forward with the rake, never lifted"
+    },
+    {
+     "class": "carton",
+     "colour": "cream, maroon band",
+     "material": "printed board",
+     "state": "standing right behind the first box (v:blocked), comes forward with it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "find_tool",
+   "challenge_recoveries": [
+    "find_tool",
+    "reach_behind"
+   ],
+   "source": "tasks/T955/task.json"
   },
   {
    "task": "T956",
@@ -6501,7 +6566,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6608,6 +6673,38 @@
    "source": "tasks/T939/task.json"
   },
   {
+   "task": "T934",
+   "title": "Set the hopper's outlet gate to its mark",
+   "family": "articulated",
+   "batch": "E2 step 2 articulated",
+   "lineage": 10,
+   "status": "ready",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "gate",
+     "colour": "galvanised grey, black knob, red index line",
+     "material": "steel",
+     "state": "closed slide gate of a sample hopper slid sideways to a printed mark (50-70 mm)"
+    },
+    {
+     "class": "bolt",
+     "colour": "zinc, black knob",
+     "material": "zinc-plated steel",
+     "state": "drawn back (nominal); pinning the gate shut (v:pinned) or half drawn in its way (v:half), drawn back first"
+    }
+   ],
+   "scene_type": "warehouse",
+   "lighting_label": "normal",
+   "challenge_recovery": "unlatch",
+   "challenge_recoveries": [
+    "unlatch"
+   ],
+   "source": "tasks/T934/task.json"
+  },
+  {
    "task": "T930",
    "title": "Draw the bolt and swing the parts cabinet door open",
    "family": "articulated",
@@ -6679,6 +6776,59 @@
     "alternate"
    ],
    "source": "tasks/T999/task.json"
+  },
+  {
+   "task": "T919",
+   "title": "Fit the shear's keyed gauge pin into its holder block",
+   "batch": "E2 step 2 insertion",
+   "lineage": 10,
+   "status": "ready",
+   "verbs": [
+    "insert"
+   ],
+   "objects": [
+    {
+     "class": "pin",
+     "colour": "black oxide, orange mark over its key rib",
+     "material": "steel",
+     "state": "keyed gauge pin standing on its end on the deck, enters its holder block's bore at one turn only; its rib toward the keyway (nominal), turned half a turn (v:reversed) or a quarter turn (v:quarter) so it stops proud on its rib unless turned to it"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "normal",
+   "challenge_recovery": "turn",
+   "challenge_recoveries": [
+    "turn"
+   ],
+   "source": "tasks/T919/task.json",
+   "family": "insertion-assembly"
+  },
+  {
+   "task": "T977",
+   "title": "Stand the spray box up red end on top in the job tray",
+   "family": "in-hand-reorienting",
+   "batch": "E2 step 2 in-hand",
+   "lineage": 10,
+   "status": "ready",
+   "verbs": [
+    "reorient/stand-up",
+    "place"
+   ],
+   "objects": [
+    {
+     "class": "box",
+     "colour": "white, red end, navy label",
+     "material": "printed board",
+     "state": "spray box, closed, lying on its side; its marked end toward the robot (v:facing, v:facing_left)"
+    }
+   ],
+   "scene_type": "workshop",
+   "lighting_label": "variable",
+   "challenge_recovery": "end_for_end",
+   "challenge_recoveries": [
+    "end_for_end"
+   ],
+   "source": "tasks/T977/task.json"
   },
   {
    "task": "T988",
@@ -6873,7 +7023,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -6954,7 +7104,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7067,7 +7217,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "open/close",
     "push/slide"
@@ -7388,7 +7538,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7415,7 +7565,7 @@
    "family": "articulated",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "open/close"
    ],
@@ -7487,7 +7637,7 @@
    "family": "tool-use",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -7561,7 +7711,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert",
     "reorient/stand-up"
@@ -7589,7 +7739,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "place",
     "sort"
@@ -7622,7 +7772,7 @@
    "family": "wiping-cleaning",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "wipe"
    ],
@@ -7649,7 +7799,7 @@
    "family": "wiping-cleaning",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "wipe"
    ],
