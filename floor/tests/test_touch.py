@@ -158,6 +158,22 @@ class TouchSpecTest(unittest.TestCase):
         self.assertEqual(out[1], {"hooks": []})
         self.assertEqual(TS.apply({"era": 2}, out)[0]["hooks"], out[0]["hooks"])
 
+    def test_touch_record_key(self):
+        """Lineage 12+: `touch_record: true` puts touch.record on every floor cell (next to a hard cell's faults);
+        absent, false or not exactly true: the specs are as before."""
+        specs = [{"hooks": [], "floor": {"profile": "reg"}}, {"hooks": []}]
+        base = TS.apply({"era": 2}, json.loads(json.dumps(specs)))
+        for bad in (False, "true", 1):
+            self.assertEqual(TS.apply({"era": 2, "touch_record": bad}, json.loads(json.dumps(specs))), base)
+        out = TS.apply({"era": 2, "touch_record": True}, json.loads(json.dumps(specs)))
+        self.assertEqual(out[0]["touch"], {"record": True})
+        self.assertEqual(out[1], {"hooks": []})
+        self.assertIs(TS.apply({"touch_record": True}, specs), specs)   # Era 1: untouched
+        exam = {"era": 2, "touch_record": True, "sense_touch": {"hard": {"noise_n": 0.2}}}
+        hard = TS.apply(exam, [{"hooks": [], "floor": {"profile": "hard"}}])[0]["touch"]
+        self.assertTrue(hard["record"])
+        self.assertEqual(hard["faults"]["noise_n"], 0.2)
+
     def test_round_exam_hooks_lineage8_untouched(self):
         from stage import round as R
         exam = json.loads((REPO / "pack" / "exams" / "lineage-8.json").read_text())
@@ -172,7 +188,8 @@ class TouchSpecTest(unittest.TestCase):
 class VeilTest(unittest.TestCase):
     def test_names_and_doc_pass_the_veil(self):
         from veil import core
-        names = " ".join(T.OPS) + " " + " ".join(f"{a}_wrist_force_n {a}_wrist_torque_nm" for a in T.ARMS)
+        names = " ".join(T.OPS) + " " + " ".join(f"{a}_wrist_force_n {a}_wrist_torque_nm {a}_last_touch {a}_peak"
+                                                 for a in T.ARMS) + " " + " ".join(T.MOVES.values()) + " push touch wrist"
         self.assertEqual(core.lint(names), [])
         doc = (REPO / "docs" / "concepts" / "touch.md").read_text()
         api = doc.split("<!-- jane -->")[1].split("<!-- /jane -->")[0]

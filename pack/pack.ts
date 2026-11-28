@@ -415,8 +415,12 @@ export function startLibraryFiles(exam: Pick<ExamFile, "start_library">): string
 /** D99 (exam `era` >= 2): the wrist reading, the force moves' wiring and the wrist sensor's faults (the hook, its fault
  * module, and what puts both and the exam's `sense_touch` table on a cell) join the exam digest; [] for lineages 1-8. */
 export const ERA2_TOUCH_FILES = ["floor/touch.py", "floor/touchfaults.py", "stage/touchspec.py"];
-export function era2TouchFiles(exam: { era?: unknown }): string[] {
-  return Number(exam.era ?? 1) >= 2 ? ERA2_TOUCH_FILES.map((p) => join(REPO, p)) : [];
+/** Lineage 12+ (exam `touch_record: true`, the force bet's part 1): the fixed estimator of every force move's physics
+ * block joins them (it decides what the shift log and Jane's realtime sensors carry). */
+export const TOUCH_RECORD_FILES = ["floor/touchphysics.py"];
+export function era2TouchFiles(exam: { era?: unknown; touch_record?: unknown }): string[] {
+  if (Number(exam.era ?? 1) < 2) return [];
+  return [...ERA2_TOUCH_FILES, ...(exam.touch_record === true ? TOUCH_RECORD_FILES : [])].map((p) => join(REPO, p));
 }
 
 /** The drafter's objective: the lineage objective plus, only when the exam allows it, the repeat-family lever's text. */
@@ -3669,7 +3673,7 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     // D78: which library a candidate starts from (its start-library.json against the exam's pin), with start_library
     ...startLibraryFiles(examFile),
     // D99: the wrist reading and its faults, with the exam's `era` (2+)
-    ...era2TouchFiles(examFile as { era?: unknown }),
+    ...era2TouchFiles(examFile as { era?: unknown; touch_record?: unknown }),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions

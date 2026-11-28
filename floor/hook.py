@@ -213,7 +213,7 @@ class FloorSupervisor(C.CrystalSupervisor):
         return self._jane_decide(ex, att, act, jev, why)
 
     def _jane_decide(self, ex, att: dict, act: dict, jev: dict, why: str) -> dict:
-        frames, sensors, stage = self._frames(), self._sensors(), scrub_text(self._caption(ex))
+        frames, sensors, stage = self._frames(), self._touch_keys(ex, self._sensors()), scrub_text(self._caption(ex))
         images = self._images(frames)
         try:
             text = R.decide_message(work_order=self.work_order, task=self.task,
@@ -249,7 +249,7 @@ class FloorSupervisor(C.CrystalSupervisor):
             return ok
         ex = self.ex
         frames, stage = self._frames(), scrub_text(self._caption(ex))
-        sens = {**self._sensors(), **(sensors or {})}
+        sens = self._touch_keys(ex, {**self._sensors(), **(sensors or {})})
         images = self._images(frames)
         jev = {"action": "GO_ON" if ok else "STOP", "p": p}
         try:
@@ -275,6 +275,18 @@ class FloorSupervisor(C.CrystalSupervisor):
         return go
 
     # ------------------------------------------------------------------ Jane plumbing
+    def _touch_keys(self, ex, sensors: dict) -> dict:
+        """Exam key touch_record (floor/touch.py): Jane's realtime calls also carry the latest touch move per arm
+        (`<arm>_last_touch`: the move, whether it finished, seconds since, its physics block). Nothing otherwise."""
+        t = getattr(self, "touch", None)
+        if t is None or not getattr(t, "last", None):
+            return sensors
+        try:
+            from floor.touch import last_touch_keys  # noqa: PLC0415
+            return {**sensors, **last_touch_keys(t, float(ex.t))}
+        except Exception:  # noqa: BLE001 - the sensors as they were
+            return sensors
+
     def _images(self, frames: dict) -> list:
         try:
             return R.encode_images(frames, int(self.rt.s["image_side"]), int(self.rt.s["max_images"]))
