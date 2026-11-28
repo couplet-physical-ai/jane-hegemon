@@ -135,7 +135,11 @@ class PairedRelease(unittest.TestCase):
         self.assertEqual(sorted({n for _, n, _, _ in self.calls}), [0, 1, 2])
         self.assertTrue(rows)
         ev = self._events("repeat-paired-release")
-        self.assertEqual([(e["night"], e["rounds_ended"]) for e in ev], [(0, False), (1, True), (2, True)])
+        # night 0 is released by its started arm, before the round ends; nights 1 and 2 are released by the round's
+        # end, each by its own waiting thread, so their order is the threads' (PairedRelease promises no order)
+        got = [(e["night"], e["rounds_ended"]) for e in ev]
+        self.assertEqual(got[0], (0, False))
+        self.assertEqual(sorted(got[1:]), [(1, True), (2, True)])
 
     def test_refused_inputs(self):
         R = self.R
