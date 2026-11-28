@@ -30,7 +30,7 @@ def install(B) -> None:
             from veil import lighting as VL
 
             cond = ((s.get("chaos") or {}).get("name") or "nominal").replace(":", "_")
-            gen = Path(B.REPO) / "learning" / "eval" / "_gen" / Path(out).name / cond
+            gen = DB.gen_dir(B, out, cond)
             stage = str(VL.wrap(stage, lid, gen, repo=Path(B.REPO), tag=f"s{s.get('seed')}"))
         return stage, env
 
