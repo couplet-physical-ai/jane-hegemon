@@ -59,6 +59,11 @@ test("per task and arm: counts, fractions, the 5 % rule (strictly above), any ar
   const u = invalidTaskFilter({ candidate: old, "champion repeat": rep }, { maxFrac: 0.05 });
   assert.deepEqual([u.dropped, u.uncounted], [[], ["candidate"]]);
   assert.equal(dropTasks(cand, new Set(["T781"])).length, 8);
+  // a cap task's judge reading rides along in the record and the line (blowup_check v2 makes > 50 deg INVALID)
+  const capRows = cand.map((x) => (x.scenarioId === "c/x/reg" ? { ...x, metrics: { ...x.metrics, cap_turn_past_seat_deg_max: 20.04 } } : x));
+  const rc = invalidTaskFilter({ candidate: capRows }, { maxFrac: 0.05 });
+  assert.equal(rc.tasks.c.candidate.cap_turn_max, 20.04);
+  assert.deepEqual(rc.dropped.map((d) => d.task), ["T781", "b"]);
   const lines = invalidTaskLines(r, 1, "g1-c");
   assert.match(lines[0], /^gen 1 invalid-task gate \(g1-c\): T781 left out of the gate for both arms \(an arm above 5 % INVALID\): candidate 2 of 4 INVALID \(50.0 %\), champion repeat 0 of 4 INVALID \(0.0 %\); reasons: apparatus: cap over-turn/);
 });

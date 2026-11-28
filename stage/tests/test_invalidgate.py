@@ -34,6 +34,11 @@ class Counts(unittest.TestCase):
         self.assertEqual(R.episode_counts(rows), {"episodes": 2, "episodes_invalid": 1,
                                                   "invalid_reason": "apparatus: cap over-turn: 63.0 deg past its seat > 50"})
         self.assertEqual(R.episode_counts([_row("a/x/reg", 0)]), {"episodes": 1, "episodes_invalid": 0})
+        self.assertEqual(R.episode_counts([_row("c/x/reg", 0, cap_turn_past_seat_deg=20.04),
+                                           _row("c/x/reg", 0, False, cap_turn_past_seat_deg=63.4,
+                                                invalid_reason="apparatus: cap over-turn: 63.4 deg past its seat > 50")]),
+                         {"episodes": 2, "episodes_invalid": 1, "cap_turn_past_seat_deg_max": 63.4,
+                          "invalid_reason": "apparatus: cap over-turn: 63.4 deg past its seat > 50"})
 
     def test_without_the_key_runscores_are_unchanged(self):
         off = [_row("a/x/reg", 0), _row("b/x/reg", 0, False, invalid_reason="apparatus: physics blow-up")]
@@ -45,7 +50,8 @@ class Counts(unittest.TestCase):
         for p, k in zip(plain, keyed):
             extra = {x: k["metrics"][x] for x in set(k["metrics"]) - set(p["metrics"])}
             self.assertEqual({**k, "metrics": {x: v for x, v in k["metrics"].items() if x in p["metrics"]}}, p)
-            self.assertTrue(set(extra) <= {"episodes", "episodes_invalid", "invalid_reason"}, extra)
+            self.assertTrue(set(extra) <= {"episodes", "episodes_invalid", "invalid_reason", "cap_turn_past_seat_deg_max"},
+                            extra)
         self.assertEqual(keyed[0]["metrics"]["episodes"], 2)            # its L2-off and L2-on episodes
         self.assertEqual(keyed[1]["metrics"]["episodes_invalid"], 1)
         self.assertEqual(keyed[1]["metrics"]["invalid_reason"], "apparatus: physics blow-up")

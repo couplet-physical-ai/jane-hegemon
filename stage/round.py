@@ -2083,6 +2083,10 @@ def episode_counts(rows: list[dict | None]) -> dict:
     why = list(dict.fromkeys(str(r.get("invalid_reason") or "invalid")[:160] for r in bad))
     if why:
         out["invalid_reason"] = "; ".join(why)[:300]
+    turns = [float(r["cap_turn_past_seat_deg"]) for r in ran if isinstance(r.get("cap_turn_past_seat_deg"), (int, float))
+             and not isinstance(r.get("cap_turn_past_seat_deg"), bool)]
+    if turns:   # a cap task's judge wrote the cap's turn past its seat (blowup_check v2 reads it): the cell's largest
+        out["cap_turn_past_seat_deg_max"] = round(max(turns), 2)
     return out
 
 
@@ -2145,6 +2149,10 @@ def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str,
                                      for w in str(r["metrics"]["invalid_reason"]).split("; ")))
             if why:
                 m["invalid_reason"] = "; ".join(why)[:300]
+            turns = [r["metrics"]["cap_turn_past_seat_deg_max"] for r in rs
+                     if r and isinstance(r["metrics"].get("cap_turn_past_seat_deg_max"), (int, float))]
+            if turns:
+                m["cap_turn_past_seat_deg_max"] = max(turns)
         if night_ids is not None:
             m["night_ids"] = list(night_ids)
         if valid:

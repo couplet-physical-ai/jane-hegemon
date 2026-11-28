@@ -29,7 +29,9 @@ export function invalidGateFor(exam: { invalid_task_gate?: unknown }): InvalidGa
 
 export const taskOf = (scenarioId: string): string => scenarioId.split("/")[0];
 
-export interface ArmCount { invalid: number; episodes: number; frac: number; reasons: string[] }
+export interface ArmCount { invalid: number; episodes: number; frac: number; reasons: string[];
+  /** the largest cap turn past its seat a cap task's judge recorded in the arm's cells of the task (blowup_check v2) */
+  cap_turn_max?: number }
 
 const int = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
 
@@ -46,6 +48,8 @@ export function taskCounts(rows: RunScore[]): Map<string, ArmCount> | null {
     const c = out.get(t) ?? { invalid: 0, episodes: 0, frac: 0, reasons: [] };
     c.invalid += bad;
     c.episodes += n;
+    const turn = r.metrics?.cap_turn_past_seat_deg_max;
+    if (typeof turn === "number" && Number.isFinite(turn)) c.cap_turn_max = Math.max(c.cap_turn_max ?? turn, turn);
     const why = r.metrics?.invalid_reason;
     if (bad && typeof why === "string") {
       for (const w of why.split("; ")) if (w && !c.reasons.includes(w) && c.reasons.length < 5) c.reasons.push(w.slice(0, 160));
@@ -82,7 +86,7 @@ export function invalidTaskFilter(arms: Record<string, RunScore[] | null>, g: In
   for (const t of all) {
     const per: Record<string, ArmCount> = {};
     for (const [name, c] of counts) per[name] = c.get(t) ?? { invalid: 0, episodes: 0, frac: 0, reasons: [] };
-    if (Object.values(per).some((c) => c.invalid > 0)) tasks[t] = per;
+    if (Object.values(per).some((c) => c.invalid > 0 || c.cap_turn_max !== undefined)) tasks[t] = per;
     if (Object.values(per).some((c) => c.frac > g.maxFrac)) dropped.push({ task: t, arms: per });
   }
   return { max_frac: g.maxFrac, tasks, dropped, uncounted };
@@ -93,7 +97,8 @@ export function dropTasks(rows: RunScore[], dropped: ReadonlySet<string>): RunSc
   return dropped.size ? rows.filter((r) => !dropped.has(taskOf(r.scenarioId))) : rows;
 }
 
-const pct = (c: ArmCount) => `${c.invalid} of ${c.episodes} INVALID (${(100 * c.frac).toFixed(1)} %)`;
+const pct = (c: ArmCount) => `${c.invalid} of ${c.episodes} INVALID (${(100 * c.frac).toFixed(1)} %)` +
+  (c.cap_turn_max !== undefined ? `, cap turn past seat up to ${c.cap_turn_max} deg` : "");
 
 /** The generation report's lines: one per dropped task, each arm's count (lineage.log; the record holds the rest). */
 export function invalidTaskLines(r: InvalidTasks, gen: number, id: string): string[] {
