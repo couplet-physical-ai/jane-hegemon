@@ -257,6 +257,8 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
     chk("round EXAM is the exam file", True, lambda: R.EXAM == exam)
     chk("round job lab_commit", exp["lab_commit"], lambda: str(R.EXAM.get("lab_commit") or X.lab_commit()))
     chk("round job blowup", exp["blowup"], lambda: R.exam_job_keys(R.EXAM).get("blowup", R.EXAM.get("blowup")))
+    if exam.get("blowup_check"):   # lineage 12+: the lane path's fail-loud blow-up check (stage/blowupcheck.py)
+        chk("round job blowup_check", exam["blowup_check"], lambda: R.exam_job_keys(R.EXAM).get("blowup_check"))
     chk("round job backend", exp["backend"], lambda: R.EXAM.get("backend", "isaac"))
     from stage import bootconf as BC  # noqa: PLC0415 - D109 rule 2: rows only with the key `lane_boot`
     for name, want, fn in BC.host_checks(exp):
@@ -342,6 +344,11 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
     rows = [
         ("compiled job lab_commit", exp["lab_commit"], lambda: dev().get("lab_commit")),
         ("compiled job blowup", exp["blowup"], lambda: dev().get("blowup")),
+        *([("compiled job blowup_check", exam["blowup_check"], lambda: dev().get("blowup_check")),
+           ("compiled kit cells watch every prop (params.kit.watch)", True,
+            lambda: all(((c.get("params") or {}).get("kit") or {}).get("watch") == exam["blowup_check"]
+                        for c in dev()["cells"] if isinstance((c.get("params") or {}).get("kit"), dict)))]
+          if exam.get("blowup_check") else []),
         ("compiled job backend", exp["backend"], lambda: dev().get("backend")),
         *__import__("stage.bootconf", fromlist=["compiled_rows"]).compiled_rows(exp, dev),   # D109 rule 2, key only
         ("compiled hooks within the exam's", True,
