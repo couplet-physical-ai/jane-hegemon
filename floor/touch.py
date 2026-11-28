@@ -32,7 +32,7 @@ spec; without it nothing below runs and the hook behaves exactly as before):
   sensors, now gets the last frame's mean instead of the mean since its previous read), and each step of the routine
   (a span of the routine's caption) gets one line at its end (logger floor.wristlog; shift log `wrist push {...}`):
   each wrist's push at the step's end and its peak during the step (N, bench frame; a 3-reading median; a hand under
-  0.5 N throughout is left out);
+  1 N throughout is left out);
 - `sup.touch.last[arm]` keeps the latest move per arm (move, finished, physics, end time) for Jane's realtime calls
   (floor/hook.py adds it to their sensors as `<arm>_last_touch`).
 """
@@ -249,7 +249,7 @@ class Steps:
     Both are read through a 3-reading median of the wrist's stream (a single-reading spike is no push); an arm whose
     push stayed under QUIET_N (end and peak) is left out of the line (`{'step': ...}` alone: both hands quiet)."""
 
-    QUIET_N = 0.5
+    QUIET_N = 1.0   # N: under the hard cells' reading floor (noise 0.2 N, drift up to 1 N/min since the zero)
 
     def __init__(self):
         self.name: str | None = None

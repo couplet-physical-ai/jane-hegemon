@@ -374,7 +374,7 @@ class StepsTest(unittest.TestCase):
             st.step("carry")
             for i in range(10):
                 st.feed(i / FPS, "left", [0.0, 0.0, 8.0 if i == 4 else -2.0])   # a held part, one 8 N spike
-                st.feed(i / FPS, "right", [0.1, 0.0, 0.2])
+                st.feed(i / FPS, "right", [0.1, 0.0, 0.2 if i != 4 else 0.9])   # a hand at rest (under 1 N)
             st.step("place")
             st.feed(1.0, "left", [0.0, 0.0, 0.1])
             st.flush()
