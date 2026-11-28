@@ -11,7 +11,7 @@ CORE_DIR=${HEGEMON_CORE_DIR:-$HOME/src/hegemon}
 JH_ROOT=${JH_ROOT:-/data/jane-hegemon}
 RUN=$JH_ROOT/runs/lineage-$N
 export AWS_PROFILE=exowatt-sso AWS_PAGER="" GIT_TERMINAL_PROMPT=0
-[ -z "$(git status --porcelain -- pack stage floor veil vault jane)" ] || { echo "refusing: uncommitted changes" >&2; exit 2; }
+[ -z "$(git status --porcelain -- pack stage floor veil vault jane tasks/diversity-ledger.json)" ] || { echo "refusing: uncommitted changes" >&2; exit 2; }
 timeout 60 git fetch -q origin
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "refusing: HEAD is not origin/main" >&2; exit 2; }
 [ -f "$RUN/final.json" ] && { echo "refusing: final already ran" >&2; exit 2; }
@@ -46,6 +46,12 @@ if [ "$FT" = 1 ]; then
       case " $FT_DEV " in *" $t "*) ;; *) git rm -rq --ignore-unmatch "tasks/$t"; rm -rf "tasks/$t" ;; esac
     done
   fi
+  # D60: a held-out task's diversity-ledger entry lives only in the sealed supplement. With the packages gone, every
+  # public entry without a package moves there (and a sealed entry whose package came back moves back); counts only.
+  # Staged here so the move lands in the "Vault digest" commit below. The ledger is not a frozen path or an
+  # instrument file (the digest does not read it); the move still happens before the digest is computed.
+  timeout 120 python3 -m tasks.diversity reseal || { echo "refusing: diversity-ledger reseal failed" >&2; exit 2; }
+  git add tasks/diversity-ledger.json
   timeout 300 python3 -m vault ft-verify --lineage "$N"
   timeout 30 python3 -c "
 import json, os; b = json.load(open(os.environ['JH_EXAM']))['first_time']; p = b['plan']
@@ -123,6 +129,12 @@ git add vault/digests/lineage-$N.json "$TOK" vault/digests/lineage-$N.log.jsonl 
 [ "$FT" = 1 ] && { git add vault/digests/lineage-$N.ft.json vault/digests/lineage-$N.ft-tokens.json 2>/dev/null || true; }
 [ "$FT" = 1 ] && [ -n "$FT_SC" ] && { git add "vault/digests/lineage-$FT_SC.ft.json" 2>/dev/null || true; }
 git diff --cached --quiet || { git commit -qm "lineage $N: Vault digest ($NT held-out tokens x $REPS), exam $DIGEST"; push || { echo "push failed" >&2; exit 1; }; }
+# D60 post-check: no public diversity-ledger entry without its package (= a held-out entry left public), also after a
+# rebase over someone else's push
+if [ "$FT" = 1 ]; then
+  timeout 60 python3 -m tasks.diversity unsealed \
+    || { echo "refusing: a public diversity-ledger entry has no package after the reseal (a held-out entry left public)" >&2; exit 2; }
+fi
 # a rebase over someone else's push may have changed a frozen file: the rule must name the digest of what runs
 D2=$(digest); [ "$D2" = "$DIGEST" ] || { echo "refusing: the exam digest moved during the freeze ($DIGEST -> $D2); re-run" >&2; exit 1; }
 COMMIT=$(git rev-parse --short HEAD); CORE_COMMIT=$(git -C "$CORE_DIR" rev-parse --short HEAD)
