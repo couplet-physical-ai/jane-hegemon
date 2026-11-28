@@ -154,6 +154,39 @@ class StageText(unittest.TestCase):
             for bad in ("limit", "clamp"):
                 self.assertNotIn(bad, txt.lower())
 
+    def test_physics_hz_key(self):
+        """task.json physics_hz authors the task's rate on its stage; absent (or the lab's own rate) = byte-identical."""
+        with tempfile.TemporaryDirectory() as d:
+            lab = Path(d) / "lab"
+            (lab / "scenes/stage").mkdir(parents=True)
+            (lab / "robots").mkdir()
+            (lab / "robots/openyam_cell.usda").write_text("#usda 1.0\n")
+            scene = ('#usda 1.0\n(\n    customLayerData = {\n    }\n)\ndef Xform "World"\n{\n    def PhysicsScene "PhysicsScene" (\n'
+                     '        prepend apiSchemas = ["PhysxSceneAPI"]\n    )\n    {\n        custom bool physxScene:enableGPUDynamics = 1\n'
+                     '        custom uint physxScene:maxPositionIterationCount = 64\n'
+                     '        custom uint physxScene:timeStepsPerSecond = 480\n    }\n}\n')
+            (lab / KS.LAB_STAGE).write_text(scene)
+            td = Path(d) / "T999"
+            (td / "isaac").mkdir(parents=True)
+            (td / "isaac/setting.usda").write_text('#usda 1.0\ndef Xform "World"\n{\n    def Xform "Lights"\n    {\n'
+                                                   '        def RectLight "lamp"\n        {\n'
+                                                   '            float inputs:intensity = 1000\n        }\n    }\n}\n')
+            kit = {"condition": "v:gone", "seed": 960016, "layout": K.layout(Layout.TASK, "v:gone", 960016)}
+            base = KS.stage_text({"id": "T999"}, td / "isaac/setting.usda", kit, lab)
+            self.assertIn("timeStepsPerSecond = 480", base)
+            self.assertEqual(KS.stage_text({"id": "T999", "physics_hz": 480}, td / "isaac/setting.usda", kit, lab), base)
+            for hz in (960, 240):
+                txt = KS.stage_text({"id": "T999", "physics_hz": hz}, td / "isaac/setting.usda", kit, lab)
+                self.assertEqual(txt, base.replace("timeStepsPerSecond = 480", f"timeStepsPerSecond = {hz}"))
+                self.assertIn("maxPositionIterationCount = 64", txt)
+            for bad in (500, 120, 0, -240, 480.5, "960", True):
+                with self.assertRaises(ValueError, msg=bad):
+                    KS.stage_text({"id": "T999", "physics_hz": bad}, td / "isaac/setting.usda", kit, lab)
+            (lab / KS.LAB_STAGE).write_text(scene.replace("        custom uint physxScene:timeStepsPerSecond = 480\n", ""))
+            with self.assertRaises(ValueError):
+                KS.stage_text({"id": "T999", "physics_hz": 960}, td / "isaac/setting.usda", kit, lab)
+            self.assertNotIn("timeStepsPerSecond", KS.stage_text({"id": "T999"}, td / "isaac/setting.usda", kit, lab))
+
 
 class LaneBatchModule(unittest.TestCase):
     def test_kit_specs_switch_the_batch_module(self):

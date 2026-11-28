@@ -134,8 +134,32 @@ def _level4_root(task: dict, cld: str, setting_text: str, seed: int) -> tuple[st
     return cld, lines
 
 
+_RATE = re.compile(r"(custom uint physxScene:timeStepsPerSecond = )(\d+)")
+SERVER_TICK_HZ = 240   # the lab server's tick (robots/tools/serve_lab.py): it runs rate / 240 PhysX steps per tick
+
+
+def task_rate(task: dict, phys: str) -> str:
+    """task.json "physics_hz" (lineage 12; jh-set-ziplock rate proposal part 4): the task's own physics rate authored on
+    its episode stage's PhysicsScene, a whole multiple of the server tick (the lab server runs physics_hz / 240 PhysX
+    steps per 1/240 s tick and refuses a rate that does not divide it; refused here first). 240 = one step per tick,
+    the old world's rate, for comparisons. Absent, or equal to the lab stage's own rate: the scene text is unchanged."""
+    hz = task.get("physics_hz")
+    if hz is None:
+        return phys
+    if isinstance(hz, bool) or not isinstance(hz, (int, float)) or int(hz) != hz or int(hz) <= 0 or int(hz) % SERVER_TICK_HZ:
+        raise ValueError(f"{task['id']}: physics_hz {hz!r}: a whole multiple of the lab server's {SERVER_TICK_HZ} Hz tick "
+                         f"(240, 480, 960, ...)")
+    m = _RATE.search(phys)
+    if not m:
+        raise ValueError(f"{task['id']}: physics_hz {hz}: the lab stage's PhysicsScene authors no timeStepsPerSecond")
+    if int(m.group(2)) == int(hz):
+        return phys
+    return phys[:m.start(2)] + str(int(hz)) + phys[m.end(2):]
+
+
 def stage_text(task: dict, setting: Path, kit: dict, lab_repo: Path) -> str:
     cld, phys = lab_parts(lab_repo)
+    phys = task_rate(task, phys)
     lay = kit["layout"]
     bench = task.get("bench") or {}
     bx, by = (bench.get("at") or [0.0, 0.0])[:2]
