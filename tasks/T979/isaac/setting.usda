@@ -63,12 +63,13 @@ def Xform "World"
             }
 
             def Cube "collision_1" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -101,12 +102,13 @@ def Xform "World"
             }
 
             def Cube "collision_3" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -139,12 +141,13 @@ def Xform "World"
             }
 
             def Cube "collision_5" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -177,12 +180,13 @@ def Xform "World"
             }
 
             def Cube "collision_7" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -215,12 +219,13 @@ def Xform "World"
             }
 
             def Cube "collision_9" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -391,12 +396,13 @@ def Xform "World"
             }
 
             def Cube "collision_17" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -429,12 +435,13 @@ def Xform "World"
             }
 
             def Cube "collision_19" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -467,12 +474,13 @@ def Xform "World"
             }
 
             def Cube "collision_21" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -505,12 +513,13 @@ def Xform "World"
             }
 
             def Cube "collision_23" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -543,12 +552,13 @@ def Xform "World"
             }
 
             def Cube "collision_25" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -581,12 +591,13 @@ def Xform "World"
             }
 
             def Cube "collision_27" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -688,12 +699,13 @@ def Xform "World"
             }
 
             def Cube "collision_32" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -1002,12 +1014,13 @@ def Xform "World"
             }
 
             def Cube "collision_46" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -1040,12 +1053,13 @@ def Xform "World"
             }
 
             def Cube "collision_48" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -1078,12 +1092,13 @@ def Xform "World"
             }
 
             def Cube "collision_50" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -1116,12 +1131,13 @@ def Xform "World"
             }
 
             def Cube "collision_52" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -1154,12 +1170,13 @@ def Xform "World"
             }
 
             def Cube "collision_54" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -1307,12 +1324,13 @@ def Xform "World"
             }
 
             def Cube "collision_61" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -2978,12 +2996,13 @@ def Xform "World"
             }
 
             def Cube "collision_134" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3016,12 +3035,13 @@ def Xform "World"
             }
 
             def Cube "collision_136" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3054,12 +3074,13 @@ def Xform "World"
             }
 
             def Cube "collision_138" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3092,12 +3113,13 @@ def Xform "World"
             }
 
             def Cube "collision_140" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3130,12 +3152,13 @@ def Xform "World"
             }
 
             def Cube "collision_142" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3168,12 +3191,13 @@ def Xform "World"
             }
 
             def Cube "collision_144" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3206,12 +3230,13 @@ def Xform "World"
             }
 
             def Cube "collision_146" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3244,12 +3269,13 @@ def Xform "World"
             }
 
             def Cube "collision_148" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3282,12 +3308,13 @@ def Xform "World"
             }
 
             def Cube "collision_150" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3320,12 +3347,13 @@ def Xform "World"
             }
 
             def Cube "collision_152" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -3787,12 +3815,13 @@ def Xform "World"
             }
 
             def Cube "collision_173" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
@@ -7651,12 +7680,13 @@ def Xform "World"
             }
 
             def Cube "collision_8" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_wash_box> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)

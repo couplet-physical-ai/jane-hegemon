@@ -1,7 +1,7 @@
 {
  "id": "T444",
  "title": "Slide the wine case back to the ledge",
- "setting": "Winery terrace, outdoors under a vine pergola: a serving bar with a worn reclaimed-oak top on a stone base; a nailed pine wine case branded in burgundy at the front of the bar; along the back a low oak ledge and a slate menu board on an easel; a tray of wine glasses, a steel bottle cooler with three bottles, a water jug, an olive-wood board of cheese and olives; café tables and chairs on stone paving, terracotta pots of olive trees, vineyard rows down the slope, hills, open sky.",
+ "setting": "Winery terrace, outdoors under a vine pergola: a serving bar with a worn reclaimed-oak top on a stone base; a nailed pine wine case branded in burgundy at the front of the bar; along the back a low oak ledge and a slate menu board on an easel; a tray of wine glasses, a steel bottle cooler with three bottles, a water jug, an olive-wood board of cheese and olives; caf\u00e9 tables and chairs on stone paving, terracotta pots of olive trees, vineyard rows down the slope, hills, open sky.",
  "lighting": "Bright: outdoors early afternoon, sun through the vine pergola in patches, open sky light.",
  "objects": [
   "wine case: nailed pine wine case branded in burgundy, 300 x 200 x 120 mm, 1.4 kg, too wide to grip"
@@ -275,7 +275,7 @@
  "scene_sha256": {
   "mjcf": "69bb32522136f6f626c1df068e524ba8995574b8874dd5b0f58c51bf384c0a4a",
   "usd": "fd663dbd5c3e38fe1e59c7622d1e7b0c170a28fceee05349d88f02bfb02d63d2",
-  "isaac": "a37dffea4c6ab5bdac3bc333411b91b383ddb39c09bfe4daf94b79f0e0674c44",
+  "isaac": "bfb6a0dab3ddee43aafa97c75a34a5e58b4e2d8d52f2a3984258938d65a6be04",
   "realism": "72e731a1c5e9681a567bb5bbdf3cbab799ee6dd1d6d2e7da24a16d3b6a77e0bc",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
  },

@@ -402,7 +402,7 @@
  "scene_sha256": {
   "mjcf": "1ade094ed435c2e908b892b3d376c558441718348168810359fdec29f6e9d5ea",
   "usd": "39e904e29692a6ba5320f20336a96c74fbc470c081ca2cca1fa8a4a685c184df",
-  "isaac": "b76246cc9583e07bcffa10e2c4c72d426e32f581254ac8ab29018d7d616e923b"
+  "isaac": "8b1c23e2ec0410b62b0d7ef9c36bde9d8c11ae06236d0fdb16125da8943b55d7"
  },
  "validation": {
   "seed_check": {

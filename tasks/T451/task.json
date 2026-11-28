@@ -1,7 +1,7 @@
 {
  "id": "T451",
  "title": "Seat the tea tin in the caddy",
- "setting": "Bakery café back of house, back counter: a brushed, scratched stainless top with a black ribbed rubber bar mat in front of the robot; a square tea tin (dark blue print, cream label band, brass knob) on the mat; on the right a black steel tea caddy with three fitted cells on a riser, burgundy and green tins seated in two of them, the middle cell free, beside a black coffee grinder with a hopper of beans, a few spilled leaves; a knock box, milk pitchers, a stack of cups, a covered tray of pastries, a folded cloth, an order printer with a ticket hanging out; white subway tile walls, wire shelves of flour sacks and pastry boxes, a sink and dish rack, a chalkboard of the day's bakes, a back door with a window, a red quarry tile floor.",
+ "setting": "Bakery caf\u00e9 back of house, back counter: a brushed, scratched stainless top with a black ribbed rubber bar mat in front of the robot; a square tea tin (dark blue print, cream label band, brass knob) on the mat; on the right a black steel tea caddy with three fitted cells on a riser, burgundy and green tins seated in two of them, the middle cell free, beside a black coffee grinder with a hopper of beans, a few spilled leaves; a knock box, milk pitchers, a stack of cups, a covered tray of pastries, a folded cloth, an order printer with a ticket hanging out; white subway tile walls, wire shelves of flour sacks and pastry boxes, a sink and dish rack, a chalkboard of the day's bakes, a back door with a window, a red quarry tile floor.",
  "lighting": "Ordinary: 3500 K troffers in the ceiling grid, two warm pendants over the counter, daylight from the back door's window.",
  "objects": [
   "tea tin: square tinplate caddy of loose-leaf breakfast tea, dark blue print with a cream label band and a brass knob, 70 x 70 x 120 mm, 0.30 kg",
@@ -32,7 +32,7 @@
  "horizon_s": 240.0,
  "episode_timeout_s": 2400,
  "work_order": "Back counter: the tea tin (dark blue with a cream band, about 70 x 70 x 120 mm) is on the bar mat. Seat it in the free middle cell of the black tea caddy beside the grinder to the right, standing and square.",
- "station_label": "Exowatt Miami bakery café, back counter",
+ "station_label": "Exowatt Miami bakery caf\u00e9, back counter",
  "bench": {
   "at": [
    0.0,
@@ -350,7 +350,7 @@
  "scene_sha256": {
   "mjcf": "c07e6ed79124a633ef9e3e6c96479b1fbefa838b8258b92aacfe18793a427210",
   "usd": "4c93b992a800674929ea1e23972562db919cbfd8187434b85f63966a7908ee48",
-  "isaac": "2b5d9043933fcb9a4b4c5687500ba2318bd5e4948a0792fbdd921797638d2dc5",
+  "isaac": "ec9f3a3cd1237b3abdef70f83c9a214efb9a5a5a68cdf1e1f40715e72b88dbd3",
   "realism": "7cca866d9602ea0915d287cbe3317f02ac1cfe38b24fdddae04326fa54dbaf81",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00"
  },
