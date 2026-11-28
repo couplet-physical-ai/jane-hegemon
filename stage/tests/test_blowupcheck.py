@@ -94,7 +94,8 @@ class Scan(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             s = BC.scan(_ep(Path(d), "t984_tube_on_floor"))
             self.assertEqual(s["verdict"], "blowup")
-            self.assertEqual(s["why"], ["snap:tube_red off the table (from 0.816 m to 0.010 m above the floor)"])
+            self.assertEqual(s["why"], ["snap:tube_red off the table (from 0.816 m to 0.010 m above the floor)",
+                                        "pointer: " + "kick check not run (gap: no episode.log)"])
 
     def test_non_finite_pose(self):
         def nan(tr, res):
@@ -155,7 +156,7 @@ class Scan(unittest.TestCase):
         self.assertLess(s["m"]["joint_speed_max"][0], BC.JOINT_SPEED_RAD_S)
         self.assertLess(s["m"]["wrist_roll_speed_max"][0], BC.WRIST_ROLL_RAD_S)
         self.assertGreater(s["m"]["finger_min_m"][0], BC.FINGER_DEFAULT_NORMAL_M)
-        self.assertEqual(s["m"]["pointers"], [])
+        self.assertEqual(s["m"]["pointers"], ["kick check not run (gap: no episode.log)"])   # the fixture carries no episode.log: named
         self.assertLess(s["m"]["tau_ceiling_ratio_max"][0], BC.TAU_SPIKE_X)
 
     @staticmethod
@@ -218,29 +219,35 @@ class Scan(unittest.TestCase):
     MOVE = ("2026-11-26 06:57:49,141 lab_autonomy.transfer [t={t:.2f}] linear {{'label': 'x', 'side': '{side}', "
             "'waypoints': 3, 'duration': {d}, 'capacity_ok': True, 'timing': 'contact'}}")
 
+    @staticmethod
+    def _hold_from_40(tr, rad_s=0.0, joint=5):
+        """The left arm holds still from frame 40 on; joint `joint` moves at rad_s for 5 frames (0.17 s) from 50."""
+        ex = tr["exec"]
+        hold = list(ex[40]["left_q"])
+        for k in range(40, 60):
+            q = list(hold)
+            n = min(max(k - 49, 0), 5)
+            q[joint - 1] += rad_s * (ex[49 + n]["t"] - ex[49]["t"]) if n else 0.0
+            ex[k] = {**ex[k], "left_q": q}
+
+    def _jump_into_hold(self, tr):
+        self._hold_from_40(tr, 3.8)
+
+    def _kick_ep(self, d: Path, mutate, logged_move_over_kick: bool = False) -> Path:
+        ep = _ep(d, "p4a_ok", mutate=mutate)
+        ex = json.loads((ep / "trace.json").read_text())["exec"]
+        t40, t50 = ex[40]["t"], ex[50]["t"]
+        lines = [self.MOVE.format(t=ex[0]["t"], side="left", d=round(t40 - 0.4 - ex[0]["t"], 2)),
+                 self.MOVE.format(t=ex[0]["t"], side="right", d=60.0)]
+        if logged_move_over_kick:
+            lines.append(self.MOVE.format(t=t50 - 0.1, side="left", d=0.5))
+        (ep / "episode.log").write_text("Warning: x\n" + "\n".join(lines) + "\n")
+        return ep
+
     def _kick(self, rad_s, logged_move_over_kick: bool, joint=5):
-        """P4a's frames; the left arm holds still from frame 40 on (its last commanded move ends 0.4 s before); a
-        joint of it moves at rad_s for 5 frames (0.17 s, as the analogue's kick) from frame 50."""
-        def f(tr, res):
-            ex = tr["exec"]
-            hold = list(ex[40]["left_q"])
-            for k in range(40, 60):
-                q = list(hold)
-                if 50 <= k < 55:
-                    q[joint - 1] += rad_s * (ex[k]["t"] - ex[49]["t"])
-                elif k >= 55:
-                    q[joint - 1] += rad_s * (ex[54]["t"] - ex[49]["t"])
-                ex[k] = {**ex[k], "left_q": q}
         with tempfile.TemporaryDirectory() as d:
-            ep = _ep(Path(d), "p4a_ok", mutate=f)
-            ex = json.loads((ep / "trace.json").read_text())["exec"]
-            t40, t50 = ex[40]["t"], ex[50]["t"]
-            lines = [self.MOVE.format(t=ex[0]["t"], side="left", d=round(t40 - 0.4 - ex[0]["t"], 2)),
-                     self.MOVE.format(t=ex[0]["t"], side="right", d=60.0)]
-            if logged_move_over_kick:
-                lines.append(self.MOVE.format(t=t50 - 0.1, side="left", d=0.5))
-            (ep / "episode.log").write_text("Warning: x\n" + "\n".join(lines) + "\n")
-            return BC.scan(ep)
+            return BC.scan(self._kick_ep(Path(d), lambda tr, res: self._hold_from_40(tr, rad_s, joint),
+                                         logged_move_over_kick))
 
     def test_kick_while_the_arm_holds(self):
         s = self._kick(3.8, False)
@@ -253,12 +260,75 @@ class Scan(unittest.TestCase):
         self.assertEqual(self._kick(3.8, True)["verdict"], "ok")
         self.assertEqual(self._kick(1.5, False)["verdict"], "ok")      # below the hold bound
 
-    def test_no_move_log_no_hold_criterion(self):
+    def test_no_move_log_is_a_named_gap(self):
         with tempfile.TemporaryDirectory() as d:
             ep = _ep(Path(d), "p4a_ok")                     # no episode.log: commanded motion unknown
             s = BC.scan(ep)
             self.assertIsNone(s["m"]["commanded_moves"])
+            self.assertEqual(s["m"]["hold_coverage"], {"left": "gap: no episode.log", "right": "gap: no episode.log"})
             self.assertEqual(s["verdict"], "ok")
+            self.assertIn("kick check not run (gap: no episode.log)", s["m"]["pointers"])
+            (ep / "episode.log").write_text("x learning.eval.episode EPISODE P4a vla seed 3\n")
+            self.assertEqual(BC.scan(ep)["m"]["hold_coverage"]["left"], "gap: policy vla logs no plan/linear move")
+
+    def test_scripted_with_no_move_line_holds_throughout(self):
+        def still(tr, res):                                  # the routine commanded nothing: the arms stand still
+            for k, f in enumerate(tr["exec"]):
+                tr["exec"][k] = {**f, "left_q": tr["exec"][0]["left_q"], "right_q": tr["exec"][0]["right_q"],
+                                 "left_g": 0.044, "right_g": 0.044}
+        with tempfile.TemporaryDirectory() as d:
+            ep = _ep(Path(d), "p4a_ok", mutate=still)
+            (ep / "episode.log").write_text("2026 learning.eval.episode EPISODE T873 scripted seed 940161\n")
+            s = BC.scan(ep)
+            self.assertEqual(s["m"]["hold_coverage"]["right"], "scripted, no move commanded: hold throughout")
+            self.assertEqual(s["verdict"], "ok")
+            tr = json.loads((ep / "trace.json").read_text())
+            Scan._jump("left", 4, 3.0, i=30, stay=True)(tr, {})
+            (ep / "trace.json").write_text(json.dumps(tr))
+            s = BC.scan(ep)
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertTrue(any(w.startswith("left J4 kicked: 3.0 rad/s") for w in s["why"]), s["why"])
+
+    def test_closing_hand_transient_is_a_pointer_not_a_kick(self):
+        """B': T937's drawer-handle close drags the wrist (2-4.4 rad/s) while the same hand's finger falls 8 -> -9 mm."""
+        def close(tr, res):
+            ex = tr["exec"]
+            for k in range(40, 60):                          # open, then the left hand closes from frame 46 (16 mm)
+                ex[k] = {**ex[k], "left_g": max(0.044 - 0.0025 * max(k - 45, 0), 0.028)}
+        def kick_while_closing(tr, res):
+            close(tr, res)
+            self._jump_into_hold(tr)
+        with tempfile.TemporaryDirectory() as d:
+            ep = self._kick_ep(Path(d), kick_while_closing)
+            s = BC.scan(ep)
+            self.assertEqual(s["verdict"], "ok", s["why"])
+            tr = s["m"]["closing_hand_transients"]["left"]
+            self.assertEqual((tr["events"], tr["joint"]), (1, 5))
+            self.assertAlmostEqual(tr["max_rad_s"], 3.8, places=1)
+            self.assertTrue(any(p.startswith("closing-hand transient: left J5 up to 3.8 rad/s") for p in s["m"]["pointers"]))
+            rows = [{"task": "T937", "blowup_check": s}, {"task": "T937", "blowup_check": s}, {"task": "T994", "blowup_check": {}}]
+            self.assertEqual(BC.transients_by_task(rows), {"T937": {"left": {"episodes": 2, "events": 2, "max_rad_s": 3.8}}})
+
+    def test_commanded_q_per_frame_replaces_the_proxy(self):
+        """Once the lab logs `<side>_q_cmd` per frame: measured against commanded at any time, no move log needed."""
+        def cmd(follow: bool):
+            def f(tr, res):
+                ex = tr["exec"]
+                for k, fr in enumerate(ex):
+                    ex[k] = {**fr, "left_q_cmd": list(fr["left_q"]), "right_q_cmd": list(fr["right_q"])}
+                Scan._jump("left", 3, 4.0, i=20, stay=True)(tr, res)      # the measured joint 3 jumps at frame 21
+                if follow:                                                 # ... as commanded
+                    for k in range(21, 60):
+                        ex[k] = {**ex[k], "left_q_cmd": list(ex[k]["left_q"])}
+            return f
+        with tempfile.TemporaryDirectory() as d:
+            s = BC.scan(_ep(Path(d) / "a", "p4a_ok", mutate=cmd(True)))
+            self.assertEqual(s["m"]["hold_coverage"], {"left": "commanded q per frame", "right": "commanded q per frame"})
+            self.assertEqual(s["verdict"], "ok")
+            s = BC.scan(_ep(Path(d) / "b", "p4a_ok", mutate=cmd(False)))
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertTrue(any(w.startswith("left J3 kicked: 3.7 rad/s faster than its commanded speed") for w in s["why"]),
+                            s["why"])                    # 4.0 measured against the recorded command's 0.3
 
     def test_finger_below_its_task_normal_is_a_pointer_only(self):
         def g(v, kick=False):
@@ -273,7 +343,7 @@ class Scan(unittest.TestCase):
         s = self._robot(g(-0.0181, kick=True))   # with a kick it is named beside the verdict
         self.assertEqual(s["verdict"], "blowup")
         self.assertTrue(any(w.startswith("pointer: right finger reading -18.1 mm") for w in s["why"]), s["why"])
-        self.assertEqual(self._robot(g(0.0060))["m"]["pointers"], [])   # P4a's normal closed reading is 7.3 mm
+        self.assertEqual(self._robot(g(0.0060))["m"]["pointers"], ["kick check not run (gap: no episode.log)"])   # P4a's normal closed: 7.3 mm
 
     def test_finger_normal_is_the_tasks_own(self):
         n, src = BC.finger_normal("T914")
