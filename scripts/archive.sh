@@ -52,6 +52,28 @@ VAULT_SRC=s3://exowatt-ml-models-340752802981/jane-hegemon/vault/
 VAULT_KMS=arn:aws:kms:us-east-1:340752802981:key/f8e7e57d-f4b9-4838-8833-63bc6fe0e8bd   # alias/aws/s3, as the Vault
 ADMIN_ROLE='arn:aws:iam::340752802981:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_AdministratorAccess_*'
 SYNC_TIMEOUT=${JH_ARCHIVE_SYNC_TIMEOUT:-10800}
+# --- per-source time limits from the data (jh-archive-slowfix, Nov 29; the model of scripts/fit_timeouts.py) --------
+# Nov 27-28 the slow lane's other/scratch sync was killed by SYNC_TIMEOUT 4 times in a row (full `aws s3 sync` with
+# 1,441 --exclude globs against 823k S3 keys: aws fnmatches every local file and every key against every glob) and
+# its secret scan was refused twice (find exit 1 on one mode-000 dir, through pipefail). Now each limit is
+# max(floor = the old fixed value, 3 x predicted), predicted from the source's files/bytes and the slowest rates
+# measured in archive.log (Nov 27-28):
+#   compare   slow-lane full compares: runs/lineage-7 323,759 files in 473 s (684/s), lineage-10 100,817 in 142 s,
+#             other/msdata 329,161 in 78 s                                                         -> 500 files/s
+#   upload    fast-lane incremental passes: median 115 files/s, slowest 4.4 files/s with the walk; bytes capped by
+#             the lane's s3.max_bandwidth (12 MB/s slow)                                -> 20 files/s + 8 MB/s
+#   scan      rg over new files: 50 MB/s + 2,000 files/s (rg on nice 19; per chunk of SCAN_CHUNK files)
+SCAN_TIMEOUT=${JH_ARCHIVE_SCAN_TIMEOUT:-1800}          # floor of a source's content-scan limit (the old fixed value)
+SCAN_CHUNK=${JH_ARCHIVE_SCAN_CHUNK:-2000}              # files per rg call; each chunk is time-boxed and resumable
+SCAN_CHUNK_TIMEOUT=${JH_ARCHIVE_SCAN_CHUNK_TIMEOUT:-600}
+RATE_CMP_FPS=${JH_ARCHIVE_RATE_CMP_FPS:-500} RATE_UP_FPS=${JH_ARCHIVE_RATE_UP_FPS:-20}
+RATE_UP_BPS=${JH_ARCHIVE_RATE_UP_BPS:-8000000} RATE_SCAN_BPS=${JH_ARCHIVE_RATE_SCAN_BPS:-50000000}
+RATE_SCAN_FPS=${JH_ARCHIVE_RATE_SCAN_FPS:-2000}
+# Slow-lane sources with at least this many files go by manifest like the fast lane (incremental; a full compare when
+# there is no manifest, else at most every max(SLOW_FULL_EVERY, SLOW_FULL_SHARE x its predicted full-compare time)).
+SLOW_INCR_FILES=${JH_ARCHIVE_SLOW_INCR_FILES:-20000}
+SLOW_FULL_EVERY=${JH_ARCHIVE_SLOW_FULL_EVERY:-86400}
+SLOW_FULL_SHARE=${JH_ARCHIVE_SLOW_FULL_SHARE:-20}
 
 # --- lanes (Nov 25: one pass over everything took ~5 h, so a run dir reached S3 once per pass) --------------------
 # Fast lane, every 15 min: these prefixes (if present) + the running lineage's run dir + any lineage that ended since
@@ -462,6 +484,42 @@ elif cmd == "parsecheck":         # keys-file download-dir local-dir running(0|1
         print(f"  not json locally either: {k}")
     sys.exit(1 if cut or unread else 0)
 
+elif cmd == "changed":            # snapshot manifest since-epoch -> "files bytes" new/changed since the manifest
+    # (no manifest: files modified after since-epoch; 0 = all): what a full compare of the snapshot would upload
+    new, old, since = load_manifest(a[0]), load_manifest(a[1]), int(a[2]) * 10**9
+    n = b = 0
+    for r, v in new.items():
+        if (old.get(r) != v) if old else (v[1] > since):
+            n += 1; b += v[0]
+    print(n, b)
+
+elif cmd == "listsize":           # nul-list src -> "files bytes" (lstat; vanished files skipped)
+    n = b = 0
+    with open(a[0], "rb") as f:
+        for p in f.read().split(b"\0"):
+            if p:
+                try:
+                    b += os.lstat(os.path.join(a[1].encode(), p)).st_size; n += 1
+                except OSError:
+                    pass
+    print(n, b)
+
+elif cmd == "unreadable":         # find-stderr -> rel paths find could not read (one per line, sorted, unique)
+    out = set()
+    for l in lines(a[0]):
+        m = re.match(r"^find: [\u2018'`](?:\./)?(.*)[\u2019'`]: (Permission denied|Input/output error)$", l)
+        if m:
+            out.add(m.group(1))
+    for r in sorted(out):
+        print(r)
+
+elif cmd == "prev":               # state prefix -> "files bytes" of the last recorded set (0 0 = none)
+    try:
+        e = json.load(open(a[0]))["prefixes"].get(a[1], {})
+    except Exception:
+        e = {}
+    print(int(e.get("files") or 0), int(e.get("bytes") or 0))
+
 elif cmd == "relink":             # list-file src stage -> hard links (or symlinks) of the listed rel paths; prints n
     n = 0
     for r in lines(a[0]):
@@ -696,6 +754,38 @@ elif cmd == "health":             # adir root lag_rc lag_out_file -> ALERT/WARN 
         alerts.append(f"{u} failed: Result={res} ({why}), status {p.get('ExecMainStatus', '?')}, at "
                       f"{p.get('InactiveEnterTimestamp', '?')}; journalctl --user -u {u} (clear: systemctl --user "
                       f"reset-failed {u}, once handled)")
+    # 1b. sources whose last sync failed, by name (jh-archive-slowfix: the unit's failure alone did not say which
+    # source; reset-failed would have hidden it). index-state.json: last_rc != 0 until a good sync; a scan's unscanned
+    # remainder (scan_pending, left out of the sync) alerts; unreadable paths (not archived) warn. Sources whose dir
+    # is gone are skipped (nothing left to sync).
+    RCWHY = {124: "killed by its time limit", 97: "secret scan's file listing did not finish; not synced",
+             98: "the walk failed; not synced", 1: "some files failed to upload", 2: "some files were skipped"}
+    try:
+        stp = json.load(open(os.path.join(adir, "index-state.json"))).get("prefixes", {})
+    except (OSError, ValueError):
+        stp = {}
+    for pfx, e in sorted(stp.items()):
+        if not isinstance(e, dict):
+            continue
+        src = e.get("source") or ""
+        if not (src.startswith("s3://") or os.path.isdir(src)):
+            continue
+        rc = e.get("last_rc")
+        lim = f" (limit {e['limit_s']} s)" if rc == 124 and e.get("limit_s") else ""
+        ls_age = now - (ep(e.get("last_sync") or "") or 0)
+        if e.get("lane") == "fast" and ls_age < 3600:
+            rc = 0                    # a fast-lane failure is retried every 15 min: named once it lasts an hour
+        if isinstance(rc, int) and rc != 0:
+            alerts.append(f"archive source {pfx} ({src}) failed: last attempt {e.get('last_attempt', '?')} rc={rc} "
+                          f"({RCWHY.get(rc, 'aws error')}{lim}, lane {e.get('lane', '?')}); last good sync "
+                          f"{e.get('last_sync', 'never')}")
+        if (e.get("scan_pending") or 0) > 0:
+            alerts.append(f"archive source {pfx}: content scan incomplete at {e.get('last_attempt', '?')}: "
+                          f"{e['scan_pending']} file(s) not scanned and not synced (excluded/{pfx.replace('/', '+')}.pending; "
+                          f"scanned first next pass)")
+        if (e.get("unreadable") or 0) > 0:
+            warns.append(f"archive source {pfx}: {e['unreadable']} path(s) unreadable, not archived "
+                         f"(excluded/{pfx.replace('/', '+')}.unreadable)")
     # 2. boundary syncs that died (killed or crashed) and were not followed by a complete one of the same lineage
     for r in runs_:
         if r["lane"] != "boundary":
@@ -940,26 +1030,86 @@ list_files() {
 }
 
 # Secret scan: name hits (all files) + content hits (files changed since the last scan). The excluded set only grows.
-# Returns non-zero if the content scan did not finish (then the source is not synced this time).
+# The content scan runs in chunks of SCAN_CHUNK files, each time-boxed (SCAN_CHUNK_TIMEOUT) under the source's scan
+# limit (max(SCAN_TIMEOUT, 3 x predicted from the files and bytes to scan)). A chunk that does not finish, and every
+# chunk after the limit, goes to excluded/<s>.pending: left out of this sync (SCAN_PENDING = the count, recorded in
+# the index; `health` alerts on it, naming the source) and scanned first next time (resumable). Directories find
+# cannot read (a mode-000 dir: Permission denied) go to excluded/<s>.unreadable (SCAN_UNREADABLE; health warns); they
+# no longer fail the scan (Nov 27-28: find's exit 1 on one such dir, through pipefail, refused other/scratch twice).
+# Returns non-zero only when the file listing itself did not finish (then the source is not synced this time).
 scan() {
-  local prefix=$1 src=$2 prunes=$3 s ex stamp new nargs=() rx=() p r rc
+  local prefix=$1 src=$2 prunes=$3 s ex stamp new nargs=() rx=() p r rc lrc pend unr ferr lst cdir n b lim
+  local t_end chunk left crc npend=0 nchunks=0
   s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt; stamp=$ADIR/stamps/$s.scanned; new=$stamp.new
-  touch "$ex"; : > "$new"
+  pend=$ADIR/excluded/$s.pending; unr=$ADIR/excluded/$s.unreadable; ferr=$ADIR/staging/$s.finderr
+  lst=$ADIR/staging/$s.scanlist; cdir=$ADIR/staging/$s.chunks
+  SCAN_PENDING=0 SCAN_UNREADABLE=0
+  touch "$ex"; : > "$new"; : > "$ferr"
   for p in "${SECRET_NAMES[@]}"; do nargs+=(-o -iname "$p"); done
   for r in "${SECRET_RE[@]}"; do rx+=(-e "$r"); done
   local before; before=$(wc -l < "$ex")
   (cd "$src" && timeout 600 find . \( $(for p in $prunes; do printf -- '-path ./%s -o ' "$p"; done) -false \) -prune \
-     -o -type f \( -false "${nargs[@]}" \) -printf '%P\n') > "$ex.names"
-  list_files "$src" "$prunes" "$( [ -f "$stamp" ] && echo "$stamp")" \
-    | (cd "$src" && timeout 1800 xargs -0 -r rg -l --no-messages --hidden --no-ignore "${rx[@]}" --) > "$ex.content"
-  rc=$?   # xargs: 0 = no rg run matched-nothing, 123 = some rg returned 1/2 (no match / vanished file); else failed
+     -o -type f \( -false "${nargs[@]}" \) -printf '%P\n') > "$ex.names" 2>> "$ferr"
+  list_files "$src" "$prunes" "$( [ -f "$stamp" ] && echo "$stamp")" > "$lst" 2>> "$ferr"; lrc=$?
+  # find: 0 ok, 1 = some path unreadable or vanished (the rest is listed); 124 = killed by its timeout (incomplete)
+  if [ $lrc -ne 0 ] && [ $lrc -ne 1 ]; then
+    cat "$ex" "$ex.names" | LC_ALL=C sort -u > "$ex.tmp" && mv "$ex.tmp" "$ex"
+    rm -f "$new" "$ex.names" "$lst"; cat "$ferr" >&2; rm -f "$ferr"
+    SCAN_PENDING=-1; log "secret-scan $prefix: file listing incomplete (find rc=$lrc); not syncing it"; return 1
+  fi
+  # the previous scan's remainder first (still-existing files only), then everything changed since the stamp
+  if [ -s "$pend" ]; then
+    { while IFS= read -r r; do [ -f "$src/$r" ] && [ ! -L "$src/$r" ] && printf '%s\0' "$r"; done < "$pend"; cat "$lst"; } > "$lst.2"
+    mv -f "$lst.2" "$lst"
+  fi
+  read -r n b < <(timeout 600 python3 -c "$PYH" listsize "$lst" "$src")
+  SCAN_NEW_FILES=${n:-0} SCAN_NEW_BYTES=${b:-0}
+  lim=$(fit_limit "$SCAN_TIMEOUT" "$(pred_scan "${n:-0}" "${b:-0}")")
+  t_end=$(( $(date +%s) + lim ))
+  rm -rf --one-file-system -- "$cdir"; mkdir -p "$cdir"; : > "$ex.content"; : > "$pend.new"
+  [ -s "$lst" ] && (cd "$cdir" && split -t '\0' -l "$SCAN_CHUNK" -a 6 - c. < "$lst")
+  for chunk in "$cdir"/c.*; do
+    [ -f "$chunk" ] || continue
+    left=$(( t_end - $(date +%s) )); [ $left -gt "$SCAN_CHUNK_TIMEOUT" ] && left=$SCAN_CHUNK_TIMEOUT
+    crc=124
+    if [ $left -gt 0 ]; then
+      (cd "$src" && timeout "$left" xargs -0 -r "${JH_ARCHIVE_RG:-rg}" -l --no-messages --hidden --no-ignore "${rx[@]}" -- < "$chunk") >> "$ex.content"
+      crc=$?   # xargs: 0 = every rg matched, 123 = some rg returned 1/2 (no match / vanished file); else not finished
+    fi
+    nchunks=$((nchunks + 1))
+    if [ $crc -ne 0 ] && [ $crc -ne 123 ]; then tr '\0' '\n' < "$chunk" >> "$pend.new"; fi
+  done
+  rm -rf --one-file-system -- "$cdir" "$lst"
+  LC_ALL=C sort -u "$pend.new" > "$pend.tmp" && mv -f "$pend.tmp" "$pend"; rm -f "$pend.new"
+  npend=$(wc -l < "$pend"); [ "$npend" -gt 0 ] || rm -f "$pend"
   cat "$ex" "$ex.names" "$ex.content" | LC_ALL=C sort -u > "$ex.tmp" && mv "$ex.tmp" "$ex"
   rm -f "$ex.names" "$ex.content"
   local after; after=$(wc -l < "$ex")
   [ "$after" -gt "$before" ] && log "secret-scan $prefix: $((after - before)) new exclusion(s): $(tail -n +$((before + 1)) "$ex" | head -20 | tr '\n' ' ')"
-  if [ $rc -ne 0 ] && [ $rc -ne 123 ]; then rm -f "$new"; log "secret-scan $prefix: content scan incomplete (rc=$rc); not syncing it"; return 1; fi
+  timeout 60 python3 -c "$PYH" unreadable "$ferr" > "$unr.tmp" && mv -f "$unr.tmp" "$unr"
+  SCAN_UNREADABLE=$(wc -l < "$unr"); [ "$SCAN_UNREADABLE" -gt 0 ] || rm -f "$unr"
+  [ "$SCAN_UNREADABLE" -gt 0 ] && log "secret-scan $prefix: $SCAN_UNREADABLE path(s) unreadable (not scanned, not archived): $(head -5 "$unr" | tr '\n' ' ')(excluded/$s.unreadable)"
+  rm -f "$ferr"
+  SCAN_PENDING=$npend
+  if [ "$npend" -gt 0 ]; then
+    log "secret-scan $prefix: content scan incomplete: $npend of ${n:-0} file(s) not scanned within ${lim}s (chunks of $SCAN_CHUNK, ${SCAN_CHUNK_TIMEOUT}s each); syncing the scanned rest, these wait in excluded/$s.pending for the next pass"
+  fi
   mv "$new" "$stamp"
+  return 0
 }
+# The files a sync leaves out of a source: its permanent exclusions + this scan's unscanned remainder. Prints a path.
+excl_all() {  # safe-prefix
+  local ex=$ADIR/excluded/$1.txt pend=$ADIR/excluded/$1.pending
+  if [ -s "$pend" ]; then cat "$ex" "$pend" > "$ADIR/staging/$1.exall"; echo "$ADIR/staging/$1.exall"; else echo "$ex"; fi
+}
+
+# Time limits: max(floor, 3 x predicted), rounded up to 5 min (see RATE_* above).
+fit_limit() {  # floor predicted-s
+  local l=$(( 3 * $2 )); l=$(( (l + 299) / 300 * 300 )); [ "$l" -lt "$1" ] && l=$1; echo "$l"
+}
+pred_sync() { echo $(( ${1:-0} / RATE_CMP_FPS + ${2:-0} / RATE_UP_FPS + ${3:-0} / RATE_UP_BPS + 60 )); }  # files new-files new-bytes
+pred_up()   { echo $(( ${1:-0} / RATE_UP_FPS + ${2:-0} / RATE_UP_BPS + 60 )); }                         # new-files new-bytes
+pred_scan() { echo $(( ${1:-0} / RATE_SCAN_FPS + ${2:-0} / RATE_SCAN_BPS + 60 )); }                     # files bytes
 
 # Escape aws-cli glob metacharacters in a literal path.
 glob_escape() { sed -e 's/\[/[[]/g' -e 's/\*/[*]/g' -e 's/?/[?]/g'; }
@@ -994,16 +1144,18 @@ sync_one() {
   [ -d "$src" ] || { log "skip $prefix: $src missing"; return 0; }
   t0=$(date -u +%FT%TZ)
   build_excl "$prefix" "$src"; prunes="$prunes$BUILD_PRUNES"
-  scan "$prefix" "$src" "$prunes" || return 1
+  scan "$prefix" "$src" "$prunes" || { record_fail "$prefix" "$src" 97; return 1; }
   s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt
+  local lim pf pb; read -r pf pb < <(timeout 60 python3 -c "$PYH" prev "$STATE" "$prefix")
+  lim=$(fit_limit "$SYNC_TIMEOUT" "$(pred_sync "${pf:-0}" "${SCAN_NEW_FILES:-0}" "${SCAN_NEW_BYTES:-0}")")
   for g in $globs; do args+=(--exclude "$g"); done
   args+=("${BUILD_ARGS[@]}")
   [ "$prefix" = parity/mjprobe ] || [ "$prefix" = parity/janegate ] && args+=(--include src/SRC_COMMIT)
-  while IFS= read -r g; do [ -n "$g" ] && args+=(--exclude "$(printf '%s' "$g" | glob_escape)"); done < "$ex"
+  while IFS= read -r g; do [ -n "$g" ] && args+=(--exclude "$(printf '%s' "$g" | glob_escape)"); done < "$(excl_all "$s")"
   # symlinks are not followed (they point into shared/ which is synced anyway); record them for restore
   (cd "$src" && timeout 600 find . $(for p in $prunes; do printf -- '-path ./%s -prune -o ' "$p"; done) -type l \
      -printf '%P\t%l\n') > "$ADIR/symlinks/$s.tsv"
-  T=$SYNC_TIMEOUT aws_ s3 sync "$src/" "s3://$BUCKET/$prefix/" --no-follow-symlinks --only-show-errors "${args[@]}" \
+  T=$lim aws_ s3 sync "$src/" "s3://$BUCKET/$prefix/" --no-follow-symlinks --only-show-errors "${args[@]}" \
     >> "$LOG" 2>&1; rc=$?
   send_meta "$ADIR/symlinks/$s.tsv" "meta/symlinks/$s.tsv"
   send_meta "$ex" "meta/excluded/$s.txt"
@@ -1021,8 +1173,10 @@ for p in sys.stdin.buffer.read().split(b"\0"):
     try: b += os.lstat(os.path.join(src, q)).st_size; n += 1
     except OSError: pass
 print(n, b)' "$src" "$ex")
-  REC_THROUGH=$t0 REC_FULL=1 REC_MODE=full REC_LANE=${LANE:-slow} record "$prefix" "$src" "$rc" $stats "$(wc -l < "$ex")"
-  log "sync $prefix <- $src rc=$rc files=${stats% *} bytes=${stats#* }"
+  REC_THROUGH=$t0 REC_FULL=1 REC_MODE=full REC_LANE=${LANE:-slow} REC_LIMIT=$lim REC_PENDING=$SCAN_PENDING \
+    REC_UNREADABLE=$SCAN_UNREADABLE record "$prefix" "$src" "$rc" $stats "$(wc -l < "$ex")"
+  log "sync $prefix <- $src rc=$rc files=${stats% *} bytes=${stats#* }$([ $rc -eq 124 ] && echo " KILLED by its ${lim}s limit") limit=${lim}s"
+  [ $rc -eq 0 ] && [ "${SCAN_PENDING:-0}" -gt 0 ] && return 96     # synced, but the scan's remainder waits: a failure
   return $rc
 }
 
@@ -1031,7 +1185,7 @@ print(n, b)' "$src" "$ex")
 sync_sealed() {
   local prefix=vault-sealed/ft-validate s ex args=() g rc
   [ -d "$SEALED_SRC" ] || { log "skip $prefix: $SEALED_SRC missing"; return 0; }
-  scan "$prefix" "$SEALED_SRC" "" || return 1
+  scan "$prefix" "$SEALED_SRC" "" || { record_fail "$prefix" "$SEALED_SRC" 97; return 1; }
   s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt
   while IFS= read -r g; do [ -n "$g" ] && args+=(--exclude "$(printf '%s' "$g" | glob_escape)"); done < "$ex"
   T=$SYNC_TIMEOUT aws_ s3 sync "$SEALED_SRC/" "s3://$BUCKET/$prefix/" --no-follow-symlinks --only-show-errors \
@@ -1050,15 +1204,25 @@ index_locked() {  # cmd...
   ( flock -w "$INDEX_WAIT" 8 || { log "index lock: waited ${INDEX_WAIT}s, not written"; exit 1; }; "$@" ) 8>"$ADIR/index.lock"
 }
 record() { index_locked record_ "$@"; }
+# A source that could not be synced at all this pass (rc 97: the secret scan's file listing did not finish): the
+# failure is recorded (last_rc; files/bytes kept), so `health` names it until a good sync.
+record_fail() {  # prefix source rc
+  REC_LANE=${LANE:-slow} REC_PENDING=${SCAN_PENDING:-} record "$1" "$2" "$3" -1 -1 -1
+}
 record_() {  # prefix source rc files bytes excluded
   REC_THROUGH=${REC_THROUGH:-} REC_FULL=${REC_FULL:-1} REC_MODE=${REC_MODE:-full} REC_LANE=${REC_LANE:-slow} \
-  python3 - "$STATE" "$@" "$REASON" <<'PY'
+  REC_PENDING=${REC_PENDING:-} REC_UNREADABLE=${REC_UNREADABLE:-} REC_LIMIT=${REC_LIMIT:-} python3 - "$STATE" "$@" "$REASON" <<'PY'
 import json, os, sys, time
 st, prefix, src, rc, files, nbytes, excl, reason = sys.argv[1:9]
 d = json.load(open(st)) if os.path.exists(st) else {"prefixes": {}, "boundaries": {}}
 e = d["prefixes"].setdefault(prefix, {})
 e.update(source=src, last_attempt=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), last_reason=reason,
-         last_rc=int(rc), files=int(files), bytes=int(nbytes), excluded_files=int(excl))
+         last_rc=int(rc))
+if int(files) >= 0:                                  # record_fail passes -1: keep the last known set
+    e.update(files=int(files), bytes=int(nbytes), excluded_files=int(excl))
+for k, v in (("scan_pending", "REC_PENDING"), ("unreadable", "REC_UNREADABLE"), ("limit_s", "REC_LIMIT")):
+    if (os.environ.get(v) or "").lstrip("-").isdigit():
+        e[k] = int(os.environ[v])
 e["lane"], e["mode"] = os.environ["REC_LANE"], os.environ["REC_MODE"]
 if int(rc) == 0:
     e["last_sync"], e["reason"] = e["last_attempt"], reason
@@ -1179,20 +1343,35 @@ stage_policy() {  # prefix src -> hard|symlink
 fast_one() {  # prefix src prunes full(0|1)
   local prefix=$1 src=$2 prunes=$3 full=$4 s ex mf snap pf out stage base st rc=0 n b bad mode lf t0 t1 g args=()
   local lsf gone stage2 nhard=0 nsym=0 reup=0 still=0 noans=0 policy
+  # FO_LANE=slow (lane_slow's big sources): the same manifest path, its own full-compare interval (FO_FULL_EVERY),
+  # time limits from the data, and a full compare over a staging tree of the set (no --exclude globs: aws fnmatches
+  # every file and every S3 key against every glob; 1,441 globs x 1.1M paths for other/scratch was > 3 h).
+  local lane=${FO_LANE:-fast} every=${FO_FULL_EVERY:-$FULL_EVERY} lim=$SYNC_TIMEOUT cn=0 cb=0
   [ -d "$src" ] || { log "skip $prefix: $src missing"; return 0; }
   s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt; mf=$ADIR/manifests/$s.tsv
   [ -f "$mf" ] || full=1
-  if [ "$full" != 1 ]; then lf=$(pyh lastfull "$STATE" "$prefix"); [ $(( $(date +%s) - lf )) -ge "$FULL_EVERY" ] && full=1; fi
+  if [ "$full" != 1 ]; then lf=$(pyh lastfull "$STATE" "$prefix"); [ $(( $(date +%s) - lf )) -ge "$every" ] && full=1; fi
   t0=$(date -u +%FT%TZ); t1=$(date +%s)
   build_excl "$prefix" "$src"; prunes="$prunes$BUILD_PRUNES"
-  scan "$prefix" "$src" "$prunes" || return 1
+  if ! scan "$prefix" "$src" "$prunes"; then [ "$lane" = slow ] && record_fail "$prefix" "$src" 97; return 1; fi
   pf=$ADIR/staging/$s.prunes; snap=$ADIR/staging/$s.snap; out=$ADIR/staging/$s.out
   lsf=$ADIR/staging/$s.linkstat; gone=$ADIR/staging/$s.gone; stage2=$ADIR/staging/$s.re.d; : > "$lsf"; : > "$gone"
   rm -rf --one-file-system -- "$stage2"; mkdir -p "$stage2"
   { for g in $prunes; do printf '%s\n' "$g"; done; [ -f "$ADIR/excluded/$s.build.txt" ] && sed 's|/$||' "$ADIR/excluded/$s.build.txt"; } > "$pf"
-  st=$(timeout 1200 python3 -c "$PYH" snapshot "$src" "$pf" "$ex" "$snap" "$ADIR/symlinks/$s.tsv") \
-    || { log "fast $prefix: walk failed"; return 1; }
-  if [ "$full" = 1 ]; then
+  st=$(timeout 1200 python3 -c "$PYH" snapshot "$src" "$pf" "$(excl_all "$s")" "$snap" "$ADIR/symlinks/$s.tsv") \
+    || { log "$lane $prefix: walk failed"; [ "$lane" = slow ] && record_fail "$prefix" "$src" 98; return 1; }
+  if [ "$full" = 1 ] && [ "$lane" = slow ]; then
+    # staged full compare: every file of the set linked into the stage (symlinks for these prefixes, stage_policy),
+    # then `aws s3 sync` of the stage (follows the links: compares the files' own size/mtime with S3)
+    mode=full stage=$ADIR/staging/$s.d base=$stage
+    read -r cn cb < <(timeout 600 python3 -c "$PYH" changed "$snap" "$mf" "$(pyh lastfull "$STATE" "$prefix")")
+    lim=$(fit_limit "$SYNC_TIMEOUT" "$(pred_sync "${st% *}" "${cn:-0}" "${cb:-0}")")
+    rm -rf --one-file-system -- "$stage"; mkdir -p "$stage"
+    policy=$(stage_policy "$prefix" "$src")
+    read -r n b nhard nsym < <(JH_STAGE_POLICY=$policy timeout 1200 python3 -c "$PYH" diff /dev/null "$snap" "$src" "$stage" "$lsf" "$gone")
+    log "$lane $prefix: full compare of ${n:-0} file(s) (staged), predicted upload ${cn:-0} file(s) ${cb:-0} bytes, limit ${lim}s"
+    T=$lim aws_ s3 sync "$stage/" "s3://$BUCKET/$prefix/" --only-show-errors > "$out" 2>&1; rc=$?
+  elif [ "$full" = 1 ]; then
     mode=full base=$src; read -r n b <<< "$st"
     while IFS= read -r g; do [ -n "$g" ] && args+=(--exclude "$(printf '%s' "$g" | glob_escape)"); done < "$ex"
     args+=("${BUILD_ARGS[@]}")
@@ -1205,8 +1384,9 @@ fast_one() {  # prefix src prunes full(0|1)
     read -r n b nhard nsym < <(JH_STAGE_POLICY=$policy timeout 600 python3 -c "$PYH" diff "$mf" "$snap" "$src" "$stage" "$lsf" "$gone")
     [ "${nsym:-0}" != 0 ] && [ "$policy" = hard ] && log "fast $prefix: staged ${nsym} file(s) as symlinks, not hard links (another filesystem or JH_ARCHIVE_STAGE_LINK=symlink): a file replaced during the upload can go up cut off; the size check catches json"
     : > "$out"
+    [ "$lane" = slow ] && lim=$(fit_limit "$SYNC_TIMEOUT" "$(pred_up "${n:-0}" "${b:-0}")")
     if [ "${n:-0}" -gt 0 ]; then
-      T=$SYNC_TIMEOUT aws_ s3 cp "$stage/" "s3://$BUCKET/$prefix/" --recursive --only-show-errors > "$out" 2>&1; rc=$?
+      T=$lim aws_ s3 cp "$stage/" "s3://$BUCKET/$prefix/" --recursive --only-show-errors > "$out" 2>&1; rc=$?
     fi
   fi
   cat "$out" >> "$LOG"
@@ -1217,7 +1397,7 @@ fast_one() {  # prefix src prunes full(0|1)
   if [ $rc -le 2 ] && [ "${fatal:-1}" = 0 ] && [ -n "$hard" ] && { [ $rc -eq 0 ] || [ $((hard + soft)) -gt 0 ]; }; then
     # same-pass size check: json changed during the upload whose S3 size differs from the file -> uploaded again once
     policy=$(stage_policy "$prefix" "$src")
-    if read -r reup still noans < <(JH_STAGE_POLICY=$policy timeout 420 python3 -c "$PYH" whole "$([ "$mode" = full ] && echo full || echo stage)" \
+    if read -r reup still noans < <(JH_STAGE_POLICY=$policy timeout 420 python3 -c "$PYH" whole "$([ "$base" = "$src" ] && echo full || echo stage)" \
          "$snap" "$lsf" "$src" "${stage:-$src}" "$stage2" "$mf.new" "$BUCKET" "$prefix" "$LOG") && [ -n "$noans" ]; then
       [ "$noans" != 0 ] && log "fast $prefix: no size answer from S3 for $noans json within the cap; left out of the manifest (next pass)"
       mv -f "$mf.new" "$mf"; [ "$hard" = 0 ] && rc=0 || rc=1
@@ -1235,8 +1415,11 @@ fast_one() {  # prefix src prunes full(0|1)
   send_meta "$ADIR/symlinks/$s.tsv" "meta/symlinks/$s.tsv"
   send_meta "$ex" "meta/excluded/$s.txt"
   [ -s "$ADIR/excluded/$s.build.txt" ] && send_meta "$ADIR/excluded/$s.build.txt" "meta/excluded/$s.build.txt"
-  REC_THROUGH=$t0 REC_FULL=$full REC_MODE=$mode REC_LANE=fast record "$prefix" "$src" "$rc" $st "$(wc -l < "$ex")"
-  log "fast $prefix <- $src mode=$mode rc=$rc aws_rc=$arc $([ "$mode" = full ] && echo "compared" || echo "uploaded")=${n:-0} bytes=${b:-0} set=${st% *} hard=$hard soft=$soft reup=${reup:-0} still=${still:-0} link=${policy:-none} secs=$(( $(date +%s) - t1 ))"
+  REC_THROUGH=$t0 REC_FULL=$full REC_MODE=$mode REC_LANE=$lane REC_PENDING=$SCAN_PENDING REC_UNREADABLE=$SCAN_UNREADABLE \
+    REC_LIMIT=$([ "$lane" = slow ] && echo "$lim") record "$prefix" "$src" "$rc" $st "$(wc -l < "$ex")"
+  [ "$arc" = 124 ] && log "$lane $prefix: aws KILLED by its ${lim}s limit (mode=$mode); the manifest is not advanced (the next pass compares again)"
+  log "$lane $prefix <- $src mode=$mode rc=$rc aws_rc=$arc $([ "$mode" = full ] && echo "compared" || echo "uploaded")=${n:-0} bytes=${b:-0} set=${st% *} hard=$hard soft=$soft reup=${reup:-0} still=${still:-0} link=${policy:-none} secs=$(( $(date +%s) - t1 ))"
+  [ "$rc" -eq 0 ] && [ "${SCAN_PENDING:-0}" -gt 0 ] && return 96     # synced, but the scan's remainder waits
   return $rc
 }
 
@@ -1281,6 +1464,16 @@ lane_fast() {  # [boundary]
   [ $fail -eq 0 ]
 }
 
+# Slow-lane sources that go by manifest: at least SLOW_INCR_FILES files in the last recorded set, or a manifest already
+# (once incremental, a source stays so). Runs dirs of ended lineages are staged as symlinks (stage_policy), never hard
+# links, so their files' ctime never changes.
+slow_incremental() {  # prefix
+  local pf pb
+  [ -f "$ADIR/manifests/$(safe "$1").tsv" ] && return 0
+  read -r pf pb < <(timeout 60 python3 -c "$PYH" prev "$STATE" "$1")
+  [ "${pf:-0}" -ge "$SLOW_INCR_FILES" ]
+}
+
 lane_slow() {
   local fail=0 prefix src globs prunes t0 skip=" "
   use_bw slow
@@ -1296,7 +1489,13 @@ lane_slow() {
     case $skip in *" $prefix "*) continue;; esac          # the fast lane owns these
     # shellcheck disable=SC2053
     [ -n "$ONLY" ] && [[ $prefix != $ONLY ]] && continue
-    sync_one "$prefix" "$src" "$globs" "$prunes" </dev/null || fail=$((fail + 1))
+    if [ -z "$globs" ] && slow_incremental "$prefix"; then
+      local pf pb every; read -r pf pb < <(timeout 60 python3 -c "$PYH" prev "$STATE" "$prefix")
+      every=$(( SLOW_FULL_SHARE * $(pred_sync "${pf:-0}" 0 0) )); [ "$every" -lt "$SLOW_FULL_EVERY" ] && every=$SLOW_FULL_EVERY
+      FO_LANE=slow FO_FULL_EVERY=$every fast_one "$prefix" "$src" "$prunes" "${FULL:-0}" </dev/null || fail=$((fail + 1))
+    else
+      sync_one "$prefix" "$src" "$globs" "$prunes" </dev/null || fail=$((fail + 1))
+    fi
   done 3< <(sources)
   if [ -n "$ONLY" ] && [[ vault-sealed != $ONLY ]]; then
     write_index; log "sync done lane=slow reason=$REASON only=$ONLY failures=$fail secs=$(( $(date +%s) - t0 ))"; exec 9>&-; [ $fail -eq 0 ]; return

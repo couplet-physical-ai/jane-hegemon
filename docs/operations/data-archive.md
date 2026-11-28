@@ -245,6 +245,41 @@ run dir's top level, never count); `fit_timeouts.py --apply` failing. WARNs: an 
 80 % of its time limit; a lineage sync or verifier running over 4 h without one; the fit not run for 2 h. Read-only
 (systemctl, journalctl, `/proc/locks`, the log, the stamps); one at a time (`health.lock`) and never re-entered.
 
+**Slow-lane sources (jh-archive-slowfix, Nov 29, 2026).** `other/scratch` (`/data/jane-hegemon/scratch`) had not
+synced since Nov 25 18:57Z: four slow passes in a row (Nov 27 06:40Z to Nov 28 18:40Z) killed its `aws s3 sync` at the
+fixed 3 h `SYNC_TIMEOUT` (rc=124), two more refused it at the secret scan (`content scan incomplete (rc=1)`). Causes:
+
+- **The full compare was CPU-bound in aws's filters.** The slow lane ran a plain `aws s3 sync` of every source every
+  pass, with one `--exclude` glob per excluded file. Scratch had 1,441 (1,340 secret-scan exclusions, mostly cargo
+  `thin-lto-past-keys.bin` and vendored `*key*` names, + 101 build dirs) and its S3 prefix 823,634 keys (never
+  deleted, 4x the live set): aws fnmatches every local file and every S3 key against every glob, ~1.6 G matches, at
+  one core under nice 19. A `--dryrun` of the same command (Nov 28 23:43Z) ran at 98 % CPU for over 8 min without
+  printing one line. The few minutes left of 3 h uploaded little, so the gap never closed: at the fix 39,878 files
+  (9.15 GB) of the 197,869-file, 18.9 GB set were not in S3.
+- **The scan failed on one unreadable dir.** `scratch/jh-scan-branch-review/B/v-E3/library/sub` is mode 000 (a review
+  fixture, Nov 26). `find` exits 1 on it; under `pipefail` the pipeline's status is the last non-zero one, so whenever
+  every `rg` batch matched or there was nothing new to scan (xargs 0), the scan read rc=1 and the source was skipped.
+
+Now:
+
+- Slow sources with >= 20,000 files (`JH_ARCHIVE_SLOW_INCR_FILES`; or a manifest already) go by manifest like the
+  fast lane: walk, diff, `aws s3 cp` of the changed files. The full compare (no manifest, `--full`, or every
+  max(24 h, 20 x its predicted time)) links the set into a staging tree (symlinks; ended lineages are never hard
+  linked) and syncs the tree **without globs** (excluded files are simply not staged). Scratch's staged walk + stage
+  took 9 s in a rehearsal against the real dir. Smaller sources keep the plain sync. Pass lines start `slow <prefix>`.
+- Time limits from the data, the model of `fit_timeouts.py`: max(floor = the old value, 3 x predicted), rounded up to
+  5 min. Sync: files / 500 per s (slowest slow-lane compare measured: lineage-7, 684/s) + changed files / 20 per s +
+  changed bytes / 8 MB/s + 60 s; changed = vs the manifest, else modified since the last full compare. Scan: files /
+  2,000 per s + bytes / 50 MB/s + 60 s, floor 1,800 s. Each pass line and `index-state.json` (`limit_s`) carry it.
+- The content scan runs in chunks of 2,000 files (`JH_ARCHIVE_SCAN_CHUNK`), each time-boxed (600 s) under the source's
+  limit. Unfinished chunks go to `archive/excluded/<prefix>.pending`: left out of this sync, scanned first next pass;
+  the source syncs everything already scanned and the pass counts a failure. Paths `find` cannot read go to
+  `archive/excluded/<prefix>.unreadable` and no longer stop the scan. Only a listing killed by its timeout still skips
+  the source (recorded as rc=97).
+- `health` names failed sources from `index-state.json`: ALERT `archive source <prefix> (<dir>) failed: ... rc=N
+  (killed by its time limit (limit N s) | ...)` until a good sync (fast-lane sources after an hour of failing), ALERT
+  for a scan remainder (`scan_pending`), WARN for unreadable paths.
+
 `jh-archive-watch.timer` (every 15 min, `*:09/15`) runs `archive.sh health`, then `fit_timeouts.py --apply`. It is a
 timer of its own, not part of the fast lane: a fast pass can wait 30 min on `fast.lock`, be skipped by its
 `ExecCondition` or fail, and the fit and the check must run anyway; an archive pass should not reload systemd.
@@ -321,7 +356,9 @@ Before a source is uploaded, `archive.sh` scans it and excludes every hit by exa
   `Bearer …` tokens and `x-api-key` headers (phi session logs), GitHub `ghp_…`/`github_pat_…`, Slack `xox…-`,
   Hypergoose `hg_…`, JWTs, and JSON fields `api_key`/`access_token`/`auth_token`/`password`/`client_secret`/`private_key`
   with a value.
-- If the content scan does not finish, that source is not synced this round.
+- If the content scan does not finish within the source's limit, the unscanned files are left out of this sync and
+  scanned first next round (`excluded/<prefix>.pending`, a `health` ALERT); the rest syncs ([Time limits and
+  health](#time-limits-and-health)).
 - The exclusion lists only grow (a file that ever held a secret stays out) and are kept in
   `/data/jane-hegemon/archive/excluded/` and `meta/excluded/` (paths only).
 
