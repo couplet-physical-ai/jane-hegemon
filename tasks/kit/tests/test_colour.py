@@ -71,12 +71,15 @@ class Decode(unittest.TestCase):
 
 class RepoLayers(unittest.TestCase):
     def test_every_task_setting_layer_is_decoded(self):
-        """The world change is applied to every task package in the repo at once (python3 -m tasks.kit.colourfix):
-        a layer left in the old colour space would put two worlds into one exam."""
+        """The world change is applied to every task that can enter an exam at once (python3 -m tasks.kit.colourfix):
+        a layer left in the old colour space would put two worlds into one exam. Dropped tasks keep theirs."""
         from tasks.kit import colourfix as CF
-        layers = sorted(p for p in ROOT.glob("T[0-9][0-9][0-9]") if CF.setting_path(p).exists())
-        self.assertTrue(layers)
-        self.assertEqual([p.name for p in layers if CF.needs_fix(p)], [])
+        tids = CF.scope_tids(ROOT)
+        self.assertGreater(len(tids), 100)
+        self.assertEqual([t for t in tids if CF.needs_fix(ROOT / t)], [])
+        self.assertTrue(CF.in_scope({"pool": "ready"}) and CF.in_scope({"pool": "prototype"}))
+        self.assertTrue(CF.in_scope({"family": 3}))
+        self.assertFalse(CF.in_scope({"pool": "dropped", "family": 3}) or CF.in_scope({}))
 
     def test_task_json_pins_the_decoded_layer(self):
         import hashlib

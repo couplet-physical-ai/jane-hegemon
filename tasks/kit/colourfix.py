@@ -101,19 +101,79 @@ def _keys(td: Path) -> dict:
     return {**{k: v for k, v in r.items() if k.endswith("_key")}, "realism_maps": sh.get("realism_maps")}
 
 
-def rebuild_realism(td: Path, timeout: int = 900) -> list[str]:
-    """Rebuild the task's realism levels on its (corrected) setting layer. Refuses when a level's dressing key or the
-    level-2 maps change: the kit code moved since the task was built, so a rebuild would carry that drift too."""
-    task = json.loads((Path(td) / "task.json").read_text())
-    before = _keys(td)
-    done = []
-    for mod in chain(task):
-        p = subprocess.run(["timeout", str(timeout), ORB_PYTHON, "-m", f"tasks.kit.realism.{mod}", Path(td).name,
-                            "--tasks-root", str(Path(td).parent)], cwd=ROOT.parent, capture_output=True, text=True,
+def built_as(td: Path) -> str:
+    """The task id the realism layers were built under: a re-id (D127: T872 = T972's package under a new id) keeps
+    its parent's layers, whose seeds and docs come from the parent's id. Read from the level-2 layer's doc."""
+    p = Path(td) / "isaac" / "realism.usda"
+    if p.exists():
+        import re   # noqa: PLC0415
+        m = re.search(r'doc = "(T\d{3}) kit realism level 2', p.read_text()[:2000])
+        if m:
+            return m.group(1)
+    return Path(td).name
+
+
+def _run_chain(tid: str, root: Path, mods: list[str], timeout: int) -> None:
+    for mod in mods:
+        p = subprocess.run(["timeout", str(timeout), ORB_PYTHON, "-m", f"tasks.kit.realism.{mod}", tid,
+                            "--tasks-root", str(root)], cwd=ROOT.parent, capture_output=True, text=True,
                            stdin=subprocess.DEVNULL, timeout=timeout + 30)
         if p.returncode != 0:
-            raise SystemExit(f"{Path(td).name}: tasks.kit.realism.{mod} rc={p.returncode}: {(p.stderr or p.stdout)[-1500:]}")
-        done.append(mod)
+            raise SystemExit(f"{tid}: tasks.kit.realism.{mod} rc={p.returncode}: {(p.stderr or p.stdout)[-1500:]}")
+
+
+def _rebuild_as(td: Path, parent: str, mods: list[str], timeout: int) -> None:
+    """A re-id's chain, built under its parent's id in a scratch root (kit linked in) and copied back: the realism
+    files, and from task.json only the realism pins (scene_sha256 realism*); anything else differing is refused."""
+    import shutil   # noqa: PLC0415
+    import tempfile   # noqa: PLC0415
+
+    td = Path(td)
+    with tempfile.TemporaryDirectory(prefix="colourfix-") as d:
+        root = Path(d)
+        (root / "kit").symlink_to(ROOT / "kit")
+        shutil.copytree(td, root / parent, symlinks=True)
+        tj = root / parent / "task.json"
+        s = tj.read_text()
+        tj.write_text(s.replace(f'"id": "{td.name}"', f'"id": "{parent}"', 1))
+        _run_chain(parent, root, mods, timeout)
+        new = json.loads(tj.read_text())
+        old = json.loads((td / "task.json").read_text())
+        new["id"] = old["id"]
+        strip = lambda t: {**t, "scene_sha256": {k: v for k, v in (t.get("scene_sha256") or {}).items()   # noqa: E731
+                                                 if not k.startswith("realism")}}
+        if strip(new) != strip(old):
+            raise SystemExit(f"{td.name}: built as {parent}, task.json changed beyond the realism pins")
+        for f in sorted((root / parent / "isaac").iterdir()):
+            if f.name.startswith("realism"):
+                dst = td / "isaac" / f.name
+                if f.is_dir():
+                    if dst.exists():
+                        shutil.rmtree(dst)
+                    shutil.copytree(f, dst)
+                else:
+                    shutil.copy2(f, dst)
+        s = (td / "task.json").read_text()
+        for k, v in (new.get("scene_sha256") or {}).items():
+            o = (old.get("scene_sha256") or {}).get(k)
+            if k.startswith("realism") and o and o != v:
+                s = s.replace(f'"{k}": "{o}"', f'"{k}": "{v}"', 1)
+        (td / "task.json").write_text(s)
+
+
+def rebuild_realism(td: Path, timeout: int = 900) -> list[str]:
+    """Rebuild the task's realism levels on its (corrected) setting layer, under the id they were built with (a
+    re-id: its parent's). Refuses when a level's dressing key or the level-2 maps change: the kit code moved since the
+    task was built, so a rebuild would carry that drift too."""
+    task = json.loads((Path(td) / "task.json").read_text())
+    before = _keys(td)
+    mods = chain(task)
+    parent = built_as(td)
+    if mods and parent != Path(td).name:
+        _rebuild_as(Path(td), parent, mods, timeout)
+    elif mods:
+        _run_chain(Path(td).name, Path(td).parent, mods, timeout)
+    done = list(mods)
     after = _keys(td)
     if after != before:
         raise SystemExit(f"{Path(td).name}: realism keys / maps changed by the rebuild {before} -> {after}: kit drift, "
