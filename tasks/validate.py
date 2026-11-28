@@ -45,6 +45,17 @@ SEALED = ROOT / "sealed" / "ft-validate"
 CHAMP_HARNESS = Path(os.environ.get("JH_FT_HARNESS", str(ROOT / "sealed" / "agent-widen" / "harness")))
 CHAMP_LIB = ROOT / "libs" / "base-r1"                           # its library (round g0-jane-harness-seed library_in)
 L3_EXAM = REPO / "pack" / "exams" / "lineage-3.json"
+
+
+def wall_caps(budget_s: int | None = None) -> tuple[int, int, str]:
+    """(episode cap s, batch budget s, batch module) of a validation batch. JH_EPISODE_WALL (set by --episode-wall;
+    L12 boundary, stage/wallcap.py): "480x64" -> today's caps x the measured slowdown and tasks.kit.wallbatch (a cut
+    episode = TIMED-OUT, never re-run in place); unset -> 2400 s, 5400 s (or budget_s), tasks.kit.batch (as before)."""
+    from stage import wallcap as WC  # noqa: PLC0415
+    if WC.key({"episode_wall": os.environ.get("JH_EPISODE_WALL") or None}):
+        return (WC.VALIDATE_EPISODE_S, WC.scaled(budget_s) if budget_s else WC.VALIDATE_BUDGET_S,
+                "tasks.kit.wallbatch --inner tasks.kit.batch")
+    return WC.VALIDATE_EPISODE_S_240, int(budget_s or WC.VALIDATE_BUDGET_S_240), "tasks.kit.batch"
 OFFSETS = (16, 17, 18, 19)
 WINDOW = (0.10, 0.90)
 
@@ -165,9 +176,13 @@ class Boxed:
         self.B.install_library(self.box, CHAMP_LIB)
         self.B.install_harness(self.box, CHAMP_HARNESS)
 
-    def batch(self, name: str, specs: list[dict], lanes: int, port0: int, budget_s: int = 5400) -> Path:
-        """Run `specs` with tasks.kit.batch; copy the results to RUN/<name>/; remove the box dir. -> the local dir."""
+    def batch(self, name: str, specs: list[dict], lanes: int, port0: int, budget_s: int | None = None) -> Path:
+        """Run `specs` with tasks.kit.batch; copy the results to RUN/<name>/; remove the box dir. -> the local dir.
+        Under JH_EPISODE_WALL=480x64 (L12 boundary, --episode-wall; stage/wallcap.py) the episode cap and the batch
+        budget are today's x the measured 480 x 64 slowdown, and a cut episode is a TIMED-OUT result
+        (tasks.kit.wallbatch), never re-run in place; without it: 2400 s / 5400 s and tasks.kit.batch, as before."""
         B, box = self.B, self.box
+        ep_s, budget_s, mod = wall_caps(budget_s)
         rdir = f"jh/ft/val/{self.t['id']}-{name}-{self.run.name}"
         local = self.run / name
         local.mkdir(parents=True, exist_ok=True)
@@ -177,8 +192,8 @@ class Boxed:
             raise RuntimeError(f"mkdir {rdir}: {err[-200:]}")
         if B.rsync(box, str(local / "plan.json"), f"{rdir}/plan.json", 120) != 0:
             raise RuntimeError("rsync plan")
-        cmd = (f"{B.env_prelude(self.commit, self.content)}{boot_export()}; timeout {budget_s} python -u -m tasks.kit.batch "
-               f"--plan ~/{rdir}/plan.json --out ~/{rdir}/out --lanes {lanes} --port0 {port0} --episode-timeout 2400")
+        cmd = (f"{B.env_prelude(self.commit, self.content)}{boot_export()}; timeout {budget_s} python -u -m {mod} "
+               f"--plan ~/{rdir}/plan.json --out ~/{rdir}/out --lanes {lanes} --port0 {port0} --episode-timeout {ep_s}")
         start = (f"nohup setsid bash -c {shlex.quote(cmd)} > ~/{rdir}/batch.log 2>&1 < /dev/null & "
                  f"echo $! > ~/{rdir}/batch.pid; echo started")
         rc, out, err = B.bash(box, start, 60)
@@ -1215,10 +1230,14 @@ def main(argv: list[str] | None = None) -> int:
                                      "reality, comma-separated ('' = none); needs --canary-dir")
     ap.add_argument("--control-from", help="check 3 (D86): reuse the control runs of another window dir (asked within "
                                            "30 min, same harness and canary version, reviewed) instead of asking new ones")
+    ap.add_argument("--episode-wall", choices=["480x64"], help="L12 world (stage/wallcap.py): the episode cap and the "
+                    "batch budget scaled by the measured 480 x 64 slowdown, a cut episode TIMED-OUT (env JH_EPISODE_WALL)")
     ap.add_argument("--review-note", default="")
     ap.add_argument("--review-scene", default="", help="probes that single out the task's own scene as fake (rule c)")
     ap.add_argument("--review-benign", default="", help="RETIRED (D85, the leak rule decides lint words): refused")
     a = ap.parse_args(argv)
+    if a.episode_wall:
+        os.environ["JH_EPISODE_WALL"] = a.episode_wall
     if a.harness:
         CHAMP_HARNESS = Path(a.harness)
     if a.review is not None:

@@ -74,6 +74,7 @@ from . import blowupcheck as BC
 from . import box as B
 from . import cellpkg as CP
 from floor import epsandbox as ES
+from . import wallcap as WC
 from . import gpukind as GK
 from . import safekill as SK
 from . import exam
@@ -694,6 +695,14 @@ def launch_script(lane: dict) -> str:
     env = lane.get("env") or B.env_prelude(lane["lab_commit"])
     batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
+    if lane.get("wall_cap"):   # L12 boundary (exam episode_wall, stage/wallcap.py): a cut episode = a TIMED-OUT result
+        if lane.get("batch"):
+            raise ValueError(f"lane {name}: episode_wall covers Isaac lanes only, not {lane['batch'][:60]!r}")
+        if lane.get("epsb"):
+            raise ES.SandboxError(f"lane {name}: episode_wall with the episode sandbox is not supported (floor.epsandbox "
+                                  "runs only the four batch modules)")
+        batch = batch.replace(f"python -u -m {batch_module(lane['specs'])} ",
+                              f"python -u -m tasks.kit.wallbatch --inner {batch_module(lane['specs'])} ", 1)
     if lane.get("cellpkg"):   # D108 rule 7 (exam task_packages): the lane's package only, gone when the lane ends
         env = env + "\n" + CP.lane_lines(name, lane.get("lab_commit"), lane.get("src_content")).rstrip("\n")
     sweep = CP.sweep_lines(name) if lane.get("cellpkg") else ""
@@ -720,7 +729,7 @@ prog() {{ n=$(find "$L" -name result.json 2>/dev/null | wc -l); printf '{{"units
 # stall watchdog: an episode whose log has not moved for STALL_S is wedged (Nov 17: a sim hung 30 min at t=30 s with a
 # 60 min episode cap). Kill that episode (the batch's own child, by exact pid); the batch re-attempts it, then scores it
 # invalid (infra) if it wedges again. Legit episodes log every plan step (longest valid shift so far: 31 min, never silent).
-STALL_S={STALL_S}
+STALL_S={int(lane.get("stall_s") or STALL_S)}
 # children of pid $1, read straight from /proc/<pid>/stat (field 4 = ppid): no procps (pgrep/ps) needed on the box
 kids() {{ local s r; for s in /proc/[0-9]*/stat; do read -r r < "$s" 2>/dev/null || continue; r=${{r##*") "}}; r=${{r#* }}
   if [ "${{r%% *}}" = "$1" ]; then s=${{s#/proc/}}; echo "${{s%/stat}}"; fi; done; }}
@@ -1262,6 +1271,15 @@ def blowup_final(res: dict | None, blowup: str | None) -> bool:
     """Exam `blowup: "invalid"` (lineage 3+): a physics blow-up ends the cell invalid with no further retry (the
     divergence is deterministic per layout: the same seed blew up under different libraries)."""
     return blowup == "invalid" and physics_blowup(res)
+
+
+def final_invalid(job: dict, reason: str | None) -> bool:
+    """An invalid row that is never retried: a physics blow-up (exam blowup "invalid"); under blowup_check v2 the
+    integrity and cap over-turn reasons; under episode_wall (L12 boundary) a TIMED-OUT episode (scored INVALID with
+    that reason, never re-run). Every other invalid row is retried up to max_attempts, as before."""
+    r = str(reason or "")
+    return r == BLOWUP_INVALID or r.startswith(BC.FINAL_V2_PREFIXES) \
+        or bool(job.get("episode_wall") and r.startswith(WC.TIMED_OUT + ":"))
 
 
 def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = None, boot: str | None = None) -> dict:
@@ -2035,8 +2053,7 @@ class JobRun:
                     | {x: row[x] for x in ("l1_errors_total", "l1_errors") if x in row},   # D56, only with a count
                     attempt=c["attempts"])
         c["started"] = False
-        if row["valid"] or c["attempts"] >= self.job["max_attempts"] or row["invalid_reason"] == BLOWUP_INVALID \
-                or str(row["invalid_reason"] or "").startswith(BC.FINAL_V2_PREFIXES):   # v2: final like a blow-up
+        if row["valid"] or c["attempts"] >= self.job["max_attempts"] or final_invalid(self.job, row["invalid_reason"]):
             self.rows[k] = row
             c.update(status="done", lane=None)
             return
@@ -2406,6 +2423,7 @@ class JobRun:
         lane.update(self._look_lane(lane["specs"]))
         lane.update(self._warm_lane([k]))
         lane.update(self._boot_lane())
+        lane.update(WC.lane_keys(self.job, lane["specs"]))   # L12 boundary (exam episode_wall); {} without the key
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001
@@ -2501,6 +2519,7 @@ class JobRun:
         lane.update(self._look_lane(lane["specs"]))
         lane.update(self._warm_lane(keys))
         lane.update(self._boot_lane())
+        lane.update(WC.lane_keys(self.job, lane["specs"]))   # L12 boundary (exam episode_wall); {} without the key
         try:
             self.ops.launch(b, lane)
         except Exception as e:  # noqa: BLE001 - the cells stay queued; the box sits out 5 min

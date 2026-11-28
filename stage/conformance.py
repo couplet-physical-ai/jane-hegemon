@@ -259,6 +259,10 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
     chk("round job blowup", exp["blowup"], lambda: R.exam_job_keys(R.EXAM).get("blowup", R.EXAM.get("blowup")))
     if exam.get("blowup_check"):   # lineage 12+: the lane path's fail-loud blow-up check (stage/blowupcheck.py)
         chk("round job blowup_check", exam["blowup_check"], lambda: R.exam_job_keys(R.EXAM).get("blowup_check"))
+    if exam.get("episode_wall"):   # L12 boundary: episode wall caps at 480 x 64 (stage/wallcap.py)
+        chk("round job episode_wall", exam["episode_wall"], lambda: R.exam_job_keys(R.EXAM).get("episode_wall"))
+    if exam.get("invalid_task_gate"):   # L12 boundary: every RunScore carries its INVALID episode count (pack/invalidgate.ts)
+        chk("round invalid_task_gate max_frac", exam["invalid_task_gate"].get("max_frac"), lambda: R.invalid_gate(R.EXAM))
     chk("round job backend", exp["backend"], lambda: R.EXAM.get("backend", "isaac"))
     from stage import bootconf as BC  # noqa: PLC0415 - D109 rule 2: rows only with the key `lane_boot`
     for name, want, fn in BC.host_checks(exp):
@@ -349,6 +353,8 @@ def compiled_checks(exam: dict, exp: dict) -> list[tuple]:
             lambda: all(((c.get("params") or {}).get("kit") or {}).get("watch") == exam["blowup_check"]
                         for c in dev()["cells"] if isinstance((c.get("params") or {}).get("kit"), dict)))]
           if exam.get("blowup_check") else []),
+        *([("compiled job episode_wall", exam["episode_wall"], lambda: dev().get("episode_wall"))]
+          if exam.get("episode_wall") else []),
         ("compiled job backend", exp["backend"], lambda: dev().get("backend")),
         *__import__("stage.bootconf", fromlist=["compiled_rows"]).compiled_rows(exp, dev),   # D109 rule 2, key only
         ("compiled hooks within the exam's", True,

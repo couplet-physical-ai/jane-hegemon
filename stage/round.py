@@ -327,7 +327,8 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     if routing:   # lineage 3+ (D33): L2-off cells of gated conditions run on MuJoCo lanes (stage/routing.py); a rehearsal
         job["routing"] = routing   # under night.rehearsal_backend "isaac" (lineage 4+) has none: every cell on Isaac
     if phase == "rehearse":   # Jane's night feedback only; scored arms always run every cell (lanes.JobRun.tail_cutoff)
-        job["tail_cutoff"] = {"after_s": REHEARSAL_TAIL_S}
+        from stage import wallcap as WC  # noqa: PLC0415 - L12 boundary: the tail cut-off scaled at 480 x 64 (episode_wall)
+        job["tail_cutoff"] = {"after_s": WC.scaled(REHEARSAL_TAIL_S) if WC.key(EXAM) else REHEARSAL_TAIL_S}
     if timeout_s:   # a rehearsal repeat (lineage 3+): bounded by the night's deadline; unfinished cells end invalid
         job["timeout_s"] = float(timeout_s)
     if tags:   # the arm's name (+ night): lanes copy them onto every shift-started / shift-scored (arm_tags)
@@ -373,6 +374,8 @@ def exam_job_keys(exam: dict) -> dict:
     out.update(GK.job_keys(exam))
     from stage import laneweight as LW  # noqa: PLC0415 - lane weights from the lineage's own exam, only with a key
     out.update(LW.job_keys(exam))
+    from stage import wallcap as WC  # noqa: PLC0415 - L12 boundary: episode wall caps at 480 x 64 (episode_wall)
+    out.update(WC.job_keys(exam))
     return out
 
 
