@@ -3059,7 +3059,8 @@
  },
  "pad_pairs": {
   "paper": [
-   "clip_carton"
+   "clip_carton",
+   "cord_box"
   ]
  }
 }

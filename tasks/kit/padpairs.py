@@ -43,7 +43,7 @@ CLASSES = {
         "source": "Engineering ToolBox, Friction and friction coefficients: rubber / cardboard, clean and dry, 0.5-0.8",
         # the part's material words (the comment block above `part "<name>"` in scene.orb, as the task author wrote it)
         "words": re.compile(r"\b(cardboard|carton|cartons|corrugated|kraft|paperboard|card ?stock|chipboard|"
-                            r"paper|card|envelope|folder|notebook|booklet|leaflet|manual)\b", re.I),
+                            r"paper|card|envelope|notebook|booklet|leaflet)\b", re.I),
         # words that make a part NOT a paper body even when a paper word appears (a label on a steel part, ...)
         "not": re.compile(r"\b(steel|alumin\w*|metal|chrome|brass|iron|glass|ceramic|polypropylene|polyethylene|"
                           r"plastic|PP|PE|HDPE|LDPE|ABS|PVC|nylon|acrylic|rubber|silicone|foam|wood\w*|ply\w*|"
@@ -111,17 +111,19 @@ def _parts_and_items(tdir: Path) -> tuple[dict, dict]:
     return comments, items
 
 
-def _own_clause(block: str) -> str:
-    """The part's own description in its comment block: a block can carry the setting's or an earlier part's words
-    first, and the kit writes a part as "<Name>: <material>, <size>, <mass> (...)". So: the last sentence with a colon
-    (else the first sentence), cut at its first ';' or '('."""
+def _own_sentence(block: str) -> tuple[str, str]:
+    """The part's own description in its comment block (a block can carry the setting's words first; the kit writes a
+    part as "<Name>: <material and finish>, <size>, <mass> ...": the block's last sentence with a size or a mass): (that sentence without
+    its parentheticals, its head = the name plus the first clause after the colon: what the body is, not what it holds)."""
     block = re.sub(r"^-{8,}\s*\w*\s*", "", block.strip())
     sents = [x for x in re.split(r"(?<=[.)])\s+(?=[A-Z])", block) if x.strip()]
     if not sents:
-        return ""
-    colon = [x for x in sents if ":" in x]
-    own = colon[-1] if colon else sents[0]
-    return re.split(r"[;(]", own, maxsplit=1)[0]
+        return "", ""
+    dims = [x for x in sents if re.search(r"\d\s*x\s*\d|\d\s*(?:kg|g)\b", x)]   # the description carries its size / mass
+    own = re.sub(r"\([^()]*\)", "", (dims or sents)[-1])
+    name, _, rest = own.partition(":")
+    head = name + ": " + re.split(r"[,;]", rest, maxsplit=1)[0] if rest else re.split(r"[,;]", name, maxsplit=1)[0]
+    return own, head
 
 
 def classify(tdir: Path) -> dict:
@@ -130,9 +132,9 @@ def classify(tdir: Path) -> dict:
     comments, items = _parts_and_items(Path(tdir))
     out: dict = {}
     for item, part in sorted(items.items()):
-        head = _own_clause(comments.get(part, ""))
+        own, head = _own_sentence(comments.get(part, ""))
         for cls, c in CLASSES.items():
-            w = c["words"].findall(head)
+            w = c["words"].findall(own)
             if w and not c["not"].search(head):
                 out.setdefault(cls, {})[item] = sorted({x.lower() for x in w})
     return out
