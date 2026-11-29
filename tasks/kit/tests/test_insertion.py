@@ -99,10 +99,15 @@ class TestBuildHook(unittest.TestCase):
                 continue
             # the insertion kit sets it on its fitted parts; the deformable kit (tasks/kit/deformable.py, D99 family 4)
             # sets it on cloth / cable / clip colliders; the lineage-12 contact-offset floor (tasks/kit/offsetfloor.py,
-            # R21) authors exactly FLOOR_M on unauthored colliders in every rebuilt package; no other value anywhere else
+            # R21) authors exactly FLOOR_M on unauthored colliders in every rebuilt package; tasks/kit/roundhull.py authors
+            # a converted Cylinder's own automatic value (or task.json round_hull_contact_offset_mm) on its hull and says so
+            # in the hull's cook text (one per hull: jh-l12-m2scan); no other value anywhere else
             from tasks.kit.offsetfloor import FLOOR_M   # noqa: PLC0415
-            vals = re.findall(r"physxCollision:contactOffset = ([0-9.eE+-]+)", setting.read_text())
-            has = any(abs(float(v) - FLOOR_M) > 1e-9 for v in vals)
+            text = setting.read_text()
+            vals = re.findall(r"physxCollision:contactOffset = ([0-9.eE+-]+)", text)
+            rh = len(re.findall(r"tasks/kit/roundhull\.py; contact offset (?:the cylinder automatic value|task\.json "
+                                r"round_hull_contact_offset_mm) ", text))
+            has = sum(abs(float(v) - FLOOR_M) > 1e-9 for v in vals) > rh
             self.assertEqual(has, bool(t.get("insertion") or t.get("deformables")), tj.parent.name)
             n += 1
         self.assertGreater(n, 10)
