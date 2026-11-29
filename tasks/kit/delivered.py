@@ -862,6 +862,18 @@ class IsaacDelivered:
             seen_arng.append((fo, fo + fn))
             ap = (min(hd.actor0, hd.actor1), max(hd.actor0, hd.actor1))
             sp = seen_pts.setdefault(ap, set())
+            # the RAW tally (every listed point and anchor, no dedupe) of the recorded body, for comparison
+            for actor, sg in ((hd.actor0, 1.0), (hd.actor1, -1.0)):
+                bk = self.owner.get(actor)
+                if bk is None or hd.actor0 == hd.actor1:
+                    continue
+                raw = dd.setdefault("raw_f", {}).setdefault(bk, [0.0, 0.0, 0.0])
+                rng = [data[i] for i in range(o, o + n)]
+                if fn and fo + fn <= na:
+                    rng += [anchors[i] for i in range(fo, fo + fn)]
+                for q in rng:
+                    for c in range(3):
+                        raw[c] += sg * float(q.impulse[c]) / self.h
             for i in range(o, o + n):
                 d = data[i]
                 key = (tuple(round(float(v), 9) for v in d.position), tuple(round(float(v), 12) for v in d.impulse))
