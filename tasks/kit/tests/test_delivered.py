@@ -292,7 +292,7 @@ class Rules(unittest.TestCase):
             rec.add({"part": state(m, (v, 0, 0))}, cs)
         ph = rec.summary()[-1]
         s = ph["bodies"]["part"]
-        self.assertEqual(s["note"], D.HAND_NOTE)
+        self.assertEqual(s["remark"], D.HAND_NOTE)
         self.assertEqual(ph["hand"], D.HAND_NOTE)
         self.assertAlmostEqual(s["force"]["sustained"][0], 5.0, places=4)
         self.assertAlmostEqual(s["hand_force"]["sustained"][0], 5.0, places=4)

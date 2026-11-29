@@ -21,7 +21,7 @@ default hull vertex limit, but a 64-vertex prism does not survive cooking (jh-l1
 measured with omni.physx 110.4.4's own collision representation): a 32-side prism cooks to 62 vertices / 33 polygons,
 one side face dropped and its two neighbours extended to a new vertex 1.47 % of the radius OUTSIDE the drawn polygon
 (r 29.845 mm: +0.44 mm), whatever hullVertexLimit says (64 or 255); a mate on that side meets the core early by the
-protrusion (the bottle's ring and closure, T781). 20, 24 and 28 sides cook exactly (2 N vertices, N + 2 polygons).
+protrusion (a bottle's ring and closure). 20, 24 and 28 sides cook exactly (2 N vertices, N + 2 polygons).
 Radii above ~23.8 mm therefore deviate more than 0.1 mm (r 40 mm 0.168, r 60 mm 0.252 mm at a vertex: <= 0.42 % of the
 radius; the volume stays exact). Authored x100 about its centroid with
 the cookCentroid / cookScale (0.01) ops of the lineage-12 cook fix (so PhysX's cooking loses nothing). The prim keeps its path, name, purpose, transform ops, material binding and

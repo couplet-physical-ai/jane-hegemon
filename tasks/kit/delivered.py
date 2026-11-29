@@ -236,7 +236,7 @@ class Recorder:
     def phase(self, name: str, stated: dict | None = None, note: str | None = None) -> None:
         """A new phase from the next step on. ``stated`` = {body: {"force": [fx, fy, fz] N, "torque": [tx, ty, tz] N m}}
         (world frame): the load the probe SAYS it applies; drive names too ({drive: {"force": x}})."""
-        self.phases.append({"name": str(name), "t0": self.t, "k0": self.k, "stated": stated or {}, "note": note,
+        self.phases.append({"name": str(name), "t0": self.t, "k0": self.k, "stated": stated or {}, "remark": note,
                             "rows": {b: [] for b in self.bodies}, "drives": {}, "asleep": {}})
 
     # steps --------------------------------------------------------------------------------------------------------
@@ -303,7 +303,7 @@ class Recorder:
         hand_steps = sum(1 for r in rows if r["nh"])
         out["hand_contact_steps"] = hand_steps
         if hand_steps:
-            out["note"] = HAND_NOTE
+            out["remark"] = HAND_NOTE
         st = (ph["stated"] or {}).get(b) or {}
         ratios, fault, over = {}, [], []
         for unit, lo in (("force", MIN_FORCE_N), ("torque", MIN_TORQUE_NM)):
@@ -353,11 +353,11 @@ class Recorder:
                 continue
             p = {"phase": ph["name"], "t0": _r(ph["t0"], 6), "t1": _r(t1, 6), "settle_s": self.settle_s,
                  "bodies": {b: self._body_summary(ph, b) for b in self.bodies if ph["rows"][b] or ph["asleep"].get(b)}}
-            if ph["note"]:
-                p["note"] = ph["note"]
+            if ph["remark"]:
+                p["remark"] = ph["remark"]
             if ph["drives"]:
                 p["drives"] = {n: self._drive_summary(ph, n) for n in ph["drives"]}
-            notes = sorted({x.get("note") for x in p["bodies"].values() if x.get("note")})
+            notes = sorted({x.get("remark") for x in p["bodies"].values() if x.get("remark")})
             if notes:
                 p["hand"] = HAND_NOTE
             p["delivered_fault"] = any(x.get("delivered_fault") for x in [*p["bodies"].values(), *p.get("drives", {}).values()])
