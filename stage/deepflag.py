@@ -154,8 +154,9 @@ def _judge_parts(task: dict, gc: dict) -> list:
         lid = rt.get("lid_parts") or [nm.get("lid"), nm.get("front"), nm.get("back")]
         body = rt.get("body_parts") or [nm.get("tub")]
         names = {v for v in list(lid) + list(body) if _nm(v)}
-        if names:
-            out.append(("robot_touch", names, set(), ("setting", "goal", "robot")))
+        if names:   # read ONLY against the robot's colliders (Hegemon 09:40Z Nov 29): the flaps' own position decides no
+            # outcome, their robot contact does (lid_released); the lid and the body are parts through end_state / checks
+            out.append(("robot_touch", names, set(), ("robot",)))
     th = gc.get("thread")   # T781 (tasks.kit.thread_gt): the cap in the bottle's frame; under `crush` the hand on the cap
     if isinstance(th, dict):
         names = {v for v in (th.get("bottle"), th.get("cap")) if _nm(v)}

@@ -194,12 +194,14 @@ class OutcomeParts(unittest.TestCase):
 
     def test_t785_flaps_are_read_by_robot_touch(self):
         for flap in ("latch_back", "latch_front"):
-            self.assertTrue(self.op(T785, P + flap, DECK, "prop-setting"), flap)
-            self.assertTrue(self.op(T785, LF, P + flap, "robot-prop"), flap)      # read against the robot's colliders
+            # read ONLY against the robot's colliders (Hegemon 09:40Z): the flap's own position decides no outcome
+            self.assertFalse(self.op(T785, P + flap, DECK, "prop-setting"), flap)
+            self.assertTrue(self.op(T785, LF, P + flap, "robot-prop"), flap)
             self.assertTrue(self.op(T785, P + flap, LID, "prop-prop"), flap)
         no_touch = json.loads(json.dumps(T785))
         del no_touch["gt_cfg"]["robot_touch"]   # a judge that does not read the flaps: a hinged sub-part, not a part
         self.assertFalse(self.op(no_touch, P + "latch_back", DECK, "prop-setting"))
+        self.assertFalse(self.op(no_touch, LF, P + "latch_back", "robot-prop"))
         self.assertTrue(self.op(no_touch, LID, DECK, "prop-setting"))
 
     def test_t781_thread_reads_cap_bottle_and_the_hand_on_the_cap(self):
@@ -233,7 +235,7 @@ class OutcomeParts(unittest.TestCase):
         self.assertTrue(self.op(t, P + "notebook", P + "pack", "prop-prop"))
         self.assertTrue(self.op(t, P + "notebook", DECK, "prop-setting"))
 
-    def test_yz559e_back_flap_is_invalid_under_t785s_judge(self):
+    def test_yz559e_back_flap_is_flagged_under_t785s_judge(self):
         """yz559e (980483): the back flap's deep reading at the deck's front edge (onset t 127.4875, to -9.03 mm), the
         flap's contact-trace positions around it (thinbox.md 4.1: x 0.308 -> 0.306 -> 0.055 m at 127.43 / 127.53 /
         127.63): T785's lid_released reads the flap (robot_touch), so the flap is an outcome part and the flap / deck
@@ -245,10 +247,16 @@ class OutcomeParts(unittest.TestCase):
             ev = flag(a=P + "latch_back", t=127.5, sep=-5.2, prev=-4.6, normal=(0.0, 0.0, -1.0), box=None)
             res = {DCA.KEY: audit([ev], min_sep_mm=-9.0302)}
             d = ep(tmp / "yz559e", res, tr, {"params": {"kit": {"tid": "T785", "condition": "nominal"}}})
-            r = DF.judge(d, None, None, task=T785)
-            self.assertEqual(r["invalid"], "deep_contact_jump: Props/latch_back|stock_rack/collision_1")
-            self.assertGreater(r["invalid_evidence"]["thrown"]["mps"], 2.4)
-            self.assertIn("robot_touch", r["flags"][0]["outcome_why"])
+            r = DF.judge(d, None, None, task=T785)   # Hegemon 09:40Z: the flap is read only against the robot -> the
+            self.assertTrue(r["flagged"])             # flap / deck pair is not outcome-deciding: FLAGGED, scored
+            self.assertIsNone(r["invalid"])
+            hand = flag(a="/World/right_arm/link6/finger_l", b=P + "latch_back", t=127.5, sep=-5.2, prev=-4.6,
+                        normal=(0.0, 0.0, -1.0), box=None)   # the same throw on the pair the judge reads: INVALID
+            d2 = ep(tmp / "yz559e-hand", {DCA.KEY: audit([hand], min_sep_mm=-9.0302)}, tr,
+                    {"params": {"kit": {"tid": "T785", "condition": "nominal"}}})
+            r2 = DF.judge(d2, None, None, task=T785)
+            self.assertIsNotNone(r2["invalid"])
+            self.assertIn("robot_touch", r2["flags"][0]["outcome_why"])
             no_touch = json.loads(json.dumps(T785))
             del no_touch["gt_cfg"]["robot_touch"]
             r = DF.judge(d, None, None, task=no_touch)

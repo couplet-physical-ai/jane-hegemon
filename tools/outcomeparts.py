@@ -169,7 +169,7 @@ def reads(task: dict, cond: str | None) -> tuple[list, list]:
         for v in list(rt.get("lid_parts") or [nm.get("lid"), nm.get("front"), nm.get("back")]) + \
                 list(rt.get("body_parts") or [nm.get("tub")]):
             if isinstance(v, str) and NAME.fullmatch(v):
-                out.append(("robot_touch", v, OBJ + (R,), []))
+                out.append(("robot_touch", v, (R,), []))   # read only against the robot (Hegemon 09:40Z)
     th = gc.get("thread")
     if isinstance(th, dict):
         for v in (th.get("bottle"), th.get("cap")):

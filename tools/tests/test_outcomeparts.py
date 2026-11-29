@@ -67,7 +67,7 @@ class OutcomeParts(unittest.TestCase):
         self.assertEqual(agg["with_gap"], 2)
         self.assertIn(("joint", "setting"), agg["gaps"])
         self.assertIn(("robot_touch", "robot"), agg["gaps"])
-        self.assertIn(("robot_touch", "setting"), agg["gaps"])
+        self.assertIn(("robot_touch", "robot"), agg["gaps"])   # the flaps are read against the robot only (09:40Z)
 
     def test_aggregate_prints_counts_only(self):
         rc, out = self.run_cli("--aggregate")
