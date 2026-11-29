@@ -8516,7 +8516,7 @@ every table the pack builds ("withdrawn candidate (<id>)"), because that label w
 suggested.
 The exam digest is unchanged: `32383d781b14dc0b` for lineage 11.
 
-## D134: lineage 12's world and its exam values: the named lab tree, the frozen validity rules, one day per arm, 14 nights at sigma_N 0.023, the force bet as generation 1's required candidate (Hegemon, Nov 29; overseer rulings Nov 28-29, the exam values ~10:40Z Nov 29)
+## D134: lineage 12's world and its exam values: the named lab tree, the frozen validity rules, one day per arm, 14 nights at sigma_N 0.023, the force bet as generation 1's required candidate, an end at generation 1 (Hegemon, Nov 29; overseer rulings Nov 28-29, the exam values ~10:40Z and ~11:50Z Nov 29)
 
 **Why.** Lineage 11 ended (sealed final adopted, .972 vs .694). Lineage 12 is the first lineage after the Era-2 ramp
 (D99: steps 1-3 were lineages 9-11) and the first in a new world. The world change and every rule that reads an
@@ -8561,8 +8561,13 @@ max_frac 0.05; `episode_wall` 480x64; `touch_record` true (the force bet's pipel
    reports give the day contrast the generation gets for nothing (D130 r5); k-day arms are built for lineage 13.
 3. `night.resume_once` min_last_wins **7** (D125 item 4's rule applied anew on lineages 9-11's shipped nights; median
    last-rehearsal W-L 15).
-4. **No `era2_step`**: lineage 12 runs normally to a plateau of 3 (D99: "from lineage 11 on, lineages run normally";
-   the ramp was lineages 9-11).
+4. **`era2_step` {n 4, end_after_gen 1}: lineage 12 ends at generation 1's verdict** (overseer, ~11:50Z Nov 29, on
+   D119 addendum (c)). The first ruling (~10:40Z) dropped the key so lineage 12 would run to a plateau of 3 (D99: "from
+   lineage 11 on, lineages run normally"). The rulings-due register showed the conflict: D119 addendum (c) requires every
+   lineage that runs with the D115 first-time tolerances (lineage 12 does) to put the sealed final directly after each
+   promotion, or not to use those tolerances, and the driver has no "end at the first promotion" mode. So lineage 12 =
+   generation 0 + generation 1 (the force bet against the null), with the sealed final if generation 1 promotes. That is
+   also the clean read of the bet. D99's "run normally" waits for a lineage whose end rule or tolerances meet D119 (c).
 5. **The force bet** (research/L12/bet.md, approved Nov 27/28) enters as generation 1's required candidate:
    `required_candidate` names the frozen text research/L12/candidate (FROZEN 00:27:39Z Nov 28, combined sha256
    39931767f69e...), in generation 1's single tested slot against the null (`candidates_tested` stays 1). The dossier
@@ -8574,6 +8579,23 @@ max_frac 0.05; `episode_wall` 480x64; `touch_record` true (the force bet's pipel
 9. `lineages/lineage-12/capacity-plan.json` nights_max **2** (jh-l12-cost: 15.5-16.7 lane-min a cell at 480/64 against
    9.32; the wave-of-3 margin 19 %), re-ruled after the first nights.
 10. `libscan_region_extent` stays "note".
+
+**Also ruled with the exam (overseer, ~11:50Z Nov 29), from the rulings-due register (D132 ruling 7):**
+- **Moved to lineage 13:** D99's lineage-12 steady-state size (about 100 tasks, 7 known + 3 first-time per family), D129's
+  lineage-12 authoring list, and D99 note 23's look work (lens, uneven light, worn surfaces). None is in the lineage-12
+  world; they go with item 1's "more first-time tasks" on lineage 13's authoring list.
+- **D132 ruling 2 (the sealed top-up) is met by lineage 12's fresh Vault draw.** It was written to replace lineage 11's
+  two exposed sealed tasks; lineage 11 has ended and its sealed set was scored at its final and released. Lineage 12's
+  sealed set is the Vault's own family-stratified draw from its first-time set (one per family), exposure-tested by
+  D132's rule at the freeze; no held task is added (no code path, none needed).
+- **/data waiver (gap procedure ruling 6, "under 80 % at the freeze"):** the freeze may run at about 88 %. The tier-B
+  prune of lineage 11's data that the boundary still reads (about 87 GB) runs immediately after the freeze, before
+  night 1 starts writing; the box guard still stops work if free space drops under its floor.
+- **D127 ruling 11's champion retention run** (lineage 11's last champion on the reserve list, help off, paired with the
+  seed run of Nov 25) runs before the exam is written; a task falling by more than 0.05 goes back into lineage 12's known
+  set.
+- **The leak fix before the freeze:** `stage/neverheld.py` printed first-time and held-out task ids into freeze.log; it
+  prints counts only before lineage 12's freeze.
 
 **Freeze gates (hard).** The offline whole generation on the written exam and seed (D106 / D131 r9, scripts/rehearse.py)
 and the rulings-due register (D132 r7) pass before the exam reaches main. The sealed packages (lineage 11's released
