@@ -141,6 +141,19 @@ the command, the target or a drive's cap (overseer 13:19Z / 13:44Z Nov 29). The 
   - `delivered_ratio` is reported for every stated component of at least 1 N or 0.05 N m.
   - `delivered_fault`: some ratio under 0.90. The row is void (an apparatus fault), never a pass.
   - `delivered_over`: some ratio over 1.10. Relabel the row with its delivered load.
+  - `delivered_unreliable` (with `unreliable_reasons`): the read failed its own `self_check`. This outranks the fault:
+    the ratio is null (the raw value is kept in `ratio_unreliable`), and there is no fault and no over. The row is void
+    as delivered-load evidence. The checks:
+    - a truncated contact report;
+    - absent friction anchors (`anchor_misses`);
+    - a loaded contact header without any anchor;
+    - the known-load balance. On a body that no maximal joint can load along a component, the delivered load must equal
+      its PhysxForceAPI load within max(2 %, 0.05 N / 0.01 N m). A single joint's r x F is accounted for.
+  - On the bottle probe's hull-thread closures, PhysX's report gave N x the contact force (N = 4-13, set scene-wide):
+    unreliable (`l12-world/delivered2.md`).
+  - `joint_notes`: a damping-only maximal-joint drive with c h / m (or I) > 0.1 is solver-stiff. It takes load from a
+    still body: the padlock key's D6 twist damping of 0.01 N m s/rad took 56 % of a 3 N m torque at 720 Hz and 33 % at
+    1920 Hz. The read is true (a fault, not unreliable). Zero the damping with the stiffness for a force-API turn.
 - **Probe that steps PhysX itself** (the `*_phys.py` style):
 
   ```python
@@ -176,4 +189,6 @@ the command, the target or a drive's cap (overseer 13:19Z / 13:44Z Nov 29). The 
     the side load.
   - A room-anchored 3 N m turn drive whose holder yields delivers 0.003-0.2 N m: `delivered_fault`. The same drive
     against a stop delivers 3.00 N m.
+- **The contact tally** is `tasks/kit/contact_tally.pair_tally`: stdlib only, every point and anchor counted once.
+  The lab's wrist F/T can use the same file.
 - **Not a read-back:** a PhysxForceAPI attribute, a drive's target or maxForce, a lag measured in a frame that moves.
