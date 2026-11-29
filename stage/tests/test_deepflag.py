@@ -296,6 +296,20 @@ class Reports(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_round_writes_the_reports_only_with_the_key(self):
+        from stage import round as R
+        rows = [{"cell_key": "a", "valid": True, DF.ROW: {"flagged": True, "invalid": None, "sides": {"none": 1}}}]
+        old = R.EXAM
+        try:
+            for exam, want in (({"deep_contact_audit": "v2"}, True), ({"deep_contact_audit": "v1"}, False), ({}, False)):
+                with tempfile.TemporaryDirectory() as td:
+                    R.EXAM = exam
+                    R.deep_flag_reports(Path(td), "c1", "dev-off", {"arm": "dev-off"}, rows)
+                    self.assertEqual((Path(td) / "deep-flags-night0.json").exists(), want)
+                    self.assertEqual((Path(td) / "rounds" / "c1" / "arms" / "dev-off.deep-flags.json").exists(), want)
+        finally:
+            R.EXAM = old
+
     def test_catch_up_absent_is_zero(self):
         self.assertEqual(DF._catch_up({}), {})
         self.assertEqual(DF._catch_up({"blowup_check": {"m": {}}}), {})
