@@ -19,7 +19,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 LAB = Path(os.environ.get("JH_LAB_DIR", "/data/jane-hegemon/lab/0c2757a"))
 PY = Path(os.environ.get("JH_LAB_PYTHON", str(Path.home() / "src/physical-ai-lab/.venv/bin/python")))
-OWN, OTHER = "T533", "T981"   # a first-time dev task of lineage 9, and a pool task in the same repo tasks/
+OWN, OTHER = "T533", "T576"   # two of lineage 9's first-time dev tasks in the repo tasks/ (OTHER: never a sealed task, D132 r8 lint)
 
 SPY = '''
 import os, json

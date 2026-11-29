@@ -32,7 +32,7 @@ class Kind(unittest.TestCase):
     def test_tokens(self):
         self.assertEqual(V.kind_of("P4a"), "P4a")
         self.assertEqual(V.kind_of("P4c"), "P4c")
-        for t in ("T533", "T981", "T984", "", None, "Z000"):
+        for t in ("T000", "T001", "T002", "", None, "Z000"):
             self.assertEqual(V.kind_of(t), "kit", t)
 
     def test_narrow(self):
