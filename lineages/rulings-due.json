@@ -1136,7 +1136,12 @@
     "state": "manual",
     "evidence": ""
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "overseer 11:55Z Nov 29: for lineage 12, D41's fixed validation offsets (+16..+19 of each scenario block, task.json validation.seeds) meet the rule's intent (not chosen by the author); seeds drawn at admission time start with lineage 13's admissions (L13 list)"
+   },
    "also_quotes": [
     "So before lineage 10's exam is frozen, the scripted reference of every sealed task carried from lineage 9 is run again on the lineage-10 world at seeds its record never used, at least 24 cells per task, and judged by its family's bar as written (note 5)."
    ]
@@ -1238,9 +1243,9 @@
     "show": "the plan's conditions table: every condition of this exam with a recorded win row (era2.py plan output / conditions file)"
    },
    "status": {
-    "as_of": 11,
+    "as_of": 12,
     "state": "manual",
-    "evidence": "lineage 11: era2/l11-conditions-hardened.json used by the plan (D127 ruling 3)"
+    "evidence": "overseer 11:55Z Nov 29 for lineage 12: a lineage-11 win recorded on ff45e74 stands only for a condition whose task package is unchanged since it was recorded; conditions touched by the start-pose fixes (577fa113 / fd78ef18) or exposed to the J2 thermal change (pressed-wipe), and the 7 recordless ones, are re-recorded from the gate rehearsal's cd693aa rows; what cannot be recorded is cut and listed in the freeze report (jh-l12-condrec, era2/l12-conditions.json)"
    },
    "signed": null
   },
@@ -1260,9 +1265,9 @@
     "show": "diag/veil-words.md classification of the twelve remarks and, if any is about the floor, the clock fix in the night tools"
    },
    "status": {
-    "as_of": 11,
-    "state": "not shown",
-    "evidence": "no record of the classification's outcome found in D111-D130"
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "overseer 11:55Z Nov 29: REPORT-ONLY, off the freeze gate: the L13 clock fix (overseer 03:58Z Nov 29) prevents the problem; the classification measures whether it happens now: Jane's 'simulated' remarks classified by subject (floor / clock vs other) on lineage 11's logs (jh-l12-simclass) and on lineage 12's night-1 logs, counts in the reports (D110 rule 7)"
    },
    "signed": null
   },
@@ -1282,9 +1287,9 @@
     "show": "the renamed checker module with the alias, in the night runtime Jane reads"
    },
    "status": {
-    "as_of": 11,
-    "state": "manual",
-    "evidence": "no record of the rename found in D111-D130"
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "overseer 11:55Z Nov 29: moved to lineage 13 with the clock items (the module lives in the accepted named lab tree cd693aa; a rename now is a world change)"
    },
    "signed": null
   },
