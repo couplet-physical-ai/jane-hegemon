@@ -19,6 +19,11 @@ and `DEEP_FIRST_CONTACT {json}` (each deep event, the first 50) lines, which the
 itself is never pulled). The runner puts `deep_contact_audit` into every row (row()) and the job writes a per-shift
 summary `deep_contact_audit.json` beside its state (shift_summary()).
 
+`deep_contact_audit: "v2"` (L12 lane rule, overseer 07:23Z Nov 29; jh-l12-flagrule): everything above, plus the rule
+of stage/deepflag.py on every pulled episode: FLAGGED (scored as usual) / INVALID `deep_contact_jump: <pair>` (retried
+like any INVALID) in the row's `deep_flag`, a per-shift `deep_contact_flags.json`, and per arm / per night reports in
+the round (rounds/<cand>/arms/<arm>.deep-flags.json, deep-flags-night<k>.json). v1 stays report-only.
+
 Without the key: no lane line, no digest field, no row field, no summary file: every job exactly as before.
 Stdlib only.
 """
@@ -28,7 +33,7 @@ import json
 from pathlib import Path
 
 KEY = "deep_contact_audit"
-KEY_VALUES = ("v1",)
+KEY_VALUES = ("v1", "v2")   # v2 = v1 + the L12 lane rule "deep-contact FLAG vs INVALID" (stage/deepflag.py)
 ENV = "LAB_DEEP_CONTACT_AUDIT"          # = physical-ai-lab robots/lab_autonomy/deep_contact.py ENV
 DEEP_MM = -0.5                          # = deep_contact.py DEEP_M (m) x 1000
 SUMMARY_FILE = "deep_contact_audit.json"

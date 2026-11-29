@@ -72,6 +72,7 @@ from fleet import state as fstate
 
 from . import blowupcheck as BC
 from . import deepcontact as DCA
+from . import deepflag as DF
 from . import box as B
 from . import cellpkg as CP
 from floor import epsandbox as ES
@@ -1720,13 +1721,16 @@ class JobRun:
         st = {"id": self.id, "seq": self.seq, "rows": self.rows,
               "cells": {k: {**{x: c[x] for x in ("status", "attempts", "lost", "avoid", "started")},
                             **({"look_invalid": c["look_invalid"]} if c.get("look_invalid") else {}),
-                            **({"timed_out": c["timed_out"]} if c.get("timed_out") else {})}
+                            **({"timed_out": c["timed_out"]} if c.get("timed_out") else {}),
+                            **({"deep_flags": c["deep_flags"]} if c.get("deep_flags") else {})}
                         for k, c in self.cells.items()}}
         tmp = self.sdir / f"state.json.tmp.{os.getpid()}.{threading.get_ident()}"
         tmp.write_text(json.dumps(st, indent=1, default=str))
         os.replace(tmp, self.sdir / "state.json")
         if DCA.key(self.job):   # exam deep_contact_audit (report-only): the shift's summary beside its state
             DCA.write_summary(self.sdir, list(self.rows.values()))
+        if DF.on(self.job):     # deep_contact_audit "v2": the shift's FLAGGED / INVALID counts beside it
+            DF.write_shift(self.sdir, list(self.rows.values()))
 
     def resume(self) -> None:
         st = read_json(self.sdir / "state.json", {})
@@ -1739,6 +1743,8 @@ class JobRun:
                     self.cells[k]["look_invalid"] = int(c["look_invalid"])
                 if isinstance(c.get("timed_out"), dict):   # episode_wall: the cell's TIMED-OUT attempts per cause
                     self.cells[k]["timed_out"] = {x: int(v) for x, v in c["timed_out"].items()}
+                if isinstance(c.get("deep_flags"), list):   # deep_contact_audit v2: every attempt's flag record
+                    self.cells[k]["deep_flags"] = list(c["deep_flags"])
         rows = st.get("rows") or {}
         for k in self.order:
             res = read_json(self.out / k / "result.json", None)
@@ -1755,11 +1761,40 @@ class JobRun:
                                                             self.job.get("blowup"), self.job.get("lane_boot"))
                 if DCA.key(self.job) and DCA.KEY not in self.rows[k]:   # report-only
                     self.rows[k][DCA.KEY] = DCA.row(self.out / k, res)
+                if DF.on(self.job) and k not in rows and not self._deep_flag_resumed(k, res):
+                    continue   # deep_contact_audit v2: a pulled result the last runner never scored, INVALID: retried
                 self.rows[k].setdefault("backend", self.job.get("backend") or "isaac")
                 c["status"] = "done"
         done = sum(1 for c in self.cells.values() if c["status"] == "done")
         if done:
             log(f"{self.id}: resumed, {done}/{len(self.order)} cells already pulled")
+
+    def _deep_flag_resumed(self, k: str, res: dict) -> bool:
+        """deep_contact_audit v2 on resume: the L12 lane rule on a pulled result whose row was never saved. False when
+        the rule makes it INVALID with attempts left (its dir is kept aside and the cell runs again, as in _scored)."""
+        c, row = self.cells[k], self.rows[k]
+        try:
+            df = DF.judge(self.out / k, res, row.get(DCA.KEY), self.specs.get(k))
+        except Exception as e:  # noqa: BLE001
+            df = {"v": 1, "error": f"{e!r}"[:300], "flagged": False, "invalid": None}
+        row[DF.ROW] = df
+        rec = DF.compact(df, c["attempts"])
+        if rec is not None:
+            c.setdefault("deep_flags", []).append(rec)
+            row["deep_flag_attempts"] = list(c["deep_flags"])
+        if not (df.get("invalid") and row.get("valid")):
+            return True
+        row.update(valid=False, success=False, strict=False, invalid_reason=df["invalid"])
+        if c["attempts"] >= self.job["max_attempts"]:
+            return True
+        del self.rows[k]
+        dst = self.out / "_attempts" / f"{k}.a{c['attempts']}"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.exists():
+            shutil.rmtree(dst)
+        (self.out / k).rename(dst)
+        c.update(status="todo", lane=None)
+        return False
 
     def adopt(self) -> None:
         for name, e in self.ledger.adopt(self.id).items():
@@ -2061,6 +2096,18 @@ class JobRun:
         row = build_row(self.specs[k], res, meta, self.job.get("blowup"), self.job.get("lane_boot"))
         if DCA.key(self.job):   # exam deep_contact_audit: report-only, never a score / validity / retry input
             row[DCA.KEY] = DCA.row(self.out / k, res)
+        if DF.on(self.job):     # deep_contact_audit "v2" (L12 lane rule): FLAGGED (scored) / INVALID deep_contact_jump
+            try:
+                df = DF.judge(self.out / k, res, row.get(DCA.KEY), self.specs.get(k))
+            except Exception as e:  # noqa: BLE001 - the rule could not run: stated, never an invalid by itself
+                df = {"v": 1, "error": f"{e!r}"[:300], "flagged": False, "invalid": None}
+            row[DF.ROW] = df
+            if df.get("invalid") and row.get("valid"):   # an outcome-deciding pair flagged with a pose jump: retried
+                row.update(valid=False, success=False, strict=False, invalid_reason=df["invalid"])
+            rec = DF.compact(df, c["attempts"])
+            if rec is not None:   # every attempt's record (an INVALID attempt's row is replaced by its retry)
+                c.setdefault("deep_flags", []).append(rec)
+                row["deep_flag_attempts"] = list(c["deep_flags"])
         if self.kinds and k in self.kinds and row.get("valid") and not GK.gpu_matches(self.gk_exam, self.kinds[k], row.get("gpu")):
             # D122 addendum item 8 (D114 rule 4 generalised): a row whose GPU is not its kind's is refused, never scored
             row.update(valid=False, success=False, strict=False,

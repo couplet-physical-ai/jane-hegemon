@@ -53,7 +53,8 @@ class Key(unittest.TestCase):
         self.assertIsNone(DCA.key({}))
         self.assertIsNone(DCA.key(None))
         self.assertEqual(DCA.key({"deep_contact_audit": "v1"}), "v1")
-        for bad in ("v2", 1, True, "V1"):
+        self.assertEqual(DCA.key({"deep_contact_audit": "v2"}), "v2")   # v1 + the L12 lane rule (stage/deepflag.py)
+        for bad in ("v3", 1, True, "V1"):
             with self.assertRaises(ValueError):
                 DCA.key({"deep_contact_audit": bad})
 

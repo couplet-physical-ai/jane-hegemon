@@ -959,11 +959,25 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
                          timeout_s if timeout_s is not None else until(), tags,
                          **({"job_extra": job_extra} if job_extra else {}))
     jdump(cache, rows)
+    deep_flag_reports(run, cand_id, cache_name or phase, tags, rows)
     for backend, rs in arm_rows_by_backend(groups, rows):
         event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(rs),
                     "valid": sum(1 for r in rs if r.get("valid")), "success": sum(1 for r in rs if r.get("valid") and r.get("success")),
                     "wall_s": round(time.time() - t0, 1), **tags, **look_counts(rs)})
     return rows
+
+
+def deep_flag_reports(run: Path, cand_id: str, name: str, tags: dict, rows: list[dict]) -> None:
+    """Exam `deep_contact_audit: "v2"` (the L12 lane rule, stage/deepflag.py): the arm's FLAGGED / INVALID /
+    edge-straddle / deep-first-contact / commanded-gripper-torque report beside its rows, and the night's report over
+    every experimental arm (run/deep-flags-night<k>.json). Reporting only: never fatal. Nothing without the key."""
+    from stage import deepflag as DF  # noqa: PLC0415
+    if not DF.on(EXAM):
+        return
+    try:
+        DF.write_arm(run, cand_id, name, tags, rows)
+    except Exception as e:  # noqa: BLE001 - reporting only
+        print(f"deep-flag report of {name}: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def look_counts(rows: list[dict]) -> dict:
