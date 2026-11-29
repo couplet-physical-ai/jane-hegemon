@@ -8457,7 +8457,7 @@ def Xform "World"
                 prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI"]
                 customData = {
                     dictionary exowatt = {
-                        string cook = "Cylinder r 10.000 mm h 60.000 mm axis Z as its convex hull: an equal-area 20-gon prism (largest radial deviation 0.083 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset task.json round_hull_contact_offset_mm 1.000 mm)"
+                        string cook = "Cylinder r 10.000 mm h 60.000 mm axis Z as its convex hull: an equal-area 20-gon prism (largest radial deviation 0.083 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset the cylinder automatic value 0.400 mm)"
                     }
                 }
             )
@@ -8469,7 +8469,7 @@ def Xform "World"
                     bindMaterialAs = "weakerThanDescendants"
                 )
                 uniform token physics:approximation = "convexHull"
-                custom float physxCollision:contactOffset = 0.001
+                custom float physxCollision:contactOffset = 0.0004
                 point3f[] points = [(0.9958724, 0.15773068, -3), (0.89838946, 0.4577523, -3), (0.7129659, 0.7129659, -3), (0.4577523, 0.89838946, -3), (0.15773068, 0.9958724, -3), (-0.15773068, 0.9958724, -3), (-0.4577523, 0.89838946, -3), (-0.7129659, 0.7129659, -3), (-0.89838946, 0.4577523, -3), (-0.9958724, 0.15773068, -3), (-0.9958724, -0.15773068, -3), (-0.89838946, -0.4577523, -3), (-0.7129659, -0.7129659, -3), (-0.4577523, -0.89838946, -3), (-0.15773068, -0.9958724, -3), (0.15773068, -0.9958724, -3), (0.4577523, -0.89838946, -3), (0.7129659, -0.7129659, -3), (0.89838946, -0.4577523, -3), (0.9958724, -0.15773068, -3), (0.9958724, 0.15773068, 3), (0.89838946, 0.4577523, 3), (0.7129659, 0.7129659, 3), (0.4577523, 0.89838946, 3), (0.15773068, 0.9958724, 3), (-0.15773068, 0.9958724, 3), (-0.4577523, 0.89838946, 3), (-0.7129659, 0.7129659, 3), (-0.89838946, 0.4577523, 3), (-0.9958724, 0.15773068, 3), (-0.9958724, -0.15773068, 3), (-0.89838946, -0.4577523, 3), (-0.7129659, -0.7129659, 3), (-0.4577523, -0.89838946, 3), (-0.15773068, -0.9958724, 3), (0.15773068, -0.9958724, 3), (0.4577523, -0.89838946, 3), (0.7129659, -0.7129659, 3), (0.89838946, -0.4577523, 3), (0.9958724, -0.15773068, 3)]
                 uniform token purpose = "guide"
                 uniform token subdivisionScheme = "none"
@@ -8637,7 +8637,7 @@ def Xform "World"
                 prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI"]
                 customData = {
                     dictionary exowatt = {
-                        string cook = "Cylinder r 10.000 mm h 60.000 mm axis Z as its convex hull: an equal-area 20-gon prism (largest radial deviation 0.083 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset task.json round_hull_contact_offset_mm 1.000 mm)"
+                        string cook = "Cylinder r 10.000 mm h 60.000 mm axis Z as its convex hull: an equal-area 20-gon prism (largest radial deviation 0.083 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset the cylinder automatic value 0.400 mm)"
                     }
                 }
             )
@@ -8649,7 +8649,7 @@ def Xform "World"
                     bindMaterialAs = "weakerThanDescendants"
                 )
                 uniform token physics:approximation = "convexHull"
-                custom float physxCollision:contactOffset = 0.001
+                custom float physxCollision:contactOffset = 0.0004
                 point3f[] points = [(0.9958724, 0.15773068, -3), (0.89838946, 0.4577523, -3), (0.7129659, 0.7129659, -3), (0.4577523, 0.89838946, -3), (0.15773068, 0.9958724, -3), (-0.15773068, 0.9958724, -3), (-0.4577523, 0.89838946, -3), (-0.7129659, 0.7129659, -3), (-0.89838946, 0.4577523, -3), (-0.9958724, 0.15773068, -3), (-0.9958724, -0.15773068, -3), (-0.89838946, -0.4577523, -3), (-0.7129659, -0.7129659, -3), (-0.4577523, -0.89838946, -3), (-0.15773068, -0.9958724, -3), (0.15773068, -0.9958724, -3), (0.4577523, -0.89838946, -3), (0.7129659, -0.7129659, -3), (0.89838946, -0.4577523, -3), (0.9958724, -0.15773068, -3), (0.9958724, 0.15773068, 3), (0.89838946, 0.4577523, 3), (0.7129659, 0.7129659, 3), (0.4577523, 0.89838946, 3), (0.15773068, 0.9958724, 3), (-0.15773068, 0.9958724, 3), (-0.4577523, 0.89838946, 3), (-0.7129659, 0.7129659, 3), (-0.89838946, 0.4577523, 3), (-0.9958724, 0.15773068, 3), (-0.9958724, -0.15773068, 3), (-0.89838946, -0.4577523, 3), (-0.7129659, -0.7129659, 3), (-0.4577523, -0.89838946, 3), (-0.15773068, -0.9958724, 3), (0.15773068, -0.9958724, 3), (0.4577523, -0.89838946, 3), (0.7129659, -0.7129659, 3), (0.89838946, -0.4577523, 3), (0.9958724, -0.15773068, 3)]
                 uniform token purpose = "guide"
                 uniform token subdivisionScheme = "none"
@@ -8817,7 +8817,7 @@ def Xform "World"
                 prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI"]
                 customData = {
                     dictionary exowatt = {
-                        string cook = "Cylinder r 10.000 mm h 60.000 mm axis Z as its convex hull: an equal-area 20-gon prism (largest radial deviation 0.083 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset task.json round_hull_contact_offset_mm 1.000 mm)"
+                        string cook = "Cylinder r 10.000 mm h 60.000 mm axis Z as its convex hull: an equal-area 20-gon prism (largest radial deviation 0.083 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset the cylinder automatic value 0.400 mm)"
                     }
                 }
             )
@@ -8829,7 +8829,7 @@ def Xform "World"
                     bindMaterialAs = "weakerThanDescendants"
                 )
                 uniform token physics:approximation = "convexHull"
-                custom float physxCollision:contactOffset = 0.001
+                custom float physxCollision:contactOffset = 0.0004
                 point3f[] points = [(0.9958724, 0.15773068, -3), (0.89838946, 0.4577523, -3), (0.7129659, 0.7129659, -3), (0.4577523, 0.89838946, -3), (0.15773068, 0.9958724, -3), (-0.15773068, 0.9958724, -3), (-0.4577523, 0.89838946, -3), (-0.7129659, 0.7129659, -3), (-0.89838946, 0.4577523, -3), (-0.9958724, 0.15773068, -3), (-0.9958724, -0.15773068, -3), (-0.89838946, -0.4577523, -3), (-0.7129659, -0.7129659, -3), (-0.4577523, -0.89838946, -3), (-0.15773068, -0.9958724, -3), (0.15773068, -0.9958724, -3), (0.4577523, -0.89838946, -3), (0.7129659, -0.7129659, -3), (0.89838946, -0.4577523, -3), (0.9958724, -0.15773068, -3), (0.9958724, 0.15773068, 3), (0.89838946, 0.4577523, 3), (0.7129659, 0.7129659, 3), (0.4577523, 0.89838946, 3), (0.15773068, 0.9958724, 3), (-0.15773068, 0.9958724, 3), (-0.4577523, 0.89838946, 3), (-0.7129659, 0.7129659, 3), (-0.89838946, 0.4577523, 3), (-0.9958724, 0.15773068, 3), (-0.9958724, -0.15773068, 3), (-0.89838946, -0.4577523, 3), (-0.7129659, -0.7129659, 3), (-0.4577523, -0.89838946, 3), (-0.15773068, -0.9958724, 3), (0.15773068, -0.9958724, 3), (0.4577523, -0.89838946, 3), (0.7129659, -0.7129659, 3), (0.89838946, -0.4577523, 3), (0.9958724, -0.15773068, 3)]
                 uniform token purpose = "guide"
                 uniform token subdivisionScheme = "none"
@@ -8997,7 +8997,7 @@ def Xform "World"
                 prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI"]
                 customData = {
                     dictionary exowatt = {
-                        string cook = "Cylinder r 10.000 mm h 60.000 mm axis Z as its convex hull: an equal-area 20-gon prism (largest radial deviation 0.083 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset task.json round_hull_contact_offset_mm 1.000 mm)"
+                        string cook = "Cylinder r 10.000 mm h 60.000 mm axis Z as its convex hull: an equal-area 20-gon prism (largest radial deviation 0.083 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset the cylinder automatic value 0.400 mm)"
                     }
                 }
             )
@@ -9009,7 +9009,7 @@ def Xform "World"
                     bindMaterialAs = "weakerThanDescendants"
                 )
                 uniform token physics:approximation = "convexHull"
-                custom float physxCollision:contactOffset = 0.001
+                custom float physxCollision:contactOffset = 0.0004
                 point3f[] points = [(0.9958724, 0.15773068, -3), (0.89838946, 0.4577523, -3), (0.7129659, 0.7129659, -3), (0.4577523, 0.89838946, -3), (0.15773068, 0.9958724, -3), (-0.15773068, 0.9958724, -3), (-0.4577523, 0.89838946, -3), (-0.7129659, 0.7129659, -3), (-0.89838946, 0.4577523, -3), (-0.9958724, 0.15773068, -3), (-0.9958724, -0.15773068, -3), (-0.89838946, -0.4577523, -3), (-0.7129659, -0.7129659, -3), (-0.4577523, -0.89838946, -3), (-0.15773068, -0.9958724, -3), (0.15773068, -0.9958724, -3), (0.4577523, -0.89838946, -3), (0.7129659, -0.7129659, -3), (0.89838946, -0.4577523, -3), (0.9958724, -0.15773068, -3), (0.9958724, 0.15773068, 3), (0.89838946, 0.4577523, 3), (0.7129659, 0.7129659, 3), (0.4577523, 0.89838946, 3), (0.15773068, 0.9958724, 3), (-0.15773068, 0.9958724, 3), (-0.4577523, 0.89838946, 3), (-0.7129659, 0.7129659, 3), (-0.89838946, 0.4577523, 3), (-0.9958724, 0.15773068, 3), (-0.9958724, -0.15773068, 3), (-0.89838946, -0.4577523, 3), (-0.7129659, -0.7129659, 3), (-0.4577523, -0.89838946, 3), (-0.15773068, -0.9958724, 3), (0.15773068, -0.9958724, 3), (0.4577523, -0.89838946, 3), (0.7129659, -0.7129659, 3), (0.89838946, -0.4577523, 3), (0.9958724, -0.15773068, 3)]
                 uniform token purpose = "guide"
                 uniform token subdivisionScheme = "none"
