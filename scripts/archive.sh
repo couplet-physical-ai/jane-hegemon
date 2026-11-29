@@ -183,21 +183,23 @@ def load_manifest(path):
     re-installed with its old mtimes and the same sizes, and neither path re-uploaded it) changes with any content
     write or utime and cannot be set back; manifests written before it have no third value (compared on size+mtime,
     and the next walk fills it in)."""
-    m = {}
+    return dict(iter_manifest(path))
+
+def iter_manifest(path):
+    """(rel, value) per manifest line, streamed (lineage 11: 4.3M lines; one dict of them is ~1.7 GB)."""
     try:
         with open(path, encoding="utf-8", errors="surrogateescape") as f:
             for l in f:
                 p = l.rstrip("\n").split("\t")
                 try:
                     if len(p) == 4:
-                        m[dec(p[0])] = (int(p[1]), int(p[2]), int(p[3]))
+                        yield dec(p[0]), (int(p[1]), int(p[2]), int(p[3]))
                     elif len(p) == 3:
-                        m[dec(p[0])] = (int(p[1]), int(p[2]))
+                        yield dec(p[0]), (int(p[1]), int(p[2]))
                 except ValueError:
                     pass
     except OSError:
-        pass
-    return m
+        return
 
 def same(o, v):
     """A manifest entry still describes the file: size, mtime and (when both have it) ctime equal."""
@@ -266,11 +268,11 @@ elif cmd == "diff":               # old-manifest new-manifest src stage linkstat
     # tmp + rename in between went up cut to the old size through a symlink; a hard link is the old file, whole).
     # A symlink only when the stage is on another filesystem. linkstat-out: stat of every staged *.json at link time
     # (the same-pass size check); gone-out: files that vanished since the walk (left out of the manifest).
-    old, new, src, stage = load_manifest(a[0]), load_manifest(a[1]), a[2], a[3]
+    old, new, src, stage = load_manifest(a[0]), iter_manifest(a[1]), a[2], a[3]
     n = b = hard = sym = 0
     with open(a[4], "w", encoding="utf-8", errors="surrogateescape") as ls, \
          open(a[5], "w", encoding="utf-8", errors="surrogateescape") as gone:
-        for r, v in new.items():
+        for r, v in new:
             if same(old.get(r), v):
                 continue
             k = stage_link(os.path.join(src, r), os.path.join(stage, r))
@@ -329,9 +331,9 @@ elif cmd == "whole":              # kind(stage|full) snap linkstat src stage sta
     deadline = time.time() + float(os.environ.get("JH_ARCHIVE_HEAD_CAP", "60"))
     man = load_manifest(mff)
     if kind == "full":
-        ref, base = load_manifest(snapf), src
+        ref, base = iter_manifest(snapf), src          # streamed: only the changed json are kept
     else:
-        ref, base = load_manifest(lsf), stage
+        ref, base = iter_manifest(lsf), stage
     def head(r):
         left = deadline - time.time()
         if left <= 1:
@@ -360,7 +362,7 @@ elif cmd == "whole":              # kind(stage|full) snap linkstat src stage sta
                 elif now is None or size != now[0]:
                     differ.append(r)
         return differ, noans
-    cands = [r for r, v in ref.items() if r.endswith(".json") and r in man and stat2(os.path.join(base, r)) != v[:2]]
+    cands = [r for r, v in ref if r.endswith(".json") and r in man and stat2(os.path.join(base, r)) != v[:2]]
     differ, noans = check(cands, base)
     still = set(noans)
     reup = 0
@@ -510,9 +512,9 @@ elif cmd == "parsecheck":         # keys-file download-dir local-dir running(0|1
 
 elif cmd == "changed":            # snapshot manifest since-epoch -> "files bytes" new/changed since the manifest
     # (no manifest: files modified after since-epoch; 0 = all): what a full compare of the snapshot would upload
-    new, old, since = load_manifest(a[0]), load_manifest(a[1]), int(a[2]) * 10**9
+    new, old, since = iter_manifest(a[0]), load_manifest(a[1]), int(a[2]) * 10**9
     n = b = 0
-    for r, v in new.items():
+    for r, v in new:
         if (not same(old.get(r), v)) if old else (v[1] > since):
             n += 1; b += v[0]
     print(n, b)
@@ -546,8 +548,8 @@ elif cmd == "prev":               # state prefix -> "files bytes" of the last re
 
 elif cmd == "blind":              # old-manifest snapshot -> rel paths a full compare (`aws s3 sync`: size + mtime)
     # cannot see: size and mtime unchanged, ctime changed (rewritten or replaced with the old mtime kept)
-    old, new = load_manifest(a[0]), load_manifest(a[1])
-    for r, v in new.items():
+    old, new = load_manifest(a[0]), iter_manifest(a[1])
+    for r, v in new:
         o = old.get(r)
         if o is not None and len(o) == 3 and len(v) == 3 and o[:2] == v[:2] and o[2] != v[2]:
             print(r)
