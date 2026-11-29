@@ -1,0 +1,795 @@
+{
+ "_doc": "Lineage-12 exam: D99 Era 2 step 4 (written by scripts/era2.py plan from lineage 11's exam). Families [0, 1, 3, 5, 6, 7, 8, 9]; P4a cut to 6 conditions; 6 graduated pick-and-place tasks kept (room- and verb-balanced, seed D99-era2-a1c5e7d2); 0 direct-known tasks; 5 first-time tasks (the Vault's draw is family-stratified, 1 held out per family). The lineage ends at gen 1's verdict (era2_step; final if promoted); lineage 13 seeds from its champion and its first shipped night library, adopted or not. A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion (D99 notes 6-7). D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges (era2.dollar_terms); only the time terms bind. D127 ruling 11: T978 put back from lineage 11's retention reserve into the known set, on top of the family's target (era2.put_back). Lineage 12 world (lab 83bd936 = cd693aa + the wrist guard, world_marker world-l12): P4a's strict / station metric stays in the secondary gate but is inert while it reads false in both arms (as on every L12 tree); the reports print it beside the no-robot baseline (dish 0.565 / boat 0.452 mm) (D134). P4a canary C11 takes a new baseline on cd693aa; canary C9 (T984) is re-referenced on main's 32-gon tube. The lanes leave LAB_WRIST_FT, LAB_GRIP_EFFORT and LAB_ARM_TAU unset (the true read-outs). The lanes leave LAB_WRIST_GUARD unset (default on): Jane's wrist F/T falls back to the motor-law estimate when the two disagree beyond the pre-registered tolerance (l12-world/wristguard-tolerance.md sha256 8965c45a782d3f06); its checked / unchecked / fired counts per arm per night are in the night reports (stage/wristguard.py). The validity rules are frozen with their keys (pack.ts validityFiles: stage/blowupcheck.py and tasks/kit/propwatch.py with blowup_check; stage/deepflag.py and stage/deepcontact.py with deep_contact_audit v2). Night-1 report-only items: amendment B's validation, A-only flags, catch-up and still-freeze counts, and the max commanded gripper torque per episode (> 3 / > 7 N m). One day per arm in lineage 12 (D134, overriding D130 ruling 7 for this lineage only: no k-day code or model exists yet); the reports give the day contrast; k-day arms are built for lineage 13. Night count 14 / 16 with sigma_N 0.023 (D134: lineage 11's weak nights judged per arm, the D133-voided g1 arm left out); the stated shortfall: the first-time dev set is 3 tasks / 16 scenarios.",
+ "task": "P4a",
+ "backend": "isaac",
+ "conditions": [
+  "nominal",
+  "v1:nudge_boat",
+  "v1:pose_far",
+  "v1:different_ball",
+  "v2:camera_dropouts",
+  "v2:missing_object"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "guard_profiles": [
+  "reg"
+ ],
+ "reps": 4,
+ "seeds": {
+  "train_base": 940100,
+  "train_reps": 2,
+  "dev_base": 967006,
+  "guard_base": 968008
+ },
+ "dev_on_reps": [
+  0
+ ],
+ "lab_commit": "83bd936",
+ "heldout_tokens_file": "",
+ "seed_scheme": {
+  "kind": "per-cell",
+  "stride": 20,
+  "owned": {
+   "dev": [
+    6,
+    11
+   ],
+   "guard": [
+    8,
+    11
+   ]
+  }
+ },
+ "nights": 14,
+ "digest_paths": "relative",
+ "blowup": "invalid",
+ "veil": {
+  "reflex_key": "plan",
+  "lab_dressing": "p4a-6bdcf7b1",
+  "shift_times": "staggered"
+ },
+ "escalation_triggers": [
+  "repeat_family"
+ ],
+ "night": {
+  "tz": "America/New_York",
+  "local_end": true,
+  "rerun_discordant": 2,
+  "ship_floor": 2,
+  "hard_cap": true,
+  "defer_gate": {
+   "ratio": 1.25,
+   "slack": 0.5
+  },
+  "gpu_train": {
+   "max_usd_per_night": 50.0,
+   "max_min": 60,
+   "max_job_min": 30,
+   "box_class": "gpu",
+   "min_gpu_gb": 8,
+   "max_library_mb": 200
+  },
+  "vlm_refresh": {
+   "max_min": 10,
+   "max_usd": 5.0,
+   "_doc": "D101 addendum 1: only the time term binds: max_usd 5.0 -> 5.0 (the top of vlm/night.py's range); max_min binds."
+  },
+  "frames_extra": {
+   "set": "bda3a832da8dc6ba7900f2a2230b31233911f465fbc250aedc4a024c1941f6b7",
+   "labels": [
+    "hand"
+   ]
+  },
+  "library": {
+   "lang": "rust"
+  },
+  "ship_style": "refuse",
+  "resume_once": {
+   "min_last_wins": 7,
+   "min_left_min": 30
+  },
+  "clock_lines": true
+ },
+ "dev_reps": {
+  "default": 3,
+  "regression": {
+   "reps": 1,
+   "scenarios": [
+    "P4a/nominal/reg",
+    "P4a/nominal/hard",
+    "P4a/v1:different_ball/reg",
+    "P4a/v2:camera_dropouts/reg",
+    "P4a/v2:camera_dropouts/hard"
+   ]
+  }
+ },
+ "objective": "scenario-mean",
+ "regression_gate": {
+  "max_lost_per_28": 3
+ },
+ "gates": {
+  "first_time_l2on": {
+   "mode": "net-cells",
+   "tol": 0.05,
+   "min_cells": 1
+  }
+ },
+ "seed_check": true,
+ "tasks_kit": {
+  "restore_branch": true,
+  "dressing": "kit4-ea4ba871",
+  "_doc": "D58: a supervisor decision restores the first-time kit routine's withheld branch on the next attempt (stage/round.py exam_kit_restore -> params.kit.restore_branch). D79/D80: every first-time kit cell carries params.kit.dressing kit4-ea4ba871 (tasks/kit/realism/level4.py key()): T456-T459 were built and judged at level 4 and run only under it; level-1/2 tasks (the carried and graduated ones) ignore the key (tasks/kit/stage.py sublayers); a level-3 or level-5 task would be refused.",
+  "colour": "linear"
+ },
+ "vla": {
+  "_doc": "D59 (vla-l4, pre-registered before lineage 4's freeze): the hand skill, a small VLA (microVLA-style, ~10M trainable parameters) a candidate may train instead of changing code, invoked by decide() for a recovery or a last attempt (docs/concepts/vla-skill.md). train: the gen-level training job of one VLA candidate, before its day, on our GPU boxes in the D53 sandbox, capped per candidate (a failed or overrun job = the candidate is invalid, never scored); per_gen: at most one candidate a generation may change vla/config.json (D51 layer vla, combinations counted, D62); chunk: 16 joint-target rows at 15 Hz, 5 executed, then replan; decision_p95_ms: the 50 ms gate applies to decide(), chunk latency is reported; encoder: the frozen distilled SigLIP-B/16 ViT (4x192, 96 px) + SigLIP per-word text table, built once (vla/encoder.py), /data/jane-hegemon/models/vla-encoder/<sha256>; record: train cells (day shifts, rehearsals) record cameras + state at 15 Hz, 96 px (floor/vla.py, never in Jane's workspace); archive: vla/archive.json (bakeoff_p2a + dagger_r1_all, train only: seeds < 900000, P1 and the chaos v2 physics/compound/restart_* classes dropped; 1058 kept, 63 of them held back for evaluation). The hook, network, episode format, key schema and leak check join the digest with this key. D101 addendum 1: only the time term binds: train.max_usd_per_candidate 15 -> 50.0 (the top of vla/key.py's range); train.max_gpu_min binds. D101 addendum 1: only the time term binds: train.max_usd_per_candidate 50.0 -> 50.0 (the top of vla/key.py's range); train.max_gpu_min binds. D101 addendum 1: only the time term binds: train.max_usd_per_candidate 50.0 -> 50.0 (the top of vla/key.py's range); train.max_gpu_min binds. D101 addendum 1: only the time term binds: train.max_usd_per_candidate 50.0 -> 50.0 (the top of vla/key.py's range); train.max_gpu_min binds.",
+  "train": {
+   "max_usd_per_candidate": 50.0,
+   "max_gpu_min": 120,
+   "box_class": "gpu",
+   "min_gpu_gb": 16
+  },
+  "per_gen": 1,
+  "chunk": {
+   "horizon": 16,
+   "execute": 5,
+   "action_hz": 15
+  },
+  "decision_p95_ms": 50,
+  "encoder": {
+   "name": "siglip-b16-distill-v1",
+   "sha256": "a44bb8129c4826d311e0c1d0574c3ba913acfc6f1a161f28df736c7e2b1832d6"
+  },
+  "record": {
+   "train_cells": true,
+   "hz": 15,
+   "px": 96
+  },
+  "archive": {
+   "manifest_sha256": "dad1ad448a63021868754823f75b0abcc621571a01da2274bb2b17f90c80844a"
+  }
+ },
+ "vlm": {
+  "_doc": "D61 (vlm-l4, pre-registered before lineage 4's freeze): the look skill, a small vision-language model (Qwen3.5-2B, LoRA) a candidate may fine-tune instead of changing code: a typed judge in front of Jev (monitor, hand, next, go_on inline: one question per ask, p95 37 ms on the lane GPU with 3 cameras at 256 px, timed into l1_ms) and a background perception cache (where, placed) libraries read (docs/concepts/vlm-skill.md). train: one SageMaker training job per VLM candidate before its day (ml.g5.xlarge on-demand: ml.g6.xlarge had no capacity on Nov 18, spot or on-demand), capped per candidate; a failed or overrun job = the candidate is invalid, never scored; per_gen: at most one candidate a generation may change vlm/config.json (D51 layer vlm, combinations counted, D62); base: the pinned Hugging Face snapshot (deterministic tarball by sha256 in the models store and the archive); data: whole scenes (scenario#seed) held back for the job's offline eval against the untuned base, 600 rows per question. D101 addendum 1: only the time term binds: train.max_usd_per_candidate 6 -> 60.0 (the top of vlm/key.py's range); train.max_minutes binds. D101 addendum 1: only the time term binds: train.max_usd_per_candidate 60.0 -> 60.0 (the top of vlm/key.py's range); train.max_minutes binds. D101 addendum 1: only the time term binds: train.max_usd_per_candidate 60.0 -> 60.0 (the top of vlm/key.py's range); train.max_minutes binds. D101 addendum 1: only the time term binds: train.max_usd_per_candidate 60.0 -> 60.0 (the top of vlm/key.py's range); train.max_minutes binds.",
+  "train": {
+   "backend": "sagemaker-job",
+   "instance": "ml.g5.xlarge",
+   "spot": false,
+   "max_usd_per_candidate": 60.0,
+   "max_minutes": 90,
+   "region": "us-east-1"
+  },
+  "per_gen": 1,
+  "serve": {
+   "where": "lane-gpu",
+   "decision_p95_ms": 50,
+   "inline": [
+    "monitor",
+    "hand",
+    "next",
+    "go_on"
+   ],
+   "background": [
+    "where",
+    "placed"
+   ],
+   "background_every": 3
+  },
+  "base": {
+   "name": "qwen3.5-2b",
+   "hf": "Qwen/Qwen3.5-2B",
+   "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+   "sha256": "bff7c59a847820d3c47315836107c11251eb6a328d6935258a9c0ad0e4694183"
+  },
+  "data": {
+   "holdback_mod": 7,
+   "min_examples": 200,
+   "holdback_per_question": 600,
+   "multiscene_set": "bda3a832da8dc6ba7900f2a2230b31233911f465fbc250aedc4a024c1941f6b7"
+  }
+ },
+ "start_library": {
+  "choices": {
+   "hybrid-rs": {
+    "jane_lib": "f21cf6887b51d583c7eb7e328bf4ecc3528ced0e",
+    "library": "hybrid-rs",
+    "library_sha": "c501d0ad31204fbb"
+   },
+   "hybrid-rs-2": {
+    "jane_lib": "083a1035264f06fa9f5040da2a3f04e11d58181d",
+    "library": "hybrid-rs",
+    "library_sha": "f881c6c47fa3d3c6"
+   }
+  }
+ },
+ "graduated": {
+  "tasks": {
+   "T461": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    },
+    "from_lineage": 6,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      0,
+      5
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      8,
+      9
+     ]
+    },
+    "family": 0,
+    "pages": {
+     "dev": 2,
+     "guard": 1
+    }
+   },
+   "T535": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    },
+    "from_lineage": 7,
+    "was": "first-time-held-out",
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      12,
+      15
+     ],
+     "train": [
+      6,
+      7
+     ]
+    },
+    "family": 0,
+    "pages": {
+     "dev": 1
+    }
+   },
+   "T552": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    },
+    "family": 0,
+    "from_lineage": 11,
+    "was": "first-time-dev"
+   },
+   "T562": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    },
+    "family": 0,
+    "from_lineage": 11,
+    "was": "first-time-dev"
+   },
+   "T567": {
+    "conditions": [
+     "nominal",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:stacked": "isaac"
+    },
+    "family": 0,
+    "from_lineage": 10,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      6,
+      11
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   },
+   "T576": {
+    "conditions": [
+     "nominal",
+     "v:tipped"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:tipped": "isaac"
+    },
+    "family": 0,
+    "from_lineage": 9,
+    "was": "first-time-dev",
+    "offsets": {
+     "dev": [
+      10,
+      15
+     ],
+     "guard": [
+      4,
+      7
+     ],
+     "train": [
+      2,
+      3
+     ]
+    }
+   },
+   "T978": {
+    "conditions": [
+     "nominal",
+     "v:facing",
+     "v:facing_left"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:facing": "isaac",
+     "v:facing_left": "isaac"
+    },
+    "family": 7,
+    "from_lineage": 10,
+    "was": "put-back",
+    "offsets": {
+     "dev": [
+      6,
+      8
+     ],
+     "guard": [
+      0,
+      3
+     ],
+     "train": [
+      0,
+      1
+     ]
+    }
+   }
+  }
+ },
+ "first_time": {
+  "dev_on_reps": [
+   0,
+   1
+  ],
+  "draw": {
+   "heldout_frac": 0.4,
+   "min_heldout": 2,
+   "min_tasks": 4,
+   "fallback": {
+    "min_tasks": 3,
+    "min_dev": 1,
+    "sealed_carried": "heldout"
+   }
+  },
+  "power": {
+   "budget_frac": 0.5,
+   "sd": 0.431,
+   "max_reps": 6
+  },
+  "tasks": {
+   "T561": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    },
+    "family": 0
+   },
+   "T570": {
+    "conditions": [
+     "nominal",
+     "v:jam",
+     "v:stacked"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:jam": "isaac",
+     "v:stacked": "isaac"
+    },
+    "family": 0
+   },
+   "T579": {
+    "conditions": [
+     "nominal",
+     "v:snag"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:snag": "isaac"
+    },
+    "family": 0
+   },
+   "T981": {
+    "conditions": [
+     "nominal",
+     "v:taken"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:taken": "isaac",
+     "v:crowded": "isaac"
+    },
+    "family": 8
+   },
+   "T988": {
+    "conditions": [
+     "nominal",
+     "v:turned"
+    ],
+    "profiles": [
+     "reg",
+     "hard"
+    ],
+    "backend": {
+     "nominal": "isaac",
+     "v:turned": "isaac",
+     "v:occupied": "isaac"
+    },
+    "family": 8
+   }
+  }
+ },
+ "era": 2,
+ "families": [
+  0,
+  1,
+  3,
+  5,
+  6,
+  7,
+  8,
+  9
+ ],
+ "task_family": 0,
+ "era2_step": {
+  "n": 4,
+  "end_after_gen": 1
+ },
+ "era2": {
+  "known_cap": 7,
+  "ft_split": {
+   "dev": 2,
+   "heldout": 1
+  },
+  "targets": {
+   "0": {
+    "known": 7,
+    "first_time": 3
+   },
+   "1": {
+    "known": 7,
+    "first_time": 3
+   },
+   "3": {
+    "known": 7,
+    "first_time": 3
+   },
+   "5": {
+    "known": 5,
+    "first_time": 3
+   },
+   "6": {
+    "known": 5,
+    "first_time": 3
+   },
+   "7": {
+    "known": 7,
+    "first_time": 3
+   },
+   "8": {
+    "known": 7,
+    "first_time": 3
+   },
+   "9": {
+    "known": 5,
+    "first_time": 3
+   }
+  },
+  "reserve": {},
+  "reflex_only": {
+   "T988": "won by the library's reflex, no decision by Jane"
+  },
+  "put_back": {
+   "T978": "D127 r11: lineage 11's champion retention run fell 0.083 > 0.05 (era2/retention-l11/champion/REPORT.md)"
+  },
+  "conditions_cut": {
+   "T883": {
+    "v:quarter": "D111: no recorded win on the lineage's world (D111-4 (lineage 12, overseer 11:55Z): no win on cd693aa by a candidate path: cd693aa valid cells: dev-off 0/2 won, dev-on 0/1 won (0 after a Jane call))"
+   },
+   "T981": {
+    "v:crowded": "D111: no recorded win on the lineage's world (lineage 11 ruling stands (ff45e74): ruled by Hegemon (2026-11-25T00:58Z): the D83 reference wins it 8 of 8, so it measures nothing new; without it T981's reference mean is 7/16 = 0.44, under the 0.60 )"
+   },
+   "T988": {
+    "v:occupied": "D111: no recorded win on the lineage's world (lineage 11 ruling stands (ff45e74): ruled by Hegemon (Nov 25 05:20Z; rule stated before the data: teacher under half = unfair): the scripted teacher wins 9/24 paused ff45e74 cells; cause on record (er)"
+   }
+  },
+  "dollar_terms": {
+   "_doc": "D101 addendum 1: only the time term binds: each key's dollar term is at the top of its validator's allowed range; its time terms are lineage m's.",
+   "night.gpu_train.max_usd_per_night": {
+    "from": 50.0,
+    "to": 50.0,
+    "bound": [
+     0.0,
+     50.0
+    ],
+    "time": {
+     "max_min": 60,
+     "max_job_min": 30
+    },
+    "_doc": "D101 addendum 1: only the time term binds"
+   },
+   "night.vlm_refresh.max_usd": {
+    "from": 5.0,
+    "to": 5.0,
+    "bound": [
+     0.05,
+     5.0
+    ],
+    "time": {
+     "max_min": 10
+    },
+    "_doc": "D101 addendum 1: only the time term binds"
+   },
+   "vla.train.max_usd_per_candidate": {
+    "from": 50.0,
+    "to": 50.0,
+    "bound": [
+     0.5,
+     50.0
+    ],
+    "time": {
+     "max_gpu_min": 120
+    },
+    "_doc": "D101 addendum 1: only the time term binds"
+   },
+   "vlm.train.max_usd_per_candidate": {
+    "from": 60.0,
+    "to": 60.0,
+    "bound": [
+     0.5,
+     60.0
+    ],
+    "time": {
+     "max_minutes": 90
+    },
+    "_doc": "D101 addendum 1: only the time term binds"
+   }
+  }
+ },
+ "sense_touch": {
+  "reg": {
+   "bias_n": 0.0,
+   "bias_nm": 0.0,
+   "drift_n_per_min": 0.0,
+   "drift_nm_per_min": 0.0,
+   "noise_n": 0.0,
+   "noise_nm": 0.0,
+   "spike_per_s": 0.0,
+   "spike_n": [
+    0.0,
+    0.0
+   ],
+   "spike_nm": [
+    0.0,
+    0.0
+   ],
+   "dropout_per_min": 0.0,
+   "dropout_s": [
+    0.8,
+    1.2
+   ],
+   "lag_frames": 0
+  },
+  "hard": {
+   "bias_n": 1.0,
+   "bias_nm": 0.02,
+   "drift_n_per_min": [
+    0.5,
+    1.0
+   ],
+   "drift_nm_per_min": [
+    0.01,
+    0.02
+   ],
+   "noise_n": 0.2,
+   "noise_nm": 0.005,
+   "spike_per_s": 0.05,
+   "spike_n": [
+    2.0,
+    8.0
+   ],
+   "spike_nm": [
+    0.05,
+    0.2
+   ],
+   "dropout_per_min": 0.5,
+   "dropout_s": [
+    0.8,
+    1.2
+   ],
+   "lag_frames": [
+    1,
+    2
+   ]
+  }
+ },
+ "world_marker": {
+  "id": "world-l12",
+  "label": "480 Hz x 64 lab-wide, true read-outs, motor-peak ceilings, kit colours decoded: not comparable with lineage 11's numbers",
+  "refs": [
+   "D99",
+   "D103",
+   "D109",
+   "D112",
+   "D134",
+   "l12-world/L12-NOTES.md"
+  ],
+  "detail": "Lab world-l12-guarded 83bd936 (= world-l12-named cd693aa (559f33f + ftfix ff1d113 + p4fix 51fd9bf + peak 82873e5 + flagrule 5bf591f) + a read-out-only wrist guard, physics bit-identical): PhysX at 480 Hz (2 steps per 1/240 s tick) with 64 position iterations scene-wide, 128 on the 11 furnace-bench lab stages (P4a / P4b / P4c / P5); the wrist F/T reads the Newton force on the hand, the gripper effort and arm torque read the motor law (the real driver's reading; peak-torque ratios and thermal states are not comparable with earlier numbers); J4-J6 and the gripper are capped at the DM-J4310 motor peak 7 N m (400.1 N on finger_joint1), J1-J3 28 N m; the kit's colours are decoded sRGB -> linear; lane servers still boot paused (lineage 11's compliant pads, recorded actuators and re-squeeze fix kept). Every number of lineage 12 is measured in this world.",
+  "values": {
+   "finger_pads": "compliant",
+   "actuators": "recorded",
+   "LAB_RESQUEEZE": "1",
+   "physics_hz": 480,
+   "position_iterations": 64,
+   "kit_colour": "linear"
+  }
+ },
+ "champion_repeat": {
+  "gate": true,
+  "from_gen": 1,
+  "guard": true,
+  "lanes": "paired"
+ },
+ "library_view": "narrow",
+ "lane_boot": "paused",
+ "task_packages": "per_cell",
+ "candidates_tested": 1,
+ "night_counts": {
+  "champion_g0": 14,
+  "candidate": 14,
+  "null": 2
+ },
+ "night_gate": {
+  "sigma_n": 0.023,
+  "repeat_nights": "all",
+  "min_baseline_nights": 14,
+  "min_candidate_nights": 12,
+  "drift_void": false,
+  "from_gen": 1
+ },
+ "null_candidate": {
+  "from_gen": 1
+ },
+ "gpu_kinds": {
+  "kinds": {
+   "4500": {
+    "types": [
+     "g7.8xlarge"
+    ],
+    "model": "NVIDIA RTX PRO 4500 Blackwell Server Edition"
+   },
+   "6000": {
+    "types": [
+     "g7e.4xlarge"
+    ],
+    "model": "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+   }
+  },
+  "default": "4500",
+  "share": {
+   "6000": 0.12
+  },
+  "salt": "lineage-12",
+  "rehearsal": {},
+  "max_wait_min": 120,
+  "void_after_min": 720
+ },
+ "night_slots": {
+  "per_box": 6
+ },
+ "shared_claims": {
+  "stale_s": 600
+ },
+ "ledger_base_in_champion": true,
+ "lean_nights": {
+  "on_nights": [
+   0,
+   1
+  ]
+ },
+ "blowup_check": "v2",
+ "deep_contact_audit": "v2",
+ "touch_record": true,
+ "episode_wall": "480x64",
+ "invalid_task_gate": {
+  "max_frac": 0.05
+ },
+ "required_candidate": {
+  "gen": 1,
+  "dir": "research/L12/candidate",
+  "sha256": "39931767f69eee4fad0ebec3197ed993081a47994c28ca7066d3a557a2a9bece",
+  "insert": "INSERT.md"
+ }
+}

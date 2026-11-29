@@ -4008,6 +4008,58 @@
     "by": "jh-l12-signprep (worker; for Hegemon's review)",
     "at": "2026-11-29"
    }
+  },
+  {
+   "id": "L12-reclaim-verdict",
+   "source": {
+    "ref": "overseer rulings 18:32Z / 19:1xZ Nov 29 (reclaim-reduced nights)",
+    "file": "/data/jane-hegemon/l12-world/exam.md (addenda); l12-world/reclaimflag.md section 3"
+   },
+   "quote": "Gate kept as computed; reclaim-reduced nights out of the per-arm weak-night count and reported per arm; their discordant orders count for neither arm. Escalate before any promotion if removing a reduced night flips the gate, or one arm has two or more reduced nights than the other.",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "at lineage 12's generation-1 verdict: night_timing --reduced per-arm tallies in the verdict report; escalation checks (gate flip; arm imbalance >= 2) done before any promotion",
+   "proof": {
+    "kind": "manual",
+    "show": "the verdict report's reduced-night section (timeout 300 python3 scripts/night_timing.py runs/lineage-12 --reduced) and the escalation lines"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not due before the verdict",
+    "evidence": "tool main 08981b3d"
+   },
+   "signed": null,
+   "added": {
+    "by": "Hegemon",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12-wristguard-counts",
+   "source": {
+    "ref": "overseer ruling 18:0xZ Nov 29 (live wrist guard)",
+    "file": "/data/jane-hegemon/l12-world/exam.md (addenda); l12-world/wristguard-tolerance.md sha256 8965c45a782d3f06"
+   },
+   "quote": "Count it per arm, per night, read-out only, with physics bit-identical.",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the wrist guard's fired / unchecked / checked counts per arm per night in each lineage-12 night report and the verdict report",
+   "proof": {
+    "kind": "manual",
+    "show": "per-arm per-night guard counts in the night reports (jh-l12-wristguard's report hook)"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not due before night 0",
+    "evidence": "jh-l12-wristguard (final 21:30Z Nov 29)"
+   },
+   "signed": null,
+   "added": {
+    "by": "Hegemon",
+    "at": "2026-11-29"
+   }
   }
  ],
  "ignore": [
