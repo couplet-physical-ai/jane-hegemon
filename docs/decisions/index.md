@@ -8515,3 +8515,42 @@ re-drafted without a near-duplicate refusal. A void ruling with `withhold_label:
 every table the pack builds ("withdrawn candidate (<id>)"), because that label was itself the remedy the leak
 suggested.
 The exam digest is unchanged: `32383d781b14dc0b` for lineage 11.
+
+## D134 item …: a hand-written, frozen candidate takes one generation's tested slot (exam key `required_candidate`; overseer ruling 11:05Z Nov 29 on must-rule 5 of the lineage-12 exam; Hegemon fills the item and wording)
+
+**Why.** Lineage 12's bet ("force in the loop", `research/L12/bet.md`, "How it enters" part 2) tests a harness change
+Hegemon wrote by hand and froze before lineage 12 existed (`research/L12/candidate/`, FROZEN 00:27Z Nov 28, combined
+sha256 `39931767f69e…`) against the null in generation 1, in the slot of the drafter's one tested candidate
+(`candidates_tested` stays 1, D122 item 2). Before this key the pack's required drafts were only the null, D78's start
+library and D92's carries: no path put a hand-written candidate in.
+
+**The key** (absent in lineages 1-11: nothing changes, no digest moves):
+`"required_candidate": {"gen": 1, "dir": "research/L12/candidate", "sha256": "<combined sha256>", "insert": "INSERT.md"}`.
+- `dir`: relative = under JH_ROOT (`/data/jane-hegemon`). Its `SHA256SUMS` lists the frozen files; each must match its
+  line, and sha256 of their bytes concatenated in that order (FROZEN.txt's combined sha256) must equal `sha256`.
+- `insert` (one of the frozen files) says where each section goes. It is read mechanically, three instruction forms
+  only: a new section immediately before a named heading (after a named one), the next bullet after a named bullet of
+  the list under a named line, the next numbered item at the end of a named heading's list. Anything that names a frozen
+  section and is none of them is refused; every section is placed exactly once.
+- It rides with D122: `null_candidate.from_gen` <= `gen`, `candidates_tested` 1, and `era2_step.end_after_gen` (when
+  present) >= `gen`.
+
+**What the pack does** (`pack/reqcand.ts`, `pack/pack.ts` `requiredCandidateLoad` / `requiredCandidateDraft`):
+- At load: the key, the frozen files, the combined sha and the insert file are verified (the pack does not load
+  otherwise); every file of the directory joins the exam digest (`frozenFiles`, root `reqcand:`).
+- In generation `gen` only: the champion's files with the insert applied (the text never edited: an anchor missing or
+  not unique, the section already there or a numbering that does not continue refuses), right after the null, label
+  `frozen-required-candidate`. Generation 0 and every other generation: nothing.
+- The dossier check (D133, `scripts/dossier_check.py`) runs on the frozen files, the label and the rationale against
+  the lineage's exam: a hit **withdraws** the text (FROZEN.txt), never edits it.
+- It is exempt from the novelty lint exactly once (D78 / D92's rule: exactly its changed files and bytes), and it is
+  the generation's F candidate as D78's start library was. Any other check that refuses it (the Veil lint, the core's
+  domain or scenario-id checks) stops the generation: the core would otherwise drop it and let the drafter fill the slot.
+- Every refusal stops the generation with an error naming the reason; nothing is put in its place.
+- The screen tests it in its generation; the drafter's own drafts (count − null − it) wait in the D122 queue in the
+  drafter's order (its `first_choice` first). A generation in which the core did not keep it tests nothing (the screen
+  fails, the generation is void).
+
+**Conformance** (`stage/reqcand.py`): one host row with the key: the directory against the key and the D122 relation.
+
+Tests: `pack/test/reqcand.test.ts`, `pack/test/reqcand-queue.test.ts`, `stage/tests/test_reqcand.py`.

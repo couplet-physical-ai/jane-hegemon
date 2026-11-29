@@ -20,7 +20,7 @@ import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { examDigest } from "../../hegemon/core/fairness.ts";
+import { assertDomainFiles, examDigest, examLeaks } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, PromotionRule, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
@@ -33,6 +33,8 @@ import { candidateId } from "../../hegemon/core/drafter.ts";
 import { armNights, type NightGate, nightGateDecision, nightGateFor, nightGateFromGenProblems, nightIdsOf, repeatPositions } from "./nightgate.ts";
 import { type InvalidGate, invalidGateFor, type InvalidTasks, invalidTaskLines } from "./invalidgate.ts";
 import { areaOf, type Classification, classify, combinationNeed, componentsDossier, type ContainedBases, declaredCombination, diagnosisDossier, type Ledger, ledgerFor, ledgerJson, stackBase, stackBaseLines } from "./components.ts";
+import { applyInsert, type FrozenCandidate, parseInsert, readFrozenCandidate, REQCAND_ERR, REQCAND_LABEL, requiredCandidateDir, requiredCandidateDossier,
+  requiredCandidateFiles, requiredCandidateOf, requiredCandidateRationale, type RequiredCandidateKey } from "./reqcand.ts";
 
 const PACK_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(PACK_DIR, "..");
@@ -225,8 +227,11 @@ export function repeatPairWith(examFile: { champion_repeat?: { lanes?: unknown }
 /** The guard repeat's tag (evals/<tag>.json, which the core never reads). */
 export const guardRepeatTag = (gen: number): string => `${repeatTag(gen)}-guard`;
 
-export function frozenRootsFor(examFile: Pick<ExamFile, "digest_paths">, labDir: string): Record<string, string> | undefined {
-  return examFile.digest_paths === "relative" ? { repo: REPO, lab: labDir } : undefined;
+export function frozenRootsFor(examFile: Pick<ExamFile, "digest_paths"> & { required_candidate?: unknown }, labDir: string): Record<string, string> | undefined {
+  if (examFile.digest_paths !== "relative") return undefined;
+  // D134 item …: the frozen required candidate's files digest as reqcand:<name> (checkout-independent); only with the key
+  const req = requiredCandidateOf(examFile);
+  return { repo: REPO, lab: labDir, ...(req ? { reqcand: requiredCandidateDir(req) } : {}) };
 }
 
 export const EXAM_PATH = process.env.JH_EXAM ? resolve(process.env.JH_EXAM) : join(PACK_DIR, "exam.json");
@@ -1015,7 +1020,7 @@ export const firstChoiceOf = (meta: { first_choice?: unknown } | null | undefine
  * own) label in the field of any one draft. Named none or an invalid one: its first new draft; no valid new draft: the
  * oldest queued. A label matches with or without the carried- prefix, case and outer space ignored; a label two ideas
  * share is invalid. `fallback` says why the drafter's choice was not taken (null when it was). */
-export interface FirstChoice { id: string; from: "new" | "queued"; named: unknown; fallback: string | null }
+export interface FirstChoice { id: string; from: "new" | "queued" | "required"; named: unknown; fallback: string | null }
 export function resolveFirstChoice(own: { id: string; label: string; first_choice?: unknown }[],
   queued: { id: string; label: string }[]): FirstChoice | null {
   const norm = (s: string) => s.trim().replace(/^["']|["']$/g, "").trim().toLowerCase().replace(/^(carried-)+/, "");
@@ -1250,7 +1255,7 @@ const championDigest = (champion: Files): string => createHash("sha256").update(
 /** A required candidate requiredDrafts handed the core (D78's start library, D92's carries), until the lint has seen it
  * once (the exemption is for exactly that candidate: the same champion and exactly the same changed files and bytes;
  * for the start library: start-library.json alone). */
-export interface RequiredPending { champion: string; diff: Files; kind: "start-library" | "carry" | "null"; label: string }
+export interface RequiredPending { champion: string; diff: Files; kind: "start-library" | "carry" | "null" | "required"; label: string }
 let requiredPending: RequiredPending[] = [];
 /** The required candidates the lint accepted this generation (kept in the draft's set across the draft window). */
 let requiredSeen: { champion: string; entries: { change: Set<string>; kind: Classification | undefined; f: boolean }[] } | null = null;
@@ -1335,10 +1340,15 @@ export function candidatesTestedOf(exam: { candidates_tested?: unknown }): numbe
 }
 /** The dossier's paragraph on one tested candidate per generation (D122 item 2). */
 export function testedDossier(k: number, waiting: { round: string; gen: number; label: string; origin?: QueueOrigin; note?: string }[] = [],
-  queue: { label: string; gen: number; rationale?: string; note?: string }[] = [], generation?: number): string[] {
+  queue: { label: string; gen: number; rationale?: string; note?: string }[] = [], generation?: number, requiredTaken = false): string[] {
   const age = (g: number) => (generation === undefined ? `since generation ${g}`
     : `queued since generation ${g}, ${generation - g} generation${generation - g === 1 ? "" : "s"} ago`);
   return ["", `## ${k === 1 ? "One candidate is" : `${k} candidates are`} tested in this generation (D122)`, "",
+    // D134 item …: in the required candidate's generation the tested slot is taken (requiredCandidateDossier says by what)
+    requiredTaken ? "In this generation the tested slot is taken by the required candidate described above: none of your " +
+      "candidates and no queued idea is tested now. Every candidate not tested is kept unchanged in one queue, oldest first " +
+      "(yours in the order you give them, the one you mark first_choice first), and offered again in a later generation, " +
+      "rebased onto the champion of that time; none is dropped." :
     `Only ${k === 1 ? "one candidate" : `${k} candidates`} of this generation (after the null candidate) run${k === 1 ? "s its" : " their"} ` +
       "day, nights and development cells now: the one you name with the field first_choice. It may be one of your new " +
       "candidates (first_choice yes on it) or one of the queued ideas listed below (its label, exactly as listed, in the " +
@@ -1443,6 +1453,78 @@ export function nullDossier(count: number): string[] {
       "run again from the same start library as the other candidates, and its nights join the champion's stored nights as " +
       "the comparison base. It is never promoted and credits no idea; it only shows how far the nights alone move the result. " +
       "Do not draft it and do not copy the champion: your slots are the others."];
+}
+
+// ---------------------------------------------------------------- D134 item …: the frozen required candidate
+// (exam key required_candidate; pack/reqcand.ts reads the key, the frozen files and the insert file)
+
+/** At pack load, with the key: the key, the frozen files verified against it and the insert file read (not yet applied).
+ * The key rides with D122's one tested slot against the null: null_candidate from_gen <= gen and candidates_tested 1.
+ * Throws (the pack does not load) on any mismatch. null without the key. */
+export function requiredCandidateLoad(examFile: { required_candidate?: unknown; null_candidate?: unknown; candidates_tested?: unknown;
+  era2_step?: unknown }, root?: string): { key: RequiredCandidateKey; frozen: FrozenCandidate } | null {
+  const key = requiredCandidateOf(examFile);
+  if (!key) return null;
+  const end = (examFile.era2_step as { end_after_gen?: unknown } | undefined)?.end_after_gen;
+  if (Number.isInteger(end) && (end as number) < key.gen) {
+    throw new Error(`${REQCAND_ERR}: era2_step.end_after_gen ${end} < gen ${key.gen}: the lineage ends before it`);
+  }
+  const nullFrom = nullCandidateFrom(examFile);
+  if (nullFrom === null || nullFrom > key.gen) {
+    throw new Error(`${REQCAND_ERR}: generation ${key.gen} has no null candidate (null_candidate.from_gen ${nullFrom ?? "absent"}): ` +
+      "the required candidate is tested against the null (D122)");
+  }
+  if (candidatesTestedOf(examFile) !== 1) {
+    throw new Error(`${REQCAND_ERR}: candidates_tested ${JSON.stringify(examFile.candidates_tested ?? null)}: want 1 (the required ` +
+      "candidate takes the generation's one tested slot, D122 item 2)");
+  }
+  const frozen = readFrozenCandidate(key, root);
+  parseInsert(frozen.texts[frozen.insert], frozen.order.filter((n) => n !== frozen.insert));   // read now, applied at gen
+  return { key, frozen };
+}
+
+/** The required draft in generation `key.gen`: the champion's files with the insert applied (never edited), checked as the
+ * core will check it (assertDomainFiles, examLeaks: a draft the core would drop is refused here instead, never replaced by
+ * a drafted one), then the dossier check (D133) on the frozen text, its label and rationale: a hit WITHDRAWS it
+ * (FROZEN.txt). Every refusal throws: the generation stops. */
+export function requiredCandidateDraft(o: { key: RequiredCandidateKey; frozen: FrozenCandidate; champion: Files;
+  domain?: Domain; frozenPaths?: string[]; exam?: Parameters<typeof examLeaks>[0];
+  check: (texts: Record<string, string>) => FtLeakHit[] }): DraftedCandidate {
+  const applied = applyInsert(o.champion, o.frozen);
+  const changed = Object.keys(applied).sort();
+  const draft: DraftedCandidate = { label: REQCAND_LABEL, rationale: requiredCandidateRationale(o.key, changed), files: { ...o.champion, ...applied } };
+  if (o.domain) {
+    try {
+      assertDomainFiles(o.domain, applied, o.champion, o.frozenPaths ?? []);
+    } catch (e) {
+      throw new Error(`${REQCAND_ERR}: the core would refuse it: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  const leaks = o.exam ? examLeaks(o.exam, applied, o.champion) : [];
+  if (leaks.length) throw new Error(`${REQCAND_ERR}: the core would refuse it: ${leaks.join("; ")}`);
+  const texts: Record<string, string> = Object.fromEntries(o.frozen.order.map((n) => [`frozen:${n}`, o.frozen.texts[n]]));
+  texts.label = draft.label;
+  texts.rationale = draft.rationale;
+  const hits = o.check(texts);
+  if (hits.length) {
+    const at = [...new Set(hits.map((h) => `${h.path.replace(/^frozen:/, "")} line ${h.line}${h.kind === "sealed" ? " (a sealed task)" : ""}`))];
+    throw new Error(`${REQCAND_ERR}: WITHDRAWN: the dossier check (D133, scripts/dossier_check.py) finds a first-time task's ` +
+      `situation in the frozen candidate (${at.slice(0, 8).join(", ")}). As FROZEN.txt says, a hit withdraws the text; it is ` +
+      "never edited. The generation stops: nothing is put in its place.");
+  }
+  return draft;
+}
+
+/** The required candidate's id in generation `gen` (gens/gen-K/required.json: the entry labelled REQCAND_LABEL the core
+ * kept), or null. */
+export function requiredIdAt(runDir: string, gen: number): string | null {
+  try {
+    const r = JSON.parse(readFileSync(join(runDir, "gens", `gen-${gen}`, "required.json"), "utf8")) as
+      { candidates?: { label?: string; id?: string; kept?: boolean }[] };
+    return r.candidates?.find((c) => c.label === REQCAND_LABEL && c.kept === true && typeof c.id === "string")?.id ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** D78's rationale for the hybrid start library (aggregates only; the Veil's words never appear: the lint checks it). */
@@ -3688,6 +3770,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...era2TouchFiles(examFile as { era?: unknown; touch_record?: unknown }),
     // lineage 12+: the validity rules (blow-up check, deep-contact FLAG / INVALID), with their exam keys
     ...validityFiles(examFile as { blowup_check?: unknown; deep_contact_audit?: unknown }),
+    // D134 item …: the frozen required candidate (every file of its directory), with the exam key required_candidate
+    ...requiredCandidateFiles(examFile as { required_candidate?: unknown }),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions
@@ -3715,6 +3799,29 @@ export default function janePack(): Pack {
   const ftLeak = !fake && ftLeakOn(examFile as { first_time?: { dev?: unknown } });
   let ftRunDir: string | null = null;   // the run dir of the last dossier: the lint reads its train logs too
   const started = new Map<string, Promise<string>>();
+  // D134 item … (exam required_candidate): verified at load (key, frozen files, combined sha, insert file); null without it
+  const reqCand = requiredCandidateLoad(examFile as { required_candidate?: unknown; null_candidate?: unknown; candidates_tested?: unknown;
+    era2_step?: unknown });
+  /** The generation's required frozen draft, once per generation, champion and run (the dossier and requiredDrafts ask
+   * twice): the draft, or the refusal it throws again (the dossier check runs once). */
+  const reqMemo = new Map<string, { draft: DraftedCandidate } | { error: Error }>();
+  const requiredFrozen = (generation: number, champion: Files, runDir: string): DraftedCandidate | null => {
+    if (!reqCand || generation !== reqCand.key.gen) return null;
+    const k = `${generation}|${championDigest(champion)}|${runDir}`;
+    let m = reqMemo.get(k);
+    if (!m) {
+      try {
+        m = { draft: requiredCandidateDraft({ key: reqCand.key, frozen: reqCand.frozen, champion,
+          domain: pack.domains.find((d) => d.name === "harness"), frozenPaths: pack.frozen ?? [], exam: pack.exam,
+          check: (texts) => ftLeakCheck(texts, { exam: EXAM_PATH, runDir: runDir || null }) }) };
+      } catch (e) {
+        m = { error: e instanceof Error ? e : new Error(String(e)) };
+      }
+      reqMemo.set(k, m);
+    }
+    if ("error" in m) throw m.error;
+    return m.draft;
+  };
   // D78 + D92: a generation's required drafts, the same for the dossier and requiredDrafts: the start library first (only
   // with the exam key), then the carried candidates (as many as leave the drafter one slot). `fields`: a carry keeps its
   // `combines` exactly where the drafter may declare one (draftFields)
@@ -3734,13 +3841,17 @@ export default function janePack(): Pack {
     const nullFromGen = nullCandidateFrom(examFile as { null_candidate?: unknown });
     const nullDraft: DraftedCandidate | null = nullFromGen !== null && generation >= nullFromGen
       ? { label: NULL_LABEL, rationale: NULL_RATIONALE, files: { ...champion, ...nullFiles(champion) } } : null;
+    // D134 item … (exam required_candidate): the frozen change, in its generation only, right after the null (throws: stops)
+    const reqDraft = requiredFrozen(generation, champion, runDir);
     const carry: CarryOutcome = runDir
-      ? carriedDrafts(generation, champion, runDir, draftCount() - (voidRerun ? 0 : 1) - (startLibrary.draft ? 1 : 0) - (nullDraft ? 1 : 0),
+      ? carriedDrafts(generation, champion, runDir, draftCount() - (voidRerun ? 0 : 1) - (startLibrary.draft ? 1 : 0) - (nullDraft ? 1 : 0) -
+        (reqDraft ? 1 : 0),
         { fields: noveltyOn() && !fake, log, merge: noveltyOn() && !fake, ...(championId ? { championId } : {}),
           ...(voidRerun ? { drafterSlot: false } : {}), ...(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null
             ? { queue: true } : {}) })
       : { drafts: [], conflicts: [], skipped: [] };
-    return { startLibrary, carry, nullDraft, taken: (nullDraft ? 1 : 0) + (startLibrary.draft ? 1 : 0) + carry.drafts.length, descends };
+    return { startLibrary, carry, nullDraft, reqDraft,
+      taken: (nullDraft ? 1 : 0) + (reqDraft ? 1 : 0) + (startLibrary.draft ? 1 : 0) + carry.drafts.length, descends };
   };
 
   const digest = async (): Promise<string> => {
@@ -4236,9 +4347,19 @@ export default function janePack(): Pack {
     // carried is tested first; the first_choice ruling applies only to generations in which the drafter drafts
     const vr = voidRerunOf(runDir, generation);
     const vpick = vr ? ordered.find((c) => vr.rounds.has(origins.get(c.id)?.round ?? "")) : undefined;
-    const pick: FirstChoice | null = vr && vpick ? { id: vpick.id, from: "queued", named: null,
-      fallback: `void rerun (D113 rule 8): generation ${vr.gen} was void; the candidate it tested is run again first` }
-      : resolveFirstChoice(own, queued);
+    // D134 item … (exam required_candidate): in its generation the frozen change is the one tested; the drafter's first_choice
+    // only orders the queue its drafts wait in. Without it (the core dropped it) nothing is tested in its place: refused
+    const reqGen = reqCand !== null && generation === reqCand.key.gen;
+    const rid = reqGen ? requiredIdAt(runDir, generation) : null;
+    if (reqGen && (!rid || !ordered.some((c) => c.id === rid))) {
+      throw new Error(`${REQCAND_ERR}: generation ${generation} has no frozen required candidate the core kept ` +
+        `(gens/gen-${generation}/required.json, label ${REQCAND_LABEL}): nothing is tested in its place`);
+    }
+    const pick: FirstChoice | null = rid ? { id: rid, from: "required", named: null,
+      fallback: `the frozen required candidate takes generation ${generation}'s tested slot (D134); the drafter's drafts wait in the queue` }
+      : vr && vpick ? { id: vpick.id, from: "queued", named: null,
+        fallback: `void rerun (D113 rule 8): generation ${vr.gen} was void; the candidate it tested is run again first` }
+        : resolveFirstChoice(own, queued);
     const others = pick ? [...ordered.filter((c) => c.id === pick.id), ...ordered.filter((c) => c.id !== pick.id)] : ordered;
     const choice = pick ? { id: pick.id, label: candidates.find((c) => c.id === pick.id)?.label ?? "", from: pick.from,
       age_generations: pick.from === "new" ? 0 : Math.max(0, generation - (origins.get(pick.id)?.gen ?? generation)),
@@ -4487,13 +4608,15 @@ export default function janePack(): Pack {
           .map((l) => `\n${l}`).join("")}`],
         ["cands", `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}`],
         ["lab", `${(plan?.nullDraft ? nullDossier(draftCount()) : []).map((l) => `\n${l}`).join("")}`],
+        // D134 item …: the generation's tested slot is the frozen required candidate
+        ["lab", `${(plan?.reqDraft ? requiredCandidateDossier(draftCount()) : []).map((l) => `\n${l}`).join("")}`],
         ["cands", `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null
           ? testedDossier(candidatesTestedOf(examFile as { candidates_tested?: unknown }) as number, plan?.carry.waiting ?? [],
             // the D122 ruling: the queued ideas of this generation, oldest first, with their own words (no ids)
             (plan?.carry.drafts ?? []).map((d) => ({ d, o: d.origin ?? { round: d.round, gen: d.gen, choice: -1 } }))
               .sort((a, b) => queueOrder(a.o, b.o)).map(({ d, o }) => ({ label: d.label, gen: o.gen, rationale: queueSummary(d.rationale),
                 ...(d.note ? { note: d.note } : {}) })),
-            context.generation) : [])
+            context.generation, Boolean(plan?.reqDraft)) : [])
           .map((l) => `\n${l}`).join("")}`],
         // Hegemon's ruling 2 (exam candidates_tested): the previous lineage's never-tested ideas, first drafting dossier only
         ["cands", `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null && context.generation === 1
@@ -4516,6 +4639,12 @@ export default function janePack(): Pack {
       // is each carried one, an F candidate only when fTarget says so (the start library is one by D78)
       const pend = champion ? takeRequiredDraft({ ...champion, ...candidate }, champion) : null;
       const required = pend !== null;
+      // D134 item …: the frozen required candidate is never dropped quietly for a drafted one (the core would drop a refused
+      // required draft and let the drafter fill the slot): any other check's refusal stops the generation
+      if (pend?.kind === "required" && other.length) {
+        throw new Error(`${REQCAND_ERR}: the frozen candidate is refused by the lint (${other.join("; ").slice(0, 600)}); ` +
+          "it is never edited and nothing is put in its place: the generation stops");
+      }
       return [...other,
         ...(harness && champion
           ? noveltyLint(candidate, champion, undefined, undefined, { perGen: Object.fromEntries(skillsOn(examFile).map((k) =>
@@ -4557,6 +4686,13 @@ export default function janePack(): Pack {
         console.error(`D122: generation ${rctx.generation} carries the null candidate (${candidateId(rctx.generation, nullFiles(rctx.champion))}): ` +
           "the champion's files unchanged (settings.json + one line break, same content), its own day and nights");
         out.push(plan.nullDraft);
+      }
+      if (plan.reqDraft && reqCand) {   // D134 item …: the frozen change, right after the null (the generation's tested slot)
+        pendRequired("required", plan.reqDraft.label, plan.reqDraft.files, rctx.champion);
+        console.error(`D134: generation ${rctx.generation} carries the frozen required candidate (${candidateId(rctx.generation,
+          diffOf(plan.reqDraft.files, rctx.champion))}, combined sha256 ${reqCand.frozen.combined.slice(0, 12)}, ${reqCand.frozen.dir}): ` +
+          `changes ${Object.keys(diffOf(plan.reqDraft.files, rctx.champion)).sort().join(", ")}; it is the tested candidate`);
+        out.push(plan.reqDraft);
       }
       const { draft, why } = plan.startLibrary;
       if (draft) {
