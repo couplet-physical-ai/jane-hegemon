@@ -249,6 +249,38 @@ class Rehearsal:
             env["JH_REHEARSE_LAB_COMMIT"] = self.sub
         return {**env, **self.cap_env()}
 
+    def box_lines(self) -> list[str]:
+        """Which boxes ran which arm (the scored cells' shift-scored events: the core's run and F_ref's work dirs; a
+        night's rehearsal legs are the rehearse-* arms), one line per generation / arm: box name x cells."""
+        seen: dict[tuple, dict] = {}
+        names: dict[str, str] = {}
+        try:   # a row with only the box id (a night's rehearsal legs) -> its name
+            names = {b["id"]: b.get("name") or b["id"] for b in json.loads((JH / "fleet" / "status.json").read_text()).get("boxes") or []}
+        except (OSError, ValueError, KeyError):
+            pass
+        for ev in [self.run / "events.jsonl", *sorted((self.out / "refarm" / "work").glob("*/events.jsonl"))]:
+            if not ev.exists():
+                continue
+            for line in ev.read_text(errors="replace").splitlines():
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if e.get("event") != "shift-scored":
+                    continue
+                arm = str(e.get("arm") or e.get("phase") or "?")
+                arm = re.sub(r"-[0-9a-f]{8}-(old|new)$", r" (night rehearsal leg \1)", arm)
+                k = (f"gen {e.get('gen', '?')}" if "refarm" not in str(ev) else "F_ref", str(e.get("candidate") or ""), arm)
+                b = seen.setdefault(k, {})
+                n = str(e.get("box_name") or names.get(str(e.get("box"))) or e.get("box") or "?")
+                b[n] = b.get(n, 0) + 1
+        if not seen:
+            return []
+        out = ["", "| generation | candidate | arm | boxes (cells) |", "|---|---|---|---|"]
+        for (g, c, a), b in sorted(seen.items()):
+            out.append(f"| {g} | {c} | {a} | {', '.join(f'{n} x{v}' for n, v in sorted(b.items()))} |")
+        return out
+
     def kind_subs(self) -> dict:
         v = getattr(self.a, "kind_sub", None) or ""
         return {k.strip(): s.strip() for k, _, s in (x.partition(":") for x in v.split(",") if x.strip())}
@@ -1049,6 +1081,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
             if r["ok"] is False or (r["ok"] is None and not why):
                 bad.append(r["stage"])
             lines.append(f"| {r['stage']} | {r['how']}{f' (skipped: {why})' if why else ''} | {mark}{r['result']} | {r['seconds']} |")
+        lines += self.box_lines()
         lines.append("")
         lines.append(("REHEARSAL FAILED: " + ", ".join(bad)) if bad else "REHEARSAL PASSED: every stage ran")
         if self.sub:

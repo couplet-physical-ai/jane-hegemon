@@ -144,6 +144,20 @@ class Gen1NightAndRedoAllow(unittest.TestCase):
                          ["night.clock_lines (added)"])
 
 
+class BoxLines(unittest.TestCase):
+    def test_boxes_per_arm(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = RH.Rehearsal(args(Path(td)))
+            r.run.mkdir(parents=True, exist_ok=True)
+            evs = [{"event": "shift-scored", "gen": 0, "candidate": "g0-s", "arm": "dev-off", "box_name": "set-7"},
+                   {"event": "shift-scored", "gen": 0, "candidate": "g0-s", "arm": "dev-off", "box_name": "set-7"},
+                   {"event": "shift-scored", "gen": 0, "candidate": "g0-s", "arm": "rehearse-9b744da0-old", "box": "i-x"}]
+            (r.run / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs))
+            txt = "\n".join(r.box_lines())
+            self.assertIn("| gen 0 | g0-s | dev-off | set-7 x2 |", txt)
+            self.assertIn("rehearse (night rehearsal leg old)", txt)
+
+
 class CellIsolation(unittest.TestCase):
     """The operator file's lineage-N entry (bwrap, stripped text) reaches a rehearsal's exam at another path."""
 
