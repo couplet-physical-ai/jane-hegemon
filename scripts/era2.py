@@ -69,6 +69,14 @@ The plan (D99 + addendum 1; every size a parameter, never a constant of the loop
   era2.withdrawn and era2.reserve out at or before n) and its graduated tasks never join a draw (a past lineage's
   sealed task is a token in its exam file, so `used` misses it: T580); `--first-time TID` asserts a task's place
   after the draw (exit 2 if it is kept out, withdrawn, reserved or not there).
+- D127 ruling 11 (lineage 12 on, PUT_BACK_FROM): `--put-back TID:why` puts a task of lineage m's retention list
+  (era2.reserve, `retention: true`) whose retention score fell by more than 0.05 back into the known set: exam n's own
+  graduated task (pinned by the boundary's rotation), its full condition list from tasks/<TID>/task.json (a D111
+  --conditions cut applies as to any task), its profiles, and (task, seed) windows by the boundary's graduation rule
+  (scripts/lineages.py graduation_plan, with lineage m's widths) after the last windows it used (put_back_windows).
+  ON TOP of the family's known target ("puts back": the draws, the carried set and the shortfall are as without it);
+  recorded in era2.put_back {TID: why}; rotate_graduation drops lineage m's reserve entry at the boundary. Refused
+  (exit 2) for a task that is not a retention reserve entry of lineage m's exam.
 - D108 rule 10: a first-time task whose id is in a frames set the exam names (night.frames_extra, vlm multiscene) or
   in D108's pool list is an exam problem.
 """
@@ -100,6 +108,9 @@ SPEED_FROM = 4                    # scripts/lineages.py: capacity plans exist fr
 # lineage 11 on (Hegemon, Nov 25; jh-l11-planfix): a withdrawn or reserve task leaves the plan's pools BEFORE any draw, so
 # it never holds a place a draw would give another task (lineage 10's frozen exam keeps its draw: D124)
 KEEP_OUT_FROM = 11
+# D127 ruling 11: lineage 11's retention list is scored on the seed and the last champion; a fall of more than 0.05 puts
+# the fallen tasks back in lineage 12's known set (--put-back; era2.put_back)
+PUT_BACK_FROM = 12
 # D101 addendum 1, ruling 2: the dollar term of each exam key a step exam carries sits at the top of the key's allowed
 # range (read from its validator, never edited here), so only the key's time terms bind. (block path, dollar field,
 # validator module, its KEY_BOUNDS entry, the time terms copied unchanged)
@@ -320,7 +331,9 @@ def rotate_graduation(exam_m: dict, exam_n: dict, merged: dict, grad: dict | Non
     graduation keeps exam n's annotations (family, origin) with the graduation's fresh offsets. The rotated-out tasks
     join era2.reserve (lineage m's reserve carried). Lineage 12 on (D129 'For lineage 12', the l10-l11 FAIL-BACK 4
     repair): a task the exam withdraws (era2.withdrawn, which apply_cuts below removes) takes no place in its family's
-    known cap; it stays in the set only for apply_cuts to remove with its reserve entry. -> (exam, {kept, retired})."""
+    known cap; it stays in the set only for apply_cuts to remove with its reserve entry. A task exam n puts back
+    (era2.put_back, D127 ruling 11) is exam n's own graduated task and its reserve entry is not carried.
+    -> (exam, {kept, retired})."""
     e = json.loads(json.dumps(merged))
     own = ((exam_n.get("graduated") or {}).get("tasks") or {})
     gt = ((grad or {}).get("graduated") or {}).get("tasks") or {}
@@ -329,6 +342,9 @@ def rotate_graduation(exam_m: dict, exam_n: dict, merged: dict, grad: dict | Non
         if t in gt:
             tasks[t] = {**sp, **gt[t]}
     reserve = {**(((exam_m.get("era2") or {}).get("reserve")) or {}), **(((exam_n.get("era2") or {}).get("reserve")) or {})}
+    for t in (((exam_n.get("era2") or {}).get("put_back")) or {}):   # D127 r11: back in the known set (exam n's own,
+        if t in own:                                                  # pinned below); lineage m's entry is not carried
+            reserve.pop(t, None)
     for t in list(tasks):
         if t in reserve and t not in own:
             tasks.pop(t)
@@ -854,13 +870,60 @@ def seed_pages(n: int, exam: dict, repo: Path = REPO) -> dict:
     return out
 
 
+def put_back_history(tid: str, m: int, exams_dir: Path) -> dict:
+    """The last (task, seed) windows a task used, from the exam files up to lineage m, newest first: known in lineage k
+    (graduated, its offsets / pages: the next windows start after them), or a first-time dev task of lineage k (dev
+    offsets +0..+R-1: dev starts at +R, guard and train at +0, as graduation_plan's first-time-dev rule). Neither (a
+    held-out task scored at a final: only validation and Vault seeds): every split from +0 (graduation_plan's released
+    held-out rule). -> {kind, lineage, start {split: offset}, pages}."""
+    for k in range(m, 0, -1):
+        ek = jload(Path(exams_dir) / f"lineage-{k}.json", {}) or {}
+        g = ((ek.get("graduated") or {}).get("tasks") or {}).get(tid)
+        if isinstance(g, dict):
+            return {"kind": "known", "lineage": k, "from_lineage": g.get("from_lineage", g.get("authored_for")),
+                    "start": {s: int(v[1]) + 1 for s, v in (g.get("offsets") or {}).items()},
+                    "pages": dict(g.get("pages") or {})}
+        ft = ek.get("first_time") or {}
+        if tid in (ft.get("dev") or []) and int(ft.get("reps") or 0) > 0:
+            return {"kind": "first-time-dev", "lineage": k, "from_lineage": k, "start": {"dev": int(ft["reps"])},
+                    "pages": {}}
+    return {"kind": "none", "lineage": None, "from_lineage": None, "start": {}, "pages": {}}
+
+
+def put_back_windows(spec: dict, start: dict, pages0: dict | None, exam_m: dict, n: int) -> dict:
+    """scripts/lineages.py graduation_plan's window rule (its inner offsets(); tested equal) for one task at the m -> n
+    boundary: per split, widths from lineage m's exam (dev_reps.default else reps, reps, seeds.train_reps), the first
+    window at or after start[split] that misses D41's +16..+19 within the stride; out of offsets -> the task's next page
+    from +0 (D81; stage/firsttime.py max_page less D90's reserved train page). -> {offsets[, pages]}."""
+    L = _lineages()
+    stride = int((exam_m.get("seed_scheme") or {}).get("stride", 20))
+    widths = {"dev": int((exam_m.get("dev_reps") or {}).get("default") or exam_m["reps"]), "guard": int(exam_m["reps"]),
+              "train": int((exam_m.get("seeds") or {}).get("train_reps") or 0)}
+    out, pages = {}, {}
+    for split, width in widths.items():
+        if width <= 0:
+            continue
+        page = int((pages0 or {}).get(split) or 0)
+        w = L.next_window(int(start.get(split, 0)), width, stride)
+        if w is None:   # D81: the task's next page of blocks, from +0
+            page += 1
+            w = L.next_window(0, width, stride) if page <= FT.max_page(spec, split) - L.d90_reserved(n, split) else None
+        if w is None:
+            raise ValueError(f"no fresh {split} offsets left after +{int(start.get(split, 0)) - 1} and no page left")
+        out[split] = [w[0], w[1]]
+        if page:
+            pages[split] = page
+    return {"offsets": out, **({"pages": pages} if pages else {})}
+
+
 def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, used: set[str], *,
               lanes: int | None = None, max_hours: float = 10.0, p4a_conditions: int = DEFAULT_P4A_CONDITIONS,
               known_cap: int | None = None, ft_split: dict | None = None, targets: dict | None = None,
               cell_min: dict | None = None, allow_short: str | None = None,
               world_labs: tuple[str, ...] | list[str] | None = None, cuts_table: dict | None = None,
               withdrawn: dict | None = None, reserved: dict | None = None,
-              asserted: list[str] | None = None, held: dict | None = None) -> dict:
+              asserted: list[str] | None = None, held: dict | None = None, put_back: dict | None = None,
+              exams_dir: Path | None = None) -> dict:
     """The step exam (lineage n) from lineage m's exam, the task packages and the ready pool. -> {exam, report}.
     cell_min: {"<family>": Isaac lane-minutes a cell} for families slower than ISAAC_CELL_MIN (written to era2.cell_min
     and used for the wall time; absent = every cell at ISAAC_CELL_MIN, as before).
@@ -868,7 +931,9 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     tasks, D99 note 25); world_labs: the lab commits whose Jane-on records count (D99 note 26; None = any);
     cuts_table: read_conditions_table() of section B's D111 table; withdrawn: {TID: why} kept out of the exam.
     reserved (lineage 11 on): {TID: why} withdrawn the same way and recorded in era2.reserve with retention true (D127
-    rulings 6 and 11); a READY one counts toward a new family's entry minimum, never drawn."""
+    rulings 6 and 11); a READY one counts toward a new family's entry minimum, never drawn. put_back (lineage 12 on,
+    D127 ruling 11): {TID: why} of lineage m's retention reserve entries back in the known set, on top of the family's
+    target (exams_dir: the exam files for their seed-window history, default pack/exams)."""
     L = _lineages()
     m = n - 1
     out_first = n >= KEEP_OUT_FROM   # lineage 11 on: withdrawn and reserve tasks leave every pool before any draw
@@ -886,6 +951,17 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     known_m = set((exam_m.get("graduated") or {}).get("tasks") or {})
     if set(hold) & known_m:
         raise ValueError(f"held: {sorted(set(hold) & known_m)} are lineage {n - 1}'s known tasks, not first-time candidates")
+    pb = dict(put_back or {})   # D127 ruling 11: only a retention reserve entry of lineage m's exam comes back
+    rsv_m = ((exam_m.get("era2") or {}).get("reserve")) or {}
+    if pb and n < PUT_BACK_FROM:
+        raise ValueError(f"put back: lineage {n} < {PUT_BACK_FROM} (--put-back: lineage {PUT_BACK_FROM} on, D127 ruling 11)")
+    not_rsv = sorted(t for t in pb if not (isinstance(rsv_m.get(t), dict) and rsv_m[t].get("retention")))
+    if not_rsv:
+        raise ValueError(f"put back: {not_rsv} not a retention reserve entry (era2.reserve, retention true) of lineage "
+                         f"{n - 1}'s exam (D127 ruling 11)")
+    both = set(pb) & (set(withdrawn or {}) | set(hold) | set(asserted or []))
+    if both:
+        raise ValueError(f"put back and withdrawn / reserved / held / asserted both name {sorted(both)}")
     out0 = (set(withdrawn or {}) | set(hold)) if out_first else set()
     lanes = plan_lanes(n) if lanes is None else int(lanes)
     tg = {int(f): v for f, v in (targets or {}).items()} if targets else FAM.targets(step=step)
@@ -1144,6 +1220,27 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                 report["shortfall"].setdefault(f, {})["known"] = tgt - v["known"] - len(v["carried"])
             elif "known" in (report["shortfall"].get(f) or {}):
                 report["shortfall"][f].pop("known")
+    pb_specs: dict[str, dict] = {}
+    for t, why in sorted(pb.items()):   # D127 ruling 11: back in the known set, ON TOP of the family's target
+        tj = tj_of(t)
+        if not tj.get("conditions"):
+            raise ValueError(f"put back: {t} has no tasks/{t}/task.json with conditions")
+        f = _fam_or(tj, rsv_m[t].get("family"))
+        if f not in fams:
+            raise ValueError(f"put back: {t}'s family {f} is not in lineage {n}'s families {fams}")
+        sp = {**L._task_spec(tj), "family": int(f)}   # the full condition list (D111 cuts apply below, as to any task)
+        hist = put_back_history(t, m, Path(exams_dir) if exams_dir else REPO / "pack" / "exams")
+        try:
+            win = put_back_windows(sp, hist["start"], hist["pages"], exam_m, n)
+        except ValueError as ex:
+            raise ValueError(f"put back: {t}: {ex}") from ex
+        pb_specs[t] = {**sp, "from_lineage": m if hist["from_lineage"] is None else int(hist["from_lineage"]),
+                       "was": "put-back", **win}
+        report.setdefault("put_back", {})[t] = {"why": str(why), "family": int(f),
+                                                "history": {"kind": hist["kind"], "lineage": hist["lineage"]}, **win}
+        pf = (report.get("per_family") or {}).get(str(f))
+        if pf is not None:
+            pf["put_back"] = sorted(list(pf.get("put_back") or []) + [t])
     # the exam
     e = json.loads(json.dumps(exam_m))
     for k in ("first_time_carry",):
@@ -1162,7 +1259,7 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     e["heldout_tokens_file"] = ""
     e["graduated"] = {**{k: v for k, v in (e.get("graduated") or {}).items() if k != "tasks"},
                       "tasks": {**{t: {k: v for k, v in cand[t].items() if k not in ("train_repair",)} | {"family": 0}
-                                   for t in keep0}, **known_new}}
+                                   for t in keep0}, **known_new, **pb_specs}}
     ftb = L.ft_settings(ft_m) if ft_m else {}
     e["first_time"] = {**ftb, "tasks": dict(sorted(ft_new.items()))}
     if not e["first_time"]["tasks"]:
@@ -1188,6 +1285,8 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                            **({"lighting_override": sorted(lighting_missed)} if lighting_missed else {})}
     if wd:
         x["withdrawn"] = {t: str(w) for t, w in sorted(wd.items())}
+    if pb:   # D127 ruling 11: the reports show it; rotate_graduation drops lineage m's reserve entry at the boundary
+        x["put_back"] = {t: str(w) for t, w in sorted(pb.items())}
     if hold:   # lineage 11 on (Hegemon, Nov 25): out of this lineage only; the driver parks a held carry, unseen
         x["held"] = {t: {"lineage": n, "why": str(w), "never_scored": True} for t, w in sorted(hold.items())}
         report["held_tasks"] = {t: str(w) for t, w in sorted(hold.items())}
@@ -1203,6 +1302,18 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
     e, cut_info = apply_cuts(e, n)
     report["conditions_cut"] = cc
     report["cut_applied"] = cut_info
+    for t, r in (report.get("put_back") or {}).items():   # after the D111 cuts; the known cap after the boundary
+        g = e["graduated"]["tasks"]
+        f = int(r["family"])
+        if t in g:
+            r["conditions"] = list(g[t]["conditions"])
+        else:
+            r["lost"] = str((((e.get("era2") or {}).get("reserve") or {}).get(t) or {}).get("why"))
+        own_f = sum(1 for s in g.values() if (FAM.spec_family(s) or 0) == f) + (1 if f == int(e.get("task_family", 0)) else 0)
+        car = len(((report.get("per_family") or {}).get(str(f)) or {}).get("carried") or [])
+        r["known_after_boundary"] = {"exam_own": own_f, "carried": car, "total": own_f + car,
+                                     "target": int(tg[f]["known"]), "cap": params["known_cap"],
+                                     "over_cap": own_f + car > params["known_cap"]}
     if out_first:   # lineage 11 on: what the step sends to the reserve, the retention list, and any leak past the draw
         if cut_info["withdrawn"]:
             report["withdrawn_after_draw"] = list(cut_info["withdrawn"])
@@ -1286,12 +1397,16 @@ def plan_step(step: int, n: int, exam_m: dict, tasks_dir: Path, ledger: dict, us
                  f"(era2_step; final if promoted); lineage {n + 1} seeds from its champion and its first shipped night "
                  f"library, adopted or not. {FAMILY_SCORE_NOTE}"
                  + (" D101 addendum 1: the dollar terms of its training keys sit at the top of their allowed ranges "
-                    "(era2.dollar_terms); only the time terms bind." if report["dollar_terms"] else ""))
+                    "(era2.dollar_terms); only the time terms bind." if report["dollar_terms"] else "")
+                 + (f" D127 ruling 11: {', '.join(sorted(pb))} put back from lineage {m}'s retention reserve into the "
+                    f"known set, on top of the family's target (era2.put_back)." if pb else ""))
     report["problems"] = FAM.check_exam(e) + supersede_problems(e, tdir) + reindex_problems(exam_m, e)
     trained = trained_ids(e)
     report["problems"] += [f"first-time {t}: Jane has trained on its frames (D108 rule 10): known only"
                            for t in sorted((e.get("first_time") or {}).get("tasks") or {}) if t in trained]
     report["problems"] += [f"sense_touch: no table for profile {p_}" for p_ in e["profiles"] if p_ not in e["sense_touch"]]
+    report["problems"] += [f"put back {t}: left the known set again ({r['lost']})"
+                           for t, r in sorted((report.get("put_back") or {}).items()) if r.get("lost")]
     sp = seed_pages(n, e)
     if sp:
         report["seed_pages"] = sp
@@ -1360,6 +1475,9 @@ def text_report(r: dict) -> str:
         if v.get("carried"):
             out.append(f"    carried from lineage {r['from']} (known stay known, first-time dev graduate): "
                        f"{', '.join(v['carried'])}")
+        if v.get("put_back"):
+            out.append(f"    put back from lineage {r['from']}'s retention reserve (D127 ruling 11; on top of the target): "
+                       f"{', '.join(v['put_back'])}")
     for f, h in (r.get("held") or {}).items():
         if h.get("lighting"):
             out.append(f"  family {f} ({h['short']}): held by the lighting gate (D99 note 9): {'; '.join(h['lighting'])}")
@@ -1386,6 +1504,17 @@ def text_report(r: dict) -> str:
                    f"Hegemon, Nov 25)")
     for t, why in (r.get("kept_out_by_m") or {}).items():
         out.append(f"  {t}: out of every draw ({why})")
+    for t, p in (r.get("put_back") or {}).items():
+        k = p.get("known_after_boundary") or {}
+        out.append(f"  put back (D127 ruling 11, era2.put_back): {t} (family {p['family']}): {p['why']}; known, conditions "
+                   f"{', '.join(p.get('conditions') or []) or '-'}; windows {p['offsets']}"
+                   + (f" pages {p['pages']}" if p.get("pages") else "")
+                   + f" (graduation rule after its last windows: {p['history']['kind']}, lineage {p['history']['lineage']}); "
+                   f"ON TOP of the family's known target {k.get('target')}: after the boundary {k.get('total')} known "
+                   f"(exam's own {k.get('exam_own')} + carried {k.get('carried')}; sealed graduates not counted), cap "
+                   f"{k.get('cap')}" + (": OVER THE CAP, the boundary's rotation keeps the exam's own (pinned) and rotates "
+                                        "out the oldest carried" if k.get("over_cap") else "")
+                   + (f"; LOST AGAIN: {p['lost']}" if p.get("lost") else ""))
     if r.get("held_tasks"):
         out.append(f"  held for lineage {r['lineage']} only (era2.held; never scored, not withdrawn, not reserved; a "
                    f"Vault carry waits in first_time_carry): " + "; ".join(f"{t} ({w})" for t, w in r["held_tasks"].items()))
@@ -1496,6 +1625,11 @@ def main(argv: list[str] | None = None) -> int:
                    help="lineage 11 on: hold a first-time candidate out of THIS lineage only (era2.held): out of every "
                         "draw, counts for nothing, never withdrawn or reserved; a Vault carry arriving at the boundary "
                         "waits, unseen, in first_time_carry for the next lineage")
+    p.add_argument("--put-back", dest="put_back", action="append", default=[], metavar="TID:WHY",
+                   help="lineage 12 on (D127 ruling 11): a retention reserve entry of lineage m's exam whose retention "
+                        "score fell by more than 0.05 goes back into the known set (exam n's own graduated task, its "
+                        "full condition list less any --conditions cut, windows by the graduation rule), on top of its "
+                        "family's known target; recorded in era2.put_back. Refused for any other task")
     p.add_argument("--first-time", dest="first_time", action="append", default=[], metavar="TID",
                    help="lineage 11 on: assert TID is in the plan's first-time set (or in lineage m's first_time_carry for "
                         "the driver's trim) and not kept out; never an input to the draw; exit 2 if not")
@@ -1592,13 +1726,34 @@ def main(argv: list[str] | None = None) -> int:
     if set(rs) & set(wd):
         print(f"refused: --reserve and --withdraw both name {', '.join(sorted(set(rs) & set(wd)))}", file=sys.stderr)
         return 2
-    out = plan_step(a.step, n, exam_m, Path(a.tasks_dir), ledger, used_ids(exams, n - 1), lanes=a.lanes,
-                    max_hours=a.max_hours, p4a_conditions=a.p4a_conditions, known_cap=a.known_cap, ft_split=split,
-                    targets=json.loads(a.targets) if a.targets else None,
-                    cell_min=json.loads(a.cell_min) if a.cell_min else None,
-                    allow_short=a.why.strip() if a.allow_short else None, world_labs=wl or None,
-                    cuts_table=read_conditions_table(Path(a.conditions), a.undecided) if a.conditions else None,
-                    withdrawn=wd or None, reserved=rs or None, asserted=a.first_time or None, held=hd or None)
+    pbk = {}
+    for w in a.put_back:
+        t, _, why = w.partition(":")
+        if not TID_RE.match(t.strip()) or not why.strip():
+            print(f"refused: --put-back {w!r}: want TID:why", file=sys.stderr)
+            return 2
+        pbk[t.strip()] = why.strip()
+    if pbk and n < PUT_BACK_FROM:
+        print(f"refused: --put-back is lineage {PUT_BACK_FROM} on (lineage {n})", file=sys.stderr)
+        return 2
+    if set(pbk) & (set(wd) | set(rs) | set(hd) | set(a.first_time)):
+        print(f"refused: --put-back and --withdraw/--reserve/--hold/--first-time both name "
+              f"{', '.join(sorted(set(pbk) & (set(wd) | set(rs) | set(hd) | set(a.first_time))))}", file=sys.stderr)
+        return 2
+    try:
+        out = plan_step(a.step, n, exam_m, Path(a.tasks_dir), ledger, used_ids(exams, n - 1), lanes=a.lanes,
+                        max_hours=a.max_hours, p4a_conditions=a.p4a_conditions, known_cap=a.known_cap, ft_split=split,
+                        targets=json.loads(a.targets) if a.targets else None,
+                        cell_min=json.loads(a.cell_min) if a.cell_min else None,
+                        allow_short=a.why.strip() if a.allow_short else None, world_labs=wl or None,
+                        cuts_table=read_conditions_table(Path(a.conditions), a.undecided) if a.conditions else None,
+                        withdrawn=wd or None, reserved=rs or None, asserted=a.first_time or None, held=hd or None,
+                        put_back=pbk or None, exams_dir=exams)
+    except ValueError as ex:
+        if not pbk or not str(ex).startswith("put back"):
+            raise
+        print(f"refused: {ex}", file=sys.stderr)   # --put-back: not a retention reserve entry of lineage m, ...
+        return 2
     if a.lab_commit:   # the step lineage's lab pin (exam key lab_commit; lineage.sh JH_LAB_COMMIT, stage/conformance)
         out["report"]["lab_commit"] = set_lab_pin(out["exam"], a.lab_commit, str(exam_m.get("lab_commit") or ""))
     if n >= KEEP_OUT_FROM:   # the never-held check (overseer, Nov 25): always on, refuses below; scripts/freeze.sh too
