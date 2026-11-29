@@ -42,6 +42,17 @@ if [ "$N" -ge 12 ] && [ -f "$JH_ROOT/runs/lineage-$((N - 1))/ended.json" ]; then
   JH_ROOT=$JH_ROOT timeout 120 python3 scripts/lineages.py archive-check "$((N - 1))" \
     || { echo "refusing: lineage $((N - 1))'s archive is not verified (above); the driver starts the verifier; override: a reason in $JH_ROOT/driver/ARCHIVE-WAIVED-lineage-$((N - 1))" >&2; exit 2; }
 fi
+# >>> rulings due (D132 ruling 7; D131 ruling 9; overseer Nov 25: a hard gate of lineage 12's freeze; jh-l12-rulingsdue)
+# Lineage 12 on: every obligation of lineages/rulings-due.json due at N (a dated lineage <= N, or standing "every
+# freeze" / "every boundary") has its proof (a bounded read-only command) or a dated sign-off committed in the register,
+# and no due sentence of the decision log is left uncovered (scripts/rulings_due.py; prints no task id). Refuses before
+# the Vault draws; the driver reads any non-zero exit as BLOCKED. No environment override: a ruling is met, signed or
+# superseded by a commit to the register on main.
+if [ "$N" -ge 12 ]; then
+  JH_ROOT=$JH_ROOT timeout 900 python3 scripts/rulings_due.py --lineage "$N" --at freeze \
+    || { echo "refusing: a ruling due at lineage $N has no proof or sign-off (scripts/rulings_due.py --lineage $N, above)" >&2; exit 2; }
+fi
+# <<< rulings due
 
 # 0a. first-time split (D44; only when the exam has a `first_time` block): the Vault draws which validated first-time
 #     tasks are held out (max(2, round(0.4 n)), n >= 4), seals their packages and cells, and writes the exam's dev TIDs,
