@@ -15,9 +15,12 @@ The fix is geometry, nothing else: each Cylinder collider becomes a convex-hull 
 equal-area regular N-gon prism (same volume as the cylinder; N = the smallest multiple of 4 whose largest radial
 deviation from the true circle, outward at the vertices or inward at the flats, is <= SEG_TOL_M = 0.1 mm at the
 collider's world size: 20 sides for an r 10 mm tube, 0.083 mm at a vertex; the flats face the local radial axes,
-so a tube lying or standing against an axis-aligned face deviates 0.041 mm), authored x100 about its centroid with the cookCentroid / cookScale (0.01) ops of the lineage-12 cook fix (so
-PhysX's cooking loses nothing: a prism with N + 2 faces stays under the 64-polygon cooking limit; above 32 sides the
-hull vertex limit is authored to 2 N). The prim keeps its path, name, purpose, transform ops, material binding and
+so a tube lying or standing against an axis-aligned face deviates 0.041 mm), CAPPED at MAX_SEG = 32 sides: 2 N = 64
+vertices is PhysX's limit for a GPU-compatible convex mesh (PxConvexMesh::isGpuCompatible; above it every pair with
+the hull falls back to CPU collision detection, PxCooking.h eNON_GPU_COMPATIBLE), and 64 is omni.physx's default hull
+vertex limit, so nothing else is authored. Radii above ~27.5 mm therefore deviate more than 0.1 mm (r 40 mm 0.129,
+r 60 mm 0.193 mm at a vertex: <= 0.33 % of the radius; the volume stays exact). Authored x100 about its centroid with
+the cookCentroid / cookScale (0.01) ops of the lineage-12 cook fix (so PhysX's cooking loses nothing). The prim keeps its path, name, purpose, transform ops, material binding and
 every physics attribute; Cylinder-only attributes (radius, height, axis, extent) are replaced by the mesh's points,
 faces and extent. Its contact offset is kept: an authored value stays, an unauthored one is authored at PhysX's
 automatic value for the cylinder (2 % of its smallest extent, tasks.kit.offsetfloor.auto_offset), so the contact
@@ -38,7 +41,7 @@ import math
 SEG_TOL_M = 1.0e-4      # 0.1 mm: the hull's largest radial deviation from the cylinder
 COOK_SCALE = 100.0      # the lineage-12 cook fix: points x100 about the centroid, scale op 1/100
 MIN_SEG = 12
-MAX_SEG = 60            # N + 2 faces <= 64 (PhysX's polygon limit per cooked hull); multiples of 4
+MAX_SEG = 32            # 2 N <= 64 vertices: a GPU-compatible convex (PxConvexMesh::isGpuCompatible); multiples of 4
 OP_C, OP_S = "xformOp:translate:cookCentroid", "xformOp:scale:cookScale"
 
 
@@ -55,11 +58,11 @@ def deviation(r: float, n: int) -> float:
 
 def segments(r_world: float, tol: float = SEG_TOL_M) -> int:
     """The smallest side count, a multiple of 4 (the section keeps the circle's mirror symmetry about both radial axes),
-    whose equal-area prism deviates <= tol from the circle."""
+    whose equal-area prism deviates <= tol from the circle; at most MAX_SEG (GPU-compatible hull)."""
     for n in range(MIN_SEG, MAX_SEG + 1, 4):
         if deviation(r_world, n) <= tol:
             return n
-    raise ValueError(f"a {r_world * 1e3:.1f} mm radius needs more than {MAX_SEG} sides for {tol * 1e3:g} mm")
+    return MAX_SEG   # the GPU-compatible cap (module docstring): larger radii deviate more than tol, the volume stays exact
 
 
 def prism(r: float, h: float, axis: str, n: int):
@@ -173,9 +176,6 @@ def convert(stage, row: dict) -> None:
         # schema by name, attribute typed (usd-core has no PhysxSchema), as tasks.kit.offsetfloor / insertion do
         p.AddAppliedSchema("PhysxCollisionAPI")
         p.CreateAttribute("physxCollision:contactOffset", Sdf.ValueTypeNames.Float, custom=True).Set(float(row["contact_offset"]))
-    if 2 * row["sides"] > 64:
-        p.AddAppliedSchema("PhysxConvexHullCollisionAPI")
-        p.CreateAttribute("physxConvexHullCollision:hullVertexLimit", Sdf.ValueTypeNames.Int, custom=True).Set(2 * row["sides"])
     spec = stage.GetEditTarget().GetPrimSpecForScenePath(p.GetPath())   # the layer's own customData (not the schema's)
     cd = dict(spec.customData or {})
     ex = dict(cd.get("exowatt") or {})
