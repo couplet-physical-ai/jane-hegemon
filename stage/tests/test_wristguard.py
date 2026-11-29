@@ -60,6 +60,22 @@ class Reports(unittest.TestCase):
             self.assertEqual(night["total"]["episodes"], 3)
             self.assertIsNone(WGD.write_arm(Path(d), "cand1", "x", {}, [{"cell_key": "z"}]))   # no field: no file
 
+    def test_contact_phase(self):
+        """Hegemon 18:50Z: contact-phase counts (lab db75911+) are carried and summed; older answers sum 0."""
+        r = _res()
+        r["wrist_guard"]["arms"]["right"]["contact"] = {"checked": 300, "unchecked": 100, "fired": 1,
+                                                        "unchecked_reasons": {"cond": 100}}
+        rows = [{"cell_key": "a", WGD.KEY: WGD.row(None, r)}, {"cell_key": "b", WGD.KEY: WGD.row(None, _res())}]
+        self.assertEqual(rows[0][WGD.KEY]["arms"]["right"]["contact"]["unchecked"], 100)
+        self.assertNotIn("contact", rows[1][WGD.KEY]["arms"]["right"])
+        s = WGD.summarize(rows)
+        self.assertEqual((s["by_robot_arm"]["right"]["contact_checked"], s["by_robot_arm"]["right"]["contact_unchecked"]), (300, 100))
+        self.assertEqual(s["total"]["contact_fired"], 1)
+        self.assertEqual(s["contact_unchecked_reasons"], {"cond": 100})
+        with tempfile.TemporaryDirectory() as d:
+            _, n = WGD.write_arm(Path(d), "cand1", "dev", {"night": 2}, rows)
+            self.assertEqual(json.loads(n.read_text())["by_robot_arm"]["right"]["contact_unchecked"], 100)
+
 
 if __name__ == "__main__":
     unittest.main()

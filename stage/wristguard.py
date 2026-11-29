@@ -13,7 +13,8 @@ first fire windows; and the same for the instruments' guards (bench-scale pan, w
 Where it is read (the night report reads it HERE, from the episode's own result.json):
 - result.json `wrist_guard` = the lab episode's `wrist.guard` answer (learning/eval/episode.py, beside
   `deep_contact_audit`): {mode, tol, on, samples, arms: {left|right: {checked, unchecked, fired, unchecked_reasons,
-  max_dF_N, max_dM_Nm, fire_windows, fires: [...]}}, instruments: {...}}. A lab tree without the guard writes nothing:
+  max_dF_N, max_dM_Nm, fire_windows, fires: [...], contact: {checked, unchecked, fired, unchecked_reasons} = the same
+  over contact phases only (the hand subtree touching something)}}, instruments: {...}}. A lab tree without the guard writes nothing:
   no row field, no file (every older record unchanged).
 - the row's `wrist_guard` (stage/lanes.py, every pulled episode): `row()` below, compact.
 - per arm and per night (stage/round.py, beside the deep-flag reports): rounds/<cand>/arms/<arm>.wrist-guard.json and
@@ -64,6 +65,11 @@ def row(ep_dir: Path | None, res: dict | None) -> dict | None:
                                "fired": _int(a.get("fired")), "fire_windows": _int(a.get("fire_windows")),
                                "unchecked_reasons": {str(k): _int(n) for k, n in (a.get("unchecked_reasons") or {}).items()},
                                "max_dF_N": a.get("max_dF_N"), "fires": list(a.get("fires") or [])[:ROW_FIRES]}
+        c = a.get("contact")   # the same over contact phases only (lab db75911+; Hegemon 18:50Z)
+        if isinstance(c, dict):
+            out["arms"][str(s)]["contact"] = {"checked": _int(c.get("checked")), "unchecked": _int(c.get("unchecked")),
+                                              "fired": _int(c.get("fired")),
+                                              "unchecked_reasons": {str(k): _int(n) for k, n in (c.get("unchecked_reasons") or {}).items()}}
     ins = g.get("instruments")
     if isinstance(ins, dict) and ins:
         out["instruments"] = {str(k): {kk: _int(vv) for kk, vv in (v or {}).items() if kk in ("checked", "unchecked", "fired")}
@@ -72,7 +78,8 @@ def row(ep_dir: Path | None, res: dict | None) -> dict | None:
 
 
 def _blank() -> dict:
-    return {"episodes": 0, "checked": 0, "unchecked": 0, "fired": 0, "fire_episodes": 0, "fire_windows": 0}
+    return {"episodes": 0, "checked": 0, "unchecked": 0, "fired": 0, "fire_episodes": 0, "fire_windows": 0,
+            "contact_checked": 0, "contact_unchecked": 0, "contact_fired": 0}
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -83,6 +90,7 @@ def summarize(rows: list[dict]) -> dict:
     ins: dict = {}
     fires: list = []
     reasons: dict = {}
+    c_reasons: dict = {}
     for r in rows or []:
         g = (r or {}).get(KEY) if isinstance(r, dict) else None
         if not isinstance(g, dict) or not isinstance(g.get("arms"), dict):
@@ -103,6 +111,12 @@ def summarize(rows: list[dict]) -> dict:
                         fires.append({"cell": r.get("cell_key"), "arm": s, **w})
             for k, n in (a.get("unchecked_reasons") or {}).items():
                 reasons[k] = reasons.get(k, 0) + _int(n)
+            ca = a.get("contact") if isinstance(a.get("contact"), dict) else {}
+            for k in ("checked", "unchecked", "fired"):
+                b["contact_" + k] += _int(ca.get(k))
+                tot["contact_" + k] += _int(ca.get(k))
+            for k, n in (ca.get("unchecked_reasons") or {}).items():
+                c_reasons[k] = c_reasons.get(k, 0) + _int(n)
         tot["fire_episodes"] += int(any_fire)
         for name, v in (g.get("instruments") or {}).items():
             c = ins.setdefault(str(name), {"episodes": 0, "checked": 0, "unchecked": 0, "fired": 0})
@@ -110,7 +124,7 @@ def summarize(rows: list[dict]) -> dict:
             for k in ("checked", "unchecked", "fired"):
                 c[k] += _int((v or {}).get(k))
     return {"total": tot, "by_robot_arm": by_arm, "unchecked_reasons": dict(sorted(reasons.items())),
-            "instruments": ins, "fires": fires}
+            "contact_unchecked_reasons": dict(sorted(c_reasons.items())), "instruments": ins, "fires": fires}
 
 
 def write_arm(run: Path, cand_id: str, name: str, tags: dict, rows: list[dict]) -> tuple[Path, Path] | None:
