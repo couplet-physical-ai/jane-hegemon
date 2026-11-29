@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("rehearse", REPO / "scripts" / "rehearse.py")
@@ -102,6 +103,45 @@ class TableRule(unittest.TestCase):
             r.report()
             first = (Path(td) / "TABLE.md").read_text().splitlines()[0]
             self.assertTrue(first.startswith("lab substituted 0c2757a for b069f37"))
+
+
+class CellIsolation(unittest.TestCase):
+    """The operator file's lineage-N entry (bwrap, stripped text) reaches a rehearsal's exam at another path."""
+
+    def test_live_entry_mirrored_under_the_rehearsal_exam(self):
+        import json
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            (td / "repo" / "pack" / "exams").mkdir(parents=True)
+            (td / "repo" / "pack" / "exams" / "lineage-12.json").write_text("{}")
+            out = td / "out"
+            out.mkdir()
+            live = td / "cell-isolation.json"
+            ent = {"episode_sandbox": "bwrap", "task_package_text": "stripped"}
+            live.write_text(json.dumps({str(Path.home() / "src/jane-hegemon/pack/exams/lineage-12.json"): ent}))
+            r = RH.Rehearsal(args(out, repo=str(td / "repo"), exam="pack/exams/lineage-12.json"))
+            doc = r.cell_isolation(live)
+            self.assertEqual(doc[os.path.realpath(td / "repo" / "pack" / "exams" / "lineage-12.json")], ent)
+            self.assertEqual(json.loads((out / "cell-isolation.json").read_text()), doc)
+            self.assertEqual(r.py_env()["JH_CELL_ISOLATION_FILE"], str(out / "cell-isolation.json"))
+            from floor import epsandbox as EP   # the lane path's own reader: bwrap for this exam
+            with mock.patch.dict(os.environ, {"JH_CELL_ISOLATION_FILE": str(out / "cell-isolation.json"),
+                                              "JH_EPISODE_SANDBOX": ""}):
+                self.assertEqual(EP.override(str(td / "repo" / "pack" / "exams" / "lineage-12.json")), "bwrap")
+
+    def test_no_entry_writes_nothing(self):
+        import json
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            (td / "repo" / "pack" / "exams").mkdir(parents=True)
+            (td / "repo" / "pack" / "exams" / "lineage-12.json").write_text("{}")
+            (td / "out").mkdir()
+            live = td / "cell-isolation.json"
+            live.write_text(json.dumps({"/elsewhere/lineage-11.json": {"episode_sandbox": "bwrap"}}))
+            r = RH.Rehearsal(args(td / "out", repo=str(td / "repo"), exam="pack/exams/lineage-12.json"))
+            self.assertIsNone(r.cell_isolation(live))
+            self.assertFalse((td / "out" / "cell-isolation.json").exists())
+            self.assertNotIn("JH_CELL_ISOLATION_FILE", r.py_env())
 
 
 class RedoGen1(unittest.TestCase):

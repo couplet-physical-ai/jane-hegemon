@@ -185,6 +185,8 @@ class Rehearsal:
         env["JH_BASE_LIBRARY"] = str(self.out / "seed-library")
         env["JH_SEED_HARNESS"] = str(self.out / "seed-harness")
         env["JH_SRC_REF"] = self.src_ref()
+        if (self.out / "cell-isolation.json").is_file():   # the lineage's episode sandbox + stripped text, on this exam
+            env["JH_CELL_ISOLATION_FILE"] = str(self.out / "cell-isolation.json")
         return env
 
     def src_ref(self) -> str:
@@ -250,6 +252,7 @@ class Rehearsal:
             for name in (f"carry-candidates-lineage-{self.n}.json", f"champion-repeat-lineage-{self.n}.json"):
                 if (live / name).is_file() and not (self.out / "driver" / name).exists():
                     shutil.copy2(live / name, self.out / "driver" / name)
+        self.cell_isolation()
         if self.a.carry:
             shutil.copy2(self.a.carry, self.out / "driver" / f"carry-candidates-lineage-{self.n}.json")
         if self.a.champion_repeat:
@@ -274,6 +277,23 @@ class Rehearsal:
                        f"{dig['exam']} | rehearsal (capped counts): {dig['rehearsal']} | box bundle at {dig['src_ref']} | "
                        f"operator files {dig['operator_files'] or 'none'}",
                        time.time() - t0, ok, dig)
+
+    def cell_isolation(self, live: Path | None = None) -> dict | None:
+        """The operator file fleet/cell-isolation.json (episode sandbox bwrap, stripped task text: D108 r11b, D132 r5) is
+        keyed by the live checkout's exam path (~/src/jane-hegemon/pack/exams/lineage-N.json, real path), so a rehearsal's
+        exam at another path ran its lanes unsandboxed (jh-l12-rehearse, Nov 29: gen 0's lanes had no bwrap). Mirrored
+        read-only into OUT/cell-isolation.json with the live lineage-N entry under this exam's real path too
+        (py_env sets JH_CELL_ISOLATION_FILE); no entry for lineage N: nothing written, the lanes as the file leaves them."""
+        live = live or Path(os.environ.get("JH_CELL_ISOLATION_LIVE", str(JH / "fleet" / "cell-isolation.json")))
+        if self.n is None or not live.is_file():
+            return None
+        doc = json.loads(live.read_text()) or {}
+        ent = doc.get(os.path.realpath(Path.home() / "src/jane-hegemon/pack/exams" / f"lineage-{self.n}.json"))
+        if not ent:
+            return None
+        doc = {**doc, os.path.realpath(self.exam_path): dict(ent)}
+        (self.out / "cell-isolation.json").write_text(json.dumps(doc, indent=1) + "\n")
+        return doc
 
     def required(self) -> None:
         """Generation 1's required candidates (the pack's requiredDrafts on the exam and the seed: D78/D104/D92)."""
