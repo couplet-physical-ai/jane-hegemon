@@ -1398,20 +1398,31 @@ def Xform "World"
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             }
 
-            def Cylinder "collision_8" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+            def Mesh "collision_8" (
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI"]
+                customData = {
+                    dictionary exowatt = {
+                        string cook = "Cylinder r 16.000 mm h 40.000 mm axis Z as its convex hull: an equal-area 24-gon prism (largest radial deviation 0.092 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset the cylinder automatic value 0.640 mm)"
+                    }
+                }
             )
             {
-                uniform token axis = "Z"
-                double height = 0.04
+                float3[] extent = [(-1.5954189, -1.5954189, -2), (1.5954189, 1.5954189, 2)]
+                int[] faceVertexCounts = [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 24, 24]
+                int[] faceVertexIndices = [0, 1, 25, 24, 1, 2, 26, 25, 2, 3, 27, 26, 3, 4, 28, 27, 4, 5, 29, 28, 5, 6, 30, 29, 6, 7, 31, 30, 7, 8, 32, 31, 8, 9, 33, 32, 9, 10, 34, 33, 10, 11, 35, 34, 11, 12, 36, 35, 12, 13, 37, 36, 13, 14, 38, 37, 14, 15, 39, 38, 15, 16, 40, 39, 16, 17, 41, 40, 17, 18, 42, 41, 18, 19, 43, 42, 19, 20, 44, 43, 20, 21, 45, 44, 21, 22, 46, 45, 22, 23, 47, 46, 23, 0, 24, 47, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
                 rel material:binding:physics = </World/SettingLooks/phys_fitting_red> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                uniform token physics:approximation = "convexHull"
+                custom float physxCollision:contactOffset = 0.00064
+                point3f[] points = [(1.5954189, 0.2100409, -2), (1.4866937, 0.6158087, -2), (1.2766529, 0.9796102, -2), (0.9796102, 1.2766529, -2), (0.6158087, 1.4866937, -2), (0.2100409, 1.5954189, -2), (-0.2100409, 1.5954189, -2), (-0.6158087, 1.4866937, -2), (-0.9796102, 1.2766529, -2), (-1.2766529, 0.9796102, -2), (-1.4866937, 0.6158087, -2), (-1.5954189, 0.2100409, -2), (-1.5954189, -0.2100409, -2), (-1.4866937, -0.6158087, -2), (-1.2766529, -0.9796102, -2), (-0.9796102, -1.2766529, -2), (-0.6158087, -1.4866937, -2), (-0.2100409, -1.5954189, -2), (0.2100409, -1.5954189, -2), (0.6158087, -1.4866937, -2), (0.9796102, -1.2766529, -2), (1.2766529, -0.9796102, -2), (1.4866937, -0.6158087, -2), (1.5954189, -0.2100409, -2), (1.5954189, 0.2100409, 2), (1.4866937, 0.6158087, 2), (1.2766529, 0.9796102, 2), (0.9796102, 1.2766529, 2), (0.6158087, 1.4866937, 2), (0.2100409, 1.5954189, 2), (-0.2100409, 1.5954189, 2), (-0.6158087, 1.4866937, 2), (-0.9796102, 1.2766529, 2), (-1.2766529, 0.9796102, 2), (-1.4866937, 0.6158087, 2), (-1.5954189, 0.2100409, 2), (-1.5954189, -0.2100409, 2), (-1.4866937, -0.6158087, 2), (-1.2766529, -0.9796102, 2), (-0.9796102, -1.2766529, 2), (-0.6158087, -1.4866937, 2), (-0.2100409, -1.5954189, 2), (0.2100409, -1.5954189, 2), (0.6158087, -1.4866937, 2), (0.9796102, -1.2766529, 2), (1.2766529, -0.9796102, 2), (1.4866937, -0.6158087, 2), (1.5954189, -0.2100409, 2)]
                 uniform token purpose = "guide"
-                double radius = 0.016
+                uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
+                double3 xformOp:scale:cookScale = (0.01, 0.01, 0.01)
                 double3 xformOp:translate = (0, 0, 0)
-                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+                double3 xformOp:translate:cookCentroid = (0, 0, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:translate:cookCentroid", "xformOp:scale:cookScale"]
             }
         }
 
@@ -1540,20 +1551,31 @@ def Xform "World"
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             }
 
-            def Cylinder "collision_8" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+            def Mesh "collision_8" (
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI"]
+                customData = {
+                    dictionary exowatt = {
+                        string cook = "Cylinder r 16.000 mm h 40.000 mm axis Z as its convex hull: an equal-area 24-gon prism (largest radial deviation 0.092 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset the cylinder automatic value 0.640 mm)"
+                    }
+                }
             )
             {
-                uniform token axis = "Z"
-                double height = 0.04
+                float3[] extent = [(-1.5954189, -1.5954189, -2), (1.5954189, 1.5954189, 2)]
+                int[] faceVertexCounts = [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 24, 24]
+                int[] faceVertexIndices = [0, 1, 25, 24, 1, 2, 26, 25, 2, 3, 27, 26, 3, 4, 28, 27, 4, 5, 29, 28, 5, 6, 30, 29, 6, 7, 31, 30, 7, 8, 32, 31, 8, 9, 33, 32, 9, 10, 34, 33, 10, 11, 35, 34, 11, 12, 36, 35, 12, 13, 37, 36, 13, 14, 38, 37, 14, 15, 39, 38, 15, 16, 40, 39, 16, 17, 41, 40, 17, 18, 42, 41, 18, 19, 43, 42, 19, 20, 44, 43, 20, 21, 45, 44, 21, 22, 46, 45, 22, 23, 47, 46, 23, 0, 24, 47, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
                 rel material:binding:physics = </World/SettingLooks/phys_fitting_blue> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                uniform token physics:approximation = "convexHull"
+                custom float physxCollision:contactOffset = 0.00064
+                point3f[] points = [(1.5954189, 0.2100409, -2), (1.4866937, 0.6158087, -2), (1.2766529, 0.9796102, -2), (0.9796102, 1.2766529, -2), (0.6158087, 1.4866937, -2), (0.2100409, 1.5954189, -2), (-0.2100409, 1.5954189, -2), (-0.6158087, 1.4866937, -2), (-0.9796102, 1.2766529, -2), (-1.2766529, 0.9796102, -2), (-1.4866937, 0.6158087, -2), (-1.5954189, 0.2100409, -2), (-1.5954189, -0.2100409, -2), (-1.4866937, -0.6158087, -2), (-1.2766529, -0.9796102, -2), (-0.9796102, -1.2766529, -2), (-0.6158087, -1.4866937, -2), (-0.2100409, -1.5954189, -2), (0.2100409, -1.5954189, -2), (0.6158087, -1.4866937, -2), (0.9796102, -1.2766529, -2), (1.2766529, -0.9796102, -2), (1.4866937, -0.6158087, -2), (1.5954189, -0.2100409, -2), (1.5954189, 0.2100409, 2), (1.4866937, 0.6158087, 2), (1.2766529, 0.9796102, 2), (0.9796102, 1.2766529, 2), (0.6158087, 1.4866937, 2), (0.2100409, 1.5954189, 2), (-0.2100409, 1.5954189, 2), (-0.6158087, 1.4866937, 2), (-0.9796102, 1.2766529, 2), (-1.2766529, 0.9796102, 2), (-1.4866937, 0.6158087, 2), (-1.5954189, 0.2100409, 2), (-1.5954189, -0.2100409, 2), (-1.4866937, -0.6158087, 2), (-1.2766529, -0.9796102, 2), (-0.9796102, -1.2766529, 2), (-0.6158087, -1.4866937, 2), (-0.2100409, -1.5954189, 2), (0.2100409, -1.5954189, 2), (0.6158087, -1.4866937, 2), (0.9796102, -1.2766529, 2), (1.2766529, -0.9796102, 2), (1.4866937, -0.6158087, 2), (1.5954189, -0.2100409, 2)]
                 uniform token purpose = "guide"
-                double radius = 0.016
+                uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
+                double3 xformOp:scale:cookScale = (0.01, 0.01, 0.01)
                 double3 xformOp:translate = (0, 0, 0)
-                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+                double3 xformOp:translate:cookCentroid = (0, 0, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:translate:cookCentroid", "xformOp:scale:cookScale"]
             }
         }
 
@@ -1682,20 +1704,31 @@ def Xform "World"
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
             }
 
-            def Cylinder "collision_8" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+            def Mesh "collision_8" (
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI"]
+                customData = {
+                    dictionary exowatt = {
+                        string cook = "Cylinder r 16.000 mm h 40.000 mm axis Z as its convex hull: an equal-area 24-gon prism (largest radial deviation 0.092 mm at world size), points x100 about the centroid + scale op 1/100 (tasks/kit/roundhull.py; contact offset the cylinder automatic value 0.640 mm)"
+                    }
+                }
             )
             {
-                uniform token axis = "Z"
-                double height = 0.04
+                float3[] extent = [(-1.5954189, -1.5954189, -2), (1.5954189, 1.5954189, 2)]
+                int[] faceVertexCounts = [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 24, 24]
+                int[] faceVertexIndices = [0, 1, 25, 24, 1, 2, 26, 25, 2, 3, 27, 26, 3, 4, 28, 27, 4, 5, 29, 28, 5, 6, 30, 29, 6, 7, 31, 30, 7, 8, 32, 31, 8, 9, 33, 32, 9, 10, 34, 33, 10, 11, 35, 34, 11, 12, 36, 35, 12, 13, 37, 36, 13, 14, 38, 37, 14, 15, 39, 38, 15, 16, 40, 39, 16, 17, 41, 40, 17, 18, 42, 41, 18, 19, 43, 42, 19, 20, 44, 43, 20, 21, 45, 44, 21, 22, 46, 45, 22, 23, 47, 46, 23, 0, 24, 47, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
                 rel material:binding:physics = </World/SettingLooks/phys_fitting_orange> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                uniform token physics:approximation = "convexHull"
+                custom float physxCollision:contactOffset = 0.00064
+                point3f[] points = [(1.5954189, 0.2100409, -2), (1.4866937, 0.6158087, -2), (1.2766529, 0.9796102, -2), (0.9796102, 1.2766529, -2), (0.6158087, 1.4866937, -2), (0.2100409, 1.5954189, -2), (-0.2100409, 1.5954189, -2), (-0.6158087, 1.4866937, -2), (-0.9796102, 1.2766529, -2), (-1.2766529, 0.9796102, -2), (-1.4866937, 0.6158087, -2), (-1.5954189, 0.2100409, -2), (-1.5954189, -0.2100409, -2), (-1.4866937, -0.6158087, -2), (-1.2766529, -0.9796102, -2), (-0.9796102, -1.2766529, -2), (-0.6158087, -1.4866937, -2), (-0.2100409, -1.5954189, -2), (0.2100409, -1.5954189, -2), (0.6158087, -1.4866937, -2), (0.9796102, -1.2766529, -2), (1.2766529, -0.9796102, -2), (1.4866937, -0.6158087, -2), (1.5954189, -0.2100409, -2), (1.5954189, 0.2100409, 2), (1.4866937, 0.6158087, 2), (1.2766529, 0.9796102, 2), (0.9796102, 1.2766529, 2), (0.6158087, 1.4866937, 2), (0.2100409, 1.5954189, 2), (-0.2100409, 1.5954189, 2), (-0.6158087, 1.4866937, 2), (-0.9796102, 1.2766529, 2), (-1.2766529, 0.9796102, 2), (-1.4866937, 0.6158087, 2), (-1.5954189, 0.2100409, 2), (-1.5954189, -0.2100409, 2), (-1.4866937, -0.6158087, 2), (-1.2766529, -0.9796102, 2), (-0.9796102, -1.2766529, 2), (-0.6158087, -1.4866937, 2), (-0.2100409, -1.5954189, 2), (0.2100409, -1.5954189, 2), (0.6158087, -1.4866937, 2), (0.9796102, -1.2766529, 2), (1.2766529, -0.9796102, 2), (1.4866937, -0.6158087, 2), (1.5954189, -0.2100409, 2)]
                 uniform token purpose = "guide"
-                double radius = 0.016
+                uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
+                double3 xformOp:scale:cookScale = (0.01, 0.01, 0.01)
                 double3 xformOp:translate = (0, 0, 0)
-                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+                double3 xformOp:translate:cookCentroid = (0, 0, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:translate:cookCentroid", "xformOp:scale:cookScale"]
             }
         }
     }

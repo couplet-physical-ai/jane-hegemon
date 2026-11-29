@@ -31,7 +31,7 @@
  "scene_sha256": {
   "mjcf": "4c3ffce591c1635addc6ea6c25f150f74f54d73d9e12088eb4f9625a03b6fbc9",
   "usd": "f7c084fe32726617e7e1e85a1d74fd1fb4f9702e9851f6eb417712282e570c4b",
-  "isaac": "97fbc2f766c7e0b98f46f855984d7b27bc1ae5335ef745d7ed19a62d680f0961"
+  "isaac": "a1468e464ab3a097e6b3ac14b1908275d4eff4200fcc361ac7f5096db028e5ec"
  },
  "routine": "tasks.T308.routine:Routine",
  "gt": "tasks.T308.gt:score",
