@@ -194,6 +194,11 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
     # other collider author (their own offsets stay); task.json "offset_floor": false keeps the package as before
     from . import offsetfloor as OFL   # noqa: PLC0415
     print("offset floor:", json.dumps(OFL.apply(stage, tj)))
+    # lineage-12 world change (jh-l12-tubes): Cylinder colliders become their faithful x100 convex hulls (PhysX's
+    # convex-core cylinder misses contact against boxes thinner than 1 % of their largest side); after the floor, which
+    # models analytic shapes only and must see the Cylinder; task.json "round_hull": false keeps the package as before
+    from . import roundhull as RH   # noqa: PLC0415
+    print("round hull:", json.dumps(RH.apply(stage, tj)))
     for lname, spec in sorted(((ir.get("other") or {}).get("light") or {}).items()):
         _lux(stage, f"/World/Lights/{lname}", spec)
     dst.customLayerData = {"exowatt:task": tdir.name, "doc": f"tasks/{tdir.name} setting (tasks.kit.build from scene.orb); do not hand-edit",
