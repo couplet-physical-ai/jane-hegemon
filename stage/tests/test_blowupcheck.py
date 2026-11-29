@@ -973,5 +973,157 @@ class CatchUp(unittest.TestCase):
         self.assertAlmostEqual(BC.HOLD_KICK_RAD_S / (BC.CATCHUP_MARGIN * BC.OMEGA_N_RAD_S[4]), 0.0244, places=4)
 
 
+class StillFreeze(unittest.TestCase):
+    """v2 criterion 3 bounded (criterion 14, jh-l12-freezefix Nov 29): a both-arm frozen window is decisive only when an
+    arm was commanded to move over it, its command is unknown, a watched prop's transform stops while PhysX says it
+    moves, or the server log has the non-finite line; a robot at rest commanded still is a pointer (m.still_freezes).
+    v1 is unchanged."""
+    FROZEN = "robot frozen for"
+
+    def _scan(self, d: Path, name="t917_still_freeze_exec", mutate=None, key="v2", log=None, server=SERVER_OK):
+        ep = _ep(d, name, server, mutate)
+        _digest_v3(ep)
+        if log is not None:
+            (ep / "episode.log").write_text(log)
+        return BC.scan(ep, key=key)
+
+    def _frozen(self, s):
+        return [w for w in s["why"] if w.startswith(self.FROZEN)]
+
+    def test_t917_recorded_rest_is_a_pointer_not_a_blowup(self):
+        # regress set7 T917 s960106 (lab 559f33f): both arms parked, q_cmd and g_cmd constant, 24.10-26.17 s
+        with tempfile.TemporaryDirectory() as d:
+            s1 = self._scan(Path(d) / "a", key=None)
+            self.assertEqual(s1["verdict"], "blowup")                  # v1: unchanged
+            self.assertEqual(self._frozen(s1), ["robot frozen for 2.07 s (every joint, torque and finger reading "
+                                                "bit-identical)"])
+            self.assertNotIn("still_freezes", s1["m"])
+            s2 = self._scan(Path(d) / "b")
+            self.assertEqual(s2["verdict"], "ok", s2["why"])
+            self.assertAlmostEqual(s2["m"]["robot_frozen_s"], 2.067, places=3)
+            self.assertEqual(s2["m"]["robot_frozen_moving_s"], 0.0)
+            for side in ("left", "right"):
+                sf = s2["m"]["still_freezes"][side]
+                self.assertEqual((sf["events"], sf["t"], sf["source"]), (1, 24.1, "commanded q per frame"))
+                self.assertAlmostEqual(sf["max_s"], 2.067, places=3)
+            self.assertTrue(any(p.startswith("robot at rest (still freeze, not a blow-up): both arms unchanged at the "
+                                             "recorded resolution for 2.07 s from t 24.1 s") for p in s2["m"]["pointers"]),
+                            s2["m"]["pointers"])
+            rows = [{"task": "T917", "blowup_check": s2}]
+            self.assertEqual(BC.transients_by_task(rows)["T917"]["still_freezes"]["left"],
+                             {"episodes": 1, "events": 1, "max_s": 2.067})
+
+    @staticmethod
+    def _in_window(fr):
+        return 24.1 <= fr["t"] <= 26.17
+
+    def test_frozen_while_commanded_to_move_is_invalid(self):
+        def plan(tr, res):         # the left arm's command streams a plan (J2 +0.6 rad over 1.5 s); the readings stay frozen
+            for fr in tr["exec"]:
+                if self._in_window(fr) and fr["t"] >= 24.4:
+                    qc = list(fr["left_q_cmd"])
+                    qc[1] = round(qc[1] + 0.4 * (fr["t"] - 24.4), 4)
+                    fr["left_q_cmd"] = qc
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", mutate=plan)
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertEqual(s["reason"], BC.REASON_PHYSICS)
+            w = self._frozen(s)
+            self.assertEqual(len(w), 1, s["why"])
+            self.assertIn("from t 24.10 s while the left arm was commanded to move (its commanded J2 target moved 0.", w[0])
+            self.assertAlmostEqual(s["m"]["robot_frozen_moving_s"], 2.067, places=3)
+            self.assertEqual(s["m"]["still_freezes"], {})
+
+    def test_small_command_steps_inside_the_resting_band_stay_still(self):
+        def anchor(tr, res):       # a plan start re-anchored to the measured pose: a step of the resting error (0.005 rad)
+            for fr in tr["exec"]:
+                if self._in_window(fr) and fr["t"] >= 25.0:
+                    qc = list(fr["right_q_cmd"])
+                    qc[1] = round(qc[1] + 0.005, 4)
+                    fr["right_q_cmd"] = qc
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", mutate=anchor)
+            self.assertEqual(s["verdict"], "ok", s["why"])
+            self.assertIn("right", s["m"]["still_freezes"])
+
+    def test_gripper_target_moving_while_frozen_is_invalid(self):
+        def grip(tr, res):
+            for fr in tr["exec"]:
+                if self._in_window(fr) and fr["t"] >= 25.0:
+                    fr["right_g_cmd"] = 0.0
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", mutate=grip)
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertIn("while the right arm was commanded to move (its gripper target moved 40.0 mm by t 25.00 s)",
+                          self._frozen(s)[0])
+
+    def test_stale_watched_prop_or_the_physx_line_keeps_it_invalid(self):
+        def stale(tr, res):        # PhysX says the box moves at 0.3 m/s, its pose is not being written
+            for e in tr["trace"]:
+                e["w"] = {"box": [0.4, -0.3, 0.83]}
+                e["wv"] = {"box": 0.3 if self._in_window(e) else 0.0}
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", mutate=stale)
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertIn("and w:box read an unchanged pose at t 24.13-24.23 s while its PhysX speed read 0.30 / 0.30 m/s",
+                          self._frozen(s)[0])
+            s = self._scan(Path(d) / "b", server=SERVER_OK + [WARN_LINE])
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertIn("with 1 'Invalid PhysX transform' line(s) in the server log", self._frozen(s)[0])
+
+    def test_original_fixture_without_a_command_source_stays_invalid(self):
+        # the criterion's own fixture (test_robot_frozen): an L11 P4a frame copied over 35 frames, no q_cmd, no move log
+        def freeze(tr, res):
+            ex = tr["exec"]
+            for i in range(10, 45):
+                ex[i] = {**ex[10], "t": ex[i]["t"]}
+        with tempfile.TemporaryDirectory() as d:
+            for k, key in enumerate((None, "v1", "v2")):
+                s = self._scan(Path(d) / str(k), name="p4a_ok", mutate=freeze, key=key)
+                self.assertEqual(s["verdict"], "blowup", key)
+                self.assertGreaterEqual(s["m"]["robot_frozen_s"], 1.0)
+                self.assertEqual(len(self._frozen(s)), 1, s["why"])
+            self.assertIn("and the left arm's command is unknown (gap: no episode.log)", self._frozen(s)[0])
+
+    def test_move_log_proxy(self):
+        # the T917 frames without their commanded q (an older tree): the routine's move log is the command source
+        def proxy(tr, res):
+            tr["exec"] = [{k: v for k, v in fr.items() if not k.endswith("_cmd")} for fr in tr["exec"] if 24.0 <= fr["t"] <= 26.25]
+        head = ("x EPISODE T917/nominal scripted seed 960106\n"
+                "x lab_autonomy.transfer [t=22.57] plan {'label': 'park right', 'side': 'right', 'waypoints': 2, 'duration': 1.1}\n"
+                "x lab_autonomy.transfer [t=23.70] plan {'label': 'park right', 'side': 'right', 'waypoints': 2, 'duration': 0.12}\n"
+                "x lab_autonomy.transfer [t=26.17] plan {'label': 'look again', 'side': 'left', 'waypoints': 2, 'duration': 1.23}\n")
+        plan = "x lab_autonomy.transfer [t={t}] plan {{'label': 'go', 'side': 'left', 'waypoints': 2, 'duration': {d}}}\n"
+        close = "x lab_autonomy.transfer [t={t}] close {{'side': 'right', 'finger': 0.01}}\n"
+        with tempfile.TemporaryDirectory() as d:
+            cases = {"as recorded (moves end before, the next starts at its last frame)": (head, "ok"),
+                     "a plan inside": (head + plan.format(t=24.5, d=1.0), "blowup"),
+                     "a plan ending 0.05 s into it": (head + plan.format(t=23.0, d=1.15), "ok"),
+                     "a close inside": (head + close.format(t=25.0), "blowup"),
+                     "a close at its last frame": (head + close.format(t=26.1), "ok"),
+                     "scripted, no move line": ("x EPISODE T917/nominal scripted seed 960106\n", "ok"),
+                     "no log": (None, "blowup")}
+            for k, (log, want) in cases.items():
+                s = self._scan(Path(d) / str(len(k)) / k[:8].replace(" ", "_"), mutate=proxy, log=log)
+                self.assertEqual(s["verdict"], want, (k, s["why"]))
+                self.assertEqual(bool(self._frozen(s)), want == "blowup", (k, s["why"]))
+                if want == "ok":
+                    self.assertEqual(s["m"]["still_freezes"]["left"]["source"], "move log", k)
+            s = self._scan(Path(d) / "why", mutate=proxy, log=head + plan.format(t=24.5, d=1.0))
+            self.assertIn("while the left arm was commanded to move (a planned move at 24.50-25.50 s in its move log)",
+                          self._frozen(s)[0])
+            s = self._scan(Path(d) / "gap", mutate=proxy)
+            self.assertIn("and the left arm's command is unknown (gap: no episode.log)", self._frozen(s)[0])
+
+    def test_windows(self):
+        ex = [{"t": round(k / 30, 4), "left_q": [0.0], "right_q": [0.0], "left_tau": [0.0], "right_tau": [0.0],
+               "left_g": 0.0, "right_g": 0.0} for k in range(100)]
+        for k in range(40, 45):
+            ex[k] = {**ex[k], "left_q": [0.001 * k]}
+        self.assertEqual(BC.frozen_windows(ex), [(0, 39), (45, 99)])
+        self.assertEqual(BC.frozen_windows(ex[:31]), [(0, 30)])        # exactly 1.0 s
+        self.assertEqual(BC.frozen_windows(ex[:30]), [])
+
+
 if __name__ == "__main__":
     unittest.main()

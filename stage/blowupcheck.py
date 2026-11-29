@@ -102,6 +102,22 @@ An episode whose check cannot run (no digest, no server log) is apparatus-invali
    falling body is gravity's). The bound is loose during fast transit moves (L11/L12 cells: summed J1-J5 up to ~8 rad/s,
    i.e. above the 5 m/s speed criterion) and tight while the arms hold or move slowly (median 0.2-0.7 rad/s); a
    forward-kinematics hand path (the lab tree's URDF + trace rig) would tighten it (named gap).
+14. CRITERION 3 BOUNDED: A ROBOT AT REST IS NOT A FREEZE (jh-l12-freezefix, Nov 29; l12-world/freezefix.md). The
+   executor frames are rounded before they are written (q and q_cmd 1e-4 rad, torque 0.01 N m, finger 1e-4 m), and on
+   the L12 lab (drive and gravity feed-forward applied at every TGS iteration, 480 Hz / 64 iterations) an arm commanded
+   still comes to an exact rest at that resolution while the simulation steps (t advances; it answers its next command
+   in the same frame): L12 deep audit 103 of 238 episodes, at the routine's own waits. Under v2 each frozen window
+   (criterion 3, >= FREEZE_S) is judged by what each arm was COMMANDED to do over it (frozen_command): with the
+   commanded q per frame, a joint target moving more than FREEZE_CMD_RAD from its value at the window's start, or the
+   gripper target more than FREEZE_GRIP_CMD_M, is a commanded move (a re-anchored plan start steps the target by the
+   resting error only, <= 0.006 rad); with the move-log proxy, a `plan` / `linear` move or a `close` / `open` line of
+   that arm overlapping the window by FREEZE_CMD_OVERLAP_S or more; neither source: unknown. The window stays
+   DECISIVE when an arm was commanded to move, when an arm's command is unknown (fail loud, as v1), when a watched prop
+   reads an unchanged pose over two consecutive samples inside it while its PhysX speed `wv` reads PROP_STALE_MPS or
+   more at both (a moving body whose transform is not being written: the non-finite signature), or when the server log
+   has an "Invalid PhysX transform" line. Otherwise it is a STILL FREEZE: `m.still_freezes` (per arm side: events,
+   max_s, t, total_s, source) and a pointer in every row, never decisive. `m.robot_frozen_s` keeps its meaning (the
+   longest window); `m.robot_frozen_moving_s` = the longest decisive one.
 Without v2 (absent or v1): every row, measure and digest exactly as before.
 No limit is put on any robot or simulator: this only reads what the episode recorded.
 Stdlib only.
@@ -119,6 +135,10 @@ WARN = "Invalid PhysX transform"
 DIGEST_MAX_BYTES = 64_000          # the digest's text (hits + head + tail) at most this; counts cover the whole log
 SPEED_MPS = 5.0
 FREEZE_S = 1.0
+FREEZE_CMD_RAD = 0.01              # v2 criterion 3: a joint target moving this far inside a frozen window, or ...
+FREEZE_GRIP_CMD_M = 0.002          # ... the gripper target this far: the arm was commanded to move (q_cmd per frame)
+FREEZE_CMD_OVERLAP_S = 0.1         # ... move-log proxy: a move / close / open of the arm overlapping the window this
+PROP_STALE_MPS = 0.05              # ... a watched prop whose pose repeats while its PhysX speed reads this (5 mm/10 Hz)
 FAR_M = 3.0
 OFF_TABLE_FROM_M = 0.30            # a prop this far above the floor at the start was on a table, shelf or bench
 ON_FLOOR_M = 0.12                  # ... and this close to the floor later is off it
@@ -150,6 +170,7 @@ CLOSING_WINDOW_S = 0.25            # B': a kick within this of the same hand's f
 CLOSING_FALL_M = 0.003             # ... by more than this is a closing-hand transient (pointer), not a kick
 EPISODE_LINE = re.compile(r"EPISODE \S+ (\w+) seed")
 MOVE_LINE = re.compile(r"\[t=([\d.]+)\] (?:plan|linear) \{.*?'side': '(left|right)'.*?'duration': ([\d.]+)")
+GRIP_LINE = re.compile(r"\[t=([\d.]+)\] (?:close|open) \{.*?'side': '(left|right)'")
 POINTER_WINDOW_S = 0.17            # finger forced open / torque jump: over this window (5 frames) on a holding arm
 TAU_JUMP_NM = 10.0                 # pointer: a joint's torque changing this much within the window while its arm holds
                                    # (L11 max 9.2 N m: gripper closes and contacts move the holding torques by several)
@@ -806,6 +827,123 @@ def unexplained(ser: dict, ex: list, m: dict) -> list[str]:
     return out
 
 
+def frozen_windows(ex: list) -> list:
+    """Criterion 3's windows: [(i0, i1)] executor frame index ranges over which every reading of both arms (EXEC_KEYS)
+    is bit-identical frame to frame, each lasting FREEZE_S or longer (ex[i1].t - ex[i0].t, as v1 measures it)."""
+    out, i0 = [], None
+    for i in range(1, len(ex)):
+        a, b = ex[i - 1], ex[i]
+        same = all(b.get(k) == a.get(k) for k in EXEC_KEYS) and any(a.get(k) is not None for k in EXEC_KEYS)
+        if same and i0 is None:
+            i0 = i - 1
+        if i0 is not None and (not same or i == len(ex) - 1):
+            i1 = i if same else i - 1
+            if ex[i1]["t"] - ex[i0]["t"] >= FREEZE_S:
+                out.append((i0, i1))
+            i0 = None
+    return out
+
+
+def grip_commands(log_text: str | None) -> dict:
+    """The routine's gripper commands from its move log: {side: [t]} (`close` / `open` lines)."""
+    out: dict = {"left": [], "right": []}
+    for t, side in GRIP_LINE.findall(log_text or ""):
+        out[side].append(float(t))
+    return out
+
+
+def frozen_command(ex: list, i0: int, i1: int, side: str, moves: dict | None, coverage: str | None,
+                   grips: dict | None = None) -> tuple[str, str]:
+    """v2 criterion 3: what `side` was COMMANDED to do over the frozen window ex[i0..i1]. -> ("move", what) |
+    ("still", source) | ("unknown", the gap). Source as the kick check: the commanded q per frame when every frame
+    carries it, else the move-log proxy."""
+    t0, t1 = ex[i0]["t"], ex[i1]["t"]
+    if ex and all(isinstance(f.get(f"{side}_q_cmd"), list) for f in ex):
+        c0, g0 = ex[i0][f"{side}_q_cmd"], _num(ex[i0].get(f"{side}_g_cmd"))
+        best, bj, bt, gbest, gt = 0.0, None, None, 0.0, None
+        for f in ex[i0:i1 + 1]:
+            for j, (x, y) in enumerate(zip(c0[:6], f[f"{side}_q_cmd"][:6])):
+                x, y = _num(x), _num(y)
+                if x is not None and y is not None and abs(y - x) > best:
+                    best, bj, bt = abs(y - x), j + 1, f["t"]
+            g = _num(f.get(f"{side}_g_cmd"))
+            if g0 is not None and g is not None and abs(g - g0) > gbest:
+                gbest, gt = abs(g - g0), f["t"]
+        if best > FREEZE_CMD_RAD:
+            return "move", f"its commanded J{bj} target moved {best:.3f} rad by t {bt:.2f} s"
+        if gbest > FREEZE_GRIP_CMD_M:
+            return "move", f"its gripper target moved {1000 * gbest:.1f} mm by t {gt:.2f} s"
+        return "still", "commanded q per frame"
+    if moves is None:
+        return "unknown", coverage or "gap: no command source"
+    spans = [(a, b, "planned move") for a, b in moves.get(side) or []]
+    spans += [(g, g + FREEZE_CMD_OVERLAP_S, "gripper command") for g in (grips or {}).get(side) or []]
+    for a, b, what in spans:
+        if min(b, t1) - max(a, t0) >= FREEZE_CMD_OVERLAP_S - 1e-9:
+            return "move", f"a {what} at {a:.2f}-{b:.2f} s in its move log"
+    return "still", "move log"
+
+
+def stale_props(trace: list, t0: float, t1: float) -> str | None:
+    """v2 criterion 3: a watched prop whose pose (`w`) is bit-identical across two consecutive 10 Hz samples inside
+    [t0, t1] while its PhysX speed (`wv`) reads PROP_STALE_MPS or more at both: a body PhysX says is moving whose
+    transform is not being written. -> the first such, named, or None."""
+    smp = [e for e in trace or [] if isinstance(e.get("t"), (int, float)) and t0 - 1e-9 <= e["t"] <= t1 + 1e-9]
+    for a, b in zip(smp, smp[1:]):
+        for n, p in (a.get("w") or {}).items():
+            q = (b.get("w") or {}).get(n)
+            va, vb = _num((a.get("wv") or {}).get(n)), _num((b.get("wv") or {}).get(n))
+            if _xyz(p) and p == q and va is not None and vb is not None and min(va, vb) >= PROP_STALE_MPS:
+                return f"w:{n} read an unchanged pose at t {a['t']:.2f}-{b['t']:.2f} s while its PhysX speed read " \
+                       f"{va:.2f} / {vb:.2f} m/s"
+    return None
+
+
+def freeze_verdict(ex: list, trace: list, moves: dict | None, coverage: str | None, log_text: str | None,
+                   physx_invalid: int = 0) -> dict:
+    """v2 criterion 3 bounded (criterion 14): every frozen window judged by what the arms were commanded to do.
+    -> {"why": the decisive line or None, "decisive_s": the longest decisive window, "still": {side: {...}}}."""
+    grips = grip_commands(log_text)
+    dec, still = None, {}
+    for i0, i1 in frozen_windows(ex):
+        t0, t1 = ex[i0]["t"], ex[i1]["t"]
+        dur = t1 - t0
+        cmd = {s: frozen_command(ex, i0, i1, s, moves, coverage, grips) for s in ("left", "right")}
+        because = [f"while the {s} arm was commanded to move ({w})" for s, (k, w) in cmd.items() if k == "move"]
+        because += [f"and the {s} arm's command is unknown ({w})" for s, (k, w) in cmd.items() if k == "unknown"]
+        sp = stale_props(trace, t0, t1)
+        if sp:
+            because.append(f"and {sp}")
+        if physx_invalid:
+            because.append(f"with {physx_invalid} 'Invalid PhysX transform' line(s) in the server log")
+        if because:
+            if dec is None or dur > dec[0]:
+                dec = (dur, t0, "; ".join(because))
+            continue
+        for s, (_k, src) in cmd.items():
+            e = still.setdefault(s, {"events": 0, "max_s": 0.0, "t": None, "total_s": 0.0, "source": src})
+            e["events"] += 1
+            e["total_s"] = round(e["total_s"] + dur, 3)
+            if dur > e["max_s"]:
+                e["max_s"], e["t"] = round(dur, 3), round(t0, 3)
+    why = None
+    if dec is not None:
+        why = (f"robot frozen for {dec[0]:.2f} s (every joint, torque and finger reading bit-identical) from t "
+               f"{dec[1]:.2f} s {dec[2]}")
+    return {"why": why, "decisive_s": round(dec[0], 3) if dec else 0.0, "still": still}
+
+
+def still_freeze_pointer(still: dict) -> str | None:
+    """The pointer line for the still freezes (v2 criterion 14), or None."""
+    if not still:
+        return None
+    e = max(still.values(), key=lambda x: x["max_s"])
+    srcs = ", ".join(sorted({f"{s}: {x['source']}" for s, x in still.items()}))
+    return (f"robot at rest (still freeze, not a blow-up): both arms unchanged at the recorded resolution for "
+            f"{e['max_s']:.2f} s from t {e['t']} s, commanded still ({e['events']} window(s), "
+            f"{e['total_s']:.2f} s in all; {srcs})")
+
+
 def transients_by_task(rows: list) -> dict:
     """Ruling B' condition 1: the closing-hand transients of a set of lane rows (each row's `blowup_check`), per task and
     arm: {task: {side: {"episodes": n, "events": n, "max_rad_s": v}}}, plus the kick-check coverage gaps per task
@@ -824,6 +962,12 @@ def transients_by_task(rows: list) -> dict:
             if c and str(c).startswith("gap"):
                 g = out.setdefault(task, {}).setdefault("gaps", {})
                 g[c] = g.get(c, 0) + 1
+        for side, sf in (m.get("still_freezes") or {}).items():   # v2 rows only: robots at rest (criterion 14)
+            e = out.setdefault(task, {}).setdefault("still_freezes", {}).setdefault(
+                side, {"episodes": 0, "events": 0, "max_s": 0.0})
+            e["episodes"] += 1
+            e["events"] += int(sf.get("events") or 0)
+            e["max_s"] = max(e["max_s"], float(sf.get("max_s") or 0.0))
         for side, cu in (m.get("catch_up_events") or {}).items():  # v2 rows only: the flagged catch-ups
             e = out.setdefault(task, {}).setdefault("catch_up_events", {}).setdefault(
                 side, {"episodes": 0, "events": 0, "max_rad_s": 0.0})
@@ -920,14 +1064,24 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac", k
         else:
             start = None
     m["robot_frozen_s"] = round(best, 3)
-    if best >= FREEZE_S:
-        why.append(f"robot frozen for {best:.2f} s (every joint, torque and finger reading bit-identical)")
     log = _read(d / "episode.log")
-    rm = robot_measures(ex, *planned_moves(log), reversal=v2, catchup=v2)  # 6. the robot's own frames vs the commands
+    moves, coverage = planned_moves(log)
+    if v2:                                    # 14. decisive only with the robot commanded to move (or unknown)
+        fz = freeze_verdict(ex, tr.get("trace") or [], moves, coverage, log, int(m.get("physx_invalid_lines") or 0)) \
+            if best >= FREEZE_S else {"why": None, "decisive_s": 0.0, "still": {}}
+        m["robot_frozen_moving_s"] = fz["decisive_s"]
+        m["still_freezes"] = fz["still"]
+        if fz["why"]:
+            why.append(fz["why"])
+    elif best >= FREEZE_S:
+        why.append(f"robot frozen for {best:.2f} s (every joint, torque and finger reading bit-identical)")
+    rm = robot_measures(ex, moves, coverage, reversal=v2, catchup=v2)  # 6. the robot's own frames vs the commands
     m.update(rm)
     why += robot_problems(rm)
     task = str(res.get("task") or "") or None
     pointers = robot_pointers(rm, task)
+    if v2 and still_freeze_pointer(m.get("still_freezes")):
+        pointers.append(still_freeze_pointer(m["still_freezes"]))
     if v2 and (m.get("physx_error_classes") or {}).get("physx_error_other"):
         pointers.append(f"{m['physx_error_classes']['physx_error_other']} other PhysX [Error] line(s) in the server log")
     m["pointers"] = pointers
