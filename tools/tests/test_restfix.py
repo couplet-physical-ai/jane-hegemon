@@ -120,7 +120,10 @@ class TestFixes(Base):
         self.assertNotIn("rpy_deg", jam)
         self.assertEqual(jam["jitter_xy"], [0.004, 0.004])                       # the spread is never changed
         self.assertEqual(L["items"]["box"]["at"], [0.46, 0.0, 0.811])
-        self.assertEqual(t["challenges"], TASK["challenges"])                    # text is never touched
+        self.assertEqual(t["challenges"], [{"condition": "v:jam", "what": "it hangs tilted on the lip " + F.TIP_NOTE}])
+        self.assertEqual((agg["tip_condition_texts_noted"], agg["tip_conditions_without_text"]), (1, 0))
+        for w in ("authored", "start pose", "start_pose"):                       # neutral world text (overseer)
+            self.assertNotIn(w, F.TIP_NOTE.lower())
 
     def test_style_kept_and_dry_run(self):
         tj = self.put(TASK, indent=2)
@@ -139,6 +142,9 @@ class TestFixes(Base):
         recs = [rec("T000", c, [still("box", [0.46, 0.0, 0.811])]) for c in TASK["conditions"]]
         agg, _ = F.run(self.pk, self.detail(recs), write=True)
         self.assertEqual((agg["packages_fixed"], agg["packages_unchanged"], agg["rows_needing_a_fix"]), (0, 1, 0))
+        t = json.loads((self.pk / "T000" / "task.json").read_text())
+        self.assertEqual(t["challenges"][0]["what"].count(F.TIP_NOTE), 1)                # noted once
+        self.assertEqual(F.note_tip_conditions(t, ["v:jam"]), (0, 0))                     # idempotent
 
     def test_grid(self):
         self.assertEqual(F.grid(0.0004999), 0.0005)

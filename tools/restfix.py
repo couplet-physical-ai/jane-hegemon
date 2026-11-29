@@ -6,7 +6,9 @@
 
 It reads tools/restcheck.py's per-body measurement of every (package, condition) (the 0600 file of
 `restcheck_remote.py --private-out`, or --detail JSON lines) and, from that measurement alone, corrects a task's START
-POSE in task.json `layout` (the item's `at`, `yaw_deg`, `rpy_deg`; nothing else: no physics, no setting layer, no text).
+POSE in task.json `layout` (the item's `at`, `yaw_deg`, `rpy_deg`; nothing else: no physics, no setting layer; the one
+text it touches is TIP_NOTE, appended to the `challenges` text of exactly the conditions whose item it set level (overseer
+08:2xZ Nov 29: a neutral world description, counted)).
 For sealed packages it never prints a task id, item, condition or path (--aggregate: fixed labels and counts only).
 
 The rule (each body of each (package, condition) record; a body whose settle 0 -> 1 s is under 0.25 mm and that creeps
@@ -201,7 +203,29 @@ def plan_package(task: dict, recs: dict[str, dict]) -> tuple[list[dict], list[st
     return edits, refusals, need
 
 
-def apply_edits(task: dict, edits: list[dict]) -> None:
+TIP_NOTE = "(The item rests level where it settled, not tilted.)"   # overseer 08:2xZ Nov 29: neutral world text, no construction words
+
+
+def note_tip_conditions(task: dict, conds: list[str]) -> tuple[int, int]:
+    """Append TIP_NOTE to the `challenges` text of each condition in `conds` (once; idempotent).
+    -> (texts noted, conditions with no challenge text)."""
+    noted, without = 0, 0
+    ch = [c for c in task.get("challenges") or [] if isinstance(c, dict)]
+    for cond in conds:
+        hits = [c for c in ch if c.get("condition") == cond and isinstance(c.get("what"), str)]
+        if not hits:
+            without += 1
+            continue
+        for c in hits:
+            if not c["what"].rstrip().endswith(TIP_NOTE):
+                c["what"] = c["what"].rstrip() + " " + TIP_NOTE
+                noted += 1
+    return noted, without
+
+
+def apply_edits(task: dict, edits: list[dict]) -> tuple[int, int]:
+    """Apply the start-pose edits; for a tip, note the conditions' text. -> (texts noted, tip conditions without text)."""
+    noted = without = 0
     for e in edits:
         key, ed = e["key"], e["edit"]
         lay = task["layout"]
@@ -212,6 +236,9 @@ def apply_edits(task: dict, edits: list[dict]) -> None:
             d["at"] = list(ed["at"])
             d["yaw_deg"] = ed["yaw_deg"]
             d.pop("rpy_deg", None)
+            n, w = note_tip_conditions(task, [c for c in e.get("rows") or [] if c != "nominal"])
+            noted, without = noted + n, without + w
+    return noted, without
 
 
 # ------------------------------------------------------------------------------------------------ main
@@ -222,7 +249,8 @@ def run(packages: Path, detail: Path, write: bool) -> tuple[dict, list[dict]]:
         by.setdefault(str(r.get("task")), {})[r.get("condition") or "nominal"] = r
     agg = {"packages_with_records": 0, "packages_fixed": 0, "packages_refused": 0, "packages_unchanged": 0,
            "rows_needing_a_fix": 0, "start_poses_edited": 0, "drop_lowered": 0, "drop_by_0_5_mm": 0, "drop_by_1_0_mm": 0,
-           "drop_by_other": 0, "tip_set_to_settled_level_pose": 0, "refusals": {k: 0 for k in REASONS}, "written": bool(write)}
+           "drop_by_other": 0, "tip_set_to_settled_level_pose": 0, "tip_condition_texts_noted": 0,
+           "tip_conditions_without_text": 0, "refusals": {k: 0 for k in REASONS}, "written": bool(write)}
     log = []
     for tid, rs in sorted(by.items()):
         agg["packages_with_records"] += 1
@@ -248,7 +276,9 @@ def run(packages: Path, detail: Path, write: bool) -> tuple[dict, list[dict]]:
         if not edits:
             agg["packages_unchanged"] += 1
             continue
-        apply_edits(task, edits)
+        n_noted, n_without = apply_edits(task, edits)
+        agg["tip_condition_texts_noted"] += n_noted
+        agg["tip_conditions_without_text"] += n_without
         if write:
             tj.write_text(dump_style(task, style))
         agg["packages_fixed"] += 1
@@ -274,6 +304,8 @@ def aggregate_text(agg: dict) -> str:
          f"  start poses edited: {int(agg['start_poses_edited'])} (drop lowered {int(agg['drop_lowered'])}: by 0.5 mm "
          f"{int(agg['drop_by_0_5_mm'])}, by 1.0 mm {int(agg['drop_by_1_0_mm'])}, by another amount {int(agg['drop_by_other'])}; "
          f"tip set to its settled level pose {int(agg['tip_set_to_settled_level_pose'])})",
+         f"  tip condition texts noted (the tip note appended): {int(agg['tip_condition_texts_noted'])}; tip conditions with no "
+         f"challenge text: {int(agg['tip_conditions_without_text'])}",
          "  refusals by reason: " + ", ".join(f"{k} {int(v)}" for k, v in agg["refusals"].items())]
     return "\n".join(L)
 
