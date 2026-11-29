@@ -137,9 +137,16 @@ class Screen(unittest.TestCase):
         want = {("T456", "reg", 940140): -3.5, ("T458", "hard", 940162): -3.8, ("T458", "hard", 940163): -2.7,
                 ("T461", "hard", 940160): -3.5, ("T461", "reg", 940141): -3.8, ("T474", "hard", 940160): -1.1,
                 ("T474", "hard", 940161): -2.7}
+        # The recorded spawns are lineage 7's layouts. Since then, the restcheck fixes (90513e4, overseer ruling 06:58Z
+        # Nov 29) re-authored T461's v:jam start pose to the settled level pose (at x 0.42 -> 0.4171, rpy removed), so
+        # the current package lays the pack 2.9 mm shorter. Lineage 7 laid it out from its authored x: put that back
+        # so the per-seed jitter, the dock and pose_dx_mm itself are still checked exactly against the recording.
+        l7_jam_x = {"T461": 0.42}
         for (tid, _p, seed), dx in want.items():
             t = json.loads((REPO / "tasks" / tid / "task.json").read_text())
-            self.assertAlmostEqual(TR.pose_dx_mm(t, "v:jam", seed), dx, delta=0.051)
+            if tid in l7_jam_x:
+                t["layout"]["conditions"]["v:jam"]["items"][t["routine_cfg"]["target"]["name"]]["at"][0] = l7_jam_x[tid]
+            self.assertAlmostEqual(TR.pose_dx_mm(t, "v:jam", seed), dx, delta=0.051, msg=f"{tid} {_p} {seed}")
 
 
 class Plan(unittest.TestCase):
