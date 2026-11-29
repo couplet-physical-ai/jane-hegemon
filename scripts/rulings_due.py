@@ -25,6 +25,7 @@ Read-only; never imported by the driver; not run by a timer.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -242,22 +243,116 @@ def check(n: int, at: str, reg_path: Path, log_path: Path, run=True, repo: Path 
             | {"uncovered": len(unc), "selected": len(rows), "register": len(reg.get("obligations", []))}}
 
 
+def routine_has_own_code(path: Path) -> bool:
+    """D99 note 7: a package's routine.py that is only a docstring, imports and `class Routine(<kit class>): pass`
+    (the kit's generic routine, configured by the package) carries no routine code of its own. Anything else does."""
+    import ast  # noqa: PLC0415
+    try:
+        body = ast.parse(path.read_text()).body
+    except (OSError, SyntaxError, ValueError):
+        return True
+    for node in body:
+        if isinstance(node, ast.Expr) and isinstance(getattr(node, "value", None), ast.Constant):
+            continue                                       # the docstring
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        if isinstance(node, ast.ClassDef) and all(
+                isinstance(b, ast.Pass) or (isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant))
+                for b in node.body) and not node.decorator_list:
+            continue
+        return True
+    return False
+
+
+def first_time_tids(exam: dict) -> list[str]:
+    """Every first-time task an exam names before or after the draw: first_time.tasks, first_time.dev and
+    first_time_carry.tasks (keys of a dict or items of a list)."""
+    def ids(v):
+        return list(v.keys()) if isinstance(v, dict) else [x for x in (v or []) if isinstance(x, str)]
+    ft = exam.get("first_time") or {}
+    carry = exam.get("first_time_carry") or {}
+    out = ids(ft.get("tasks")) + ids(ft.get("dev")) + ids(carry.get("tasks") if isinstance(carry, dict) else carry)
+    return sorted(set(out))
+
+
+ISOLATION = {"episode_sandbox": "bwrap", "task_package_text": "stripped"}
+ISOLATION_FILE = "/data/jane-hegemon/fleet/cell-isolation.json"
+
+
 def probe(argv: list[str]) -> int:
     """Read-only helpers for proof commands (so a proof needs no `>` and no inline code):
       probe key FILE DOTTED.PATH (--exists | --absent | --eq JSON | --in JSON-LIST | --ge NUM | --len-ge NUM)
-      probe ft-routines EXAM
+      probe ft-routines EXAM [FROM]   D99 note 7: no first-time task authored for lineage FROM (12) or later has
+                                      routine code of its own (ramp tasks keep theirs: 'first-time on a task routine')
+      probe isolation EXAM KEY        episode_sandbox bwrap / task_package_text stripped, by the exam key or by the
+                                      operator file's entry for the exam's real path (JH_CELL_ISOLATION_FILE)
+      probe wave-fit N                D131 r9: lineage N's capacity plan nights_max fits the night cap
+                                      (scripts/capacity_plan.py fit_lines; the plan's optional `fit_measured` block
+                                      replaces the lineage-11 measured night model)
     Exit 0 when it holds, 1 when not (or the file is missing). Prints the value found (redacted)."""
-    if argv[:1] == ["ft-routines"] and len(argv) == 2:
-        # D99 note 7: from lineage 12 a first-time task's package carries no routine code of its own. Counts the
-        # exam's first-time DEV tasks (sealed ones are not in the checkout and are never opened) with a routine.py.
+    if argv[:1] == ["ft-routines"] and len(argv) in (2, 3):
+        frm = int(argv[2]) if len(argv) == 3 else 12
         try:
-            dev = (json.loads(Path(argv[1]).read_text()).get("first_time") or {}).get("dev") or []
+            exam = json.loads(Path(argv[1]).read_text())
         except (OSError, ValueError) as e:
             print(f"probe: cannot read {argv[1]}: {type(e).__name__}")
             return 1
-        n = sum(1 for t in dev if (REPO / "tasks" / t / "routine.py").exists())
-        print(f"first-time dev tasks with their own routine.py: {n} of {len(dev)}")
-        return 0 if dev and n == 0 else 1
+        tids = first_time_tids(exam)
+        seen = new = own_new = ramp_own = 0
+        for t in tids:
+            d = REPO / "tasks" / t
+            if not (d / "task.json").is_file():
+                continue                                   # sealed or not in this checkout: never opened
+            seen += 1
+            try:
+                af = json.loads((d / "task.json").read_text()).get("authored_for")
+            except (OSError, ValueError):
+                af = None
+            own = (d / "routine.py").is_file() and routine_has_own_code(d / "routine.py")
+            if isinstance(af, int) and af >= frm:
+                new += 1
+                own_new += own
+            else:
+                ramp_own += own
+        print(f"first-time tasks in the checkout: {seen} of {len(tids)}; authored for lineage {frm}+: {new}, with routine "
+              f"code of their own: {own_new}; carried from the ramp with a task routine ('first-time on a task "
+              f"routine'): {ramp_own}")
+        return 0 if seen and own_new == 0 else 1
+    if argv[:1] == ["isolation"] and len(argv) == 3 and argv[2] in ISOLATION:
+        key, want = argv[2], ISOLATION[argv[2]]
+        try:
+            exam = json.loads(Path(argv[1]).read_text())
+        except (OSError, ValueError) as e:
+            print(f"probe: cannot read {argv[1]}: {type(e).__name__}")
+            return 1
+        f = Path(os.environ.get("JH_CELL_ISOLATION_FILE") or ISOLATION_FILE)
+        try:
+            ent = (json.loads(f.read_text()) or {}).get(os.path.realpath(argv[1])) or {} if f.is_file() else {}
+        except ValueError:
+            ent = {}
+        v, how = (exam.get(key), "exam key") if exam.get(key) is not None else (ent.get(key), f"operator file {f}")
+        print(f"{key} = {json.dumps(v)} ({how if v is not None else 'neither the exam key nor the operator file'})"
+              f" -> {'holds' if v == want else 'does not hold'}")
+        return 0 if v == want else 1
+    if argv[:1] == ["wave-fit"] and len(argv) == 2 and argv[1].isdigit():
+        n = int(argv[1])
+        plan_p, exam_p = REPO / f"lineages/lineage-{n}/capacity-plan.json", REPO / f"pack/exams/lineage-{n}.json"
+        try:
+            plan, exam = json.loads(plan_p.read_text()), json.loads(exam_p.read_text())
+            k = int((plan.get("override") or {})["nights_max"])
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"probe: no nights_max in {plan_p.relative_to(REPO)} or no exam: {type(e).__name__}")
+            return 1
+        spec = importlib.util.spec_from_file_location("capacity_plan_rd", REPO / "scripts" / "capacity_plan.py")
+        cp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cp)
+        lanes = int((((plan.get("gpu") or {}).get("kinds") or {}).get("4500") or {}).get("lanes") or 96)
+        meas = plan.get("fit_measured") if isinstance(plan.get("fit_measured"), dict) else None
+        mc = cp.max_cells_of(REPO / "jane" / "skills" / "crystallizer" / "recipe.json")
+        ok, lines = cp.fit_lines(exam, k, lanes, mc, 120.0, measured=meas)
+        print(redact(f"nights_max {k}, {lanes} lanes, night model: {'the plan fit_measured' if meas else 'lineage 11 measured (capacity_plan.MEASURED)'}"))
+        print(redact("\n".join(lines[-2:])))
+        return 0 if ok else 1
     if len(argv) < 4 or argv[0] != "key":
         print("usage: probe key FILE PATH (--exists|--absent|--eq JSON|--in JSON|--ge NUM)", file=sys.stderr)
         return 2

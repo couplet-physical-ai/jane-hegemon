@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -69,6 +70,57 @@ class D108Rule11b(Fixture):
         res = RD.check(11, "freeze", REG, LOG)
         self.assertFalse(res["ok"])
         self.assertIn(("D108-11b", "FAIL"), [(r["id"], r["result"]) for r in res["rows"]])
+
+
+class Lineage12Probes(Fixture):
+    """jh-l12-rulingsdue (Nov 29): the sandbox may come from the operator file; D99 note 7 counts only tasks authored
+    for lineage 12 or later; the wave fit reads the capacity plan's nights_max."""
+
+    def probe(self, *args, env=None, cwd=None):
+        e = dict(os.environ, **(env or {}))
+        e.pop("JH_RULINGS_DUE_ACTIVE", None)
+        return subprocess.run([sys.executable, "scripts/rulings_due.py", "probe", *args], cwd=cwd or self.tmp, env=e,
+                              capture_output=True, text=True, timeout=120)
+
+    def test_sandbox_by_the_operator_file_for_the_exam_real_path(self):
+        o = entry(json.loads(REG.read_text()), "D108-11b")
+        (self.tmp / "floor").mkdir()
+        (self.tmp / "floor" / "epsandbox.py").write_text("# sandbox\n")
+        exam = self.tmp / "pack" / "exams" / "lineage-11.json"
+        iso = self.tmp / "cell-isolation.json"
+        iso.write_text(json.dumps({"/elsewhere/pack/exams/lineage-11.json": {"episode_sandbox": "bwrap"}}))
+        with unittest.mock.patch.dict(os.environ, {"JH_CELL_ISOLATION_FILE": str(iso)}):
+            self.assertEqual(RD.run_proof(o, 11, self.tmp)[0], "FAIL")       # another path's entry does not count
+            iso.write_text(json.dumps({os.path.realpath(exam): {"episode_sandbox": "bwrap"}}))
+            self.assertEqual(RD.run_proof(o, 11, self.tmp)[0], "OK")
+            iso.write_text(json.dumps({os.path.realpath(exam): {"episode_sandbox": "off"}}))
+            self.assertEqual(RD.run_proof(o, 11, self.tmp)[0], "FAIL")
+        r = self.probe("isolation", str(exam), "task_package_text", env={"JH_CELL_ISOLATION_FILE": str(iso)})
+        self.assertEqual(r.returncode, 1, r.stdout)
+
+    def test_ft_routines_counts_only_tasks_authored_for_12_on(self):
+        exam = self.tmp / "pack" / "exams" / "lineage-12.json"
+        exam.write_text(json.dumps({"first_time": {"tasks": {"T0001": {}, "T0002": {}}}}))
+        shim = '"""doc"""\nfrom tasks.kit.routine import PickPlace\n\n\nclass Routine(PickPlace):\n    pass\n'
+        own = shim + "\n\ndef extra():\n    return 1\n"
+        for t, af, code in (("T0001", 10, own), ("T0002", 12, shim)):
+            (self.tmp / "tasks" / t).mkdir(parents=True)
+            (self.tmp / "tasks" / t / "task.json").write_text(json.dumps({"authored_for": af}))
+            (self.tmp / "tasks" / t / "routine.py").write_text(code)
+        r = self.probe("ft-routines", str(exam), "12")
+        self.assertEqual(r.returncode, 0, r.stdout)       # the ramp task keeps its routine; the new one is a shim
+        self.assertIn("authored for lineage 12+: 1, with routine code of their own: 0", r.stdout)
+        (self.tmp / "tasks" / "T0002" / "routine.py").write_text(own)
+        r = self.probe("ft-routines", str(exam), "12")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIsNone(TID.search(r.stdout))
+
+    def test_wave_fit_reads_nights_max_of_the_capacity_plan(self):
+        r = self.probe("wave-fit", "11", cwd=REPO)        # lineage 11: nights_max 3 on its own measured model fits
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("nights_max 3", r.stdout)
+        r = self.probe("wave-fit", "99", cwd=REPO)
+        self.assertEqual(r.returncode, 1)
 
 
 class Coverage(unittest.TestCase):
