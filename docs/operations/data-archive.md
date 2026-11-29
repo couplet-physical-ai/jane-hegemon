@@ -262,11 +262,11 @@ fixed 3 h `SYNC_TIMEOUT` (rc=124), two more refused it at the secret scan (`cont
 
 Now:
 
-- Slow sources with >= 20,000 files (`JH_ARCHIVE_SLOW_INCR_FILES`; or a manifest already) go by manifest like the
-  fast lane: walk, diff, `aws s3 cp` of the changed files. The full compare (no manifest, `--full`, or every
+- Slow sources (`JH_ARCHIVE_SLOW_INCR_FILES`, default 0 = all without globs; or a manifest already) go by manifest
+  like the fast lane: walk, diff, `aws s3 cp` of the changed files. The full compare (no manifest, `--full`, or every
   max(24 h, 20 x its predicted time)) links the set into a staging tree (symlinks; ended lineages are never hard
   linked) and syncs the tree **without globs** (excluded files are simply not staged). Scratch's staged walk + stage
-  took 9 s in a rehearsal against the real dir. Smaller sources keep the plain sync. Pass lines start `slow <prefix>`.
+  took 9 s in a rehearsal against the real dir. Pass lines start `slow <prefix>`.
 - Time limits from the data, the model of `fit_timeouts.py`: max(floor = the old value, 3 x predicted), rounded up to
   5 min. Sync: files / 500 per s (slowest slow-lane compare measured: lineage-7, 684/s) + changed files / 20 per s +
   changed bytes / 8 MB/s + 60 s; changed = vs the manifest, else modified since the last full compare. Scan: files /
@@ -276,6 +276,21 @@ Now:
   the source syncs everything already scanned and the pass counts a failure. Paths `find` cannot read go to
   `archive/excluded/<prefix>.unreadable` and no longer stop the scan. Only a listing killed by its timeout still skips
   the source (recorded as rc=97).
+- **Content changes with size and mtime kept.** `jh-archive-verify-all` (Nov 29) found 3 lineage-8 files whose S3
+  copy had the right size but other bytes: the seed library had been re-installed with its old mtimes. Neither path
+  could see it: the manifest held (size, mtime) and `aws s3 sync` compares size and mtime against LastModified. The
+  manifest now also holds the file's **ctime**, which any write, rename-over or `utime` sets to now and nothing sets
+  back: the incremental diff uploads a file whose ctime changed; a full compare first lists the files whose size and
+  mtime match the manifest but whose ctime does not (`blind`) and uploads them by `s3 cp` after the sync (a failure
+  leaves them out of the manifest: next pass). Staging by hard link changes the source's ctime (link and unlink), so
+  after the stages are removed the pass records the ctime of the files it hard linked (`rectime`, only when size and
+  mtime still match), else every pass would upload again what the last one staged. Cost: ~20 bytes per manifest
+  line (lineage 11: 573 MB -> ~660 MB), no extra syscalls on the walk (the lstat already has it), a re-upload (one
+  more S3 version, same bytes) when only metadata changed (chmod, a new hard link by someone else). Older manifests
+  (no ctime) compare on size+mtime and are filled in by the next walk, without uploads; a file damaged before its
+  manifest had a ctime is not found by this (the checksum verifier finds it). Slow sources go by manifest by default
+  (`JH_ARCHIVE_SLOW_INCR_FILES=0`); only those with `--exclude` globs (`parity/*`) and the sealed prefixes keep a plain
+  sync, which cannot see such a change.
 - `health` names failed sources from `index-state.json`: ALERT `archive source <prefix> (<dir>) failed: ... rc=N
   (killed by its time limit (limit N s) | ...)` until a good sync (fast-lane sources after an hour of failing), ALERT
   for a scan remainder (`scan_pending`), WARN for unreadable paths.

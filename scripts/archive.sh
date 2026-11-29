@@ -71,7 +71,9 @@ RATE_UP_BPS=${JH_ARCHIVE_RATE_UP_BPS:-8000000} RATE_SCAN_BPS=${JH_ARCHIVE_RATE_S
 RATE_SCAN_FPS=${JH_ARCHIVE_RATE_SCAN_FPS:-2000}
 # Slow-lane sources with at least this many files go by manifest like the fast lane (incremental; a full compare when
 # there is no manifest, else at most every max(SLOW_FULL_EVERY, SLOW_FULL_SHARE x its predicted full-compare time)).
-SLOW_INCR_FILES=${JH_ARCHIVE_SLOW_INCR_FILES:-20000}
+# Default 0: every slow source without --exclude globs (the manifest's ctime is the only check that sees a file
+# rewritten with its old size and mtime; a plain `aws s3 sync` never does). Sources with globs keep sync_one.
+SLOW_INCR_FILES=${JH_ARCHIVE_SLOW_INCR_FILES:-0}
 SLOW_FULL_EVERY=${JH_ARCHIVE_SLOW_FULL_EVERY:-86400}
 SLOW_FULL_SHARE=${JH_ARCHIVE_SLOW_FULL_SHARE:-20}
 
@@ -177,16 +179,35 @@ def dec(s):
     return re.sub(r"\\(.)", lambda m: {"t": "\t", "n": "\n"}.get(m.group(1), m.group(1)), s)
 
 def load_manifest(path):
+    """rel -> (size, mtime_ns[, ctime_ns]). The ctime (jh-archive-slowfix, Nov 29: lineage-8's seed library was
+    re-installed with its old mtimes and the same sizes, and neither path re-uploaded it) changes with any content
+    write or utime and cannot be set back; manifests written before it have no third value (compared on size+mtime,
+    and the next walk fills it in)."""
     m = {}
     try:
         with open(path, encoding="utf-8", errors="surrogateescape") as f:
             for l in f:
-                p = l.rstrip("\n").rsplit("\t", 2)
-                if len(p) == 3:
-                    m[dec(p[0])] = (int(p[1]), int(p[2]))
+                p = l.rstrip("\n").split("\t")
+                try:
+                    if len(p) == 4:
+                        m[dec(p[0])] = (int(p[1]), int(p[2]), int(p[3]))
+                    elif len(p) == 3:
+                        m[dec(p[0])] = (int(p[1]), int(p[2]))
+                except ValueError:
+                    pass
     except OSError:
         pass
     return m
+
+def same(o, v):
+    """A manifest entry still describes the file: size, mtime and (when both have it) ctime equal."""
+    if o is None or v is None:
+        return False
+    n = min(len(o), len(v))
+    return o[:n] == v[:n]
+
+def fmt(r, v):
+    return enc(r) + "".join(f"\t{x}" for x in v) + "\n"
 
 def stat2(p):
     try:
@@ -205,6 +226,9 @@ def stage_link(srcpath, dst):
     if os.environ.get("JH_ARCHIVE_STAGE_LINK") != "symlink" and os.environ.get("JH_STAGE_POLICY", "hard") == "hard":
         try:
             os.link(srcpath, dst, follow_symlinks=False)
+            if os.environ.get("JH_LINKLOG"):      # rectime: a hard link changes the source's ctime (link + unlink)
+                with open(os.environ["JH_LINKLOG"], "a", encoding="utf-8", errors="surrogateescape") as lf:
+                    lf.write(enc(srcpath) + "\n")
             return "hard"
         except FileNotFoundError:
             return None
@@ -234,7 +258,7 @@ elif cmd == "snapshot":           # src prunes-file excluded-file out-manifest o
                 st = e.stat(follow_symlinks=False)
             except OSError:
                 continue                   # vanished meanwhile: not an error
-            mf.write(f"{enc(r)}\t{st.st_size}\t{st.st_mtime_ns}\n"); n += 1; b += st.st_size
+            mf.write(fmt(r, (st.st_size, st.st_mtime_ns, st.st_ctime_ns))); n += 1; b += st.st_size
     print(n, b)
 
 elif cmd == "diff":               # old-manifest new-manifest src stage linkstat-out gone-out -> "n bytes hard sym"
@@ -247,7 +271,7 @@ elif cmd == "diff":               # old-manifest new-manifest src stage linkstat
     with open(a[4], "w", encoding="utf-8", errors="surrogateescape") as ls, \
          open(a[5], "w", encoding="utf-8", errors="surrogateescape") as gone:
         for r, v in new.items():
-            if old.get(r) == v:
+            if same(old.get(r), v):
                 continue
             k = stage_link(os.path.join(src, r), os.path.join(stage, r))
             if k is None:
@@ -282,13 +306,13 @@ elif cmd == "commit":             # new-manifest aws-output base src out-manifes
             st = None
         if rel is None:
             hard += 1
-        elif st is None or snap is None or (st.st_size, st.st_mtime_ns) != snap:
+        elif st is None or snap is None or (st.st_size, st.st_mtime_ns) != snap[:2]:
             soft += 1
         else:
             hard += 1
     with open(out + ".tmp", "w", encoding="utf-8", errors="surrogateescape") as f:
-        for r, (sz, t) in new.items():
-            f.write(f"{enc(r)}\t{sz}\t{t}\n")
+        for r, v in new.items():
+            f.write(fmt(r, v))
     os.replace(out + ".tmp", out)
     print(hard, soft, fatal)
 
@@ -336,7 +360,7 @@ elif cmd == "whole":              # kind(stage|full) snap linkstat src stage sta
                 elif now is None or size != now[0]:
                     differ.append(r)
         return differ, noans
-    cands = [r for r, v in ref.items() if r.endswith(".json") and r in man and stat2(os.path.join(base, r)) != v]
+    cands = [r for r, v in ref.items() if r.endswith(".json") and r in man and stat2(os.path.join(base, r)) != v[:2]]
     differ, noans = check(cands, base)
     still = set(noans)
     reup = 0
@@ -374,8 +398,8 @@ elif cmd == "whole":              # kind(stage|full) snap linkstat src stage sta
     for r in still:
         man.pop(r, None)
     with open(mff + ".tmp", "w", encoding="utf-8", errors="surrogateescape") as f:
-        for r, (sz, t) in man.items():
-            f.write(f"{enc(r)}\t{sz}\t{t}\n")
+        for r, v in man.items():
+            f.write(fmt(r, v))
     os.replace(mff + ".tmp", mff)
     print(reup, len(still), len(noans))
 
@@ -489,7 +513,7 @@ elif cmd == "changed":            # snapshot manifest since-epoch -> "files byte
     new, old, since = load_manifest(a[0]), load_manifest(a[1]), int(a[2]) * 10**9
     n = b = 0
     for r, v in new.items():
-        if (old.get(r) != v) if old else (v[1] > since):
+        if (not same(old.get(r), v)) if old else (v[1] > since):
             n += 1; b += v[0]
     print(n, b)
 
@@ -519,6 +543,44 @@ elif cmd == "prev":               # state prefix -> "files bytes" of the last re
     except Exception:
         e = {}
     print(int(e.get("files") or 0), int(e.get("bytes") or 0))
+
+elif cmd == "blind":              # old-manifest snapshot -> rel paths a full compare (`aws s3 sync`: size + mtime)
+    # cannot see: size and mtime unchanged, ctime changed (rewritten or replaced with the old mtime kept)
+    old, new = load_manifest(a[0]), load_manifest(a[1])
+    for r, v in new.items():
+        o = old.get(r)
+        if o is not None and len(o) == 3 and len(v) == 3 and o[:2] == v[:2] and o[2] != v[2]:
+            print(r)
+
+elif cmd == "dropm":              # manifest list -> the listed rel paths removed (uploaded again next pass)
+    man, drop = load_manifest(a[0]), set(lines(a[1]))
+    with open(a[0] + ".tmp", "w", encoding="utf-8", errors="surrogateescape") as f:
+        for r, v in man.items():
+            if r not in drop:
+                f.write(fmt(r, v))
+    os.replace(a[0] + ".tmp", a[0])
+
+elif cmd == "rectime":            # manifest linklog src -> the ctime of files this pass hard linked, after the unlink
+    # Staging by hard link changes the source's ctime (link, unlink): without this every pass would upload again what
+    # the previous one staged. Only when size, mtime and the inode's identity still match the manifest.
+    man, src, n = load_manifest(a[0]), a[2].rstrip("/") + "/", 0
+    for l in lines(a[1]):
+        p = dec(l)
+        r = p[len(src):] if p.startswith(src) else None
+        v = man.get(r) if r else None
+        if v is None or len(v) != 3:
+            continue
+        try:
+            st = os.stat(p, follow_symlinks=False)
+        except OSError:
+            continue
+        if (st.st_size, st.st_mtime_ns) == v[:2] and st.st_ctime_ns != v[2]:
+            man[r] = (st.st_size, st.st_mtime_ns, st.st_ctime_ns); n += 1
+    with open(a[0] + ".tmp", "w", encoding="utf-8", errors="surrogateescape") as f:
+        for r, v in man.items():
+            f.write(fmt(r, v))
+    os.replace(a[0] + ".tmp", a[0])
+    print(n)
 
 elif cmd == "relink":             # list-file src stage -> hard links (or symlinks) of the listed rel paths; prints n
     n = 0
@@ -1346,7 +1408,8 @@ fast_one() {  # prefix src prunes full(0|1)
   # FO_LANE=slow (lane_slow's big sources): the same manifest path, its own full-compare interval (FO_FULL_EVERY),
   # time limits from the data, and a full compare over a staging tree of the set (no --exclude globs: aws fnmatches
   # every file and every S3 key against every glob; 1,441 globs x 1.1M paths for other/scratch was > 3 h).
-  local lane=${FO_LANE:-fast} every=${FO_FULL_EVERY:-$FULL_EVERY} lim=$SYNC_TIMEOUT cn=0 cb=0
+  local lane=${FO_LANE:-fast} every=${FO_FULL_EVERY:-$FULL_EVERY} lim=$SYNC_TIMEOUT cn=0 cb=0 blind nb=0 brc=0 stage3
+  local JH_LINKLOG; export JH_LINKLOG     # hard links this pass made (rectime below)
   [ -d "$src" ] || { log "skip $prefix: $src missing"; return 0; }
   s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt; mf=$ADIR/manifests/$s.tsv
   [ -f "$mf" ] || full=1
@@ -1360,6 +1423,11 @@ fast_one() {  # prefix src prunes full(0|1)
   { for g in $prunes; do printf '%s\n' "$g"; done; [ -f "$ADIR/excluded/$s.build.txt" ] && sed 's|/$||' "$ADIR/excluded/$s.build.txt"; } > "$pf"
   st=$(timeout 1200 python3 -c "$PYH" snapshot "$src" "$pf" "$(excl_all "$s")" "$snap" "$ADIR/symlinks/$s.tsv") \
     || { log "$lane $prefix: walk failed"; [ "$lane" = slow ] && record_fail "$prefix" "$src" 98; return 1; }
+  JH_LINKLOG=$ADIR/staging/$s.linklog; : > "$JH_LINKLOG"
+  # a full compare (`aws s3 sync`: size + mtime) cannot see a file rewritten or replaced with its old mtime and size;
+  # the manifest's ctime can: those go up by `s3 cp` after the sync (blind list, empty without an older manifest)
+  blind=$ADIR/staging/$s.blind; : > "$blind"
+  [ "$full" = 1 ] && [ -f "$mf" ] && timeout 600 python3 -c "$PYH" blind "$mf" "$snap" > "$blind"
   if [ "$full" = 1 ] && [ "$lane" = slow ]; then
     # staged full compare: every file of the set linked into the stage (symlinks for these prefixes, stage_policy),
     # then `aws s3 sync` of the stage (follows the links: compares the files' own size/mtime with S3)
@@ -1409,9 +1477,23 @@ fast_one() {  # prefix src prunes full(0|1)
     rm -f "$mf.new"; [ $rc -eq 0 ] && rc=1
   fi
   [ "${soft:-0}" != 0 ] && log "fast $prefix: $soft file(s) changed or vanished during the upload; retried next pass"
+  if [ -s "$blind" ] && [ -f "$mf" ]; then
+    stage3=$ADIR/staging/$s.blind.d; rm -rf --one-file-system -- "$stage3"; mkdir -p "$stage3"
+    nb=$(JH_STAGE_POLICY=$(stage_policy "$prefix" "$src") timeout 600 python3 -c "$PYH" relink "$blind" "$src" "$stage3")
+    T=$lim aws_ s3 cp "$stage3/" "s3://$BUCKET/$prefix/" --recursive --only-show-errors > "$out.b" 2>&1; brc=$?
+    cat "$out.b" >> "$LOG"
+    if [ $brc -ne 0 ] || grep -q '^upload failed\|^warning: Skipping' "$out.b"; then
+      timeout 600 python3 -c "$PYH" dropm "$mf" "$blind"; [ "$rc" = 0 ] && rc=1     # left out: uploaded next pass
+    fi
+    log "$lane $prefix: ${nb:-0} file(s) changed with size and mtime kept (ctime differs; a sync cannot see them): uploaded by cp rc=$brc"
+    rm -rf --one-file-system -- "$stage3"; rm -f "$out.b"
+  fi
   [ -n "${stage:-}" ] && rm -rf --one-file-system -- "$stage"
   rm -rf --one-file-system -- "$stage2"
-  rm -f "$snap" "$pf" "$out" "$lsf" "$gone"
+  rm -f "$snap" "$pf" "$out" "$lsf" "$gone" "$blind"
+  # the stages are gone: record the ctime the unlinks left on the files this pass hard linked
+  [ -s "$JH_LINKLOG" ] && [ -f "$mf" ] && timeout 600 python3 -c "$PYH" rectime "$mf" "$JH_LINKLOG" "$src" >/dev/null
+  rm -f "$JH_LINKLOG"
   send_meta "$ADIR/symlinks/$s.tsv" "meta/symlinks/$s.tsv"
   send_meta "$ex" "meta/excluded/$s.txt"
   [ -s "$ADIR/excluded/$s.build.txt" ] && send_meta "$ADIR/excluded/$s.build.txt" "meta/excluded/$s.build.txt"

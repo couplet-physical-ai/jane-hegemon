@@ -67,7 +67,8 @@ class SlowFix(unittest.TestCase):
         self.assertTrue([c for c in self.calls() if c.startswith("s3 sync") and "other/scratch" in c])
 
     def test_small_slow_sources_keep_the_plain_sync(self):
-        r = self.run_sh("sync", "--lane", "slow", "--reason", "t")          # default threshold: 20,000 files
+        r = self.run_sh("sync", "--lane", "slow", "--reason", "t",          # below the threshold: the plain sync
+                        env=dict(self.env, JH_ARCHIVE_SLOW_INCR_FILES="20000"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.state()["prefixes"]["other/scratch"]["mode"], "full")
         self.assertFalse((self.adir / "manifests/other+scratch.tsv").exists())
@@ -136,6 +137,73 @@ class SlowFix(unittest.TestCase):
         # floor: the old value when the prediction is small
         r = self.slow(env={"JH_ARCHIVE_SYNC_TIMEOUT": "7777"})
         self.assertEqual(self.state()["prefixes"]["other/scratch"]["limit_s"], 7777)
+
+
+    # --- content changes with size and mtime kept (lineage-8's seed library, verify-all Nov 29) -------------------
+    def rewrite_keep_mtime(self, rel, text):
+        f = self.root / rel
+        st = f.stat()
+        self.assertEqual(len(text), st.st_size)
+        time.sleep(0.05)                       # a later ctime on coarse clocks
+        f.write_text(text)                     # in place (same inode), like `cp -p` over an existing file
+        os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual((f.stat().st_size, f.stat().st_mtime_ns), (st.st_size, st.st_mtime_ns))
+
+    def test_same_size_and_mtime_new_content_reuploads_incremental(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        self.uploads()
+        self.rewrite_keep_mtime("runs/lineage-3/rounds/r1.json", "R1")
+        r = self.run_sh("sync", "--lane", "fast")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.uploads(), {"runs/lineage-3/rounds/r1.json"})
+        self.assertEqual((self.s3 / "bucket/runs/lineage-3/rounds/r1.json").read_text(), "R1")
+        # replaced by a new file (rename over it) with the old mtime: also caught
+        f = self.root / "fleet/state.json"
+        st = f.stat(); time.sleep(0.05)
+        tmpf = f.with_name("state.json.new"); tmpf.write_text("F"); os.utime(tmpf, ns=(st.st_atime_ns, st.st_mtime_ns))
+        os.replace(tmpf, f)
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        self.assertEqual(self.uploads(), {"fleet/state.json"})
+
+    def test_hard_link_staging_does_not_reupload_every_pass(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        w(self.root / "runs/lineage-3/rounds/r2.json", "r2")                 # staged by hard link (running lineage)
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        self.uploads()
+        for _ in range(2):
+            r = self.run_sh("sync", "--lane", "fast")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(self.uploads(), set())
+
+    def test_old_manifests_without_ctime_do_not_reupload(self):
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        self.uploads()
+        mf = self.adir / "manifests/runs+lineage-3.tsv"
+        lines = [l.rsplit("\t", 1)[0] for l in mf.read_text().splitlines()]      # the pre-Nov 29 format
+        mf.write_text("\n".join(lines) + "\n")
+        r = self.run_sh("sync", "--lane", "fast")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.uploads(), set())
+        self.assertTrue(all(l.count("\t") == 3 for l in mf.read_text().splitlines()))   # filled in
+
+    def test_same_size_and_mtime_new_content_reuploads_on_a_full_compare(self):
+        for lane, rel, key, env in (("slow", "scratch/proj/data.csv", "other/scratch/proj/data.csv", {}),
+                                    ("fast", "runs/lineage-3/rounds/r1.json", "runs/lineage-3/rounds/r1.json", {})):
+            with self.subTest(lane=lane):
+                run = (lambda **kw: self.slow(**kw)) if lane == "slow" else \
+                      (lambda env=None: self.run_sh("sync", "--lane", "fast", env=dict(self.env, **(env or {}))))
+                self.assertEqual(run().returncode, 0)
+                self.assertEqual(run().returncode, 0)                        # manifest with ctime
+                self.uploads(); self.calls()
+                text = (self.root / rel).read_text()
+                self.rewrite_keep_mtime(rel, text.upper() if text.upper() != text else text.lower())
+                full = {"JH_ARCHIVE_SLOW_FULL_EVERY": "0", "JH_ARCHIVE_SLOW_FULL_SHARE": "0", "JH_ARCHIVE_FULL_EVERY": "0"}
+                r = run(env=full)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue([c for c in self.calls() if c.startswith("s3 sync")])     # it was a full compare
+                self.assertIn(key, self.uploads())
+                self.assertEqual((self.s3 / "bucket" / key).read_text(), (self.root / rel).read_text())
+                self.assertIn("changed with size and mtime kept", self.log())
 
 
 class HealthNamesSource(unittest.TestCase):
