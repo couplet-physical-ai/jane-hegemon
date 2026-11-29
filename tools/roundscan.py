@@ -180,7 +180,7 @@ def summarize(rows: list[dict]) -> dict:
         "round dynamic bodies resting at start on a box": sum(1 for b in rb if b["supports"]),
         "  on a THIN (< 10 mm) box": sum(1 for b in rb if any(s["thin"] for s in b["supports"])),
         "  on a WELD box (thickness < 1 % of its largest side)": sum(1 for b in rb if any(s["weld"] for s in b["supports"])),
-        "  convex core on a WELD box (THE FAULT AT START)": sum(1 for b in rb if b["core"] and any(s["weld"] for s in b["supports"])),
+        "  convex core on a WELD box (EXPOSED at start: the miss band 0 to ~t/2 is reached by any set-down or push)": sum(1 for b in rb if b["core"] and any(s["weld"] for s in b["supports"])),
         "packages with a convex-core dynamic body resting at start on a WELD box": cnt(lambda r: any(b["core"] and any(s["weld"] for s in b["supports"]) for b in r["round_bodies"])),
         "packages with a convex-core dynamic body resting at start on a THIN box": cnt(lambda r: any(b["core"] and any(s["thin"] for s in b["supports"]) for b in r["round_bodies"])),
         "support thicknesses mm under round dynamic bodies (sorted, distinct)": sorted({s["thickness_mm"] for b in rb for s in b["supports"]}),

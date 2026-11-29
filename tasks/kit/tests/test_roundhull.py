@@ -159,7 +159,7 @@ class RoundScanTest(unittest.TestCase):
                                  capture_output=True, text=True, timeout=300, cwd=str(REPO)).stdout
             agg = json.loads(out)
             self.assertEqual(agg["packages"], 2)
-            self.assertEqual(agg["  convex core on a WELD box (THE FAULT AT START)"], 1)
+            self.assertEqual(agg["  convex core on a WELD box (EXPOSED at start: the miss band 0 to ~t/2 is reached by any set-down or push)"], 1)
             self.assertEqual(agg["packages with a dynamic body with a Cylinder / Cone collider (convex core)"], 1)
             self.assertEqual(agg["  of which Cylinder / Cone"], 2)
             for secret in ("secret", "T9", "collision_", "/World", str(d)):
