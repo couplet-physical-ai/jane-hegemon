@@ -104,6 +104,83 @@ class TableRule(unittest.TestCase):
             self.assertTrue(first.startswith("lab substituted 0c2757a for b069f37"))
 
 
+class RedoGen1(unittest.TestCase):
+    """--resume --redo-gen1 (jh-l12-rehearse): gen 1 again on a finished gen 0 with the written exam, without gen 0."""
+
+    def setup_out(self, td: Path, exam_edit=None):
+        import json
+        repo = td / "repo"
+        (repo / "pack" / "exams").mkdir(parents=True)
+        e0 = {"lab_commit": "cd693aa", "nights": 14, "first_time": {"tasks": {"T1": {}}, "dev": ["T1"]}, "_doc": "a"}
+        e1 = json.loads(json.dumps(e0))
+        (exam_edit or (lambda e: None))(e1)
+        (repo / "pack" / "exams" / "lineage-12.json").write_text(json.dumps(e1))
+        out = td / "out"
+        run = out / "run"
+        for d in ("gens/gen-1/cands", "rounds/g0-jane-harness-seed/arms", "rounds/g1-aaaa", "rounds/g1-aaaa.n1", "evals"):
+            (run / d).mkdir(parents=True)
+        (run / "evals" / "g0-dev.json").write_text("[]")
+        (run / "evals" / "g1-champ.json").write_text("[]")
+        (run / "state.json").write_text(json.dumps({"gen": 0, "examDigest": "1111111111111111", "champion": {"id": "g0"}}))
+        (out / "exam-gen0.json").write_text(json.dumps(e0))
+        r = RH.Rehearsal(args(out, repo=str(repo), exam="pack/exams/lineage-12.json", resume=True))
+        r.table = RH.Table(out)
+        for s in ("preflight", "conformance-g0", "gen0-day", "core", "gen1-draft", "gen1-day-start", "pack-side",
+                  "conformance-g1", "required"):
+            r.table.put(s, "x", "y", 1, True)
+        return r, run, out
+
+    def test_sets_gen1_aside_repins_and_drops_rows(self):
+        import json
+        with tempfile.TemporaryDirectory() as td:
+            r, run, out = self.setup_out(Path(td), lambda e: e.update(required_candidate={"from_gen": 1}))
+            rec = r.redo_gen1(digest="2222222222222222")
+            self.assertFalse((run / "gens" / "gen-1").exists())
+            self.assertEqual(sorted(p.name for p in (run / "rounds").iterdir()), ["g0-jane-harness-seed"])
+            self.assertEqual(sorted(p.name for p in (run / "evals").iterdir()), ["g0-dev.json"])
+            aside = Path(rec["moved_to"])
+            self.assertTrue((aside / "gens" / "gen-1" / "cands").is_dir() and (aside / "rounds" / "g1-aaaa.n1").is_dir())
+            self.assertEqual(json.loads((aside / "state.json").read_text())["examDigest"], "1111111111111111")
+            st = json.loads((run / "state.json").read_text())
+            self.assertEqual((st["examDigest"], st["gen"], st["champion"]), ("2222222222222222", 0, {"id": "g0"}))
+            self.assertEqual(rec["exam_diff"], ["required_candidate (added)"])
+            have = {x["stage"]: x for x in r.table.rows}
+            for s in RH.REDO_GEN1_ROWS:                       # re-run under --resume
+                self.assertNotIn(s, have)
+            for s in ("preflight", "conformance-g0", "gen0-day"):   # gen 0's rows stay
+                self.assertIn(s, have)
+            self.assertIs(have["redo-gen1"]["ok"], True)
+            self.assertTrue(json.loads((out / "redo-gen1.json").read_text())["since"])
+            old = {"ts": "2026-11-29T11:00:00.000Z", "event": "arm-started", "candidate": "g1-aaaa", "phase": "day"}
+            new = {**old, "ts": "2099-01-01T00:00:00.000Z"}
+            self.assertEqual(r.events_since([old, new]), [new])   # the first attempt's gen-1 events no longer count
+
+    def test_a_path_gen0_may_read_fails_the_row_and_is_named(self):
+        with tempfile.TemporaryDirectory() as td:
+            r, run, _ = self.setup_out(Path(td), lambda e: e.update(nights=12))
+            rec = r.redo_gen1(digest="2222222222222222")
+            self.assertEqual(rec["gen0_may_read"], ["nights"])
+            row = r.table.get("redo-gen1")
+            self.assertIs(row["ok"], False)
+            self.assertIn("GEN 0 MAY READ: ['nights']", row["result"])
+
+    def test_refused_after_a_gen1_verdict_and_without_gen0(self):
+        import json
+        with tempfile.TemporaryDirectory() as td:
+            r, run, _ = self.setup_out(Path(td))
+            (run / "state.json").write_text(json.dumps({"gen": 1, "examDigest": "1111111111111111"}))
+            with self.assertRaises(SystemExit):
+                r.redo_gen1(digest="2222222222222222")
+            self.assertTrue((run / "gens" / "gen-1").is_dir())   # nothing moved
+            (run / "state.json").unlink()
+            with self.assertRaises(SystemExit):
+                r.redo_gen1(digest="2222222222222222")
+
+    def test_exam_diff_paths(self):
+        self.assertEqual(RH.exam_diff({"a": {"b": 1, "c": [1]}, "d": 1}, {"a": {"b": 2, "c": [1]}, "e": 1}),
+                         ["a.b", "d (removed)", "e (added)"])
+
+
 @unittest.skipUnless(L9.joinpath("seed-library").is_dir() and shutil.which("node"), "needs lineage 9's seed and node")
 class StaticStagesOnLineage9(unittest.TestCase):
     def test_required_and_usetime(self):

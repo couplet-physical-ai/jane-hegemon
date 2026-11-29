@@ -24,6 +24,16 @@ Stages: preflight, required, conformance-g0, usetime, refarm, core (gen0-day, ge
 gen0-state, gen1-required, gen1-draft, gen1-day-start), pack-side, conformance-g1. `--stage NAME` runs only those
 (e.g. `--stage required conformance-g0 usetime --repo <a checkout>` checks an older checkout's code statically).
 Exit 1 if any stage raised, was skipped without a reason or produced an empty result.
+
+`--resume --redo-gen1` (jh-l12-rehearse, Nov 29): generation 1 again on a finished generation 0, with the exam and
+checkout given now (the written exam, a branch the gen-1 path needs), without re-running generation 0. The core is one
+process (gen 0 then gen 1), so its gen-1 rows cannot be resumed one by one, and the core refuses a changed exam digest
+('exam drift'). So: gen 1's dirs (gens/gen-1, rounds/g1-*, evals/g1-*) move to OUT/run/_redo-<ts>/, state.json is
+backed up there and re-pinned to the new exam's (capped) digest, the rows required / core / gen1-* / pack-side /
+conformance-g1 are dropped, and the core resumes from state.json (gen 0 is never re-run) to draft gen 1 and start its
+day. Only while state.json is still at gen 0 (no gen-1 verdict). The `redo-gen1` row lists every exam path that
+differs from OUT/exam-gen0.json (the exam gen 0 ran on, copied at the first preflight): it FAILS when a path other than
+REDO_GEN1_ONLY differs, because gen 0 may read it (re-run gen 0 or rule it); it never hides the difference.
 """
 from __future__ import annotations
 
@@ -47,6 +57,25 @@ LAB_KEYS = ("READY.json lab_commit", "lab tree REVISION", "running episodes' lab
             "lab_commit (stage.exam.lab_commit, frozen)", "round job lab_commit", "compiled job lab_commit",
             "night runtime lab_commit (night.sandbox)")
 ALL = ["preflight", "required", "conformance-g0", "usetime", "refarm", "core", "night-gate", "pack-side", "conformance-g1"]
+# --redo-gen1: exam keys generation 0 never reads (a difference in any other path fails the redo-gen1 row)
+REDO_GEN1_ONLY = ("_doc", "required_candidate")
+REDO_GEN1_ROWS = ("required", "core", "gen1-required", "gen1-draft", "gen1-day-start", "pack-side", "conformance-g1")
+
+
+def exam_diff(a, b, path: str = "") -> list[str]:
+    """Dotted paths where two exam documents differ (added, removed or changed), dicts recursed, lists compared whole."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = []
+        for k in sorted(set(a) | set(b)):
+            p = f"{path}.{k}" if path else str(k)
+            if k not in a:
+                out.append(f"{p} (added)")
+            elif k not in b:
+                out.append(f"{p} (removed)")
+            else:
+                out += exam_diff(a[k], b[k], p)
+        return out
+    return [] if a == b else [path or "(root)"]
 
 
 def now() -> str:
@@ -109,6 +138,7 @@ class Rehearsal:
         self.holders: dict[str, int] = {}
         self._last_hold_out = ""
         self.campaigns: set[str] = set()
+        self.since = ""   # --redo-gen1: gen-1 events count only from this ISO time on (the first attempt's stay in the log)
 
     # ------------------------------------------------------------------------------------------------ helpers
     def sh(self, argv, timeout, cwd=None, env=None, check=False) -> subprocess.CompletedProcess:
@@ -204,6 +234,8 @@ class Rehearsal:
             dst = self.out / name
             if not dst.exists():
                 shutil.copytree(src, dst, symlinks=True)
+        if not (self.out / "exam-gen0.json").exists():   # the exam generation 0 runs on (--redo-gen1 diffs against it)
+            shutil.copy2(self.exam_path, self.out / "exam-gen0.json")
         sl = Path(self.a.seed_library).parent / "seed-library.json"   # the record the pack's ancestry reader follows
         self.run.mkdir(parents=True, exist_ok=True)
         for d in (self.run, self.out):
@@ -557,8 +589,9 @@ class Rehearsal:
                 except Exception as e:  # noqa: BLE001 - a failed top-up leaves the lanes as they are
                     say(f"booking top-up failed: {e!r}")
             ev = self.events()
+            ev1 = self.events_since(ev)
             st = self.sh(["systemctl", "--user", "is-active", unit], 20).stdout.strip()
-            g1day = next((e for e in ev if e.get("event") == "arm-started" and str(e.get("candidate", "")).startswith("g1-")
+            g1day = next((e for e in ev1 if e.get("event") == "arm-started" and str(e.get("candidate", "")).startswith("g1-")
                           and e.get("phase") == "day"), None)
             if g1day and seen_day is None:
                 seen_day = time.time()
@@ -570,7 +603,7 @@ class Rehearsal:
                 except Exception as e:  # noqa: BLE001
                     self.table.put("conformance-g0-boxes", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
             if seen_day is not None:
-                ran = [e for e in ev if e.get("event") in ("shift-started", "shift-scored", "lane-launched")
+                ran = [e for e in ev1 if e.get("event") in ("shift-started", "shift-scored", "lane-launched")
                        and str(e.get("candidate", "")).startswith("g1-")]
                 if ran or time.time() - seen_day > 600:
                     stop_at, why = time.time(), ("its first shift ran" if ran else "10 min after the day arm started")
@@ -593,6 +626,69 @@ class Rehearsal:
                     pass
         return out
 
+    def events_since(self, ev: list[dict]) -> list[dict]:
+        """--redo-gen1: only the events from the redo on (ISO 'ts' strings compare in time order)."""
+        return [e for e in ev if not self.since or str(e.get("ts", "")) >= self.since]
+
+    def exam_digest(self) -> str:
+        """The exam digest the core pins in state.json: the pack's `domains` line under the rehearsal's capped counts."""
+        farm = self.farm()
+        r = self.sh(["node", "--preserve-symlinks", "--preserve-symlinks-main", farm / "hegemon/core/cli.ts",
+                     "domains", "--pack", farm / "jh/pack"], 180, cwd=farm / "jh",
+                    env={**self.py_env(), "JH_REHEARSE_CAP": str(self.a.cap)})
+        m = re.search(r"\bexam ([0-9a-f]{16})\b", r.stdout or "")
+        if not m:
+            raise RuntimeError(f"no exam digest from the pack (rc {r.returncode}): {(r.stderr or r.stdout)[-300:]}")
+        return m.group(1)
+
+    def redo_gen1(self, digest: str | None = None) -> dict:
+        """--redo-gen1 (see the module doc): set generation 1 aside and re-pin state.json, so the core drafts gen 1
+        again with this exam and checkout from the finished gen 0. -> the record written to OUT/redo-gen1.json."""
+        sp = self.run / "state.json"
+        if not sp.exists():
+            raise SystemExit(f"refused: --redo-gen1 needs a finished generation 0 ({sp} is missing)")
+        st = json.loads(sp.read_text())
+        if int(st.get("gen") or 0) != 0:
+            raise SystemExit(f"refused: --redo-gen1: state.json is at gen {st.get('gen')} (gen 1 has a verdict)")
+        unit = (self.out / "core.unit").read_text().strip() if (self.out / "core.unit").exists() else ""
+        if unit and self.sh(["systemctl", "--user", "is-active", unit], 20).stdout.strip() == "active":
+            raise SystemExit(f"refused: --redo-gen1: the core unit {unit} is still running")
+        g0 = self.out / "exam-gen0.json"
+        diff = exam_diff(json.loads(g0.read_text()), self.exam) if g0.exists() else ["(no OUT/exam-gen0.json: unknown)"]
+        gen0_read = [p for p in diff if p.split(" ")[0].split(".")[0] not in REDO_GEN1_ONLY]
+        digest = digest or self.exam_digest()
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        aside = self.run / f"_redo-{stamp}"
+        aside.mkdir(parents=True)
+        moved = []
+        for p in [self.run / "gens" / "gen-1", *sorted((self.run / "rounds").glob("g1-*")),
+                  *sorted((self.run / "evals").glob("g1-*"))]:
+            if p.exists() or p.is_symlink():
+                dst = aside / p.parent.name / p.name
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                p.rename(dst)
+                moved.append(str(p.relative_to(self.run)))
+        shutil.copy2(sp, aside / "state.json")
+        old = st.get("examDigest")
+        if old != digest:
+            st["examDigest"] = digest
+            tmp = sp.with_name("state.json.tmp")
+            tmp.write_text(json.dumps(st, indent=2) + "\n")
+            tmp.replace(sp)
+        self.since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+        rec = {"at": now(), "since": self.since, "exam": str(self.exam_path), "repo": str(self.repo),
+               "digest_gen0": old, "digest_gen1": digest, "exam_diff": diff, "gen0_may_read": gen0_read,
+               "moved_to": str(aside), "moved": moved}
+        (self.out / "redo-gen1.json").write_text(json.dumps(rec, indent=1) + "\n")
+        self.table.rows = [r for r in self.table.rows if r["stage"] not in REDO_GEN1_ROWS]
+        self.table.path.write_text(json.dumps(self.table.rows, indent=1, default=str) + "\n")
+        self.table.put("redo-gen1", "gen 1 again on the finished gen 0 (gens/gen-1, rounds/g1-*, evals/g1-* set aside; "
+                       "state.json re-pinned to this exam's digest; gen 0 not re-run)",
+                       f"gen 0 digest {old} -> gen 1 digest {digest}; exam paths changed vs OUT/exam-gen0.json: "
+                       f"{diff or 'none'}" + (f"; GEN 0 MAY READ: {gen0_read} (re-run gen 0 or rule it)" if gen0_read else "")
+                       + f"; moved {len(moved)} to {aside.name}", 0, not gen0_read, rec)
+        return rec
+
     def reap(self) -> None:
         """The stopped runners' lanes on the booked boxes (stage status --reap: dead runners' reservations)."""
         r = self.sh(["python3", "-m", "stage", "status", "--reap"], 600, env={**self.py_env(), **self.lane_env(),
@@ -601,6 +697,7 @@ class Rehearsal:
 
     def core_rows(self, wall: float, why: str, unit_state: str) -> None:
         ev = self.events()
+        ev1 = self.events_since(ev)
         seed = "g0-jane-harness-seed"
         rd = self.run / "rounds" / seed
         log_txt = (self.run / "core.log").read_text(errors="replace") if (self.run / "core.log").exists() else ""
@@ -693,7 +790,7 @@ class Rehearsal:
             self.table.put("gen1-draft", "the real drafter through the lint", f"no drafted.json ({len(attempts)} attempts; "
                            f"{[str(p)[:100] for p in probs[:3]]}; {'; '.join(err[-2:])})", 0, False if (g1 / "dossier.md").exists() else None,
                            None if (g1 / "dossier.md").exists() else {"reason": "gen 1 not reached"})
-        g1day = [e for e in ev if e.get("event") == "arm-started" and str(e.get("candidate", "")).startswith("g1-") and e.get("phase") == "day"]
+        g1day = [e for e in ev1 if e.get("event") == "arm-started" and str(e.get("candidate", "")).startswith("g1-") and e.get("phase") == "day"]
         self.table.put("gen1-day-start", "the drafted candidate's round: day shift started, then the rehearsal stops it",
                        (f"{g1day[0].get('candidate')}: day arm of {g1day[0].get('n')} cells started; stopped ({why})"
                         if g1day else f"not reached (core unit {unit_state}; {'; '.join(err[-2:])})"), 0, bool(g1day))
@@ -835,7 +932,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
         order = {s: i for i, s in enumerate(["preflight", "required", "conformance-g0", "usetime", "conformance-g0-boxes",
                                              "refarm", "gen0-day",
                                              "gen0-night", "night-gate", "gen0-dev-off", "gen0-dev-on", "gen0-guard", "gen0-state",
-                                             "pack-side", "gen1-required", "gen1-draft", "gen1-day-start",
+                                             "pack-side", "redo-gen1", "gen1-required", "gen1-draft", "gen1-day-start",
                                              "conformance-g1", "core"])}
         rows = sorted(rows, key=lambda r: order.get(r["stage"], 99))
         have = {r["stage"] for r in rows}
@@ -894,6 +991,9 @@ def main(argv=None) -> int:
     ap.add_argument("--allow-start-library", action="store_true")
     ap.add_argument("--stage", nargs="*", default=None, choices=ALL)
     ap.add_argument("--resume", action="store_true", help="skip stages already in OUT/stages.json with ok")
+    ap.add_argument("--redo-gen1", action="store_true",
+                    help="with --resume: generation 1 again (required, draft, day start, pack side, conformance-g1) on the "
+                         "finished gen 0, with this --exam and --repo (gen 1's dirs set aside, state.json re-pinned)")
     a = ap.parse_args(argv)
 
     def _term(signum, _frame):   # systemctl stop / timeout: release the bookings and write the table (finally below)
@@ -914,6 +1014,11 @@ def main(argv=None) -> int:
     lanes_needed = any(s in stages for s in ("refarm", "core", "conformance-g0", "conformance-g1"))
     if lanes_needed and (a.boxes or a.book):
         R.book()
+    if a.redo_gen1:
+        if not a.resume:
+            raise SystemExit("refused: --redo-gen1 needs --resume (gen 0's rows and run dir are kept)")
+        R.redo_gen1()
+        R.requested = [*R.requested, "redo-gen1"]
     done = lambda s: a.resume and (r := R.table.get(s)) is not None and r["ok"]  # noqa: E731
     rc = 1
     ref = None
