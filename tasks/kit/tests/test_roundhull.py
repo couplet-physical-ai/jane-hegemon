@@ -132,6 +132,19 @@ class RoundHullTest(unittest.TestCase):
         self.assertEqual(st.GetPrimAtPath("/World/Setting/secret_post/collision_2").GetTypeName(), "Cylinder")
         self.assertEqual(RH.apply(st, {})["converted"], 0)
 
+    def test_task_contact_offset(self):
+        """task.json round_hull_contact_offset_mm raises an unauthored dynamic hull's contact offset (jh-l12-hullmate)."""
+        from tasks.kit import roundhull as RH
+
+        st = _stage()
+        RH.apply(st, {"round_hull_contact_offset_mm": 1.0})
+        tube = st.GetPrimAtPath("/World/Props/secret_tube/collision_6")
+        self.assertAlmostEqual(tube.GetAttribute("physxCollision:contactOffset").Get(), 0.001, places=7)
+        self.assertIn("task.json round_hull_contact_offset_mm", tube.GetCustomDataByKey("exowatt")["cook"])
+        # an authored offset (the post's 2 mm) and static hulls are untouched
+        self.assertAlmostEqual(st.GetPrimAtPath("/World/Setting/secret_post/collision_1").GetAttribute(
+            "physxCollision:contactOffset").Get(), 0.002, places=7)
+
     def test_opt_out(self):
         from tasks.kit import roundhull as RH
 

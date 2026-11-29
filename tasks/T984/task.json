@@ -627,7 +627,7 @@
  "scene_sha256": {
   "mjcf": "6b411052e5a94b244a10b154d55dc7ddb29baca28295c217f77597718659f073",
   "usd": "953f7f1eab7e0b4fd427dffa00f465a36a5457d6c4b8ef9d89acbe9d62d523d6",
-  "isaac": "b697435a8047d4324822dd0326f14290351e8bca15d3bb78316318b12a511908",
+  "isaac": "f30518caebf7d39878e7552ebb59028b1e8875b5e17868c2b6af6c83fbc4565a",
   "realism": "18d234e632f6117992ab615eedb752de11bc6525c79ba6e688c8e6cce5326146",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "0b95017626d79e7986ca58a7bee0be48cfabeb673fc2d73ae4d7da9610adcfc1",
@@ -978,5 +978,7 @@
   "kit_sha_note": "the episodes ran kit a98dc3efe9c61c51 (tasks/kit at 2ec34e4 + precise.settle_s); main's labhandle.py (895bdd5) differs only in that function's docstring; other families' kit files are additive"
  },
  "pool": "ready",
- "not_faithful": "The racks are static kit-built geometry (chamfered walls, boxes as colliders) and the cap colours are read from the pole/wrist camera in the room's 2700 K light; the 0.5 s settle before the release descent is a plain pause whose effect on the tilted-wedge miss was not measured. A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion."
+ "not_faithful": "The racks are static kit-built geometry (chamfered walls, boxes as colliders) and the cap colours are read from the pole/wrist camera in the room's 2700 K light; the 0.5 s settle before the release descent is a plain pause whose effect on the tilted-wedge miss was not measured. A family score measures Jane's decisions and recoveries on top of a scripted motion, not Jane inventing the motion.",
+ "round_hull_contact_offset_mm": 1.0,
+ "round_hull_contact_offset_why": "Nov 29 2026 (jh-l12-hullmate, l12-world/hullmate.md; overseer ruling (A) 14:05Z Nov 29): the four tube hulls at contactOffset >= 1.0 mm (automatic 0.4). On the GPU a convex-mesh pair generates contacts only after ~0.9 mm of approach since its last generation (r 10 mm); at 0.4 + 0.113 mm a tube leaning in its 1 mm cell rocks on late, overlapping contacts ('tube not at rest': 3 of 6 recorded cells). At 1.0 mm: 0 of 6; T984 4 / 6 = the Cylinder primitive's 4 / 6; C9 s940120 S. contactOffset does not move where force starts (restOffset does, 0 here), so the 1 mm cell clearance is kept."
 }

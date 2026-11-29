@@ -32,7 +32,10 @@ offset does not change with the representation. Mass, inertia and centre of mass
 values and do not depend on the collider; the hull's volume equals the cylinder's.
 
 `apply(stage, tj)` runs in tasks.kit.build after tasks.kit.offsetfloor (the floor models analytic shapes only, so it
-must see the Cylinder first). A task.json `"round_hull": false` keeps the package as before. Cone colliders are
+must see the Cylinder first). A task.json `"round_hull": false` keeps the package as before. A task.json
+`"round_hull_contact_offset_mm": c` (jh-l12-hullmate) raises the unauthored contact offset of its converted DYNAMIC hulls
+to at least c: on the GPU a convex-mesh pair generates contacts only after ~0.9 mm (r 10 mm) of approach since its last
+generation, so a hull resting in a tight cell with an offset sum below that rocks on late, overlapping contacts. Cone colliders are
 counted, not converted (none in the kit). Pure pxr; deterministic (sorted paths).
 
     python3 -m tasks.kit.roundhull [--write] <package dir>...   # counts per package; --write re-writes isaac/setting.usda
@@ -145,9 +148,15 @@ def plan(stage, tj: dict | None) -> dict:
         from .offsetfloor import auto_offset   # noqa: PLC0415
 
         n = segments(rw)
+        co_task = tj.get("round_hull_contact_offset_mm")   # jh-l12-hullmate: a task's floor for its converted dynamic hulls
+        co_val = float(co.Get()) if authored else auto_offset(p, xc)
+        co_src = "authored" if authored else "the cylinder automatic value"
+        if co_task and dyn and not authored and (co_val or 0.0) < float(co_task) * 1e-3:
+            co_val, co_src = float(co_task) * 1e-3, "task.json round_hull_contact_offset_mm"
         rows.append({"path": str(p.GetPath()), "r": r, "h": h, "axis": axis, "r_world": rw, "dynamic": dyn, "sides": n,
+                     "contact_offset_source": co_src,
                      "deviation_m": deviation(rw, n), "contact_offset_authored": authored,
-                     "contact_offset": float(co.Get()) if authored else auto_offset(p, xc)})
+                     "contact_offset": co_val})
     if tj.get("round_hull") is False:
         return {"off": True, "rows": [], "counts": cnt}
     cnt["converted"] = len(rows)
@@ -186,7 +195,7 @@ def convert(stage, row: dict) -> None:
     ex["cook"] = (f"Cylinder r {row['r'] * 1e3:.3f} mm h {row['h'] * 1e3:.3f} mm axis {row['axis']} as its convex hull: an "
                   f"equal-area {row['sides']}-gon prism (largest radial deviation {row['deviation_m'] * 1e3:.3f} mm at world size), "
                   f"points x{COOK_SCALE:g} about the centroid + scale op 1/{COOK_SCALE:g} (tasks/kit/roundhull.py; "
-                  f"contact offset {'authored' if row['contact_offset_authored'] else 'the cylinder automatic value'} "
+                  f"contact offset {row.get('contact_offset_source') or ('authored' if row['contact_offset_authored'] else 'the cylinder automatic value')} "
                   f"{(row['contact_offset'] or 0) * 1e3:.3f} mm)")
     cd["exowatt"] = ex
     spec.customData = cd
