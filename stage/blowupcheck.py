@@ -38,8 +38,12 @@ final, no retry, as for the lab's own sim_blowup):
    wrist catching up with an unchanged command when a hooked lid tore free): such an excess is a robot event, FLAGGED
    (`m.catch_up_events`, per arm, named as a pointer in every row), never decisive, when the joint's own servo explains
    it: (i) LAG HELD UNDER LOAD: for CATCHUP_HOLD_S before the excursion starts the tracking error e = q_cmd - q kept one
-   sign at |e| >= max(E_j, |e0|/2) while the joint stayed quasi-still against its command (|dq - dq_cmd| <=
-   CATCHUP_STILL_RAD_S): a servo pushing kp |e| that does not move is held by an outside load; (ii) TOWARD THE COMMAND:
+   sign at |e| >= max(E_j, |e0|/2), and the joint did not move toward its command faster than CATCHUP_STILL_RAD_S nor
+   away from it faster than HOLD_KICK_RAD_S: a servo pushing kp |e| that does not close the error is held, or slowly
+   pushed back, by an outside load (amendment A, after the counts: T861's wrist was pushed off its command at 0.5-0.6
+   rad/s and T785 980483 at 480 Hz at 1.0-1.3 rad/s right up to the release, the drive torque = kp e throughout; a
+   build-up slower than a kick is judged by the kick bound itself on its own frames, so flagging the return loses no
+   decisive power); (ii) TOWARD THE COMMAND:
    the excess has the sign of e0 (the error where the excursion began); (iii) SERVO-SIZED: the excess is at most
    CATCHUP_MARGIN x |e0| x OMEGA_N_j, the fastest the joint's spring kp_j can drive its lightest possible load from a
    held error (energy: kp e0^2 / 2 >= I v^2 / 2, damping and the frame average only lower it); kp = the lab's drive
@@ -137,7 +141,8 @@ OMEGA_N_RAD_S = tuple(math.sqrt(k / i) for k, i in zip(DRIVE_KP, CATCHUP_INERTIA
 CATCHUP_MARGIN = 1.25              # on the servo bound (energy that a released load or the other joints' servos add)
 CATCHUP_HOLD_S = 0.1               # the lag held this long (4 frames) before the excursion
 CATCHUP_HELD_REPORT_S = 2.0        # ... (how long it was held is reported up to this)
-CATCHUP_STILL_RAD_S = 0.5          # ... with the joint quasi-still against its command; faster = the excursion itself
+CATCHUP_STILL_RAD_S = 0.5          # ... the joint not moving toward its command faster than this (= the excursion);
+                                   # away from it at most HOLD_KICK_RAD_S (a slower build-up is a load, amendment A)
 CATCHUP_BACK_S = 0.3               # the excursion's start is found at most this far before the kick frame
 CATCHUP_SETTLE_S = 0.3             # overshoot judged over this after the kick frame
 CATCHUP_OVERSHOOT_TOL_RAD = 0.005  # ... with this reading tolerance
@@ -453,7 +458,8 @@ def catch_up(ex: list, vs: list, side: str, j: int, k: int) -> dict:
     while h > 0:
         e, d = err(ex[h - 1]), ex[h]["t"] - ex[h - 1]["t"]
         rp = rel(h - 1)
-        if e is None or e * s < need or not (0 < d <= FRAME_DT_MAX_S) or rp is None or abs(rp) > CATCHUP_STILL_RAD_S:
+        if e is None or e * s < need or not (0 < d <= FRAME_DT_MAX_S) or rp is None or rp * s > CATCHUP_STILL_RAD_S \
+                or -rp * s > HOLD_KICK_RAD_S:      # amendment A: a build-up slower than a kick is a load, not a kick
             break
         h -= 1
         held = t0 - ex[h]["t"]

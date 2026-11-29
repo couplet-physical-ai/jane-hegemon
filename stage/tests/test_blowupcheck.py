@@ -947,6 +947,25 @@ class CatchUp(unittest.TestCase):
                                     for w in s["why"]), s["why"])
                 self.assertEqual(s["m"]["catch_up_events"], {})
 
+    def test_lag_pushed_on_slowly_up_to_the_release_is_a_catch_up(self):
+        """Amendment A (jh-l12-kickcheck, after the counts): T861 (L12 deep audit, 4 SUCCESS episodes) had its wrist pushed
+        off its command at 0.5-0.6 rad/s for 0.3 s right up to the release, and T785 980483 at 480 Hz at 1.0-1.3 rad/s
+        (drive torque = kp e throughout): a load, not a kick; the return is a catch-up. A lag built by a move faster than
+        the kick bound is no such load: the return stays decisive (and the build-up is a kick of its own)."""
+        t861 = [0.0186 * k for k in range(8)] + self._servo(0.13, 47)            # 0.56 rad/s away, then released
+        yv480 = [0.04 * k for k in range(8)] + self._servo(0.30, 47, wn=16.0, zeta=0.45)  # 1.2 rad/s away, released
+        # (a held part: ~2.4 rad/s back, 0.05 rad overshoot, as recorded)
+        kicked = [0.0, 0.1, 0.2, 0.3, 0.3] + self._servo(0.30, 50)          # 3 rad/s away: a kick, held 1 frame
+        with tempfile.TemporaryDirectory() as d:
+            for i, prof in enumerate((t861, yv480)):
+                s = self._scan(Path(d) / str(i), self._lag(prof))
+                self.assertEqual(s["verdict"], "ok", s["why"])
+                self.assertGreater(s["m"]["catch_up_events"]["right"]["max_rad_s"], BC.HOLD_KICK_RAD_S)
+            s = self._scan(Path(d) / "k", self._lag(kicked))
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertTrue(any(w.startswith("right J5 kicked") for w in s["why"]), s["why"])
+            self.assertEqual(s["m"]["catch_up_events"], {})
+
     def test_omega_n_from_the_arm_model(self):
         self.assertEqual([round(w) for w in BC.OMEGA_N_RAD_S], [101, 29, 72, 104, 65, 113])
         # the hooked wrist (yz559e): 0.185 rad x J5's bound >> the 3.2 rad/s it reached; 2 rad/s needs >= E_j of lag
