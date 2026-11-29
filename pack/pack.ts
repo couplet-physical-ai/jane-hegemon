@@ -428,7 +428,7 @@ export function era2TouchFiles(exam: { era?: unknown; touch_record?: unknown }):
  * exam digest with the key that turns it on, so the rule cannot change between nights of a lineage (a night-1 finding goes
  * report-only, to the next lineage, or through the void plan): the fail-loud blow-up check with `blowup_check`, and the
  * deep-contact FLAG / INVALID rule (and the audit reader it decides from) with `deep_contact_audit: "v2"`. [] without. */
-export const BLOWUP_CHECK_FILES = ["stage/blowupcheck.py"];
+export const BLOWUP_CHECK_FILES = ["stage/blowupcheck.py", "tasks/kit/propwatch.py"];   // + the prop-series read-out it reads on non-kit cells (P4a)
 export const DEEP_FLAG_FILES = ["stage/deepflag.py", "stage/deepcontact.py"];
 export function validityFiles(exam: { blowup_check?: unknown; deep_contact_audit?: unknown }): string[] {
   return [...(exam.blowup_check ? BLOWUP_CHECK_FILES : []), ...(exam.deep_contact_audit === "v2" ? DEEP_FLAG_FILES : [])]
