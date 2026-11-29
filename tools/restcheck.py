@@ -616,6 +616,11 @@ class Rester:
                        "asleep_end": bool(asl[-1]), "asleep_frac": round(sum(asl) / len(asl), 3),
                        "first_asleep_s": None if first is None else round(first / hz, 3), "wakes": wakes,
                        "start_overlap": any((q["start_mm"] is not None and q["start_mm"] < -0.05) for q in parts),
+                       # world poses (m; quaternion w, x, y, z) at 0, at the settle time and at the end: the settled
+                       # pose is what a start pose AT rest would author (detail / private file only, never aggregated)
+                       "pose0": {"at": [round(float(v), 6) for v in P[0, i]], "wxyz": [round(float(Q[0, i, k]), 6) for k in (3, 0, 1, 2)]},
+                       "pose_settled": {"at": [round(float(v), 6) for v in P[i1, i]], "wxyz": [round(float(Q[i1, i, k]), 6) for k in (3, 0, 1, 2)]},
+                       "pose_end": {"at": [round(float(v), 6) for v in P[N, i]], "wxyz": [round(float(Q[N, i, k]), 6) for k in (3, 0, 1, 2)]},
                        "partners": parts[:8]}
                 rec["pass"] = body_pass(rec, tol_mm)
                 out.append(rec)
