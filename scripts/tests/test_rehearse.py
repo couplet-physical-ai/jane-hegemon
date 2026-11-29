@@ -139,6 +139,20 @@ class Gen1NightAndRedoAllow(unittest.TestCase):
             for bad in ("T561", "WO-1234", "070717-48da7c"):
                 self.assertNotIn(bad, ce["status_line"])
 
+    def test_the_stop_waits_for_the_tested_candidates_night_not_the_nulls(self):
+        """jh-l12-rehearse-written: the null's night ended first (4 min, no rehearsal) and stopped the core while the
+        tested candidate's night ran; the stop is keyed to the tested candidate (candidate-queue.json, else not null)."""
+        with tempfile.TemporaryDirectory() as td:
+            run = Path(td)
+            for c in ("g1-aaaa", "g1-bbbb", "g1-cccc"):
+                (run / "rounds" / c / "night").mkdir(parents=True)
+            (run / "rounds" / "g1-aaaa" / "null-candidate.json").write_text("{}")
+            (run / "rounds" / "g1-aaaa" / "night" / "night.json").write_text("{}")   # the null's night is done
+            self.assertEqual(RH.tested_g1_night(run), run / "rounds" / "g1-bbbb" / "night")
+            (run / "candidate-queue.json").write_text(json.dumps({"gen": 1, "tested": ["g1-cccc"]}))
+            self.assertEqual(RH.tested_g1_night(run), run / "rounds" / "g1-cccc" / "night")
+            self.assertFalse((RH.tested_g1_night(run) / "night.json").exists())
+
     def test_redo_allow_lets_a_named_path_differ(self):
         self.assertEqual(RH.exam_diff({"night": {"tz": "x"}}, {"night": {"tz": "x", "clock_lines": True}}),
                          ["night.clock_lines (added)"])

@@ -128,6 +128,24 @@ def ft_mask(path: str) -> str:
     return ".".join(parts)
 
 
+def tested_g1_night(run: Path) -> Path | None:
+    """--gen1-night: the night dir of generation 1's TESTED candidate (candidate-queue.json "tested", else the first
+    g1 round that is not the null candidate). jh-l12-rehearse-written (Nov 29): the stop keyed on the first night.json
+    of any g1 round; the null candidate's night (Jane kept r5 in 4 min, no rehearsal) stopped the core and killed the
+    tested candidate's night 4 min in. The null's night never stops the core now."""
+    q = run / "candidate-queue.json"
+    try:
+        tested = [str(t) for t in ((json.loads(q.read_text()) or {}).get("tested") or [])] if q.exists() else []
+    except (ValueError, OSError):
+        tested = []
+    for t in tested:
+        if (run / "rounds" / t).is_dir():
+            return run / "rounds" / t / "night"
+    xs = [p for p in sorted(run.glob("rounds/g1-*")) if p.is_dir() and "." not in p.name
+          and not (p / "null-candidate.json").exists()]
+    return xs[0] / "night" if xs else None
+
+
 def now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
@@ -738,9 +756,9 @@ class Rehearsal:
                 except Exception as e:  # noqa: BLE001
                     self.table.put("conformance-g0-boxes", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
             if seen_day is not None and getattr(self.a, "gen1_night", False):
-                nj1 = sorted(self.run.glob("rounds/g1-*/night/night.json"))
-                if nj1:
-                    stop_at, why = time.time(), f"gen 1's night ended ({nj1[0].parent.parent.name})"
+                nd = tested_g1_night(self.run)
+                if nd is not None and (nd / "night.json").exists():
+                    stop_at, why = time.time(), f"gen 1's tested candidate's night ended ({nd.parent.name})"
             elif seen_day is not None:
                 ran = [e for e in ev1 if e.get("event") in ("shift-started", "shift-scored", "lane-launched")
                        and str(e.get("candidate", "")).startswith("g1-")]
@@ -957,7 +975,8 @@ class Rehearsal:
                        (f"{g1day[0].get('candidate')}: day arm of {g1day[0].get('n')} cells started; stopped ({why})"
                         if g1day else f"not reached (core unit {unit_state}; {'; '.join(err[-2:])})"), 0, bool(g1day))
         if getattr(self.a, "gen1_night", False):
-            nds = sorted(self.run.glob("rounds/g1-*/night"))
+            nd = tested_g1_night(self.run)
+            nds = [nd] if nd is not None else []
             nj1 = nds[0] / "night.json" if nds else None
             if nj1 is not None and nj1.exists():
                 n = json.loads(nj1.read_text())
