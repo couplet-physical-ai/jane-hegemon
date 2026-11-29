@@ -74,13 +74,17 @@ There is no budget stop and no spend line. `LAST.md` is: state, last action, nex
 `/data/jane-hegemon/spend/` stays as history ([Spend](spend.md), retired).
 
 The last line is the archive (`scripts/archive.sh` files in `/data/jane-hegemon/archive/`): `- archive: ok, last
-sync <time> (<reason>)` (the last `sync done` in `archive.log`, else `INDEX.json` `updated`); `- archive: auth
-failing since <time>` while `STALLED` exists; and once `STALLED-1H` exists, **line 1** of `LAST.md` (line 2 when the
-driver is `BLOCKED`) becomes:
+sync <time> (<reason>)` (the last `sync done` in `archive.log`, else `INDEX.json` `updated`), then `; health: …` from
+`archive/health.json`; `- archive: auth failing since <time>` while `STALLED` exists; and once `STALLED-1H` exists,
+**line 1** of `LAST.md` (line 2 when the driver is `BLOCKED`) becomes:
 
 ```text
 STALLED: archive sync cannot authenticate for over 1 h (since <time>); needs `aws sso login --profile exowatt-sso`
 ```
+
+Otherwise, when the last `archive.sh health` (every 15 min, `jh-archive-watch.timer`; written to
+`archive/health.json`, at most 2 h old) found a problem, that line is its first ALERT:
+`ARCHIVE ALERT: <alert> (+K more) (archive.sh health, <time>)` ([Data archive](data-archive.md#time-limits-and-health)).
 
 To end a lineage that is stopped for good (a STOP that nobody will lift): `scripts/lineages.py end N --reason TEXT`.
 It writes `RUN/END-REQUEST`; the driver then ends the lineage as above (final if promoted) and moves on.
@@ -115,7 +119,43 @@ Lineage N has ended; the driver prepares N+1. Every step is idempotent and recor
    or `jh-freeze-*` unit is active. Allowed dirt: untracked `.pi/` and `xclaim.pid`, and the Vault records a final
    leaves (`vault/digests/lineage-N.{json,log.jsonl}`), which are committed first (then `pull --rebase`). Anything
    else blocks.
-7. **Archive** sync of lineage N (above).
+7. **Archive** sync of lineage N (above): `archive.sh sync --lineage lineage-N --reason lineage-N-end` as the
+   transient unit `jh-archive-lineage-N-end` with `RuntimeMaxSec` = max(4 h, 3 x the predicted sync,
+   `scripts/fit_timeouts.py`) and `JH_ARCHIVE_SCOPED=1` (the sync stays in the unit's cgroup, so the limit ends it). From
+   lineage 11 on it is not started when lineage N's archive is already verified after its end (a sync and verifier run
+   by hand before the boundary) or when a sync of lineage N is running (a second one would only wait on `fast.lock`).
+7a. **Archive gate** (jh-archive-gate; overseer, Nov 28 2026, from lineage 11's end on, `ARCHIVE_GATE_FROM`): no
+   checklist, freeze or start of lineage N+1 until lineage N's archive is **verified**:
+   `/data/jane-hegemon/archive/verified/lineage-N.json` (`archive/bin/verify_sums.py --lineage N --stamp`: every file's
+   ETag/md5 or checksum against S3) has `ok: true`, its `ts` is newer than `runs/lineage-N/ended.json` and not older
+   than the latest `lineage-N-end` boundary row in `INDEX.json`, its `end_sync.ts` is that row, and its `refresh`
+   (`archive/bin/verify_refresh.py --lineage N`, started after this boundary's step 7) is ok. The refresh exists
+   because the driver keeps writing lineage N's bookkeeping during the boundary (Hegemon, Nov 28 23:00Z): every file
+   changed since the stamp's `verify_started` is either one of the allow-listed top-level driver files (`driver.json`,
+   `events.jsonl`, `change-ledger.jsonl`, `NOTES.md`, `STATUS.md`, `ARCHIVE_ALLOW`; listed with whether S3 has them as
+   they are now; they reach S3 with the next sync of the run dir) or re-verified against S3 (size and md5/multipart
+   ETag; sealed paths size only). The verifier the driver starts gets the same list as `--live-allow`. While it is not:
+   - a sync of lineage N running (its unit or an `archive.sh sync … lineage-N` process): wait;
+   - the verifier running (`jh-archive-verify-lineage-N-*` or a `verify_sums.py --lineage N` process): wait;
+   - no `lineage-N-end` row after `ended.json`, or a stamp that is not ok because something is missing or differs (or
+     the sync or read-back failed): the end sync again, at most every 6 h (`END_RESYNC_S`; step 7's start counts);
+   - verified but no refresh after step 7: the driver starts `verify_refresh.py` as `jh-archive-refresh-lineage-N-<k>`
+     (2 h limit; at most every 15 min, `REFRESH_RETRY_S`); a refresh that finds a changed file S3 does not hold as it
+     is now: the end sync again (as above);
+   - otherwise (no stamp, a stale one, a live file during the check): the driver starts the verifier itself, at most
+     hourly (`VERIFY_RETRY_S`), as the transient unit `jh-archive-verify-lineage-N-<attempt>` (a fresh name per
+     attempt and no `--collect`, so a failed run stays visible to `archive.sh health`) with `RuntimeMaxSec` from
+     `fit_timeouts.py --verify-limit`, resuming the stamp's own `verify_out` directory.
+
+   Each tick `LAST.md` line 1 is `BLOCKED: lineage N's archive not verified: <why>`; the check is re-made on the next
+   tick and comes before everything else once step 7 ran (steps 1-7 are not redone, and the hourly `boundary_blocked`
+   gate never holds it). The gate keeps its own record in `driver/archive-gate-lineage-N.json`, never in lineage N's
+   run dir (an ended lineage's files must stay still while they are verified). **Override:** a reason written into
+   `/data/jane-hegemon/driver/ARCHIVE-WAIVED-lineage-N` (an empty file is no waiver); the pass is logged in lineage N's
+   change ledger (`subject: archive-gate`), `driver.log` and its events. Passed (verified or waived) is recorded as
+   `boundary.archive_verified`. The same check is `scripts/lineages.py archive-check N` (read-only, exit 0 verified or
+   waived, 4 not), which `scripts/freeze.sh N+1` runs before the Vault draws (lineage 12 on, once lineage N ended): a
+   driver process older than the gate pulls that `freeze.sh` at step 6 and is refused there.
 7b. **Boundary checklist** (D104), printed in the driver log and in every dry tick, before the freeze:
    - **Generation 1's required candidates** on the new exam and seed, asked of the pack itself
      (`Pack.requiredDrafts` via `node`, nothing re-implemented): `generation 1 required candidates: none`, or each one

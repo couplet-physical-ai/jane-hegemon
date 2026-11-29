@@ -50,6 +50,18 @@ HOLD_MAX_S = int(float(os.environ.get("JH_HOLD_MAX_H", "2")) * 3600)   # a bound
 HAND_EXAM_FROM = 11   # lineage 11 on (overseer, Nov 25): no lineage starts on a generated copy of the previous exam
 FINAL_SCAN_FROM = 11   # D132 condition 3 (overseer, Nov 25): from lineage 11 on, no final without RUN/final-scan.json
 HOLD_CEIL_S = 12 * 3600   # never stop: no hold, whatever its file says, outlives 12 h after the lineage ended
+# jh-archive-gate (overseer, Nov 28 22:25Z): from lineage 11's end on, the boundary neither freezes nor starts lineage n
+# before lineage m's archive is verified: archive/verified/lineage-m.json (archive/bin/verify_sums.py) ok, newer than
+# m's ended.json and its lineage-m-end sync row (INDEX.json). An operator override is the file
+# driver/ARCHIVE-WAIVED-lineage-m with a reason. Re-checked every tick (never the hourly gate).
+ARCHIVE_GATE_FROM = 11
+VERIFY_RETRY_S = 3600            # the driver starts the verifier at most once an hour
+REFRESH_RETRY_S = 900            # ... and the stamp's quick refresh (archive/bin/verify_refresh.py) every 15 min
+# the driver's own bookkeeping in an ended lineage's run dir (top level): it keeps writing them during the boundary, so
+# they may change after the verification (verify_sums.py --live-allow, verify_refresh.py --allow; Hegemon 23:00Z)
+ARCHIVE_ALLOW = ("driver.json", "events.jsonl", "change-ledger.jsonl", "NOTES.md", "STATUS.md")
+END_RESYNC_S = 6 * 3600          # ... and re-runs a missing / failed end sync at most every 6 h
+ARCHIVE_LIMIT_FALLBACK_S = 24 * 3600   # RuntimeMaxSec when scripts/fit_timeouts.py cannot predict
 
 
 def read_hold(path: Path) -> tuple[str, int]:
@@ -118,9 +130,33 @@ def human(t: float) -> str:
     return time.strftime("%b %-d, %H:%MZ", time.gmtime(t))
 
 
+HEALTH_FRESH_S = 7200   # archive/health.json older than this is not shown as an ALERT headline (said stale instead)
+
+
+def archive_health() -> tuple[str | None, str]:
+    """(an ARCHIVE ALERT headline or None, a suffix for the archive line) from archive/health.json, which every
+    `archive.sh health` writes (jh-archive-watch.timer every 15 min, Hegemon's heartbeat): its first ALERT."""
+    h = jload(ARCHIVE_DIR / "health.json")
+    if not isinstance(h, dict):
+        return None, ""
+    try:
+        age = time.time() - parse_iso(str(h.get("ts")))
+    except (ValueError, TypeError):
+        return None, "; health.json unreadable"
+    if age > HEALTH_FRESH_S:
+        return None, f"; archive health check stale (last {h.get('ts')})"
+    al, wa = h.get("alerts") or [], h.get("warns") or []
+    if al:
+        more = f" (+{len(al) - 1} more)" if len(al) > 1 else ""
+        return (f"ARCHIVE ALERT: {str(al[0])[:300]}{more} (archive.sh health, {h.get('ts')})",
+                f"; health: {len(al)} ALERT(s), {len(wa)} warning(s) at {h.get('ts')}")
+    return None, f"; health: {'OK' if not wa else f'{len(wa)} warning(s)'} at {h.get('ts')}"
+
+
 def archive_status() -> tuple[str | None, str]:
-    """(a STALLED headline for LAST.md line 1 or None, the archive line), from scripts/archive.sh's files: STALLED
-    (first auth failure time), STALLED-1H (the stall passed 1 h), INDEX.json `updated`, archive.log `sync done`."""
+    """(a STALLED or ARCHIVE ALERT headline for LAST.md line 1 or None, the archive line), from scripts/archive.sh's
+    files: STALLED (first auth failure time), STALLED-1H (the stall passed 1 h), health.json (archive.sh health's first
+    ALERT, jh-archive-gate), INDEX.json `updated`, archive.log `sync done`."""
     since = ""
     try:
         since = (ARCHIVE_DIR / "STALLED").read_text().strip()
@@ -148,7 +184,8 @@ def archive_status() -> tuple[str | None, str]:
     if last is None:
         upd = (jload(ARCHIVE_DIR / "INDEX.json", {}) or {}).get("updated")
         last = f"{upd} (INDEX.json)" if upd else None
-    return None, f"- archive: ok, last sync {last}" if last else "- archive: no sync recorded yet"
+    head, hs = archive_health()
+    return head, (f"- archive: ok, last sync {last}{hs}" if last else f"- archive: no sync recorded yet{hs}")
 
 
 def jload(p: Path, default=None):
@@ -1540,6 +1577,11 @@ class Blocked(Exception):
     """A step cannot proceed without a human (or time): LAST.md says BLOCKED; the driver retries hourly."""
 
 
+class ArchiveBlocked(Blocked):
+    """jh-archive-gate: lineage m's archive is not verified yet. LAST.md says BLOCKED like any Blocked, but the boundary
+    re-checks it every tick (gated() does not hold it for an hour) and, once step 6 ran, checks it before anything else."""
+
+
 class Wait(Exception):
     """A step waits on something that is running."""
 
@@ -1649,15 +1691,87 @@ class World:
         m = re.search(r"^pack jane: exam ([0-9a-f]{16}) ", r.stdout, re.M)
         return m.group(1) if m else None
 
+    def archive_script(self) -> Path:
+        """The newer (mtime) of the live checkout's scripts/archive.sh and the pinned archive/bin/archive.sh: the archive
+        units' own rule (a fix is pinned at once; the live checkout takes over when it pulls a newer copy)."""
+        f, p = LIVE / "scripts/archive.sh", ARCHIVE_DIR / "bin/archive.sh"
+        try:
+            if p.exists() and (not f.exists() or p.stat().st_mtime > f.stat().st_mtime):
+                return p
+        except OSError:
+            pass
+        return f
+
+    def archive_limit(self, m: int, kind: str = "sync") -> int:
+        """RuntimeMaxSec for lineage m's end sync (kind 'sync') or verifier ('verify'): scripts/fit_timeouts.py next to
+        this file (max(4 h, 3 x predicted) from archive.log and INDEX.json); ARCHIVE_LIMIT_FALLBACK_S if it cannot."""
+        import importlib.util   # noqa: PLC0415
+        try:
+            spec = importlib.util.spec_from_file_location("fit_timeouts", Path(__file__).resolve().parent / "fit_timeouts.py")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return int(mod.limit_for(m, root=RUNS.parent, adir=ARCHIVE_DIR, kind=kind))
+        except Exception:  # noqa: BLE001 - a limit is never a reason not to sync
+            return ARCHIVE_LIMIT_FALLBACK_S
+
     def archive_sync(self, m: int) -> str:
-        sh_ = LIVE / "scripts/archive.sh"
+        sh_ = self.archive_script()
         if not sh_.exists():
             return "scripts/archive.sh absent: skipped"
         unit = f"jh-archive-lineage-{m}-end"
+        limit = self.archive_limit(m)
+        # jh-archive-gate: an explicit RuntimeMaxSec (a hung sync ends; archive.sh health reports it), and
+        # JH_ARCHIVE_SCOPED=1 so archive.sh stays in this unit's cgroup (no own scope that the limit would not reach)
         r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--collect", "--quiet", "-p", "CPUQuota=100%",
-                     "-p", "Nice=19", f"--setenv=PATH={os.environ.get('PATH', '')}", "--setenv=AWS_PROFILE=exowatt-sso",
-                     "bash", str(sh_), "sync", "--reason", f"lineage-{m}-end"], 60)
-        return f"archive sync started ({unit})" if r.returncode == 0 else f"archive sync failed to start: {r.stderr[-300:]}"
+                     "-p", "Nice=19", "-p", "MemoryMax=4G", "-p", f"RuntimeMaxSec={limit}",
+                     f"--setenv=PATH={os.environ.get('PATH', '')}", "--setenv=AWS_PROFILE=exowatt-sso",
+                     "--setenv=JH_ARCHIVE_SCOPED=1",
+                     "bash", str(sh_), "sync", "--lineage", f"lineage-{m}", "--reason", f"lineage-{m}-end"], 60)
+        return (f"archive sync started ({unit}, RuntimeMaxSec={limit})" if r.returncode == 0
+                else f"archive sync failed to start: {r.stderr[-300:]}")
+
+    def archive_verify(self, m: int, attempt: int, out: Path) -> str:
+        """jh-archive-gate: archive/bin/verify_sums.py --lineage m --stamp as a transient unit of its own (a fresh name per
+        attempt and no --collect, so a failed run stays visible to `archive.sh health` until a human clears it), with an
+        explicit RuntimeMaxSec. Resumable: the same out dir re-hashes only what was not ok."""
+        tool = ARCHIVE_DIR / "bin/verify_sums.py"
+        if not tool.exists():
+            return f"not started: {tool} missing"
+        unit = f"jh-archive-verify-lineage-{m}-{attempt}"
+        limit = self.archive_limit(m, "verify")
+        r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--quiet", "-p", "CPUQuota=100%", "-p", "Nice=19",
+                     "-p", "MemoryMax=2G", "-p", f"RuntimeMaxSec={limit}",
+                     f"--setenv=PATH={os.environ.get('PATH', '')}", "--setenv=AWS_PROFILE=exowatt-sso",
+                     "python3", str(tool), "--lineage", str(m), "--out", str(out), "--stamp",
+                     *[x for f in ARCHIVE_ALLOW for x in ("--live-allow", f)]], 60)
+        return (f"verifier started ({unit}, RuntimeMaxSec={limit})" if r.returncode == 0
+                else f"verifier failed to start: {(r.stderr or r.stdout)[-300:]}")
+
+    def archive_refresh(self, m: int, attempt: int) -> str:
+        """jh-archive-gate: archive/bin/verify_refresh.py --lineage m (every file changed since the stamp's verification
+        is an allow-listed driver file or re-verified against S3; result in the stamp's `refresh`), its own transient
+        unit (fresh name, no --collect), RuntimeMaxSec 2 h."""
+        tool = ARCHIVE_DIR / "bin/verify_refresh.py"
+        if not tool.exists():
+            return f"not started: {tool} missing"
+        unit = f"jh-archive-refresh-lineage-{m}-{attempt}"
+        r = self.sh(["systemd-run", "--user", f"--unit={unit}", "--quiet", "-p", "CPUQuota=100%", "-p", "Nice=19",
+                     "-p", "MemoryMax=1G", "-p", "RuntimeMaxSec=7200",
+                     f"--setenv=PATH={os.environ.get('PATH', '')}", "--setenv=AWS_PROFILE=exowatt-sso",
+                     "python3", str(tool), "--lineage", str(m), *[x for f in ARCHIVE_ALLOW for x in ("--allow", f)]], 60)
+        return (f"refresh started ({unit})" if r.returncode == 0
+                else f"refresh failed to start: {(r.stderr or r.stdout)[-300:]}")
+
+    def procs(self) -> list[list[str]]:
+        """argv of every process (read-only, /proc)."""
+        out = []
+        for d in os.listdir("/proc"):
+            if d.isdigit():
+                try:
+                    out.append(Path(f"/proc/{d}/cmdline").read_bytes().decode(errors="replace").split("\0"))
+                except OSError:
+                    continue
+        return out
 
     def vault_ft_carry(self, m: int, stage: Path) -> list[str]:
         """`python -m vault ft-carry` (D44): lineage m's never-scored first-time held-out packages into stage/tasks/, its
@@ -2557,6 +2671,8 @@ class Driver:
             raise Blocked(g.get("why", "?"))
         try:
             out = fn()
+        except ArchiveBlocked:   # jh-archive-gate: re-checked every tick, never held for an hour
+            raise
         except Blocked as e:
             if not self.w.dry:
                 d = self.dj(n)
@@ -2573,6 +2689,201 @@ class Driver:
     def boundary(self, m: int) -> str:
         return self.gated(m, "boundary_blocked", lambda: self.boundary_steps(m))   # D101: an old budget_stop ends
                                                                                     # nothing: the next lineage starts
+
+    # ---- jh-archive-gate (overseer, Nov 28 22:25Z): the next lineage waits for the previous one's verified archive
+    def gate_path(self, m: int) -> Path:
+        """The gate's own record (driver/, never lineage m's run dir: an ended lineage's files stay still while its
+        archive is verified; verify_sums.py fails on a file written during its run)."""
+        return DRIVER_DIR / f"archive-gate-lineage-{m}.json"
+
+    def archive_running(self, m: int, what: str) -> str | None:
+        """An archive sync of lineage m (what 'sync': any `archive.sh sync` naming lineage-m, the driver's end-sync unit,
+        the path unit's boundary sync, a hand-started one) or its checksum verifier ('verify') running now: its unit or
+        pid, else None. Read-only (systemctl list-units, /proc)."""
+        pats = ([f"jh-archive-lineage-{m}-end*", f"jh-archive-boundary@lineage-{m}.service"] if what == "sync"
+                else [f"jh-archive-{what}-lineage-{m}-*"])
+        tool = {"verify": "verify_sums.py", "refresh": "verify_refresh.py"}.get(what)
+        units = self.w.active_units(*pats)
+        if units:
+            return ", ".join(units)
+        for argv in self.w.procs():
+            j = " ".join(argv)
+            if what == "sync" and "archive.sh" in j and " sync " in f" {j} " and (
+                    f"lineage-{m}-end" in argv or f"lineage-{m}" in argv):
+                return f"pid of `{j[:120]}`"
+            if tool and any(x.endswith(tool) for x in argv) and "--lineage" in argv and \
+                    argv[argv.index("--lineage") + 1:argv.index("--lineage") + 2] == [str(m)]:
+                return f"pid of `{j[:120]}`"
+        return None
+
+    def archive_verdict(self, m: int, refresh_after: float | None = None) -> tuple[bool, str, str]:
+        """(verified, why, what to start: '' | 'verify' | 'resync' | 'refresh') for lineage m's archive. Verified: a
+        waiver file with a reason, or archive/verified/lineage-m.json ok, newer than m's ended.json and than the latest
+        lineage-m-end boundary row in INDEX.json (the stamp's own end_sync is that row), and its `refresh`
+        (verify_refresh.py: every file changed since the verification is an allow-listed driver file or re-verified)
+        ok: one started at or after refresh_after when that is given (the gate), any present one otherwise."""
+        waiver = DRIVER_DIR / f"ARCHIVE-WAIVED-lineage-{m}"
+        note = ""
+        if waiver.exists():
+            reason = waiver.read_text(errors="replace").strip()
+            if reason:
+                return True, f"WAIVED by {waiver}: {reason[:300]}", "waived"
+            note = f" ({waiver} is empty: a waiver needs a reason)"
+        ended = run_dir(m) / "ended.json"
+        em = ended.stat().st_mtime if ended.exists() else (self.w.now() if m in self.virtual_ended else None)
+        sp = ARCHIVE_DIR / "verified" / f"lineage-{m}.json"
+        st = jload(sp)
+        st = st if isinstance(st, dict) else None
+        rows = [r for r in ((jload(ARCHIVE_DIR / "INDEX.json", {}) or {}).get("boundaries") or {}).get(f"lineage-{m}", [])
+                if isinstance(r, dict) and r.get("reason") == f"lineage-{m}-end"]
+        row = rows[-1] if rows else None
+
+        def t_of(x) -> float | None:
+            try:
+                return parse_iso(str(x)[:19] + "Z")
+            except (ValueError, TypeError):
+                return None
+        row_t = t_of(row.get("ts")) if row else None
+        st_t = t_of(st.get("ts")) if st else None
+        es = (st or {}).get("end_sync") or {}
+        es_t = t_of(es.get("ts")) if isinstance(es, dict) and es.get("ts") else None
+        # the stamp's own end sync is the latest row (its `sync done` line comes a second or so after the INDEX row)
+        es_latest = es_t is None or row_t is None or es_t >= row_t - 60
+        if st and st.get("ok") is True and st_t and em and st_t > em and row_t and st_t >= row_t and es_latest:
+            base = (f"{sp.name} ok at {st.get('ts')} ({st.get('files')} files, mismatch {st.get('mismatch')}, missing "
+                    f"{st.get('missing')}; end sync {row.get('ts')})")
+            ref = st.get("refresh") if isinstance(st.get("refresh"), dict) else {}
+            ref_t = t_of(ref.get("started")) if ref else None
+            fresh = ref_t is not None and (refresh_after is None or ref_t >= refresh_after)
+            if fresh and ref.get("ok") is True:
+                return True, (f"verified: {base}; refreshed {ref.get('started')}: {ref.get('changed')} changed since, "
+                              f"{len(ref.get('allowlisted') or [])} allow-listed driver files, {ref.get('rehashed')} "
+                              f"re-verified"), ""
+            if fresh:
+                bad = "; ".join(f"{x.get('path')}: {x.get('why')}" for x in (ref.get("bad") or [])[:3])
+                return False, (f"{base}, but {ref.get('bad_count', len(ref.get('bad') or []))} file(s) changed since "
+                               f"the verification are not in S3 as they are now ({bad}){note}"), "resync"
+            if refresh_after is None:
+                return True, f"verified: {base}" + ("" if not ref else f"; last refresh {ref.get('started')}"), ""
+            run = self.archive_running(m, "refresh")
+            if run:
+                return False, f"{base}; its refresh is running ({run}){note}", ""
+            return False, (f"{base}; waiting for a refresh started after {iso(refresh_after)} (files changed since the "
+                           f"verification: allow-listed driver files or re-verified){note}"), "refresh"
+        run = self.archive_running(m, "sync")
+        if run:
+            return False, f"its archive sync is running ({run}); the verifier starts after it{note}", ""
+        run = self.archive_running(m, "verify")
+        if run:
+            return False, f"the checksum verifier is running ({run}){note}", ""
+        if row is None or (em and row_t is not None and row_t <= em):
+            return False, (f"no lineage-{m}-end sync recorded after its ended.json (INDEX.json boundaries; it died, "
+                           f"failed or never ran){note}"), "resync"
+        if st is None:
+            return False, f"no stamp {sp} (archive/bin/verify_sums.py --lineage {m} --stamp){note}", "verify"
+        if st_t is None or st_t < row_t or (em and st_t <= em):
+            return False, (f"stamp {st.get('ts')} is older than lineage {m}'s end sync {row.get('ts')} or its "
+                           f"ended.json{note}"), "verify"
+        if not es_latest:
+            return False, (f"stamp {st.get('ts')} verified an earlier end sync ({es.get('ts')}; the latest is "
+                           f"{row.get('ts')}){note}"), "verify"
+        reasons = [str(x) for x in (st.get("not_ok_because") or ["ok is not true"])]
+        why = "; ".join(reasons)[:300]
+        # what the archive lacks (a missing or different object, a failed sync or read-back) needs the end sync again;
+        # a file that changed during the check (live) or could not be hashed needs only the verifier again
+        todo = "resync" if any(re.search(r"mismatch|missing|failures|read-back|boundary row|ok is not true", x)
+                               for x in reasons) else "verify"
+        return False, f"stamp {st.get('ts')} not ok: {why}{note}", todo
+
+    def archive_end_sync(self, m: int) -> str:
+        """Step 6's end-of-lineage sync, unless lineage m is already verified after its end (a sync done by hand before
+        the boundary: nothing to redo) or a sync of lineage m is running now (a second one would wait on fast.lock)."""
+        if m >= ARCHIVE_GATE_FROM:
+            ok, why, _ = self.archive_verdict(m)
+            if ok:
+                return f"end sync not started: lineage {m}'s archive is already {why[:200]}"
+            run = self.archive_running(m, "sync")
+            if run:
+                return f"end sync not started: a sync of lineage {m} is running ({run})"
+        return self.w.archive_sync(m)
+
+    def archive_gate(self, m: int, b: dict, save) -> None:
+        """Step 6a (jh-archive-gate): lineage n is neither frozen nor started until lineage m's archive is verified
+        (archive_verdict). While it is not: the verifier is started (at most hourly) when neither a sync nor the verifier
+        runs, a missing or failed end sync is re-run (at most every 6 h), and ArchiveBlocked says why (LAST.md line 1
+        "BLOCKED: lineage m's archive not verified: ..."); the next tick checks again before anything else. Once
+        verified (or waived by driver/ARCHIVE-WAIVED-lineage-m with a reason, logged), recorded in b and passed."""
+        if m < ARCHIVE_GATE_FROM or b.get("archive_verified"):
+            return
+        t = self.w.now()
+        gp = self.gate_path(m)
+        g = jload(gp, {}) or {}
+        new_first = "first_t" not in g
+        try:   # a refresh must start after this boundary's own steps (step 6's time; else the gate's first check)
+            t0 = parse_iso(b["archive_at"]) if b.get("archive_at") else float(g.setdefault("first_t", t))
+        except (ValueError, TypeError):
+            t0 = float(g.setdefault("first_t", t))
+        new_first = new_first and "first_t" in g
+        ok, why, todo = self.archive_verdict(m, refresh_after=t0)
+        if ok:
+            b["archive_verified"] = {"at": iso(t), "how": why}
+            save()
+            g.update({"passed": iso(t), "how": why})
+            self.w.write(gp, json.dumps(g, indent=1) + "\n")
+            self.event(m, {"event": "note", "side": "system", "actor": "lineages", "subject": "archive-gate",
+                           "summary": f"boundary {m} -> {m + 1}: lineage {m}'s archive {why}"})
+            if todo == "waived":
+                row = {"schemaVersion": 1, "ts": iso(t), "side": "teacher", "actor": "lineages", "kind": "note",
+                       "subject": "archive-gate", "summary": f"lineage {m + 1} starts without a verified archive of "
+                                                             f"lineage {m}: {why}"}
+                self.w.append(run_dir(m) / "change-ledger.jsonl", json.dumps(row) + "\n")
+                self.w.append(DRIVER_DIR / "driver.log", f"{iso(t)} archive gate {m} -> {m + 1}: {why}\n")
+            self.say(f"archive gate {m} -> {m + 1}: passed ({why})")
+            return
+        acted, started = "", False
+        if todo == "verify":
+            if t - float(g.get("verify_t", 0)) >= VERIFY_RETRY_S:
+                k = int(g.get("verify_attempts", 0)) + 1
+                st = jload(ARCHIVE_DIR / "verified" / f"lineage-{m}.json", {}) or {}
+                out = Path(st.get("verify_out") or ARCHIVE_DIR / "verified" / f"work-lineage-{m}")
+                res = self.w.archive_verify(m, k, out)
+                g.update({"verify_t": t, "verify_at": iso(t), "verify_attempts": k, "verify": res})
+                acted, started = f"; {res}", True
+                self.did(f"archive gate {m} -> {m + 1}: {res}", f"wait for lineage {m}'s verified stamp")
+            else:
+                acted = f"; the verifier is started again at {iso(float(g['verify_t']) + VERIFY_RETRY_S)}"
+        elif todo == "refresh":
+            if t - float(g.get("refresh_t", 0)) >= REFRESH_RETRY_S:
+                k = int(g.get("refresh_attempts", 0)) + 1
+                res = self.w.archive_refresh(m, k)
+                g.update({"refresh_t": t, "refresh_at": iso(t), "refresh_attempts": k, "refresh": res})
+                acted, started = f"; {res}", True
+                self.did(f"archive gate {m} -> {m + 1}: {res}", f"wait for lineage {m}'s refreshed stamp")
+            else:
+                acted = f"; the refresh is started again at {iso(float(g['refresh_t']) + REFRESH_RETRY_S)}"
+        elif todo == "resync":
+            last = float(g.get("resync_t", 0))
+            if str(b.get("archive", "")).startswith("archive sync started") and b.get("archive_at"):
+                last = max(last, parse_iso(b["archive_at"]))   # step 6's own start counts as the first try
+            g.setdefault("resync_t", last)
+            if t - last >= END_RESYNC_S:
+                k = int(g.get("resync_attempts", 0)) + 1
+                res = self.w.archive_sync(m)
+                g.update({"resync_t": t, "resync_at": iso(t), "resync_attempts": k, "resync": res})
+                acted, started = f"; end sync re-run ({res})", True
+                self.did(f"archive gate {m} -> {m + 1}: end sync re-run ({res})", f"wait for lineage {m}'s end sync")
+            else:
+                acted = f"; the end sync is re-run at {iso(last + END_RESYNC_S)}"
+        msg = f"lineage {m}'s archive not verified: {why}{acted}"
+        if g.get("why") != why or started or new_first:   # the record changes only on news (driver/, not the run dir)
+            g.update({"why": why, "since": g.get("since") if g.get("why") == why else iso(t), "checked": iso(t)})
+            self.w.write(gp, json.dumps(g, indent=1) + "\n")
+        if self.w.dry:
+            self.say(f"ARCHIVE GATE (dry run; a real tick blocks here): {msg}")
+            return
+        self.next = (f"the driver re-checks every tick; override: write a reason into "
+                     f"{DRIVER_DIR / f'ARCHIVE-WAIVED-lineage-{m}'}")
+        raise ArchiveBlocked(msg)
 
     def retire_budget_stop(self, n: int, d: dict, txt: str) -> str:
         """D101 (no budget): RUN/STOP `budget: ...` was the retired spend tracker's (nothing writes it any more) and has
@@ -2692,6 +3003,7 @@ class Driver:
         dm = self.dj(m)
         hold = DRIVER_DIR / "HOLD-boundary"
         if hold.exists():   # an operator hold: lineage n's exam is still being finished; m's crash restarts are unaffected
+            noted = (dm.get("hold_noted"), dm.get("hold_seen"))
             why, max_s = read_hold(hold)
             ended_at = (jload(rm / "ended.json", {}) or self.virtual_ended.get(m) or {}).get("ended_at")
             t_end = parse_iso(ended_at) if ended_at else None
@@ -2705,7 +3017,8 @@ class Driver:
                 self.w.append(rm / "NOTES.md", f"- {row['ts']} — [teacher/lineages] note: {row['summary']}\n")
                 dm["hold_noted"] = iso(self.w.now())
             if self.w.now() - t_end < max_s:   # never stop: a hold expires max_s after lineage m ended
-                self.save_dj(m, dm)
+                if (dm.get("hold_noted"), dm.get("hold_seen")) != noted:   # only a change is written: an ended
+                    self.save_dj(m, dm)   # lineage's run dir stays still while held (verify_sums.py: no live file)
                 left = int((max_s - (self.w.now() - t_end)) / 60)
                 self.next = f"remove {hold} to run the boundary {m} -> {n} (the hold expires in {left} min)"
                 raise Wait(f"boundary {m} -> {n} held by {hold.name} (expires in {left} min): {why}")
@@ -2725,6 +3038,8 @@ class Driver:
         b = dm.setdefault("boundary", {})
         ended = jload(rm / "ended.json", {}) or self.virtual_ended.get(m) or {}
         save = lambda: self.save_dj(m, dm)  # noqa: E731
+        if b.get("archive"):   # jh-archive-gate: step 6 ran; while m's archive is not verified only the check runs
+            self.archive_gate(m, b, save)   # (steps 1-6 are not redone); ArchiveBlocked until it passes
         self.require_quiet(f"boundary {m} -> {n}")
         self.scratch_sync()
         if n >= HAND_EXAM_FROM and self.show_main(f"pack/exams/lineage-{n}.json") is None:
@@ -2807,8 +3122,11 @@ class Driver:
         b["live_commit"] = commit
         save()
         if not b.get("archive"):
-            b["archive"] = self.w.archive_sync(m)
+            b["archive"] = self.archive_end_sync(m)
+            b["archive_at"] = iso(self.w.now())
             save()
+        # 6a. jh-archive-gate: no freeze, no start of lineage n before lineage m's archive is verified
+        self.archive_gate(m, b, save)
         # 6b. the boundary checklist (D104): generation 1's required candidates; the exam-conformance host rows
         self.boundary_checklist(m, n, seed)
         # 7. freeze lineage n in the live checkout (the digest depends on the checkout path)
@@ -4612,7 +4930,7 @@ def self_sha() -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["run", "tick", "status", "end", "refreeze"])
+    ap.add_argument("cmd", choices=["run", "tick", "status", "end", "refreeze", "archive-check"])
     ap.add_argument("n", nargs="?", type=int)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--assume")
@@ -4626,6 +4944,12 @@ def main(argv=None) -> int:
         if a.tag and not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", a.tag):
             ap.error("--tag: letters, digits, . _ - only")
         return Driver(World(dry=a.dry_run)).refreeze(a.n, a.why, a.tag)
+    if a.cmd == "archive-check":   # jh-archive-gate: read-only; scripts/freeze.sh runs it before freezing lineage M+1
+        if a.n is None:
+            ap.error("archive-check M")
+        ok, why, _ = Driver(World(dry=True, out=lambda m: None)).archive_verdict(a.n)
+        print(f"lineage {a.n}'s archive: {why}" if ok else f"lineage {a.n}'s archive: NOT verified: {why}")
+        return 0 if ok else 4
     if a.assume and not a.dry_run:
         ap.error("--assume needs --dry-run")
     if a.cmd == "status":

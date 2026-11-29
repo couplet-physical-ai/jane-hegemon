@@ -12,8 +12,8 @@ See [Lifecycle](#lifecycle).
 | | |
 |---|---|
 | Bucket | `s3://exowatt-jane-hegemon-archive` (versioned, private, TLS only, SSE-S3) |
-| Script | `scripts/archive.sh` (`sync --lane fast\|slow\|all`, `sync --lineage L`, `lag`, `compare`, `parse-check`, `restore`, `verify`, `ensure-bucket`, `lifecycle-check`, `sources`) |
-| Units | `scripts/systemd/jh-archive-fast-lane.{service,timer}` (15 min), `scripts/systemd/jh-archive-slow.{service,timer}` (6 h), `scripts/systemd/jh-archive-boundary@.{path,service}` |
+| Script | `scripts/archive.sh` (`sync --lane fast\|slow\|all`, `sync --lineage L`, `lag`, `health`, `compare`, `parse-check`, `restore`, `verify`, `ensure-bucket`, `lifecycle-check`, `sources`); `scripts/fit_timeouts.py` (the units' time limits) |
+| Units | `scripts/systemd/jh-archive-fast-lane.{service,timer}` (15 min), `scripts/systemd/jh-archive-slow.{service,timer}` (6 h), `scripts/systemd/jh-archive-boundary@.{path,service}` (+ a fitted `TimeoutStartSec` drop-in per lineage), `scripts/systemd/jh-archive-watch.{service,timer}` (15 min: health + limits) |
 | Log | `/data/jane-hegemon/archive/archive.log` (copied to `meta/archive.log` by every slow pass and boundary) |
 | Index | `INDEX.json` + `INDEX.md` at the bucket root, refreshed by every pass of either lane |
 
@@ -143,7 +143,7 @@ synced every 15 minutes whatever the slow lane is doing.
   per fast prefix: age of its last successful sync (to the time its walk started), and the count and bytes of local
   files newer than that (mtime or ctime). Exit 1 when the running lineage's run dir is more than 45 minutes behind
   (`JH_ARCHIVE_LAG_MAX_MIN`), else 0; another prefix behind is marked `BEHIND` on its line but does not fail the
-  check. Hegemon's heartbeat calls it.
+  check. Hegemon's heartbeat calls it (through `archive.sh health`, see [Time limits and health](#time-limits-and-health)).
 - **Listing proof**: `archive.sh compare <local-dir> <prefix>` lists the prefix (`aws s3 ls`) and reports, without
   reading any file, every local file that is not a symlink and not excluded against S3: counts and bytes both ways,
   missing files, size differences.
@@ -195,6 +195,67 @@ once `runs/<lineage>/state.json` exists:
 ```bash
 systemctl --user enable --now jh-archive-boundary@lineage-3.path
 ```
+
+## Time limits and health
+
+**Nov 28, 2026 finding (jh-archive-gate).** Lineage 11's generation-2 boundary sync (`jh-archive-boundary@lineage-11`,
+`TimeoutStartSec=4h`) started 10:07:17Z and was killed by that limit at 14:07:17Z, in the last download of its
+read-back (45,120 of 45,121 multi-version json read; the last group, the top-level files, lists the whole prefix).
+Nothing alerted. A boundary sync's time grows with the run dir, and lineage 11 had outgrown 4 h:
+
+| boundary sync of lineage 11 | files (compare) | compare | multi-version json | read-back (`parse-check --full --fix`) |
+|---|---:|---:|---:|---:|
+| Nov 25 21:46Z (gen 0) | 653,655 | 3,464 s (a freak; others 150-180 s) | 320 | ~2 min |
+| Nov 26 08:10Z (gen 0 re-run) | 1,433,712 | 362 s | 34,094 | 8,340 s (pass 1) |
+| Nov 27 08:28Z (gen 1) | 2,613,528 | 660 s | 41,707 | 11,871 s |
+| Nov 28 10:07Z (gen 2) | 3,875,007 | 941 s | 45,121 | killed after 13,413 s (listing ~1,160 s) |
+
+**Fitted limits.** `scripts/fit_timeouts.py` (pinned copy `archive/bin/fit_timeouts.py`) predicts a boundary sync as
+the fast-lock wait (the longest fast pass of the last 48 h) + the compare (files / the slow-end compare rate) + the
+small prefixes + the version listing (files / rate) + the reads (multi-version json x seconds per file) + a fixed
+part. The multi-version count is the last one archive.log has for that lineage (or a killed check's plan left in
+`archive/staging/parse.*/`), scaled with the run dir's growth, else files x the largest ratio measured. Rates are
+measured from `archive.log` (since this change `parse-check` logs `plan json= multi= bytes= skipped= listing_secs=`
+and ends its result line with `secs= reads_secs=`), with Nov 25-28 bootstrap values until it has its own. The limit is
+**max(4 h, 3 x predicted)**, rounded up to 30 min.
+
+- `fit_timeouts.py` prints the table (lineage, files, multi, predicted, limit, current drop-in, verifier limit);
+  `--apply` writes `~/.config/systemd/user/jh-archive-boundary@lineage-N.service.d/timeout.conf`
+  (`TimeoutStartSec=`) for every enabled `jh-archive-boundary@lineage-N.path` and the running lineage, and runs
+  `systemctl --user daemon-reload` only when a value changed (status: `archive/fit.json`). A raised limit also reaches
+  a boundary sync that is already running: the reload re-arms its start timeout from the new value (checked with a
+  scratch unit, Nov 28).
+- `--limit N` / `--verify-limit N`: the seconds the driver gives `jh-archive-lineage-N-end` and
+  `jh-archive-verify-lineage-N-*` as `RuntimeMaxSec` (those transient units had no limit: a hung sync ran for ever).
+- Lineage 11 at the change (4.34M files, ~50.5k multi-version json): predicted 5 h 29 min, limit 16 h 30 min; the
+  ended lineages 2-10 keep 4 h.
+
+**Health.** `archive.sh health` prints one `ALERT: ...` line per problem (exit 1) and `WARN: ...` lines (exit 0 when
+there is no ALERT), then `archive health: OK` or the counts, and writes `archive/health.json`; the driver's `LAST.md`
+shows its first ALERT as the headline. ALERTs: a failed `jh-archive*` unit (name, `Result`, when); a boundary sync that
+died (an `archive.log` `sync start lane=boundary` without its `sync done`, with the journal's timeout named if there is
+one; fast and boundary passes share `fast.lock`, so the next start, or a free lock, proves it died) or ended with
+failures, unless a complete boundary sync of that lineage followed; a timeout or failure in the journal (48 h) of a
+collected transient unit; `archive.sh lag` failing; an ended lineage (11 on) whose stamp
+`archive/verified/lineage-N.json` is missing, not ok or older than its `ended.json`, 2 h after it ended (a
+`driver/ARCHIVE-WAIVED-lineage-N` turns it into a note), or whose stamp's `refresh` (`scripts/verify_refresh.py`,
+pinned in `archive/bin/`) found a file changed since the verification that S3 does not hold as it is now (the driver's
+allow-listed bookkeeping files, `driver.json`, `events.jsonl`, `change-ledger.jsonl`, `NOTES.md`, `STATUS.md` at the
+run dir's top level, never count); `fit_timeouts.py --apply` failing. WARNs: an archive unit past
+80 % of its time limit; a lineage sync or verifier running over 4 h without one; the fit not run for 2 h. Read-only
+(systemctl, journalctl, `/proc/locks`, the log, the stamps); one at a time (`health.lock`) and never re-entered.
+
+`jh-archive-watch.timer` (every 15 min, `*:09/15`) runs `archive.sh health`, then `fit_timeouts.py --apply`. It is a
+timer of its own, not part of the fast lane: a fast pass can wait 30 min on `fast.lock`, be skipped by its
+`ExecCondition` or fail, and the fit and the check must run anyway; an archive pass should not reload systemd.
+
+```bash
+install -m644 scripts/systemd/jh-archive-watch.service scripts/systemd/jh-archive-watch.timer ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now jh-archive-watch.timer
+```
+
+The driver's archive gate (no next lineage before the previous one's archive is verified) is described in
+[Lineages](lineages.md#the-next-lineage), step 7a.
 
 ## Lifecycle
 

@@ -306,6 +306,10 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
         lab = exp["lab_commit"]
         chk(f"lab tree physics (host {LAB_ROOT}/{lab}/scenes/stage/physical_ai_lab_stage.usda)", pw,
             lambda: lab_physics(LAB_ROOT / lab))
+    from stage import cookgate as CG  # noqa: PLC0415 - lineage 12+ (jh-l12-cookguard): no night on a cooking-short lab
+    if CG.wanted(exam):   # the lab's tools/cookcheck.py on the lanes' lab tree; fails closed (boundary checklist, gate)
+        lab = exp["lab_commit"]
+        chk(f"{CG.KEY} (host {LAB_ROOT}/{lab})", "ok", lambda: CG.verdict(LAB_ROOT / lab))
     if kit_colour_wanted(exam):   # lineage 12+: the kit colour fix (lineages 1-11 have no such key: no rows)
         chk("exam tasks' setting layers decoded (tasks_kit.colour / world_marker.values.kit_colour)", [],
             lambda: colour_problems(exam))
