@@ -4,7 +4,7 @@
 // apply cleanly and a dossier-check hit refuse it (the generation stops, the text is never edited); the lint exempts
 // exactly it, once.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -192,7 +192,15 @@ test("the dossier check end to end (scripts/dossier_check.py): a first-time dev 
     const exam = join(d, "t-reqcand-exam.json");
     writeFileSync(exam, JSON.stringify({ first_time: { dev: ["T999"] }, graduated: { tasks: {} } }));
     process.env.JH_TASKS_DIR = tasks;
-    const check = (t: Record<string, string>) => ftLeakCheck(t, { exam, runDir: null });
+    // the allow-set's source: a run dir with one night's train logs and a seed (a missing source is an error, never an
+    // empty allow-set: jh-l12-redtests)
+    const run = join(d, "run");
+    mkdirSync(join(run, "rounds", "g0-x", "night", "workspace", "shiftlogs", "WO-1"), { recursive: true });
+    writeFileSync(join(run, "rounds", "g0-x", "night", "workspace", "shiftlogs", "WO-1", "shift.log"), "the box was placed\n");
+    mkdirSync(join(run, "seed"), { recursive: true });
+    writeFileSync(join(run, "seed", "SKILL.md"), "Look first.\n");
+    assert.throws(() => ftLeakCheck({ x: "ok" }, { exam, runDir: null }), /no run dir .*give --run RUN, or --no-run/);
+    const check = (t: Record<string, string>) => ftLeakCheck(t, { exam, runDir: run });
     const clean = keyFor(join(d, "clean"), writeFrozen(join(d, "clean")));
     assert.equal(requiredCandidateDraft({ key: clean, frozen: readFrozenCandidate(clean), champion: JANE, check }).label, REQCAND_LABEL);
     const hit = keyFor(join(d, "hit"), writeFrozen(join(d, "hit"), { ...SECTIONS,
@@ -332,4 +340,51 @@ test("the real frozen candidate (research/L12/candidate) applies to lineage 11's
   assert.ok(out["skills/crystallizer/SKILL.md"].includes(`${strip(f.texts["crystallizer-section.md"])}\n\n## How the library is built`));
   assert.ok(out["skills/realtime/SKILL.md"].includes(strip(f.texts["realtime-section.md"])));
   assert.ok(out["skills/realtime/SKILL.md"].includes(`${strip(f.texts["realtime-rule.md"])}\n\n## Shift summary`));
+});
+
+test("pack/reqcand-gate.ts: the pre-write gate runs the check as requiredFrozen does, prints counts only, fails on a missing allow-set", () => {
+  const d = tmp("gate");
+  const prev = process.env.JH_TASKS_DIR;
+  try {
+    const tasks = join(d, "tasks");
+    mkdirSync(join(tasks, "T998"), { recursive: true });
+    writeFileSync(join(tasks, "T998", "task.json"), JSON.stringify({ title: "the glass lid jams halfway on its brass rail" }));
+    writeFileSync(join(tasks, "T998", "routine.py"), "pass\n");
+    const run = join(d, "run");
+    mkdirSync(join(run, "rounds", "g0-x", "night", "workspace", "shiftlogs", "WO-1"), { recursive: true });
+    writeFileSync(join(run, "rounds", "g0-x", "night", "workspace", "shiftlogs", "WO-1", "shift.log"), "the box was placed\n");
+    writeFileSync(join(run, "rounds", "g0-x", "night", "night.json"), JSON.stringify({ workspace: { files: 1 } }));
+    mkdirSync(join(run, "seed"), { recursive: true });
+    writeFileSync(join(run, "seed", "SKILL.md"), "Look first.\n");
+    const gate = (frozen: string, examExtra: Record<string, unknown>, extra: string[] = []) => {
+      const sha = writeFrozen(frozen, (examExtra.sections as Record<string, string> | undefined) ?? SECTIONS);
+      const exam = join(d, `exam-${Math.random().toString(16).slice(2)}.json`);
+      // a PRE-FREEZE exam (first_time.tasks, no dev): its first-time tasks are checked, a hit is a location only
+      writeFileSync(exam, JSON.stringify({ first_time: { tasks: { T998: {} } }, graduated: { tasks: {} }, required_candidate: keyFor(frozen, sha) }));
+      return spawnSync(process.execPath, [join(REPO, "pack", "reqcand-gate.ts"), "--exam", exam, "--run", run, "--cache", join(d, "cache"),
+        "--root", d, ...extra], { encoding: "utf8", env: { ...process.env, JH_TASKS_DIR: tasks }, timeout: 120_000 });
+    };
+    const clean = gate(join(d, "clean"), {});
+    assert.equal(clean.status, 0, clean.stderr);
+    const s = JSON.parse(clean.stdout.split("\n")[0]);
+    assert.equal(s.allow_set.train_sets, 1);
+    assert.equal(s.exam_side.prefreeze_tasks, 1);
+    assert.equal(s.hits, 0);
+    const hit = gate(join(d, "hit"), { sections: { ...SECTIONS, "c-rule.md": "6. **Test.** When the glass lid jams halfway, stop.\n" } });
+    assert.equal(hit.status, 3, hit.stderr);
+    assert.match(hit.stdout, /"hits":1,"hits_by_kind":\{"sealed":1\}/);
+    assert.ok(!/T998|glass|jams/.test(hit.stdout + hit.stderr), "the gate prints counts only");
+    const few = gate(join(d, "few"), {}, ["--min-train-sets", "2"]);
+    assert.equal(few.status, 1);
+    assert.match(few.stderr, /fewer than --min-train-sets 2/);
+    rmSync(join(run, "rounds", "g0-x", "night", "workspace"), { recursive: true });
+    rmSync(join(d, "cache"), { recursive: true, force: true });
+    const pruned = gate(join(d, "pruned"), {});
+    assert.equal(pruned.status, 1);
+    assert.match(pruned.stderr, /had a night but their train shift logs are gone/);
+  } finally {
+    if (prev === undefined) delete process.env.JH_TASKS_DIR;
+    else process.env.JH_TASKS_DIR = prev;
+    rmSync(d, { recursive: true, force: true });
+  }
 });

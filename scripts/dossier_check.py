@@ -21,8 +21,9 @@ Distinctive terms of an exam (built in memory, never written, never printed for 
     in its start library's source and notes (RUN/seed-library). A known task's
     definition alone does not allow a term (Jane never reads task definitions). A 1-gram counts only if it is also
     absent from the known tasks' text and the repo's docs (ordinary words of this project) and has >= 6 letters.
-  - the train-log term set is cached per train set (RUN/.../trainset.json content sha) under --cache: train text is
-    not secret; a new round's train set is added on the next check (refresh = automatic, keyed by content).
+  - the train-log term set is cached per train set (RUN/.../trainset.json content sha) under --cache, and per round
+    (v3: which set each round had, so a round whose files were pruned is still found): train text is not secret; a
+    new round's train set is added on the next check (refresh = automatic, keyed by content).
 
 A hit names its location; for a first-time DEV task it also names the task as F<k> (k = its place among the exam's
 sorted dev tasks) and the term; for a SEALED task only the location (no term, no excerpt, no task).
@@ -30,6 +31,13 @@ sorted dev tasks) and the term; for a SEALED task only the location (no term, no
     python3 scripts/dossier_check.py --exam pack/exams/lineage-11.json [--run RUN] [--cache DIR] [--json] PATH...
     python3 scripts/dossier_check.py --exam ... --stats          # counts only
     python3 scripts/dossier_check.py --exam ... --stdin-json     # {"texts": {name: text}} -> {"hits": [...]} (the pack)
+    python3 scripts/dossier_check.py --exam ... --run RUN --cache RUN/dossier-check --min-train-sets N --stats PATH...
+                                                                 # pre-write gate: exit 1 below N train sets
+
+The allow-set's sources are never silently empty: a round that had a night (night/night.json) and whose train logs are
+not on disk, not restored (--trainlogs) and not cached for that round is an error (exit 1), so is a missing run dir
+(give --run, or --no-run to check without any allow-set) and a run with nights but no seed. Legitimately empty: no
+round has had a night yet (stats train_sets_expected 0), or night.json says the night's workspace had 0 files.
 
 Exit 0 clean, 3 a hit, 1 an error.
 """
@@ -48,7 +56,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 ROOT = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
 TID_RE = re.compile(r"^T\d{3}$")
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 
 STOP = set("""a an the its it it's of to in on at is are be been being and or nor from with by for that this these those
 as was were has have had do does did his her their them they which who whom what when where why how s t not no but if
@@ -273,66 +281,158 @@ def file_text(p: Path) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ allowed terms
-def train_sets(run: Path) -> list[Path]:
-    return sorted(run.glob("rounds/*/night/workspace/shiftlogs")) if run else []
+SHIFTLOGS = Path("night") / "workspace" / "shiftlogs"
+TRAINSET = Path("night") / "train" / "trainset.json"
+RESTORE_HINT = ("restore them read-only from the stamped archive into a scratch dir and pass it as --trainlogs DIR, e.g. "
+                "AWS_PROFILE=exowatt-sso timeout 14400 aws s3 sync s3://exowatt-jane-hegemon-archive/runs/<lineage>/rounds/ "
+                "DIR/rounds/ --exclude '*' --include '*/night/workspace/shiftlogs/*' --include '*/night/train/trainset.json' "
+                "--exclude '*.jpg' --exclude '*.npz'")
 
 
-def train_terms(run: Path | None, cache: Path | None) -> tuple[set[str], dict]:
-    """Every term of the lineage's train shift logs (text files under rounds/*/night/workspace/shiftlogs: the Veil's
-    logs a night is given). Cached per run dir, one entry per train set (sha of its trainset.json and file list), as
-    plain terms (train text is not secret); a new round's train set is read and added on the next check; a cached
-    set whose files were pruned since still counts."""
-    if run is None or not run.is_dir():
-        return set(), {"train_sets": 0, "train_files": 0}
-    store: dict[str, list[str]] = {}
+def train_rounds(run: Path | None) -> list[Path]:
+    """The rounds that HAVE a train set: a night ran (rounds/<r>/night/night.json, a top-level night file every prune
+    keeps) or its shift logs are on disk (a night under way). A round without either never had a night: it is not
+    expected, and a lineage before its first night legitimately has none."""
+    if run is None:
+        return []
+    return sorted({p.parents[1] for p in run.glob("rounds/*/night/night.json")}
+                  | {p.parents[2] for p in run.glob("rounds/*/night/workspace/shiftlogs")})
+
+
+def _night_files(rnd: Path) -> int | None:
+    """night.json's workspace file count (0 = the night was given an empty workspace: a legitimately empty set)."""
+    try:
+        w = json.loads((rnd / "night" / "night.json").read_text()).get("workspace")
+        return int(w["files"]) if isinstance(w, dict) and "files" in w else None
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def _listing(ws: Path) -> list[str]:
+    return sorted(str(p.relative_to(ws)) + f":{p.stat().st_size}" for p in ws.rglob("*")
+                  if p.is_file() and p.suffix in TEXT_SUFFIXES)
+
+
+def load_cache(cf: Path | None) -> tuple[dict[str, list[str]], dict[str, dict]]:
+    """-> (sets {content key: terms}, rounds {round name: {key, files}}). A v2 file (sets only, no round names) is read
+    from the same dir: its sets can serve a round only once a v3 file names the round."""
+    sets: dict[str, list[str]] = {}
+    rounds: dict[str, dict] = {}
+    if cf is None:
+        return sets, rounds
+    v2 = cf.with_name(cf.name.replace(f"-v{CACHE_VERSION}-", "-v2-"))
+    for f in (v2, cf):
+        if not f.exists():
+            continue
+        try:
+            d = json.loads(f.read_text())
+        except (OSError, ValueError) as e:
+            raise CheckError(f"train-term cache {f}: unreadable ({e})") from e
+        if f is cf:
+            sets.update(d.get("sets") or {})
+            rounds.update(d.get("rounds") or {})
+        else:
+            sets.update(d)
+    return sets, rounds
+
+
+def train_terms(run: Path | None, cache: Path | None, trainlogs: Path | None = None) -> tuple[set[str], dict]:
+    """Every term of the lineage's train shift logs (text files under rounds/<r>/night/workspace/shiftlogs: the Veil's
+    logs a night is given), for every round that has a train set (train_rounds). Each round's set is found, in order:
+      1. live: its shiftlogs on disk (the cache keeps it by content: sha of trainset.json and the file listing);
+      2. restored: TRAINLOGS/rounds/<r>/night/workspace/shiftlogs (+ train/trainset.json), an archive restore;
+      3. cached: the cache names the round (v3 `rounds`) and holds its set (the prune removed the files after a check
+         read them; lineage 11's were attributed from the archive's trainset.json and the removal manifest).
+    A round found nowhere is an ERROR (CheckError), never an empty set: an empty allow-set makes every term of a
+    first-time task look unseen (the check over-fires: a frozen required candidate would be withdrawn). Legitimately
+    empty: no round has a night yet (train_sets_expected 0), or a night's night.json says workspace files 0.
+    A cached round whose live dir now holds FEWER files than when it was cached (a partial prune) is served from the
+    cache. -> (terms, stats with train_sets = rounds found, by source)."""
+    stats = {"train_sets": 0, "train_sets_expected": 0, "train_sets_live": 0, "train_sets_restored": 0,
+             "train_sets_cached": 0, "train_sets_empty": 0, "train_files": 0}
+    if run is None:
+        return set(), stats
+    if not run.is_dir():
+        raise CheckError(f"run dir {run}: not a directory (the allow-set's source is missing)")
     rid = hashlib.sha256(str(run.resolve()).encode()).hexdigest()[:12]   # one cache file per run dir
     cf = cache / f"train-terms-v{CACHE_VERSION}-{rid}.json" if cache else None
-    if cf and cf.exists():
-        try:
-            store = json.loads(cf.read_text())
-        except ValueError:
-            store = {}
+    sets, rounds = load_cache(cf)
     out: set[str] = set()
     seen_files: set[str] = set()
-    files = 0
     changed = False
-    for ws in train_sets(run):
-        ts = ws.parent.parent / "train" / "trainset.json"
-        listing = sorted(str(p.relative_to(ws)) + f":{p.stat().st_size}" for p in ws.rglob("*")
-                         if p.is_file() and p.suffix in TEXT_SUFFIXES)
+    missing: list[str] = []
+    expected = train_rounds(run)
+    stats["train_sets_expected"] = len(expected)
+
+    def read_set(ws: Path, ts: Path, listing: list[str]) -> str:
+        nonlocal changed
         key = hashlib.sha256((ts.read_bytes() if ts.exists() else b"") + "\n".join(listing).encode()).hexdigest()[:24]
-        if key in store:
-            out.update(store[key])
-            files += len(listing)
+        if key not in sets:
+            got: set[str] = set()
+            for p in sorted(ws.rglob("*")):
+                if not p.is_file() or p.suffix not in TEXT_SUFFIXES:
+                    continue
+                b = p.read_bytes()
+                h = hashlib.sha256(b).hexdigest()
+                if h in seen_files:
+                    continue
+                seen_files.add(h)
+                got |= terms(b.decode("utf-8", errors="replace"))
+            sets[key] = sorted(got)
+            changed = True
+        return key
+
+    for rnd in expected:
+        name = rnd.name
+        cached = rounds.get(name) if isinstance(rounds.get(name), dict) and rounds[name].get("key") in sets else None
+        src = None
+        for base, kind in ((run, "live"), (trainlogs, "restored")):
+            ws = base / "rounds" / name / SHIFTLOGS if base else None
+            if ws is None or not ws.is_dir():
+                continue
+            listing = _listing(ws)
+            if not listing or (cached and len(listing) < int(cached.get("files", 0))):
+                continue   # an emptied or partly pruned dir is not the round's set
+            key = read_set(ws, base / "rounds" / name / TRAINSET, listing)
+            if rounds.get(name) != {"key": key, "files": len(listing)}:
+                rounds[name] = {"key": key, "files": len(listing)}
+                changed = True
+            src = (kind, key, len(listing))
+            break
+        if src is None and cached:
+            src = ("cached", cached["key"], int(cached.get("files", 0)))
+        if src is None and _night_files(rnd) == 0:
+            stats["train_sets_empty"] += 1
+            stats["train_sets"] += 1
             continue
-        got: set[str] = set()
-        for p in sorted(ws.rglob("*")):
-            if not p.is_file() or p.suffix not in TEXT_SUFFIXES:
-                continue
-            b = p.read_bytes()
-            h = hashlib.sha256(b).hexdigest()
-            files += 1
-            if h in seen_files:
-                continue
-            seen_files.add(h)
-            got |= terms(b.decode("utf-8", errors="replace"))
-        store[key] = sorted(got)
-        out |= got
-        changed = True
-    for key, got in store.items():   # train sets cached earlier whose files are gone (pruned) still count
-        out.update(got)
+        if src is None:
+            missing.append(name)
+            continue
+        out.update(sets[src[1]])
+        stats[f"train_sets_{src[0]}"] += 1
+        stats["train_sets"] += 1
+        stats["train_files"] += src[2]
     if cf and changed:
         try:
             cf.parent.mkdir(parents=True, exist_ok=True)
             tmp = cf.with_suffix(".tmp")
-            tmp.write_text(json.dumps(store))
+            tmp.write_text(json.dumps({"version": CACHE_VERSION, "run": str(run.resolve()), "sets": sets, "rounds": rounds}))
             tmp.replace(cf)
         except OSError:
             pass   # a cache that cannot be written only costs time
-    return out, {"train_sets": len(train_sets(run)), "train_files": files}
+    if missing:
+        raise CheckError(f"{len(missing)} of {len(expected)} round(s) of {run} had a night but their train shift logs are "
+                         f"gone (pruned?) and are neither cached under --cache nor restored under --trainlogs "
+                         f"(first: {missing[0]}): the allow-set would be incomplete; {RESTORE_HINT}")
+    stats["train_terms"] = len(out)
+    return out, stats
 
 
 LIB_SUFFIXES = {".rs", ".py", ".md", ".toml", ".txt"}
+
+
+def seed_sources(run: Path | None) -> int:
+    return sum((run / d).is_dir() for d in ("seed", "seed-harness", "seed-library")) if run is not None else 0
 
 
 def seed_terms(run: Path | None) -> set[str]:
@@ -430,9 +530,10 @@ class TermSet:
 
 
 def build(exam_path: Path, run: Path | None = None, cache: Path | None = None, repo: Path = REPO,
-          sealed_extra: list[str] | None = None) -> TermSet:
+          sealed_extra: list[str] | None = None, trainlogs: Path | None = None) -> TermSet:
     """The exam's distinctive first-time terms. `sealed_extra`: more sealed-side text (tests build a planted case in
-    memory with it)."""
+    memory with it). A PRE-FREEZE exam (first_time.tasks, no first_time.dev: e.g. a simulated next-lineage exam) has
+    every first-time task checked like a sealed one (a hit is a location only: some will be sealed at the draw)."""
     try:
         exam = json.loads(exam_path.read_text())
     except (OSError, ValueError) as e:
@@ -472,9 +573,22 @@ def build(exam_path: Path, run: Path | None = None, cache: Path | None = None, r
     if rel:
         sealed_texts = [package_text(tj, rt) for tj, rt in sealed_packages(rel, set(dev), repo)]
     n_sealed = len(sealed_texts)
+    prefreeze: list[str] = []
+    if not dev and isinstance(ft.get("tasks"), dict):
+        prefreeze = sorted(t for t in ft["tasks"] if isinstance(t, str) and TID_RE.match(t))
+        for t in prefreeze:
+            d = tasks_dir / t
+            if not (d / "task.json").exists():
+                missing += 1
+                continue
+            sealed_texts.append(package_text(file_text(d / "task.json"), file_text(d / "routine.py")))
+    n_prefreeze = len(sealed_texts) - n_sealed
     if sealed_extra:
         sealed_texts.append(list(sealed_extra))
-    allowed, tstats = train_terms(run, cache)
+    allowed, tstats = train_terms(run, cache, trainlogs)
+    if tstats["train_sets_expected"] and not seed_sources(run):
+        raise CheckError(f"run dir {run}: has nights but no seed, seed-harness or seed-library (the allow-set's seed "
+                         "source is missing)")
     allowed |= seed_terms(run)
     ordinary = ordinary_words(known_texts, repo)
 
@@ -494,11 +608,12 @@ def build(exam_path: Path, run: Path | None = None, cache: Path | None = None, r
     if missing:
         print(f"dossier_check: WARNING {missing} first-time dev task package(s) missing under {tasks_dir}", file=sys.stderr)
     stats = {"dev_tasks": len(dev_texts), "dev_missing": missing, "sealed_tasks": n_sealed, "sealed_expected": want,
+             "prefreeze_tasks": n_prefreeze, "seed_sources": seed_sources(run),
              "terms_dev": len(dv), "terms_sealed": len(sv),
              "terms_by_n": {str(n): sum(1 for g in dv | sv if g.count(" ") + 1 == n) for n in (1, 2, 3)},
              "strong_2grams": sum(1 for ts in [*dev_terms.values(), *sealed_terms] for g, st in ts.items() if st and g.count(" ") == 1),
              "allowed_terms": len(allowed), **tstats}
-    sealed_ids = set(sealed_ids_of(rel, set(dev), repo)[1]) if rel else set()
+    sealed_ids = (set(sealed_ids_of(rel, set(dev), repo)[1]) if rel else set()) | set(prefreeze)
     return TermSet(dev_terms, sealed_terms, stats, {t: f"F{k}" for k, t in enumerate(dev, 1)}, sealed_ids)
 
 
@@ -548,6 +663,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run", help="the lineage's run dir (train shift logs, seed harness); default ROOT/runs/lineage-N")
     ap.add_argument("--no-run", action="store_true", help="no run dir: no train-log or seed allow-set (more hits)")
     ap.add_argument("--cache", help="dir for the cached train-log term sets (train text only)")
+    ap.add_argument("--trainlogs", help="a restored copy of the run's pruned train logs (DIR/rounds/<r>/night/workspace/"
+                    "shiftlogs and night/train/trainset.json, as restored from the archive)")
+    ap.add_argument("--min-train-sets", type=int, default=0,
+                    help="exit 1 unless the allow-set holds at least N rounds' train sets (a pre-write gate)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--stats", action="store_true", help="print the term counts (no terms)")
     ap.add_argument("--stdin-json", action="store_true", help='read {"texts": {name: text}}, write {"hits": [...]}')
@@ -558,7 +677,14 @@ def main(argv: list[str] | None = None) -> int:
         run = None if a.no_run else (Path(a.run) if a.run else default_run(exam))
         if run is not None and not run.is_dir():
             raise CheckError(f"--run {run}: not a directory")
-        ts = build(exam, run, Path(a.cache) if a.cache else None)
+        if run is None and not a.no_run:
+            raise CheckError(f"no run dir for {exam.name} (the allow-set's source): give --run RUN, or --no-run to check "
+                             "without any train-log or seed allow-set (more hits)")
+        ts = build(exam, run, Path(a.cache) if a.cache else None,
+                   trainlogs=Path(a.trainlogs) if a.trainlogs else None)
+        if ts.stats["train_sets"] < a.min_train_sets:
+            raise CheckError(f"the allow-set holds {ts.stats['train_sets']} train set(s), fewer than --min-train-sets "
+                             f"{a.min_train_sets}: " + json.dumps({k: v for k, v in ts.stats.items() if k.startswith('train_')}))
         if a.stdin_json:
             req = json.loads(sys.stdin.read() or "{}")
             items = [(str(k), str(v)) for k, v in (req.get("texts") or {}).items()]

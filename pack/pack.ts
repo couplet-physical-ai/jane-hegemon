@@ -3046,10 +3046,12 @@ export function ftLeakReady(runDir: string | null | undefined): boolean {
 
 /** The check on named texts: its hits (never a sealed word: a sealed hit is a location). Throws when it cannot run. The
  * train-log term cache: RUN/dossier-check (JH_DOSSIER_CHECK_CACHE overrides: tests never write into a run dir). */
-export function ftLeakCheck(texts: Record<string, string>, opts: { exam: string; runDir?: string | null }): FtLeakHit[] {
+export function ftLeakCheck(texts: Record<string, string>, opts: { exam: string; runDir?: string | null; minTrainSets?: number }): FtLeakHit[] {
   if (!Object.keys(texts).length) return [];
+  // no run dir: the script refuses (exit 1: the allow-set's source is missing), it never checks against an empty allow-set
   const args = [FT_LEAK_SCRIPT, "--exam", opts.exam, "--stdin-json",
-    ...(opts.runDir ? ["--run", opts.runDir, "--cache", process.env.JH_DOSSIER_CHECK_CACHE ?? join(opts.runDir, "dossier-check")] : [])];
+    ...(opts.runDir ? ["--run", opts.runDir, "--cache", process.env.JH_DOSSIER_CHECK_CACHE ?? join(opts.runDir, "dossier-check")] : []),
+    ...(opts.minTrainSets ? ["--min-train-sets", String(opts.minTrainSets)] : [])];
   const r = spawnSync(PY, args, { cwd: REPO, encoding: "utf8", timeout: 600_000, input: JSON.stringify({ texts }),
     maxBuffer: 256 * 1024 * 1024, env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", GIT_TERMINAL_PROMPT: "0" } });
   if (r.status !== 0 && r.status !== 3) {
