@@ -12,9 +12,10 @@ awake, l12-world/p4arate.md). A resting item that moves > 0.5 mm with no robot i
 The stage: the REAL episode stage a lane builds for the task, by the lane's own code: tasks.kit.stage.write_stage
 (the package's setting + realism layers, the lab tree's OpenYAM cell and PhysicsScene: GPU, TGS, the lab's rate and
 iteration clamps (480 Hz, 64 / 64 on world-l12-final), the task's own physics_hz when task.json authors it), the kit
-params a lane carries (the dressing key the task was built with, colour "linear" on a decoded layer), the task's
-NOMINAL condition (else its first) at the nominal layout (tasks.kit.layout with every jitter draw at the middle of its
-range, as tools/overlapcheck.py's nominal). Before play, as the lane server does it: physxScene:
+params a lane carries (the dressing key the task was built with, colour "linear" on a decoded layer), EVERY condition of
+the task (--conditions all, the default; --conditions nominal: the nominal one, else the first listed), each at its
+nominal start (tasks.kit.layout with every jitter draw at the middle of its range, as tools/overlapcheck.py's nominal;
+the profile does not move a prop). One record per (package, condition). Before play, as the lane server does it: physxScene:
 enableExternalForcesEveryIteration = True unless the stage authors it (openyam_bench server _external_forces_every_
 iteration), and the PhysicsScene's body rule (exowatt:bodyMaxAngularVelocity, the lab's robots/lab_autonomy/body_rules
 .apply). The robot is ABSENT: /World/Bench/left_arm and /World/Bench/right_arm are deactivated (session layer); the
@@ -29,7 +30,8 @@ first / last step). Per body:
   the same for rotation (deg) and for the body's bounding-box corners (the largest point displacement, mm);
   asleep at the end, the asleep fraction, the first asleep time, wake-ups; its supports (partners in contact).
 Pass rule (per body, every body; no task authors a prop as falling or moving at start): settle <= --tol-mm (0.5) and
-creep <= --tol-mm (translation of the body origin). A package passes when every body passes.
+creep <= --tol-mm (translation of the body origin). A condition passes when every body passes; a package passes when
+every one of its conditions ran and passed.
 
 Output modes:
 - --detail (non-sealed packages only): per package and body, the numbers, supports and sleep (text; JSON lines with
@@ -129,6 +131,7 @@ def support_kind(b: dict) -> str:
 def aggregate(results: list[dict], tol_mm: float = TOL_MM) -> dict:
     """COUNTS ONLY from per-package results; nothing in the returned dict is a name, an id or a path."""
     agg = {"packages_scanned": 0, "packages_failed": 0, "packages_pass": 0, "packages_fail": 0,
+           "conditions_run": 0, "conditions_failed": 0, "conditions_pass": 0, "conditions_fail": 0,
            "packages_fail_settle": 0, "packages_fail_creep": 0, "packages_with_body_awake_at_end": 0,
            "packages_not_covered_deformable_or_particle": 0, "packages_with_task_physics_hz": 0,
            "packages_with_machine_behaviour": 0, "packages_rate_not_480_64": 0,
@@ -139,35 +142,48 @@ def aggregate(results: list[dict], tol_mm: float = TOL_MM) -> dict:
            "fail_by_kind": {k: 0 for k in KINDS}, "fail_by_support": {k: 0 for k in SUPPORT_KINDS},
            "fail_awake_at_end": 0, "fail_asleep_at_end": 0,
            "pass_bodies_with_rotation_over_1deg": 0, "bodies_start_overlap": 0,
-           "failures_by_type": {}, "conditions_nominal": 0, "conditions_first": 0}
+           "failures_by_type": {}}
     fails = Counter()
-    for r in results:
-        if not r.get("ok"):
+    by_pkg: dict = {}
+    for i, r in enumerate(results):   # one record per (package, condition); grouped by package (never printed)
+        by_pkg.setdefault(r.get("task", i), []).append(r)
+    for recs in by_pkg.values():
+        okr = [r for r in recs if r.get("ok")]
+        if len(okr) < len(recs):
             agg["packages_failed"] += 1
-            et = str(r.get("error_type") or "error")
-            fails[et if _SAFE_TYPE.match(et) else "other"] += 1
+        if not okr:
+            for r in recs:
+                agg["conditions_failed"] += 1
+                et = str(r.get("error_type") or "error")
+                fails[et if _SAFE_TYPE.match(et) else "other"] += 1
             continue
         agg["packages_scanned"] += 1
-        agg["conditions_nominal" if r.get("condition") == "nominal" else "conditions_first"] += 1
-        if r.get("task_physics_hz"):
+        pk_bodies = [b for r in okr for b in (r.get("bodies") or [])]
+        if any(r.get("task_physics_hz") for r in okr):
             agg["packages_with_task_physics_hz"] += 1
-        if r.get("machine_behaviours"):
+        if any(r.get("machine_behaviours") for r in okr):
             agg["packages_with_machine_behaviour"] += 1
-        if (r.get("not_covered") or {}).get("deformable_or_particle"):
+        if any((r.get("not_covered") or {}).get("deformable_or_particle") for r in okr):
             agg["packages_not_covered_deformable_or_particle"] += 1
-        sc = r.get("scene") or {}
-        if not (sc.get("hz") == 480 and sc.get("min_pos_iters") == 64 and sc.get("max_pos_iters") == 64):
+        if any(not ((r.get("scene") or {}).get("hz") == 480 and (r.get("scene") or {}).get("min_pos_iters") == 64
+                    and (r.get("scene") or {}).get("max_pos_iters") == 64) for r in okr):
             agg["packages_rate_not_480_64"] += 1
-        bodies = r.get("bodies") or []
-        bad = [b for b in bodies if not body_pass(b, tol_mm)]
-        agg["packages_fail" if bad else "packages_pass"] += 1
-        if any(b["settle_mm"] > tol_mm for b in bodies):
+        agg["packages_fail" if any(not body_pass(b, tol_mm) for b in pk_bodies) else "packages_pass"] += 1
+        if any(b["settle_mm"] > tol_mm for b in pk_bodies):
             agg["packages_fail_settle"] += 1
-        if any(b["creep_mm"] > tol_mm for b in bodies):
+        if any(b["creep_mm"] > tol_mm for b in pk_bodies):
             agg["packages_fail_creep"] += 1
-        if any(not b.get("asleep_end") for b in bodies):
+        if any(not b.get("asleep_end") for b in pk_bodies):
             agg["packages_with_body_awake_at_end"] += 1
-        for b in bodies:
+        for r in recs:
+            if not r.get("ok"):
+                agg["conditions_failed"] += 1
+                et = str(r.get("error_type") or "error")
+                fails[et if _SAFE_TYPE.match(et) else "other"] += 1
+                continue
+            agg["conditions_run"] += 1
+            agg["conditions_fail" if any(not body_pass(b, tol_mm) for b in r.get("bodies") or []) else "conditions_pass"] += 1
+        for b in (b for r in okr for b in (r.get("bodies") or [])):
             agg["bodies"] += 1
             k = b.get("kind") if b.get("kind") in KINDS else "prop"
             agg["bodies_by_kind"][k] += 1
@@ -198,17 +214,18 @@ def aggregate_text(agg: dict, tol_mm: float = TOL_MM, secs: float = SECS, settle
     L = [f"restcheck AGGREGATE (counts only; {secs:g} s at rest, robot absent; a body passes when settle 0-{settle_s:g} s "
          f"and creep {settle_s:g}-{secs:g} s are both <= {tol_mm:g} mm)",
          f"  packages scanned: {int(agg['packages_scanned'])}",
-         f"  packages failed (not run): {int(agg['packages_failed'])}",
-         f"  packages PASS: {int(agg['packages_pass'])}",
+         f"  packages with a condition not run: {int(agg['packages_failed'])}",
+         f"  packages PASS (every condition run passes): {int(agg['packages_pass'])}",
          f"  packages FAIL: {int(agg['packages_fail'])} (settle {int(agg['packages_fail_settle'])}, creep "
          f"{int(agg['packages_fail_creep'])})",
+         f"  conditions run: {int(agg['conditions_run'])} (PASS {int(agg['conditions_pass'])}, FAIL {int(agg['conditions_fail'])}); "
+         f"not run: {int(agg['conditions_failed'])}",
          f"  packages with a body awake at the end: {int(agg['packages_with_body_awake_at_end'])}",
-         f"  start condition: nominal {int(agg['conditions_nominal'])}, first listed {int(agg['conditions_first'])}",
          f"  packages whose scene is not 480 Hz / 64-64: {int(agg['packages_rate_not_480_64'])} (task physics_hz authored: "
          f"{int(agg['packages_with_task_physics_hz'])})",
          f"  packages with a lab machine behaviour: {int(agg['packages_with_machine_behaviour'])}",
          f"  packages with deformable / particle objects (not tracked): {int(agg['packages_not_covered_deformable_or_particle'])}",
-         f"  dynamic bodies: {int(agg['bodies'])} (" + ", ".join(f"{k} {int(agg['bodies_by_kind'][k])}" for k in KINDS) + ")",
+         f"  dynamic bodies (summed over conditions): {int(agg['bodies'])} (" + ", ".join(f"{k} {int(agg['bodies_by_kind'][k])}" for k in KINDS) + ")",
          f"  bodies awake at the end: {int(agg['bodies_awake_at_end'])}; bodies overlapping at start (< -0.05 mm): "
          f"{int(agg['bodies_start_overlap'])}",
          f"  bodies FAIL: {int(agg['bodies_fail'])} (settle only {int(agg['bodies_fail_settle_only'])}, creep only "
@@ -229,14 +246,14 @@ def detail_text(results: list[dict], tol_mm: float = TOL_MM) -> str:
     L = []
     for r in results:
         if not r.get("ok"):
-            L.append(f"{r.get('task')}: FAILED {r.get('error_type')}: {str(r.get('error', ''))[:300]}")
+            L.append(f"{r.get('task')} [{r.get('condition')}]: FAILED {r.get('error_type')}: {str(r.get('error', ''))[:300]}")
             continue
         bodies = r.get("bodies") or []
         bad = [b for b in bodies if not body_pass(b, tol_mm)]
         sc = r.get("scene") or {}
         w_c = max(bodies, key=lambda b: b["creep_mm"], default=None)
         w_s = max(bodies, key=lambda b: b["settle_mm"], default=None)
-        L.append(f"{r['task']}: {'FAIL' if bad else 'PASS'}  {r.get('condition')}  {sc.get('hz')} Hz {sc.get('min_pos_iters')}/"
+        L.append(f"{r['task']} [{r.get('condition')}]: {'FAIL' if bad else 'PASS'}  {sc.get('hz')} Hz {sc.get('min_pos_iters')}/"
                  f"{sc.get('max_pos_iters')}  bodies {len(bodies)}, failing {len(bad)}, awake at end "
                  f"{sum(not b.get('asleep_end') for b in bodies)}; worst creep "
                  + (f"{w_c['creep_mm']:.3f} mm ({w_c['name']})" if w_c else "-") + "; worst settle "
@@ -312,7 +329,7 @@ class Rester:
         p, q = r["position"], r["rotation"]
         return (float(p[0]), float(p[1]), float(p[2])), (float(q[0]), float(q[1]), float(q[2]), float(q[3]))
 
-    def run(self, task_dir: Path, secs: float, settle_s: float, tol_mm: float, lift_mm: float = 0.0) -> dict:
+    def run(self, task_dir: Path, condition: str | None, secs: float, settle_s: float, tol_mm: float, lift_mm: float = 0.0) -> dict:
         import numpy as np   # noqa: PLC0415
         import tasks.kit as K   # noqa: PLC0415
         from pxr import Gf, PhysicsSchemaTools as PST, PhysxSchema, Sdf, Usd, UsdGeom, UsdPhysics, UsdUtils   # noqa: PLC0415
@@ -320,11 +337,12 @@ class Rester:
         from tasks.kit.stage import write_stage   # noqa: PLC0415
         t0 = time.time()
         task_dir = Path(task_dir)
-        res = {"task": task_dir.name, "ok": False, "bodies": [], "not_covered": {}, "secs": secs, "settle_s": settle_s}
+        res = {"task": task_dir.name, "condition": condition, "ok": False, "bodies": [], "not_covered": {}, "secs": secs,
+               "settle_s": settle_s}
         stage = sid = None
         try:
             t = K.load(task_dir)
-            cond = start_condition(t)
+            cond = condition or start_condition(t)
             res["condition"] = cond
             res["task_physics_hz"] = t.get("physics_hz")
             res["not_covered"]["deformable_or_particle"] = int(bool(t.get("particles") or t.get("deformables")))
@@ -659,6 +677,8 @@ def main(argv=None) -> int:
     ap.add_argument("--secs", type=float, default=SECS)
     ap.add_argument("--settle", type=float, default=SETTLE_S)
     ap.add_argument("--tol-mm", type=float, default=TOL_MM)
+    ap.add_argument("--conditions", choices=("all", "nominal"), default="all",
+                    help="all = every condition of the task at its nominal start (default); nominal = the nominal one only")
     ap.add_argument("--lift-mm", type=float, default=0.0,
                     help="positive control only (--detail): every tracked body starts this much higher (a drop)")
     a = ap.parse_args(argv)
@@ -693,16 +713,22 @@ def _run(a, counts_only: bool) -> int:
     jf = open(a.json_out, "a") if (a.json_out and not counts_only) else None
     t0 = time.time()
     try:
+        import tasks.kit as K   # noqa: PLC0415
         for i, d in enumerate(pk, 1):
-            r = rs.run(d, a.secs, a.settle, a.tol_mm, a.lift_mm)
-            results.append(r)
+            try:
+                conds = list(K.load(Path(d)).get("conditions") or []) if a.conditions == "all" else [None]
+            except Exception:   # noqa: BLE001 - the run itself reports the failure
+                conds = [None]
+            for c in conds or [None]:
+                r = rs.run(d, c, a.secs, a.settle, a.tol_mm, a.lift_mm)
+                results.append(r)
+                if not counts_only:
+                    say(detail_text([r], a.tol_mm))
+                    if jf:
+                        jf.write(json.dumps(r) + "\n")
+                        jf.flush()
             if counts_only:
                 say(f"restcheck: ran {i} of {len(pk)} ({time.time() - t0:.0f} s)")
-            else:
-                say(detail_text([r], a.tol_mm))
-                if jf:
-                    jf.write(json.dumps(r) + "\n")
-                    jf.flush()
     finally:
         if jf:
             jf.close()

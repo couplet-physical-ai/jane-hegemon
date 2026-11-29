@@ -75,6 +75,8 @@ def main(argv=None) -> int:
     ap.add_argument("--secs", type=float, default=10.0)
     ap.add_argument("--settle", type=float, default=1.0)
     ap.add_argument("--tol-mm", type=float, default=0.5)
+    ap.add_argument("--conditions", choices=("all", "nominal"), default="all",
+                    help="all = every condition of each package at its nominal start (default)")
     ap.add_argument("--need-gb", type=float, default=6.0)
     ap.add_argument("--timeout", type=int, default=10800)
     a = ap.parse_args(argv)
@@ -111,7 +113,7 @@ def main(argv=None) -> int:
         out = f" --private-out {priv}/detail.json" if a.private_out else ""
         script = (f"set -o pipefail; source ~/isaaclab3/env.sh >/dev/null 2>&1; cd {src_dir} && PYTHONPATH={src_dir} PYTHONDONTWRITEBYTECODE=1 "
                   f"timeout {a.timeout} python -u tools/restcheck.py --tasks-dir {priv}/tasks --select {a.select} "
-                  f"--lab {lab_dir} --work {priv}/work --aggregate --secs {a.secs} --settle {a.settle} --tol-mm {a.tol_mm}{out} "
+                  f"--lab {lab_dir} --work {priv}/work --aggregate --secs {a.secs} --settle {a.settle} --tol-mm {a.tol_mm} --conditions {a.conditions}{out} "
                   f"2>/dev/null | grep -v '^restcheck: ran '")
         rc, stdout = ssh(bx, script, a.timeout + 120)
         print(stdout.rstrip())

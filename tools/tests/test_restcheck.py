@@ -103,6 +103,7 @@ class TestAggregate(unittest.TestCase):
     def test_counts(self):
         a = R.aggregate(self.results)
         self.assertEqual((a["packages_scanned"], a["packages_failed"], a["packages_pass"], a["packages_fail"]), (3, 2, 1, 2))
+        self.assertEqual((a["conditions_run"], a["conditions_pass"], a["conditions_fail"], a["conditions_failed"]), (3, 1, 2, 2))
         self.assertEqual((a["bodies"], a["bodies_fail"], a["bodies_fail_creep_only"], a["bodies_fail_settle_only"]), (4, 2, 1, 1))
         self.assertEqual(a["fail_by_creep_band"]["1-5 mm"], 1)
         self.assertEqual(a["fail_by_settle_band"]["0.5-1 mm"], 1)
@@ -113,9 +114,19 @@ class TestAggregate(unittest.TestCase):
         self.assertEqual(a["pass_bodies_with_rotation_over_1deg"], 1)
         self.assertEqual(a["failures_by_type"], {"RuntimeError": 1, "other": 1})
 
+    def test_conditions_group_by_package(self):
+        rs = [_res("T100", [_body()], condition="nominal"), _res("T100", [_body(creep=0.9)], condition="v:stacked"),
+              _res("T101", [_body()], condition="nominal"), _res("T101", ok=False, condition="v:x", error_type="KeyError")]
+        a = R.aggregate(rs)
+        self.assertEqual((a["packages_scanned"], a["packages_pass"], a["packages_fail"], a["packages_failed"]), (2, 1, 1, 1))
+        self.assertEqual((a["conditions_run"], a["conditions_pass"], a["conditions_fail"], a["conditions_failed"]), (3, 2, 1, 1))
+        self.assertEqual(a["bodies"], 3)
+        self.assertEqual(a["failures_by_type"], {"KeyError": 1})
+
     def test_redaction(self):
         txt = R.aggregate_text(R.aggregate(self.results))
-        for bad in ("T123", "T456", "T789", "T999", "T998", "secret", "hidden", "drawer_x", "ok_one", "/World", "shelf"):
+        for bad in ("T123", "T456", "T789", "T999", "T998", "secret", "hidden", "drawer_x", "ok_one", "/World", "shelf",
+                    "nominal", "v:"):
             self.assertNotIn(bad, txt)
         # every line: a fixed label, then integers (and fixed band / kind labels)
         allowed = set(R.KINDS) | set(R.SUPPORT_KINDS) | {"other", "RuntimeError"}
@@ -124,10 +135,10 @@ class TestAggregate(unittest.TestCase):
 
     def test_detail_names(self):
         txt = R.detail_text(self.results)
-        self.assertIn("T123: FAIL", txt)
+        self.assertIn("T123 [nominal]: FAIL", txt)
         self.assertIn("hidden_box", txt)
-        self.assertIn("T789: PASS", txt)
-        self.assertIn("T999: FAILED RuntimeError", txt)
+        self.assertIn("T789 [nominal]: PASS", txt)
+        self.assertIn("T999 [nominal]: FAILED RuntimeError", txt)
 
 
 class TestCli(unittest.TestCase):
