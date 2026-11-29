@@ -4,7 +4,7 @@
   "by": "jh-rulings-due",
   "at": "2026-11-25T18:00Z",
   "log_lines": 8517,
-  "log_head": "D133",
+  "log_head": "D134",
   "scan_phrases": [
    "\\bat lineage \\d+",
    "\\bfrom lineage \\d+",
@@ -30,6 +30,11 @@
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review) (part 2)",
     "at": "2026-11-29T11:15Z",
     "what": "phase after-draw on 3 entries; Hegemon's lineage-11 MET signatures transcribed on 13 once-scope entries (D99-n8, D99-n9, D99-n12, D99-n24, D99-step1, D-rust5, D80-end4, D104-4, D107-3, D112-3b, D113-7, D115-7, D127-band); not on standing/from entries (D108-11a, D99-n13, D99-wrist, D93, D-combo5, D101a-1, D111-4, D99-n9-light); D99-plateau / D119a-c / D130-7 statuses for 12; 8 entries from the overseer's 10:40Z lineage-12 exam values"
+   },
+   {
+    "by": "jh-l12-signprep (worker; for Hegemon's review)",
+    "at": "2026-11-29T12:00Z",
+    "what": "after D134 (604ed92a): O1040-* follow D134 (item 4 era2_step kept {4,1}; item 10 met); D119a-c met by era2_step; superseded D99-ramp12 / D129-L12-auth / D99-n23-look (moved to L13), L12-sealedtopup (fresh draw), D99-plateau (D134 item 4), D129b-day (D133), GP12-config (L12 write chain); closed D-revisit4, D99-ramp11 (historical); GP12-r6 /data half waived; new D134-prune, D134-sealedbuild, D134-reqdossier; D134 sentences quoted on D127-11, D132-freezelog, D106-rehearse, L12-register; no sign-off written"
    }
   ]
  },
@@ -293,8 +298,13 @@
    },
    "status": {
     "as_of": 12,
-    "state": "ruled for 12: plateau 3 (era2_step dropped)",
-    "evidence": "overseer 10:40Z Nov 29 item 4 (diag/l12-set-cost.md:552); keys-ruled.l12.json era2_step null; lineage 11: replaced by D119 addendum (c) (rulings-due-l11-signed.md:51-57)"
+    "state": "superseded",
+    "superseded_by": "D134 item 4: era2_step {n 4, end_after_gen 1} for lineage 12; D99's 'run normally' waits for a lineage whose end rule or tolerances meet D119 (c) (D119a-c binds every freeze)",
+    "evidence": "docs/decisions/index.md:8564",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
    },
    "signed": null
   },
@@ -820,9 +830,13 @@
     "show": "historical: due at an ended lineage; not re-verified by this worker"
    },
    "status": {
-    "as_of": 11,
-    "state": "historical",
-    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+    "as_of": 12,
+    "state": "closed",
+    "reason": "historical: lineage 4 ended; the saturation revisit has no record and lapsed (Hegemon's lineage-11 list item 18, diag/rulings-due-l11-signed.md:51)",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
    },
    "signed": null
   },
@@ -1078,7 +1092,8 @@
    "signed": null,
    "also_quotes": [
     "the offline whole generation before the freeze is mandatory and in the rulings-due check as a hard gate",
-    "is the rehearsal D106 asked for"
+    "is the rehearsal D106 asked for",
+    "The offline whole generation on the written exam and seed (D106 / D131 r9, scripts/rehearse.py) and the rulings-due register (D132 r7) pass before the exam reaches main"
    ]
   },
   {
@@ -1495,10 +1510,13 @@
    },
    "status": {
     "as_of": 12,
-    "state": "CONFLICT at 12",
-    "evidence": "D119 addendum (c) binds every lineage on the D115 tolerances to end at its first promotion (era2_step.end_after_gen 1); the overseer's 10:40Z item 4 drops era2_step (plateau 3). D134 must say which holds for lineage 12 (end rule or tolerances)"
+    "state": "met at 12 by D134 item 4 (era2_step end_after_gen 1)",
+    "evidence": "the exam's era2_step.end_after_gen (this proof); D134 item 4 docs/decisions/index.md:8564-8570"
    },
-   "signed": null
+   "signed": null,
+   "also_quotes": [
+    "D119 addendum (c) requires every lineage that runs with the D115 first-time tolerances"
+   ]
   },
   {
    "id": "D120a-1",
@@ -1729,7 +1747,10 @@
     "state": "not due at 11",
     "evidence": "only applies if lineage 11 has a sealed final"
    },
-   "signed": null
+   "signed": null,
+   "also_quotes": [
+    "runs before the exam is written; a task falling by more than 0.05 goes back into lineage 12's known set"
+   ]
   },
   {
    "id": "D129-L12-auth",
@@ -1747,9 +1768,14 @@
     "show": "lineage 12's READY pool with the listed tasks or a recorded reason each is not in"
    },
    "status": {
-    "as_of": 11,
-    "state": "not due at 11",
-    "evidence": ""
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 'Also ruled': moved to lineage 13 (D129's lineage-12 authoring list)",
+    "evidence": "docs/decisions/index.md:8584",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
    },
    "signed": null,
    "also_quotes": [
@@ -1868,9 +1894,14 @@
     "show": "the generation-1 report of lineage 11 with the D130 lines (scratch/jh-l11-g1-tool g1_report.py)"
    },
    "status": {
-    "as_of": 11,
-    "state": "not yet (gen 1 not run)",
-    "evidence": ""
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D133 (overseer: lineage 11 generation 1 void; no generation-1 report exists)",
+    "evidence": "docs/decisions/index.md:8488",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
    },
    "signed": null
   },
@@ -1967,9 +1998,14 @@
     }
    },
    "status": {
-    "as_of": 11,
-    "state": "not due at 11",
-    "evidence": "only the TEMPLATE exists today"
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "the lineage-12 write chain: scratch/gap/l12_keys.py + scratch/jh-l12-recheck/l12recheck.py + l12-world/exam.md s7 (the gap config's plan tool, keys and night-count recheck)",
+    "evidence": "l12-world/exam.md s7; scratch/gap/l12_keys.py; scratch/jh-l12-recheck/l12recheck.py",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
    },
    "signed": null
   },
@@ -2099,7 +2135,7 @@
    "who": "Hegemon",
    "due": 12,
    "scope": "once",
-   "what": "before the gap: the seed-check cache warm, /data under 80 %, every stopped pool/authoring box purged of the sealed set when next started",
+   "what": "before the gap: the seed-check cache warm (this proof); /data under 80 %: WAIVED for lineage 12 (D134 'Also ruled': the freeze may run at about 88 %, the tier-B prune right after it, entry D134-prune); every stopped pool/authoring box purged of the sealed set when next started",
    "proof": {
     "kind": "cmd",
     "cmd": "timeout 600 python3 -m stage.seedcheck --cache-status",
@@ -2109,11 +2145,16 @@
     "timeout": 600
    },
    "status": {
-    "as_of": 11,
-    "state": "not due at 11",
-    "evidence": ""
+    "as_of": 12,
+    "state": "cache half open; disk half waived",
+    "evidence": "seedcheck --cache-status: 9 of 10 ended sources cached (runs/lineage-11 not cached)"
    },
-   "signed": null
+   "signed": null,
+   "waived": {
+    "part": "/data under 80 % at the freeze",
+    "by": "overseer 11:18Z Nov 29 (D134 'Also ruled')",
+    "file": "docs/decisions/index.md:8591"
+   }
   },
   {
    "id": "GP12-r9",
@@ -2331,7 +2372,8 @@
    },
    "signed": null,
    "also_quotes": [
-    "Built from this log: every sentence that binds a later lineage"
+    "Built from this log: every sentence that binds a later lineage",
+    "and the rulings-due register (D132 r7) pass before the exam reaches main"
    ]
   },
   {
@@ -2432,9 +2474,14 @@
     "show": "lineage 12's sealed draw size vs the rule, with the held first-time tasks offered"
    },
    "status": {
-    "as_of": 11,
-    "state": "not due at 11",
-    "evidence": ""
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 'Also ruled': D132 ruling 2 met by lineage 12's fresh Vault draw",
+    "evidence": "docs/decisions/index.md:8587",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
    },
    "signed": null,
    "also_quotes": [
@@ -2485,9 +2532,14 @@
     "show": "the lab commit of this lineage's world with the look changes, and its canary/parity record"
    },
    "status": {
-    "as_of": 11,
-    "state": "NOT met",
-    "evidence": "lineage 11's world is lab ff45e74 (lineage 10's world + paused boot; D127/D129): no look change"
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 'Also ruled': moved to lineage 13 (D99 note 23's look work)",
+    "evidence": "docs/decisions/index.md:8584",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
    },
    "signed": null
   },
@@ -2529,9 +2581,13 @@
     "show": "lineage 11's exam task counts per family against the step-3 column"
    },
    "status": {
-    "as_of": 11,
-    "state": "NOT met (short step)",
-    "evidence": "lineage 11: 16 known + 9 dev + 7 sealed first-time (+P4a), families 2 and 4 absent; a short step is allowed by D107 rule 2 and D127 ruling 8 (no lineage waits for authoring)"
+    "as_of": 12,
+    "state": "closed",
+    "reason": "historical: lineage 11 ended on a short step 3 (allowed by D107 rule 2 and D127 ruling 8: no lineage waits for authoring); lineage 12's size is moved to lineage 13 (D134 'Also ruled')",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
    },
    "signed": null
   },
@@ -2551,9 +2607,14 @@
     "show": "lineage 12's exam task counts per family against the 'L12 (steady)' column, or a ruling that replaces it"
    },
    "status": {
-    "as_of": 11,
-    "state": "not due at 11",
-    "evidence": "lineage 11 reached about a third of step 3's size: a ruling is needed before lineage 12's freeze"
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 'Also ruled': moved to lineage 13 (D99's lineage-12 steady-state size)",
+    "evidence": "docs/decisions/index.md:8584",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
    },
    "signed": null,
    "also_quotes": [
@@ -2968,7 +3029,10 @@
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
-   }
+   },
+   "also_quotes": [
+    "it prints counts only before lineage 12's freeze"
+   ]
   },
   {
    "id": "D133-dossier",
@@ -3471,8 +3535,11 @@
   {
    "id": "O1040-1",
    "source": {
-    "ref": "overseer 10:40Z Nov 29, lineage-12 exam values item 1 (D134 to be written)",
-    "file": "diag/l12-set-cost.md:552"
+    "ref": "D134 item 1 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8551",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
    },
    "quote": "weak nights per arm, D133-voided g1 arm dropped, n 14 / m 16, sigma_N 0.023",
    "who": "overseer",
@@ -3489,7 +3556,7 @@
    "status": {
     "as_of": 12,
     "state": "ruled; exam not written",
-    "evidence": "keys-ruled.l12.json (Hegemon 10:41Z) nights 14, sigma_n 0.023; candidate still 12 / 0.021"
+    "evidence": "keys-ruled.l12.json (Hegemon 10:41Z) nights 14, sigma_n 0.023; candidate still 12 / 0.021; recorded in D134 (604ed92a)"
    },
    "signed": null,
    "added": {
@@ -3500,8 +3567,11 @@
   {
    "id": "O1040-3",
    "source": {
-    "ref": "overseer 10:40Z Nov 29, lineage-12 exam values item 3 (D134 to be written)",
-    "file": "diag/l12-set-cost.md:552"
+    "ref": "D134 item 3 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8562",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
    },
    "quote": "resume W 7",
    "who": "overseer",
@@ -3518,7 +3588,7 @@
    "status": {
     "as_of": 12,
     "state": "ruled; exam not written",
-    "evidence": "keys-ruled.l12.json resume_min_last_wins 7; candidate 5"
+    "evidence": "keys-ruled.l12.json resume_min_last_wins 7; candidate 5; recorded in D134 (604ed92a)"
    },
    "signed": null,
    "added": {
@@ -3529,37 +3599,47 @@
   {
    "id": "O1040-4",
    "source": {
-    "ref": "overseer 10:40Z Nov 29, lineage-12 exam values item 4 (D134 to be written)",
-    "file": "diag/l12-set-cost.md:552"
+    "ref": "D134 item 4 (overseer 10:40Z Nov 29, item 4 re-ruled 11:18Z)",
+    "file": "docs/decisions/index.md:8564",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)",
+     "diag/l12-set-cost.md:553 (11:18Z)"
+    ]
    },
-   "quote": "drop era2_step; plateau 3",
-   "who": "overseer",
+   "quote": "`era2_step` {n 4, end_after_gen 1}: lineage 12 ends at generation 1's verdict",
+   "who": "overseer (11:18Z Nov 29, reversing the 10:40Z drop)",
    "due": 12,
    "scope": "once",
-   "what": "the exam has no era2_step (lineage 12 runs normally)",
+   "what": "the exam keeps era2_step {n 4, end_after_gen 1}: lineage 12 = generation 0 + generation 1 (the force bet against the null), the sealed final if generation 1 promotes (D119 addendum (c))",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json era2_step --absent",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json era2_step --eq '{\"n\": 4, \"end_after_gen\": 1}'",
     "expect": {
      "rc": 0
     }
    },
    "status": {
     "as_of": 12,
-    "state": "ruled; exam not written",
-    "evidence": "keys-ruled.l12.json era2_step null"
+    "state": "ruled (D134 item 4); exam not written",
+    "evidence": "keys-ruled.l12.json era2_step {n 4, end_after_gen 1}; l12_keys.py keeps it on the plan-only exam (jh-l12-signprep simulated exam)"
    },
    "signed": null,
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
-   }
+   },
+   "also_quotes": [
+    "The first ruling (~10:40Z) dropped the key so lineage 12 would run to a plateau of 3 (D99: \"from lineage 11 on, lineages run normally\")."
+   ]
   },
   {
    "id": "O1040-5",
    "source": {
-    "ref": "overseer 10:40Z Nov 29, lineage-12 exam values item 5 (D134 to be written)",
-    "file": "diag/l12-set-cost.md:552"
+    "ref": "D134 item 5 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8571",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
    },
    "quote": "required-candidate key naming FROZEN candidate sha 39931767 in gen 1's single slot vs null",
    "who": "overseer",
@@ -3575,8 +3655,8 @@
    },
    "status": {
     "as_of": 12,
-    "state": "NOT met",
-    "evidence": "no key and no code path on origin/main (exam.md must-rule 5); branch jh-l12-reqcand being built (briefs/jh-l12-reqcand.md); the key name is the branch's"
+    "state": "met in code (main 4537d34a); key in the simulated exam",
+    "evidence": "pack/reqcand.ts + pack/pack.ts requiredCandidate* (4537d34a); l12_keys.py writes required_candidate"
    },
    "signed": null,
    "added": {
@@ -3587,8 +3667,11 @@
   {
    "id": "O1040-6",
    "source": {
-    "ref": "overseer 10:40Z Nov 29, lineage-12 exam values item 6 (D134 to be written)",
-    "file": "diag/l12-set-cost.md:552"
+    "ref": "D134 item 6 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8575",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
    },
    "quote": "gpu salt lineage-12",
    "who": "overseer",
@@ -3605,7 +3688,7 @@
    "status": {
     "as_of": 12,
     "state": "ruled; exam not written",
-    "evidence": "keys-ruled.l12.json gpu_salt lineage-12; candidate lineage-11"
+    "evidence": "keys-ruled.l12.json gpu_salt lineage-12; candidate lineage-11; recorded in D134 (604ed92a)"
    },
    "signed": null,
    "added": {
@@ -3616,8 +3699,11 @@
   {
    "id": "O1040-7",
    "source": {
-    "ref": "overseer 10:40Z Nov 29, lineage-12 exam values item 7 (D134 to be written)",
-    "file": "diag/l12-set-cost.md:552"
+    "ref": "D134 item 7 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8576",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
    },
    "quote": "KEEP all 13 saturated known tasks",
    "who": "overseer",
@@ -3634,7 +3720,7 @@
    "status": {
     "as_of": 12,
     "state": "met (candidate)",
-    "evidence": "candidate era2.reserve {} (plan without --reserve)"
+    "evidence": "candidate era2.reserve {} (plan without --reserve); recorded in D134 (604ed92a)"
    },
    "signed": null,
    "added": {
@@ -3645,8 +3731,11 @@
   {
    "id": "O1040-8",
    "source": {
-    "ref": "overseer 10:40Z Nov 29, lineage-12 exam values item 8 (D134 to be written)",
-    "file": "diag/l12-set-cost.md:552"
+    "ref": "D134 item 8 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8578",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
    },
    "quote": "cell-isolation entry as L11",
    "who": "overseer (operator file)",
@@ -3663,7 +3752,7 @@
    "status": {
     "as_of": 12,
     "state": "NOT met",
-    "evidence": "fleet/cell-isolation.json names only lineage 11's exam (read 11:00Z Nov 29)"
+    "evidence": "fleet/cell-isolation.json names only lineage 11's exam (read 11:00Z Nov 29); recorded in D134 (604ed92a)"
    },
    "signed": null,
    "added": {
@@ -3674,8 +3763,11 @@
   {
    "id": "O1040-9",
    "source": {
-    "ref": "overseer 10:40Z Nov 29, lineage-12 exam values item 9 (D134 to be written)",
-    "file": "diag/l12-set-cost.md:552"
+    "ref": "D134 item 9 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8579",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
    },
    "quote": "nights_max 2, re-ruled after first nights",
    "who": "overseer",
@@ -3692,7 +3784,7 @@
    "status": {
     "as_of": 12,
     "state": "NOT met",
-    "evidence": "no lineages/lineage-12/capacity-plan.json on origin/main (lineage 12 would inherit lineage 11's 3)"
+    "evidence": "no lineages/lineage-12/capacity-plan.json on origin/main (lineage 12 would inherit lineage 11's 3); recorded in D134 (604ed92a)"
    },
    "signed": null,
    "added": {
@@ -3703,14 +3795,17 @@
   {
    "id": "O1040-10",
    "source": {
-    "ref": "overseer 10:40Z Nov 29, lineage-12 exam values item 10 (D134 to be written)",
-    "file": "diag/l12-set-cost.md:552"
+    "ref": "D134 item 10 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8581",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
    },
    "quote": "write D134",
    "who": "Hegemon",
    "due": 12,
    "scope": "once",
-   "what": "D134 (the ten lineage-12 exam values) is in the decision log before the freeze",
+   "what": "D134 (lineage 12's world and exam values) is in the decision log before the freeze",
    "proof": {
     "kind": "cmd",
     "cmd": "timeout 10 grep -q '^## D134' docs/decisions/index.md",
@@ -3720,12 +3815,96 @@
    },
    "status": {
     "as_of": 12,
-    "state": "NOT met",
-    "evidence": "index.md ends at D133 (origin/main 6732f7e6)"
+    "state": "met",
+    "evidence": "docs/decisions/index.md:8519 D134 (9ecb7896; amended 604ed92a: item 4 and 'Also ruled'; jh-l12-signprep: the second ruling's time 11:18Z)"
    },
    "signed": null,
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "D134-prune",
+   "source": {
+    "ref": "D134 'Also ruled', /data waiver (overseer 11:18Z Nov 29)",
+    "file": "docs/decisions/index.md:8591"
+   },
+   "quote": "The tier-B prune of lineage 11's data that the boundary still reads (about 87 GB) runs immediately after the freeze, before night 1 starts writing",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "phase": "after-draw",
+   "what": "the condition of the /data waiver: lineage 11's tier-B prune (about 87 GB) runs right after the freeze, before night 1 writes",
+   "proof": {
+    "kind": "manual",
+    "show": "the tier-B prune's log (start/end after freeze.log's last line, before night 1's first write) and `df -h /data` after it"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not due before the freeze",
+    "evidence": ""
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-signprep (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "owner": "operator"
+  },
+  {
+   "id": "D134-sealedbuild",
+   "source": {
+    "ref": "D134 'Freeze gates (hard)'",
+    "file": "docs/decisions/index.md:8601-8603"
+   },
+   "quote": "The sealed packages (lineage 11's released held-out tasks) are rebuilt and checked counts-only by Hegemon",
+   "who": "overseer / Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "lineage 12's sealed packages rebuilt and checked counts-only: kit floor, rest check packages FAIL: 0, overlap 0, outcome parts 0 gaps, flips, round colliders",
+   "proof": {
+    "kind": "manual",
+    "show": "the counts-only lines (no id) in l12-world/L12-NOTES.md"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "recorded (Hegemon 11:14Z)",
+    "evidence": "l12-world/L12-NOTES.md 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29)'"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-signprep (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "owner": "Hegemon"
+  },
+  {
+   "id": "D134-reqdossier",
+   "source": {
+    "ref": "D134 item 5 (the force bet)",
+    "file": "docs/decisions/index.md:8573-8574"
+   },
+   "quote": "The dossier check is re-run against the lineage-12 exam before it is used; a hit withdraws the text, never edits it.",
+   "who": "Hegemon (overseer rulings)",
+   "due": 12,
+   "scope": "once",
+   "what": "the pack re-runs the D133 dossier check on the frozen candidate against the lineage's exam in its generation and withdraws it on a hit (never edits it)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 grep -q 'WITHDRAWN: the dossier check' pack/pack.ts && timeout 10 test -f pack/test/reqcand.test.ts",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met in code",
+    "evidence": "pack/pack.ts:1511 (4537d34a)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-signprep (worker; for Hegemon's review)",
     "at": "2026-11-29"
    }
   }

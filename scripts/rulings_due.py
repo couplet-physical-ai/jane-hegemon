@@ -181,6 +181,12 @@ def load_register(path: Path) -> tuple[dict, list[str]]:
                 errs.append(f"register: {oid}: proof command looks like it writes (refused by the read-only lint)")
         elif p != "manual" and p.get("kind") != "manual":
             errs.append(f"register: {oid}: proof kind {p.get('kind')!r} unknown (cmd or manual)")
+        st = o.get("status") or {}
+        if st.get("state") == "superseded" and not st.get("superseded_by"):
+            errs.append(f"register: {oid}: superseded needs superseded_by (the ruling that replaces it)")
+        if st.get("state") == "closed" and not (st.get("reason") and isinstance(due, int)
+                                                 and o.get("scope", "once") == "once"):
+            errs.append(f"register: {oid}: closed is only for a once-entry dated at a lineage, with a reason")
         sg = o.get("signed")
         if sg is not None and not valid_signoff(sg):
             errs.append(f"register: {oid}: signed needs by, at (a date) and evidence")
@@ -194,7 +200,9 @@ def selected(o: dict, n: int, at: str) -> bool:
     """Due at lineage n at this point. An entry with "phase": "after-draw" (its proof exists only once the Vault has
     drawn: a purge listing of the sealed set, the draw's size) is not asked at the freeze, which runs before the draw,
     but at `--at after-draw` (selected there as at a freeze)."""
-    if (o.get("status") or {}).get("state") == "superseded":
+    # superseded: a later ruling replaces it; closed: a once-entry of an ended lineage that was neither met nor
+    # replaced (historical, lapsed), closed by a register commit with its reason. Neither is selected again.
+    if (o.get("status") or {}).get("state") in ("superseded", "closed"):
         return False
     after = o.get("phase") == "after-draw"
     if at == "after-draw":

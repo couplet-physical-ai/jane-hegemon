@@ -193,6 +193,23 @@ class Gate(unittest.TestCase):
             self.assertIn("final", [r["id"] for r in res["rows"]])
             self.assertFalse(res["ok"])
 
+    def test_closed_is_only_for_a_dated_once_entry_with_a_reason(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "log.md"
+            log.write_text("# log\n")
+            bad = {"kind": "manual", "show": "x"}
+            old = self.ob("old", 4, bad, scope="once", status={"state": "closed", "reason": "historical: lapsed"})
+            res = RD.check(12, "freeze", self.reg(d, [old]), log)
+            self.assertEqual(res["rows"], [])
+            self.assertTrue(res["ok"], res)
+            for o in (self.ob("st", "every freeze", bad, scope="from", status={"state": "closed", "reason": "r"}),
+                      self.ob("fr", 9, bad, scope="from", status={"state": "closed", "reason": "r"}),
+                      self.ob("nr", 4, bad, scope="once", status={"state": "closed"}),
+                      self.ob("sp", 4, bad, scope="once", status={"state": "superseded"})):
+                res = RD.check(12, "freeze", self.reg(d, [o]), log)
+                self.assertFalse(res["ok"], o["id"])
+                self.assertTrue(res["errors"], o["id"])
+
     def test_a_standing_signoff_holds_only_for_the_lineage_it_names(self):
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / "log.md"
