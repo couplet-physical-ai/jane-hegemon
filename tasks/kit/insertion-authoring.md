@@ -118,3 +118,62 @@ tool use).
 
 For each: check the reach of the pick and of the mouth offline first (`python -m tasks.kit.reach`). T474 and T911's
 mouth at (0.42, −0.34) is reached by the right arm. Run the teacher on 2 cells before the full 24.
+
+## The delivered-load read-back (THE read-back for the APPLIED-LOAD CHECK (b))
+
+Every force or torque a probe row reports as applied is the load the body RECEIVED, measured per physics step, never
+the command, the target or a drive's cap (overseer 13:19Z / 13:44Z Nov 29). The kit has one shared read-back for it:
+`tasks/kit/delivered.py`. Use it; do not write your own.
+
+- **What it measures.** For each named body, after every PhysX step, the momentum balance:
+  `F_ext = m (v_k - v_(k-1)) / h - (contact impulses) / h - m g`, and
+  `tau_ext = ((I w)_k - (I w)_(k-1)) / h - sum (x - c) x J / h` about the centre of mass, world (stage) axes.
+  - Velocities are the solver's written-back ones (omni.physics.tensors view, after `fetch_results`; GPU or CPU).
+  - Contacts are PhysX's full report: normal points and friction anchors, no threshold.
+  - `h` is the scene's step, so it works at any `timeStepsPerSecond`.
+  - An articulation link's incoming joint force is removed too. A load applied through an articulation DOF is read on
+    the drive side: PhysX's projected joint force of that DOF (`drives=`).
+  - What is left is the delivered load: PhysxForceAPI forces, maximal-joint drives (a D6 or revolute to the room), and
+    the hand's push when you name the hand's bodies (`hand=` / `--delivered-hand`). Hand contacts are not subtracted.
+    They are summed apart (`hand_force`), and the phase says "hand force included".
+- **Per phase.** Call `phase(name, stated={body: {"force": [..], "torque": [..]}})` with the load the row states.
+  - `sustained` is the per-component median after a 20 ms settle window. `peak` is the largest magnitude, signed.
+  - `delivered_ratio` is reported for every stated component of at least 1 N or 0.05 N m.
+  - `delivered_fault`: some ratio under 0.90. The row is void (an apparatus fault), never a pass.
+  - `delivered_over`: some ratio over 1.10. Relabel the row with its delivered load.
+- **Probe that steps PhysX itself** (the `*_phys.py` style):
+
+  ```python
+  from tasks.kit import delivered as D
+  D.add_args(ap)                                   # --delivered BODY[,BODY] --delivered-hand PREFIX[,..]
+  dl = D.from_args(a, stage)                       # None without --delivered
+  dl.prepare()                                     # before attach_stage (contact report schema; physics unchanged)
+  simi.attach_stage(stage_id)
+  dl.phase("press", stated={"/World/part": {"force": [0, 0, -20]}})
+  for k in range(n):
+      simi.simulate(h, k * h); simi.fetch_results()
+      dl.step()                                    # FIRST contact-report read of the step (friction anchors)
+  row["delivered"] = dl.block()                    # rows.jsonl: the row's `delivered` block
+  ```
+
+  `dl.step()` must be the step's first `get_full_contact_report` read. PhysX fills the friction anchors only for that
+  read. Misses are counted in `anchor_misses`. A rig that subclasses the lab server's `LabIsaacBackend` calls it
+  first in `_after_step`.
+- **Sleeping bodies.** PhysX puts a body at rest to sleep: it is not simulated and reports no contact. Those steps are
+  counted (`asleep_steps`), not read. A stated load whose window is all asleep has no reading, which is a fault. To
+  read a resting body under load, author `physxRigidBody:sleepThreshold = 0` on it in the probe stage.
+- **Probe on the lab server** (`tasks/kit/probe.py`, or any rig started through `learning.eval.batch.Server`):
+  `python -m tasks.kit.probe ... --delivered pin[,other]`. Names are prop names or prim paths. The server is started
+  through `tasks/kit/delivered_serve.py`: the lab's own server script, with the recorder after every step and the
+  op `kit.delivered`. The wrist F/T still gets the step's friction anchors. A rig drives phases with
+  `delivered_serve.query(bench, action="phase", name=..., stated=...)` and reads
+  `query(bench, action="block")`. probe.py records its 2 s settle as one phase with no stated load, in `probe.json`
+  and `rows.jsonl`.
+- **Validated** (`python -m tasks.kit.delivered_phys`, lab cd693aa PhysicsScene; `l12-world/delivered.md`):
+  - Free bodies under a PhysxForceAPI step (20 N and 3 N on 0.1 kg and 0.05 kg, 0.1 N m) read ratio 1.000 at 240,
+    480 and 1920 Hz.
+  - A resting block reads F_ext 0 while the contacts carry m g. Pressed and pushed sideways, the friction anchors carry
+    the side load.
+  - A room-anchored 3 N m turn drive whose holder yields delivers 0.01-0.2 N m: `delivered_fault`. The same drive
+    against a stop delivers 3.00 N m.
+- **Not a read-back:** a PhysxForceAPI attribute, a drive's target or maxForce, a lag measured in a frame that moves.

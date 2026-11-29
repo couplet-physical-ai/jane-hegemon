@@ -7,6 +7,10 @@ scene, save the camera frames. The kit's feasibility check (tasks/README.md) and
 
 --level writes the stage at that dressing level whatever task.json says (a design aid: level 1 and 2 of the same seed
 on one box, D55; level 3 runs under the task's own recorded level-3 key, D66); --review adds review cameras (task.json `hero` and three views of the room around the bench).
+--delivered BODY[,BODY] (prop names or prim paths) starts the server through tasks/kit/delivered_serve.py: the kit's
+delivered-load read-back (tasks/kit/delivered.py) records those bodies after every PhysX step; the 2 s settle is one
+phase with no stated load (F_ext ~ 0 at rest; contacts carry the weight), written to probe.json and to rows.jsonl as
+the row's `delivered` block. --delivered-hand names the robot hand's bodies (path prefixes).
 """
 from __future__ import annotations
 
@@ -29,7 +33,11 @@ def main(argv=None) -> int:
     ap.add_argument("--review", action="store_true")
     ap.add_argument("--w", type=int, default=1280)
     ap.add_argument("--h", type=int, default=720)
+    from . import delivered as DL
+
+    DL.add_args(ap)
     a = ap.parse_args(argv)
+    dbodies = DL.bodies_arg(a.delivered)
     import numpy as np
 
     from learning.eval import batch as B
@@ -55,7 +63,13 @@ def main(argv=None) -> int:
     rep = {"stage": str(stage)}
     srv = B.Server(a.port, out, out / "servers")
     t0 = time.time()
-    ok = srv.start(str(stage), {}, tries=1)
+    if dbodies:   # the lab server, started through the read-back's entry (tasks/kit/delivered_serve.py)
+        from . import delivered_serve as DS
+
+        with DS.through(B, dbodies, DL.bodies_arg(a.delivered_hand), settle_s=a.delivered_settle_ms / 1e3):
+            ok = srv.start(str(stage), {}, tries=1)
+    else:
+        ok = srv.start(str(stage), {}, tries=1)
     rep["server_up"] = ok
     rep["boot_s"] = round(time.time() - t0, 1)
     if not ok:
@@ -73,7 +87,14 @@ def main(argv=None) -> int:
         from lab_autonomy.executor import Executor
 
         ex = Executor(bench)
+        if dbodies:
+            DS.query(bench, action="phase", name="settle 2 s (no load stated)")
         ex.settle(2.0)
+        if dbodies:
+            rep["delivered"] = DS.query(bench, action="block")
+            with open(out / "rows.jsonl", "a") as f:
+                f.write(json.dumps({"probe": td.name, "condition": a.condition, "seed": a.seed,
+                                    "delivered": rep["delivered"]}, default=str) + "\n")
         p1 = {n: np.asarray(bench.world[n].pose.position, float) for n in names}
         rep["drift_mm"] = {n: round(float(1e3 * np.linalg.norm(p1[n] - p0[n])), 2) for n in names}
         rep["props_world"] = {n: np.round(p1[n], 4).tolist() for n in names}
