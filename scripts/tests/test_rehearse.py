@@ -158,6 +158,18 @@ class BoxLines(unittest.TestCase):
             self.assertIn("rehearse (night rehearsal leg old)", txt)
 
 
+class CoverageLines(unittest.TestCase):
+    def test_render(self):
+        lines = RH.Rehearsal.render_coverage({"g0-s dev-off": {"full_cells": 136, "capped_cells": 27, "source": "arm rows",
+                                                               "covered": {"task": "10/10", "task x condition": "27/27"},
+                                                               "missing": {}},
+                                              "g0-s guard": {"full_cells": 76, "capped_cells": 16, "source": "arm rows",
+                                                             "covered": {"task": "6/7"}, "missing": {"task": ["T1"]}}})
+        self.assertIn("| g0-s dev-off | 27 / 136 (arm rows) | task 10/10, task x condition 27/27 | none |", lines)
+        self.assertIn("| g0-s guard | 16 / 76 (arm rows) | task 6/7 | task: 1 |", lines)
+        self.assertEqual(RH.Rehearsal.render_coverage({}), [])
+
+
 class CellIsolation(unittest.TestCase):
     """The operator file's lineage-N entry (bwrap, stripped text) reaches a rehearsal's exam at another path."""
 

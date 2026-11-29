@@ -249,6 +249,28 @@ class Rehearsal:
             env["JH_REHEARSE_LAB_COMMIT"] = self.sub
         return {**env, **self.cap_env()}
 
+    def coverage_lines(self) -> list[str]:
+        """Every arm's coverage minimum (stage/rehearsecap.py coverage: task, profile, condition family, part of the arm's
+        full cell list, + task x condition for the --cover condition arms), one line per round / arm."""
+        try:
+            r = self.sh(["python3", "-m", "stage.rehearsecap", "coverage", str(self.run)], 300,
+                        env={**self.py_env(), **self.cap_env()})
+            cov = json.loads((r.stdout or "").strip().splitlines()[-1])
+        except Exception as e:  # noqa: BLE001 - the table is written anyway; the line says why coverage is missing
+            return ["", f"coverage: not computed ({type(e).__name__}: {str(e)[:200]})"]
+        return self.render_coverage(cov)
+
+    @staticmethod
+    def render_coverage(cov: dict) -> list[str]:
+        if not cov:
+            return []
+        out = ["", "| round / arm | cells (capped / full) | covered | missing |", "|---|---|---|---|"]
+        for k, v in cov.items():
+            miss = "; ".join(f"{g}: {len(m)}" for g, m in (v.get("missing") or {}).items()) or "none"
+            out.append(f"| {k} | {v['capped_cells']} / {v['full_cells']} ({v['source']}) | "
+                       f"{', '.join(f'{g} {n}' for g, n in v['covered'].items())} | {miss} |")
+        return out
+
     def box_lines(self) -> list[str]:
         """Which boxes ran which arm (the scored cells' shift-scored events: the core's run and F_ref's work dirs; a
         night's rehearsal legs are the rehearse-* arms), one line per generation / arm: box name x cells."""
@@ -1082,6 +1104,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
                 bad.append(r["stage"])
             lines.append(f"| {r['stage']} | {r['how']}{f' (skipped: {why})' if why else ''} | {mark}{r['result']} | {r['seconds']} |")
         lines += self.box_lines()
+        lines += self.coverage_lines()
         lines.append("")
         lines.append(("REHEARSAL FAILED: " + ", ".join(bad)) if bad else "REHEARSAL PASSED: every stage ran")
         if self.sub:

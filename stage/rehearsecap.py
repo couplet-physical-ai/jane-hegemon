@@ -217,8 +217,67 @@ def expected(exam: dict, n: int) -> dict:
             "guard_full": len(guard)}
 
 
+def coverage(run: Path, exam: dict) -> dict:
+    """Parent condition 1 (jh-l12-rehearse, Nov 29): every arm of a rehearsal keeps the coverage minimum, i.e. every task,
+    profile, condition family and part of the arm's FULL cell list at least once (+ every task x condition for the D111
+    rule-4 dev arms). Per round dir (rounds/<candidate>) and arm: the arm's rows (arms/<arm>.json) or, before they land,
+    the last arm-started event's cells. -> {"<candidate> <arm>": {full_cells, capped_cells, source, covered, missing}}"""
+    from stage import firsttime as FT  # noqa: PLC0415
+    from stage import round as R  # noqa: PLC0415
+    ft = FT.frozen(exam)
+    full = {"day": R.train_cells(),
+            "dev-off": R.dev_off_cells(R.known_scenarios("dev", exam), exam["reps"], exam) + (FT.dev_off_cells(exam) if ft else []),
+            "dev-on": R.cells_for("dev", R.known_scenarios("dev", exam), exam.get("dev_on_reps", [0]))
+            + (FT.dev_on_cells(exam) if ft else []),
+            "guard": R.guard_cells(R.known_scenarios("guard", exam), exam["reps"])}
+
+    def groups(cells, conds):
+        g = {"task": set(), "profile": set(), "family": set(), "part": set(), **({"task x condition": set()} if conds else {})}
+        for c in cells:
+            t, cond, fam, prof = parts_of(c)
+            g["task"].add(t)
+            g["profile"].add(prof)
+            g["family"].add(fam)
+            g["part"].add(_part(c, exam))
+            if conds:
+                g["task x condition"].add((t, cond))
+        return g
+
+    last: dict[tuple, list] = {}
+    evp = run / "events.jsonl"
+    for line in (evp.read_text(errors="replace").splitlines() if evp.exists() else []):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("event") == "arm-started" and isinstance(e.get("cells"), list):
+            last[(str(e.get("candidate")), str(e.get("arm") or e.get("phase")))] = e["cells"]
+    out = {}
+    for rd in sorted((run / "rounds").glob("g*")):
+        cand = rd.name
+        for arm_name, cells in full.items():
+            names = [n for (c, n) in last if c == cand and (n == arm_name or (arm_name == "guard" and n.endswith("guard")))]
+            files = [rd / "arms" / f"{n}.json" for n in names] or [rd / "arms" / f"{arm_name}.json"]
+            fp = next((f for f in files if f.exists()), None)
+            if fp is not None:
+                got, src = [{"scenario": r["scenario"]} for r in json.loads(fp.read_text())], "arm rows"
+            elif names:
+                got, src = [{"scenario": str(c).split("#")[0]} for c in last[(cand, names[-1])]], "arm-started cells"
+            else:
+                continue
+            conds = arm_name in ("dev-off", "dev-on") and cover(None) == "condition"
+            gf, gg = groups(cells, conds), groups(got, conds)
+            out[f"{cand} {arm_name}"] = {"full_cells": len(cells), "capped_cells": len(got), "source": src,
+                                         "covered": {k: f"{len(gg[k] & gf[k])}/{len(gf[k])}" for k in gf},
+                                         "missing": {k: sorted(map(str, gf[k] - gg[k])) for k in gf if gf[k] - gg[k]}}
+    return out
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["coverage"] and len(argv) == 2:   # python3 -m stage.rehearsecap coverage RUN_DIR (JH_EXAM: the exam)
+        print(json.dumps(coverage(Path(argv[1]), json.loads(Path(os.environ["JH_EXAM"]).read_text())), default=str))
+        return 0
     if argv[:1] != ["expected"]:
         print(__doc__)
         return 2
