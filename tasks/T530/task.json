@@ -12,7 +12,7 @@
  "challenges": [
   {
    "condition": "v:jam",
-   "what": "the string box was dropped onto the counter drawer insert crooked: it hangs tilted on the lip at one corner, turned about 30 degrees, not seated. The robot has to notice it is not seated, lift it off the lip, square it to the counter drawer insert and seat it again."
+   "what": "the string box was dropped onto the counter drawer insert crooked: it lies level on top of the insert's lip rails, turned about 30 degrees, not seated. The robot has to notice it is not seated, lift it off the rails, square it to the counter drawer insert and seat it again."
   },
   {
    "condition": "v:stacked",
@@ -71,16 +71,11 @@
     "items": {
      "string_box": {
       "at": [
-       0.42,
-       -0.34,
-       0.8425
+       0.4169,
+       -0.3401,
+       0.835
       ],
-      "yaw_deg": -30,
-      "rpy_deg": [
-       0,
-       8,
-       0
-      ],
+      "yaw_deg": -30.27,
       "jitter_xy": [
        0.004,
        0.004
@@ -97,7 +92,7 @@
       "at": [
        0.0,
        0.0,
-       0.8545
+       0.8535
       ],
       "yaw_deg": 0,
       "jitter_xy": [

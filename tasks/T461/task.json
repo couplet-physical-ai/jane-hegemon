@@ -12,7 +12,7 @@
  "challenges": [
   {
    "condition": "v:jam",
-   "what": "the pack was dropped onto the charger crooked: it hangs tilted on the cradle's lip, turned about 30 degrees, not seated and not charging. The robot has to notice it is not seated, lift it off the lip, square it to the cradle and seat it again."
+   "what": "the pack was dropped onto the charger crooked: it lies level on top of the cradle's lip rails, turned about 30 degrees, not seated and not charging. The robot has to notice it is not seated, lift it off the rails, square it to the cradle and seat it again."
   },
   {
    "condition": "v:stacked",
@@ -71,16 +71,11 @@
     "items": {
      "battery_pack": {
       "at": [
-       0.42,
+       0.4171,
        -0.34,
-       0.8453
+       0.8375
       ],
-      "yaw_deg": -30,
-      "rpy_deg": [
-       0,
-       8,
-       0
-      ],
+      "yaw_deg": -29.98,
       "jitter_xy": [
        0.004,
        0.004
@@ -97,7 +92,7 @@
       "at": [
        0.0,
        0.0,
-       0.8595
+       0.8585
       ],
       "yaw_deg": 0,
       "jitter_xy": [
