@@ -222,7 +222,12 @@
     "state": "manual",
     "evidence": "not located by this worker"
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "written plan (scratch/jh-l12-write/plan-write.log, 21:07Z Nov 29, lab 83bd936): no 'Jane has trained on its frames (D108 rule 10)' problem for any first-time task (scripts/era2.py:1281-1283 adds it); step exam ready: yes"
+   }
   },
   {
    "id": "D108-12-kit",
@@ -244,7 +249,12 @@
     "state": "NOT met",
     "evidence": "on-box package text of first-time dev tasks names 2 of lineage 11's 7 sealed tasks (jh-sealed-text 16:20Z; overseer 16:26Z: exposed); lineage 11 froze with kit comment lines naming task ids (gap procedure ruling 8); branch jh-kit-lint-gap waits for the gap"
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "sealed-text lint on the WRITTEN exam (check-ready --sealed-lint-only, 21:1xZ Nov 29): 26 sealed ids in memory, 158 bundle text files, kit tests and notes off the box under task_packages per_cell: bundle files 0 after commit 0c23815c (2 floor/tests lines fixed; first run against the real sealed set), package files 0 -> ok"
+   }
   },
   {
    "id": "D99-n7",
@@ -979,7 +989,12 @@
     "state": "manual",
     "evidence": ""
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "lineages/lineage-12/capacity-plan.json on_demand lanes_floor 132 = lanes_target 132 (108 kind-4500 + 12 kind-6000 + 12 standing surplus, overseer (1)+(3) 19:1xZ Nov 29), nights_max 1"
+   }
   },
   {
    "id": "D101a-2",
@@ -1247,7 +1262,12 @@
     "state": "manual",
     "evidence": "overseer 11:55Z Nov 29 for lineage 12: a lineage-11 win recorded on ff45e74 stands only for a condition whose task package is unchanged since it was recorded; conditions touched by the start-pose fixes (577fa113 / fd78ef18) or exposed to the J2 thermal change (pressed-wipe), and the 7 recordless ones, are re-recorded from the gate rehearsal's cd693aa rows; what cannot be recorded is cut and listed in the freeze report (jh-l12-condrec, era2/l12-conditions.json)"
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "era2/l12-conditions.json sha256 4179a391 (111 conditions: 108 recorded wins on cd693aa, 3 cut, 0 open; records / records2 / records3 reports in l12-world/); the exam's lab 83bd936 is cd693aa plus a read-out-only guard, physics bit-identical (l12-world/wristguard.md test a, 9 A/B pairs, 0 fires in 44 recorded-win cells); the written plan cuts exactly the table's 3"
+   }
   },
   {
    "id": "D110-clock",
@@ -1473,7 +1493,12 @@
     "state": "manual",
     "evidence": ""
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "every task named in a key of the previous exam has a row: the written plan (plan-write.log) reports 0 open conditions with --conditions era2/l12-conditions.json (scripts/era2.py open_conditions:644, listed for a ruling, tests scripts/tests/test_era2.py:686/698); conditions table 111 / 108 win / 3 cut / 0 open"
+   }
   },
   {
    "id": "D116-4",
@@ -1777,7 +1802,12 @@
     "state": "not due at 11",
     "evidence": "only applies if lineage 11 has a sealed final"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "lineage 11's champion retention run fell 0.083 > 0.05 (era2/retention-l11/champion/REPORT.md) -> the fallen task put back into its family's known set on top of the target: era2.py plan --put-back (main 8877ee1d), written plan line 'put back (D127 ruling 11, era2.put_back)' (plan-write.log); retention reserve entries: none other"
+   },
    "also_quotes": [
     "runs before the exam is written; a task falling by more than 0.05 goes back into lineage 12's known set"
    ]
@@ -1889,7 +1919,12 @@
     "state": "not due at 11",
     "evidence": ""
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/freezefixes.md: fault 1 shown (35cb1e83 + the file, it did not happen), fault 3 repaired (4f9cb01b, on main via 6c73d373), fault 2 moot at 11->12: the written exam keeps 5 first-time tasks (>= 4), so the D52 no-block path never replaces first_time_carry; its lineages.py patch + test (scratch/jh-l12-freezefixes/d129-ftcarry-lineages.patch) go in the first post-freeze lineages.py window (L12-NOTES)"
+   }
   },
   {
    "id": "D129-cap",
@@ -2299,7 +2334,12 @@
     "state": "not due at 11",
     "evidence": ""
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "seed-check cache warmed 21:17-21:51Z Nov 29 (stage.seedcheck --warm-cache: the one uncached source read in 2027 s); --cache-status 10 of 10 ended sources cached; the freeze's seed check then reads only the cache, well inside lineages.py's 2400 s freeze bound"
+   }
   },
   {
    "id": "L12-purgefix",
@@ -2447,7 +2487,12 @@
     "state": "not due at 11",
     "evidence": "lineage 11 g0: 12 nights shipped nothing (rehearsals did not fit)"
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "rulings_due.py probe wave-fit 12 on the written tree: night model fit_measured (16:23Z wave: 76 orders, 76 first-pass + 73.9 repeat cells, 40.19 lane-min a cell, kind 4500), nights_max 1 on 108 lanes: 55.8 of an 80-min window, margin 43 % (required 25 %) -> FITS; l12-world/nightfit.md; basefill main 3791455a makes every night a cached night"
+   }
   },
   {
    "id": "L12-cutoff",
@@ -2562,7 +2607,12 @@
     "state": "not due at 11",
     "evidence": "built on branch jh-episode-sandbox-gap (lint last, lineage 12)"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "(i) packager refusal stage/cellpkg.py sealed_text_check (c5a336b4); (ii) the freeze check era2.py check-ready --sealed-lint-only on the WRITTEN exam: first run against the real sealed set found 2 bundle lines (floor/tests), fixed in 0c23815c, re-run: package files 0, bundle files 0 -> ok; check-ready PASS; freeze.sh runs it before both Vault steps"
+   },
    "also_quotes": [
     "a check that refuses a package or bundle file whose text names a sealed task"
    ]
@@ -3137,7 +3187,7 @@
    "what": "the exam's lab_commit is the named tree physical-ai-lab world-l12-named cd693aa (ftfix + p4fix + peak + flagrule)",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json lab_commit --eq '\"cd693aa\"'",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json lab_commit --eq '\"83bd936\"'",
     "expect": {
      "rc": 0
     }
@@ -3151,7 +3201,14 @@
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
-   }
+   },
+   "amended": [
+    {
+     "by": "Hegemon",
+     "at": "2026-11-29",
+     "why": "overseer ruling ~18:05Z Nov 29 (live wrist guard): the named tree cd693aa plus the read-out-only wrist guard = physical-ai-lab world-l12-guarded 83bd936 (descendant of cd693aa, physics bit-identical in 9 A/B pairs; l12-world/wristguard.md); world labs cd693aa,83bd936"
+    }
+   ]
   },
   {
    "id": "L12N-motorlaw",
@@ -3472,7 +3529,12 @@
     "state": "not shown",
     "evidence": "no record found"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': round colliders 0 after sealed_cmds.sh (y) re-scan with WRITE=1, cooklint 0; no sealed package changed since (records3 and later changed public packages only)"
+   },
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
@@ -3622,7 +3684,12 @@
     "state": "manual",
     "evidence": "rebase.md (jh-l12-rebase); canary baselines are not in jane-hegemon (exam.md s3c)"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/rebase.md:142 + :169 + :326 (P4a and the pressed-wipe cells re-baselined on cd693aa; C11 kit cells -3.2 .. +2.6 % pass, P4a the new baseline; Hegemon 08:05Z 'record, do not fail'); P4b / P4c / P5 not in the lineage-12 exam; 83bd936 physics bit-identical to cd693aa (wristguard.md test a)"
+   },
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
@@ -3872,7 +3939,7 @@
    "what": "lineages/lineage-12/capacity-plan.json with override.nights_max 2 (waves of 2; D131 r9 fit)",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 10 python3 scripts/rulings_due.py probe key lineages/lineage-12/capacity-plan.json override.nights_max --eq 2",
+    "cmd": "timeout 10 python3 scripts/rulings_due.py probe key lineages/lineage-12/capacity-plan.json override.nights_max --eq 1",
     "expect": {
      "rc": 0
     }
@@ -3886,7 +3953,14 @@
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
-   }
+   },
+   "amended": [
+    {
+     "by": "Hegemon",
+     "at": "2026-11-29",
+     "why": "overseer ruling 17:35Z Nov 29 + l12-world/nightfit.md (night wave 16:23Z: night cells 34.4 lane-min, all-in 40.2, 76 orders/night): nights_max 1, lanes + basefill (main 3791455a), no cap"
+    }
+   ]
   },
   {
    "id": "O1040-10",
@@ -4017,9 +4091,9 @@
    },
    "quote": "Gate kept as computed; reclaim-reduced nights out of the per-arm weak-night count and reported per arm; their discordant orders count for neither arm. Escalate before any promotion if removing a reduced night flips the gate, or one arm has two or more reduced nights than the other.",
    "who": "overseer",
-   "due": 12,
+   "due": "before every final",
    "scope": "once",
-   "what": "at lineage 12's generation-1 verdict: night_timing --reduced per-arm tallies in the verdict report; escalation checks (gate flip; arm imbalance >= 2) done before any promotion",
+   "what": "at lineage 12's generation-1 verdict: night_timing --reduced per-arm tallies in the verdict report; escalation checks (gate flip; arm imbalance >= 2) done before any promotion (lineage 12; close it at lineage 13's freeze)",
    "proof": {
     "kind": "manual",
     "show": "the verdict report's reduced-night section (timeout 300 python3 scripts/night_timing.py runs/lineage-12 --reduced) and the escalation lines"
@@ -4043,9 +4117,9 @@
    },
    "quote": "Count it per arm, per night, read-out only, with physics bit-identical.",
    "who": "overseer",
-   "due": 12,
+   "due": "before every final",
    "scope": "once",
-   "what": "the wrist guard's fired / unchecked / checked counts per arm per night in each lineage-12 night report and the verdict report",
+   "what": "the wrist guard's fired / unchecked / checked counts per arm per night in each lineage-12 night report and the verdict report (lineage 12; close it at lineage 13's freeze)",
    "proof": {
     "kind": "manual",
     "show": "per-arm per-night guard counts in the night reports (jh-l12-wristguard's report hook)"

@@ -4331,7 +4331,7 @@
    "title": "Stand the teak-oil box orange end up in the dispatch tray",
    "batch": "L8 batch 2",
    "lineage": 8,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -4529,7 +4529,7 @@
    "title": "Push the star-anise carton onto the taped spot",
    "batch": "L8 batch 3",
    "lineage": 8,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -4554,7 +4554,7 @@
    "title": "Stand the jasmine tea box orange end up in the order tray",
    "batch": "L8 batch 4",
    "lineage": 9,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -4784,7 +4784,7 @@
    "title": "Seat the button box in the trim drawer insert",
    "batch": "L9 trickle 2",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -5045,7 +5045,7 @@
    "title": "Push the castor carton onto the taped spot",
    "batch": "L9 trickle 5",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -5235,7 +5235,7 @@
    "family": "precise-lab-handling",
    "batch": "Era2 wave 1 prototypes",
    "lineage": 9,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -6836,7 +6836,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 2 lab handling",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -7711,7 +7711,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "insert",
     "reorient/stand-up"
