@@ -66,8 +66,8 @@
      "tube_box": {
       "absent": false,
       "at": [
-       0.40149999999999997,
-       0.030000000000000002,
+       -0.0595,
+       -0.02,
        0.8450000000000001
       ],
       "yaw_deg": 0,
@@ -75,7 +75,8 @@
        0.0,
        0.008
       ],
-      "jitter_yaw_deg": 2
+      "jitter_yaw_deg": 2,
+      "rel": "chain_box"
      },
      "chain_box": {
       "jitter_xy": [
