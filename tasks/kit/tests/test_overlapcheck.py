@@ -285,6 +285,26 @@ class Declared(unittest.TestCase):
             with self.assertRaises(ValueError):
                 O.declared_entries({"declared_interference": bad})
 
+    def test_globs_preferred_and_pair_count(self):
+        e = {"a": "lid/seal", "b": "tub/band", "a_glob": "*/lid*/seal*", "b_glob": "*/tub*/band*", "depth_mm": 0.40,
+             "source": "made-up"}
+        ps = [self.pair(f"/World/Props/lid_1/seal_{i}", f"/World/Props/tub_1/band_{i}", -0.40) for i in range(16)]
+        ps.append(self.pair("/World/Props/lid_1/rim", "/World/Props/tub_1/band_0", -0.30))   # not a seal: a scene error
+        und, dec, bad = O.apply_declared(ps, O.declared_entries({"declared_interference": [{**e, "pairs": 16}]}))
+        self.assertEqual((len(und), len(dec), bad), (1, 16, []))
+        self.assertTrue(all(p["declared"]["ok"] for p in dec))
+        _, _, bad = O.apply_declared(ps[:15], O.declared_entries({"declared_interference": [{**e, "pairs": 16}]}))
+        self.assertEqual([(b["why"], b["matched"], b["pairs"]) for b in bad], [("pair count", 15, 16)])
+        self.assertIn("PAIR COUNT 15 (declared 16): FAIL", O.detail_text([_result(FAKE + "p", [], declared=[],
+                                                                                   declared_unmatched=bad)]))
+        # a / b are the globs only when a_glob / b_glob are absent: "lid/seal" as a glob matches no full prim path
+        und, dec, bad = O.apply_declared(ps, O.declared_entries({"declared_interference": [
+            {k: v for k, v in e.items() if k not in ("a_glob", "b_glob")}]}))
+        self.assertEqual((len(und), len(dec), [b["why"] for b in bad]), (17, 0, ["not measured"]))
+        for badn in (0, -1, 1.5, True, "16"):
+            with self.assertRaises(ValueError):
+                O.declared_entries({"declared_interference": [{**e, "pairs": badn}]})
+
     def test_within_tolerance_passes_either_order(self):
         d = O.declared_entries({"declared_interference": self.SEAL})
         ps = [self.pair("/World/Props/lid/seal_3", "/World/Props/jar/band_3", -0.41),
