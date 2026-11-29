@@ -73,6 +73,7 @@ from fleet import state as fstate
 from . import blowupcheck as BC
 from . import deepcontact as DCA
 from . import deepflag as DF
+from . import wristguard as WGD
 from . import box as B
 from . import cellpkg as CP
 from floor import epsandbox as ES
@@ -1765,6 +1766,10 @@ class JobRun:
                                                             self.job.get("blowup"), self.job.get("lane_boot"))
                 if DCA.key(self.job) and DCA.KEY not in self.rows[k]:   # report-only
                     self.rows[k][DCA.KEY] = DCA.row(self.out / k, res)
+                if WGD.KEY not in self.rows[k]:   # the lab's wrist guard counts (report-only; absent on older lab trees)
+                    wg = WGD.row(self.out / k, res)
+                    if wg is not None:
+                        self.rows[k][WGD.KEY] = wg
                 if DF.on(self.job) and k not in rows and not self._deep_flag_resumed(k, res):
                     continue   # deep_contact_audit v2: a pulled result the last runner never scored, INVALID: retried
                 self.rows[k].setdefault("backend", self.job.get("backend") or "isaac")
@@ -2100,6 +2105,9 @@ class JobRun:
         row = build_row(self.specs[k], res, meta, self.job.get("blowup"), self.job.get("lane_boot"))
         if DCA.key(self.job):   # exam deep_contact_audit: report-only, never a score / validity / retry input
             row[DCA.KEY] = DCA.row(self.out / k, res)
+        wg = WGD.row(self.out / k, res)   # the lab's wrist guard counts (report-only; None on a lab tree without it)
+        if wg is not None:
+            row[WGD.KEY] = wg
         if DF.on(self.job):     # deep_contact_audit "v2" (L12 lane rule): FLAGGED (scored) / INVALID deep_contact_jump
             try:
                 df = DF.judge(self.out / k, res, row.get(DCA.KEY), self.specs.get(k))

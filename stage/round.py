@@ -964,6 +964,7 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
                          **({"job_extra": job_extra} if job_extra else {}))
     jdump(cache, rows)
     deep_flag_reports(run, cand_id, cache_name or phase, tags, rows)
+    wrist_guard_reports(run, cand_id, cache_name or phase, tags, rows)
     for backend, rs in arm_rows_by_backend(groups, rows):
         event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(rs),
                     "valid": sum(1 for r in rs if r.get("valid")), "success": sum(1 for r in rs if r.get("valid") and r.get("success")),
@@ -982,6 +983,17 @@ def deep_flag_reports(run: Path, cand_id: str, name: str, tags: dict, rows: list
         DF.write_arm(run, cand_id, name, tags, rows)
     except Exception as e:  # noqa: BLE001 - reporting only
         print(f"deep-flag report of {name}: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def wrist_guard_reports(run: Path, cand_id: str, name: str, tags: dict, rows: list[dict]) -> None:
+    """The lab's live wrist guard (stage/wristguard.py): the arm's checked / unchecked / fired counts per robot arm beside
+    its rows, and the night's report over every experimental arm (run/wrist-guard-night<k>.json). Reporting only: never
+    fatal. Nothing when no row carries the field (a lab tree without the guard)."""
+    from stage import wristguard as WGD  # noqa: PLC0415
+    try:
+        WGD.write_arm(run, cand_id, name, tags, rows)
+    except Exception as e:  # noqa: BLE001 - reporting only
+        print(f"wrist-guard report of {name}: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def look_counts(rows: list[dict]) -> dict:
