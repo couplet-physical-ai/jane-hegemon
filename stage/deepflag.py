@@ -460,6 +460,7 @@ def judge(ep_dir: Path, res: dict | None, audit_row: dict | None, spec: dict | N
     trk = tracks(tr)
     out["pose_source"] = ("kit watch (trace w / wv, 10 Hz)" if any("w" in (e or {}) for e in tr.get("trace") or [])
                           else "contact trace props (exec, 10 Hz)" if trk else "none: the pose-jump test cannot run")
+    stage_frame = out["pose_source"].startswith("kit watch")
     evs, src = _events(a, hz)
     out["source"] = src
     n_lab = a.get("flags")
@@ -487,12 +488,16 @@ def judge(ep_dir: Path, res: dict | None, audit_row: dict | None, spec: dict | N
         lh = (ev.get("local_half") or {}).get(part) if isinstance(ev.get("local_half"), dict) else None
         t = _num(ev.get("t"))
         jump = None
+        # the static box (USD stage frame) meets positions only from the kit watch (the kit stage frame = the USD
+        # stage: S_W = stage_from_world, the inverse of the lab's _world_T_stage); the contact trace's exec props are
+        # in the bench world frame, so with them only the frame-free tests run (speeds, the window's end separation)
+        sbox = box if stage_frame else None
         if od and t is not None and (pts or ev.get("win")):
             th = thrown(t, pts) if pts else None
-            pt = passed_through(t, ev, pts, box)
+            pt = passed_through(t, ev, pts, sbox)
             if th or pt:
                 jump = {"thrown": th, "passed_through": pt}
-        es = edge_straddle(ev, box, pts, lh)
+        es = edge_straddle(ev, sbox, pts, lh) if sbox is not None or box is None else None
         f = {"pair": f"{_short(pa)}|{_short(pb)}", "t": t, "kind": ev.get("kind"), "sep_mm": ev.get("sep_mm"),
              "prev_sep_mm": ev.get("prev_sep_mm"), "drop_mm": ev.get("drop_mm"), "why": ev.get("why"),
              "first": ev.get("first"), "outcome": od, "outcome_why": why, "side": side, "part": pname,

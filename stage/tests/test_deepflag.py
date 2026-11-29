@@ -210,6 +210,18 @@ class Judge(unittest.TestCase):
         r = self.j("side", {DCA.KEY: audit([flag(normal=(1.0, 0.0, 0.0))])}, watch(beyond))
         self.assertFalse(r["flags"][0]["edge_straddle"])
 
+    def test_contact_trace_positions_are_bench_frame_box_tests_do_not_run(self):
+        """exec `props` (the lab's contact trace) are bench-world positions: speeds are judged, the box tests are not."""
+        tr = {"trace": [], "exec": [{"t": round(9.0 + 0.1 * i, 3), "props": {"lid": [0.3, 0.0, 0.80 if i <= 10 else 0.76]}}
+                                    for i in range(21)]}
+        r = self.j("bench", {DCA.KEY: audit([flag(t=10.0, normal=(0.0, 0.0, -1.0))])}, tr)
+        self.assertIn("contact trace", r["pose_source"])
+        self.assertIsNone(r["invalid"])                    # the 'crossing' is not judged against a stage-frame box
+        self.assertIsNone(r["flags"][0]["edge_straddle"])
+        tr2 = {"trace": [], "exec": [{"t": 9.9, "props": {"lid": [0.3, 0.0, 0.8]}}, {"t": 10.0, "props": {"lid": [0.3, 0.0, 0.8]}},
+                                     {"t": 10.1, "props": {"lid": [0.62, 0.0, 0.85]}}]}
+        self.assertTrue(self.j("bench2", {DCA.KEY: audit([flag(t=10.0)])}, tr2)["invalid"])   # thrown: frame-free
+
     def test_robot_side_attribution(self):
         r = self.j("hand", {DCA.KEY: audit([flag(a=LF, b=LID, kind="robot-prop", robot_side="left", box=None)])},
                    watch(still()))
