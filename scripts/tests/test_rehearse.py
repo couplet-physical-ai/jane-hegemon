@@ -286,6 +286,32 @@ class RedoGen1(unittest.TestCase):
         self.assertEqual(RH.exam_diff({"a": {"b": 1, "c": [1]}, "d": 1}, {"a": {"b": 2, "c": [1]}, "e": 1}),
                          ["a.b", "d (removed)", "e (added)"])
 
+    def test_allow_with_why_masks_first_time_ids_and_sets_the_old_queue_aside(self):
+        """jh-l12-rehearse-written: --redo-allow PATH=WHY names the limit; first-time ids never printed; an earlier
+        gen 1's candidate-queue.json is set aside (its deferred draft was moved with rounds/g1-*)."""
+        import json
+        def edit(e):
+            e["lab_commit"] = "83bd936"
+            e["first_time"]["tasks"]["T1"] = {"conditions": ["nominal"]}
+            e["graduated"] = {"tasks": {"T978": {}}}
+        with tempfile.TemporaryDirectory() as td:
+            r, run, out = self.setup_out(Path(td), edit)
+            (run / "candidate-queue.json").write_text(json.dumps({"gen": 1, "queue": [{"round": "g1-aaaa"}]}))
+            r.a.redo_allow = ["lab_commit=physics bit-identical", "first_time=gen 0 ran at R 2", "graduated"]
+            rec = r.redo_gen1(digest="2222222222222222")
+            self.assertEqual(rec["exam_diff"], ["first_time.tasks.<first-time task>.conditions (added)", "graduated (added)", "lab_commit"])
+            self.assertEqual(rec["gen0_may_read"], [])
+            self.assertEqual(rec["limits"], {"lab_commit": "physics bit-identical", "first_time": "gen 0 ran at R 2"})
+            row = r.table.get("redo-gen1")
+            self.assertIs(row["ok"], True)
+            self.assertIn("LIMITS by instruction", row["result"])
+            self.assertIn("first_time: gen 0 ran at R 2", row["result"])
+            self.assertIn("graduated: gen 0 ran without it", row["result"])
+            self.assertNotIn("tasks.T1", json.dumps(rec) + row["result"])
+            self.assertFalse((run / "candidate-queue.json").exists())
+            self.assertTrue((Path(rec["moved_to"]) / "candidate-queue.json").exists())
+            self.assertIn("candidate-queue.json", rec["moved"])
+
 
 @unittest.skipUnless(L9.joinpath("seed-library").is_dir() and shutil.which("node"), "needs lineage 9's seed and node")
 class StaticStagesOnLineage9(unittest.TestCase):

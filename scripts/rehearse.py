@@ -35,7 +35,10 @@ day. Only while state.json is still at gen 0 (no gen-1 verdict). The `redo-gen1`
 differs from OUT/exam-gen0.json (the exam gen 0 ran on, copied at the first preflight): it FAILS when a path other than
 REDO_GEN1_ONLY differs, because gen 0 may read it (re-run gen 0 or rule it); it never hides the difference.
 `--redo-allow PATH` (repeatable; an operator's instruction, e.g. night.clock_lines added after gen 0's night ran) lets
-that path differ: the row names it "allowed by instruction: gen 0 ran without it".
+that path differ: the row names it "allowed by instruction: gen 0 ran without it". `--redo-allow PATH=WHY` (jh-l12-rehearse-
+written, Nov 29) names the limit in the operator's words instead ("LIMITS by instruction: PATH: WHY"). First-time task ids
+in the diff's paths are masked (first_time.tasks.<first-time task>), and a candidate-queue.json an earlier gen 1 wrote
+(its gen >= 1) is set aside with gen 1's dirs (the drafter's deferred draft of that attempt does not exist any more).
 
 `--gen1-night` (jh-l12-rehearse, Nov 29; the overseer: lineage 12's gen-1 rehearsal must cover a night, night.clock_lines):
 the core runs on past gen 1's day start through the drafted candidate's day (capped) and its night, and stops once that
@@ -114,6 +117,15 @@ def exam_diff(a, b, path: str = "") -> list[str]:
                 out += exam_diff(a[k], b[k], p)
         return out
     return [] if a == b else [path or "(root)"]
+
+
+def ft_mask(path: str) -> str:
+    """An exam_diff path with the first-time task id masked (first-time ids are never printed)."""
+    parts = path.split(".")
+    if len(parts) >= 3 and parts[0] == "first_time" and parts[1] == "tasks":
+        rest = parts[2].split(" ", 1)
+        parts[2] = "<first-time task>" + (" " + rest[1] if len(rest) > 1 else "")
+    return ".".join(parts)
 
 
 def now() -> str:
@@ -782,7 +794,12 @@ class Rehearsal:
             raise SystemExit(f"refused: --redo-gen1: the core unit {unit} is still running")
         g0 = self.out / "exam-gen0.json"
         diff = exam_diff(json.loads(g0.read_text()), self.exam) if g0.exists() else ["(no OUT/exam-gen0.json: unknown)"]
-        allow = list(getattr(self.a, "redo_allow", None) or [])
+        diff = list(dict.fromkeys(ft_mask(p) for p in diff))
+        why = {}
+        for x in list(getattr(self.a, "redo_allow", None) or []):
+            k, _, w = x.partition("=")
+            why[k.strip()] = w.strip()
+        allow = list(why)
         allowed = [p for p in diff if p.split(" ")[0].split(".")[0] not in REDO_GEN1_ONLY
                    and any(p.split(" ")[0] == x or p.split(" ")[0].startswith(x + ".") for x in allow)]
         gen0_read = [p for p in diff if p.split(" ")[0].split(".")[0] not in REDO_GEN1_ONLY and p not in allowed]
@@ -798,6 +815,14 @@ class Rehearsal:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 p.rename(dst)
                 moved.append(str(p.relative_to(self.run)))
+        cq = self.run / "candidate-queue.json"
+        try:
+            cq_gen = int((json.loads(cq.read_text()) or {}).get("gen") or 0) if cq.exists() else 0
+        except (ValueError, OSError):
+            cq_gen = 0
+        if cq_gen >= 1:      # an earlier gen 1's queue (its deferred drafts were set aside above)
+            cq.rename(aside / cq.name)
+            moved.append(cq.name)
         shutil.copy2(sp, aside / "state.json")
         old = st.get("examDigest")
         if old != digest:
@@ -809,6 +834,7 @@ class Rehearsal:
         rec = {"at": now(), "since": self.since, "exam": str(self.exam_path), "repo": str(self.repo),
                "digest_gen0": old, "digest_gen1": digest, "exam_diff": diff, "gen0_may_read": gen0_read,
                "allowed_by_instruction": allowed,
+               "limits": {x: why[x] for x in allow if why.get(x)},
                "moved_to": str(aside), "moved": moved}
         (self.out / "redo-gen1.json").write_text(json.dumps(rec, indent=1) + "\n")
         self.table.rows = [r for r in self.table.rows if r["stage"] not in REDO_GEN1_ROWS]
@@ -817,7 +843,11 @@ class Rehearsal:
                        "state.json re-pinned to this exam's digest; gen 0 not re-run)",
                        f"gen 0 digest {old} -> gen 1 digest {digest}; exam paths changed vs OUT/exam-gen0.json: "
                        f"{diff or 'none'}" + (f"; GEN 0 MAY READ: {gen0_read} (re-run gen 0 or rule it)" if gen0_read else "")
-                       + (f"; allowed by instruction (--redo-allow): {allowed}: gen 0 ran without it" if allowed else "")
+                       + (f"; allowed by instruction (--redo-allow): {allowed}: gen 0 ran without it"
+                          if allowed and not any(why.values()) else "")
+                       + ("; LIMITS by instruction (--redo-allow; gen 0 was not measured on this exam here): "
+                          + " | ".join(f"{x}: {why[x] or 'gen 0 ran without it'}" for x in allow) + f" (diff paths: {allowed})"
+                          if allowed and any(why.values()) else "")
                        + f"; moved {len(moved)} to {aside.name}", 0, not gen0_read, rec)
         return rec
 
@@ -1148,9 +1178,9 @@ def main(argv=None) -> int:
     ap.add_argument("--allow-start-library", action="store_true")
     ap.add_argument("--stage", nargs="*", default=None, choices=ALL)
     ap.add_argument("--resume", action="store_true", help="skip stages already in OUT/stages.json with ok")
-    ap.add_argument("--redo-allow", action="append", default=[], metavar="PATH",
+    ap.add_argument("--redo-allow", action="append", default=[], metavar="PATH[=WHY]",
                     help="with --redo-gen1: an exam path gen 0 may read that may still differ (an operator's instruction; "
-                         "the row names it)")
+                         "the row names it; =WHY names the limit in the row)")
     ap.add_argument("--gen1-night", action="store_true",
                     help="the core runs on through gen 1's candidate day and night; stops when that night's night.json is "
                          "written (the gen1-night row: result + night.clock_lines evidence)")
