@@ -46,6 +46,7 @@ SUITES: dict[str, tuple] = {
     "data": ("py", "data/multiscene/tests", "."),
     "vlm": ("py", "vlm/tests", "."),
     "sim": ("py", "sim/tests", "."),
+    "tools": ("py", "tools/tests", None),          # a namespace dir (tools/overlapfix; numpy/pxr cases skip without them)
     "pack": ("node", "pack/test", None),
     "timing-selftest": ("cmd", "scripts/timing.py", ["python3", "scripts/timing.py", "selftest"]),
     "veil-lint": ("cmd", "scripts/veil-lint.sh",

@@ -17,6 +17,7 @@
 #   vault: the held-out Vault (mocked AWS + openssl)
 #   data: the multi-scene train-only set (D68)
 #   sim: sim/ (MuJoCo backend, D24): routing + the no-limits guard
+#   tools: tools/tests (tools/overlapfix.py: the at-load overlap fixer; its numpy / pxr cases skip here)
 #   scripts: every scripts/tests file (45; CI ran 10 of them before)
 #   vla: the hand skill (D59)
 #   vlm: the look skill (D61)
@@ -100,6 +101,18 @@ steps:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
         --run='python ci/suite.py sim'
+  - name: tools-tests
+    image: bash
+    depends_on: []
+    when:
+      - status: [success, failure]
+    environment:
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://192.168.56.43:4318/v1/logs
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: http/protobuf
+    commands:
+      - >-
+        ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
+        --run='python ci/suite.py tools'
   - name: scripts-tests
     image: bash
     depends_on: []
@@ -221,7 +234,7 @@ steps:
     commands:
       - >-
         ci-dagger v0.14.1 python-plain --src=. --repo="$${CI_REPO_NAME,,}" --python=3.12
-        --env='JH_CI_SUITES=night tasks vault data sim scripts vla vlm stage tasks-kit fleet floor veil pack timing-selftest veil-lint'
+        --env='JH_CI_SUITES=night tasks vault data sim tools scripts vla vlm stage tasks-kit fleet floor veil pack timing-selftest veil-lint'
         --run='python ci/suite.py collect'
   - name: timing-selftest
     image: bash
