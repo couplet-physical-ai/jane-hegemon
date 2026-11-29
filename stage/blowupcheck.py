@@ -109,8 +109,10 @@ An episode whose check cannot run (no digest, no server log) is apparatus-invali
    in the same frame): L12 deep audit 103 of 238 episodes, at the routine's own waits. Under v2 each frozen window
    (criterion 3, >= FREEZE_S) is judged by what each arm was COMMANDED to do over it (frozen_command): with the
    commanded q per frame, a joint target moving more than FREEZE_CMD_RAD from its value at the window's start, or the
-   gripper target more than FREEZE_GRIP_CMD_M, is a commanded move (a re-anchored plan start steps the target by the
-   resting error only, <= 0.006 rad); with the move-log proxy, a `plan` / `linear` move or a `close` / `open` line of
+   gripper target more than FREEZE_GRIP_CMD_M, at least FREEZE_CMD_OVERLAP_S before the window's last frame, is a
+   commanded move left unanswered (a re-anchored plan start steps the target by the resting error only, <= 0.006 rad;
+   amendment B: a command on the window's last frames is what ends it, the joints answer in the same frame, the
+   gripper in the next: T872 s960101's gripper target +2 mm at 2.933 s); with the move-log proxy, a `plan` / `linear` move or a `close` / `open` line of
    that arm overlapping the window by FREEZE_CMD_OVERLAP_S or more; neither source: unknown. The window stays
    DECISIVE when an arm was commanded to move, when an arm's command is unknown (fail loud, as v1), when a watched prop
    reads an unchanged pose over two consecutive samples inside it while its PhysX speed `wv` reads PROP_STALE_MPS or
@@ -859,20 +861,28 @@ def frozen_command(ex: list, i0: int, i1: int, side: str, moves: dict | None, co
     carries it, else the move-log proxy."""
     t0, t1 = ex[i0]["t"], ex[i1]["t"]
     if ex and all(isinstance(f.get(f"{side}_q_cmd"), list) for f in ex):
+        # amendment B (after the first count): the target must have departed FREEZE_CMD_OVERLAP_S before W's last frame
+        # (a command on W's last frame is what ends W: the joints answer in that frame, the gripper in the next)
         c0, g0 = ex[i0][f"{side}_q_cmd"], _num(ex[i0].get(f"{side}_g_cmd"))
-        best, bj, bt, gbest, gt = 0.0, None, None, 0.0, None
+        best, bj, first, gbest, gfirst = 0.0, None, None, 0.0, None
         for f in ex[i0:i1 + 1]:
             for j, (x, y) in enumerate(zip(c0[:6], f[f"{side}_q_cmd"][:6])):
                 x, y = _num(x), _num(y)
                 if x is not None and y is not None and abs(y - x) > best:
-                    best, bj, bt = abs(y - x), j + 1, f["t"]
+                    best, bj = abs(y - x), j + 1
+                if x is not None and y is not None and abs(y - x) > FREEZE_CMD_RAD and first is None:
+                    first = f["t"]
             g = _num(f.get(f"{side}_g_cmd"))
-            if g0 is not None and g is not None and abs(g - g0) > gbest:
-                gbest, gt = abs(g - g0), f["t"]
-        if best > FREEZE_CMD_RAD:
-            return "move", f"its commanded J{bj} target moved {best:.3f} rad by t {bt:.2f} s"
-        if gbest > FREEZE_GRIP_CMD_M:
-            return "move", f"its gripper target moved {1000 * gbest:.1f} mm by t {gt:.2f} s"
+            if g0 is not None and g is not None:
+                gbest = max(gbest, abs(g - g0))
+                if abs(g - g0) > FREEZE_GRIP_CMD_M and gfirst is None:
+                    gfirst = f["t"]
+        if first is not None and t1 - first >= FREEZE_CMD_OVERLAP_S - 1e-9:
+            return "move", (f"its commanded J{bj} target moved {best:.3f} rad from t {first:.2f} s, unanswered "
+                            f"{t1 - first:.2f} s")
+        if gfirst is not None and t1 - gfirst >= FREEZE_CMD_OVERLAP_S - 1e-9:
+            return "move", (f"its gripper target moved {1000 * gbest:.1f} mm from t {gfirst:.2f} s, unanswered "
+                            f"{t1 - gfirst:.2f} s")
         return "still", "commanded q per frame"
     if moves is None:
         return "unknown", coverage or "gap: no command source"

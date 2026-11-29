@@ -1018,7 +1018,7 @@ class StillFreeze(unittest.TestCase):
         return 24.1 <= fr["t"] <= 26.17
 
     def test_frozen_while_commanded_to_move_is_invalid(self):
-        def plan(tr, res):         # the left arm's command streams a plan (J2 +0.6 rad over 1.5 s); the readings stay frozen
+        def plan(tr, res):         # the left arm's command streams a plan (J2 at 0.4 rad/s from 24.4 s); the readings stay frozen
             for fr in tr["exec"]:
                 if self._in_window(fr) and fr["t"] >= 24.4:
                     qc = list(fr["left_q_cmd"])
@@ -1030,7 +1030,8 @@ class StillFreeze(unittest.TestCase):
             self.assertEqual(s["reason"], BC.REASON_PHYSICS)
             w = self._frozen(s)
             self.assertEqual(len(w), 1, s["why"])
-            self.assertIn("from t 24.10 s while the left arm was commanded to move (its commanded J2 target moved 0.", w[0])
+            self.assertIn("from t 24.10 s while the left arm was commanded to move (its commanded J2 target moved 0.707 rad "
+                          "from t 24.43 s, unanswered 1.73 s)", w[0])
             self.assertAlmostEqual(s["m"]["robot_frozen_moving_s"], 2.067, places=3)
             self.assertEqual(s["m"]["still_freezes"], {})
 
@@ -1054,8 +1055,32 @@ class StillFreeze(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             s = self._scan(Path(d) / "a", mutate=grip)
             self.assertEqual(s["verdict"], "blowup")
-            self.assertIn("while the right arm was commanded to move (its gripper target moved 40.0 mm by t 25.00 s)",
-                          self._frozen(s)[0])
+            self.assertIn("while the right arm was commanded to move (its gripper target moved 40.0 mm from t 25.00 s, "
+                          "unanswered 1.17 s)", self._frozen(s)[0])
+
+    def test_a_command_on_the_windows_last_frames_is_what_ends_it(self):
+        # amendment B: deepaudit T872 s960101 (3465305): the gripper target steps +2 mm on the window's last frame and the
+        # finger answers in the next one; a joint target that starts 2 frames before the end is answered too; 4 frames
+        # (0.133 s) unanswered is a freeze
+        def step(n, key, j=None, d=0.0021):
+            def f(tr, res):
+                ex = tr["exec"]
+                last = max(i for i, fr in enumerate(ex) if self._in_window(fr))
+                for fr in ex[last - n:]:
+                    if j is None:
+                        fr[key] = round(fr[key] + d, 4)
+                    else:
+                        c = list(fr[key])
+                        c[j] = round(c[j] + 0.05, 4)
+                        fr[key] = c
+            return f
+        with tempfile.TemporaryDirectory() as d:
+            for name, mut, want in (("grip last frame", step(0, "right_g_cmd"), "ok"),
+                                    ("J2 2 frames", step(2, "left_q_cmd", 1), "ok"),
+                                    ("J2 4 frames", step(4, "left_q_cmd", 1), "blowup"),
+                                    ("grip 4 frames", step(4, "right_g_cmd"), "blowup")):
+                s = self._scan(Path(d) / name.replace(" ", "_"), mutate=mut)
+                self.assertEqual(s["verdict"], want, (name, s["why"]))
 
     def test_stale_watched_prop_or_the_physx_line_keeps_it_invalid(self):
         def stale(tr, res):        # PhysX says the box moves at 0.3 m/s, its pose is not being written
