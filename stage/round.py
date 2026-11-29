@@ -1353,8 +1353,8 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                 a = ex.submit(arm, run, cand_id, "rehearse", "train", cells, Path(library_pkg_dir), False, cand_dir, False,
                               f"rehearse-{tag}-new", **nk, **dl, **gx)
                 base = Path(baseline_pkg_dir)
-                b = ex.submit(arm, run, cand_id, "rehearse", "train", cells, base, False, cand_dir, False, f"rehearse-{tag}-old",
-                              f"rehearse-base-{files_sha(base)}{f'-gpu{gk}' if gk else ''}", **nk, **dl, **gx)
+                # the old leg through the shared baseline cache: the one call basefill makes too (rehearse_old_leg)
+                b = ex.submit(rehearse_old_leg, run, cand_id, cand_dir, cells, base, k, f"rehearse-{tag}-old", nk, dl)
                 return {"new": a.result(), "old": b.result()}
 
         recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
@@ -1412,6 +1412,122 @@ def night(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, 
                 night_preflight()
     jdump(done, res)
     return res
+
+
+def rehearsal_base_key(base: Path, gk: str | None) -> str:
+    """The shared baseline cache of a night's rehearsal old leg, run/shared/<key>.json: the start library's files_sha
+    and (D122 addendum item 8, exam gpu_kinds) the night's rehearsal kind."""
+    return f"rehearse-base-{files_sha(base)}{f'-gpu{gk}' if gk else ''}"
+
+
+def rehearse_old_leg(run: Path, cand_id: str, cand_dir: Path, cells: list[dict], base: Path, k: int, cache_name: str,
+                     nk: dict, dl: dict) -> list[dict]:
+    """A rehearsal first pass's old leg: the start library `base` on `cells`, L2 off, split train, phase rehearse, on
+    night k's rehearsal kind, through the shared baseline cache (only missing cells run, under its claim / lock).
+    round.night's rehearse_fn and basefill both make exactly this call; only the arm's name and `dl` (its deadline)
+    differ, and neither reaches a cell's spec."""
+    gk = GK.rehearsal_kind(EXAM, k)
+    gx = {"job_extra": {"gpu_kind": gk}} if gk else {}
+    return arm(run, cand_id, "rehearse", "train", cells, base, False, cand_dir, False, cache_name,
+               rehearsal_base_key(base, gk), **nk, **dl, **gx)
+
+
+# jh-l12-basefill (Hegemon 17:50Z Nov 29; overseer 18:00Z: lanes + basefill, no cap). A lineage-12 night's first pass runs
+# the old library from the shared baseline cache; every night after the lineage's first reads it full (the start library
+# is pinned), but gen 0's night 0 would run all of it inside its 120-min clock (152 first-pass cells on 108 lanes: does not
+# fit; l12-world/nightfit.md). basefill runs that old leg once, right after the day arm and before any night of the round
+# starts its clock: the same cells, call and cache, only earlier. Keyed to lineage 12+ by the exam's existing
+# era2_step.n (L9 1, L10 2, L11 3, L12 4): no exam key, nothing Jane sees.
+BASEFILL_ERA2_STEP = 4
+
+
+def basefill_on(exam: dict | None = None) -> bool:
+    """Lineage 12+ only: the exam is era 2 with era2_step.n >= 4. Lineages 1-11: False (no call, no event, no file)."""
+    e = EXAM if exam is None else exam
+    s = e.get("era2_step")
+    if e.get("era") != 2 or not isinstance(s, dict):
+        return False
+    try:
+        return int(s.get("n")) >= BASEFILL_ERA2_STEP
+    except (TypeError, ValueError):
+        return False
+
+
+def night_order_cells(day_dir: Path, round_dir: Path, train_min: int | None = None) -> list[dict]:
+    """The night's orders as cells, exactly as night.run builds them: every valid train shift under the day dir
+    (veil.logs.build_shiftlogs: load_shift, check_train, result valid), each as night.run._cell (scenario, seed, rep;
+    rep from the shift's floor block, else the day arm's row), one per (scenario, seed) as the spool and rehearse_fn
+    dedupe them. Reads only; writes no workspace and never touches the lineage's work-order map."""
+    from night.run import _cell  # noqa: PLC0415
+    from veil import logs as VL  # noqa: PLC0415
+    shifts = [s for s in (VL.load_shift(d) for d in VL.shift_dirs([day_dir])) if s is not None]
+    for s in shifts:   # the night's own refusal (SplitError), before anything runs
+        VL.check_train(s, VL.TRAIN_MIN_DEFAULT if train_min is None else train_min)
+    out, seen = [], set()
+    for s in sorted((s for s in shifts if s.result.get("valid", True)), key=lambda s: (s.key, str(s.dir))):
+        c = _cell({"cell": s.cell}, round_dir)
+        k = (str(c["scenario"]), int(c["seed"]))
+        if k not in seen:
+            seen.add(k)
+            out.append(c)
+    return out
+
+
+def basefill(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, nn: int) -> list[dict]:
+    """Lineage 12+ (basefill_on): before the round's nights start, fill the shared baseline cache of their rehearsal
+    old leg (rehearsal_base_key: the round's start library, each night's rehearsal kind) with every one of the nights'
+    orders it lacks, through rehearse_old_leg (the call rehearse_fn makes). A no-op when the cache already holds them
+    all, and for nights already finished. Never fails the round: a failure is logged (event basefill-failed) and the
+    night then runs the missing cells itself, as before. Its clock starts in run_night, after this returns.
+    -> one record per rehearsal kind of the pending nights; [] without the key."""
+    if not basefill_on():
+        return []
+    pending = [k for k in range(nn) if not (night_dir(run, cand_id, k) / "night" / "night.json").exists()]
+    kinds: dict = {}
+    for k in pending:   # one fill per kind (gpu_kinds.rehearsal may map nights to kinds): its first pending night
+        kinds.setdefault(GK.rehearsal_kind(EXAM, k), k)
+    return [_basefill_one(run, cand_id, cand_dir, lib_in, day_dir, nn, k, gk) for gk, k in kinds.items()]
+
+
+def _basefill_one(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir: Path, nn: int, k: int,
+                  gk: str | None) -> dict:
+    key = rehearsal_base_key(lib_in, gk)
+    rec: dict = {"candidate": cand_id, "night": int(k), "cache": key}
+    path = run / "shared" / f"{key}.json"
+
+    def cached() -> dict:
+        try:
+            v = json.loads(path.read_text())
+        except (OSError, ValueError):
+            return {}
+        return v if isinstance(v, dict) else {}
+    t0 = time.time()
+    try:
+        cells = night_order_cells(day_dir, run / "rounds" / cand_id)
+        have = cached()
+        missing = [c for c in cells if cell_key(c) not in have]
+        rec.update(cells=len(cells), missing=len(missing))
+        if not missing:
+            log(f"round {cand_id}: basefill: {key} already holds the nights' {len(cells)} orders")
+            return {**rec, "filled": 0}
+        from night.run import recipe_value  # noqa: PLC0415
+        recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
+        cap_min = int(min(240, max(5, float(recipe_value(recipe, "night_max_min")))))   # run_night's own clamp
+        event(run, {"event": "basefill-started", **rec, "cap_min": cap_min})
+        log(f"round {cand_id}: basefill: {len(missing)} of {len(cells)} orders' old leg into {key} before the nights")
+        # bounded like a night's old leg: at most one night cap; a cut or missing row stays out of the cache
+        rehearse_old_leg(run, cand_id, cand_dir, cells, lib_in, k, "basefill" + (f"-gpu{gk}" if gk else ""),
+                         {"night": int(k)} if nn > 1 else {}, {"deadline": time.time() + 60 * cap_min})
+        left = [c for c in cells if cell_key(c) not in cached()]
+        out = {**rec, "filled": len(missing) - len(left), "left": len(left), "wall_s": round(time.time() - t0, 1)}
+        event(run, {"event": "basefill-finished", **out})
+        log(f"round {cand_id}: basefill: {out['filled']} filled, {len(left)} left for the nights, {out['wall_s']:.0f} s")
+        return out
+    except Exception as e:  # noqa: BLE001 - never the round's failure: the night runs what is missing, as before
+        why = f"{type(e).__name__}: {e}"[:300]
+        event(run, {"event": "basefill-failed", **rec, "reason": why, "wall_s": round(time.time() - t0, 1)})
+        log(f"round {cand_id}: basefill failed ({why}); the nights run the missing old-leg cells themselves")
+        return {**rec, "failed": why}
 
 
 def fake_night_ships(k: int) -> bool:
@@ -1577,6 +1693,8 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     state["phases"]["day"] = {"n": len(day), "valid": sum(r["valid"] for r in day), "usd": round(sum(r.get("usd") or 0 for r in day), 2)}
     jdump(rj, state)
     nn = arm_nights(run, cand_id)   # D122: per arm with exam night_counts; else n_nights() as before
+    if not fake:   # jh-l12-basefill (lineage 12+): the nights' old leg into the shared cache before any night clock
+        basefill(run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", nn)
     log(f"round {cand_id}: night" + (f" x{nn} (independent, same day log)" if nn > 1 else ""))
     if speed_on("JH_DEV_PER_NIGHT") or speed_on("JH_DEV_SPECULATE") or guard_prefetch(rd, cand_id):   # D63/D64, L4+
         return _nights_and_dev(run, rd, rj, state, cand_id, cand_dir, lib_in, fake, nn, day, skill_usd, t_round)

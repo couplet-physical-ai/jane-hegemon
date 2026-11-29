@@ -739,6 +739,32 @@ class Rehearsal:
     pass_t0: float | None = None  # D93: when its first pass started (after the snapshot and the code gate)
     repeats: dict | None = None  # D93: the repeat stage while it runs: {orders, repeats, t0, est_s} (rehearse --status)
     scan: dict | None = None     # D132 (night/draftscan.py): the draft scan of this snapshot before its rehearsal
+    pass_t1: float | None = None   # when its first pass's answer came back (night.json `timing` only; Jane never sees it)
+    repeats_t1: float | None = None  # when its repeat stage's answers came back (None: no repeat stage ran)
+    repeats_orders: int = 0      # the discordant orders its repeat stage ran (or skipped under rerun_min_s)
+
+
+def rehearsal_progress(reh: Rehearsal, rerun: int) -> dict:
+    """The night report's per-rehearsal counts (jh-l12-basefill, overseer 18:00Z item C; orchestration only, never in a
+    response or status.json): its first pass {orders, done, cut} (done = finished on both libraries) and its repeat stage
+    {orders, cells, done, cut, skipped_orders} (cells = orders x repeats x 2 libraries; cut = cells the night's end
+    stopped or never started; skipped_orders = repeats not started under rerun_min_s). Read from the rows it kept."""
+    rows = reh.rows if isinstance(reh.rows, dict) else ({} if reh.rows is None else {"new": [], "old": []})
+    if isinstance(reh.rows, list):
+        rows = rows_by_arm(reh.rows)
+    fa = {a: _index(list(rows.get(a) or [])) for a in ("new", "old")}
+    keys = [(str(c["scenario"]), int(c["seed"])) for c in reh.cells]
+    fp_done = sum(1 for k in keys if not _unfinished(fa["new"].get(k)) and not _unfinished(fa["old"].get(k)))
+    n_rep = int(reh.repeats_orders or 0)
+    reruns = [r for r in (rows.get("reruns") or []) if r is not None]
+    done = 0
+    for r in reruns:
+        for a, rs in rows_by_arm(r).items():
+            done += sum(1 for x in rs if not _unfinished(x))
+    cells = 0 if reh.repeats_skipped else n_rep * int(rerun) * 2
+    return {"first_pass": {"orders": len(keys), "done": fp_done, "cut": len(keys) - fp_done},
+            "repeats": {"orders": n_rep, "cells": cells, "done": min(done, cells), "cut": max(0, cells - done),
+                        "skipped_orders": n_rep if reh.repeats_skipped else 0}}
 
 
 @dataclass
@@ -959,6 +985,7 @@ class RehearsalService:
                     self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg), deadline=self.deadline)
             else:
                 res = self.rehearse_fn([dict(c) for c in reh.cells], str(snap), str(self.baseline_pkg))
+            reh.pass_t1 = time.time()
         except SnapshotError as e:   # the rig's library check (stage/round.py): no box would install it; Jane is told
             reh.status, reh.error, reh.t1 = "refused", str(e)[:300], time.time()
             self._respond(rid, {"id": rid, "status": "refused", "text": f"not run: {e}\n"})
@@ -1026,6 +1053,7 @@ class RehearsalService:
         answer that does not count against tonight's rehearsals), as in the first pass."""
         R = int(self.rerun_discordant)
         disc = discordant(reh.cells, score(reh.cells, first, self.wo_of))
+        reh.repeats_orders = len(disc)
         reruns: list = []
         left_s = None if self.deadline is None else self.deadline - time.time()
         if disc and left_s is not None and left_s < self.rerun_min_s:
@@ -1058,6 +1086,7 @@ class RehearsalService:
                 t.start()
             for t in ts:
                 t.join()
+            reh.repeats_t1 = time.time()
             reh.repeats = None
             self._status()
             if errs:

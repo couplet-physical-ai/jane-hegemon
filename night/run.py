@@ -1500,6 +1500,8 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
                            "rehearsals_running": sum(1 for r in svc.done if r.status == "running"),
                            "threads_alive": threads_alive}
         extra["rehearsals_cut"] = n_cut
+    if clock:   # lineage 12+ (keyed to night.clock_lines, the lineage-12 rule): lineages 1-11's night.json as before
+        res["timing"] = night_timing(svc, t_start, wall, cap_min, int(rule.get("rerun_discordant") or 0), last)
     if getattr(isolation, "remote", False):   # JH_NIGHT_REMOTE: the box, its memory peak, the mirror's numbers
         res["remote"] = isolation.summary()
     if dscan is not None:   # D132: every draft scan of the night, the void (if any), whether it stopped Jane
@@ -1526,6 +1528,31 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         except (SB.SandboxError, subprocess.SubprocessError, OSError) as e:
             log(f"night dir cleanup: {e!r}")
     return res
+
+
+def night_timing(svc, t_start: float, wall_s: float, cap_min: int, rerun: int, last) -> dict:
+    """night.json `timing` (jh-l12-basefill, overseer 18:00Z item C; the record only, never in Jane's workspace, a
+    response or status.json): when the night finished and, per rehearsal, when it was asked, when its first pass
+    started and came back, when its repeat stage came back and when it ended, all in minutes from the night's start
+    (the hard cap's clock), with its first-pass and repeat counts (spool.rehearsal_progress: done / cut / skipped)."""
+    from night.spool import rehearsal_progress
+
+    def m(t):
+        return None if t is None else round((float(t) - t_start) / 60.0, 1)
+    rows = []
+    for r in svc.done:
+        if r.status == "refused":
+            rows.append({"n": r.n, "status": r.status})
+            continue
+        rows.append({"n": r.n, "status": r.status, "decided_at_cap": (r.score or {}).get("decided_at_cap"),
+                     "asked_min": m(r.t0), "first_pass_started_min": m(r.pass_t0), "first_pass_done_min": m(r.pass_t1),
+                     "repeats_done_min": m(r.repeats_t1), "ended_min": m(r.t1), **rehearsal_progress(r, rerun)})
+    ran = [x for x in rows if x["status"] != "refused"]
+    return {"finish_min": round(float(wall_s) / 60.0, 1), "cap_min": cap_min,
+            "deciding_rehearsal": last.n if last is not None else None,
+            "first_pass_cut": sum(x["first_pass"]["cut"] for x in ran),
+            "repeat_cells_cut": sum(x["repeats"]["cut"] for x in ran),
+            "repeat_orders_skipped": sum(x["repeats"]["skipped_orders"] for x in ran), "rehearsals": rows}
 
 
 def _cell(order: dict, round_dir: Path) -> dict:
