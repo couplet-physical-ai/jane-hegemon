@@ -1,0 +1,84 @@
+"""stage/cellpkg.py staged(): one stager per (commit, task) (jh-l12-rehearse-written, Nov 29).
+
+Gen 1's null and required candidates' day arms (two round processes) staged T535 at the same moment on a fresh commit;
+one's rmtree(dest) + rename ran while the other tarred dest, so that arm's lanes got a package without
+isaac/setting.usda (8.9 of 12.9 MB, cached in the process) and every T535 cell of the arm was invalid ('lane boot: asked
+paused, result says None'; FileNotFoundError .../tasks/T535/isaac/setting.usda). Concurrent stagers now wait on a
+per-task flock and re-check the .complete marker under it: the package is built once and a completed dest is never
+removed again.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from stage import cellpkg as CP
+
+TID = "T535"
+
+
+@unittest.skipUnless((CP.REPO / "tasks" / TID / "task.json").is_file(), "needs the repo's tasks/T535")
+class StagedOnce(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="jh-staged-race-"))
+        self.old = os.environ.get("JH_STAGE_DIR")
+        os.environ["JH_STAGE_DIR"] = str(self.tmp)
+
+    def tearDown(self):
+        if self.old is None:
+            os.environ.pop("JH_STAGE_DIR", None)
+        else:
+            os.environ["JH_STAGE_DIR"] = self.old
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_concurrent_stagers_build_once_and_never_remove_a_completed_package(self):
+        real = CP._stage_locked
+        calls, seen_missing = [], []
+
+        def slow(tid, full, dest, tmp):
+            calls.append(tmp.name)
+            time.sleep(0.5)                      # every thread has passed the first .complete check by now
+            return real(tid, full, dest, tmp)
+
+        out, errs = [], []
+
+        def stager():
+            try:
+                d = CP.staged(TID, CP.REPO / "tasks" / TID, "HEAD")
+                out.append(d)
+                for _ in range(20):              # a reader walking the package while the others return
+                    if not (d / "isaac" / "setting.usda").is_file():
+                        seen_missing.append(d)
+                    time.sleep(0.01)
+            except Exception as e:  # noqa: BLE001
+                errs.append(e)
+
+        with mock.patch.object(CP, "_stage_locked", side_effect=slow):
+            ts = [threading.Thread(target=stager) for _ in range(6)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join(60)
+        self.assertEqual(errs, [])
+        self.assertEqual(len(calls), 1, calls)    # built once
+        self.assertEqual(len(set(out)), 1)
+        self.assertEqual(seen_missing, [])
+        d = out[0]
+        self.assertTrue((d / "task.json").is_file() and (d / "isaac" / "setting.usda").is_file())
+        self.assertTrue((d.parent / f".{TID}.complete").is_file())
+        self.assertEqual([p.name for p in d.parent.iterdir() if ".tmp-" in p.name], [])
+
+    def test_a_completed_package_is_returned_without_a_rebuild(self):
+        d = CP.staged(TID, CP.REPO / "tasks" / TID, "HEAD")
+        with mock.patch.object(CP, "_stage_locked", side_effect=AssertionError("rebuilt")):
+            self.assertEqual(CP.staged(TID, CP.REPO / "tasks" / TID, "HEAD"), d)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -204,7 +204,21 @@ def staged(tid: str, src: Path, ref: str | None = None) -> Path:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     os.chmod(dest.parent, 0o700)
-    tmp = dest.parent / f".{tid}.tmp-{os.getpid()}"
+    # One stager per (commit, task) at a time (jh-l12-rehearse-written, Nov 29): two round processes (gen 1's null and
+    # required candidates' day arms) staged T535 at once; one's rmtree(dest) + rename ran while the other tarred dest,
+    # so its lanes got a package without isaac/setting.usda (8.9 of 12.9 MB, cached for the process: every T535 cell of
+    # that arm invalid). A per-task flock (it also orders threads: each open() is its own lock) and a re-check of the
+    # .complete marker under it: a completed dest is never removed again. The tmp name is unique per thread too.
+    import fcntl  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+    with open(dest.parent / f".{tid}.lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        if (dest.parent / f".{tid}.complete").exists():
+            return dest
+        return _stage_locked(tid, full, dest, dest.parent / f".{tid}.tmp-{os.getpid()}-{threading.get_ident()}")
+
+
+def _stage_locked(tid: str, full: str, dest: Path, tmp: Path) -> Path:
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir()
     tar = tmp / "p.tar"
