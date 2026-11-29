@@ -43,6 +43,25 @@ class Refusals(unittest.TestCase):
                 r.preflight()
 
 
+class FarmIdempotent(unittest.TestCase):
+    def test_farm_twice_with_the_core_absent(self):
+        """farm() runs once per stage; with no hegemon core on the host (CI, a sandboxed HOME) its 'hegemon' link dangles,
+        and the second call must keep it, not fail with FileExistsError (the scripts suite's known red until 03:3xZ Nov 29)."""
+        with tempfile.TemporaryDirectory() as td:
+            old = RH.CORE
+            RH.CORE = Path(td) / "absent" / "hegemon" / "core" / "cli.ts"
+            try:
+                r = RH.Rehearsal(args(Path(td) / "o"))
+                f1 = r.farm()
+                f2 = r.farm()
+                self.assertEqual(f1, f2)
+                self.assertTrue((f2 / "hegemon").is_symlink())
+                self.assertEqual(os.readlink(f2 / "hegemon"), str(RH.CORE.resolve().parent.parent))
+                self.assertEqual((f2 / "jh").resolve(), REPO.resolve())
+            finally:
+                RH.CORE = old
+
+
 class TableRule(unittest.TestCase):
     def test_exit_rule(self):
         with tempfile.TemporaryDirectory() as td:

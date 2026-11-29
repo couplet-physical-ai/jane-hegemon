@@ -128,7 +128,7 @@ class Rehearsal:
             p = f / name
             if p.is_symlink() and p.resolve() != target.resolve():
                 p.unlink()
-            if not p.exists():
+            if not os.path.lexists(p):  # a dangling link to an absent target (no core here) is already the right link
                 p.symlink_to(target)
         return f
 
