@@ -525,3 +525,28 @@ class LibraryView(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CampaignBoxesBooked(unittest.TestCase):
+    """A runner on booked lanes (scripts/rehearse.py JH_REHEARSE_BOXES) probes only its booked boxes, not every box of a
+    shared campaign (jh-l12-rehearse, Nov 29: conformance-g0-boxes read set-2/4/6 of jh-era2-set beside booked set-1)."""
+
+    def test_only_booked_boxes_under_a_rehearsal(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            boxes = [{"id": i, "name": n, "campaign": "jh-era2-set", "state": "running", "ready": True}
+                     for i, n in (("i-a", "set-1"), ("i-b", "set-2"), ("i-c", "set-4"))]
+            boxes.append({"id": "i-d", "name": "f3", "campaign": "jh-era2-f3", "state": "running", "ready": True})
+            (td / "status.json").write_text(json.dumps({"boxes": boxes}))
+            run = td / "run"
+            run.mkdir()
+            (run / "capacity.json").write_text(json.dumps({"campaign": "jh-era2-set"}))
+            out = td / "out"
+            out.mkdir()
+            (out / "REHEARSAL.json").write_text("{}")
+            with mock.patch.object(C, "FLEET_STATUS", td / "status.json"):
+                with mock.patch.dict(os.environ, {"JH_REHEARSE_BOXES": "", "JH_REFERENCE_ARM_BOXES": ""}):
+                    self.assertEqual([b["id"] for b in C.campaign_boxes(run)], ["i-a", "i-b", "i-c"])   # a lineage: unchanged
+                with mock.patch.dict(os.environ, {"JH_REHEARSE_BOXES": "i-a:8", "JH_REHEARSE_OUT": str(out),
+                                                  "JH_REFERENCE_ARM_BOXES": ""}):
+                    self.assertEqual([b["id"] for b in C.campaign_boxes(run)], ["i-a"])

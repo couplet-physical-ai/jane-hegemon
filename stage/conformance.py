@@ -601,8 +601,13 @@ def campaign_boxes(run: Path) -> list[dict]:
         st = json.loads(FLEET_STATUS.read_text())
     except (OSError, ValueError):
         return []
+    # a runner on era2_box.py-booked lanes (scripts/rehearse.py JH_REHEARSE_BOXES, the reference arm's boxes) probes only
+    # the boxes its lanes may use, as stage.lanes runs them: a shared campaign's other boxes are other workers' (Nov 29
+    # jh-l12-rehearse: conformance-g0-boxes read set-2/4/6 of jh-era2-set beside the one booked box); None = unchanged
+    from stage import lanes as LN  # noqa: PLC0415
+    only = LN.booked_boxes()
     return [b for b in st.get("boxes") or [] if b.get("campaign") == camp and b.get("state") == "running"
-            and b.get("ready") and (b.get("kind") or "isaac") != "mujoco"]
+            and b.get("ready") and (b.get("kind") or "isaac") != "mujoco" and (only is None or b.get("id") in only)]
 
 
 def probe_box(b: dict, params: dict) -> dict:
