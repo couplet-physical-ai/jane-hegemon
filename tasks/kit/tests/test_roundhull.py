@@ -164,6 +164,20 @@ class RoundScanTest(unittest.TestCase):
             self.assertEqual(agg["  of which Cylinder / Cone"], 2)
             for secret in ("secret", "T9", "collision_", "/World", str(d)):
                 self.assertNotIn(secret, out)
+            # the converter's sealed-safe mode: totals only, then nothing left to convert
+            bad = Path(d) / "C"
+            (bad / "isaac").mkdir(parents=True)
+            (bad / "task.json").write_text("{}")
+            w = subprocess.run([sys.executable, "-m", "tasks.kit.roundhull", "--write", "--aggregate", str(a), str(b), str(bad)],
+                               capture_output=True, text=True, timeout=300, cwd=str(REPO))
+            self.assertEqual(w.stderr, "")
+            tot = json.loads(w.stdout)
+            self.assertEqual((tot["packages"], tot["changed"], tot["errors"], tot["converted"]), (3, 1, 1, 3))
+            for secret in ("secret", "T9", "collision_", "/World", str(d)):
+                self.assertNotIn(secret, w.stdout)
+            again = json.loads(subprocess.run([sys.executable, "-m", "tasks.kit.roundhull", "--aggregate", str(a), str(b)],
+                                              capture_output=True, text=True, timeout=300, cwd=str(REPO)).stdout)
+            self.assertEqual(again["cylinders"], 0)
 
 
 if __name__ == "__main__":

@@ -210,19 +210,45 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=main.__doc__)
     ap.add_argument("packages", nargs="+")
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--aggregate", action="store_true",
+                    help="sealed-safe: USD's diagnostics (which name prims and files) and any traceback silenced; one line of "
+                         "totals over all packages (packages, changed, errors, the counts summed), no id, path or name")
     a = ap.parse_args(argv)
+    out = None
+    if a.aggregate:
+        import os
+        out = os.fdopen(os.dup(1), "w")
+        null = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(null, 1)
+        os.dup2(null, 2)
+    tot: dict = {"packages": 0, "changed": 0, "errors": 0}
     for d in a.packages:
         d = Path(d)
-        sp, tp = d / "isaac" / "setting.usda", d / "task.json"
-        tj = json.loads(tp.read_text())
-        layer = Sdf.Layer.FindOrOpen(str(sp))
-        st = Usd.Stage.Open(layer)
-        counts = apply(st, tj) if a.write else plan(st, tj)["counts"]
-        if a.write and counts.get("converted"):
-            sp.write_text(layer.ExportToString())
-            tj.setdefault("scene_sha256", {})["isaac"] = hashlib.sha256(sp.read_bytes()).hexdigest()
-            tp.write_text(json.dumps(tj, indent=1) + "\n")
-        print(json.dumps(counts))
+        tot["packages"] += 1
+        try:
+            sp, tp = d / "isaac" / "setting.usda", d / "task.json"
+            tj = json.loads(tp.read_text())
+            layer = Sdf.Layer.FindOrOpen(str(sp))
+            st = Usd.Stage.Open(layer)
+            counts = apply(st, tj) if a.write else plan(st, tj)["counts"]
+            if a.write and counts.get("converted"):
+                sp.write_text(layer.ExportToString())
+                tj.setdefault("scene_sha256", {})["isaac"] = hashlib.sha256(sp.read_bytes()).hexdigest()
+                tp.write_text(json.dumps(tj, indent=1) + "\n")
+                tot["changed"] += 1
+        except Exception:   # noqa: BLE001 - aggregate mode never prints a path; plain mode re-raises
+            if not a.aggregate:
+                raise
+            tot["errors"] += 1
+            continue
+        if a.aggregate:
+            for k, v in counts.items():
+                tot[k] = tot.get(k, 0) + int(v)
+        else:
+            print(json.dumps(counts))
+    if a.aggregate:
+        out.write(json.dumps(tot) + "\n")
+        out.flush()
     return 0
 
 
