@@ -2,7 +2,7 @@
 
 A synthetic setting: a 0.48 x 0.92 x 0.006 m rack deck (static; WELD-thin: 6 mm < 1 % of 920 mm), a tube (dynamic
 Cylinder r 10 / h 60 mm, 22 g, authored mass and inertia) standing on it, a scaled static Cylinder post (radius 60 mm at
-world size: capped at 32 sides), a Cylinder with an authored contact offset, and a disabled one. Checks: sides <= 0.1 mm, the hull's volume
+world size: capped at 28 sides), a Cylinder with an authored contact offset, and a disabled one. Checks: sides <= 0.1 mm, the hull's volume
 equals the cylinder's, extents, the cook ops, contact offsets kept / authored at the cylinder's automatic value, the
 mass properties untouched, idempotence, the task.json opt-out; roundscan's counts and that --aggregate prints no name.
 pxr only (the Orb venv / an Isaac box); skipped without it.
@@ -82,11 +82,11 @@ class RoundHullTest(unittest.TestCase):
         for r in (0.004, 0.008, 0.010, 0.025, 0.060, 0.100):
             n = RH.segments(r)
             self.assertEqual(n % 4, 0)
-            self.assertLessEqual(2 * n, 64)   # a GPU-compatible convex (<= 64 vertices)
-            if r <= 0.025:
+            self.assertLess(2 * n, 64)   # below 64 vertices: a 64-vertex prism loses a face in cooking (hullmate.md)
+            if r <= 0.023:   # the 28-side cap deviates more than 0.1 mm above ~23.8 mm
                 self.assertLessEqual(RH.deviation(r, n), RH.SEG_TOL_M)
-        self.assertEqual(RH.segments(0.06), 32)
-        self.assertLess(RH.deviation(0.06, 32), 0.0002)   # the cap: 0.193 mm at r 60 mm (0.33 %)
+        self.assertEqual(RH.segments(0.06), 28)
+        self.assertLess(RH.deviation(0.06, 28), 0.00026)   # the cap: 0.253 mm at r 60 mm (0.42 %)
         # equal area: the prism's volume is the cylinder's
         pts, counts, idx, ext, rv = RH.prism(0.01, 0.06, "Z", 20)
         n = 20
@@ -121,9 +121,9 @@ class RoundHullTest(unittest.TestCase):
         # the body's mass properties are untouched
         body = st.GetPrimAtPath("/World/Props/secret_tube")
         self.assertAlmostEqual(UsdPhysics.MassAPI(body).GetMassAttr().Get(), 0.022, places=7)
-        # the scaled post: capped at 32 sides at its world radius (60 mm): 64 vertices, no vertex limit authored
+        # the scaled post: capped at 28 sides at its world radius (60 mm): 56 vertices, no vertex limit authored
         post = st.GetPrimAtPath("/World/Setting/secret_post/collision_0")
-        self.assertEqual(len(UsdGeom.Mesh(post).GetPointsAttr().Get()), 64)
+        self.assertEqual(len(UsdGeom.Mesh(post).GetPointsAttr().Get()), 56)
         self.assertFalse(post.GetAttribute("physxConvexHullCollision:hullVertexLimit").IsValid())
         # an authored contact offset stays
         self.assertAlmostEqual(st.GetPrimAtPath("/World/Setting/secret_post/collision_1").GetAttribute(

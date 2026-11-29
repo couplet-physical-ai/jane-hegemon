@@ -15,11 +15,15 @@ The fix is geometry, nothing else: each Cylinder collider becomes a convex-hull 
 equal-area regular N-gon prism (same volume as the cylinder; N = the smallest multiple of 4 whose largest radial
 deviation from the true circle, outward at the vertices or inward at the flats, is <= SEG_TOL_M = 0.1 mm at the
 collider's world size: 20 sides for an r 10 mm tube, 0.083 mm at a vertex; the flats face the local radial axes,
-so a tube lying or standing against an axis-aligned face deviates 0.041 mm), CAPPED at MAX_SEG = 32 sides: 2 N = 64
-vertices is PhysX's limit for a GPU-compatible convex mesh (PxConvexMesh::isGpuCompatible; above it every pair with
-the hull falls back to CPU collision detection, PxCooking.h eNON_GPU_COMPATIBLE), and 64 is omni.physx's default hull
-vertex limit, so nothing else is authored. Radii above ~27.5 mm therefore deviate more than 0.1 mm (r 40 mm 0.129,
-r 60 mm 0.193 mm at a vertex: <= 0.33 % of the radius; the volume stays exact). Authored x100 about its centroid with
+so a tube lying or standing against an axis-aligned face deviates 0.041 mm), CAPPED at MAX_SEG = 28 sides (2 N = 56
+vertices). 2 N = 64 is PhysX's limit for a GPU-compatible convex mesh (PxConvexMesh::isGpuCompatible) and omni.physx's
+default hull vertex limit, but a 64-vertex prism does not survive cooking (jh-l12-hullmate, l12-world/hullmate.md,
+measured with omni.physx 110.4.4's own collision representation): a 32-side prism cooks to 62 vertices / 33 polygons,
+one side face dropped and its two neighbours extended to a new vertex 1.47 % of the radius OUTSIDE the drawn polygon
+(r 29.845 mm: +0.44 mm), whatever hullVertexLimit says (64 or 255); a mate on that side meets the core early by the
+protrusion (the bottle's ring and closure, T781). 20, 24 and 28 sides cook exactly (2 N vertices, N + 2 polygons).
+Radii above ~23.8 mm therefore deviate more than 0.1 mm (r 40 mm 0.168, r 60 mm 0.252 mm at a vertex: <= 0.42 % of the
+radius; the volume stays exact). Authored x100 about its centroid with
 the cookCentroid / cookScale (0.01) ops of the lineage-12 cook fix (so PhysX's cooking loses nothing). The prim keeps its path, name, purpose, transform ops, material binding and
 every physics attribute; Cylinder-only attributes (radius, height, axis, extent) are replaced by the mesh's points,
 faces and extent. Its contact offset is kept: an authored value stays, an unauthored one is authored at PhysX's
@@ -41,7 +45,7 @@ import math
 SEG_TOL_M = 1.0e-4      # 0.1 mm: the hull's largest radial deviation from the cylinder
 COOK_SCALE = 100.0      # the lineage-12 cook fix: points x100 about the centroid, scale op 1/100
 MIN_SEG = 12
-MAX_SEG = 32            # 2 N <= 64 vertices: a GPU-compatible convex (PxConvexMesh::isGpuCompatible); multiples of 4
+MAX_SEG = 28            # 2 N = 56 < 64: a 32-side (64-vertex) prism loses a face in cooking (+1.47 % vertex); multiples of 4
 OP_C, OP_S = "xformOp:translate:cookCentroid", "xformOp:scale:cookScale"
 
 
