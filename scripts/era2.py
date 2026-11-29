@@ -309,13 +309,18 @@ def era1_prev(runs_root: Path, m: int, exam_n: dict) -> dict | None:
     return {"lineage": m, **FAM.era1_line(rows, FAM.era1_scenarios(exam_n))}
 
 
+ROTATE_WITHDRAWN_FROM = 12   # D129: rotate_graduation stops counting withdrawn tasks toward the known cap
+
+
 def rotate_graduation(exam_m: dict, exam_n: dict, merged: dict, grad: dict | None, n: int) -> tuple[dict, dict]:
     """D99 at a boundary into an era-2 exam: the known set per family capped (exam era2.known_cap; the base task counts
     in its family), newest in and oldest out. Who stays: exam n's own graduated tasks (Hegemon's choice, e.g. step 1's
     retained pick-and-place set and the direct-known tasks), then this boundary's graduating first-time tasks, then
     the older ones newest first. Tasks in exam n's era2.reserve never come back. A task both in exam n and in the
     graduation keeps exam n's annotations (family, origin) with the graduation's fresh offsets. The rotated-out tasks
-    join era2.reserve (lineage m's reserve carried). -> (exam, {kept, retired})."""
+    join era2.reserve (lineage m's reserve carried). Lineage 12 on (D129 'For lineage 12', the l10-l11 FAIL-BACK 4
+    repair): a task the exam withdraws (era2.withdrawn, which apply_cuts below removes) takes no place in its family's
+    known cap; it stays in the set only for apply_cuts to remove with its reserve entry. -> (exam, {kept, retired})."""
     e = json.loads(json.dumps(merged))
     own = ((exam_n.get("graduated") or {}).get("tasks") or {})
     gt = ((grad or {}).get("graduated") or {}).get("tasks") or {}
@@ -330,7 +335,11 @@ def rotate_graduation(exam_m: dict, exam_n: dict, merged: dict, grad: dict | Non
     newest = [t for t, sp in gt.items() if str(sp.get("was", "")).startswith("first-time")]
     cap = FAM.params(e)["known_cap"]
     base = int(e.get("task_family", 0)) if e.get("task") and e.get("conditions") else None
-    kept, out = FAM.rotate(tasks, cap, pinned=list(own), base_family=base, newest=newest)
+    wd = set((((e.get("era2") or {}).get("withdrawn")) or {})) if n >= ROTATE_WITHDRAWN_FROM else set()
+    leaving = {t: sp for t, sp in tasks.items() if t in wd}
+    kept, out = FAM.rotate({t: sp for t, sp in tasks.items() if t not in leaving}, cap, pinned=list(own),
+                           base_family=base, newest=newest)
+    kept = dict(sorted({**kept, **leaving}.items()))   # apply_cuts below removes them ('withdrawn: ...' reserve entry)
     for t, f in out.items():
         reserve[t] = {"family": f, "out_at": n, "from_lineage": tasks[t].get("from_lineage"),
                       "why": f"D99 known cap {cap} per family: rotated out at the {n - 1} -> {n} boundary"}
