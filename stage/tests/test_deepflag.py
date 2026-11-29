@@ -235,6 +235,75 @@ class OutcomeParts(unittest.TestCase):
         self.assertTrue(self.op(t, P + "notebook", P + "pack", "prop-prop"))
         self.assertTrue(self.op(t, P + "notebook", DECK, "prop-setting"))
 
+    # yz559e's recorded 10 Hz poses (scratch/thinbox/ep/smoke-0546-yz559e trace.json exec props, bench frame), t 127.03-127.73
+    YZ559E = {127.033: ((0.358, -0.240, 0.038), (0.350, -0.195, -0.012)), 127.133: ((0.354, -0.243, 0.037), (0.340, -0.201, -0.014)),
+              127.233: ((0.348, -0.247, 0.035), (0.330, -0.209, -0.017)), 127.333: ((0.330, -0.250, 0.025), (0.316, -0.220, -0.033)),
+              127.433: ((0.297, -0.255, 0.011), (0.308, -0.221, -0.046)), 127.533: ((0.262, -0.270, -0.035), (0.306, -0.225, -0.056)),
+              127.633: ((0.082, -0.206, -0.097), (0.055, -0.162, -0.134)), 127.733: ((-0.194, -0.114, -0.246), (-0.165, -0.053, -0.248))}
+
+    def _yz559e(self, tmp, poses, name):
+        tr = {"trace": [], "exec": [{"t": t, "props": {"lid": list(l), "latch_back": list(b)}} for t, (l, b) in poses.items()]}
+        ev = flag(a=P + "latch_back", t=127.4875, sep=-5.2, prev=-4.6, normal=(0.0, 0.0, -1.0), box=None)
+        return ep(tmp / name, {DCA.KEY: audit([ev], min_sep_mm=-9.0302)}, tr,
+                  {"params": {"kit": {"tid": "T785", "condition": "nominal"}}})
+
+    def test_yz559e_lid_carried_by_its_flap_is_invalid(self):
+        """Overseer 09:55Z: the flap is hinged to the lid; the flap's deep reading at the deck edge (onset t 127.4875) comes
+        with the LID's horizontal speed 0.39 -> 1.92 m/s (127.53-127.63; then 2.90), above the in-range 1.46 m/s, inside
+        the window: the lid (an outcome part) was thrown -> INVALID through the lid ("carried lid")."""
+        tmp = Path(tempfile.mkdtemp(prefix="jh-carried-"))
+        try:
+            self.assertEqual(DF.outcome_spec(T785, T785["layout"])["carriers"], {"latch_back": ["lid"], "latch_front": ["lid"]})
+            r = DF.judge(self._yz559e(tmp, self.YZ559E, "real"), None, None, task=T785)
+            self.assertEqual(r["invalid"], "deep_contact_jump: Props/latch_back|stock_rack/collision_1 (carried lid)")
+            self.assertEqual(r["flags"][0]["carried"], "lid")
+            self.assertGreater(r["invalid_evidence"]["thrown"]["mps"], 1.46)
+            # the same flap reading with the lid tipping off smoothly (every interval at its pre-event speed): FLAGGED, scored
+            smooth, last = {}, None
+            for t, (l, b) in sorted(self.YZ559E.items()):
+                if last is None or t <= 127.54:
+                    smooth[t] = (l, b)
+                else:
+                    (pl, pb), dt = smooth[last], t - last
+                    smooth[t] = (tuple(pl[i] + (-0.035 * dt / 0.1 if i == 0 else -0.04 * dt / 0.1 if i == 2 else 0) for i in range(3)), b)
+                last = t
+            r = DF.judge(self._yz559e(tmp, smooth, "smooth"), None, None, task=T785)
+            self.assertTrue(r["flagged"])
+            self.assertIsNone(r["invalid"])
+            no_touch = json.loads(json.dumps(T785))   # a T785 without the declared hinge: no carrier, FLAGGED
+            del no_touch["latch_lid"]
+            self.assertIsNone(DF.judge(self._yz559e(tmp, self.YZ559E, "nohinge"), None, None, task=no_touch)["invalid"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_t781_tether_carries_cap_and_bottle(self):
+        t = {"tether": {"links": 8}, "layout": {"items": {n: {} for n in ("bottle", "cap", "tether_ring", "strap_00", "strap_07")}},
+             "gt_cfg": {"thread": {"bottle": "bottle", "cap": "cap"}}}
+        c = DF.outcome_spec(t, t["layout"])["carriers"]
+        self.assertEqual(c, {"strap_00": ["bottle", "cap"], "strap_07": ["bottle", "cap"], "tether_ring": ["bottle", "cap"]})
+        self.assertEqual(DF.outcome_spec({"layout": t["layout"], "gt_cfg": t["gt_cfg"]}, t["layout"])["carriers"], {})
+
+    def test_a_body_inside_an_outcome_item_is_carried_by_the_item(self):
+        """T783-style: the plug / pins are read by no affordance (not outcome), but they are bodies INSIDE the padlock item
+        whose shackle / case decide the outcome: a deep reading on a pin with the padlock item itself thrown -> INVALID."""
+        task = {"pin_tumbler": {"lock": "padlock", "key": "padlock_key", "machine_id": "padlock"},
+                "layout": {"items": {"padlock": {"at": [0.4, 0, 0.8]}, "padlock_key": {"at": [0.4, 0.1, 0.8]}}},
+                "gt_cfg": {"checks": [{"name": "open", "kind": "shackle_open", "machine": "padlock", "min_gap_m": 0.002}]}}
+        tmp = Path(tempfile.mkdtemp(prefix="jh-carried-"))
+        try:
+            def run(xs, name):
+                tr = {"trace": [], "exec": [{"t": t, "props": {"padlock": [x, 0.0, 0.8]}} for t, x in xs]}
+                ev = flag(a=P + "padlock/pin_1", b=P + "padlock/plug", kind="prop-prop", t=5.0, sep=-6.0, prev=-0.2, box=None)
+                d = ep(tmp / name, {DCA.KEY: audit([ev], min_sep_mm=-6.0)}, tr, {"params": {"kit": {"tid": "T783"}}})
+                return DF.judge(d, None, None, task=task)
+            r = run([(4.9, 0.40), (5.0, 0.40), (5.1, 0.60)], "thrown")   # the lock moves 0.2 m in 0.1 s: 2 m/s
+            self.assertEqual(r["invalid"], "deep_contact_jump: padlock/pin_1|padlock/plug (carried padlock)")
+            r = run([(4.9, 0.40), (5.0, 0.40), (5.1, 0.40)], "still")
+            self.assertTrue(r["flagged"])
+            self.assertIsNone(r["invalid"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_yz559e_back_flap_is_flagged_under_t785s_judge(self):
         """yz559e (980483): the back flap's deep reading at the deck's front edge (onset t 127.4875, to -9.03 mm), the
         flap's contact-trace positions around it (thinbox.md 4.1: x 0.308 -> 0.306 -> 0.055 m at 127.43 / 127.53 /
@@ -248,8 +317,9 @@ class OutcomeParts(unittest.TestCase):
             res = {DCA.KEY: audit([ev], min_sep_mm=-9.0302)}
             d = ep(tmp / "yz559e", res, tr, {"params": {"kit": {"tid": "T785", "condition": "nominal"}}})
             r = DF.judge(d, None, None, task=T785)   # Hegemon 09:40Z: the flap is read only against the robot -> the
-            self.assertTrue(r["flagged"])             # flap / deck pair is not outcome-deciding: FLAGGED, scored
-            self.assertIsNone(r["invalid"])
+            self.assertTrue(r["flagged"])             # flap / deck pair is not outcome-deciding; with no lid track the
+            self.assertIsNone(r["invalid"])           # carried test cannot run: FLAGGED, scored
+            self.assertNotIn("carried", r["flags"][0])
             hand = flag(a="/World/right_arm/link6/finger_l", b=P + "latch_back", t=127.5, sep=-5.2, prev=-4.6,
                         normal=(0.0, 0.0, -1.0), box=None)   # the same throw on the pair the judge reads: INVALID
             d2 = ep(tmp / "yz559e-hand", {DCA.KEY: audit([hand], min_sep_mm=-9.0302)}, tr,

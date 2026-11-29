@@ -169,6 +169,29 @@ def _judge_parts(task: dict, gc: dict) -> list:
     return out
 
 
+def hinge_carriers(task: dict, goal: set, props: list) -> dict:
+    """CARRIED PARTS (overseer 09:55Z Nov 29): {non-outcome layout item: outcome items its joint can carry}. A sub-part
+    whose own contact decides nothing (a lid's flap, a cap's tether) is hinged to an outcome part: a deep reading on the
+    sub-part whose impulse throws the outcome part is a pose jump OF THAT OUTCOME PART. Declared hinges only: T785-style
+    latch_lid (front / back flaps -> the lid), T781-style tether (the ring and its strap links -> the cap and the bottle).
+    A sub-body inside a prop (a prim under the item, e.g. a lock's plug) is carried by the item's own pose track (judge)."""
+    out: dict = {}
+    ll = task.get("latch_lid") if isinstance(task.get("latch_lid"), dict) else {}
+    nm = ll.get("names") if isinstance(ll.get("names"), dict) else {}
+    lid = nm.get("lid")
+    if _nm(lid) and lid in goal:
+        for k in ("front", "back"):
+            if _nm(nm.get(k)) and nm[k] != lid:   # a flap may be read against the robot (robot_touch): still carried
+                out.setdefault(nm[k], set()).add(lid)
+    th = (task.get("gt_cfg") or {}).get("thread")
+    if isinstance(task.get("tether"), dict) and isinstance(th, dict):
+        par = {v for v in (th.get("cap"), th.get("bottle")) if _nm(v) and v in goal}
+        for n in props:
+            if (n == "tether_ring" or n.startswith("strap_")) and par:
+                out.setdefault(n, set()).update(par)
+    return {k: sorted(v) for k, v in out.items()}
+
+
 def outcome_spec(task: dict | None, layout: dict | None = None, condition: str | None = None) -> dict:
     """{"checks": [(kind, names, frames, partners)], "goal": names, "props": layout names, "src", "notes"} from a kit
     task.json's gt_cfg (checks, goals[].checks and goals[].at, a task judge's own fields) with every body its verdict
@@ -225,6 +248,7 @@ def outcome_spec(task: dict | None, layout: dict | None = None, condition: str |
     for ck in _judge_parts(task, gc):
         out["checks"].append(ck)
         out["goal"] |= ck[1]
+    out["carriers"] = hinge_carriers(task, out["goal"], props)
     out["src"] = f"tasks/{task.get('id') or '?'}/task.json gt_cfg ({len(out['checks'])} checks)"
     if unknown:
         out["notes"].append(f"unknown check kind(s) {sorted(unknown)}: every prop-setting pair of their goal parts "
@@ -576,16 +600,31 @@ def judge(ep_dir: Path, res: dict | None, audit_row: dict | None, spec: dict | N
         # stage: S_W = stage_from_world, the inverse of the lab's _world_T_stage); the contact trace's exec props are
         # in the bench world frame, so with them only the frame-free tests run (speeds, the window's end separation)
         sbox = box if stage_frame else None
+        carried = None
         if od and t is not None and (pts or ev.get("win")):
             th = thrown(t, pts) if pts else None
             pt = passed_through(t, ev, pts, sbox)
             if th or pt:
                 jump = {"thrown": th, "passed_through": pt}
+        elif not od and t is not None:
+            # CARRIED (overseer 09:55Z): the flagged sub-part's hinge partner that IS an outcome part, or the outcome
+            # item it is a body of (its own track = the item's), thrown in the same window -> the outcome part jumped
+            cands = list((os_.get("carriers") or {}).get(pname) or [])
+            sub = pname is not None and _parts(part)[-1] != pname   # a body INSIDE the item (a lock's plug), not the item
+            if sub and pts and pname not in cands and any(
+                    g == pname or g.split("/")[0] == pname for g in os_.get("goal") or ()):
+                cands.append(pname)
+            for c in cands:
+                cp = pts if c == pname else trk.get(c) or []
+                th = thrown(t, cp) if cp else None
+                if th:
+                    carried, jump = c, {"thrown": th, "passed_through": None, "carried": c}
+                    break
         es = edge_straddle(ev, sbox, pts, lh) if sbox is not None or box is None else None
         f = {"pair": f"{_short(pa)}|{_short(pb)}", "t": t, "kind": ev.get("kind"), "sep_mm": ev.get("sep_mm"),
              "prev_sep_mm": ev.get("prev_sep_mm"), "drop_mm": ev.get("drop_mm"), "why": ev.get("why"),
              "first": ev.get("first"), "outcome": od, "outcome_why": why, "side": side, "part": pname,
-             "edge_straddle": es, "jump": jump}
+             "edge_straddle": es, "jump": jump, **({"carried": carried} if carried else {})}
         if not pts and od:
             f["pose_test"] = "no pose track for the part: not judged (FLAGGED only)"
         out["flags"].append(f)
@@ -593,8 +632,8 @@ def judge(ep_dir: Path, res: dict | None, audit_row: dict | None, spec: dict | N
         if es:
             out["edge_straddle"] += 1
             out["edge_straddle_outcome"] += int(bool(od))
-        if od and jump and out["invalid"] is None:
-            out["invalid"] = f"{INVALID_PREFIX}: {f['pair']}"
+        if (od or carried) and jump and out["invalid"] is None:
+            out["invalid"] = f"{INVALID_PREFIX}: {f['pair']}" + (f" (carried {carried})" if carried else "")
             out["invalid_evidence"] = {"t": t, "sep_mm": f["sep_mm"], "drop_mm": f["drop_mm"], **jump}
     if out["flagged"] and not evs:
         out["flags"].append({"pair": "|".join(map(str, a.get("min_sep_pair") or a.get("later_deepest_pair")
