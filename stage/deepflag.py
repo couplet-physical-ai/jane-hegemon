@@ -563,32 +563,55 @@ def compact(df: dict | None, attempt: int) -> dict | None:
 def _blank() -> dict:
     return {"episodes": 0, "attempts": 0, "audited": 0, "flagged": 0, "invalid": 0, "invalid_final": 0,
             "edge_straddle": 0, "edge_straddle_outcome": 0, "first_deep_outcome": 0, "first_deep_outcome_mps_max": 0.0,
-            "invalid_rows_any_reason": 0, "blowup_catch_up": 0, "gripper_cmd_episodes": 0, "gripper_cmd_max_nm": 0.0, "gripper_cmd_over_3": 0,
+            "invalid_rows_any_reason": 0, "blowup_catch_up": 0, "blowup_catch_up_episodes": 0, "blowup_still_freezes": 0,
+            "blowup_still_freeze_episodes": 0, "gripper_cmd_episodes": 0, "gripper_cmd_max_nm": 0.0, "gripper_cmd_over_3": 0,
             "gripper_cmd_over_7": 0}
 
 
-def _catch_up(row: dict) -> dict:
-    """The blow-up scan's catch-up kick pointers (jh-l12-kickcheck: `m.catch_up_events`, per robot arm), read
-    defensively: absent = 0; a dict {side: n | [..]}, a list of events (with `side`) or a number."""
-    m = (((row or {}).get("blowup_check") or {}).get("m") or {}) if isinstance((row or {}).get("blowup_check"), dict) else {}
-    v = m.get("catch_up_events")
+POINTERS = ("catch_up_events", "still_freezes")   # blowupcheck v2 FLAGGED pointers (jh-l12-kickcheck, jh-l12-freezefix)
+
+
+def _pointer(row: dict, key: str) -> dict:
+    """{side: events} of a blow-up-scan pointer in the row (`blowup_check.m.<key>`: {side: {"events": n, ...}} on
+    main 6be032ed; also a number per side, a list of events with `side`, or a bare number), read defensively:
+    absent = {} (0)."""
+    bc = (row or {}).get("blowup_check")
+    m = (bc.get("m") or {}) if isinstance(bc, dict) else {}
+    v = m.get(key) if isinstance(m, dict) else None
     out: dict = {}
     if isinstance(v, dict):
-        for s, n in v.items():
-            out[str(s)] = len(n) if isinstance(n, list) else int(n) if isinstance(n, (int, float)) and not isinstance(n, bool) else 0
+        for s_, n in v.items():
+            if isinstance(n, dict):
+                k = n.get("events")
+                out[str(s_)] = int(k) if isinstance(k, (int, float)) and not isinstance(k, bool) else 1
+            elif isinstance(n, list):
+                out[str(s_)] = len(n)
+            elif isinstance(n, (int, float)) and not isinstance(n, bool):
+                out[str(s_)] = int(n)
     elif isinstance(v, list):
         for e in v:
-            s = str((e or {}).get("side") or (e or {}).get("arm") or "none") if isinstance(e, dict) else "none"
-            out[s] = out.get(s, 0) + 1
+            s_ = str((e or {}).get("side") or (e or {}).get("arm") or "none") if isinstance(e, dict) else "none"
+            out[s_] = out.get(s_, 0) + 1
     elif isinstance(v, (int, float)) and not isinstance(v, bool):
         out["none"] = int(v)
-    return {s: n for s, n in out.items() if n}
+    return {s_: n for s_, n in out.items() if n}
+
+
+def _catch_up(row: dict) -> dict:
+    return _pointer(row, "catch_up_events")
+
+
+def _reason_key(reason: str) -> str:
+    """An INVALID reason's class: `apparatus: <class>` keeps its class, every other reason its first part."""
+    parts = str(reason or "invalid").split(": ")
+    return (": ".join(parts[:2]) if parts[0] == "apparatus" and len(parts) > 1 else parts[0])[:80]
 
 
 def summarize(rows: list[dict]) -> dict:
     """Counts over rows (episodes) and their attempts: totals and by robot side (secondary)."""
     tot, by_side = _blank(), {}
     first_list, grip_list = [], []
+    inv_by: dict = {}
 
     def side(s):
         return by_side.setdefault(s or "none", _blank())
@@ -645,11 +668,18 @@ def summarize(rows: list[dict]) -> dict:
                     b["gripper_cmd_max_nm"] = max(b["gripper_cmd_max_nm"], _num(v))
                     b["gripper_cmd_over_3"] += int(_num(v) > 3.0)
                     b["gripper_cmd_over_7"] += int(_num(v) > 7.0)
-        for s, n in _catch_up(r).items():
-            tot["blowup_catch_up"] += n
-            side(s)["blowup_catch_up"] += n
-    return {"total": tot, "by_robot_side": dict(sorted(by_side.items())), "first_deep_outcome": first_list[:200],
-            "gripper_cmd_per_episode": grip_list}
+        if not r.get("valid"):   # every INVALID row by its reason's class (beside the deep-contact ones)
+            rk = _reason_key(r.get("invalid_reason"))
+            inv_by[rk] = inv_by.get(rk, 0) + 1
+        for key, col in (("catch_up_events", "blowup_catch_up"), ("still_freezes", "blowup_still_freezes")):
+            ptr = _pointer(r, key)   # blowupcheck v2's FLAGGED pointers, per robot side (report-only)
+            if ptr:
+                tot[f"{col}_episodes" if col == "blowup_catch_up" else "blowup_still_freeze_episodes"] += 1
+            for s, n in ptr.items():
+                tot[col] += n
+                side(s)[col] += n
+    return {"total": tot, "by_robot_side": dict(sorted(by_side.items())), "invalid_by_reason": dict(sorted(inv_by.items())),
+            "first_deep_outcome": first_list[:200], "gripper_cmd_per_episode": grip_list}
 
 
 def write_shift(sdir: Path, rows: list[dict]) -> Path:
@@ -686,7 +716,8 @@ def write_night(run: Path, k: int) -> Path:
             continue
         if int(rep.get("night") or 0) != k:
             continue
-        c = by_cand.setdefault(str(rep.get("candidate")), {"total": _blank(), "arms": {}, "by_robot_side": {}})
+        c = by_cand.setdefault(str(rep.get("candidate")), {"total": _blank(), "arms": {}, "by_robot_side": {},
+                                                           "invalid_by_reason": {}})
         c["arms"][str(rep.get("arm"))] = rep.get("total")
         for x, v in (rep.get("total") or {}).items():
             if isinstance(v, (int, float)):
@@ -698,6 +729,8 @@ def write_night(run: Path, k: int) -> Path:
             for x, v in b.items():
                 if isinstance(v, (int, float)):
                     cs[x] = max(cs.get(x, 0), v) if "max" in x else cs.get(x, 0) + v
+        for rk, n in (rep.get("invalid_by_reason") or {}).items():
+            c.setdefault("invalid_by_reason", {})[rk] = c.setdefault("invalid_by_reason", {}).get(rk, 0) + int(n or 0)
         c.setdefault("first_deep_outcome", []).extend(
             [str(rep.get("arm")), *e] for e in rep.get("first_deep_outcome") or [] if isinstance(e, list))
         c.setdefault("gripper_cmd_max_per_episode", []).extend(

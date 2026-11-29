@@ -272,7 +272,9 @@ class Reports(unittest.TestCase):
                       "gripper_cmd": {"max_nm": grip, "by_side": {"left": grip}}}
                 return {"cell_key": k, "valid": valid, "attempts": 1, DF.ROW: df,
                         "deep_flag_attempts": [DF.compact(df, 1)],
-                        "blowup_check": {"m": {"catch_up_events": {"right": 2}}}}
+                        "invalid_reason": None if valid else invalid,
+                        "blowup_check": {"m": {"catch_up_events": {"right": {"events": 2, "max_rad_s": 3.1}},
+                                               "still_freezes": {"left": {"events": 1, "max_s": 1.2}}}}}
             cand = [row("a", True, None, "left", grip=3.4, first=[[1.0, "Props/lid|x", -1.0, 0.48, 0.1, "none"]]),
                     row("b", False, None, "none")]
             null = [row("a", True, "deep_contact_jump: Props/lid|x", "right", valid=False, grip=7.2), row("b", False, None, "none")]
@@ -287,7 +289,10 @@ class Reports(unittest.TestCase):
             self.assertEqual((c["by_robot_side"]["left"]["flagged"], z["by_robot_side"]["right"]["invalid"]), (1, 1))
             self.assertEqual((c["total"]["gripper_cmd_over_3"], c["total"]["gripper_cmd_over_7"],
                               z["total"]["gripper_cmd_over_7"], n["total"]["gripper_cmd_max_nm"]), (1, 0, 1, 7.2))
-            self.assertEqual(c["total"]["blowup_catch_up"], 4)   # the kick check's catch-up pointers, per arm
+            self.assertEqual((c["total"]["blowup_catch_up"], c["total"]["blowup_catch_up_episodes"]), (4, 2))   # per arm
+            self.assertEqual((z["total"]["blowup_still_freezes"], z["by_robot_side"]["left"]["blowup_still_freezes"]), (2, 2))
+            self.assertEqual(z["invalid_by_reason"], {"deep_contact_jump": 1})
+            self.assertEqual(c["invalid_by_reason"], {})
             self.assertEqual(n["total"]["flagged"], 2)
             self.assertTrue((tmp / "rounds" / "g1-cand" / "arms" / "dev-off.deep-flags.json").exists())
             DF.write_arm(tmp, "g1-cand", "dev-off-n1", {"arm": "dev-off-n1", "night": 1}, cand)
@@ -315,6 +320,11 @@ class Reports(unittest.TestCase):
         self.assertEqual(DF._catch_up({"blowup_check": {"m": {}}}), {})
         self.assertEqual(DF._catch_up({"blowup_check": {"m": {"catch_up_events": [{"side": "left"}, {"side": "left"}]}}}),
                          {"left": 2})
+        self.assertEqual(DF._pointer({"blowup_check": {"m": {"still_freezes": {"right": {"events": 3, "max_s": 2.0}}}}},
+                                     "still_freezes"), {"right": 3})
+        self.assertEqual(DF._reason_key("apparatus: physics blow-up"), "apparatus: physics blow-up")
+        self.assertEqual(DF._reason_key("apparatus: lane boot: no boot_steps"), "apparatus: lane boot")
+        self.assertEqual(DF._reason_key("deep_contact_jump: Props/lid|x"), "deep_contact_jump")
 
 
 class _Ops(TL.FakeOps):
