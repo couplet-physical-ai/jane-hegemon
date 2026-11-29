@@ -143,6 +143,15 @@ def uncovered(text: str, reg: dict):
 
 
 # ---------- register ----------
+def signed_for(o: dict, sg: dict, n: int) -> bool:
+    """A sign-off on a once-entry dated at a lineage holds for good; on a standing or `from` entry (shown again at every
+    freeze) it holds only for the lineage it names: signed.lineage == n (jh-l12-rulingsdue: a lineage-12 signature must
+    not pass lineage 13's freeze)."""
+    if o.get("scope", "once") == "once" and isinstance(o.get("due"), int):
+        return True
+    return sg.get("lineage") == n
+
+
 def valid_signoff(sg) -> bool:
     return bool(isinstance(sg, dict) and sg.get("by") and re.match(r"\d{4}-\d\d-\d\d", str(sg.get("at", "")))
                 and sg.get("evidence"))
@@ -237,8 +246,13 @@ def check(n: int, at: str, reg_path: Path, log_path: Path, run=True, repo: Path 
         if is_manual(o):
             show = o["proof"].get("show", "") if isinstance(o["proof"], dict) else ""
             sg = o.get("signed")
-            res = ("MANUAL-SIGNED", f"signed {sg['by']} {sg['at']}: {sg['evidence']}") if valid_signoff(sg) else \
-                  ("MANUAL", "show: " + show)
+            if valid_signoff(sg) and signed_for(o, sg, n):
+                res = ("MANUAL-SIGNED", f"signed {sg['by']} {sg['at']}: {sg['evidence']}")
+            elif valid_signoff(sg):
+                res = ("MANUAL", f"signed for lineage {sg.get('lineage', '?')}, not {n} (a standing entry is shown again "
+                                  f"at every lineage); show: {show}")
+            else:
+                res = ("MANUAL", "show: " + show)
         else:
             res = run_proof(o, n, repo) if run else ("SKIPPED", "")
         rows.append({"id": o["id"], "due": o["due"], "result": res[0], "detail": redact(res[1]),

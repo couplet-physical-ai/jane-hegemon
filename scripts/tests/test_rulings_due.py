@@ -193,6 +193,19 @@ class Gate(unittest.TestCase):
             self.assertIn("final", [r["id"] for r in res["rows"]])
             self.assertFalse(res["ok"])
 
+    def test_a_standing_signoff_holds_only_for_the_lineage_it_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "log.md"
+            log.write_text("# log\n")
+            sg = {"by": "Hegemon", "at": "2026-11-29", "evidence": "suites green on the exam commit"}
+            st = self.ob("st", "every freeze", {"kind": "manual", "show": "x"}, scope="from", signed=dict(sg))
+            once = self.ob("once", 10, {"kind": "manual", "show": "x"}, scope="once", signed=dict(sg))
+            self.assertFalse(RD.check(12, "freeze", self.reg(d, [st]), log)["ok"])     # no lineage named
+            st["signed"]["lineage"] = 12
+            self.assertTrue(RD.check(12, "freeze", self.reg(d, [st]), log)["ok"])
+            self.assertFalse(RD.check(13, "freeze", self.reg(d, [st]), log)["ok"])    # not carried to 13
+            self.assertTrue(RD.check(13, "freeze", self.reg(d, [once]), log)["ok"])  # a dated once-entry holds
+
     def test_after_draw_entries_are_asked_after_the_draw_not_at_the_freeze(self):
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / "log.md"
