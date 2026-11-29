@@ -809,5 +809,150 @@ class Rows(unittest.TestCase):
         self.assertEqual(R.exam_job_keys({"blowup": "invalid", "blowup_check": "v1"})["blowup_check"], "v1")
 
 
+class CatchUp(unittest.TestCase):
+    """v2 criterion 6 catch-up (jh-l12-kickcheck, Nov 29): a measured-vs-commanded excess that the joint's own servo
+    explains (a lag held under load, then a move TOWARD the command, servo-sized, no overshoot past the lag) is FLAGGED
+    (m.catch_up_events), never decisive. Every other kick stays decisive; v1 is unchanged."""
+
+    @staticmethod
+    def _servo(e0: float, n: int, wn: float = 30.0, zeta: float = 0.25, dt: float = 1 / 30) -> list:
+        """The error of a damped servo released from rest at e0 (2nd order, the lab's J5: kp 12, I ~0.013 kg m^2), at
+        n frames after the release."""
+        import math
+        wd = wn * math.sqrt(1 - zeta ** 2)
+        return [e0 * math.exp(-zeta * wn * k * dt) * (math.cos(wd * k * dt) + zeta / math.sqrt(1 - zeta ** 2)
+                                                      * math.sin(wd * k * dt)) for k in range(n)]
+
+    @classmethod
+    def _lag(cls, profile):
+        """Both arms log q_cmd = q per frame; the right arm (still in the recording) holds; from frame 5 its J5 command
+        is constant and the measured J5 = command - profile[k - 5] (0 after the profile ends: back on its command)."""
+        def f(tr, res):
+            ex = tr["exec"]
+            for k, fr in enumerate(ex):
+                ex[k] = {**fr, "left_q_cmd": list(fr["left_q"]), "right_q_cmd": list(fr["right_q"])}
+            c = ex[5]["right_q"][4]
+            for k in range(5, 60):
+                e = profile[k - 5] if k - 5 < len(profile) else 0.0
+                q, qc = list(ex[k]["right_q"]), list(ex[k]["right_q_cmd"])
+                qc[4] = c
+                q[4] = c - e
+                ex[k] = {**ex[k], "right_q": q, "right_q_cmd": qc}
+        return f
+
+    @classmethod
+    def hooked(cls, e0=0.185, build=10, hold=14):
+        """yz559e-like: the lag builds over `build` frames (0.555 rad/s for 0.185 rad: slower than a kick), is held
+        still for `hold` frames, then the servo catches up (overshoot ~0.08 rad, under the lag)."""
+        return [e0 * k / build for k in range(build)] + [e0] * hold + cls._servo(e0, 55 - build - hold)
+
+    def _scan(self, d: Path, mutate, key="v2") -> dict:
+        ep = _ep(d, "p4a_ok", mutate=mutate)
+        _digest_v3(ep)
+        return BC.scan(ep, key=key)
+
+    def test_yz559e_recorded_frames_catch_up_is_flagged_not_a_kick(self):
+        ex = json.loads((FIX / "yz559e_catchup_exec.json").read_text())["exec"]
+        old = BC.robot_measures(ex, None, None)                      # v1 / origin/main aedb078b: decisive
+        self.assertEqual(BC.robot_problems(old), ["right J5 kicked: 3.2 rad/s faster than its commanded speed (t 104.0 s; "
+                                                  "bound 2.0)"])
+        m = BC.robot_measures(ex, None, None, reversal=True, catchup=True)
+        self.assertEqual(BC.robot_problems(m), [])
+        self.assertLess(m["hold_speed_max"][0], BC.HOLD_KICK_RAD_S)
+        cu = m["catch_up_events"]["right"]
+        self.assertEqual((cu["joint"], cu["t"], cu["events"]), (5, 104.0, 1))   # J6 (0.11 rad lag) caught up too
+        self.assertAlmostEqual(cu["max_rad_s"], 3.165, places=3)
+        self.assertAlmostEqual(cu["lag_rad"], 0.1845, places=4)       # 0.185 rad behind its constant command
+        self.assertGreaterEqual(cu["held_s"], 0.9)                     # held through the carry (from the frames' start)
+        self.assertAlmostEqual(cu["overshoot_rad"], 0.0666, places=4)  # under the lag
+        self.assertNotIn("left", m["catch_up_events"])
+        self.assertTrue(any(p.startswith("catch-up (flagged): right J5 3.2 rad/s toward its command after a 0.18")
+                            for p in BC.robot_pointers(m, "T785")), BC.robot_pointers(m, "T785"))
+        rows = [{"task": "T785", "blowup_check": {"m": m}}]
+        self.assertEqual(BC.transients_by_task(rows)["T785"]["catch_up_events"],
+                         {"right": {"episodes": 1, "events": 1, "max_rad_s": 3.165}})
+
+    def test_catch_up_is_flagged_in_v2_and_still_invalid_in_v1(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", self._lag(self.hooked()))
+            self.assertEqual(s["verdict"], "ok", s["why"])
+            cu = s["m"]["catch_up_events"]["right"]
+            self.assertEqual(cu["joint"], 5)
+            self.assertGreater(cu["max_rad_s"], BC.HOLD_KICK_RAD_S)
+            self.assertAlmostEqual(cu["lag_rad"], 0.185, places=3)
+            self.assertTrue(any(p.startswith("catch-up (flagged): right J5") for p in s["m"]["pointers"]))
+            s1 = self._scan(Path(d) / "b", self._lag(self.hooked()), key=None)   # v1: exactly as before
+            self.assertEqual(s1["verdict"], "blowup")
+            self.assertTrue(any(w.startswith("right J5 kicked") for w in s1["why"]), s1["why"])
+            self.assertNotIn("catch_up_events", s1["m"])
+            s0 = self._scan(Path(d) / "c", None)                              # nothing fired: an empty record
+            self.assertEqual(s0["m"]["catch_up_events"], {})
+
+    def test_kick_away_from_the_command_with_no_lag_is_invalid(self):
+        away = [0.0] * 10 + [-0.12 * k for k in range(1, 4)] + [-0.36] * 50     # 3.6 rad/s away, then stays off
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", self._lag(away))
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertTrue(any(w.startswith("right J5 kicked: 3.6 rad/s faster than its commanded speed") for w in s["why"]),
+                            s["why"])
+            self.assertEqual(s["m"]["catch_up_events"], {})
+
+    def test_kick_toward_the_command_without_a_held_lag_is_invalid(self):
+        # a 0.08 rad lag appears in two frames (1.2 rad/s: no kick) and is closed at once (no lag held under load)
+        quick = [0.0] * 10 + [0.04, 0.08] + [0.0] * 40
+        with tempfile.TemporaryDirectory() as d:
+            s = self._scan(Path(d) / "a", self._lag(quick))
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertTrue(any(w.startswith("right J5 kicked: 2.4 rad/s") for w in s["why"]), s["why"])
+            ex = json.loads((Path(d) / "a" / "p4a_ok" / "trace.json").read_text())["exec"]
+            vs = [(b["t"], [(y - x) / (b["t"] - a["t"]) for x, y in zip(a["right_q"], b["right_q"])],
+                   [(y - x) / (b["t"] - a["t"]) for x, y in zip(a["right_q_cmd"], b["right_q_cmd"])])
+                  for a, b in zip(ex, ex[1:])]
+            self.assertTrue(BC.catch_up(ex, vs, "right", 4, 16)["why"].startswith("no lag held"))
+
+    def test_faster_than_its_servo_or_overshooting_is_invalid(self):
+        # a 0.03 rad lag held, then a 6 rad/s 'catch-up': J5's servo can give at most 1.25 x 0.03 x 65.5 = 2.5 rad/s
+        fast = [0.003 * k for k in range(11)] + [0.03] * 10 + [-0.17, -0.17, -0.17] + [0.0] * 30
+        # a 0.1 rad lag held, then thrown 0.25 rad past the command (a servo released from rest stops short of its lag)
+        over = [0.01 * k for k in range(11)] + [0.1] * 10 + [0.0, -0.1, -0.2, -0.25, -0.25, -0.2, -0.1] + [0.0] * 20
+        with tempfile.TemporaryDirectory() as d:
+            for i, prof, why in ((0, fast, "faster than its servo"), (1, over, "overshot past its lag")):
+                s = self._scan(Path(d) / str(i), self._lag(prof))
+                self.assertEqual(s["verdict"], "blowup", why)
+                self.assertTrue(any(w.startswith("right J5 kicked") for w in s["why"]), s["why"])
+                self.assertEqual(s["m"]["catch_up_events"], {}, why)
+
+    def test_the_analogue_silent_blowups_stay_invalid_under_v2(self):
+        """Criterion 6's motivation (Hegemon Nov 28, an analogue author's silent blow-ups: kicks of 3.6-4.3 rad/s on a
+        holding arm, the part tipped, no warning line), as this file's fixtures model them: a 3.8 rad/s hold kick (move
+        log proxy) and a 3.6 rad/s measured-vs-commanded kick out of a still, on-command arm. Both stay INVALID under v2
+        with the catch-up rule (no lag before them: nothing for a servo to catch up)."""
+        scan = Scan()
+        with tempfile.TemporaryDirectory() as d:
+            ep = scan._kick_ep(Path(d) / "a", lambda tr, res: scan._hold_from_40(tr, 3.8), False)
+            _digest_v3(ep)
+            s = BC.scan(ep, key="v2")
+            self.assertEqual(s["verdict"], "blowup")
+            self.assertTrue(any(w.startswith("left J5 kicked: 3.8 rad/s while its arm had no commanded move")
+                                for w in s["why"]), s["why"])
+            for v in (3.6, 4.3):              # measured vs commanded: the arm on its command, then a kick from nothing
+                def kick(tr, res, v=v):
+                    ex = tr["exec"]
+                    for k, fr in enumerate(ex):
+                        ex[k] = {**fr, "left_q_cmd": list(fr["left_q"]), "right_q_cmd": list(fr["right_q"])}
+                    Scan._jump("right", 3, v, i=20, stay=True)(tr, res)
+                s = self._scan(Path(d) / f"b{v}", kick)
+                self.assertEqual(s["verdict"], "blowup", v)
+                self.assertTrue(any(w.startswith(f"right J3 kicked: {v:.1f} rad/s faster than its commanded speed")
+                                    for w in s["why"]), s["why"])
+                self.assertEqual(s["m"]["catch_up_events"], {})
+
+    def test_omega_n_from_the_arm_model(self):
+        self.assertEqual([round(w) for w in BC.OMEGA_N_RAD_S], [101, 29, 72, 104, 65, 113])
+        # the hooked wrist (yz559e): 0.185 rad x J5's bound >> the 3.2 rad/s it reached; 2 rad/s needs >= E_j of lag
+        self.assertGreater(BC.CATCHUP_MARGIN * 0.185 * BC.OMEGA_N_RAD_S[4], 3.2)
+        self.assertAlmostEqual(BC.HOLD_KICK_RAD_S / (BC.CATCHUP_MARGIN * BC.OMEGA_N_RAD_S[4]), 0.0244, places=4)
+
+
 if __name__ == "__main__":
     unittest.main()

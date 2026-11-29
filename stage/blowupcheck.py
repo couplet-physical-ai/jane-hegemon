@@ -34,6 +34,20 @@ final, no retry, as for the lab's own sim_blowup):
    REPLACED BY measured/commanded once the lab logs the commanded joint target per executor frame (`<side>_q_cmd`, 6
    values): then a joint whose measured speed differs from its commanded speed by more than HOLD_KICK_RAD_S is a kick at
    any time, and the move-log proxy is not used for that arm (`hold_coverage` "commanded q per frame").
+   CATCH-UP (v2 only, commanded q per frame only; jh-l12-kickcheck, Nov 29: T785 980483's right J5 "kick" was the
+   wrist catching up with an unchanged command when a hooked lid tore free): such an excess is a robot event, FLAGGED
+   (`m.catch_up_events`, per arm, named as a pointer in every row), never decisive, when the joint's own servo explains
+   it: (i) LAG HELD UNDER LOAD: for CATCHUP_HOLD_S before the excursion starts the tracking error e = q_cmd - q kept one
+   sign at |e| >= max(E_j, |e0|/2) while the joint stayed quasi-still against its command (|dq - dq_cmd| <=
+   CATCHUP_STILL_RAD_S): a servo pushing kp |e| that does not move is held by an outside load; (ii) TOWARD THE COMMAND:
+   the excess has the sign of e0 (the error where the excursion began); (iii) SERVO-SIZED: the excess is at most
+   CATCHUP_MARGIN x |e0| x OMEGA_N_j, the fastest the joint's spring kp_j can drive its lightest possible load from a
+   held error (energy: kp e0^2 / 2 >= I v^2 / 2, damping and the frame average only lower it); kp = the lab's drive
+   gains, I = the arm's lowest effective inertia about that joint (URDF, no payload, every other joint free, the minimum
+   over poses); E_j = HOLD_KICK_RAD_S / (CATCHUP_MARGIN x OMEGA_N_j), the smallest lag that can produce the bound's
+   speed; (iv) NO OVERSHOOT PAST THE LAG: within CATCHUP_SETTLE_S after, the error on the far side stays under |e0| (a
+   damped servo released from rest overshoots by less than its start error; a thrown joint does not stop there). A kick
+   that fails any one stays decisive; the move-log proxy (no commanded q) has no catch-up test.
    During a commanded move, absolute bounds:
    J1-J5 faster than JOINT_SPEED_RAD_S, the wrist roll J6 faster than WRIST_ROLL_RAD_S (its no-load speed: planned
    rolls reach 12.9 rad/s), or any joint's velocity changing by more than JOINT_DV_RAD_S in one frame; (c) a joint
@@ -113,6 +127,20 @@ WRIST_ROLL_RAD_S = 20.94           # J6: its motor's no-load speed (planned wris
 HOLD_KICK_RAD_S = 2.0              # any joint of an arm with no commanded move (an analogue kick: 3.6-4.3 rad/s vs ~0.2)
 HOLD_SETTLE_S = 0.3                # after a commanded move's end the arm is still settling onto its target
 CMD_WINDOW_S = 0.1                 # q_cmd mode: a measured speed is compared with the nearest commanded speed within +-this
+# catch-up (v2, commanded q per frame; jh-l12-kickcheck Nov 29): a kick its own servo explains is flagged, not decisive
+DRIVE_KP = (40.0, 65.0, 65.0, 25.0, 12.0, 12.0)    # N m/rad J1-J6: the lab's arm drives (openyam-bench server/isaac.py,
+                                                   # Anvil teleop gains x gain_scale 1; kd 3, 4.5, 4.5, 0.7, 0.2, 0.2)
+CATCHUP_INERTIA_MIN = (0.0039, 0.0747, 0.0124, 0.0023, 0.0028, 0.00094)   # kg m^2 J1-J6: the arm's lowest effective
+                                   # inertia about each joint (lab 559f33f openyam_follower_{l,r}.urdf, no payload, every
+                                   # other joint free: 1 / (M^-1)_jj), the minimum over 20,000 random poses x 0.9
+OMEGA_N_RAD_S = tuple(math.sqrt(k / i) for k, i in zip(DRIVE_KP, CATCHUP_INERTIA_MIN))   # 101, 29, 72, 104, 65, 113
+CATCHUP_MARGIN = 1.25              # on the servo bound (energy that a released load or the other joints' servos add)
+CATCHUP_HOLD_S = 0.1               # the lag held this long (4 frames) before the excursion
+CATCHUP_HELD_REPORT_S = 2.0        # ... (how long it was held is reported up to this)
+CATCHUP_STILL_RAD_S = 0.5          # ... with the joint quasi-still against its command; faster = the excursion itself
+CATCHUP_BACK_S = 0.3               # the excursion's start is found at most this far before the kick frame
+CATCHUP_SETTLE_S = 0.3             # overshoot judged over this after the kick frame
+CATCHUP_OVERSHOOT_TOL_RAD = 0.005  # ... with this reading tolerance
 CLOSING_WINDOW_S = 0.25            # B': a kick within this of the same hand's finger falling ...
 CLOSING_FALL_M = 0.003             # ... by more than this is a closing-hand transient (pointer), not a kick
 EPISODE_LINE = re.compile(r"EPISODE \S+ (\w+) seed")
@@ -378,17 +406,94 @@ def _reversals(vs: list, side: str, cmd: bool, moves: dict | None, ex: list, out
                            from_rad_s=round(best[1], 3), to_rad_s=round(best[2], 3), closing=_closing(ex, side, ta))
 
 
-def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = None, reversal: bool = False) -> dict:
+def catch_up(ex: list, vs: list, side: str, j: int, k: int) -> dict:
+    """v2 criterion 6 CATCH-UP test (commanded q per frame) for joint j (0-based) of `side` at frame pair k (vs[k] =
+    the speeds between ex[k] and ex[k + 1], robot_measures' rows). -> {"ok": bool, "why": the first test that failed
+    or "catch-up", and the numbers: e0_rad (q_cmd - q where the excursion began), held_s, excess_rad_s, bound_rad_s,
+    overshoot_rad}."""
+    qk, ck = f"{side}_q", f"{side}_q_cmd"
+
+    def err(f):
+        q, c = f.get(qk), f.get(ck)
+        if isinstance(q, list) and isinstance(c, list) and len(q) > j and len(c) > j:
+            q, c = _num(q[j]), _num(c[j])
+            if q is not None and c is not None:
+                return c - q
+        return None
+
+    def rel(i):
+        v, c = vs[i][1][j], vs[i][2][j]
+        return None if v is None or c is None else v - c
+
+    out: dict = {"ok": False, "joint": j + 1, "t": round(vs[k][0], 3)}
+    r = rel(k)
+    if r is None or r == 0:
+        return {**out, "why": "no commanded speed at the kick"}
+    s = 1.0 if r > 0 else -1.0
+    out["excess_rad_s"] = round(abs(r), 3)
+    i0 = k                               # the excursion: back over the frame pairs moving the same way, not still
+    while i0 > 0 and vs[k][0] - vs[i0 - 1][0] <= CATCHUP_BACK_S + 1e-9:
+        rp = rel(i0 - 1)
+        if rp is None or rp * s <= CATCHUP_STILL_RAD_S:
+            break
+        i0 -= 1
+    e0 = err(ex[i0])
+    if e0 is None:
+        return {**out, "why": "no tracking error before the kick"}
+    out["e0_rad"] = round(e0, 4)
+    out["start_t"] = round(ex[i0]["t"], 3)
+    if e0 * s <= 0:
+        return {**out, "why": "away from the command"}
+    w = OMEGA_N_RAD_S[j]
+    floor = HOLD_KICK_RAD_S / (CATCHUP_MARGIN * w)
+    if abs(e0) < floor:
+        return {**out, "why": f"lag {abs(e0):.4f} rad < E {floor:.4f} rad"}
+    t0, held, h = ex[i0]["t"], 0.0, i0   # the lag held before the excursion (one sign, >= max(E, |e0|/2), still)
+    need = max(floor, abs(e0) / 2)
+    while h > 0:
+        e, d = err(ex[h - 1]), ex[h]["t"] - ex[h - 1]["t"]
+        rp = rel(h - 1)
+        if e is None or e * s < need or not (0 < d <= FRAME_DT_MAX_S) or rp is None or abs(rp) > CATCHUP_STILL_RAD_S:
+            break
+        h -= 1
+        held = t0 - ex[h]["t"]
+        if held >= CATCHUP_HELD_REPORT_S:
+            break
+    out["held_s"] = round(held, 3)
+    if held < CATCHUP_HOLD_S - 1e-6:
+        return {**out, "why": f"no lag held {CATCHUP_HOLD_S:g} s before (held {held:.3f} s)"}
+    bound = CATCHUP_MARGIN * abs(e0) * w
+    out["bound_rad_s"] = round(bound, 3)
+    if abs(r) > bound:
+        return {**out, "why": f"faster than its servo can catch up ({abs(r):.2f} > {bound:.2f} rad/s)"}
+    over = 0.0                           # overshoot: the error on the far side over the settle window
+    for f in ex[k + 1:]:
+        if f["t"] - vs[k][0] > CATCHUP_SETTLE_S + 1e-9:
+            break
+        e = err(f)
+        if e is not None:
+            over = max(over, -s * e)
+    out["overshoot_rad"] = round(over, 4)
+    if over > abs(e0) + CATCHUP_OVERSHOOT_TOL_RAD:
+        return {**out, "why": f"overshot past its lag ({over:.4f} > {abs(e0):.4f} rad)"}
+    return {**out, "ok": True, "why": "catch-up"}
+
+
+def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = None, reversal: bool = False,
+                   catchup: bool = False) -> dict:
     """Criterion 6 on the executor frames: the fastest J1-J5 and J6 step, the largest one-frame velocity change, the
     fastest joint of an arm with no commanded move (`moves`, planned_moves), the lowest finger reading, the largest
     torque reading over the recorded ceiling, and the pointers' measures on a holding arm (finger forced open, torque
-    jump over POINTER_WINDOW_S), each with its arm, joint and time."""
+    jump over POINTER_WINDOW_S), each with its arm, joint and time. `catchup` (v2): an arm with the commanded q per
+    frame has a kick its own servo explains (catch_up) counted in m.catch_up_events, not in hold_speed_max."""
     m = {"joint_speed_max": [0.0, None, None, None], "wrist_roll_speed_max": [0.0, None, None],
          "joint_dv_max": [0.0, None, None, None], "hold_speed_max": [0.0, None, None, None],
          "finger_min_m": [None, None, None], "tau_ceiling_ratio_max": [0.0, None, None, None],
          "hold_finger_open_m": [0.0, None, None], "hold_tau_jump_nm": [0.0, None, None, None],
          "commanded_moves": None if moves is None else {k: len(v) for k, v in moves.items()},
          "hold_coverage": {}, "closing_hand_transients": {}}
+    if catchup:
+        m["catch_up_events"] = {}
     W = max(1, round(POINTER_WINDOW_S * 30))
     CW = max(1, round(CMD_WINDOW_S * 30))
     for side in ("left", "right"):
@@ -407,6 +512,7 @@ def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = N
                             r[j] = (y - x) / dt
             vs.append((b["t"], row, crow))
         tr: dict = {}                    # this arm's closing-hand transients (B')
+        cu: dict = {}                    # this arm's catch-ups (v2)
         for k, (t, row, crow) in enumerate(vs):
             hold = _holding(moves, side, t)
             for j, sv in enumerate(row):
@@ -440,10 +546,21 @@ def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = N
                     tr["last_t"] = round(t, 3)
                     if kv > tr.get("max_rad_s", 0.0):
                         tr.update(max_rad_s=round(kv, 3), joint=j + 1, t=round(t, 3))
+                elif catchup and cmd and kv > HOLD_KICK_RAD_S and (c := catch_up(ex, vs, side, j, k))["ok"]:
+                    if not cu or t - cu["last_t"] > HOLD_SETTLE_S:
+                        cu["events"] = cu.get("events", 0) + 1
+                    cu.setdefault("first_t", round(t, 3))
+                    cu["last_t"] = round(t, 3)
+                    if kv > cu.get("max_rad_s", 0.0):
+                        cu.update(max_rad_s=round(kv, 3), joint=j + 1, t=round(t, 3), lag_rad=c["e0_rad"],
+                                  held_s=c["held_s"], bound_rad_s=c["bound_rad_s"], overshoot_rad=c["overshoot_rad"])
                 elif kv > m["hold_speed_max"][0]:
                     m["hold_speed_max"] = [round(kv, 3), side, j + 1, round(t, 3)]
         if tr:
             m["closing_hand_transients"][side] = {k: tr[k] for k in ("events", "max_rad_s", "joint", "t", "first_t")}
+        if cu:
+            m["catch_up_events"][side] = {k: cu[k] for k in ("events", "max_rad_s", "joint", "t", "first_t", "lag_rad",
+                                                             "held_s", "bound_rad_s", "overshoot_rad")}
         if reversal:                     # v2 criterion 11 (report-only)
             _reversals(vs, side, cmd, moves, ex, m.setdefault("reversal_kicks", {}))
         for k in range(W, len(ex)):      # the pointers, on a holding arm, over the window ending at frame k
@@ -507,6 +624,10 @@ def robot_pointers(m: dict, task: str | None) -> list[str]:
     for side, tr in sorted((m.get("closing_hand_transients") or {}).items()):
         out.append(f"closing-hand transient: {side} J{tr['joint']} up to {tr['max_rad_s']:.1f} rad/s while the {side} "
                    f"hand closed ({tr['events']} event(s), first at t {tr['first_t']} s)")
+    for side, cu in sorted((m.get("catch_up_events") or {}).items()):   # v2 only: flagged, never decisive
+        out.append(f"catch-up (flagged): {side} J{cu['joint']} {cu['max_rad_s']:.1f} rad/s toward its command after a "
+                   f"{abs(cu['lag_rad']):.3f} rad lag held {cu['held_s']:.2f} s (servo bound {cu['bound_rad_s']:.1f} rad/s; "
+                   f"overshoot {cu['overshoot_rad']:.3f} rad; t {cu['t']} s; {cu['events']} event(s))")
     for side, rv in sorted((m.get("reversal_kicks") or {}).items()):   # v2 only (absent in v1 measures)
         if rv.get("events"):
             out.append(f"reversal kick (report-only): {side} J{rv['joint']} {rv['from_rad_s']:+.1f} -> {rv['to_rad_s']:+.1f} "
@@ -697,6 +818,12 @@ def transients_by_task(rows: list) -> dict:
             if c and str(c).startswith("gap"):
                 g = out.setdefault(task, {}).setdefault("gaps", {})
                 g[c] = g.get(c, 0) + 1
+        for side, cu in (m.get("catch_up_events") or {}).items():  # v2 rows only: the flagged catch-ups
+            e = out.setdefault(task, {}).setdefault("catch_up_events", {}).setdefault(
+                side, {"episodes": 0, "events": 0, "max_rad_s": 0.0})
+            e["episodes"] += 1
+            e["events"] += int(cu.get("events") or 0)
+            e["max_rad_s"] = max(e["max_rad_s"], float(cu.get("max_rad_s") or 0.0))
         for side, rv in (m.get("reversal_kicks") or {}).items():   # v2 rows only: the report-only reversal kicks
             if rv.get("events"):
                 e = out.setdefault(task, {}).setdefault("reversal_kicks", {}).setdefault(
@@ -790,7 +917,7 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac", k
     if best >= FREEZE_S:
         why.append(f"robot frozen for {best:.2f} s (every joint, torque and finger reading bit-identical)")
     log = _read(d / "episode.log")
-    rm = robot_measures(ex, *planned_moves(log), reversal=v2)  # 6. the robot's own frames, against the commanded moves
+    rm = robot_measures(ex, *planned_moves(log), reversal=v2, catchup=v2)  # 6. the robot's own frames vs the commands
     m.update(rm)
     why += robot_problems(rm)
     task = str(res.get("task") or "") or None
