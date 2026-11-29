@@ -3203,24 +3203,27 @@
    "id": "L12N-p4adoc",
    "source": {
     "ref": "L12-NOTES P4a (overseer 05:11Z Nov 29)",
-    "file": "l12-world/L12-NOTES.md:110-111"
+    "file": "l12-world/L12-NOTES.md:110-111",
+    "also": [
+     "overseer 10:40Z Nov 29 item 10 'wording fix (P4a inert)' (diag/l12-set-cost.md:552) replaces 'report-only' (the code keeps strict in the secondary gate: l12-world/exam.md must-rule 10)"
+    ]
    },
    "quote": "Exam build: note P4a strict report-only in the exam _doc",
    "who": "overseer",
    "due": 12,
    "scope": "once",
-   "what": "the exam's _doc says P4a's strict / station metric is report-only (printed beside the no-robot baseline)",
+   "what": "the exam's _doc says P4a's strict / station metric stays in the secondary gate but is inert while it reads false in both arms, printed beside the no-robot baseline",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 10 grep -q 'strict / station metric is report-only' pack/exams/lineage-$N.json",
+    "cmd": "timeout 10 grep -q 'is inert while it reads false in both arms' pack/exams/lineage-$N.json",
     "expect": {
      "rc": 0
     }
    },
    "status": {
     "as_of": 12,
-    "state": "met (candidate; code keeps it in the secondary gate, inert while false on both arms: exam.md must-rule 10)",
-    "evidence": "candidate _doc line"
+    "state": "met (l12_keys.py 10:40Z wording)",
+    "evidence": "scratch/gap/l12_keys.py (10:40Z) writes the inert sentence; the 10:38Z candidate still says report-only"
    },
    "signed": null,
    "added": {
