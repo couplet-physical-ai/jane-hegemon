@@ -1500,6 +1500,14 @@ def main(argv: list[str] | None = None) -> int:
     cr.add_argument("--no-build", action="store_true", help="compile and stage texts only (no lab venv)")
     cr.add_argument("tids", nargs="*")
     cr.add_argument("--json", action="store_true")
+    cr.add_argument("--lineage", type=int, default=None,
+                    help="the exam's lineage (default: from its file name lineage-N); the sealed-text lint (D132 r8) "
+                         "runs from lineage 12 on")
+    cr.add_argument("--sealed-lint-only", action="store_true",
+                    help="only the sealed-text lint (counts only; scripts/freeze.sh before the Vault draw)")
+    cr.add_argument("--sealed-private", type=Path, default=None,
+                    help="the lint's locations (file, line, labels; never a sealed id) to this file, mode 0600; never "
+                         "under $JH_ROOT/runs")
     e1 = sub.add_parser("era1")
     e1.add_argument("--lineage", type=int, required=True)
     e1.add_argument("--exam", required=True)
@@ -1507,8 +1515,14 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "check-ready":
         from scripts import era2_check as EC  # noqa: PLC0415 - only this command needs it
+        runs = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon")) / "runs"
+        if a.sealed_private is not None and str(a.sealed_private.resolve()).startswith(str(runs.resolve()) + "/"):
+            print("refused: --sealed-private never under $JH_ROOT/runs (a file the run dir keeps; D132 rule 1)",
+                  file=sys.stderr)
+            return 2
         res = EC.check_ready(Path(a.tasks_dir), json.loads(Path(a.exam).read_text()) if a.exam else None, a.lab,
-                             a.tids, build=not a.no_build)
+                             a.tids, build=not a.no_build and not a.sealed_lint_only, exam_path=a.exam,
+                             lineage=a.lineage, sealed_lint_only=a.sealed_lint_only, sealed_private=a.sealed_private)
         print(json.dumps(res, indent=1) if a.json else EC.text(res))
         return 0 if res["ok"] and not res.get("build_missing") else (2 if res.get("build_missing") else 1)
     if a.cmd == "era1":

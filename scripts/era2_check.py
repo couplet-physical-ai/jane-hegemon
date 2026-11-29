@@ -17,11 +17,25 @@ Per task (a stdlib + the repo's own modules; no box, no simulator):
 
 Exit 0 when every task passes, 1 otherwise (2 when the lab venv or tree is missing for step 3 and --no-build was not
 given). Output: one line per task, --json for the full record.
+
+Sealed-text lint (D132 ruling 8, the freeze's half; lineage 12 on, with --exam): no box package and no lane-bundle
+file names a sealed task. The sealed ids are read in memory only (stage.cellpkg.sealed_all: every committed revision of
+every exam file, the --exam file included; before the Vault draw that is every first-time task of the exam, since any
+of them may be sealed) and never printed: the lint reports COUNTS only (sealed ids, packages, files, lines). Box
+packages = the exam's graduated, first-time (dev or, before the draw, every one that may become dev) and carried tasks
+whose package is in the checkout, as the box gets them (stage.cellpkg.strip_text when the exam / the operator file
+sets task_package_text stripped, else as is), checked with the packager's own stage.cellpkg.sealed_text_check (a
+package naming its own id is not a hit). Bundle files = stage.box.SRC_PATHS + KIT_PATHS as shipped (under
+task_packages per_cell the kit's tests and *.md stay off the box), as is. --sealed-private FILE (mode 0600, never
+under $JH_ROOT/runs) gets the locations: file and line, the sealed ids as labels A, B, ... (a package file's path names
+its own task: before the draw that may be a first-time task, hence the private file). scripts/
+freeze.sh runs `check-ready --exam ... --sealed-lint-only` before the Vault draw from lineage 12 on.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -160,9 +174,157 @@ def dry_build(tids: list[str], tasks_dir: Path, lab: Path, python: str = LAB_PYT
                                                            f"{(p.stderr or p.stdout)[-300:]}"]} for tid in tids}
 
 
+SEALED_LINT_FROM = 12   # D132 ruling 8: "for lineage 12's freeze"
+
+
+def exam_lineage(exam_path: str | Path | None) -> int | None:
+    """The lineage of an exam file from its name (pack/exams/lineage-N.json, a copy lineage-N.<x>.json); None if none."""
+    m = re.search(r"lineage-(\d+)", Path(str(exam_path or "")).name)
+    return int(m.group(1)) if m else None
+
+
+def box_package_tids(exam: dict) -> list[str]:
+    """Every task whose package may reach a lane box under this exam: graduated (known), first-time dev, and every
+    first-time / carried task (before the draw any may become dev; after it the sealed ones have left the checkout)."""
+    ft = exam.get("first_time") or {}
+    ids = (set((exam.get("graduated") or {}).get("tasks") or {}) | set(ft.get("tasks") or {}) | set(ft.get("dev") or [])
+           | set((exam.get("first_time_carry") or {}).get("tasks") or {}))
+    return sorted(t for t in ids if re.match(r"^T\d{3}$", str(t)))
+
+
+def _skip(rel: Path, lean: bool, in_kit: bool) -> bool:
+    import fnmatch
+    from stage import cellpkg as CP   # noqa: PLC0415
+    if any(fnmatch.fnmatch(part, pat) for part in rel.parts for pat in CP.IGNORE):
+        return True
+    # as stage.box.build_src's git archive under the key: :(exclude)tasks/kit/tests, :(exclude,glob)tasks/kit/**/*.md
+    return lean and in_kit and (rel.parts[:3] == ("tasks", "kit", "tests") or rel.suffix == ".md")
+
+
+def package_tar(tids: list[str], tasks_dir: Path, strip: bool) -> tuple[bytes, int]:
+    """In memory, the packages' text files as the box gets them (members <TID>/<rel>; binary files left out, as
+    sealed_text_check skips them) -> (tar bytes, text files)."""
+    import io
+    import tarfile
+    from stage import cellpkg as CP   # noqa: PLC0415
+    buf, n = io.BytesIO(), 0
+    with tarfile.open(fileobj=buf, mode="w") as tf:
+        for t in tids:
+            src = Path(tasks_dir) / t
+            for p in sorted(src.rglob("*")):
+                rel = p.relative_to(src)
+                if not p.is_file() or p.is_symlink() or _skip(rel, False, False):
+                    continue
+                data = p.read_bytes()
+                if b"\0" in data[:8192]:   # binary (USD crate, textures): sealed_text_check skips it too
+                    continue
+                if strip:
+                    try:
+                        data = CP.strip_text(rel.as_posix(), data)
+                    except Exception:   # noqa: BLE001 - text the stripper cannot parse: check it as is (stricter)
+                        pass
+                ti = tarfile.TarInfo(f"{t}/{rel.as_posix()}")
+                ti.size = len(data)
+                tf.addfile(ti, io.BytesIO(data))
+                n += 1
+    return buf.getvalue(), n
+
+
+def bundle_tar(repo: Path, lean: bool) -> tuple[bytes, int]:
+    """In memory, the lane bundle's own text files (stage.box SRC_PATHS + KIT_PATHS, as shipped) -> (tar bytes, files)."""
+    import io
+    import tarfile
+    from stage import box as B   # noqa: PLC0415
+    buf, n = io.BytesIO(), 0
+    with tarfile.open(fileobj=buf, mode="w") as tf:
+        for top in (*B.SRC_PATHS, *B.KIT_PATHS):
+            s = Path(repo) / top
+            files = [s] if s.is_file() else sorted(p for p in s.rglob("*") if p.is_file()) if s.is_dir() else []
+            for p in files:
+                rel = p.relative_to(repo)
+                if p.is_symlink() or _skip(rel, lean, rel.parts[:2] == ("tasks", "kit")):
+                    continue
+                data = p.read_bytes()
+                if b"\0" in data[:8192]:
+                    continue
+                ti = tarfile.TarInfo(f"_bundle/{rel.as_posix()}")   # '_bundle' is no task: every sealed id counts
+                ti.size = len(data)
+                tf.addfile(ti, io.BytesIO(data))
+                n += 1
+    return buf.getvalue(), n
+
+
+def sealed_text_lint(exam: dict, exam_path: str | Path, tasks_dir: Path = REPO / "tasks", repo: Path = REPO,
+                     sealed: set[str] | None = None, private: Path | None = None) -> dict:
+    """D132 r8 at the freeze: counts only (no id, no file of a package). -> {ok, sealed, packages, package_files,
+    bundle_files, text, hits: {package: {files, lines}, bundle: {files, lines}}, error?}."""
+    from stage import cellpkg as CP   # noqa: PLC0415
+    rec: dict = {"ok": False, "sealed": 0, "packages": 0, "packages_absent": 0, "package_files": 0, "bundle_files": 0,
+                 "text": None, "hits": {"package": {"files": 0, "lines": 0}, "bundle": {"files": 0, "lines": 0}}}
+    try:
+        if sealed is None:
+            CP._SEALED_ALL.pop(str(exam_path), None)
+            sealed = set(CP.sealed_all(str(exam_path)))
+        strip = CP.text_on(exam, str(exam_path))
+        lean = CP.on(exam)
+    except (CP.CellPkgError, OSError, ValueError) as e:   # the message names no id (sealed_tids / text_on errors)
+        rec["error"] = f"sealed set or package-text mode unreadable: {type(e).__name__}"
+        return rec
+    rec["sealed"], rec["text"] = len(sealed), ("stripped" if strip else "as is")
+    if not sealed:
+        rec["error"] = "no sealed set to check against (refusing, as the packager does)"
+        return rec
+    want = box_package_tids(exam)
+    have = [t for t in want if (Path(tasks_dir) / t).is_dir()]
+    rec["packages"], rec["packages_absent"] = len(have), len(want) - len(have)
+    locs: list[dict] = []
+    for kind in ("package", "bundle"):
+        bad, nfiles = [], 0
+        # one package at a time (the box packages are ~1 GB on disk, mostly binary): memory stays one package's text
+        for data, k in ((package_tar([t], Path(tasks_dir), strip) for t in have) if kind == "package"
+                        else [bundle_tar(Path(repo), lean)]):
+            nfiles += k
+            bad += CP.sealed_text_check(data, set(sealed))
+        rec[f"{kind}_files"] = nfiles
+        rec["hits"][kind] = {"files": len({b.rsplit(":", 2)[0] for b in bad}), "lines": len(bad)}
+        for b in bad:
+            member, ln, ids = b.rsplit(":", 2)
+            locs.append({"kind": kind, "file": member.removeprefix("_bundle/") if kind == "bundle" else f"tasks/{member}",
+                         "line": int(ln), "ids": ids.strip().removeprefix("id ")})
+    if private is not None:   # file + line + labels; a package file's path names its own task, never a sealed one it names
+        from stage import neverheld as NH   # noqa: PLC0415
+        NH.write_private(Path(private), {"labels": "A, B, ... = the sealed ids in sorted order (never written)",
+                                         "hits": locs})
+    rec["ok"] = not locs
+    return rec
+
+
+def sealed_lint_text(lint: dict, n: int | None) -> str:
+    h = lint["hits"]
+    return (f"  sealed-text lint (D132 r8, lineage {n}): {lint['sealed']} sealed id(s) read in memory, never printed; "
+            f"{lint['packages']} box package(s) ({lint['package_files']} text files, text {lint['text']}; "
+            f"{lint['packages_absent']} not in the checkout), {lint['bundle_files']} bundle text file(s): naming a sealed "
+            f"task: "
+            f"package files {h['package']['files']} ({h['package']['lines']} lines), bundle files {h['bundle']['files']} "
+            f"({h['bundle']['lines']} lines) -> {'ok' if lint['ok'] else 'FAIL'}"
+            + (f" ({lint['error']})" if lint.get("error") else ""))
+
+
 def check_ready(tasks_dir: Path = REPO / "tasks", exam: dict | None = None, lab: str | None = None,
-                tids: list[str] | None = None, build: bool = True) -> dict:
+                tids: list[str] | None = None, build: bool = True, exam_path: str | Path | None = None,
+                lineage: int | None = None, sealed_lint_only: bool = False,
+                sealed_private: Path | None = None) -> dict:
     tasks_dir = Path(tasks_dir)
+    n = lineage if lineage is not None else exam_lineage(exam_path)
+    lint = None
+    if exam is not None and exam_path is not None and n is not None and n >= SEALED_LINT_FROM:
+        lint = sealed_text_lint(exam, exam_path, tasks_dir, tasks_dir.resolve().parent, private=sealed_private)
+    if sealed_lint_only:
+        if lint is None:
+            lint = {"ok": False, "error": f"no lint: needs --exam of lineage >= {SEALED_LINT_FROM}", "sealed": 0,
+                    "packages": 0, "packages_absent": 0, "package_files": 0, "bundle_files": 0, "text": None,
+                    "hits": {"package": {"files": 0, "lines": 0}, "bundle": {"files": 0, "lines": 0}}}
+        return {"lab": None, "tasks": {}, "ok": lint["ok"], "sealed_lint": lint, "lineage": n}
     want = list(tids or [])
     if not want:
         want = sorted(set(ready_era2(tasks_dir)) | set(exam_tids(exam) if exam else []))
@@ -188,10 +350,16 @@ def check_ready(tasks_dir: Path = REPO / "tasks", exam: dict | None = None, lab:
         from scripts import era2 as E2  # noqa: PLC0415
         res["supersede"] = E2.supersede_problems(exam, tasks_dir)
         res["ok"] = res["ok"] and not res["supersede"]
+    if lint is not None:
+        res["sealed_lint"], res["lineage"] = lint, n
+        res["ok"] = res["ok"] and lint["ok"]
     return res
 
 
 def text(res: dict) -> str:
+    if res.get("lab") is None and "sealed_lint" in res:   # --sealed-lint-only
+        return "\n".join(["check-ready (sealed-text lint only):", sealed_lint_text(res["sealed_lint"], res.get("lineage")),
+                          "check-ready: " + ("PASS" if res["ok"] else "FAIL")])
     out = [f"check-ready at lab {res['lab']}: {len(res['tasks'])} task(s)"]
     for tid, r in res["tasks"].items():
         b = r.get("build") or {}
@@ -201,6 +369,8 @@ def text(res: dict) -> str:
                    + ("".join(f"\n      {e}" for e in r["errors"])))
     for x in res.get("supersede") or []:
         out.append(f"  FAIL {x}")
+    if res.get("sealed_lint"):
+        out.append(sealed_lint_text(res["sealed_lint"], res.get("lineage")))
     if res.get("build_missing"):
         out.append(f"  dry build NOT run: {res['build_missing']}")
     out.append("check-ready: " + ("PASS" if res["ok"] and not res.get("build_missing") else "FAIL"))

@@ -26,6 +26,13 @@ if [ "$N" -ge 11 ]; then
   timeout 900 python3 -m stage.neverheld --exam "$JH_EXAM" --lineage "$N" --root "$JH_ROOT" \
     || { echo "refusing: a first-time task was held by an earlier lineage (stage/neverheld.py, above)" >&2; exit 2; }
 fi
+# D132 ruling 8 (lineage 12 on): no box package and no lane-bundle file names a sealed task (scripts/era2.py check-ready
+# --sealed-lint-only, scripts/era2_check.py: the sealed ids in memory from every exam file's history, before the draw
+# every first-time task of this exam; counts only, never an id). Refuses before the Vault draws.
+if [ "$N" -ge 12 ]; then
+  timeout 600 python3 scripts/era2.py check-ready --exam "$JH_EXAM" --lineage "$N" --sealed-lint-only \
+    || { echo "refusing: a box package or lane-bundle file names a sealed task (D132 r8; counts above; the locations: rerun with --sealed-private FILE)" >&2; exit 2; }
+fi
 # jh-archive-gate (overseer, Nov 28): lineage N is frozen only once lineage N-1's archive is verified
 # (`scripts/lineages.py archive-check N-1`: archive/verified/lineage-(N-1).json ok, newer than its ended.json and its
 # lineage-(N-1)-end sync row, or a reason in $JH_ROOT/driver/ARCHIVE-WAIVED-lineage-(N-1)). The driver checks it itself
