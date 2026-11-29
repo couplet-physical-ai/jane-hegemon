@@ -2,6 +2,7 @@
 build hook touches only a task with an `insertion` block."""
 import json
 import math
+import re
 import unittest
 from pathlib import Path
 
@@ -96,9 +97,12 @@ class TestBuildHook(unittest.TestCase):
             setting = tj.parent / "isaac" / "setting.usda"
             if not setting.exists():
                 continue
-            has = "physxCollision:contactOffset" in setting.read_text()
             # the insertion kit sets it on its fitted parts; the deformable kit (tasks/kit/deformable.py, D99 family 4)
-            # sets it on cloth / cable / clip colliders; no other task carries it
+            # sets it on cloth / cable / clip colliders; the lineage-12 contact-offset floor (tasks/kit/offsetfloor.py,
+            # R21) authors exactly FLOOR_M on unauthored colliders in every rebuilt package; no other value anywhere else
+            from tasks.kit.offsetfloor import FLOOR_M   # noqa: PLC0415
+            vals = re.findall(r"physxCollision:contactOffset = ([0-9.eE+-]+)", setting.read_text())
+            has = any(abs(float(v) - FLOOR_M) > 1e-9 for v in vals)
             self.assertEqual(has, bool(t.get("insertion") or t.get("deformables")), tj.parent.name)
             n += 1
         self.assertGreater(n, 10)
