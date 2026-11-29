@@ -130,10 +130,132 @@ class OutcomePairs(unittest.TestCase):
                 continue
             s = DF.outcome_spec(t, None)
             n += 1
-            unknown |= {k for k, _, _, partners in s["checks"] if k not in DF.OUTCOME}
+            unknown |= {k for k, _, _, partners in s["checks"] if k not in DF.OUTCOME and k not in DF.DERIVED_KINDS}
         self.assertGreater(n, 100)
         self.assertLessEqual(unknown, {"cloth_in_region", "draped_off", "mass_in_vessel", "wiped", "spill_below",
                                        "cable_seated"})
+
+
+# T785's real gt_cfg shape (SET, jh-set-container e6f238ce): end_state roles + robot_touch over the lid AND its flaps
+T785 = {"id": "T785", "latch_lid": {"names": {"tub": "tub", "lid": "lid", "front": "latch_front", "back": "latch_back"}},
+        "layout": {"items": {n: {"at": [0.4, 0, 0.82]} for n in ("tub", "lid", "latch_front", "latch_back")}},
+        "gt_cfg": {"checks": [{"name": "lid_released", "kind": "released", "object": "lid"},
+                              {"name": "body_released", "kind": "released", "object": "tub"},
+                              {"name": "body_at_rest", "kind": "at_rest", "object": "tub"},
+                              {"name": "lid_at_rest", "kind": "at_rest", "object": "lid"}],
+                   "extras": ["body_at_rest", "lid_at_rest"],
+                   "end_state": {"lid": "lid", "body": "tub", "lid_half": [0.0555, 0.0805, 0.006], "near_deck_m": 0.03},
+                   "robot_touch": {"pad_offset_m": 0.003, "link_offset_m": 0.004}}}
+P = "/World/Props/"
+
+
+class OutcomeParts(unittest.TestCase):
+    """jh-l12-outcomeparts: every body the verdict READS is an outcome part (a part the outcome is defined through), and a
+    hinged sub-part the verdict does not read is not. One case per way a verdict reads a body no check names."""
+
+    def op(self, task, a, b, k, cond=None):
+        return DF.outcome_pair(a, b, DF.outcome_spec(task, task.get("layout"), cond), k)[0]
+
+    def test_joint_reads_the_articulated_body_not_the_machine_id(self):
+        t = {"articulated": [{"id": "notions_drawer", "body": "drawer", "joint": "slide"}],
+             "gt_cfg": {"checks": [{"name": "open", "kind": "joint", "machine": "notions_drawer", "joint": "slide"}]}}
+        self.assertTrue(self.op(t, P + "drawer", DECK, "prop-setting"))
+        self.assertFalse(self.op(t, P + "mug", DECK, "prop-setting"))
+        t2 = {"gt_cfg": {"checks": [{"name": "open", "kind": "joint", "machine": "fume_hood", "joint": "sash"}]}}
+        self.assertTrue(self.op(t2, "/World/Setting/fume_hood/sash", DECK, "prop-setting"))   # a setting-side machine: its id
+
+    def test_multistep_at_predicates_read_their_parts(self):
+        t = {"articulated": [{"id": "notions_drawer", "body": "drawer"}], "gt_cfg": {"goals": [
+            {"name": "opened", "at": {"kind": "joint", "machine": "notions_drawer", "joint": "slide", "min": 0.07}},
+            {"name": "aside", "at": {"kind": "left_start", "object": "cord_box"}},
+            {"name": "in", "at": {"kind": "in_region", "object": "clip", "region": {"center": [0, 0, 0], "half": [1, 1, 1],
+                                                                                   "frame": "drawer"}},
+             "checks": [{"name": "rest", "kind": "at_rest", "object": "clip"}]}]}}
+        for part in ("drawer", "cord_box", "clip"):
+            self.assertTrue(self.op(t, P + part, DECK, "prop-setting"), part)
+        self.assertTrue(self.op(t, P + "clip", P + "drawer", "prop-prop"))
+
+    def test_a_regions_carrier_is_an_outcome_part(self):
+        self.assertTrue(self.op(TASK, P + "tray", DECK, "prop-setting"))       # the tray's pose carries lid_on_tray
+        self.assertFalse(self.op(TASK, P + "mug", DECK, "prop-setting"))
+
+    def test_wiped_reads_the_wiper(self):
+        t = {"wiping": {"wipers": [{"item": "sponge"}]},
+             "gt_cfg": {"checks": [{"name": "w", "kind": "wiped", "surface": "stock_rack", "region": "area"}]}}
+        self.assertTrue(self.op(t, P + "sponge", DECK, "prop-setting"))
+
+    def test_a_condition_limited_check_counts_only_in_its_conditions(self):
+        t = {"gt_cfg": {"checks": [{"name": "a", "kind": "at_rest", "object": "box"},
+                                   {"name": "b", "kind": "in_region", "object": "brush_box", "conditions": ["v:blocked"],
+                                    "region": {"center": [0, 0, 0], "half": [1, 1, 1]}}]}}
+        self.assertTrue(self.op(t, P + "brush_box", DECK, "prop-setting", "v:blocked"))
+        self.assertFalse(self.op(t, P + "brush_box", DECK, "prop-setting", "v:facing_blocked"))
+        self.assertTrue(self.op(t, P + "brush_box", DECK, "prop-setting"))   # condition unknown: every check
+
+    def test_t785_flaps_are_read_by_robot_touch(self):
+        for flap in ("latch_back", "latch_front"):
+            self.assertTrue(self.op(T785, P + flap, DECK, "prop-setting"), flap)
+            self.assertTrue(self.op(T785, LF, P + flap, "robot-prop"), flap)      # read against the robot's colliders
+            self.assertTrue(self.op(T785, P + flap, LID, "prop-prop"), flap)
+        no_touch = json.loads(json.dumps(T785))
+        del no_touch["gt_cfg"]["robot_touch"]   # a judge that does not read the flaps: a hinged sub-part, not a part
+        self.assertFalse(self.op(no_touch, P + "latch_back", DECK, "prop-setting"))
+        self.assertTrue(self.op(no_touch, LID, DECK, "prop-setting"))
+
+    def test_t781_thread_reads_cap_bottle_and_the_hand_on_the_cap(self):
+        t = {"layout": {"items": {n: {} for n in ("bottle", "cap", "tether_ring", "strap_00")}},
+             "gt_cfg": {"thread": {"bottle": "bottle", "cap": "cap", "lip_z": 0.22, "crush": {"limit_n": 60.0}}}}
+        self.assertTrue(self.op(t, P + "cap", P + "bottle", "prop-prop"))
+        self.assertTrue(self.op(t, LF, P + "cap", "robot-prop"))
+        self.assertFalse(self.op(t, LF, P + "bottle", "robot-prop"))
+        self.assertTrue(self.op(t, P + "bottle", DECK, "prop-setting"))
+        for unread in ("tether_ring", "strap_00"):   # the apparatus check's (its own INVALID), not the verdict's
+            self.assertFalse(self.op(t, P + unread, DECK, "prop-setting"), unread)
+        del t["gt_cfg"]["thread"]["crush"]
+        self.assertFalse(self.op(t, LF, P + "cap", "robot-prop"))
+
+    def test_t783_lock_reads_shackle_and_case_through_their_mechanism(self):
+        t = {"pin_tumbler": {"lock": "padlock", "key": "padlock_key", "machine_id": "padlock"},
+             "layout": {"items": {"padlock": {}, "padlock_key": {}}},
+             "gt_cfg": {"checks": [{"name": "open", "kind": "shackle_open", "machine": "padlock", "min_gap_m": 0.002},
+                                   {"name": "on", "kind": "machine_on_bench", "machine": "padlock",
+                                    "region": {"center": [0.56, 0, 0.8], "half": [0.3, 0.6, 0.05]}}]}}
+        L = P + "padlock/"
+        self.assertTrue(self.op(t, L + "shackle", L + "case", "prop-prop"))
+        self.assertTrue(self.op(t, L + "shackle", L + "bolt", "prop-prop"))       # its mechanism
+        self.assertTrue(self.op(t, L + "case", DECK, "prop-setting"))
+        self.assertFalse(self.op(t, L + "plug", L + "pin_1", "prop-prop"))        # read by no affordance
+        self.assertFalse(self.op(t, L + "plug", DECK, "prop-setting"))
+        self.assertFalse(self.op(t, P + "padlock_key", L + "plug", "prop-prop"))  # "where the key ends up does not count"
+
+    def test_t784_item_and_shell(self):
+        t = {"gt_cfg": {"shell": "pack", "item": "notebook", "camera": "overhead"}}
+        self.assertTrue(self.op(t, P + "notebook", P + "pack", "prop-prop"))
+        self.assertTrue(self.op(t, P + "notebook", DECK, "prop-setting"))
+
+    def test_yz559e_back_flap_is_invalid_under_t785s_judge(self):
+        """yz559e (980483): the back flap's deep reading at the deck's front edge (onset t 127.4875, to -9.03 mm), the
+        flap's contact-trace positions around it (thinbox.md 4.1: x 0.308 -> 0.306 -> 0.055 m at 127.43 / 127.53 /
+        127.63): T785's lid_released reads the flap (robot_touch), so the flap is an outcome part and the flap / deck
+        pair is outcome-deciding -> thrown (2.5 m/s) -> INVALID. A judge that does not read the flap: FLAGGED only."""
+        tmp = Path(tempfile.mkdtemp(prefix="jh-outcomeparts-"))
+        try:
+            xs = {127.33: (0.316, -0.033), 127.43: (0.308, -0.046), 127.53: (0.306, -0.056), 127.63: (0.055, -0.134)}
+            tr = {"trace": [], "exec": [{"t": t, "props": {"latch_back": [x, 0.0, z]}} for t, (x, z) in xs.items()]}
+            ev = flag(a=P + "latch_back", t=127.5, sep=-5.2, prev=-4.6, normal=(0.0, 0.0, -1.0), box=None)
+            res = {DCA.KEY: audit([ev], min_sep_mm=-9.0302)}
+            d = ep(tmp / "yz559e", res, tr, {"params": {"kit": {"tid": "T785", "condition": "nominal"}}})
+            r = DF.judge(d, None, None, task=T785)
+            self.assertEqual(r["invalid"], "deep_contact_jump: Props/latch_back|stock_rack/collision_1")
+            self.assertGreater(r["invalid_evidence"]["thrown"]["mps"], 2.4)
+            self.assertIn("robot_touch", r["flags"][0]["outcome_why"])
+            no_touch = json.loads(json.dumps(T785))
+            del no_touch["gt_cfg"]["robot_touch"]
+            r = DF.judge(d, None, None, task=no_touch)
+            self.assertTrue(r["flagged"])
+            self.assertIsNone(r["invalid"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 class Judge(unittest.TestCase):

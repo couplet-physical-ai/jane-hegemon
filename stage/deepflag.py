@@ -70,9 +70,28 @@ OUTCOME = {
     "hung": (("object",), ("setting", "goal")),
     "pieces_in": (("prefix",), ("setting", "goal")),
     "pieces_out": (("prefix", "objects"), ("setting", "goal")),
+    # T783's judge (SET, tasks/T783/gt.py): the lock's machine.list affordances; its read bodies' carrier = the lock
+    "shackle_open": (("machine",), ("setting", "goal", "frame")),
+    "machine_on_bench": (("machine",), ("setting", "goal", "frame")),
 }
 NAME_FIELDS = ("object", "objects", "machine", "prefix", "cloth", "cable", "vessel", "surface", "rail", "slot")
 UNKNOWN_PARTNERS = ("setting",)   # brief: an unknown kind -> every prop-setting pair of its goal props, said so
+# OUTCOME PARTS = every body the verdict READS (jh-l12-outcomeparts; overseer 09:13Z Nov 29: a part the outcome is DEFINED
+# THROUGH is an outcome part, a hinged sub-part the verdict does not read is not; l12-world/outcomeparts.md). Beyond the
+# check's own name fields:
+# - a `machine` (joint, shackle_open, machine_on_bench) is the body whose state machine.list reports: tasks.kit.articulated's
+#   `articulated[id].body` (/World/Props/<body>; the id is never a path component), a pin-tumbler lock's bodies that carry
+#   the affordances its judge reads (LOCK_READS: /World/Props/<lock>/<body>, the rest of the lock = their mechanism:
+#   partner "frame"), else the id itself (a setting-side machine named by its prim);
+# - an in_region `region.frame` carrier is read (its pose carries the region): an outcome part itself (setting / goal);
+# - tasks.kit.multistep's ordered goals[].at predicates read their parts from the trace like checks;
+# - `wiped` reads the wiper's contact patch on the surface: task.json wiping.wipers[].item;
+# - a task judge's own fields: end_state roles, robot_touch parts (T785: the lid AND its flaps, and the body, read against
+#   the robot's colliders), thread bottle / cap (T781; the hand on the cap under `crush`), item / shell (T784);
+# - a check limited to `conditions` is read only in those (the episode's kit condition, when the spec names it).
+LOCK_READS = {"shackle_open": ("shackle", "case"), "machine_on_bench": ("case",)}   # aff_toe / aff_toe_seat / aff_body
+PART_PARTNERS = ("setting", "goal")
+DERIVED_KINDS = ("region_frame", "end_state", "robot_touch", "thread", "thread_crush", "shell_item")   # spec rows, not checks
 ROBOT_RX = re.compile(r"(^|/)(left_arm|right_arm)(/|$)|follower_[lr]_|(^|/)hand(/|$)|(^|/)link\d")
 
 
@@ -104,9 +123,55 @@ def is_robot(path: str) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ outcome pairs
-def outcome_spec(task: dict | None, layout: dict | None = None) -> dict:
+def _nm(v) -> str | None:
+    return v if isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_]+", v) else None
+
+
+def machine_parts(task: dict, mid: str, kind: str) -> tuple[set, set]:
+    """(part names, carrier names) of the body a check's `machine` reads (OUTCOME PARTS note above)."""
+    bodies = {a["body"] for a in task.get("articulated") or [] if isinstance(a, dict) and a.get("id") == mid and _nm(a.get("body"))}
+    if bodies:
+        return bodies | {mid}, set()
+    pt = task.get("pin_tumbler")
+    if isinstance(pt, dict) and _nm(pt.get("lock")) and pt.get("machine_id", pt["lock"]) == mid:
+        lock = pt["lock"]
+        sub = LOCK_READS.get(kind)
+        return ({f"{lock}/{b}" for b in sub} if sub else {lock}), {lock}
+    return {mid}, set()
+
+
+def _judge_parts(task: dict, gc: dict) -> list:
+    """[(kind, names, frames, partners)] a task judge reads through its own gt_cfg fields (OUTCOME PARTS note)."""
+    out = []
+    es = gc.get("end_state")   # a task's own judge (e.g. T785's) names its judged parts here: {role: prop name}
+    if isinstance(es, dict):
+        names = {v for v in es.values() if _nm(v)}
+        if names:
+            out.append(("end_state", names, set(), PART_PARTNERS))
+    rt = gc.get("robot_touch")   # T785: no robot collider touching the lid or its flaps (lid_released), nor the body
+    if isinstance(rt, dict):
+        nm = ((task.get("latch_lid") or {}).get("names") or {}) if isinstance(task.get("latch_lid"), dict) else {}
+        lid = rt.get("lid_parts") or [nm.get("lid"), nm.get("front"), nm.get("back")]
+        body = rt.get("body_parts") or [nm.get("tub")]
+        names = {v for v in list(lid) + list(body) if _nm(v)}
+        if names:
+            out.append(("robot_touch", names, set(), ("setting", "goal", "robot")))
+    th = gc.get("thread")   # T781 (tasks.kit.thread_gt): the cap in the bottle's frame; under `crush` the hand on the cap
+    if isinstance(th, dict):
+        names = {v for v in (th.get("bottle"), th.get("cap")) if _nm(v)}
+        if names:
+            out.append(("thread", names, set(), PART_PARTNERS))
+        if th.get("crush") and _nm(th.get("cap")):
+            out.append(("thread_crush", {th["cap"]}, set(), ("setting", "goal", "robot")))
+    if _nm(gc.get("item")) and _nm(gc.get("shell")):   # T784: the item inside the shell
+        out.append(("shell_item", {gc["item"], gc["shell"]}, set(), PART_PARTNERS))
+    return out
+
+
+def outcome_spec(task: dict | None, layout: dict | None = None, condition: str | None = None) -> dict:
     """{"checks": [(kind, names, frames, partners)], "goal": names, "props": layout names, "src", "notes"} from a kit
-    task.json's gt_cfg (checks and goals[].checks). No task.json: every prop-setting pair is outcome-deciding (said)."""
+    task.json's gt_cfg (checks, goals[].checks and goals[].at, a task judge's own fields) with every body its verdict
+    reads (OUTCOME PARTS note). No task.json: every prop-setting pair is outcome-deciding (said)."""
     props = sorted(n for n, it in ((layout or {}).get("items") or {}).items() if not (it or {}).get("absent"))
     out = {"checks": [], "goal": set(), "props": props, "notes": []}
     if not isinstance(task, dict):
@@ -118,21 +183,34 @@ def outcome_spec(task: dict | None, layout: dict | None = None) -> dict:
     for g in gc.get("goals") or []:
         if isinstance(g, dict):
             checks += list(g.get("checks") or [])
-    unknown = set()
+            if isinstance(g.get("at"), dict):   # the ordered predicate reads its parts from the trace
+                checks.append(g["at"])
+    wipers = {w["item"] for w in ((task.get("wiping") or {}).get("wipers") or []) if isinstance(w, dict) and _nm(w.get("item"))} \
+        if isinstance(task.get("wiping"), dict) else set()
+    unknown, carriers = set(), set()
     for c in checks:
         if not isinstance(c, dict):
             continue
+        if condition and isinstance(c.get("conditions"), list) and condition not in c["conditions"]:
+            continue   # the referee skips it in this condition (tasks.kit.gt)
         kind = str(c.get("kind") or "?")
         names: set = set()
         for f in NAME_FIELDS:
             v = c.get(f)
             for x in (v if isinstance(v, list) else [v]):
-                if isinstance(x, str) and x:
+                if isinstance(x, str) and x and f != "machine":
                     names.add(x)
         frames = set()
         reg = c.get("region")
         if isinstance(reg, dict) and isinstance(reg.get("frame"), str):
             frames.add(reg["frame"])
+            carriers.add(reg["frame"])
+        if isinstance(c.get("machine"), str) and c["machine"]:
+            ps, fr = machine_parts(task, c["machine"], kind)
+            names |= ps
+            frames |= fr
+        if kind == "wiped":
+            names |= wipers
         if kind in OUTCOME:
             partners = OUTCOME[kind][1]
         else:
@@ -140,12 +218,12 @@ def outcome_spec(task: dict | None, layout: dict | None = None) -> dict:
             unknown.add(kind)
         out["checks"].append((kind, names, frames, partners))
         out["goal"] |= names
-    es = gc.get("end_state")   # a task's own judge (e.g. T785's) names its judged parts here: {role: prop name}
-    if isinstance(es, dict):
-        names = {v for v in es.values() if isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_]+", v)}
-        if names:
-            out["checks"].append(("end_state", names, set(), ("setting", "goal")))
-            out["goal"] |= names
+    for f in sorted(carriers):   # a region's carrier is read: an outcome part with its own support
+        out["checks"].append(("region_frame", {f}, set(), PART_PARTNERS))
+        out["goal"].add(f)
+    for ck in _judge_parts(task, gc):
+        out["checks"].append(ck)
+        out["goal"] |= ck[1]
     out["src"] = f"tasks/{task.get('id') or '?'}/task.json gt_cfg ({len(out['checks'])} checks)"
     if unknown:
         out["notes"].append(f"unknown check kind(s) {sorted(unknown)}: every prop-setting pair of their goal parts "
@@ -154,6 +232,9 @@ def outcome_spec(task: dict | None, layout: dict | None = None) -> dict:
 
 
 def _named(path: str, name: str, prefix: bool = False) -> bool:
+    if "/" in name:   # a sub-body of a prop: consecutive components (a lock's `padlock/shackle`)
+        sub, ps = _parts(name), _parts(path)
+        return any(ps[i:i + len(sub)] == sub for i in range(len(ps) - len(sub) + 1))
     for p in _parts(path):
         if p == name or (prefix and p.startswith(name)):
             return True
@@ -205,7 +286,7 @@ def outcome_pair(a: str, b: str, spec: dict, kind: str | None = None) -> tuple[b
             if cy == "robot":
                 continue
             if "frame" in partners and any(_named(y, f) for f in frames):
-                return True, f"{ck}: {name} with its region's carrier"
+                return True, f"{ck}: {name} with its region's carrier / its mechanism"
             if "goal" in partners and _goal_hits(y, spec):
                 return True, f"{ck}: {name} with another judged part"
             if "setting" in partners and cy == "setting":
@@ -450,7 +531,9 @@ def judge(ep_dir: Path, res: dict | None, audit_row: dict | None, spec: dict | N
         return out
     hz = _hz(res or {})
     tj, layout = _task_json(spec)
-    os_ = outcome_spec(task if task is not None else tj, layout)
+    kit = (((spec or {}).get("params") or {}).get("kit") or {}) if isinstance(spec, dict) else {}
+    cond = kit.get("condition") if isinstance(kit, dict) and isinstance(kit.get("condition"), str) else None
+    os_ = outcome_spec(task if task is not None else tj, layout, cond)
     out["outcome_src"] = os_["src"]
     out["notes"] += os_["notes"]
     try:
