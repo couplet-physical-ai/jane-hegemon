@@ -89,9 +89,13 @@ def main(argv=None) -> int:
         ex = Executor(bench)
         if dbodies:
             DS.query(bench, action="phase", name="settle 2 s (no load stated)")
+            bench._l.run(bench.aio._t.request("wrist.read", every=1))   # the wrist F/T samples every tick from here
         ex.settle(2.0)
         if dbodies:
             rep["delivered"] = DS.query(bench, action="block")
+            # the wrist F/T kept the step's first full read (friction anchors) beside the read-back: its capture count
+            w = bench._l.run(bench.aio._t.request("wrist.read", stop=True))
+            rep["delivered"]["wrist_contacts"] = {s: (v or {}).get("contacts") for s, v in (w or {}).items()}
             with open(out / "rows.jsonl", "a") as f:
                 f.write(json.dumps({"probe": td.name, "condition": a.condition, "seed": a.seed,
                                     "delivered": rep["delivered"]}, default=str) + "\n")

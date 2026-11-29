@@ -174,6 +174,6 @@ the command, the target or a drive's cap (overseer 13:19Z / 13:44Z Nov 29). The 
     480 and 1920 Hz.
   - A resting block reads F_ext 0 while the contacts carry m g. Pressed and pushed sideways, the friction anchors carry
     the side load.
-  - A room-anchored 3 N m turn drive whose holder yields delivers 0.01-0.2 N m: `delivered_fault`. The same drive
+  - A room-anchored 3 N m turn drive whose holder yields delivers 0.003-0.2 N m: `delivered_fault`. The same drive
     against a stop delivers 3.00 N m.
 - **Not a read-back:** a PhysxForceAPI attribute, a drive's target or maxForce, a lag measured in a frame that moves.
