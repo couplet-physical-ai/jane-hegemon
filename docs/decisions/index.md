@@ -8516,7 +8516,71 @@ every table the pack builds ("withdrawn candidate (<id>)"), because that label w
 suggested.
 The exam digest is unchanged: `32383d781b14dc0b` for lineage 11.
 
-## D134 item …: a hand-written, frozen candidate takes one generation's tested slot (exam key `required_candidate`; overseer ruling 11:05Z Nov 29 on must-rule 5 of the lineage-12 exam; Hegemon fills the item and wording)
+## D134: lineage 12's world and its exam values: the named lab tree, the frozen validity rules, one day per arm, 14 nights at sigma_N 0.023, the force bet as generation 1's required candidate (Hegemon, Nov 29; overseer rulings Nov 28-29, the exam values ~10:40Z Nov 29)
+
+**Why.** Lineage 11 ended (sealed final adopted, .972 vs .694). Lineage 12 is the first lineage after the Era-2 ramp
+(D99: steps 1-3 were lineages 9-11) and the first in a new world. The world change and every rule that reads an
+episode in it were built and checked before the exam was written (`/data/jane-hegemon/l12-world/L12-NOTES.md`, one
+file per change). This entry records what the exam carries and the rulings no earlier decision decides.
+
+**The world (exam `world_marker` world-l12, `lab_commit` cd693aa).** physical-ai-lab `world-l12-named` cd693aa =
+world-l12-final 559f33f + ftfix ff1d113 + p4fix 51fd9bf + peak 82873e5 + flagrule 5bf591f:
+- PhysX at 480 Hz (2 steps per 1/240 s tick) with 64 position iterations scene-wide; 128 only on the 11
+  furnace-bench lab stages (P4a / P4b / P4c / P5). Kit scene physics is bit-identical to 559f33f in every canary.
+- True read-outs: the wrist F/T reads the Newton force on the hand; the gripper effort and the arm torque read the
+  motor law (the real driver's reading). Peak-torque ratios and thermal states are not comparable with earlier
+  numbers. On pressed-wipe tasks the right J2 reads 15.1-15.2 N m while pressing (12 N m rating): a press held about
+  57 s (43 s on T965 v:edge) trips J2's thermal protection, as the real arm would. That is real control behaviour,
+  reported, never tuned away.
+- Torque ceilings = min(driver TMAX, motor peak): J4-J6 and the gripper 7 N m (DM-J4310-2EC V1.1 peak; 400.1 N on
+  finger_joint1), J1-J3 28 N m. They never bind in the canaries (J4-J6 <= 2.42 N m, gripper <= 0.96 N m).
+- The kit's colours are decoded sRGB -> linear (`tasks_kit.colour` linear). Lane servers boot paused (D109).
+- P4a's strict / station metric stays in the secondary gate but is inert while it reads false in both arms (as on
+  every L12 tree); the reports print it beside the no-robot baseline (dish 0.565 / boat 0.452 mm). The residual
+  GPU-TGS awake-island drag on P4a's caster bench is a lineage-13 item; on kit scenes the hidden spin drags nothing
+  (max 0.0051 mm, l12-world/awakecreep.md).
+
+**Validity (frozen with their keys; pack.ts validityFiles).** `blowup_check` v2 (stage/blowupcheck.py +
+tasks/kit/propwatch.py: every scored cell type logs the prop series; v2 criterion 6c ceilings 28/28/28/7/7/7 N m;
+catch-up events FLAGGED, R1; the bounded "robot frozen" rule with amendments A and B), `deep_contact_audit` v2
+(stage/deepflag.py + stage/deepcontact.py: a deep contact is FLAGGED and scored by default; INVALID only for an
+outcome-deciding pair, or a carried outcome part, with a pose jump). Lineages 1-11 are unchanged. `invalid_task_gate`
+max_frac 0.05; `episode_wall` 480x64; `touch_record` true (the force bet's pipeline part).
+
+**The exam values (overseer, Nov 29 ~10:40Z; `/data/jane-hegemon/l12-world/exam.md`).**
+1. **Night count.** D121's weak-night rule ("more than 0.025 below the median of the nights that share its start
+   library") is read PER ARM for lineage 11's nights (its arms share one start library but differ in level: g0 .710,
+   g2 .926), and the D133-voided generation-1 arm is left out (its nights ran a leaked harness). Read literally the rule
+   calls every champion night weak (sigma_N 0.126; the gate could not promote). On that reading every shape ends at
+   n 14 / m 16; **sigma_N 0.023** (stricter than the rule's floor 0.021) meets every criterion at its limit (L9 identical
+   9.8 %, power 74.9 / 91.5 / 74.6 %). **The shortfall, stated:** the first-time dev set after the boundary is 3 tasks /
+   16 scenarios (lineage 11: 46), which is what weakens the gate; more first-time tasks are on lineage 13's authoring
+   list.
+2. **One day per arm in lineage 12**, overriding D130 ruling 7 ("several days per arm") for this lineage only: no k-day
+   code, key or recheck model exists, and lineage 11 ran one day per arm, so no data separates day from night yet. The
+   reports give the day contrast the generation gets for nothing (D130 r5); k-day arms are built for lineage 13.
+3. `night.resume_once` min_last_wins **7** (D125 item 4's rule applied anew on lineages 9-11's shipped nights; median
+   last-rehearsal W-L 15).
+4. **No `era2_step`**: lineage 12 runs normally to a plateau of 3 (D99: "from lineage 11 on, lineages run normally";
+   the ramp was lineages 9-11).
+5. **The force bet** (research/L12/bet.md, approved Nov 27/28) enters as generation 1's required candidate:
+   `required_candidate` names the frozen text research/L12/candidate (FROZEN 00:27:39Z Nov 28, combined sha256
+   39931767f69e...), in generation 1's single tested slot against the null (`candidates_tested` stays 1). The dossier
+   check is re-run against the lineage-12 exam before it is used; a hit withdraws the text, never edits it.
+6. `gpu_kinds.salt` "lineage-12".
+7. The 13 known tasks the seed won on every cell in the old world (T535 T562 T831 T832 T850 T860 T861 T873 T875 T881
+   T932 T953 T965) are KEPT: the world changed, so old-world saturation is not evidence; they measure retention.
+8. The episode sandbox and stripped package text for lineage 12's exam path (fleet/cell-isolation.json, as lineage 11).
+9. `lineages/lineage-12/capacity-plan.json` nights_max **2** (jh-l12-cost: 15.5-16.7 lane-min a cell at 480/64 against
+   9.32; the wave-of-3 margin 19 %), re-ruled after the first nights.
+10. `libscan_region_extent` stays "note".
+
+**Freeze gates (hard).** The offline whole generation on the written exam and seed (D106 / D131 r9, scripts/rehearse.py)
+and the rulings-due register (D132 r7) pass before the exam reaches main. The sealed packages (lineage 11's released
+held-out tasks) are rebuilt and checked counts-only by Hegemon (kit floor, rest check `packages FAIL: 0`, overlap 0,
+outcome parts 0 gaps, flips, round colliders).
+
+### D134 item 5 in detail: the exam key `required_candidate`
 
 **Why.** Lineage 12's bet ("force in the loop", `research/L12/bet.md`, "How it enters" part 2) tests a harness change
 Hegemon wrote by hand and froze before lineage 12 existed (`research/L12/candidate/`, FROZEN 00:27Z Nov 28, combined

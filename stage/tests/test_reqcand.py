@@ -1,4 +1,4 @@
-"""D134 item ... (exam key required_candidate): stage/reqcand.py, the conformance row that verifies the frozen required
+"""D134 item 5 (exam key required_candidate): stage/reqcand.py, the conformance row that verifies the frozen required
 candidate's directory against its key (every SHA256SUMS line, the combined sha256, the insert file) and that its
 generation tests it against the null (null_candidate, candidates_tested 1, era2_step reaches it). No key, no row
 (lineages 1-11).

@@ -1,4 +1,4 @@
-// D134 item … (Hegemon fills the number; overseer ruling 11:05Z Nov 29, must-rule 5 of l12-world/exam.md): the exam key
+// D134 item 5 (overseer ruling ~10:40Z Nov 29, must-rule 5 of l12-world/exam.md): the exam key
 // `required_candidate` puts a HAND-WRITTEN, FROZEN harness change into one generation as a required draft (lineage 12:
 // the force bet's generation-1 candidate, research/L12/candidate). It takes the generation's tested slot against the
 // null (candidates_tested stays 1); the drafter's own drafts of that generation wait in the queue.
@@ -25,7 +25,7 @@ export interface RequiredCandidateKey { gen: number; dir: string; sha256: string
 /** The required draft's label (the core records it in gens/gen-K/required.json; testedSplit finds its id by it). */
 export const REQCAND_LABEL = "frozen-required-candidate";
 /** Every refusal starts so (the generation stops; the text is never edited). */
-export const REQCAND_ERR = "required_candidate (D134 item …)";
+export const REQCAND_ERR = "required_candidate (D134 item 5)";
 
 /** The exam key, validated (null without it). Throws on a malformed key: the pack does not load. */
 export function requiredCandidateOf(exam: { required_candidate?: unknown }): RequiredCandidateKey | null {

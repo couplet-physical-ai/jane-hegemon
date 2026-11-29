@@ -1,4 +1,4 @@
-// D134 item … (exam required_candidate): a synthetic frozen candidate directory for the tests, in the frozen layout of
+// D134 item 5 (exam required_candidate): a synthetic frozen candidate directory for the tests, in the frozen layout of
 // research/L12/candidate (SHA256SUMS in the combined order, the insert file last, FROZEN.txt), written with the same
 // three instruction forms as the real INSERT.md. The champion is jane/ on this commit (it has every anchor).
 import { createHash } from "node:crypto";

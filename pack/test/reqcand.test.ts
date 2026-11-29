@@ -1,4 +1,4 @@
-// node --test pack/test/reqcand.test.ts  (D134 item …, exam key `required_candidate`; worker jh-l12-reqcand): a frozen,
+// node --test pack/test/reqcand.test.ts  (D134 item 5, exam key `required_candidate`; worker jh-l12-reqcand): a frozen,
 // hand-written harness change enters ONE generation as a required draft after the null. Absent key = today (lineages
 // 1-11: no file, no root, no draft); its generation gets it, the others do not; a sha mismatch, an insert that does not
 // apply cleanly and a dossier-check hit refuse it (the generation stops, the text is never edited); the lint exempts

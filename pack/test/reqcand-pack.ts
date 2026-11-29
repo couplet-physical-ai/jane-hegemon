@@ -1,4 +1,4 @@
-// D134 item … (exam required_candidate): the pack object's dossier, required drafts and their lint as the core runs them,
+// D134 item 5 (exam required_candidate): the pack object's dossier, required drafts and their lint as the core runs them,
 // for one generation (a subprocess: the pack reads JH_EXAM at import). Prints one JSON line; a refusal is
 // {error, stage: load | dossier | required}.
 //   JH_EXAM=<exam> JH_LIBS=<libs> JH_RUNS=<runs> JH_CANDIDATES=3 node pack/test/reqcand-pack.ts <runDir> <champion.json> <generation>

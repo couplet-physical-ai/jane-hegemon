@@ -281,7 +281,7 @@ def host_checks(exam_path: Path, exam: dict, run: Path | None = None) -> list[di
     if LK.any_key(exam):
         for name, want, fn in LK.host_checks(exam):
             chk(name, want, fn)
-    from stage import reqcand as RQ  # noqa: PLC0415 - D134 item ...: only with the key required_candidate
+    from stage import reqcand as RQ  # noqa: PLC0415 - D134 item 5: only with the key required_candidate
     for name, want, fn in RQ.host_checks(exam):
         chk(name, want, fn)
     from stage import box as B  # noqa: PLC0415

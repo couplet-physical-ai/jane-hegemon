@@ -229,7 +229,7 @@ export const guardRepeatTag = (gen: number): string => `${repeatTag(gen)}-guard`
 
 export function frozenRootsFor(examFile: Pick<ExamFile, "digest_paths"> & { required_candidate?: unknown }, labDir: string): Record<string, string> | undefined {
   if (examFile.digest_paths !== "relative") return undefined;
-  // D134 item …: the frozen required candidate's files digest as reqcand:<name> (checkout-independent); only with the key
+  // D134 item 5: the frozen required candidate's files digest as reqcand:<name> (checkout-independent); only with the key
   const req = requiredCandidateOf(examFile);
   return { repo: REPO, lab: labDir, ...(req ? { reqcand: requiredCandidateDir(req) } : {}) };
 }
@@ -1344,7 +1344,7 @@ export function testedDossier(k: number, waiting: { round: string; gen: number; 
   const age = (g: number) => (generation === undefined ? `since generation ${g}`
     : `queued since generation ${g}, ${generation - g} generation${generation - g === 1 ? "" : "s"} ago`);
   return ["", `## ${k === 1 ? "One candidate is" : `${k} candidates are`} tested in this generation (D122)`, "",
-    // D134 item …: in the required candidate's generation the tested slot is taken (requiredCandidateDossier says by what)
+    // D134 item 5: in the required candidate's generation the tested slot is taken (requiredCandidateDossier says by what)
     requiredTaken ? "In this generation the tested slot is taken by the required candidate described above: none of your " +
       "candidates and no queued idea is tested now. Every candidate not tested is kept unchanged in one queue, oldest first " +
       "(yours in the order you give them, the one you mark first_choice first), and offered again in a later generation, " +
@@ -1455,7 +1455,7 @@ export function nullDossier(count: number): string[] {
       "Do not draft it and do not copy the champion: your slots are the others."];
 }
 
-// ---------------------------------------------------------------- D134 item …: the frozen required candidate
+// ---------------------------------------------------------------- D134 item 5: the frozen required candidate
 // (exam key required_candidate; pack/reqcand.ts reads the key, the frozen files and the insert file)
 
 /** At pack load, with the key: the key, the frozen files verified against it and the insert file read (not yet applied).
@@ -3770,7 +3770,7 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...era2TouchFiles(examFile as { era?: unknown; touch_record?: unknown }),
     // lineage 12+: the validity rules (blow-up check, deep-contact FLAG / INVALID), with their exam keys
     ...validityFiles(examFile as { blowup_check?: unknown; deep_contact_audit?: unknown }),
-    // D134 item …: the frozen required candidate (every file of its directory), with the exam key required_candidate
+    // D134 item 5: the frozen required candidate (every file of its directory), with the exam key required_candidate
     ...requiredCandidateFiles(examFile as { required_candidate?: unknown }),
   ];
   if (examFile.routing) {
@@ -3799,7 +3799,7 @@ export default function janePack(): Pack {
   const ftLeak = !fake && ftLeakOn(examFile as { first_time?: { dev?: unknown } });
   let ftRunDir: string | null = null;   // the run dir of the last dossier: the lint reads its train logs too
   const started = new Map<string, Promise<string>>();
-  // D134 item … (exam required_candidate): verified at load (key, frozen files, combined sha, insert file); null without it
+  // D134 item 5 (exam required_candidate): verified at load (key, frozen files, combined sha, insert file); null without it
   const reqCand = requiredCandidateLoad(examFile as { required_candidate?: unknown; null_candidate?: unknown; candidates_tested?: unknown;
     era2_step?: unknown });
   /** The generation's required frozen draft, once per generation, champion and run (the dossier and requiredDrafts ask
@@ -3841,7 +3841,7 @@ export default function janePack(): Pack {
     const nullFromGen = nullCandidateFrom(examFile as { null_candidate?: unknown });
     const nullDraft: DraftedCandidate | null = nullFromGen !== null && generation >= nullFromGen
       ? { label: NULL_LABEL, rationale: NULL_RATIONALE, files: { ...champion, ...nullFiles(champion) } } : null;
-    // D134 item … (exam required_candidate): the frozen change, in its generation only, right after the null (throws: stops)
+    // D134 item 5 (exam required_candidate): the frozen change, in its generation only, right after the null (throws: stops)
     const reqDraft = requiredFrozen(generation, champion, runDir);
     const carry: CarryOutcome = runDir
       ? carriedDrafts(generation, champion, runDir, draftCount() - (voidRerun ? 0 : 1) - (startLibrary.draft ? 1 : 0) - (nullDraft ? 1 : 0) -
@@ -4347,7 +4347,7 @@ export default function janePack(): Pack {
     // carried is tested first; the first_choice ruling applies only to generations in which the drafter drafts
     const vr = voidRerunOf(runDir, generation);
     const vpick = vr ? ordered.find((c) => vr.rounds.has(origins.get(c.id)?.round ?? "")) : undefined;
-    // D134 item … (exam required_candidate): in its generation the frozen change is the one tested; the drafter's first_choice
+    // D134 item 5 (exam required_candidate): in its generation the frozen change is the one tested; the drafter's first_choice
     // only orders the queue its drafts wait in. Without it (the core dropped it) nothing is tested in its place: refused
     const reqGen = reqCand !== null && generation === reqCand.key.gen;
     const rid = reqGen ? requiredIdAt(runDir, generation) : null;
@@ -4608,7 +4608,7 @@ export default function janePack(): Pack {
           .map((l) => `\n${l}`).join("")}`],
         ["cands", `${(plan ? carryDossier(plan.carry, draftCount(), plan.taken) : []).map((l) => `\n${l}`).join("")}`],
         ["lab", `${(plan?.nullDraft ? nullDossier(draftCount()) : []).map((l) => `\n${l}`).join("")}`],
-        // D134 item …: the generation's tested slot is the frozen required candidate
+        // D134 item 5: the generation's tested slot is the frozen required candidate
         ["lab", `${(plan?.reqDraft ? requiredCandidateDossier(draftCount()) : []).map((l) => `\n${l}`).join("")}`],
         ["cands", `${(candidatesTestedOf(examFile as { candidates_tested?: unknown }) !== null
           ? testedDossier(candidatesTestedOf(examFile as { candidates_tested?: unknown }) as number, plan?.carry.waiting ?? [],
@@ -4639,7 +4639,7 @@ export default function janePack(): Pack {
       // is each carried one, an F candidate only when fTarget says so (the start library is one by D78)
       const pend = champion ? takeRequiredDraft({ ...champion, ...candidate }, champion) : null;
       const required = pend !== null;
-      // D134 item …: the frozen required candidate is never dropped quietly for a drafted one (the core would drop a refused
+      // D134 item 5: the frozen required candidate is never dropped quietly for a drafted one (the core would drop a refused
       // required draft and let the drafter fill the slot): any other check's refusal stops the generation
       if (pend?.kind === "required" && other.length) {
         throw new Error(`${REQCAND_ERR}: the frozen candidate is refused by the lint (${other.join("; ").slice(0, 600)}); ` +
@@ -4687,7 +4687,7 @@ export default function janePack(): Pack {
           "the champion's files unchanged (settings.json + one line break, same content), its own day and nights");
         out.push(plan.nullDraft);
       }
-      if (plan.reqDraft && reqCand) {   // D134 item …: the frozen change, right after the null (the generation's tested slot)
+      if (plan.reqDraft && reqCand) {   // D134 item 5: the frozen change, right after the null (the generation's tested slot)
         pendRequired("required", plan.reqDraft.label, plan.reqDraft.files, rctx.champion);
         console.error(`D134: generation ${rctx.generation} carries the frozen required candidate (${candidateId(rctx.generation,
           diffOf(plan.reqDraft.files, rctx.champion))}, combined sha256 ${reqCand.frozen.combined.slice(0, 12)}, ${reqCand.frozen.dir}): ` +

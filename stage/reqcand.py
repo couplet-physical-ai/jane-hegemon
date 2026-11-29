@@ -1,4 +1,4 @@
-"""The exam key `required_candidate` at conformance (D134 item …; Hegemon fills the number): a hand-written, frozen
+"""The exam key `required_candidate` at conformance (D134 item 5): a hand-written, frozen
 harness change put into one generation as a required draft (lineage 12: the force bet's generation-1 candidate,
 research/L12/candidate). The pack (pack/reqcand.ts, pack/pack.ts requiredCandidateLoad / requiredCandidateDraft) puts it
 in and refuses it; this is the same verification as a conformance row, so a lineage whose key does not match its frozen

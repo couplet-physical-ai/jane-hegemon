@@ -1,4 +1,4 @@
-// node --test pack/test/reqcand-queue.test.ts  (D134 item …, exam key required_candidate): in its generation the frozen
+// node --test pack/test/reqcand-queue.test.ts  (D134 item 5, exam key required_candidate): in its generation the frozen
 // required candidate is THE tested one (the drafter's first_choice only orders the queue its drafts wait in); a
 // generation without it kept by the core tests nothing in its place (the screen fails, the generation is void); other
 // generations keep D122's first_choice. Through the offline pack (JH_FAKE=1): screen.
