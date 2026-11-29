@@ -57,8 +57,10 @@ LAB_KEYS = ("READY.json lab_commit", "lab tree REVISION", "running episodes' lab
             "lab_commit (stage.exam.lab_commit, frozen)", "round job lab_commit", "compiled job lab_commit",
             "night runtime lab_commit (night.sandbox)")
 ALL = ["preflight", "required", "conformance-g0", "usetime", "refarm", "core", "night-gate", "pack-side", "conformance-g1"]
-# --redo-gen1: exam keys generation 0 never reads (a difference in any other path fails the redo-gen1 row)
-REDO_GEN1_ONLY = ("_doc", "required_candidate")
+# --redo-gen1: exam keys generation 0 never reads (a difference in any other path fails the redo-gen1 row):
+# required_candidate (pack requiredCandidateLoad / requiredFrozen: only at its gen), era2_step (read only by that check
+# and by the driver's end rule at gen end_after_gen's verdict: scripts/era2.py step_rule, lineages.py)
+REDO_GEN1_ONLY = ("_doc", "required_candidate", "era2_step")
 REDO_GEN1_ROWS = ("required", "core", "gen1-required", "gen1-draft", "gen1-day-start", "pack-side", "conformance-g1")
 
 

@@ -190,7 +190,8 @@ class RedoGen1(unittest.TestCase):
     def test_sets_gen1_aside_repins_and_drops_rows(self):
         import json
         with tempfile.TemporaryDirectory() as td:
-            r, run, out = self.setup_out(Path(td), lambda e: e.update(required_candidate={"from_gen": 1}))
+            r, run, out = self.setup_out(Path(td), lambda e: e.update(required_candidate={"from_gen": 1},
+                                                                       era2_step={"n": 4, "end_after_gen": 1}))
             rec = r.redo_gen1(digest="2222222222222222")
             self.assertFalse((run / "gens" / "gen-1").exists())
             self.assertEqual(sorted(p.name for p in (run / "rounds").iterdir()), ["g0-jane-harness-seed"])
@@ -200,7 +201,7 @@ class RedoGen1(unittest.TestCase):
             self.assertEqual(json.loads((aside / "state.json").read_text())["examDigest"], "1111111111111111")
             st = json.loads((run / "state.json").read_text())
             self.assertEqual((st["examDigest"], st["gen"], st["champion"]), ("2222222222222222", 0, {"id": "g0"}))
-            self.assertEqual(rec["exam_diff"], ["required_candidate (added)"])
+            self.assertEqual(rec["exam_diff"], ["era2_step (added)", "required_candidate (added)"])
             have = {x["stage"]: x for x in r.table.rows}
             for s in RH.REDO_GEN1_ROWS:                       # re-run under --resume
                 self.assertNotIn(s, have)
