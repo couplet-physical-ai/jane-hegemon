@@ -931,7 +931,7 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
         return json.loads(cache.read_text())
     if os.environ.get("JH_REHEARSE_CAP"):   # scripts/rehearse.py only (D106): a coverage subset; refused on a lineage run
         from stage import rehearsecap as RC  # noqa: PLC0415
-        cells = RC.maybe_trim(cells, run, EXAM)
+        cells = RC.maybe_trim(cells, run, EXAM, phase)
     tags = arm_tags(phase, cache_name, night)
     groups = arm_backends(cells, l2_on, phase)
     for backend, cs in groups:

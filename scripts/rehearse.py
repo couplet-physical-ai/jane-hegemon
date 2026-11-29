@@ -209,7 +209,18 @@ class Rehearsal:
                "JH_REHEARSE_NIGHT_MIN": str(self.a.night_min), "JH_REHEARSE_NIGHTS": str(self.a.nights)}
         if self.sub:
             env["JH_REHEARSE_LAB_COMMIT"] = self.sub
-        return env
+        return {**env, **self.cap_env()}
+
+    def kind_subs(self) -> dict:
+        v = getattr(self.a, "kind_sub", None) or ""
+        return {k.strip(): s.strip() for k, _, s in (x.partition(":") for x in v.split(",") if x.strip())}
+
+    def cap_env(self) -> dict:
+        """The knobs that change the core's expected counts and so the capped exam digest (pack rehearseExpected), plus
+        the kind substitution: --cap, --cover condition (D111 rule 4 arms), --kind-sub K:S."""
+        return {"JH_REHEARSE_CAP": str(self.a.cap),
+                **({"JH_REHEARSE_COVER": self.a.cover} if getattr(self.a, "cover", None) else {}),
+                **({"JH_REHEARSE_KIND_SUB": self.a.kind_sub} if getattr(self.a, "kind_sub", None) else {})}
 
     # ------------------------------------------------------------------------------------------------ stages
     def preflight(self) -> None:
@@ -261,7 +272,7 @@ class Rehearsal:
         farm = self.farm()
         self.libs_farm()
         dig = {}
-        for k, extra in (("exam", {}), ("rehearsal", {"JH_REHEARSE_CAP": str(self.a.cap)})):
+        for k, extra in (("exam", {}), ("rehearsal", self.cap_env())):
             r = self.sh(["node", "--preserve-symlinks", "--preserve-symlinks-main", farm / "hegemon/core/cli.ts",
                          "domains", "--pack", farm / "jh/pack"], 180, cwd=farm / "jh",
                         env={**self.py_env(), **extra})
@@ -655,7 +666,7 @@ class Rehearsal:
         farm = self.farm()
         r = self.sh(["node", "--preserve-symlinks", "--preserve-symlinks-main", farm / "hegemon/core/cli.ts",
                      "domains", "--pack", farm / "jh/pack"], 180, cwd=farm / "jh",
-                    env={**self.py_env(), "JH_REHEARSE_CAP": str(self.a.cap)})
+                    env={**self.py_env(), **self.cap_env()})
         m = re.search(r"\bexam ([0-9a-f]{16})\b", r.stdout or "")
         if not m:
             raise RuntimeError(f"no exam digest from the pack (rc {r.returncode}): {(r.stderr or r.stdout)[-300:]}")
@@ -903,7 +914,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
                          "JH_RH_STATS": str(farm / "hegemon/core/stats.ts"), "JH_RH_DEV": str(dev),
                          "JH_RH_FAMILIES": str(farm / "jh/pack/families.ts"),
                          "JH_RH_PAIRING": str(farm / "jh/pack/pairing.ts"), "JH_RH_RUN": str(self.run),
-                         "JH_REHEARSE_CAP": str(self.a.cap)})
+                         **self.cap_env()})
         m = re.search(r"^JH-PACK (.*)$", r.stdout or "", re.M)
         parts = []
         ok = True
@@ -964,6 +975,9 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
         if self.sub:
             lines.append(f"lab substituted {self.sub} for {self.lab}: pipeline faults caught, physics and scores not "
                          f"lineage {self.n}'s")
+        for k, s in sorted(self.kind_subs().items()):
+            lines.append(f"kind routing NOT exercised for kind {k}: its cells ran on kind {s} boxes (no box of kind {k} "
+                         "could be started)")
         lines += ["| stage | ran real / shrunk how / skipped why | result | seconds |", "|---|---|---|---|"]
         bad = []
         for r in rows:
@@ -997,6 +1011,10 @@ def main(argv=None) -> int:
     ap.add_argument("--wait-lanes", type=int, default=45, help="with --book: minutes to wait for --min-lanes")
     ap.add_argument("--lab-commit", default=None, help="run the lanes on this lab tree instead of the exam's (printed)")
     ap.add_argument("--cap", type=int, default=24)
+    ap.add_argument("--cover", choices=["condition"], default=None,
+                    help="the scored dev arms also keep one cell per (task, condition) (D111 rule 4 arms; JH_REHEARSE_COVER)")
+    ap.add_argument("--kind-sub", default=None, help="K:S: gpu kind K's cells run on kind S boxes (no box of K could be "
+                    "started; the table's first lines say 'kind routing NOT exercised for kind K')")
     ap.add_argument("--night-min", type=int, default=60,
                     help="the night's wall cap (min); at 25 Jane declined to rehearse (lineage 9 rehearsal, Nov 24)")
     ap.add_argument("--nights", type=int, default=1, help="the round's nights, at most the exam's (D106: one night)")

@@ -105,6 +105,23 @@ class TableRule(unittest.TestCase):
             self.assertTrue(first.startswith("lab substituted 0c2757a for b069f37"))
 
 
+class CoverAndKindSub(unittest.TestCase):
+    def test_knobs_reach_the_lanes_and_the_table_says_so(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = RH.Rehearsal(args(Path(td), cover="condition", kind_sub="6000:4500"))
+            r.table = RH.Table(Path(td))
+            env = r.lane_env()
+            self.assertEqual((env["JH_REHEARSE_COVER"], env["JH_REHEARSE_KIND_SUB"], env["JH_REHEARSE_CAP"]),
+                             ("condition", "6000:4500", "16"))
+            r.table.put("preflight", "real", "ok", 1, True)
+            r.report()
+            self.assertIn("kind routing NOT exercised for kind 6000: its cells ran on kind 4500 boxes",
+                          (Path(td) / "TABLE.md").read_text().splitlines()[0])
+            plain = RH.Rehearsal(args(Path(td)))
+            self.assertNotIn("JH_REHEARSE_COVER", plain.lane_env())
+            self.assertNotIn("JH_REHEARSE_KIND_SUB", plain.lane_env())
+
+
 class CellIsolation(unittest.TestCase):
     """The operator file's lineage-N entry (bwrap, stripped text) reaches a rehearsal's exam at another path."""
 

@@ -160,6 +160,24 @@ class Routing(unittest.TestCase):
                 self.assertEqual(GK.kind_of_type(EX, "g7.8xlarge" if bid == "i-1" else "g7e.4xlarge"), want, k)
         self.assertEqual({r["gpu"] for r in rows}, {M45, M60})
 
+    def test_rehearsal_kind_substitution_runs_6000_cells_on_4500_boxes(self):
+        """jh-l12-rehearse (Nov 29): no 6000 box could be started for the lineage-12 rehearsal; JH_REHEARSE_KIND_SUB
+        "6000:4500" (refused outside a rehearsal) runs the 6000 cells on the 4500 box; without it they wait."""
+        cells = [spec("nominal", 960000 + i, rep=i % 3) for i in range(24)]
+        only45 = [{**box(1, 4), "type": "g7.8xlarge"}]
+        out = self.tmp / "rh"
+        out.mkdir()
+        (out / "REHEARSAL.json").write_text("{}")
+        with mock.patch.dict(os.environ, {"JH_REHEARSE_OUT": str(out), "JH_REHEARSE_KIND_SUB": "6000:4500"}):
+            rows, ops = self._run(EX, cells, only45, gpu_of=lambda b: M45)
+        self.assertEqual(len(rows), 24)
+        self.assertTrue(all(r["valid"] for r in rows))
+        self.assertEqual({bid for _n, bid, _k, _ in ops.launched}, {"i-1"})
+        with mock.patch.dict(os.environ, {"JH_REHEARSE_OUT": "", "JH_REHEARSE_KIND_SUB": "6000:4500"}):
+            with self.assertRaises(Exception):   # outside a rehearsal the knob refuses
+                lanes.JobRun({"id": "j", "cells": cells, "out_dir": str(self.tmp / "o2"), "split": "dev", "phase": "dev-off",
+                              "l2_on": False, **GK.job_keys(EX)}, fleet=FakeFleet([]), ops=FakeOps(lambda: 0.0))
+
     def test_without_the_key_any_box(self):
         cells = [spec("nominal", 960000 + i) for i in range(12)]
         rows, ops = self._run({}, cells, self.boxes())

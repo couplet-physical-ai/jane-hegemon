@@ -1566,6 +1566,10 @@ class JobRun:
             elif scored:
                 self.kinds[k] = str(GK.kind_of_cell(ex, str(jh.get("scenario") or (s.get("floor") or {}).get("scenario")),
                                                     int(s["seed"]), int(jh.get("rep") or 0), l2))
+        if os.environ.get("JH_REHEARSE_KIND_SUB"):   # scripts/rehearse.py only: a kind no box could be started for runs on
+            from stage import rehearsecap as RC  # noqa: PLC0415 - another kind's boxes (refused outside a rehearsal)
+            sub = RC.kind_sub(None)
+            self.kinds = {k: sub.get(v, v) for k, v in self.kinds.items()}
 
     def _box_kind(self, b: dict) -> str | None:
         """The kind a box's lanes may take: its instance type's, unless its recorded GPU model (READY.json `gpu`, the

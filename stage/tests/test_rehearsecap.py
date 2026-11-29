@@ -156,3 +156,61 @@ class Expected(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConditionCover(unittest.TestCase):
+    """JH_REHEARSE_COVER=condition (overseer 11:58Z Nov 29, D111 rule 4 for lineage 12): the scored dev arms keep one cell
+    per (task, condition) whatever the cap; other arms and an unset knob are as before."""
+
+    CELLS = [cell(f"{t}/{c}/{p}", r, 960000 + 20 * i + r) for i, (t, c, p) in enumerate(
+        [(t, c, p) for t, cs in (("P4a", ["nominal", "v1:a", "v1:b", "v2:c", "v2:d", "v2:e"]), ("T461", ["nominal", "v:jam"]),
+                                 ("T570", ["nominal", "v:jam", "v:stacked"]))
+         for c in cs for p in ("reg", "hard")]) for r in (0, 1)]
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        out = Path(self.td.name)
+        (out / "REHEARSAL.json").write_text("{}")
+        self.env = mock.patch.dict(os.environ, {"JH_REHEARSE_OUT": str(out), "JH_REHEARSE_CAP": "4"})
+        self.env.start()
+        os.environ.pop("JH_REHEARSE_COVER", None)
+
+    def tearDown(self):
+        self.env.stop()
+        self.td.cleanup()
+
+    def tc(self, cells):
+        return {tuple(c["scenario"].split("/")[:2]) for c in cells}
+
+    def test_every_task_condition_in_the_scored_dev_arms(self):
+        want = self.tc(self.CELLS)
+        before = RC.maybe_trim(self.CELLS, None, None, "dev-off")
+        self.assertLess(len(self.tc(before)), len(want))           # cap 4: the family subset misses conditions
+        os.environ["JH_REHEARSE_COVER"] = "condition"
+        for ph in ("dev-off", "dev-on"):
+            got = RC.maybe_trim(self.CELLS, None, None, ph)
+            self.assertEqual(self.tc(got), want)                    # every (task, condition) once, nominal included
+            self.assertEqual(len(got), len(want))                   # and no more than one cell each here
+            self.assertTrue(all(c["rep"] == 0 for c in got))        # the lowest (rep, seed) cell of each group
+        self.assertEqual(RC.maybe_trim(self.CELLS, None, None, "g0-guard"), before if False else RC.trim(self.CELLS, 4))
+        self.assertEqual(RC.maybe_trim(self.CELLS, None, None, "day"), RC.trim(self.CELLS, 4))
+
+    def test_bad_value_and_marker(self):
+        os.environ["JH_REHEARSE_COVER"] = "task"
+        with self.assertRaises(RC.RehearsalRefused):
+            RC.cover(None)
+        os.environ["JH_REHEARSE_COVER"] = "condition"
+        os.environ["JH_REHEARSE_OUT"] = "/nonexistent-out"
+        with self.assertRaises(RC.RehearsalRefused):
+            RC.cover(None)
+
+    def test_kind_sub(self):
+        self.assertEqual(RC.kind_sub(None), {})
+        os.environ["JH_REHEARSE_KIND_SUB"] = "6000:4500"
+        try:
+            self.assertEqual(RC.kind_sub(None), {"6000": "4500"})
+            os.environ["JH_REHEARSE_KIND_SUB"] = "6000"
+            with self.assertRaises(RC.RehearsalRefused):
+                RC.kind_sub(None)
+        finally:
+            os.environ.pop("JH_REHEARSE_KIND_SUB", None)

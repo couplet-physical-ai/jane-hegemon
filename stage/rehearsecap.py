@@ -11,6 +11,11 @@ an exam key, never in the exam digest, OFF unless the rehearsal sets them, and r
     JH_REHEARSE_NIGHT_MIN=M      the night's wall cap (night/run.py cap_min) at most M minutes
     JH_REHEARSE_NIGHTS=K         the round's nights (stage/round.py n_nights) at most K (D106: one whole night)
     JH_REHEARSE_BOXES=@FILE      stage.lanes uses only the booked boxes and counts only the rehearsal's own lanes
+    JH_REHEARSE_COVER=condition  the scored dev arms (dev-off, dev-on: the D111 rule-4 'recorded win' arms) also keep one
+                                 cell per (task, condition) of the arm, before the cap (overseer 11:58Z Nov 29, lineage 12:
+                                 every exam condition gets a cell on the exam's lab); unset: the coverage subset as before
+    JH_REHEARSE_KIND_SUB=K:S     stage.lanes routes cells of gpu kind K to boxes of kind S (no box of K could be started;
+                                 the table says 'kind routing NOT exercised for kind K'); unset: every kind as the exam says
 
 Each knob raises (plain message) when the run dir is under /data/jane-hegemon/runs or the marker is missing, so a live
 lineage can never run shrunk or on a substituted lab. `python3 -m stage.rehearsecap expected` prints the counts the
@@ -25,7 +30,9 @@ from pathlib import Path
 
 RUNS = Path("/data/jane-hegemon/runs")
 MARKER = "REHEARSAL.json"
-KNOBS = ("JH_REHEARSE_CAP", "JH_REHEARSE_LAB_COMMIT", "JH_REHEARSE_NIGHT_MIN", "JH_REHEARSE_NIGHTS", "JH_REHEARSE_BOXES")
+KNOBS = ("JH_REHEARSE_CAP", "JH_REHEARSE_LAB_COMMIT", "JH_REHEARSE_NIGHT_MIN", "JH_REHEARSE_NIGHTS", "JH_REHEARSE_BOXES",
+         "JH_REHEARSE_COVER", "JH_REHEARSE_KIND_SUB")
+COVER_PHASES = ("dev-off", "dev-on")   # JH_REHEARSE_COVER=condition: the arms whose rows are D111 rule 4's recorded wins
 
 
 class RehearsalRefused(RuntimeError):
@@ -78,6 +85,32 @@ def night_min(cap_min: int, round_dir: Path | None = None) -> int:
     return max(5, min(int(cap_min), int(v)))
 
 
+def cover(run: Path | None = None) -> str | None:
+    """JH_REHEARSE_COVER: "condition" or None (unset). Any other value refuses."""
+    v = os.environ.get("JH_REHEARSE_COVER", "").strip()
+    if not v:
+        return None
+    guard(run, "JH_REHEARSE_COVER")
+    if v != "condition":
+        raise RehearsalRefused(f"JH_REHEARSE_COVER={v!r}: want 'condition' or unset")
+    return v
+
+
+def kind_sub(run: Path | None = None) -> dict[str, str]:
+    """JH_REHEARSE_KIND_SUB="6000:4500[,K:S]": {K: S}, the gpu kinds a rehearsal routes onto another kind's boxes."""
+    v = os.environ.get("JH_REHEARSE_KIND_SUB", "").strip()
+    if not v:
+        return {}
+    guard(run, "JH_REHEARSE_KIND_SUB")
+    out = {}
+    for x in v.split(","):
+        k, _, s = x.partition(":")
+        if not k.strip() or not s.strip():
+            raise RehearsalRefused(f"JH_REHEARSE_KIND_SUB={v!r}: want K:S[,K:S]")
+        out[k.strip()] = s.strip()
+    return out
+
+
 def nights(n: int) -> int:
     """The round's nights under JH_REHEARSE_NIGHTS (at most the exam's own count)."""
     v = os.environ.get("JH_REHEARSE_NIGHTS", "").strip()
@@ -112,11 +145,12 @@ def _part(c: dict, exam: dict | None) -> str:
     return "known"
 
 
-def trim(cells: list[dict], n: int, exam: dict | None = None) -> list[dict]:
+def trim(cells: list[dict], n: int, exam: dict | None = None, conditions: bool = False) -> list[dict]:
     """A deterministic coverage subset of `cells` (order kept). Always: one cell per task (its profiles alternate so
-    reg and hard both appear), and one per (part), profile and condition family across the arm. Then distinct
-    (task, condition family), (task, profile), (task, condition, profile) groups until `n` cells. Within a group the
-    lowest (rep, seed) cell, so a dev L2-off and L2-on arm pick the same cells where both have them."""
+    reg and hard both appear), and one per (part), profile and condition family across the arm; with `conditions`, one
+    per (task, condition) too. Then distinct (task, condition family), (task, profile), (task, condition, profile)
+    groups until `n` cells. Within a group the lowest (rep, seed) cell, so a dev L2-off and L2-on arm pick the same
+    cells where both have them."""
     if len(cells) <= n:
         return list(cells)
     order = sorted(range(len(cells)), key=lambda i: (int(cells[i].get("rep") or 0), int(cells[i].get("seed") or 0),
@@ -144,6 +178,14 @@ def trim(cells: list[dict], n: int, exam: dict | None = None) -> list[dict]:
         for i in order:
             if key_of(cells[i]) not in have:
                 take(i)
+    # 2b. JH_REHEARSE_COVER=condition (D111 rule 4 arms): every (task, condition) of the arm, at any profile
+    if conditions:
+        seen_tc = {(parts_of(cells[i])[0], parts_of(cells[i])[1]) for i in keep}
+        for i in order:
+            tc = (parts_of(cells[i])[0], parts_of(cells[i])[1])
+            if tc not in seen_tc:
+                seen_tc.add(tc)
+                take(i)
     # 3. more groups, up to n
     for key_of in (lambda c: ("tf", parts_of(c)[0], parts_of(c)[2]), lambda c: ("tp", parts_of(c)[0], parts_of(c)[3]),
                    lambda c: ("tcp", parts_of(c)[0], parts_of(c)[1], parts_of(c)[3])):
@@ -155,10 +197,11 @@ def trim(cells: list[dict], n: int, exam: dict | None = None) -> list[dict]:
     return [cells[i] for i in sorted(keep)]
 
 
-def maybe_trim(cells: list[dict], run: Path | None, exam: dict | None = None) -> list[dict]:
-    """The arm's cells under JH_REHEARSE_CAP (unchanged when it is unset)."""
+def maybe_trim(cells: list[dict], run: Path | None, exam: dict | None = None, phase: str | None = None) -> list[dict]:
+    """The arm's cells under JH_REHEARSE_CAP (unchanged when it is unset); `phase` in COVER_PHASES under
+    JH_REHEARSE_COVER=condition also keeps one cell per (task, condition)."""
     n = cap(run)
-    return cells if n is None else trim(cells, n, exam)
+    return cells if n is None else trim(cells, n, exam, conditions=phase in COVER_PHASES and cover(run) == "condition")
 
 
 def expected(exam: dict, n: int) -> dict:
@@ -169,7 +212,8 @@ def expected(exam: dict, n: int) -> dict:
     dev = R.dev_off_cells(R.known_scenarios("dev", exam), exam["reps"], exam) + (FT.dev_off_cells(exam) if FT.frozen(exam) else [])
     guard_s = R.known_scenarios("guard", exam)
     guard = R.guard_cells(guard_s, exam["reps"])
-    return {"dev": len(trim(dev, n, exam)), "guard": len(trim(guard, n, exam)), "dev_full": len(dev),
+    cond = cover(None) == "condition"
+    return {"dev": len(trim(dev, n, exam, conditions=cond)), "guard": len(trim(guard, n, exam)), "dev_full": len(dev),
             "guard_full": len(guard)}
 
 
