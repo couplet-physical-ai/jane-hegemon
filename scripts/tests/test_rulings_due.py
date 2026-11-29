@@ -193,6 +193,21 @@ class Gate(unittest.TestCase):
             self.assertIn("final", [r["id"] for r in res["rows"]])
             self.assertFalse(res["ok"])
 
+    def test_after_draw_entries_are_asked_after_the_draw_not_at_the_freeze(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "log.md"
+            log.write_text("# log\n")
+            m = {"kind": "manual", "show": "the purge listing after the draw"}
+            obs = [self.ob("purge", "every freeze", m, phase="after-draw"), self.ob("pre", 12, {"kind": "cmd", "cmd": "timeout 5 true"})]
+            res = RD.check(12, "freeze", self.reg(d, obs), log)
+            self.assertEqual([r["id"] for r in res["rows"]], ["pre"])
+            self.assertTrue(res["ok"])
+            res = RD.check(12, "after-draw", self.reg(d, obs), log)
+            self.assertEqual([r["id"] for r in res["rows"]], ["purge"])
+            self.assertFalse(res["ok"])                       # unsigned manual
+        reg = json.loads(REG.read_text())
+        self.assertEqual(entry(reg, "L12-purgedraw").get("phase"), "after-draw")
+
     def test_proof_lint_refuses_unbounded_and_writing_commands(self):
         with tempfile.TemporaryDirectory() as d:
             for c in ("true", "timeout 5 echo x > out.txt", "timeout 5 rm -f x", "timeout 5 git push origin x",

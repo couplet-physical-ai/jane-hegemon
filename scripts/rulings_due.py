@@ -182,7 +182,17 @@ def load_register(path: Path) -> tuple[dict, list[str]]:
 
 
 def selected(o: dict, n: int, at: str) -> bool:
+    """Due at lineage n at this point. An entry with "phase": "after-draw" (its proof exists only once the Vault has
+    drawn: a purge listing of the sealed set, the draw's size) is not asked at the freeze, which runs before the draw,
+    but at `--at after-draw` (selected there as at a freeze)."""
     if (o.get("status") or {}).get("state") == "superseded":
+        return False
+    after = o.get("phase") == "after-draw"
+    if at == "after-draw":
+        if not after:
+            return False
+        at = "freeze"
+    elif after and at == "freeze":
         return False
     due = o.get("due")
     if isinstance(due, int):
@@ -393,7 +403,9 @@ def main(argv=None) -> int:
         return probe(argv[1:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--lineage", type=int, required=True)
-    ap.add_argument("--at", choices=["freeze", "boundary", "final"], default="freeze")
+    ap.add_argument("--at", choices=["freeze", "after-draw", "boundary", "final"], default="freeze",
+                    help="freeze (before the Vault draws; scripts/freeze.sh), after-draw (the entries marked phase "
+                         "after-draw, once the draw and the driver's purge are done), boundary, final")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--register", default=str(REGISTER))
     ap.add_argument("--log", default=str(LOG), help="decision log scanned for uncovered due sentences")
