@@ -7,7 +7,7 @@ import unittest
 from types import SimpleNamespace
 
 from night.run import night_timing
-from night.spool import Rehearsal, rehearsal_progress
+from night.spool import Rehearsal, discordant_record, rehearsal_progress, score_repeated
 
 T = 1_800_000_000.0
 CELLS = [{"scenario": "P4a/nominal/reg", "seed": 940100 + i, "rep": 0} for i in range(4)]
@@ -72,6 +72,27 @@ class Timing(unittest.TestCase):
         r = reh(rows=[{**row(c), "arm": a} for c in CELLS for a in ("new", "old")])
         self.assertEqual(rehearsal_progress(r, 2)["first_pass"], {"orders": 4, "done": 4, "cut": 0})
         self.assertEqual(rehearsal_progress(reh("error", rows=None), 2)["first_pass"], {"orders": 4, "done": 0, "cut": 4})
+
+    def test_discordant_orders_and_start(self):
+        """jh-l12-reclaimflag: the record lists each discordant order (first-pass outcome, runs, the result the night
+        counted, unfinished repeat runs) and the night's start, so the read-out can mark a reclaim's orders reduced."""
+        first = {"new": [row(c, ok=i != 1) for i, c in enumerate(CELLS)],
+                 "old": [row(c, ok=i >= 1) for i, c in enumerate(CELLS)]}
+        disc = CELLS[:2]   # #0 a first-pass win, #1 a first-pass loss
+        r1 = {"new": [row(disc[0]), row(disc[1], cut=True)], "old": [row(disc[0], ok=False), row(disc[1], cut=True)]}
+        wo = {(c["scenario"], c["seed"]): f"WO-{i}" for i, c in enumerate(CELLS)}
+        sc = score_repeated(CELLS, first, [r1], wo, 2)
+        r = reh("cutoff", pass_t0=T + 120, pass_t1=T + 300, repeats_t1=None, repeats_orders=2,
+                rows={**first, "reruns": [r1, None]}, score=sc)
+        d = discordant_record(r, 2)
+        self.assertEqual([(x["seed"], x["first"], x["result"], x["repeats_unfinished"]) for x in d],
+                         [(940100, "win", "win", 2), (940101, "loss", "none", 4)])
+        self.assertEqual(d[0]["runs_new"], ["done", "done"])
+        self.assertEqual(d[1]["runs_old"], ["done", "not run"])
+        tm = night_timing(SimpleNamespace(done=[r]), T, 7230.0, 120, 2, None)
+        self.assertEqual(tm["started_at"], "2027-01-15T08:00:00+00:00")
+        self.assertEqual(tm["rehearsals"][0]["discordant"], d)
+        self.assertEqual(discordant_record(reh("error", score=None), 2), [])
 
 
 if __name__ == "__main__":

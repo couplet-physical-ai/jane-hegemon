@@ -767,6 +767,26 @@ def rehearsal_progress(reh: Rehearsal, rerun: int) -> dict:
                         "skipped_orders": n_rep if reh.repeats_skipped else 0}}
 
 
+def discordant_record(reh: Rehearsal, rerun: int) -> list[dict]:
+    """The night report's discordant orders of a rehearsal (jh-l12-reclaimflag, overseer ruling 18:32Z Nov 29; the record
+    only, never in a response or status.json): per first-pass order where the two libraries disagreed in the done sense,
+    {scenario, seed, first (win / loss), result (the majority outcome the night counted: win / loss / none), runs_new,
+    runs_old (first run, then each repeat that ran), repeats_unfinished (repeat runs of the 2 x rerun that did not
+    finish or never started)}. Read from the score the rehearsal kept, in its cells' order; [] without one."""
+    sc = reh.score if isinstance(reh.score, dict) else {}
+    out = []
+    for c, o in zip(reh.cells, sc.get("orders") or []):
+        fw, fl = o.get("first_win", o.get("win")), o.get("first_loss", o.get("loss"))
+        if not (o.get("discordant") or fw or fl):
+            continue
+        rn, ro = list(o.get("runs_new") or [o.get("new")]), list(o.get("runs_old") or [o.get("old")])
+        ran = sum(s not in (None, "not run") for s in rn[1:] + ro[1:])
+        out.append({"scenario": str(c["scenario"]), "seed": int(c["seed"]), "first": "win" if fw else "loss",
+                    "result": "win" if o.get("win") else "loss" if o.get("loss") else "none", "runs_new": rn,
+                    "runs_old": ro, "repeats_unfinished": max(0, 2 * int(rerun) - ran)})
+    return out
+
+
 @dataclass
 class RehearsalService:
     """Driver side of the spool. `copy_in(inside_path, dst)` copies Jane's library (sandbox path) to a host dir."""

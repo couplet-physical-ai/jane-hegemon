@@ -1534,8 +1534,11 @@ def night_timing(svc, t_start: float, wall_s: float, cap_min: int, rerun: int, l
     """night.json `timing` (jh-l12-basefill, overseer 18:00Z item C; the record only, never in Jane's workspace, a
     response or status.json): when the night finished and, per rehearsal, when it was asked, when its first pass
     started and came back, when its repeat stage came back and when it ended, all in minutes from the night's start
-    (the hard cap's clock), with its first-pass and repeat counts (spool.rehearsal_progress: done / cut / skipped)."""
-    from night.spool import rehearsal_progress
+    (the hard cap's clock), with its first-pass and repeat counts (spool.rehearsal_progress: done / cut / skipped).
+    jh-l12-reclaimflag (overseer ruling 18:32Z Nov 29): also the night's start (UTC, `started_at`) and per rehearsal its
+    discordant orders (spool.discordant_record), so scripts/night_timing.py can match lane losses to the night's window
+    and list the orders a reclaim reduced. Record only, as above."""
+    from night.spool import discordant_record, rehearsal_progress
 
     def m(t):
         return None if t is None else round((float(t) - t_start) / 60.0, 1)
@@ -1546,9 +1549,11 @@ def night_timing(svc, t_start: float, wall_s: float, cap_min: int, rerun: int, l
             continue
         rows.append({"n": r.n, "status": r.status, "decided_at_cap": (r.score or {}).get("decided_at_cap"),
                      "asked_min": m(r.t0), "first_pass_started_min": m(r.pass_t0), "first_pass_done_min": m(r.pass_t1),
-                     "repeats_done_min": m(r.repeats_t1), "ended_min": m(r.t1), **rehearsal_progress(r, rerun)})
+                     "repeats_done_min": m(r.repeats_t1), "ended_min": m(r.t1), **rehearsal_progress(r, rerun),
+                     "discordant": discordant_record(r, rerun)})
     ran = [x for x in rows if x["status"] != "refused"]
-    return {"finish_min": round(float(wall_s) / 60.0, 1), "cap_min": cap_min,
+    started = dt.datetime.fromtimestamp(float(t_start), dt.timezone.utc).isoformat(timespec="seconds")
+    return {"started_at": started, "finish_min": round(float(wall_s) / 60.0, 1), "cap_min": cap_min,
             "deciding_rehearsal": last.n if last is not None else None,
             "first_pass_cut": sum(x["first_pass"]["cut"] for x in ran),
             "repeat_cells_cut": sum(x["repeats"]["cut"] for x in ran),
