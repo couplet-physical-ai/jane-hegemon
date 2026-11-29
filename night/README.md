@@ -63,6 +63,14 @@ res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehear
   (the first part's `.agent` files moved to `*.1`, no second relay). Without the key nothing changes (the night
   record, its events and every isolation call byte for byte). Replay on recorded nights: `night/resumereplay.py`.
   Tests: `tests/test_resume_once.py`.
+- Clock lines. With `rule.clock_lines = true` (lineage 12+, overseer ruling Nov 29 12:45Z; `night/clock.py`; needs
+  `tz`, `local_end` and `hard_cap`) every line `bin/rehearse` prints for Jane (sent / waiting, the answer's first line,
+  no answer yet, `--wait`, `--status`) carries `now HH:MM, NN min left`: the real clock in the night's zone and the
+  whole minutes (rounded down) to the hard cap's deadline, both written into the client when the night writes it (the
+  devbox sandbox, a night box and a resumed session run the same file). The README's end line names the zone and the
+  start, and one sentence says that bash commands sent together in one message run at the same time (lineage 11:
+  parallel `sleep 295; date` calls read as lost time). Every new string passes `veil.logs.hits` (fail closed). Without
+  the key the README, `bin/rehearse` and every line byte for byte as before. Tests: `tests/test_clock_lines.py`.
 - `driver` (operator knobs): `floor_root` (default `/data/floor`), `runtime` (lab_repo, lab_commit, openyam_repo, venv,
   phi_dir, r18_weights), `wo_map` (default `<run>/veil/work-orders.json`), `train_min` (940100), `day`, `network`,
   `keep_night_dir`, `agent_cmd`/`test_cmd` (tests only).
@@ -86,6 +94,7 @@ res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehear
 | `run.py` | the driver: workspace, Jane (phi), rehearsal service, ship rule, unit checks, lint, outputs, events |
 | `sandbox.py` | user `jane`, bubblewrap command, the staged runtime under `/data/floor/rt/<key>`, the gateway relay |
 | `spool.py` | the `rehearse` client (in the workspace) and the driver's service |
+| `clock.py` | exam `night.clock_lines`: the clock in the client's lines and the README's end paragraph |
 | `../veil/logs.py` | shift dirs -> veiled shift logs (work orders, shift clock, outcomes, digest), the workspace writer |
 | `../veil/reading.py`, `../veil/code.py` | the library reading copy and API references (comments/docstrings stripped) |
 | `VEIL_DEBT.md` | what Jane can still read that the Veil could not scrub |

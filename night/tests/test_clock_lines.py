@@ -108,6 +108,11 @@ class Key(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "clock_lines true with tz, local_end and hard_cap"):
             night_rule({**ON, "hard_cap": False})
 
+    def test_lineage11_night_plus_the_key(self):
+        """Lineage 11's whole committed night block (GPU, look refresh, stations, Rust, resume) takes the key unchanged."""
+        full = json.loads((REPO / "pack" / "exams" / "lineage-11.json").read_text())["night"]
+        self.assertEqual(night_rule({**full, "clock_lines": True}), {**night_rule(full), "clock_lines": True})
+
     def test_absent(self):
         for n in range(3, 12):
             e = json.loads((REPO / "pack" / "exams" / f"lineage-{n}.json").read_text())
@@ -131,8 +136,8 @@ class Readme(unittest.TestCase):
     def test_end_block(self):
         t = readme(3, 40, {}, "17:21", 120, night_rule(ON), start="15:21")
         want = ("\nThe night ends at 17:21 (America/New_York time, 120 minutes from the start at 15:21). `date` shows the "
-                "same clock, and\nevery `rehearse` message gives the time now and the minutes left. Every command you "
-                "run has a timeout.\nBash commands you send together in one message run at the same time, not one after "
+                "same clock,\nand `rehearse` prints the time now and the minutes left with each request, answer and "
+                "status. Every command you run\nhas a timeout.\nBash commands you send together in one message run at the same time, not one after "
                 "another: three `sleep 295`\nsent together all end about 5 minutes later, not 15.\nStop a job you started "
                 "in the background by its pid")
         self.assertIn(want, t)
@@ -140,6 +145,14 @@ class Readme(unittest.TestCase):
         off = readme(3, 40, {}, "17:21", 120, night_rule(BASE))
         self.assertEqual(t.replace(CL.readme_end("17:21", "15:21", TZ, 120), OLD_END.format(e="17:21", m=120)), off)
         self.assertEqual(lint(t.replace("learning.novel.judges", "")), [])
+        self.assertEqual(hits(t.replace("learning.novel.judges", "")), [])
+
+    def test_rust_readme_keeps_the_block(self):
+        """A Rust night (night.library, D56): jlbuild.readme rewrites its three paragraphs, the end block stays."""
+        from night import jlbuild as JL
+        rule = night_rule({**ON, "rerun_discordant": 2, "ship_floor": 2, "library": {"lang": "rust"}})
+        t = JL.readme(readme(3, 40, {}, "17:21", 120, rule, start="15:21"), 3, rule["library"], JL.tests_cap({}))
+        self.assertIn("\n" + CL.readme_end("17:21", "15:21", TZ, 120) + "\n", t)
         self.assertEqual(hits(t.replace("learning.novel.judges", "")), [])
 
     def test_needs_the_start(self):

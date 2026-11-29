@@ -9,9 +9,9 @@ its night clock was not real. It is: the workspace's `date` is the wall clock in
 README gives the night's real end (night/run.py night_end_text, `night.local_end`). With the key:
 
 (a) The README's end line names the zone and the start: "The night ends at 17:21 (America/New_York time, 120 minutes
-    from the start at 15:21)." and says that `date` shows the same clock and that every `rehearse` message gives the
-    time now and the minutes left. A file written once cannot say "now", so the README gives the start and the end; the live clause is
-    in the tool lines below.
+    from the start at 15:21)." and says that `date` shows the same clock and that `rehearse` prints the time now and
+    the minutes left with each request, answer and status. A file written once cannot say "now", so the README gives
+    the start and the end; the live clause is in the tool lines below.
 (b) One README sentence: bash commands sent together in one message run at the same time (phi runs the tool calls of
     one assistant message in parallel), so several `sleep` calls sent together all end together. Nothing serialises
     Jane's calls.
@@ -111,8 +111,8 @@ def hhmm(t: float, tz: str) -> str:
 def readme_end(ends: str, start: str, tz: str, minutes: int) -> str:
     """(a) + (b): the README's last paragraph's opening (night/run.py readme replaces its end line with it)."""
     return check_text(f"The night ends at {ends} ({tz} time, {minutes} minutes from the start at {start}). `date` "
-                      f"shows the same clock, and\nevery `rehearse` message gives the time now and the minutes left. "
-                      f"Every command you run has a timeout.\n{TOGETHER}", "README end")
+                      f"shows the same clock,\nand `rehearse` prints the time now and the minutes left with each request, "
+                      f"answer and status. Every command you run\nhas a timeout.\n{TOGETHER}", "README end")
 
 
 def client(text: str, ends: float, tz: str) -> str:

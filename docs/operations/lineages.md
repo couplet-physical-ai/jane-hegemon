@@ -537,6 +537,16 @@ conformance row of the D122 key set (`stage/l11keys.py`) refuses a lineage-11 ex
 it. Each resume is one `note` event (`actor: night`) and `night.json` `resume`; the generation reports read them with
 `night_markers.py` (its resume column; `--resume-wins W` replays the rule on nights without the key).
 
+### The time in Jane's night tools (lineage 12+, exam `night.clock_lines`)
+
+Overseer ruling of Nov 29 12:45Z (diag/simclass-l11.md: in lineage 11 Jane wrote 13 times in 12 of 52 nights that its
+night clock was not real, after misjudging how much time had passed). With `"clock_lines": true` in the exam's `night`
+block (it needs `tz`, `local_end` and `hard_cap`), every line the `rehearse` client prints carries `now HH:MM, NN min
+left` (the real clock in the night's zone, the minutes to the hard cap's deadline), and the night README's end line
+names the zone and the start and says that bash commands sent together in one message run at the same time. The key
+freezes `night/clock.py` into the digest (`pack.ts` `clockLinesFiles`). Absent key: the night byte for byte as before
+(lineages 1-11).
+
 ### Voiding a round, and carrying it (D92)
 
 An instrument defect that decided a round is ruled by the operator in `runs/lineage-N/rounds/<cand>/instrument-void.json`
