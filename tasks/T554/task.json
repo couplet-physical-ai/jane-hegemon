@@ -551,5 +551,11 @@
   "passed": false,
   "dropped": "learnability failed (v1 teacher: nominal/reg 0/4, nominal/hard 2/4, v:jam 0/4 + 0/4, v:stacked 4/4 + 4/4; misses 'not seated'), and its room (tile merchant's back store) was not admitted (T550 pooled 8/5): no v2, no reference, no canary"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "bit_box",
+   "label_box"
+  ]
+ }
 }

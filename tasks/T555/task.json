@@ -419,5 +419,10 @@
   "passed": false,
   "dropped": "withdrawn without a canary window: its room (hotel linen-and-amenities store after hours) was not admitted (T551 pooled 9/5); box part stopped during the teacher check"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "refill_box"
+  ]
+ }
 }

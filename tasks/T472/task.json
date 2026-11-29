@@ -717,5 +717,11 @@
   "passed": false,
   "dropped": "veil_canary failed"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "carton_blue",
+   "carton_red"
+  ]
+ }
 }

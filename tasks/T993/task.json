@@ -3134,5 +3134,13 @@
   },
   "passed": false,
   "dropped": "veil_canary failed"
+ },
+ "pad_pairs": {
+  "paper": [
+   "fuse_box",
+   "reject_box",
+   "sensor_box",
+   "timer_box"
+  ]
  }
 }

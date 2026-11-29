@@ -2785,5 +2785,11 @@
   "cells": "validation offsets +16,+17 x reg,hard per condition",
   "v:tool_moved": "n 4: won with Jane calls 3, won with 0 calls 0, lost with calls 1, lost with 0 calls 0: reaches Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f5-s2-20261124T073352Z, box i-0c7b4c12aa47986e6)",
   "v:blocked": "n 4: won with Jane calls 4, won with 0 calls 0, lost with calls 0, lost with 0 calls 0: reaches Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f5-s2-20261124T083312Z, box i-0996adfdaa0cda44a)"
+ },
+ "pad_pairs": {
+  "paper": [
+   "staple_box",
+   "tag_box"
+  ]
  }
 }

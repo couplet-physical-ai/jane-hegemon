@@ -768,5 +768,10 @@
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "fddd7a684dfd5303ad6c2ab3a94435982dfa0480db9830bc5b3a04f8b63700bf",
   "realism4": "b85b8ddab05d1d15496e4b27391ddd6eccafe3f578789f66d1a0979cff1d3de3"
+ },
+ "pad_pairs": {
+  "paper": [
+   "clip_carton"
+  ]
  }
 }

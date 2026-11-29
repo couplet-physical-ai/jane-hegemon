@@ -625,5 +625,10 @@
    "at": "2026-11-18T23:36Z"
   }
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "crucible_box"
+  ]
+ }
 }

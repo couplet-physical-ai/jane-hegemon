@@ -688,5 +688,10 @@
   },
   "passed": false,
   "dropped": "learnability failed; veil_canary failed"
+ },
+ "pad_pairs": {
+  "paper": [
+   "fan_box"
+  ]
  }
 }

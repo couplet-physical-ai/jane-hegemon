@@ -3056,5 +3056,11 @@
   "box": "i-0c7b4c12aa47986e6 (jh-jh-era2-pool-2, g6e.8xlarge ap-northeast-1)",
   "v:moved": "n 4: won with Jane calls 4, won with 0 calls 0, lost with calls 0, lost with 0 calls 0: reaches Jane",
   "v:taken": "n 4: won with Jane calls 0, won with 0 calls 4, lost with calls 0, lost with 0 calls 0: does not reach Jane (absorbed by the library: L1 RETRY_STAGE / REPLAN_TO_OBSERVED)"
+ },
+ "pad_pairs": {
+  "paper": [
+   "clip_carton",
+   "cord_box"
+  ]
  }
 }

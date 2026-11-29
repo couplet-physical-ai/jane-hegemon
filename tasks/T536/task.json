@@ -875,5 +875,11 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "pad_pairs": {
+  "paper": [
+   "glove_box",
+   "tissue_box"
+  ]
+ }
 }

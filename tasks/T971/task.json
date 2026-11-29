@@ -735,5 +735,10 @@
   },
   "passed": false,
   "dropped": "reference failed; veil_canary failed"
+ },
+ "pad_pairs": {
+  "paper": [
+   "spray_box"
+  ]
  }
 }

@@ -2872,5 +2872,10 @@
   "v:shut_blocked": "n 8: won with Jane calls 2, won with 0 calls 0, lost with calls 6, lost with 0 calls 0: reaches Jane (same run); won cells: RETRY_STAGE, Jane REPLAN_TO_OBSERVED, Jane REGRASP (right door), then the carton cleared on the library's REPLAN_TO_OBSERVED and the left door swung; two-stop cell kept (Hegemon 06:09Z rule: won at least once)",
   "note": "stop sentence of t832_v2 (06:55Z). The first help-on run with the older sentence (cal/era2-l11h-f3-20261125T062421Z) won 0 of 8 (Jane REPLAN_TO_OBSERVED / GIVE_UP). Condition v:blocked (cut, the seed wins it help off 4 of 4) is not in this record.",
   "help_off": "lineage 10 seed, help off (cal/era2-l11h-f3-20261125T061728Z, and 070004Z with the current sentence): nominal 8/8, v:shut 0/8, v:shut_blocked 0/8 (RETRY_STAGE, REPLAN_TO_OBSERVED, GIVE_UP; kit:other_door withheld every attempt); cut v:blocked 4/4"
+ },
+ "pad_pairs": {
+  "paper": [
+   "clip_box"
+  ]
  }
 }

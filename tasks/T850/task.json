@@ -2824,5 +2824,11 @@
   ],
   "v:reversed": "n 8: won with Jane calls 2, won with 0 calls 0, lost with calls 6, lost with 0 calls 0: reaches Jane (the library's L1 answers RETRY_STAGE, the stop then reaches Jane; only REGRASP restores it)",
   "v:reversed_in_front": "n 8: won with Jane calls 5, won with 0 calls 0, lost with calls 3, lost with 0 calls 0: reaches Jane (two stops: L1 RETRY_STAGE on the reversed stick, Jane's REGRASP turns it, then L1's REPLAN_TO_OBSERVED restores the reach-behind; every win had both)"
+ },
+ "pad_pairs": {
+  "paper": [
+   "endpaper_box",
+   "eyelet_box"
+  ]
  }
 }

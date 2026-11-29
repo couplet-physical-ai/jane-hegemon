@@ -2685,5 +2685,10 @@
    "v:quarter_right": "the same, barcode end to the right",
    "v:reversed": "a reel box put back the wrong way round"
   }
+ },
+ "pad_pairs": {
+  "paper": [
+   "carton"
+  ]
  }
 }

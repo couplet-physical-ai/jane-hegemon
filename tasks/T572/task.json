@@ -705,5 +705,10 @@
   "passed": false,
   "dropped": "D86/D69: both canary windows instrument-degraded (the task arm lost 13.3 % of its answers in each, over the 10 % bar: the model refuses on the night slide's nominal probe frames, nominal-hard-17 in both windows); reviewed counts T 4 vs Cd 3 (W1, C1) and T 2 vs Cd 5 (W2, C2) would pool 6 vs 8, but neither window is usable, and two more windows would take the trickle past its budget; no third window (as T496). The room is not judged by this task; T562 keeps its verdict"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "caddy_carton"
+  ]
+ }
 }

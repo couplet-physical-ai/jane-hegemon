@@ -826,5 +826,11 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "pad_pairs": {
+  "paper": [
+   "sensor_box",
+   "timer_box"
+  ]
+ }
 }

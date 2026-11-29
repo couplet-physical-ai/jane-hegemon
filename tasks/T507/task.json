@@ -820,5 +820,11 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "pad_pairs": {
+  "paper": [
+   "card_box",
+   "label_box"
+  ]
+ }
 }

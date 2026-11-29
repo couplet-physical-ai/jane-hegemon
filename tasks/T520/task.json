@@ -732,5 +732,11 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "pad_pairs": {
+  "paper": [
+   "label_pack",
+   "strip_box"
+  ]
+ }
 }

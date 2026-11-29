@@ -493,5 +493,11 @@
   "passed": false,
   "dropped": "dressing level 2 (D55, iteration 2): check 2 failed with the D58 restore key: champion 0.0 (11 finished episodes, every one gt_fail chain_off_the_bench; the other 5, all nominal, held at the pre-grasp until the time limit, counted as failures: 0/16). The hold frames show the setting's own warm-lit oiled butcher-block bench and pegboard (scene content, no dressing object in view), so the scene stands; not re-tuned. Teacher 1.0 on every scenario, seed check ok. No canary (champion outside the window)."
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "chain_box",
+   "tube_box"
+  ]
+ }
 }

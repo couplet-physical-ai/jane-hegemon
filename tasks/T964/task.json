@@ -1158,5 +1158,29 @@
   "cells": "validation offsets +16,+17 x reg,hard per condition",
   "v:spread": "n 4: won with Jane calls 0, won with 0 calls 0, lost with calls 4, lost with 0 calls 0: does not reach Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f6-s2-20261124T091210Z, box i-0c7b4c12aa47986e6)",
   "v:strays": "n 4: won with Jane calls 0, won with 0 calls 0, lost with calls 4, lost with 0 calls 0: does not reach Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f6-s2-20261124T091210Z, box i-0c7b4c12aa47986e6)"
+ },
+ "pad_pairs": {
+  "paper": [
+   "cube_01",
+   "cube_02",
+   "cube_03",
+   "cube_04",
+   "cube_05",
+   "cube_06",
+   "cube_07",
+   "cube_08",
+   "cube_09",
+   "cube_10",
+   "cube_11",
+   "cube_12",
+   "cube_13",
+   "cube_14",
+   "cube_15",
+   "cube_16",
+   "cube_17",
+   "cube_18",
+   "cube_19",
+   "cube_20"
+  ]
  }
 }

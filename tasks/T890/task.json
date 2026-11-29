@@ -3146,5 +3146,12 @@
   "run": "/data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f9-s2c-20261124T120553Z",
   "box": "i-0c7b4c12aa47986e6 (jh-jh-era2-pool-2, g6e.8xlarge ap-northeast-1)",
   "v:turned": "n 4: won with Jane calls 3, won with 0 calls 0, lost with calls 1, lost with 0 calls 0: reaches Jane"
+ },
+ "pad_pairs": {
+  "paper": [
+   "balm_box",
+   "clip_box",
+   "tack_box"
+  ]
  }
 }

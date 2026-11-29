@@ -623,5 +623,11 @@
    "n": 24
   },
   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T952/20261123T2253Z"
+ },
+ "pad_pairs": {
+  "paper": [
+   "cone_box",
+   "tag_box"
+  ]
  }
 }

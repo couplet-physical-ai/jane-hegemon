@@ -667,5 +667,10 @@
   "passed": false,
   "dropped": "room not admitted: the stationery wholesaler's pick shelf failed on its first task (T534 D86 pooled 9 vs 6); W1 6 vs 3 (C2) recorded; withdrawn without a second window (as T513, T529)"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "ink_box"
+  ]
+ }
 }

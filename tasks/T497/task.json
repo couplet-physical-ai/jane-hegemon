@@ -465,5 +465,10 @@
   "passed": false,
   "dropped": "D83 reference: 15 valid cells < 16 (nominal cell s960036 ran past the 2400 s wall clock in two reference runs: the reference library pushes the carton in ~15 mm steps and never reaches the stop); 7/15 = 0.47 otherwise; not canaried; its room (R2, maintenance crib) also lost its second task T500 to the pooled canary (11/8)"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "filter_carton"
+  ]
+ }
 }

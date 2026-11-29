@@ -496,5 +496,10 @@
   "passed": false,
   "dropped": "not canaried: its room (R11, theatre props store after hours, new) failed on its first task T524 (D86 pooled 12 vs 6: W1 6 vs 2 on C1, W2 6 vs 4 on C2), so the room is not admitted (first-time contract, Phase A; ft-tasks-11 brief: a new room is admitted on its first task's D86 pooled verdict); box part passed (teacher nominal 1.0, v:tipped 1.0/0.5; reference 0.50; phantom 0 %; luma 76)"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "haze_box"
+  ]
+ }
 }
