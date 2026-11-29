@@ -1387,7 +1387,7 @@ def text_report(r: dict) -> str:
     if r.get("never_held"):
         from stage import neverheld as NH  # noqa: PLC0415
         out.append("  never-held check (first-time and carried tasks against every earlier lineage):")
-        out += ["  " + x for x in NH.table(r["never_held"])]
+        out += ["  " + x for x in NH.table_ids(r["never_held"])]   # the plan's own pre-draw report (not the freeze log)
     if r.get("withdrawn_after_draw"):
         out.append(f"  WITHDRAWN AFTER THE DRAW (none expected from lineage {KEEP_OUT_FROM} on): "
                    f"{', '.join(r['withdrawn_after_draw'])}")

@@ -23,7 +23,17 @@ carries a never-scored sealed task, D44); (3) no later lineage listed it as firs
 was never in K's first_time.dev.
 
     python3 -m stage.neverheld --exam pack/exams/lineage-11.json --lineage 11 [--root /data/jane-hegemon] [--json]
-exit 0 every first-time task (first_time.tasks and first_time_carry.tasks) passes, 2 a hit (the table says where).
+        [--private FILE]
+exit 0 every first-time task (first_time.tasks and first_time_carry.tasks) passes, 2 a hit.
+
+It prints COUNTS ONLY, never a task id (D132 rule 1 and its 16:59Z correction: scripts/freeze.sh sends this output to
+runs/lineage-N/freeze.log, which the run dir keeps and whose tail the driver copies into BLOCKED; before the draw the
+first-time set includes the tasks the Vault is about to seal, and the carried never-scored held-out ones): the counts by
+verdict, and on a hit the refusal with the count. The per-task table (ids and where each was held) goes only to
+--private FILE, written mode 0600 and never under ROOT/runs; its reader is Hegemon, when the check refuses and the exam
+must be fixed. freeze.sh passes no --private: nothing at the freeze writes an id. table() is counts only too;
+table_ids() is the per-task view, which only scripts/era2.py plan (Hegemon's own pre-draw plan output, not a run-dir
+log) asks for.
 """
 from __future__ import annotations
 
@@ -40,6 +50,7 @@ NEVER_HELD_FROM = 11
 REPO = Path(__file__).resolve().parents[1]
 D44_CARRY = re.compile(r"(\d+) never-scored held-out task\(s\) carried as first-time \(D44\)")
 WITHDRAWAL = ("withdrawn", "reserve:")
+VERDICTS = ("never held", "carried, never scored", "HELD")
 
 
 def _ids(d) -> set[str]:
@@ -184,7 +195,45 @@ def exam_first_time(exam: dict) -> list[str]:
 
 
 def table(v: dict[str, dict]) -> list[str]:
+    """The table any log may carry: counts by verdict, NO id (D132 rule 1; register D132-freezelog's proof calls this)."""
+    c = counts(v)
+    return [f"  {len(v)} first-time task(s): " + ", ".join(f"{k} {c[k]}" for k in c)]
+
+
+def table_ids(v: dict[str, dict]) -> list[str]:
+    """Per task, WITH its id: only scripts/era2.py plan's own pre-draw report asks for it, never the freeze."""
     return [f"  {t}: {r['verdict']}: " + "; ".join(r["where"]) for t, r in v.items()]
+
+
+def counts(v: dict[str, dict]) -> dict[str, int]:
+    """{verdict: n} over VERDICTS (+ any other verdict string), no id."""
+    c = {k: 0 for k in VERDICTS}
+    for r in v.values():
+        c[r["verdict"]] = c.get(r["verdict"], 0) + 1
+    return c
+
+
+def count_lines(v: dict[str, dict], n: int) -> list[str]:
+    """The printed summary: counts only (D132 rule 1: no id in a log the run dir keeps)."""
+    return [f"never-held check, lineage {n} (counts only, no id: D132):"] + table(v)
+
+
+def write_private(path: Path, payload: dict) -> None:
+    """The per-task table to a 0600 file (created 0600; an existing file is truncated and set to 0600 first)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        os.write(fd, (json.dumps(payload, indent=1) + "\n").encode())
+    finally:
+        os.close(fd)
+
+
+def _under(p: Path, d: Path) -> bool:
+    try:
+        p.resolve().relative_to(d.resolve())
+        return True
+    except ValueError:
+        return False
 
 
 def main(argv=None) -> int:
@@ -193,8 +242,11 @@ def main(argv=None) -> int:
     ap.add_argument("--lineage", type=int, required=True)
     ap.add_argument("--root", default=os.environ.get("JH_ROOT", "/data/jane-hegemon"))
     ap.add_argument("--repo", default=str(REPO))
-    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--json", action="store_true", help="the counts as JSON (still no id)")
+    ap.add_argument("--private", type=Path, help="write the per-task table (ids) here, mode 0600; never under ROOT/runs")
     a = ap.parse_args(argv)
+    if a.private is not None and _under(a.private, Path(a.root) / "runs"):
+        ap.error("--private: never under ROOT/runs (a file the run dir keeps; D132 rule 1)")
     if a.lineage < NEVER_HELD_FROM:
         print(f"never-held check: lineage {a.lineage} < {NEVER_HELD_FROM}: not applied")
         return 0
@@ -205,10 +257,15 @@ def main(argv=None) -> int:
         print(f"refused: never-held check could not read the exam history: {e}", file=sys.stderr)
         return 2
     held = [t for t, r in v.items() if r["held"]]
-    print(json.dumps(v, indent=1) if a.json else "\n".join(
-        [f"never-held check, lineage {a.lineage} ({len(v)} first-time task(s)):"] + table(v)))
+    if a.private is not None:
+        write_private(a.private, {"lineage": a.lineage, "verdicts": v})
+    print(json.dumps({"lineage": a.lineage, "first_time": len(v), "counts": counts(v)}, indent=1) if a.json
+          else "\n".join(count_lines(v, a.lineage)))
+    if a.private is not None:
+        print(f"per-task table (ids): {a.private} (mode 0600)")
     if held:
-        print(f"refused: first-time task(s) held by an earlier lineage: {', '.join(held)}", file=sys.stderr)
+        print(f"refused: {len(held)} first-time task(s) held by an earlier lineage (ids not printed, D132 rule 1; "
+              f"the per-task table: rerun with --private FILE, a 0600 file outside ROOT/runs)", file=sys.stderr)
         return 2
     return 0
 
