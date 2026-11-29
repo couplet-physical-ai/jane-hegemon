@@ -441,7 +441,12 @@
     "state": "manual",
     "evidence": ""
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "scripts/canary_log.py:52-53, 116-117, 172-177, 355 (rule void-v1: a window the instrument could not read is recorded 'void', LOST_MAX), unchanged since lineage 11's evidence row (diag/rulings-due-l11-evidence.md:20); era2/canary-log.tsv: 117 rows carry void"
+   },
    "also_quotes": [
     "- **What it replaces.** The T### precedent (two degraded windows = not admitted and not validated again), from lineage 10 on."
    ]
@@ -561,7 +566,12 @@
     "state": "manual",
     "evidence": ""
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "scratch/jh-l12-exam/lineage-12.plan-only.json:594 sense_touch.hard = wrist F/T bias / drift / noise / spikes / dropout / lag (kept by l12_keys.py; written by scripts/era2.py:1225-1229); scratch/jh-l12-exam/plan4-write.txt:55 'wrist sensor faults, hard: ...'"
+   }
   },
   {
    "id": "D99-growth",
@@ -812,7 +822,12 @@
     "state": "manual",
     "evidence": ""
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "night/jlbuild.py:1153-1261 (D93 lab-check step 4 replay; unsure counts per order, /tmp/lab-check.unsure.txt), unchanged since lineage 11's evidence row (diag/rulings-due-l11-evidence.md:24)"
+   }
   },
   {
    "id": "D-revisit4",
@@ -914,7 +929,12 @@
     "state": "historical",
     "evidence": "historical: due at an ended lineage; not re-verified by this worker"
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "lineages/COMPONENTS.md:167-169 (lineage 5 gen 2 combinations with includes) and :188-190 (combination declarations still recorded in lineages 10-11)"
+   }
   },
   {
    "id": "D-budget",
@@ -1288,7 +1308,12 @@
     "state": "manual",
     "evidence": "D129 does not name it among lineage 11's freeze contents; not found as done"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "traced: l12-world/L12-NOTES.md:24-29 (the renderer hands a frame over 3-5 renders late under GPU load; FRESH_DISCARD 4 sits on that edge), l12-world/L12-NOTES.md:44-50 (Jev's wall-clock schedule); the fix is world-side at lineage 13: l12-world/L12-NOTES.md:57 'L13 world items: clocks (overseer-ruled 03:58Z Nov 29)', diag/l12-set-cost.md:521"
+   },
    "also_quotes": [
     "**Lineage 11, first in line:** the trace of why one seed on one box still differs under the paused boot"
    ]
@@ -1461,9 +1486,9 @@
     "show": "lineage 10's flips_from_repeat.py table and lineage 11's tolerances"
    },
    "status": {
-    "as_of": 11,
-    "state": "manual",
-    "evidence": ""
+    "as_of": 12,
+    "state": "closed",
+    "reason": "historical (Hegemon 11:50Z Nov 29): lineage 11 ended; its tolerances came from D127 ruling 9 without the table (L11 signed list item 11); lineage 12's come from D134 item 1's recheck (scratch/jh-l12-recheck/l12recheck.py)"
    },
    "signed": null
   },
@@ -1803,7 +1828,12 @@
     "state": "not due at 11",
     "evidence": "the held kind across 11->12 is not proven (D129 'Not proven')"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "lineage 11's era2.held (17): 3 are lineage 12 first-time tasks (scratch/jh-l12-exam/plan4-write.txt:6), 8 stay READY in the pool (plan4-write.txt:2 family 0 'ready 11', 3 picked), 6 wait in lineage 11's first_time_carry, which the boundary carries into lineage 12 and trims (l12-world/exam.md:44-47; plan4-write.txt:26-43 lists them as carried); none is kept out for lineage 12: scripts/lineages.py:756-773 exam_kept_out counts an era2.held entry only for its own lineage (11), :3536-3543 ready_pool, :776-801 drop_kept_out; the lineage-12 exam has no era2.held / withdrawn and reserve {}"
+   },
    "also_quotes": [
     "- **Held for lineage 11 only** (17; `era2.held`): lineage 10's five sealed tasks T### T### T### T### T### (never scored), T###, and the eleven of item 23.",
     "stay unseen for lineage 12"
@@ -1876,7 +1906,12 @@
     "state": "not due at 11",
     "evidence": ""
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "docs/decisions/index.md:8579-8580 D134 item 9 (nights_max 2 set by hand in the capacity plan); scripts/capacity_plan.py:114 still sizes nights_max from candidates x nights"
+   }
   },
   {
    "id": "D129b-day",
@@ -1925,7 +1960,12 @@
     "state": "ruled for 12: one day per arm (overrides D130 r7 for lineage 12)",
     "evidence": "overseer 10:40Z Nov 29 item 2 (diag/l12-set-cost.md:552): 'by recorded ruling': D134 not yet in the log"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "docs/decisions/index.md:8559-8561 D134 item 2 (one day per arm in lineage 12, overriding D130 ruling 7 for this lineage only; k-day arms built for lineage 13); 9ecb7896"
+   },
    "proof_note": "the old proof grepped scratch/jh-gap-l12/keys-ruled.lineage-12.json; the L12 chain (l12-world/exam.md s7) uses scratch/jh-l12-exam/keys-ruled.l12.json and l12_keys.py refuses a day_design value: origin/main has no key and no reader (exam.md s3d)"
   },
   {
@@ -2097,9 +2137,9 @@
     "show": "gap-step5.sh output: share of draws outside the band, worst draw, count by extreme draws"
    },
    "status": {
-    "as_of": 11,
-    "state": "not due at 11",
-    "evidence": ""
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 item 1: lineage 12's night count is the ruled reading C (n 14, sigma_N 0.023, the shortfall stated); the D127 band over draws was lineage 11's design (Hegemon 11:50Z Nov 29)"
    },
    "signed": null
   },
@@ -2123,7 +2163,12 @@
     "state": "not due at 11",
     "evidence": "not built (waits for the lineage-12 design)"
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "lineage 12's recheck scratch/jh-l12-recheck/l12recheck.py, keys scratch/gap/l12_keys.py, ruled values scratch/jh-l12-exam/keys-ruled.l12.json; the write chain's end-to-end dry run 11:11-11:13Z: scratch/jh-l12-write/dry-l12.json, dry-keys.out, recheck-dry.txt ('run 50 s'), conformance confrun/conformance/l12-dry2.json (ok true)"
+   }
   },
   {
    "id": "GP12-r6",
@@ -2216,17 +2261,18 @@
    "who": "Hegemon",
    "due": 12,
    "scope": "once",
-   "what": "start the D83 reference arm (and the retention run) at lineage start to fill the day-phase hole (driver change)",
+   "what": "the D83 reference arm (and the retention run) at lineage 12's start: started by hand at the boundary (Hegemon 11:50Z Nov 29: the driver change waits for lineage 13; scripts/lineages.py is push-locked)",
    "proof": {
     "kind": "manual",
-    "show": "the driver change and its test"
+    "show": "stage/refarm.py started for lineage 12 at its start (unit / log) and F_ref's record path"
    },
    "status": {
     "as_of": 11,
     "state": "not due at 11",
     "evidence": ""
    },
-   "signed": null
+   "signed": null,
+   "phase": "after-draw"
   },
   {
    "id": "L12-freezecap",
@@ -2338,9 +2384,9 @@
     "show": "archive.sh pass lines without lane-scheduler state re-uploads; attempt log names"
    },
    "status": {
-    "as_of": 11,
-    "state": "not due at 11",
-    "evidence": ""
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "Hegemon 11:50Z Nov 29: housekeeping, not a freeze gate (the fast pass re-uploads fleet/status-cron.log, ~70 MB per 15 min: S3 I/O only, no correctness or exposure); the exclude goes in with the next scripts/archive.sh change"
    },
    "signed": null
   },
@@ -2563,7 +2609,12 @@
     "state": "NOT met",
     "evidence": "lineage 11's world is lab ff45e74 (no pad change); D117 rule 6 put the renderer trace ahead of it"
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "physical-ai-lab cd693aa:robots/openyam_cell.usda:615, 623, 636 compliantContactDamping = 10 (world-l12-padflag 2635c5f, an ancestor of cd693aa: git merge-base --is-ancestor); l12-world/padflag.md:14-16 (250 -> 10 N s/m on both arms, stiffness 3e4 unchanged); canaries on the named tree l12-world/rebase.md:18"
+   }
   },
   {
    "id": "D99-ramp11",
@@ -2641,7 +2692,12 @@
     "state": "manual",
     "evidence": "lineage 11: family 7 entered short of rule C by --allow-short with its reason (D129 item 22)"
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "scratch/jh-l12-exam/plan4-write.txt:60-61 'lighting mix (D99 note 9; gate): 2 READY Era-2 tasks: bright 1, normal 1' (family 8; dim 0 of 2 <= half)"
+   }
   },
   {
    "id": "D99-n1-boundary",
@@ -3112,7 +3168,12 @@
     "state": "manual",
     "evidence": "ftfix ff1d113 is in cd693aa (L12-NOTES:266); re-baseline: jh-l12-rebase (rebase.md)"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "ftfix ff1d113 is an ancestor of cd693aa (git merge-base --is-ancestor; l12-world/L12-NOTES.md:132, 267); re-baseline of slide / heavy-hold / pressed-wipe on it: l12-world/rebase.md:19 (every pair S / S, 0 events), :50 (kinds), :111-112 (rows from 08:45Z on cd693aa)"
+   },
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
@@ -3344,7 +3405,12 @@
     "state": "half met",
     "evidence": "public met (main 1e294431); sealed aggregate: no record found"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': outcome parts 0 gaps / 0 over / 0 not modelled; public: main 1e294431, b70a70d4 (l12-world/outcomeparts.md)"
+   },
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
@@ -3370,7 +3436,12 @@
     "state": "half met",
     "evidence": "public: l12-world/restcheck.md; sealed: no record found"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': rest check on cd693aa after restfix (3 packages, 0 refused): 7 / 7 PASS, FAIL 0; public: l12-world/restcheck.md"
+   },
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
@@ -3422,7 +3493,12 @@
     "state": "not shown",
     "evidence": "no record found"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': fliplint 0 (sealed_cmds.sh (z))"
+   },
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
@@ -3448,7 +3524,12 @@
     "state": "not shown",
     "evidence": "public: scratch/jh-l12-final/clipscan_public_agg.txt; sealed: no record found"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md 'CLIPSCAN AT EXAM BUILD (11:44Z Nov 29)': the 5 first-time packages the Vault draws lineage 12's sealed set from: WATCH 0 / RISKY 0, compliant on <20 g bodies 0 (pad r max 2.43); lineage 11's 7 released held-out packages: WATCH 0 / RISKY 0 (pad r 1.93, compliant r 0.47); counts in scratch/hegemon-private/l12-ft-clipscan.out, l12-sealed-clipscan.out"
+   },
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
@@ -3474,7 +3555,12 @@
     "state": "not shown",
     "evidence": "the cable task is a prototype (not in the candidate); overlap: l12-world/overlap.md, overlapfix.md"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': static overlap --select all: 0 hits / 0 flags over 234 layouts; public: l12-world/overlapfix.md:29 'overlapcheck_remote --aggregate: 105 scanned, 0 failed, 0 hits'; the 0.9 g cable task (l12-world/L12-NOTES.md:41) is not in the simulated exam (name check)"
+   },
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
@@ -3500,7 +3586,12 @@
     "state": "met (candidate)",
     "evidence": "not in scratch/jh-l12-exam/lineage-12.candidate.json (checked by name, Nov 29)"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "the task named at l12-world/L12-NOTES.md:76 is in neither scratch/jh-l12-signprep/lineage-12.sim.json (plan-only + l12_keys.py --ruled keys-ruled.l12.json), scratch/jh-l12-write/dry-l12.json nor scratch/jh-l12-exam/lineage-12.candidate.json (checked by name, no id printed); its task.json pool is 'dropped' on 604ed92a"
+   },
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
@@ -3872,7 +3963,12 @@
     "state": "recorded (Hegemon 11:14Z)",
     "evidence": "l12-world/L12-NOTES.md 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29)'"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': kit floor rebuilt (105 colliders floored), pad-pair tags, outcome parts 0 gaps, fliplint 0, round colliders 0, cooklint 0, rest check FAIL 0, overlap 0 hits; Isaac probe --check on cd693aa OK"
+   },
    "added": {
     "by": "jh-l12-signprep (worker; for Hegemon's review)",
     "at": "2026-11-29"
