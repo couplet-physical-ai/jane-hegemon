@@ -34,6 +34,13 @@ conformance-g1 are dropped, and the core resumes from state.json (gen 0 is never
 day. Only while state.json is still at gen 0 (no gen-1 verdict). The `redo-gen1` row lists every exam path that
 differs from OUT/exam-gen0.json (the exam gen 0 ran on, copied at the first preflight): it FAILS when a path other than
 REDO_GEN1_ONLY differs, because gen 0 may read it (re-run gen 0 or rule it); it never hides the difference.
+`--redo-allow PATH` (repeatable; an operator's instruction, e.g. night.clock_lines added after gen 0's night ran) lets
+that path differ: the row names it "allowed by instruction: gen 0 ran without it".
+
+`--gen1-night` (jh-l12-rehearse, Nov 29; the overseer: lineage 12's gen-1 rehearsal must cover a night, night.clock_lines):
+the core runs on past gen 1's day start through the drafted candidate's day (capped) and its night, and stops once that
+night's night.json is written; the `gen1-night` row carries the night's result and the clock lines' evidence (the
+README's end block and the first `rehearse` line with "(now HH:MM, NN min left)", task and order ids masked).
 """
 from __future__ import annotations
 
@@ -61,7 +68,36 @@ ALL = ["preflight", "required", "conformance-g0", "usetime", "refarm", "core", "
 # required_candidate (pack requiredCandidateLoad / requiredFrozen: only at its gen), era2_step (read only by that check
 # and by the driver's end rule at gen end_after_gen's verdict: scripts/era2.py step_rule, lineages.py)
 REDO_GEN1_ONLY = ("_doc", "required_candidate", "era2_step")
-REDO_GEN1_ROWS = ("required", "core", "gen1-required", "gen1-draft", "gen1-day-start", "pack-side", "conformance-g1")
+REDO_GEN1_ROWS = ("required", "core", "gen1-required", "gen1-draft", "gen1-day-start", "gen1-night", "pack-side",
+                  "conformance-g1")
+CLOCK_LINE = re.compile(r"[^\n\"]*\(?now \d\d:\d\d, \d+ min left\)?[^\n\"]*")
+MASK = (re.compile(r"\bT\d{3,4}\b"), re.compile(r"\bWO-[A-Za-z0-9]{1,6}\b"), re.compile(r"\b\d{6}-[0-9a-f]{6}\b"))
+
+
+def masked(s: str) -> str:
+    """Task ids, work-order ids and rehearsal ids out of a quoted line (counts only in the report)."""
+    for rx, rpl in zip(MASK, ("T###", "WO-####", "<rehearsal>")):
+        s = rx.sub(rpl, s)
+    return s
+
+
+def clock_evidence(night_dir: Path) -> dict:
+    """night.clock_lines in a finished (or running) night: the README's end block (from 'The night ends at' to the end)
+    and the first line the `rehearse` client printed with the clock clause (phi.jsonl tool results), masked."""
+    out = {"readme_end": None, "status_line": None, "clock_lines_seen": 0}
+    rd = night_dir / "workspace" / "README.md"
+    if rd.exists():
+        txt = rd.read_text(errors="replace")
+        i = txt.find("The night ends at")
+        out["readme_end"] = masked(txt[i:].strip()) if i >= 0 else None
+    pj = night_dir / "phi.jsonl"
+    if pj.exists():
+        raw = pj.read_text(errors="replace").replace("\\n", "\n")
+        hits = CLOCK_LINE.findall(raw)
+        out["clock_lines_seen"] = len(hits)
+        pick = next((h for h in hits if "status" in h or "waiting" in h or "no answer" in h), hits[0] if hits else None)
+        out["status_line"] = masked(pick.strip()) if pick else None
+    return out
 
 
 def exam_diff(a, b, path: str = "") -> list[str]:
@@ -635,7 +671,11 @@ class Rehearsal:
                     self.conformance("g0-boxes")
                 except Exception as e:  # noqa: BLE001
                     self.table.put("conformance-g0-boxes", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
-            if seen_day is not None:
+            if seen_day is not None and getattr(self.a, "gen1_night", False):
+                nj1 = sorted(self.run.glob("rounds/g1-*/night/night.json"))
+                if nj1:
+                    stop_at, why = time.time(), f"gen 1's night ended ({nj1[0].parent.parent.name})"
+            elif seen_day is not None:
                 ran = [e for e in ev1 if e.get("event") in ("shift-started", "shift-scored", "lane-launched")
                        and str(e.get("candidate", "")).startswith("g1-")]
                 if ran or time.time() - seen_day > 600:
@@ -688,7 +728,10 @@ class Rehearsal:
             raise SystemExit(f"refused: --redo-gen1: the core unit {unit} is still running")
         g0 = self.out / "exam-gen0.json"
         diff = exam_diff(json.loads(g0.read_text()), self.exam) if g0.exists() else ["(no OUT/exam-gen0.json: unknown)"]
-        gen0_read = [p for p in diff if p.split(" ")[0].split(".")[0] not in REDO_GEN1_ONLY]
+        allow = list(getattr(self.a, "redo_allow", None) or [])
+        allowed = [p for p in diff if p.split(" ")[0].split(".")[0] not in REDO_GEN1_ONLY
+                   and any(p.split(" ")[0] == x or p.split(" ")[0].startswith(x + ".") for x in allow)]
+        gen0_read = [p for p in diff if p.split(" ")[0].split(".")[0] not in REDO_GEN1_ONLY and p not in allowed]
         digest = digest or self.exam_digest()
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
         aside = self.run / f"_redo-{stamp}"
@@ -711,6 +754,7 @@ class Rehearsal:
         self.since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
         rec = {"at": now(), "since": self.since, "exam": str(self.exam_path), "repo": str(self.repo),
                "digest_gen0": old, "digest_gen1": digest, "exam_diff": diff, "gen0_may_read": gen0_read,
+               "allowed_by_instruction": allowed,
                "moved_to": str(aside), "moved": moved}
         (self.out / "redo-gen1.json").write_text(json.dumps(rec, indent=1) + "\n")
         self.table.rows = [r for r in self.table.rows if r["stage"] not in REDO_GEN1_ROWS]
@@ -719,6 +763,7 @@ class Rehearsal:
                        "state.json re-pinned to this exam's digest; gen 0 not re-run)",
                        f"gen 0 digest {old} -> gen 1 digest {digest}; exam paths changed vs OUT/exam-gen0.json: "
                        f"{diff or 'none'}" + (f"; GEN 0 MAY READ: {gen0_read} (re-run gen 0 or rule it)" if gen0_read else "")
+                       + (f"; allowed by instruction (--redo-allow): {allowed}: gen 0 ran without it" if allowed else "")
                        + f"; moved {len(moved)} to {aside.name}", 0, not gen0_read, rec)
         return rec
 
@@ -827,6 +872,22 @@ class Rehearsal:
         self.table.put("gen1-day-start", "the drafted candidate's round: day shift started, then the rehearsal stops it",
                        (f"{g1day[0].get('candidate')}: day arm of {g1day[0].get('n')} cells started; stopped ({why})"
                         if g1day else f"not reached (core unit {unit_state}; {'; '.join(err[-2:])})"), 0, bool(g1day))
+        if getattr(self.a, "gen1_night", False):
+            nds = sorted(self.run.glob("rounds/g1-*/night"))
+            nj1 = nds[0] / "night.json" if nds else None
+            if nj1 is not None and nj1.exists():
+                n = json.loads(nj1.read_text())
+                reh = n.get("rehearsals") or []
+                ce = clock_evidence(nds[0])
+                self.table.put("gen1-night", "the drafted candidate's night (capped like gen 0's), real Jane, with the exam's "
+                               "night keys (night.clock_lines)", f"{nds[0].parent.name}: shipped {n.get('shipped')} "
+                               f"({n.get('ship_reason')}); {len(reh)} rehearsal(s) {[r.get('status') for r in reh]}; "
+                               f"clock lines seen {ce['clock_lines_seen']}; README end block "
+                               f"{'present' if ce['readme_end'] else 'MISSING'}; wall {n.get('wall_s')} s; ${n.get('usd')}",
+                               n.get("wall_s") or 0, bool(ce["readme_end"]), {"clock": ce})
+            else:
+                self.table.put("gen1-night", "the drafted candidate's night", f"no night.json ({why or unit_state})", 0,
+                               False if g1day else None, None if g1day else {"reason": "gen 1's day not reached"})
         self.table.put("core", "hegemon core run (gen 0 + gen 1 start), real; the lineage's speed levers except "
                        "JH_TAIL_DUP=0 and JH_DEV_SPECULATE=0 (no duplicate or speculative lanes on shared boxes); the "
                        "in-round conformance gate off (JH_CONFORMANCE=0: its repair re-stages boxes; the read-only check "
@@ -966,7 +1027,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
                                              "refarm", "gen0-day",
                                              "gen0-night", "night-gate", "gen0-dev-off", "gen0-dev-on", "gen0-guard", "gen0-state",
                                              "pack-side", "redo-gen1", "gen1-required", "gen1-draft", "gen1-day-start",
-                                             "conformance-g1", "core"])}
+                                             "gen1-night", "conformance-g1", "core"])}
         rows = sorted(rows, key=lambda r: order.get(r["stage"], 99))
         have = {r["stage"] for r in rows}
         for s in getattr(self, "requested", []):   # a requested stage with no row did not run (interrupted, raised early)
@@ -1031,6 +1092,12 @@ def main(argv=None) -> int:
     ap.add_argument("--allow-start-library", action="store_true")
     ap.add_argument("--stage", nargs="*", default=None, choices=ALL)
     ap.add_argument("--resume", action="store_true", help="skip stages already in OUT/stages.json with ok")
+    ap.add_argument("--redo-allow", action="append", default=[], metavar="PATH",
+                    help="with --redo-gen1: an exam path gen 0 may read that may still differ (an operator's instruction; "
+                         "the row names it)")
+    ap.add_argument("--gen1-night", action="store_true",
+                    help="the core runs on through gen 1's candidate day and night; stops when that night's night.json is "
+                         "written (the gen1-night row: result + night.clock_lines evidence)")
     ap.add_argument("--redo-gen1", action="store_true",
                     help="with --resume: generation 1 again (required, draft, day start, pack side, conformance-g1) on the "
                          "finished gen 0, with this --exam and --repo (gen 1's dirs set aside, state.json re-pinned)")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import os
 import shutil
 import tempfile
@@ -120,6 +121,27 @@ class CoverAndKindSub(unittest.TestCase):
             plain = RH.Rehearsal(args(Path(td)))
             self.assertNotIn("JH_REHEARSE_COVER", plain.lane_env())
             self.assertNotIn("JH_REHEARSE_KIND_SUB", plain.lane_env())
+
+
+class Gen1NightAndRedoAllow(unittest.TestCase):
+    def test_clock_evidence_masks_ids(self):
+        with tempfile.TemporaryDirectory() as td:
+            nd = Path(td) / "night"
+            (nd / "workspace").mkdir(parents=True)
+            (nd / "workspace" / "README.md").write_text("# Night\n\nsome text about T561\n\nThe night ends at 08:25 "
+                                                        "(America/New_York time, 25 minutes from the start at 08:00).\n")
+            (nd / "phi.jsonl").write_text(json.dumps({"text": "rehearsal 070717-48da7c sent (16 orders: T561 WO-1234); "
+                                                      "waiting (now 08:07, 18 min left)"}) + "\n")
+            ce = RH.clock_evidence(nd)
+            self.assertTrue(ce["readme_end"].startswith("The night ends at 08:25"))
+            self.assertEqual(ce["clock_lines_seen"], 1)
+            self.assertIn("(now 08:07, 18 min left)", ce["status_line"])
+            for bad in ("T561", "WO-1234", "070717-48da7c"):
+                self.assertNotIn(bad, ce["status_line"])
+
+    def test_redo_allow_lets_a_named_path_differ(self):
+        self.assertEqual(RH.exam_diff({"night": {"tz": "x"}}, {"night": {"tz": "x", "clock_lines": True}}),
+                         ["night.clock_lines (added)"])
 
 
 class CellIsolation(unittest.TestCase):
