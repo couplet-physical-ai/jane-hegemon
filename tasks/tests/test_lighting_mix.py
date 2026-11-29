@@ -83,3 +83,18 @@ def test_canary_record_windows():
         ("20261123T2150Z", 5, 2, "fail"), ("20261123T2150Z-w2", 4, 3, "pass")]
     _w, _p, probs = canary_log.record_windows({"vs_dressed": {"windows": [{"dir": "/x/task"}]}})
     assert probs   # malformed: no counts, no verdict
+
+
+# The suites run unittest discovery (ci/suite.py, the freeze's gap-suite.sh), which collects TestCase methods only: the
+# plain test_* functions above ran under no suite (gap-suite coverage UNRUN at the lineage-12 write, Hegemon Nov 29).
+import unittest  # noqa: E402
+
+
+class LightingMix(unittest.TestCase):
+    pass
+
+
+for _name, _fn in list(globals().items()):
+    if _name.startswith("test_") and callable(_fn):
+        setattr(LightingMix, _name, (lambda f: lambda self: f())(_fn))
+del _name, _fn

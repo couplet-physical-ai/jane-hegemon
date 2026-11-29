@@ -37,6 +37,8 @@ def exam(d: Path, sha: str, **kw) -> dict:
 class NoKey(unittest.TestCase):
     def test_lineages_1_to_11_have_no_key_and_no_row(self):
         for p in sorted((REPO / "pack" / "exams").glob("lineage-*.json")):
+            if int(p.stem.split("-")[1]) >= 12:   # lineage 12 carries the key (D134 item 5)
+                continue
             e = json.loads(p.read_text())
             self.assertIsNone(RQ.key_of(e), p.name)
             self.assertEqual(RQ.problems(e), [], p.name)

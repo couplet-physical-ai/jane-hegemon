@@ -19,7 +19,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from scripts.tests import test_lineages as TL
+try:
+    from scripts.tests import test_lineages as TL
+except ImportError:   # discovered with -t scripts/tests (gap-suite.sh: scripts/tests is not a package)
+    import test_lineages as TL
 
 L = TL.L
 
