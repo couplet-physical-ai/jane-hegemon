@@ -2976,6 +2976,16 @@ export function resumeOnceFiles(exam: Pick<ExamFile, "night">): string[] {
     : [];
 }
 
+/** night.clock_lines (lineage 12+, overseer ruling 12:45Z Nov 29): the time now and the minutes left in the night tools
+ * Jane reads (the `rehearse` client's lines) and the README's end paragraph (its zone, its start, the sentence on
+ * commands sent together) are text Jane reads every night, so night/clock.py, which holds all of it, is frozen with the
+ * key; absent, the list is unchanged. */
+export function clockLinesFiles(exam: Pick<ExamFile, "night">): string[] {
+  return (exam.night as { clock_lines?: unknown } | undefined)?.clock_lines !== undefined
+    ? [join(REPO, "night/clock.py")]
+    : [];
+}
+
 /** D68 (lineage 4+): the multi-scene train-only set's code (data/multiscene: its leak checks, set loader and seed
  * rules) decides what a learned skill or Jane's night may see from it, so it is frozen with any key that offers the set:
  * `night.frames_extra` (stations/ in the night workspace, night/framesextra.py with it) or `vlm.data.multiscene_set`.
@@ -3766,6 +3776,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...multisceneFiles(examFile),
     // night.resume_once: the resume rule and its fixed message to Jane, with the key
     ...resumeOnceFiles(examFile),
+    // night.clock_lines: the clock in Jane's night tools and the README's end paragraph, with the key
+    ...clockLinesFiles(examFile),
     // D78: which library a candidate starts from (its start-library.json against the exam's pin), with start_library
     ...startLibraryFiles(examFile),
     // D99: the wrist reading and its faults, with the exam's `era` (2+)

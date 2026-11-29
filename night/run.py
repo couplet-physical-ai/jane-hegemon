@@ -420,7 +420,7 @@ def night_rule(rule: dict | None) -> dict | None:
         return None
     bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library",
                               "rehearsal_backend", "vlm_refresh", "frames_extra", "local_end", "ship_style",
-                              "resume_once"})
+                              "resume_once", "clock_lines"})
     gpu = lib = vr = fx = ro = None
     if "resume_once" in rule:   # lineage 11+ (ruling Nov 24 23:15Z): the driver resumes an early night once (night.resume)
         from night import resume as RS
@@ -481,15 +481,27 @@ def night_rule(rule: dict | None) -> dict | None:
     ss = rule.get("ship_style")
     if ss is not None and ss != "refuse":   # D110 ruling 5 (lineage 10+): the only value
         bad.append("ship_style")
+    cl = rule.get("clock_lines")
+    if cl is not None:   # lineage 12+ (overseer 12:45Z Nov 29, night/clock.py): needs the zone, the local end, the hard cap
+        from night import clock as CL
+        try:
+            CL.check_key(cl)
+        except ValueError:
+            bad.append("clock_lines")
+        else:
+            if "tz" in bad or tz is None or le is not True or hc is not True:
+                bad.append("clock_lines")
     if bad or not 0 <= r <= 6 or not 0 <= f <= 168 or not isinstance(hc, bool):
         raise ValueError(f"exam night: {rule!r} (keys rerun_discordant 0-6, ship_floor 0-168, hard_cap true/false, "
-                         f"defer_gate {{ratio 1-10, slack 0-50}}, tz an IANA zone such as America/New_York)")
+                         f"defer_gate {{ratio 1-10, slack 0-50}}, tz an IANA zone such as America/New_York"
+                         + (", clock_lines true with tz, local_end and hard_cap" if "clock_lines" in bad else "") + ")")
     return {"rerun_discordant": r, "ship_floor": f, **({"hard_cap": True} if hc else {}),
             **({"defer_gate": {"ratio": float(dg["ratio"]), "slack": float(dg["slack"])}} if dg is not None else {}),
             **({"tz": tz} if tz is not None else {}), **({"gpu_train": gpu} if gpu is not None else {}),
             **({"library": lib} if lib is not None else {}), **({"vlm_refresh": vr} if vr is not None else {}),
             **({"frames_extra": fx} if fx is not None else {}), **({"local_end": True} if le else {}),
-            **({"ship_style": "refuse"} if ss is not None else {}), **({"resume_once": ro} if ro is not None else {})}
+            **({"ship_style": "refuse"} if ss is not None else {}), **({"resume_once": ro} if ro is not None else {}),
+            **({"clock_lines": True} if cl is not None else {})}
 
 
 def ship_style(rule: dict | None) -> bool:
@@ -580,7 +592,8 @@ def ship_bar(recipe: dict, rule: dict | None = None) -> int:
 
 
 def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: dict | None = None,
-           remote: bool = False) -> str:
+           remote: bool = False, start: str | None = None) -> str:
+    """The night's README. `start` (night.clock_lines only): the night's start on its clock, HH:MM."""
     nr, mc = int(recipe_value(recipe, "max_rehearsals")), int(recipe_value(recipe, "max_cells"))
     frac = float(recipe_value(recipe, "ship.full_set_frac"))
     need = max(1, math.ceil(frac * min(n_orders, mc)))
@@ -624,6 +637,12 @@ def readme(k: int, n_orders: int, recipe: dict, ends: str, minutes: int, rule: d
         mem = (f"\nMemory: everything you run tonight shares {round(gb, 2):g} GB, this session included, and files under /tmp count "
                f"too (they\nlive in memory). Keep any training small, {round(max(0.5, gb - 0.25), 2):g} GB at most: a process that goes "
                f"over the limit is stopped.")
+    end = f"The night ends at {ends} ({minutes} minutes from the start). Every command you run has a timeout."
+    if (rule or {}).get("clock_lines"):   # night.clock_lines (lineage 12+): the zone, the start, the tools' clock
+        from night import clock as CL
+        if not start:
+            raise ValueError("night.clock_lines: the README needs the night's start")
+        end = CL.readme_end(ends, start, rule["tz"], minutes)
     return f"""# Tonight
 
 Your crystallizer pass over today's shifts. Everything you need is in this folder.
@@ -655,7 +674,7 @@ What ships: in the morning lab ops ships the `lib/` your LAST rehearsal ran, onl
 {need} orders, its wins minus losses is at least {bar}, it contains `library/r{k1}.py`, and `test_r{k1}.py` passes.
 Otherwise the robot keeps r{k}. Changes you make after your last rehearsal do not ship.{cut}
 
-The night ends at {ends} ({minutes} minutes from the start). Every command you run has a timeout.{jobs}
+{end}{jobs}
 """
 
 
@@ -996,7 +1015,12 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     else:
         ends_dt = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=cap_min)
     ends = night_end_text(ends_dt, rule)
-    brief = readme(k_in, len(orders), recipe, ends, cap_min, rule, remote=bool(getattr(isolation, "remote", False)))
+    clock = (rule or {}).get("clock_lines")   # night.clock_lines (lineage 12+, night/clock.py); None: as before
+    start = None
+    if clock:   # the start the README prints: the hard cap's deadline minus the cap (= t_start), on the night's clock
+        start = night_end_text(dt.datetime.fromtimestamp(night_end - 60 * cap_min, dt.timezone.utc), rule)
+    brief = readme(k_in, len(orders), recipe, ends, cap_min, rule, remote=bool(getattr(isolation, "remote", False)),
+                   start=start)
     if lib_key:   # D56: the lib/ bullet, the building paragraph and the ship paragraph for a Rust library
         brief = JL.readme(brief, k_in, lib_key, JL.tests_cap(recipe))
     gpu = gpu_train(rule)
@@ -1021,7 +1045,11 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
         for rel, text in tdoc["reference"].items():
             w.text(rel, text)
     w.text("README.md", brief)
-    w.text("bin/rehearse", CLIENT, mode=0o755)
+    if clock:   # night.clock_lines: the night's deadline (the hard cap's) and zone written into the client
+        from night import clock as CL
+        w.text("bin/rehearse", CL.client(CLIENT, night_end, rule["tz"]), mode=0o755)
+    else:
+        w.text("bin/rehearse", CLIENT, mode=0o755)
     if lib_key:
         w.text("bin/lab-check", JL.lab_check_script(lib_key, JL.tests_cap(recipe)), mode=0o755)
     if gpu:
