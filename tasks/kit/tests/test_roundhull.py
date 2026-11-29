@@ -145,6 +145,36 @@ class RoundHullTest(unittest.TestCase):
         self.assertAlmostEqual(st.GetPrimAtPath("/World/Setting/secret_post/collision_1").GetAttribute(
             "physxCollision:contactOffset").Get(), 0.002, places=7)
 
+    def test_task_contact_offset_converted(self):
+        """An already-converted hull follows the key on a re-run: raised, idempotent, lowered back to the cylinder's
+        automatic value when the key goes, an authored source offset kept (jh-l12-m2scan)."""
+        from tasks.kit import roundhull as RH
+
+        st = _stage()
+        RH.apply(st, {})
+        tube = st.GetPrimAtPath("/World/Props/secret_tube/collision_6")
+        self.assertAlmostEqual(tube.GetAttribute("physxCollision:contactOffset").Get(), 0.0004, places=7)
+        cnt = RH.apply(st, {"round_hull_contact_offset_mm": 1.0})
+        self.assertEqual((cnt["converted"], cnt["reoffset"]), (0, 1))
+        self.assertAlmostEqual(tube.GetAttribute("physxCollision:contactOffset").Get(), 0.001, places=7)
+        self.assertTrue(tube.GetCustomDataByKey("exowatt")["cook"].endswith("contact offset task.json round_hull_contact_offset_mm 1.000 mm)"))
+        self.assertEqual(RH.apply(st, {"round_hull_contact_offset_mm": 1.0})["reoffset"], 0)   # idempotent
+        # the same as a conversion with the key from the Cylinder
+        st2 = _stage()
+        RH.apply(st2, {"round_hull_contact_offset_mm": 1.0})
+        t2 = st2.GetPrimAtPath("/World/Props/secret_tube/collision_6")
+        self.assertEqual(t2.GetCustomDataByKey("exowatt")["cook"], tube.GetCustomDataByKey("exowatt")["cook"])
+        self.assertAlmostEqual(t2.GetAttribute("physxCollision:contactOffset").Get(), tube.GetAttribute("physxCollision:contactOffset").Get(), places=9)
+        # the key removed: back to the cylinder's automatic value (from its size at world scale)
+        self.assertEqual(RH.apply(st, {})["reoffset"], 1)
+        self.assertAlmostEqual(tube.GetAttribute("physxCollision:contactOffset").Get(), 0.0004, places=7)
+        self.assertTrue(tube.GetCustomDataByKey("exowatt")["cook"].endswith("contact offset the cylinder automatic value 0.400 mm)"))
+        # a key below the automatic value leaves it; static hulls and the authored source offset are not touched
+        self.assertEqual(RH.apply(st, {"round_hull_contact_offset_mm": 0.3})["reoffset"], 0)
+        self.assertAlmostEqual(st.GetPrimAtPath("/World/Setting/secret_post/collision_1").GetAttribute(
+            "physxCollision:contactOffset").Get(), 0.002, places=7)
+        self.assertEqual(RH.apply(st, {"round_hull": False, "round_hull_contact_offset_mm": 2.0})["reoffset"], 0)
+
     def test_opt_out(self):
         from tasks.kit import roundhull as RH
 

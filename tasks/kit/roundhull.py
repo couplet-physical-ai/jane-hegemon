@@ -35,7 +35,10 @@ values and do not depend on the collider; the hull's volume equals the cylinder'
 must see the Cylinder first). A task.json `"round_hull": false` keeps the package as before. A task.json
 `"round_hull_contact_offset_mm": c` (jh-l12-hullmate) raises the unauthored contact offset of its converted DYNAMIC hulls
 to at least c: on the GPU a convex-mesh pair generates contacts only after ~0.9 mm (r 10 mm) of approach since its last
-generation, so a hull resting in a tight cell with an offset sum below that rocks on late, overlapping contacts. Cone colliders are
+generation, so a hull resting in a tight cell with an offset sum below that rocks on late, overlapping contacts
+(the law, jh-l12-m2scan: lag = min over the pair of 0.125 x the shape's smallest internal half-extent; l12-world/m2scan.md).
+An already-converted hull follows the key too (`--write` re-authors its contact offset and cook text to what a rebuild
+from its Cylinder gives: max(the cylinder's automatic value, the key); an authored source offset is kept). Cone colliders are
 counted, not converted (none in the kit). Pure pxr; deterministic (sorted paths).
 
     python3 -m tasks.kit.roundhull [--write] <package dir>...   # counts per package; --write re-writes isaac/setting.usda
@@ -44,6 +47,7 @@ counted, not converted (none in the kit). Pure pxr; deterministic (sorted paths)
 from __future__ import annotations
 
 import math
+import re
 
 SEG_TOL_M = 1.0e-4      # 0.1 mm: the hull's largest radial deviation from the cylinder
 COOK_SCALE = 100.0      # the lineage-12 cook fix: points x100 about the centroid, scale op 1/100
@@ -120,11 +124,18 @@ def plan(stage, tj: dict | None) -> dict:
 
     tj = tj or {}
     xc = UsdGeom.XformCache()
-    rows, cnt = [], {"cylinders": 0, "dynamic": 0, "static": 0, "cones_not_converted": 0, "disabled": 0, "converted": 0}
+    rows, cnt = [], {"cylinders": 0, "dynamic": 0, "static": 0, "cones_not_converted": 0, "disabled": 0, "converted": 0,
+                     "reoffset": 0}
+    reoffset = []
     for p in sorted(stage.Traverse(), key=lambda q: str(q.GetPath())):
         if not p.HasAPI(UsdPhysics.CollisionAPI):
             continue
         t = p.GetTypeName()
+        if t == "Mesh":
+            r_ = _reoffset_row(p, xc, tj)
+            if r_:
+                reoffset.append(r_)
+            continue
         if t == "Cone":
             cnt["cones_not_converted"] += 1
             continue
@@ -158,9 +169,47 @@ def plan(stage, tj: dict | None) -> dict:
                      "deviation_m": deviation(rw, n), "contact_offset_authored": authored,
                      "contact_offset": co_val})
     if tj.get("round_hull") is False:
-        return {"off": True, "rows": [], "counts": cnt}
+        return {"off": True, "rows": [], "reoffset": [], "counts": cnt}
     cnt["converted"] = len(rows)
-    return {"off": False, "rows": rows, "counts": cnt}
+    cnt["reoffset"] = len(reoffset)
+    return {"off": False, "rows": rows, "reoffset": reoffset, "counts": cnt}
+
+
+_COOK_RE = re.compile(r"^Cylinder r ([0-9.]+) mm h ([0-9.]+) mm axis ([XYZ]) as its convex hull: an equal-area \d+-gon prism .*"
+                      r"\(tasks/kit/roundhull\.py; contact offset (the cylinder automatic value|task\.json round_hull_contact_offset_mm) "
+                      r"([0-9.]+) mm\)$")
+
+
+def _reoffset_row(p, xc, tj: dict) -> dict | None:
+    """An ALREADY-converted dynamic hull (this module's cook text) whose contact offset is not what a rebuild from its
+    Cylinder gives under the task's current round_hull_contact_offset_mm (jh-l12-m2scan): max(the cylinder's automatic
+    value, the key) when its offset came from either; an authored source offset is kept. None = nothing to do."""
+    if tj.get("round_hull") is False:
+        return None
+    en = p.GetAttribute("physics:collisionEnabled")
+    if en and en.HasAuthoredValue() and en.Get() is False:
+        return None
+    cook = str(((p.GetCustomData() or {}).get("exowatt") or {}).get("cook", ""))
+    m = _COOK_RE.match(cook)
+    if not m or not _dynamic(p):
+        return None
+    if m.group(4) == "the cylinder automatic value":
+        auto = float(m.group(5)) * 1e-3
+    else:   # the key set it: the cylinder's automatic value from its size at world scale (the cook scale op undone)
+        s = [k * COOK_SCALE for k in _scale(xc.GetLocalToWorldTransform(p))]
+        i = "XYZ".index(m.group(3))
+        r, h = float(m.group(1)) * 1e-3, float(m.group(2)) * 1e-3
+        auto = 0.02 * min(2.0 * r * max(s[j] for j in range(3) if j != i), h * s[i])
+    key = tj.get("round_hull_contact_offset_mm")
+    want, src = auto, "the cylinder automatic value"
+    if key and auto < float(key) * 1e-3:
+        want, src = float(key) * 1e-3, "task.json round_hull_contact_offset_mm"
+    co = p.GetAttribute("physxCollision:contactOffset")
+    cur = float(co.Get()) if co and co.HasAuthoredValue() and co.Get() is not None else None
+    if cur is not None and abs(cur - want) < 1e-9 and src == m.group(4):
+        return None
+    return {"path": str(p.GetPath()), "contact_offset": want, "contact_offset_source": src,
+            "cook": cook[:m.start(4)] + f"{src} {want * 1e3:.3f} mm)"}
 
 
 def convert(stage, row: dict) -> None:
@@ -203,9 +252,20 @@ def convert(stage, row: dict) -> None:
 
 def apply(stage, tj: dict | None) -> dict:
     """Convert plan()'s Cylinder colliders; returns plan()'s counts."""
+    from pxr import Sdf
+
     pl = plan(stage, tj)
     for row in pl["rows"]:
         convert(stage, row)
+    for row in pl["reoffset"]:   # converted hulls follow the task's key (what a rebuild from the Cylinder gives)
+        p = stage.GetPrimAtPath(row["path"])
+        p.CreateAttribute("physxCollision:contactOffset", Sdf.ValueTypeNames.Float, custom=True).Set(float(row["contact_offset"]))
+        spec = stage.GetEditTarget().GetPrimSpecForScenePath(p.GetPath())
+        cd = dict(spec.customData or {})
+        ex = dict(cd.get("exowatt") or {})
+        ex["cook"] = row["cook"]
+        cd["exowatt"] = ex
+        spec.customData = cd
     return pl["counts"]
 
 
@@ -244,7 +304,7 @@ def main(argv=None) -> int:
             layer = Sdf.Layer.FindOrOpen(str(sp))
             st = Usd.Stage.Open(layer)
             counts = apply(st, tj) if a.write else plan(st, tj)["counts"]
-            if a.write and counts.get("converted"):
+            if a.write and (counts.get("converted") or counts.get("reoffset")):
                 sp.write_text(layer.ExportToString())
                 tj.setdefault("scene_sha256", {})["isaac"] = hashlib.sha256(sp.read_bytes()).hexdigest()
                 tp.write_text(json.dumps(tj, indent=1) + "\n")
