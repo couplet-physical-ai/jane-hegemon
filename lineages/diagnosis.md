@@ -14,7 +14,7 @@ first; each entry dated with the lineage/generation it comes from. -->
   order in it, every time.
 - **The largest group, half of the always-lost orders (18 of 37), is in-hand work.** The routine stops by itself
   and says why: the standing box's marked side faces the wrong way to tip it over from where it stands. The library
-  has no move for that pose (turn it about its upright axis first, or re-grasp and set it down turned), so it stops.
+  has no move for that pose (turn it about its upright axis first, or re-grasp it and put it back rotated), so it stops.
 - **Help on wins a third of the always-lost orders (13 of 38), and how it ends decides it.** 12 of the 13 wins end
   on REGRASP. The 25 losses end on REPLAN_TO_OBSERVED (12), on no remote answer at all (8: the library ended the
   order without asking), on RETRY_STAGE (4), on REGRASP (1). This is the Nov 19 entry below again, on new orders:
