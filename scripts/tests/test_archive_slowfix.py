@@ -52,7 +52,7 @@ class SlowFix(unittest.TestCase):
         st = self.state()["prefixes"]["other/scratch"]
         self.assertEqual((st["lane"], st["mode"], st["last_rc"]), ("slow", "full", 0))
         self.assertIn("last_full", st)
-        self.assertTrue((self.adir / "manifests/other+scratch.tsv").exists())
+        self.assertTrue((self.adir / "manifests/slow/other+scratch.tsv").exists())
         # second pass: only the change, by `s3 cp` of the stage, no listing
         w(self.root / "scratch/proj/new.csv", "new")
         r = self.slow()
@@ -71,7 +71,7 @@ class SlowFix(unittest.TestCase):
                         env=dict(self.env, JH_ARCHIVE_SLOW_INCR_FILES="20000"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.state()["prefixes"]["other/scratch"]["mode"], "full")
-        self.assertFalse((self.adir / "manifests/other+scratch.tsv").exists())
+        self.assertFalse((self.adir / "manifests/slow/other+scratch.tsv").exists())
         self.assertIn("limit=10800s", self.log())                           # floor = the old fixed value
 
     @unittest.skipIf(os.geteuid() == 0, "root reads mode-000 dirs")
@@ -103,7 +103,7 @@ class SlowFix(unittest.TestCase):
         for path_env in ({}, {"JH_ARCHIVE_SLOW_INCR_FILES": "999999"}):
             with self.subTest(path=path_env):
                 (self.adir / "stamps/other+scratch.scanned").unlink(missing_ok=True)
-                (self.adir / "manifests/other+scratch.tsv").unlink(missing_ok=True)
+                (self.adir / "manifests/slow/other+scratch.tsv").unlink(missing_ok=True)
                 subprocess.run(["rm", "-rf", "--", str(self.s3 / "bucket/other/scratch")], timeout=30)
                 r = self.slow(env=dict(env, **path_env), timeout=300)
                 self.assertNotEqual(r.returncode, 0)                          # the remainder is a failure ...
@@ -204,6 +204,21 @@ class SlowFix(unittest.TestCase):
                 self.assertIn(key, self.uploads())
                 self.assertEqual((self.s3 / "bucket" / key).read_text(), (self.root / rel).read_text())
                 self.assertIn("changed with size and mtime kept", self.log())
+
+
+    def test_slow_lane_keeps_its_own_manifest_seeded_from_the_fast_lane(self):
+        # lineage-1 ended 10 min ago: the fast lane takes it (full), then it leaves the fast set
+        self.assertEqual(self.run_sh("sync", "--lane", "fast").returncode, 0)
+        fastmf = self.adir / "manifests/runs+lineage-1.tsv"
+        before = fastmf.read_text()
+        self.uploads()
+        w(self.root / "runs/lineage-1/late.json", "late")
+        r = self.slow()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("runs/lineage-1: manifest seeded from the fast lane's", self.log())
+        self.assertEqual({u for u in self.uploads() if u.startswith("runs/lineage-1/")}, {"runs/lineage-1/late.json"})
+        self.assertEqual(fastmf.read_text(), before)                       # the fast lane's manifest untouched
+        self.assertIn("late.json", (self.adir / "manifests/slow/runs+lineage-1.tsv").read_text())
 
 
 class HealthNamesSource(unittest.TestCase):

@@ -1412,6 +1412,15 @@ fast_one() {  # prefix src prunes full(0|1)
   local JH_LINKLOG; export JH_LINKLOG     # hard links this pass made (rectime below)
   [ -d "$src" ] || { log "skip $prefix: $src missing"; return 0; }
   s=$(safe "$prefix"); ex=$ADIR/excluded/$s.txt; mf=$ADIR/manifests/$s.tsv
+  if [ "$lane" = slow ]; then
+    # the slow lane's own manifests: a prefix can be in both lanes around a lineage's end (it enters the fast set when
+    # ended.json is newer than its last full compare), and the lanes do not share a lock. Seeded once from the fast
+    # lane's manifest (what the fast lane uploaded; written by rename, so a copy is whole).
+    mf=$ADIR/manifests/slow/$s.tsv; mkdir -p "$ADIR/manifests/slow"
+    if [ ! -f "$mf" ] && [ -f "$ADIR/manifests/$s.tsv" ]; then
+      cp -f "$ADIR/manifests/$s.tsv" "$mf.seed" && mv -f "$mf.seed" "$mf" && log "slow $prefix: manifest seeded from the fast lane's"
+    fi
+  fi
   [ -f "$mf" ] || full=1
   if [ "$full" != 1 ]; then lf=$(pyh lastfull "$STATE" "$prefix"); [ $(( $(date +%s) - lf )) -ge "$every" ] && full=1; fi
   t0=$(date -u +%FT%TZ); t1=$(date +%s)
@@ -1551,7 +1560,7 @@ lane_fast() {  # [boundary]
 # links, so their files' ctime never changes.
 slow_incremental() {  # prefix
   local pf pb
-  [ -f "$ADIR/manifests/$(safe "$1").tsv" ] && return 0
+  [ -f "$ADIR/manifests/slow/$(safe "$1").tsv" ] || [ -f "$ADIR/manifests/$(safe "$1").tsv" ] && return 0
   read -r pf pb < <(timeout 60 python3 -c "$PYH" prev "$STATE" "$1")
   [ "${pf:-0}" -ge "$SLOW_INCR_FILES" ]
 }

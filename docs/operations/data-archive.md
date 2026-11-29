@@ -266,7 +266,7 @@ Now:
   like the fast lane: walk, diff, `aws s3 cp` of the changed files. The full compare (no manifest, `--full`, or every
   max(24 h, 20 x its predicted time)) links the set into a staging tree (symlinks; ended lineages are never hard
   linked) and syncs the tree **without globs** (excluded files are simply not staged). Scratch's staged walk + stage
-  took 9 s in a rehearsal against the real dir. Pass lines start `slow <prefix>`.
+  took 9 s in a rehearsal against the real dir. Pass lines start `slow <prefix>`. The slow lane keeps its own manifests (`archive/manifests/slow/`), seeded once from the fast lane's: an ended lineage leaves the fast set after its complete sync and the lanes share no lock (lineage 11 did so at 22:26Z Nov 28, so the 00:40Z slow pass takes `runs/lineage-11` incrementally).
 - Time limits from the data, the model of `fit_timeouts.py`: max(floor = the old value, 3 x predicted), rounded up to
   5 min. Sync: files / 500 per s (slowest slow-lane compare measured: lineage-7, 684/s) + changed files / 20 per s +
   changed bytes / 8 MB/s + 60 s; changed = vs the manifest, else modified since the last full compare. Scan: files /
