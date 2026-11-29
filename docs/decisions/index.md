@@ -8516,7 +8516,7 @@ every table the pack builds ("withdrawn candidate (<id>)"), because that label w
 suggested.
 The exam digest is unchanged: `32383d781b14dc0b` for lineage 11.
 
-## D134: lineage 12's world and its exam values: the named lab tree, the frozen validity rules, one day per arm, 14 nights at sigma_N 0.023, the force bet as generation 1's required candidate, an end at generation 1 (Hegemon, Nov 29; overseer rulings Nov 28-29, the exam values ~10:40Z and ~11:50Z Nov 29)
+## D134: lineage 12's world and its exam values: the named lab tree, the frozen validity rules, one day per arm, 14 nights at sigma_N 0.023, the force bet as generation 1's required candidate, an end at generation 1 (Hegemon, Nov 29; overseer rulings Nov 28-29, the exam values ~10:40Z and 11:18Z Nov 29)
 
 **Why.** Lineage 11 ended (sealed final adopted, .972 vs .694). Lineage 12 is the first lineage after the Era-2 ramp
 (D99: steps 1-3 were lineages 9-11) and the first in a new world. The world change and every rule that reads an
@@ -8561,7 +8561,7 @@ max_frac 0.05; `episode_wall` 480x64; `touch_record` true (the force bet's pipel
    reports give the day contrast the generation gets for nothing (D130 r5); k-day arms are built for lineage 13.
 3. `night.resume_once` min_last_wins **7** (D125 item 4's rule applied anew on lineages 9-11's shipped nights; median
    last-rehearsal W-L 15).
-4. **`era2_step` {n 4, end_after_gen 1}: lineage 12 ends at generation 1's verdict** (overseer, ~11:50Z Nov 29, on
+4. **`era2_step` {n 4, end_after_gen 1}: lineage 12 ends at generation 1's verdict** (overseer, 11:18Z Nov 29, on
    D119 addendum (c)). The first ruling (~10:40Z) dropped the key so lineage 12 would run to a plateau of 3 (D99: "from
    lineage 11 on, lineages run normally"). The rulings-due register showed the conflict: D119 addendum (c) requires every
    lineage that runs with the D115 first-time tolerances (lineage 12 does) to put the sealed final directly after each
@@ -8580,7 +8580,7 @@ max_frac 0.05; `episode_wall` 480x64; `touch_record` true (the force bet's pipel
    9.32; the wave-of-3 margin 19 %), re-ruled after the first nights.
 10. `libscan_region_extent` stays "note".
 
-**Also ruled with the exam (overseer, ~11:50Z Nov 29), from the rulings-due register (D132 ruling 7):**
+**Also ruled with the exam (overseer, 11:18Z Nov 29), from the rulings-due register (D132 ruling 7):**
 - **Moved to lineage 13:** D99's lineage-12 steady-state size (about 100 tasks, 7 known + 3 first-time per family), D129's
   lineage-12 authoring list, and D99 note 23's look work (lens, uneven light, worn surfaces). None is in the lineage-12
   world; they go with item 1's "more first-time tasks" on lineage 13's authoring list.
