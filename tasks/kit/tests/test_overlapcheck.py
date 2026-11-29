@@ -265,6 +265,70 @@ class Reports(unittest.TestCase):
                         sys.stderr = old
 
 
+class Declared(unittest.TestCase):
+    """task.json declared_interference: a designed press fit (made-up seal / band paths) is not a scene error."""
+
+    SEAL = [{"a": "/World/Props/lid/seal_*", "b": "/World/Props/jar/band_*", "depth_mm": 0.40,
+             "source": "made-up: the seal lip's compression in a made-up drawing"}]
+
+    def pair(self, a, b, worst, by=None):
+        p = _pair(a, b, "prop-prop", worst, {"nominal": worst}, "prop", "prop")
+        p["by_layout"] = by if by is not None else {"nominal|nominal": worst}
+        return p
+
+    def test_entries_validated(self):
+        self.assertEqual(O.declared_entries({}), [])
+        self.assertEqual(O.declared_entries({"declared_interference": self.SEAL})[0]["depth_mm"], 0.4)
+        for bad in ([{"a": "/x", "b": "/y", "depth_mm": -0.1, "source": "s"}], [{"a": "/x", "b": "/y", "depth_mm": 0.4}],
+                    [{"a": "/x", "depth_mm": 0.4, "source": "s"}], [{"a": "/x", "b": "/y", "depth_mm": True, "source": "s"}],
+                    ["x"]):
+            with self.assertRaises(ValueError):
+                O.declared_entries({"declared_interference": bad})
+
+    def test_within_tolerance_passes_either_order(self):
+        d = O.declared_entries({"declared_interference": self.SEAL})
+        ps = [self.pair("/World/Props/lid/seal_3", "/World/Props/jar/band_3", -0.41),
+              self.pair("/World/Props/jar/band_4", "/World/Props/lid/seal_4", -0.37, {"nominal|nominal": -0.37, "v:x|x+y+w+": -0.44})]
+        und, dec, unm = O.apply_declared(ps, d)
+        self.assertEqual(und, [])
+        self.assertEqual(unm, [])
+        self.assertTrue(all(p["declared"]["ok"] for p in dec))
+        self.assertEqual(dec[1]["declared"]["measured_min_mm"], -0.44)
+        self.assertAlmostEqual(dec[1]["declared"]["dev_mm"], 0.04, places=6)
+
+    def test_off_by_more_than_tolerance_fails(self):
+        d = O.declared_entries({"declared_interference": self.SEAL})
+        _, dec, _ = O.apply_declared([self.pair("/World/Props/lid/seal_1", "/World/Props/jar/band_1", -0.52)], d)
+        self.assertFalse(dec[0]["declared"]["ok"])
+        _, dec, _ = O.apply_declared([self.pair("/World/Props/lid/seal_1", "/World/Props/jar/band_1", -0.40,
+                                                {"nominal|nominal": -0.40, "v:x|x-y-w-": -0.30})], d)
+        self.assertFalse(dec[0]["declared"]["ok"])          # one layout off by 0.10 mm fails the pair
+
+    def test_undeclared_pairs_stay_scene_errors_and_missing_fails(self):
+        d = O.declared_entries({"declared_interference": self.SEAL + [
+            {"a": "/World/Props/lid/hinge", "b": "/World/Setting/*", "depth_mm": 0.1, "source": "made-up"}]})
+        ps = [self.pair("/World/Props/lid/seal_1", "/World/Props/jar/band_1", -0.40),
+              self.pair("/World/Props/lid/body", "/World/Setting/shelf/collision_3", -0.90)]
+        und, dec, unm = O.apply_declared(ps, d)
+        self.assertEqual([p["a"] for p in und], ["/World/Props/lid/body"])
+        self.assertEqual(len(dec), 1)
+        self.assertEqual([u["entry"] for u in unm], [1])
+        r = _result(FAKE + "s", und, declared=dec, declared_unmatched=unm)
+        agg = O.aggregate([r])
+        self.assertEqual(agg["hit_pairs"], 1)                # the declared pair is not counted as a hit
+        self.assertEqual((agg["declared_pairs"], agg["declared_pass"], agg["declared_fail"], agg["declared_unmatched"],
+                          agg["packages_with_declared_fail"]), (1, 1, 0, 1, 1))
+        txt = O.aggregate_text(agg)
+        self.assertIn("declared interferences", txt)
+        for leak in ("seal_", "band_", "lid", "jar", "hinge", "made-up", "drawing", "/World", FAKE):
+            self.assertNotIn(leak, txt)
+            self.assertNotIn(leak, json.dumps(agg))
+        det = O.detail_text([r])
+        self.assertIn("declared interference: measured -0.400 .. -0.400 mm (declared -0.40) PASS", det)
+        self.assertIn("(in ", det)
+        self.assertIn("NOT MEASURED: FAIL", det)
+
+
 class Selection(unittest.TestCase):
     def test_exposed_and_others_split_the_packages(self):
         with tempfile.TemporaryDirectory() as d:

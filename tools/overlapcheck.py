@@ -38,6 +38,12 @@ cell-internal, never as a task's hit. Deformables and particle objects are not i
 Thresholds: a pair is reported below -0.05 mm (--threshold-mm) and flagged below -0.2 mm (--flag-mm).
 Pair kinds: static-static, prop-static, prop-prop, articulated-link (a robot link or a jointed part on either side).
 
+Declared interferences (designed press fits, e.g. a compliant lid seal pressed into its band): an optional task.json
+block `"declared_interference": [{"a": "<collider path or glob>", "b": "<collider path or glob>", "depth_mm": 0.40,
+"source": "<why / source>"}]`. A reported pair matching an entry (fnmatch, either order) is not a scene error: it is
+reported as "declared interference: measured -X (declared -0.40)" and FAILS only if any layout's |measured - declared|
+> 0.05 mm; an entry nothing matches FAILS too (the press fit is not there). Undeclared pairs keep the scene-error lines.
+
 Output modes:
 - --detail (non-sealed packages only): per task, per pair: prim paths, kind, depth at the nominal layout per condition,
   the worst depth over the extremes and where, the contact normal and point (JSON lines with --json-out, and a text table).
@@ -49,6 +55,7 @@ Output modes:
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import math
 import os
@@ -66,6 +73,7 @@ if str(REPO) not in sys.path:
 
 THRESH_MM = 0.05
 FLAG_MM = 0.2
+DECLARED_TOL_MM = 0.05   # a declared (designed) interference passes when |measured - declared| <= this
 BANDS = ((0.05, 0.2), (0.2, 0.5), (0.5, 1.0), (1.0, 5.0), (5.0, math.inf))
 KINDS = ("static-static", "prop-static", "prop-prop", "articulated-link")
 STATICISH = ("static", "kinematic")
@@ -257,6 +265,50 @@ def finish(store: dict, threshold_mm: float) -> list[dict]:
     return sorted(out, key=lambda v: v["worst_mm"])
 
 
+def declared_entries(task: dict) -> list[dict]:
+    """task.json `declared_interference` (optional): a DESIGNED interference at load, the mechanism and not a scene
+    error (e.g. a compliant lid seal pressed into its band: the real lip's compression):
+        [{"a": "<collider path or fnmatch glob>", "b": "<collider path or glob>", "depth_mm": 0.40, "source": "<why>"}]
+    depth_mm >= 0 (the penetration: measured separation -depth_mm). Malformed -> ValueError (the package fails)."""
+    out = []
+    for i, e in enumerate(task.get("declared_interference") or []):
+        if not isinstance(e, dict) or not isinstance(e.get("a"), str) or not isinstance(e.get("b"), str) \
+                or isinstance(e.get("depth_mm"), bool) or not isinstance(e.get("depth_mm"), (int, float)) \
+                or float(e["depth_mm"]) < 0 or not isinstance(e.get("source"), str) or not e["source"].strip():
+            raise ValueError(f"declared_interference[{i}]: want {{a, b, depth_mm >= 0, source}}")
+        out.append({"a": e["a"], "b": e["b"], "depth_mm": float(e["depth_mm"]), "source": e["source"]})
+    return out
+
+
+def _declared_match(p: dict, e: dict) -> bool:
+    a, b = p["a"], p["b"]
+    m = fnmatch.fnmatchcase
+    return (m(a, e["a"]) and m(b, e["b"])) or (m(a, e["b"]) and m(b, e["a"]))
+
+
+def apply_declared(pairs: list[dict], declared: list[dict], tol_mm: float = DECLARED_TOL_MM) -> tuple[list, list, list]:
+    """Split a package's reported pairs by its declared interferences. -> (undeclared pairs: scene errors as before,
+    declared pairs: each with `declared` = {depth_mm, source, entry, measured_mm (every layout's depth), dev_mm (the
+    largest |measured - (-depth_mm)|), ok}, unmatched entries: [{entry, depth_mm, source}] a declared interference
+    nothing measured (FAIL: the designed press fit is not there)). A declared pair FAILS when any layout's depth is off
+    by more than tol_mm."""
+    undeclared, matched, hit = [], [], set()
+    for p in pairs:
+        idx = next((i for i, e in enumerate(declared) if _declared_match(p, e)), None)
+        if idx is None:
+            undeclared.append(p)
+            continue
+        e = declared[idx]
+        hit.add(idx)
+        meas = [float(v) for v in (p.get("by_layout") or {}).values()] or [float(p["worst_mm"])]
+        dev = max(abs(v + e["depth_mm"]) for v in meas)
+        matched.append({**p, "declared": {"depth_mm": e["depth_mm"], "source": e["source"], "entry": idx,
+                                          "measured_min_mm": round(min(meas), 4), "measured_max_mm": round(max(meas), 4),
+                                          "dev_mm": round(dev, 4), "ok": dev <= tol_mm + 1e-9}})
+    unmatched = [{"entry": i, "depth_mm": e["depth_mm"], "source": e["source"]} for i, e in enumerate(declared) if i not in hit]
+    return undeclared, matched, unmatched
+
+
 def aggregate(results: list[dict], threshold_mm: float = THRESH_MM, flag_mm: float = FLAG_MM) -> dict:
     """COUNTS ONLY from per-package results ({"ok", "pairs", "cell_internal", "not_covered", ...}); nothing in the
     returned dict is a name, an id or a path (fixed labels and integers)."""
@@ -266,7 +318,9 @@ def aggregate(results: list[dict], threshold_mm: float = THRESH_MM, flag_mm: flo
            "hits_by_kind": {k: 0 for k in KINDS}, "flags_by_kind": {k: 0 for k in KINDS},
            "hits_at_nominal": 0, "hits_at_extremes_only": 0,
            "cell_internal_pairs_max": 0, "packages_with_deformable_or_particle_objects_not_covered": 0,
-           "failures_by_type": {}, "layouts_run": 0, "conditions_run": 0}
+           "failures_by_type": {}, "layouts_run": 0, "conditions_run": 0,
+           "declared_pairs": 0, "declared_pass": 0, "declared_fail": 0, "declared_unmatched": 0,
+           "packages_with_declared": 0, "packages_with_declared_fail": 0}
     fails = Counter()
     for r in results:
         if not r.get("ok"):
@@ -298,6 +352,16 @@ def aggregate(results: list[dict], threshold_mm: float = THRESH_MM, flag_mm: flo
                 agg["hits_at_nominal"] += 1
             else:
                 agg["hits_at_extremes_only"] += 1
+        dec, unm = r.get("declared") or [], r.get("declared_unmatched") or []
+        if dec or unm:
+            agg["packages_with_declared"] += 1
+        bad = sum(1 for p in dec if not p["declared"]["ok"]) + len(unm)
+        agg["declared_pairs"] += len(dec)
+        agg["declared_pass"] += sum(1 for p in dec if p["declared"]["ok"])
+        agg["declared_fail"] += sum(1 for p in dec if not p["declared"]["ok"])
+        agg["declared_unmatched"] += len(unm)
+        if bad:
+            agg["packages_with_declared_fail"] += 1
         agg["cell_internal_pairs_max"] = max(agg["cell_internal_pairs_max"], len(r.get("cell_internal") or []))
         if (r.get("not_covered") or {}).get("deformable_or_particle", 0):
             agg["packages_with_deformable_or_particle_objects_not_covered"] += 1
@@ -327,6 +391,10 @@ def aggregate_text(agg: dict, threshold_mm: float = THRESH_MM, flag_mm: float = 
     L.append("  hits by pair kind (flagged):")
     for k in KINDS:
         L.append(f"    {k}: {int(agg['hits_by_kind'][k])} ({int(agg['flags_by_kind'][k])})")
+    L.append(f"  declared interferences (task.json declared_interference; not scene errors, not in the hits above): "
+             f"pairs {int(agg.get('declared_pairs', 0))}, pass {int(agg.get('declared_pass', 0))}, FAIL "
+             f"{int(agg.get('declared_fail', 0))} (|measured - declared| > {DECLARED_TOL_MM:g} mm), declared but not measured "
+             f"{int(agg.get('declared_unmatched', 0))}; packages with a declared FAIL {int(agg.get('packages_with_declared_fail', 0))}")
     L.append(f"  cell-internal pairs (the lab cell's own, not a task's; max per package): {agg['cell_internal_pairs_max']}")
     L.append(f"  packages with deformable / particle objects (not in the contact report): "
              f"{agg['packages_with_deformable_or_particle_objects_not_covered']}")
@@ -356,6 +424,13 @@ def detail_text(results: list[dict], threshold_mm: float = THRESH_MM, flag_mm: f
             seeds = {k: v for k, v in (p.get("by_layout") or {}).items() if "|seed " in k}
             if seeds:
                 L.append("         at the asked seeds: " + ", ".join(f"{k} {v:+.3f}" for k, v in sorted(seeds.items())))
+        for p in r.get("declared") or []:
+            d = p["declared"]
+            L.append(f"  declared interference: measured {d['measured_min_mm']:+.3f} .. {d['measured_max_mm']:+.3f} mm "
+                     f"(declared -{d['depth_mm']:.2f}) {'PASS' if d['ok'] else 'FAIL'} (dev {d['dev_mm']:.3f} mm)  {p['a']}  <->  "
+                     f"{p['b']}  (in {p.get('layouts_hit')} of {r.get('layouts_run')} layouts)  [{d['source'][:80]}]")
+        for u in r.get("declared_unmatched") or []:
+            L.append(f"  declared interference #{u['entry']} (-{u['depth_mm']:.2f} mm) NOT MEASURED: FAIL  [{u['source'][:80]}]")
     return "\n".join(L)
 
 
@@ -602,6 +677,7 @@ class Scanner:
                "conditions_run": 0}
         try:
             t = K.load(task_dir)
+            decl = declared_entries(t)   # malformed: the package fails before any Isaac work
             dressing.ensure(task_dir)
             setting_text = (task_dir / K.SETTING).read_text()
             store, cell = {}, {}
@@ -653,7 +729,7 @@ class Scanner:
                 finally:
                     cache.Erase(Usd.StageCache.Id.FromLongInt(sid))
                     del stage
-            res["pairs"] = finish(store, threshold_mm)
+            res["pairs"], res["declared"], res["declared_unmatched"] = apply_declared(finish(store, threshold_mm), decl)
             res["cell_internal"] = finish(cell, threshold_mm)
             res["ok"] = True
         except Exception as ex:   # noqa: BLE001
