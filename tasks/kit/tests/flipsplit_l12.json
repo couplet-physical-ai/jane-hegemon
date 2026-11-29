@@ -1,0 +1,54 @@
+{
+ "T872": {
+  "toward_max": 0.0539,
+  "away_min": 0.8006,
+  "reads": 51,
+  "conditions": [
+   "nominal",
+   "v:blocked",
+   "v:facing"
+  ]
+ },
+ "T873": {
+  "toward_max": 0.0463,
+  "away_min": 0.8254,
+  "reads": 68,
+  "conditions": [
+   "nominal",
+   "v:blocked",
+   "v:facing",
+   "v:facing_blocked"
+  ]
+ },
+ "T972": {
+  "toward_max": 0.0668,
+  "away_min": 0.7883,
+  "reads": 51,
+  "conditions": [
+   "nominal",
+   "v:blocked",
+   "v:facing"
+  ]
+ },
+ "T973": {
+  "toward_max": 0.0445,
+  "away_min": 0.837,
+  "reads": 51,
+  "conditions": [
+   "nominal",
+   "v:blocked",
+   "v:facing"
+  ]
+ },
+ "T974": {
+  "toward_max": 0.112,
+  "away_min": 0.7731,
+  "reads": 51,
+  "conditions": [
+   "nominal",
+   "v:blocked",
+   "v:facing"
+  ]
+ },
+ "_about": "jh-l12-flipsplit, Nov 29 2026: FlipOver.label_dir's own frames (pole camera, its read pose) on world-l12-final 559f33f + jane-hegemon eba3a6c5 packages, set-4; per task: every condition, the box at the layout's nominal, 4 spread extremes and 3 lane draws, each with the label toward and away (yaw + 180); the median-of-thirds p50/p95 (inhand.face_contrast): the largest label-face value and the smallest plain-face value"
+}

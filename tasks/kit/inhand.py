@@ -14,9 +14,10 @@ In the pick-and-place family that pivot is a withheld recovery; here it IS the t
 
 - `FlipOver` (routine, era2-f7-known): set a printed box label up, by pivots against the support (real contact; a
   pivot is stopped past the box's balance and gravity finishes the turn; nothing is attached or moved by script).
-  - A box standing on an end (its length vertical): the pole camera reads which way its label faces (the colour of
-    its side toward the camera: the dark label panel against the white board, its brightness relative to the box's
-    plain top end, split at the task's `side_lum_split`); one arm grasps it top-down across
+  - A box standing on an end (its length vertical): the pole camera reads which way its label faces (its side toward
+    the camera, self-referenced: the face's typical brightness against its own brightest parts, the label face's light
+    print or the plain face's board, both under the same light; split from the task's own label / plain colours,
+    `label_split`); one arm grasps it top-down across
     its width at its top and turns that grasp about the box's bottom edge, the way that brings the label up, to
     `tip_deg` (40; it balances at atan(h/L)), lets go: it falls flat label up (`tip_plan`, `do_pivot`). Then the
     normal pick and place.
@@ -27,7 +28,7 @@ In the pick-and-place family that pivot is a withheld recovery; here it IS the t
     label faces a way the box cannot be tipped from where it stands, so lift it 2 cm by its top, turn it half round
     about its vertical, set it down, then tip it) and `kit:clear_landing` (REPLAN_TO_OBSERVED: an item lies where the
     box would land, so move it into the `aside` region first, the kit's move_aside).
-  routine_cfg `flip`: {label_rgb, plain_rgb, side_lum_split? (0.19), lying_flip? (false), steps? (9), tip_deg? (40), top_grip? (0.03), turn_grip? (0.05),
+  routine_cfg `flip`: {label_rgb, plain_rgb, lying_flip? (false), steps? (9), tip_deg? (40), top_grip? (0.03), turn_grip? (0.05),
   turn_lift? (0.02), stand_deg? (80), grip_from_top? (0.035), back_m? (0.07)}; target.size [L, w, h] as it lies label
   up (L its length, w the width the fingers close across (<= ~76 mm), h its thickness), faces [2]; `aside` region for
   clear_landing. gt: `face_up` on the label's normal (the box frame's +Z).
@@ -39,6 +40,59 @@ No limits anywhere.
 from __future__ import annotations
 
 import math
+
+from .colour import srgb_to_linear
+
+# The label read's validity bound: the label panel must return at most half the board's light in every colour channel
+# (k <= 0.5, split sqrt(k) <= 0.71), else the faces cannot be told apart by brightness (tools/fliplint.py checks it).
+LABEL_K_MAX = 0.5
+
+
+def label_split(label_rgb, plain_rgb) -> float | None:
+    """FlipOver's label read threshold (lineage 12, jh-l12-flipsplit), from the task's own authored colours (sRGB bytes,
+    decoded as the lineage-12 world renders them). The read is self-referenced: the side toward the camera, its typical
+    (median) pixel against its own brightest (95th percentile) pixels, in decoded camera values, in three height bands
+    (face_contrast), so the room's light on that side (its level, its colour, its fall-off toward the deck) cancels.
+    The label face's brightest parts are its light print (product name, logo; the board's white) and its typical pixel
+    the label panel, which returns at most k = max over channels of label_c / plain_c of the board's light, whatever
+    colour the light is; the plain face's typical pixel is its own board (ratio 1). The split is the geometric
+    midpoint, sqrt(k). None when k > LABEL_K_MAX (the label is not at least twice as dark as the board in every
+    channel): the read cannot tell the faces apart and says so."""
+    try:
+        lab = [srgb_to_linear(float(c) / 255.0) for c in label_rgb[:3]]
+        pla = [srgb_to_linear(float(c) / 255.0) for c in plain_rgb[:3]]
+    except (TypeError, ValueError, IndexError):
+        return None
+    if len(lab) != 3 or len(pla) != 3 or min(pla) <= 0.0:
+        return None
+    k = max(a / b for a, b in zip(lab, pla))
+    if not k <= LABEL_K_MAX:
+        return None
+    return math.sqrt(max(k, 1e-6))
+
+
+def face_contrast(rgb, z=None) -> tuple[float, float, float]:
+    """The side's typical brightness against its own brightest parts (label_split): (q, median, 95th percentile) of the
+    pixels' mean decoded value (rgb: (N, 3) 8-bit sRGB camera values). With the points' heights `z`, the face is cut into
+    three equal height bands (the room's light on it falls off toward the deck) and q is the median of the bands'
+    median / 95th percentile; without, the whole face's."""
+    import numpy as np   # noqa: PLC0415 - box side
+    v = np.asarray(rgb, float) / 255.0
+    lin = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4).mean(axis=1)
+    p50, p95 = (float(x) for x in np.percentile(lin, [50, 95]))
+    q = p50 / max(p95, 1e-9)
+    if z is not None and len(lin) >= 30:
+        z = np.asarray(z, float)
+        e = np.linspace(float(z.min()), float(z.max()) + 1e-9, 4)
+        qs = []
+        for a, b in zip(e[:-1], e[1:]):
+            m = (z >= a) & (z < b)
+            if int(m.sum()) >= 10:
+                b50, b95 = np.percentile(lin[m], [50, 95])
+                qs.append(float(b50) / max(float(b95), 1e-9))
+        if len(qs) == 3:
+            q = float(np.median(qs))
+    return q, p50, p95
 
 
 def face_up_ok(T, axis, max_tilt_deg: float = 15.0, toward=None, either: bool = False) -> bool:
@@ -877,8 +931,9 @@ def make_flip_over():
         def label_dir(self, st):
             """Which way the label of a box standing on an end faces, read by the pole camera: the box's vertical face
             toward the camera (its footprint axis nearest the camera's direction, at the item master's half extent),
-            seen obliquely, its mean colour against the label's and the plain face's. -> unit vector (world, level)
-            of the label's normal, or None."""
+            seen obliquely: its typical pixel against its own brightest pixels (face_contrast), split at the task's
+            label_split (the label face is the dark panel under light print, the plain face its own board). -> unit
+            vector (world, level) of the label's normal, or None."""
             fl = self.fl_cfg()
             L, w, h = self._dims()
             fr = self.read_fresh("top")
@@ -904,17 +959,22 @@ def make_flip_over():
                 self.note("label_dir", seen=int(m.sum()), state="unknown")
                 return None
             v = rgb[m].mean(axis=0)
-            ch = _chroma(v)
-            # the label panel is dark against the white board: the side's brightness relative to the box's own plain
-            # top end (lit by the same room) tells which face is toward the camera; `side_lum_split` is the task's
-            # threshold between the two (the room fixes how much darker a side is than a top)
+            # lineage 12 (jh-l12-flipsplit): self-referenced. The side's typical pixel against its own brightest pixels
+            # (the label face: the dark panel under its light print; the plain face: its own board), both lit by the
+            # same light, split from the task's own label / plain colours. The old read (the side against the box's
+            # top end, lit by the key light instead of the room, at a hand-set per-task split) is logged only.
             top = st.extra.get("rgb")
             ratio = float(np.mean(v)) / max(1.0, float(np.mean(top))) if top is not None else float(np.mean(v)) / 255.0
-            split = float(fl.get("side_lum_split", 0.19))
-            toward = ratio < split
-            dl, dp = round(ratio, 4), split
-            self.note("label_dir", seen=int(m.sum()), rgb=[round(float(x), 1) for x in v], top_rgb=top, side_top_lum=dl,
-                      split=dp, state="toward the camera" if toward else "away from the camera")
+            q, p50, p95 = face_contrast(rgb[m], pts[m, 2])
+            split = label_split(fl.get("label_rgb") or (), fl.get("plain_rgb") or ())
+            if split is None:
+                self.note("label_dir", seen=int(m.sum()), rgb=[round(float(x), 1) for x in v], side_p50_p95=round(q, 4),
+                          state="unknown", why="the label is not darker than the board in every colour")
+                return None
+            toward = q < split
+            self.note("label_dir", seen=int(m.sum()), rgb=[round(float(x), 1) for x in v], top_rgb=top,
+                      side_top_lum=round(ratio, 4), side_p50_p95=round(q, 4), p50=round(p50, 5), p95=round(p95, 5),
+                      split=round(split, 4), state="toward the camera" if toward else "away from the camera")
             u = n if toward else -n
             return np.array([u[0], u[1], 0.0])
 

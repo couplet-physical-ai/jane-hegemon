@@ -175,8 +175,7 @@
    ],
    "steps": 9,
    "grip_from_top": 0.035,
-   "back_m": 0.07,
-   "side_lum_split": 0.36
+   "back_m": 0.07
   },
   "grip_depth": 0.03,
   "retries": 2,
