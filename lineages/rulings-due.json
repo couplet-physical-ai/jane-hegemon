@@ -2159,7 +2159,12 @@
     "state": "manual",
     "evidence": "lineage 11 froze with two red stage tests (ruling 8)"
    },
-   "signed": null
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "scratch/jh-gap-l12/gap-suite.sh on the freeze tree ad6ed1c3 (22:05-22:21Z Nov 29; log scratch/jh-l12-write/gap-suite-ad6ed1c3...log): gate PASS, 17 of 17 discovered suites green, coverage PASS (273 python test files, 2 numpy-only files allowed unrun with reason in scratch/jh-l12-write/known-red.l12-write.txt); the first full run (945858c4) found 2 reds + 3 unrun files, fixed in ad6ed1c3; later commits change only the rulings register"
+   }
   },
   {
    "id": "GP12-r1",
