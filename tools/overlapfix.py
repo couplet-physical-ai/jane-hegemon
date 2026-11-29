@@ -692,7 +692,7 @@ class Fixer:
         for e in prs:
             hit_conds = []
             for c in task["conditions"]:
-                if not present(task, c, e["mover"]) or (e["other"] and not present(task, c, e["other"])):
+                if not present(task, c, e["mover"]) or not self._other_present(task, c, e["other"]):
                     continue
                 lays = self._draws(task, c)
                 ws = [self._hit_sep(e, l) for _, l in lays]
@@ -729,6 +729,11 @@ class Fixer:
             os.chmod(tmp, os.stat(tj).st_mode & 0o7777)
             tmp.replace(tj)
         self.rec["written"] = bool(write)
+
+    def _other_present(self, task, cond, other):
+        """The other side is there in `cond`: a static, a prop the layout does not place (it stays where the setting
+        puts it), or a layout item present in that condition."""
+        return (not other) or other not in self.geo.items or present(task, cond, other)
 
     def _hit_sep(self, e, lay):
         """What the re-check would read for the pair: the SAT separation, or, when the pair overlaps, the deeper of it and
@@ -812,7 +817,7 @@ class Fixer:
             for _, lay in self._draws(task, c, riders(task, c, g["mover"])):
                 d = axis_world_fn(c, lay)
                 for e in g["pairs"]:
-                    if e["other"] and not present(task, c, e["other"]):
+                    if not self._other_present(task, c, e["other"]):
                         continue
                     ga, gb = self._g(e["mcol"], lay), self._g(e["ocol"], lay)
                     if ga is None or gb is None:
@@ -1001,26 +1006,26 @@ class Fixer:
             if not mset:
                 continue
             mc = [x for x in cols if x.root and x.item in mset]
-            oc = [x for x in cols if not (x.root and x.item in mset)]
-            static = {x.path: self.geo.world(x, {}) for x in oc if not x.root}
+            static = {x.path: self.geo.world(x, {}) for x in cols if not x.root}
             for label, lay in self._draws(task, c, mset):
                 ndraw += 1
                 og = {}
-                for x in oc:
+                for x in cols:   # every collider (two moved items meet each other too)
                     g = static[x.path] if not x.root else self.geo.world(x, lay)
                     if g is not None:
                         og[x.path] = (g, *aabb(g))
                 if not og:
                     continue
                 opaths = list(og)
+                oitem = np.array([self.geo.cols[p].item if self.geo.cols[p].root else "" for p in opaths], dtype=object)
                 lo = np.array([og[p][1] for p in opaths])
                 hi = np.array([og[p][2] for p in opaths])
                 for x in mc:
-                    gm = self.geo.world(x, lay)
-                    if gm is None:
+                    if x.path not in og:
                         continue
-                    mlo, mhi = aabb(gm)
-                    near = np.all((lo <= mhi + 0.002) & (hi >= mlo - 0.002), axis=1)
+                    gm = og[x.path][0]
+                    mlo, mhi = og[x.path][1], og[x.path][2]
+                    near = np.all((lo <= mhi + 0.002) & (hi >= mlo - 0.002), axis=1) & (oitem != x.item)
                     for i in np.nonzero(near)[0]:
                         op = opaths[i]
                         sep, ax = sat_sep(gm, og[op][0])

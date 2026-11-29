@@ -369,6 +369,16 @@ class TestSynthetic(unittest.TestCase):
             self.assertEqual(after, before)                       # exactly one number changed
             self.assertGreaterEqual(r["verify"]["target_min_mm"], X.CLEAR_MM - X.ROUND_ALLOW_MM)
 
+    def test_two_movers_one_package(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = {"box": {"at": [0.4, 0.0, 0.799], "yaw_deg": 0}, "box2": {"at": [0.6, 0.0, 0.798], "yaw_deg": 0}}
+            pk = self._pkg(d, "T001", items, {})
+            r = self._run(pk, [_pair("/World/Props/box/c", "/World/Setting/shelf/slab", -1.0, nominal={"nominal": -1.0}),
+                               _pair("/World/Props/box2/c", "/World/Setting/shelf/slab", -2.0, nominal={"nominal": -2.0})])
+            self.assertEqual(r["status"], "fixed", r)
+            self.assertEqual(sorted((e["mover"], e["after"]) for e in r["edits"]), [("box", 0.8001), ("box2", 0.8001)])
+            self.assertEqual(r["verify"]["new_overlaps"], 0)
+
     def test_wall_with_jitter_and_yaw(self):
         with tempfile.TemporaryDirectory() as d:
             items = {"box": {"at": [0.5, 0.165, 0.80], "yaw_deg": 0, "jitter_xy": [0.0, 0.002], "jitter_yaw_deg": 0}}
