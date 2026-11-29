@@ -11,7 +11,9 @@ import { _internal, FT_LEFT_OUT, type FtLeakHit, ftLeakCheck, ftLeakGuard, ftLea
 const RUN11 = "/data/jane-hegemon/runs/lineage-11";
 const EXAM11 = join(import.meta.dirname, "..", "exams", "lineage-11.json");
 const DIAG = join(import.meta.dirname, "..", "..", "lineages", "diagnosis.md");
-const real = existsSync(join(RUN11, "gens", "gen-1", "dossier.md"));
+// the real check needs the run as it was: the dossier AND its rounds' train shift logs (the allow-set; the L11 tier-A
+// prune of Nov 29 removed the shift logs from disk, they live in the stamped archive): without them the check skips
+const real = existsSync(join(RUN11, "gens", "gen-1", "dossier.md")) && ftLeakReady(RUN11);
 process.env.JH_DOSSIER_CHECK_CACHE = mkdtempSync(join(tmpdir(), "jh-ftleak-"));   // never RUN/dossier-check
 
 // a stub check: a block that holds the placeholder WORD is a hit on the line that holds it
