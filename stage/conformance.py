@@ -92,6 +92,9 @@ def expected(exam: dict) -> dict:
     from stage import wallcap as WC  # noqa: PLC0415 - L12 boundary: episode_wall adds the live policy clock hook
     if WC.key(exam):
         hooks |= {WC.CLOCK_HOOK}
+    from stage import blowupcheck as BC  # noqa: PLC0415 - L12: blowup_check adds the prop watch of a non-kit floor cell
+    if BC.key(exam):
+        hooks |= {BC.PROPWATCH_HOOK}
     rec = vla.get("record") or {}
     return {
         "lab_commit": str(exam.get("lab_commit") or ""),

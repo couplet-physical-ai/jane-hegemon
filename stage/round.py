@@ -568,6 +568,10 @@ def exam_hooks(exam: dict, specs: list[dict], skill: dict | None = None, look: d
     if bw:   # lineage 12+ (exam blowup_check): every kit cell's GT monitor records every prop at 10 Hz (trace `w`)
         specs = [{**s, "params": {**s["params"], "kit": {**s["params"]["kit"], "watch": bw}}}
                  if isinstance((s.get("params") or {}).get("kit"), dict) else s for s in specs]
+        # ... and every other floor cell (the lab's own tasks: P4a, a lab-stage phase) the same `w` / `wv` series through
+        # the prop-watch hook (tasks/kit/propwatch.py; jh-l12-propwatch): its lab GT monitor writes only `p` / `st`
+        specs = [{**s, "hooks": [*(s.get("hooks") or []), BC.PROPWATCH_HOOK]}
+                 if BC.propwatch_cell(s) and BC.PROPWATCH_HOOK not in (s.get("hooks") or []) else s for s in specs]
     dress = exam_lab_dressing(exam)
     if dress:
         specs = [{**s, "lab_dressing": dress} if s.get("task") in DRESSED_TASKS else s for s in specs]

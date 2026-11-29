@@ -56,7 +56,7 @@ final, no retry, as for the lab's own sim_blowup):
    J1-J5 faster than JOINT_SPEED_RAD_S, the wrist roll J6 faster than WRIST_ROLL_RAD_S (its no-load speed: planned
    rolls reach 12.9 rad/s), or any joint's velocity changing by more than JOINT_DV_RAD_S in one frame; (c) a joint
    torque reading more than TAU_SPIKE_X times the drive's recorded ceiling (TAU_CEILING_NM: 28 N m J1-J3, 10 N m
-   J4-J6), or a capacity trip (the controls layer's monitor) reporting |dq| of CAP_TRIP_DQ_RAD_S or more.
+   J4-J6; v2: TAU_CEILING_NM_V2, J4-J6 7 N m, criterion 15), or a capacity trip (the controls layer's monitor) reporting |dq| of CAP_TRIP_DQ_RAD_S or more.
    POINTERS (named with a verdict, never one alone): a finger reading below its own task's normal closed reading
    (FINGER_NORMALS: the fingers have no end stop, an empty hand that keeps closing reads below zero, and some rigs read
    a constant offset closed, e.g. -11.4 mm; a part that slipped out is a loss, not a blow-up), a torque jump on a
@@ -120,7 +120,16 @@ An episode whose check cannot run (no digest, no server log) is apparatus-invali
    has an "Invalid PhysX transform" line. Otherwise it is a STILL FREEZE: `m.still_freezes` (per arm side: events,
    max_s, t, total_s, source) and a pointer in every row, never decisive. `m.robot_frozen_s` keeps its meaning (the
    longest window); `m.robot_frozen_moving_s` = the longest decisive one.
-Without v2 (absent or v1): every row, measure and digest exactly as before.
+15. THE PROP SERIES ON EVERY SCORED CELL TYPE, AND THE L12 CEILINGS (jh-l12-propwatch, Nov 29; l12-world/propwatch.md).
+   Criteria 4, 5, 7, 12 and 13 read the 10 Hz `w` / `wv` series. A kit cell gets it from params.kit.watch
+   (stage/round.py exam_hooks -> tasks/kit/register.py `_watch`); a floor cell without params.kit (the lab's own
+   tasks: P4a, a lab-stage phase) gets the same series from PROPWATCH_HOOK (tasks/kit/propwatch.py), under any
+   key value: before it such a cell wrote only `p` / `st`, so criterion 7 never ran there and criterion 13 read the
+   task object alone. Criterion 6c under v2 divides by TAU_CEILING_NM_V2: J4-J6 7 N m, the named tree's recorded
+   ceiling (the DM-J4310-2EC V1.1 motor peak, world-l12-peak), J1-J3 28 N m; recorded in `m.tau_ceiling_nm`; v1
+   divides by TAU_CEILING_NM as before.
+Without v2 (absent or v1): every row, measure and digest exactly as before (v1: the kit cells' watch and the
+non-kit floor cells' prop-watch hook, both read-out only).
 No limit is put on any robot or simulator: this only reads what the episode recorded.
 Stdlib only.
 """
@@ -182,6 +191,8 @@ JOINT_DV_RAD_S = 8.0               # any joint: its velocity changing this much 
 FINGER_DEFAULT_NORMAL_M = -0.0125  # a task with no normal of its own: the deepest close-on-nothing reading in L11
 NORMALS = Path(__file__).resolve().parent / "blowup_normals.json"   # {"finger_min_m": {task: m}} per task, from lanes
 TAU_CEILING_NM = (28.0, 28.0, 28.0, 10.0, 10.0, 10.0)   # the drives' recorded maxForce (world-l10 actuators "recorded")
+TAU_CEILING_NM_V2 = (28.0, 28.0, 28.0, 7.0, 7.0, 7.0)   # v2 (L12 named tree, world-l12-peak 82873e5, overseer 07:44Z /
+                                   # 08:4xZ Nov 29): J4-J6 = the DM-J4310-2EC V1.1 motor peak 7 N m (was the driver TMAX 10)
 TAU_SPIKE_X = 3.0                  # a torque reading this many times the ceiling: a solver spike, not the motor
 CAP_TRIP_DQ_RAD_S = 15.0           # a capacity trip reporting this joint speed (|dq| ~20 rad/s in the observed ones)
 FRAME_DT_MAX_S = 0.05              # consecutive executor frames are 1/30 s apart; a larger gap is a reset, not a jump
@@ -204,8 +215,17 @@ WRIST_RADIUS_M = 0.15              # ... per radian of J6 (wrist roll: a held bo
 HAND_AVG_FRAMES = 3                # ... the hand bound averaged over this many 30 Hz frames (0.1 s)
 UNEXPLAINED_SLACK_MPS = 0.5        # ... plus this (a body tipping or settling)
 UNEXPLAINED_WINDOW_S = 1.0         # ... the arms' fastest motion over this long before the sample explains it
+PROPWATCH_HOOK = "tasks.kit.propwatch:make_hook"   # the 10 Hz prop watch (`w`, `wv`) of a non-kit floor cell (P4a, a
+                                                   # lab-stage phase): stage/round.py exam_hooks, under the key
 REPO = Path(__file__).resolve().parents[1]
 OVERFLOW_CLASSES = ("capacity", "miss_interactions", "broadphase", "buffer_overflow")
+
+
+def propwatch_cell(spec: dict) -> bool:
+    """Under the key, a cell that gets PROPWATCH_HOOK (jh-l12-propwatch): not a kit cell (no params.kit: the kit's own
+    watch, params.kit.watch, covers those) and a floor cell (a `floor` block: Jane's hooks run in it; a bare scripted
+    cell keeps no hooks, as tasks/kit/wallbatch.py reads a hooked cell's call log)."""
+    return isinstance(spec, dict) and not isinstance((spec.get("params") or {}).get("kit"), dict) and "floor" in spec
 
 
 def key(exam_or_job: dict) -> str | None:
@@ -509,12 +529,14 @@ def catch_up(ex: list, vs: list, side: str, j: int, k: int) -> dict:
 
 
 def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = None, reversal: bool = False,
-                   catchup: bool = False) -> dict:
+                   catchup: bool = False, ceiling: tuple | None = None) -> dict:
     """Criterion 6 on the executor frames: the fastest J1-J5 and J6 step, the largest one-frame velocity change, the
     fastest joint of an arm with no commanded move (`moves`, planned_moves), the lowest finger reading, the largest
     torque reading over the recorded ceiling, and the pointers' measures on a holding arm (finger forced open, torque
     jump over POINTER_WINDOW_S), each with its arm, joint and time. `catchup` (v2): an arm with the commanded q per
-    frame has a kick its own servo explains (catch_up) counted in m.catch_up_events, not in hold_speed_max."""
+    frame has a kick its own servo explains (catch_up) counted in m.catch_up_events, not in hold_speed_max. `ceiling`
+    (v2: TAU_CEILING_NM_V2): the drives' torque ceilings criterion 6c divides by, recorded in m.tau_ceiling_nm; None =
+    TAU_CEILING_NM and no such key (v1 unchanged)."""
     m = {"joint_speed_max": [0.0, None, None, None], "wrist_roll_speed_max": [0.0, None, None],
          "joint_dv_max": [0.0, None, None, None], "hold_speed_max": [0.0, None, None, None],
          "finger_min_m": [None, None, None], "tau_ceiling_ratio_max": [0.0, None, None, None],
@@ -523,6 +545,9 @@ def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = N
          "hold_coverage": {}, "closing_hand_transients": {}}
     if catchup:
         m["catch_up_events"] = {}
+    if ceiling is not None:
+        m["tau_ceiling_nm"] = [float(c) for c in ceiling]
+    ceil = tuple(ceiling) if ceiling is not None else TAU_CEILING_NM
     W = max(1, round(POINTER_WINDOW_S * 30))
     CW = max(1, round(CMD_WINDOW_S * 30))
     for side in ("left", "right"):
@@ -613,7 +638,7 @@ def robot_measures(ex: list, moves: dict | None = None, coverage: str | None = N
                 m["finger_min_m"] = [round(g, 5), side, round(f["t"], 3)]
             tau = f.get(f"{side}_tau")
             if isinstance(tau, list):
-                for j, (x, c) in enumerate(zip(tau, TAU_CEILING_NM)):
+                for j, (x, c) in enumerate(zip(tau, ceil)):
                     x = _num(x)
                     if x is not None and abs(x) / c > m["tau_ceiling_ratio_max"][0]:
                         m["tau_ceiling_ratio_max"] = [round(abs(x) / c, 3), side, j + 1, round(f["t"], 3)]
@@ -639,7 +664,8 @@ def robot_problems(m: dict) -> list[str]:
         out.append(f"{side} J{j} jumped: its velocity changed by {v:.1f} rad/s in one 1/30 s frame (t {t} s)")
     r, side, j, t = m["tau_ceiling_ratio_max"]
     if r > TAU_SPIKE_X:
-        out.append(f"{side} J{j} torque reading {r:.1f} x its recorded ceiling {TAU_CEILING_NM[j - 1]:g} N m (t {t} s)")
+        c = (m.get("tau_ceiling_nm") or TAU_CEILING_NM)[j - 1]
+        out.append(f"{side} J{j} torque reading {r:.1f} x its recorded ceiling {c:g} N m (t {t} s)")
     return out
 
 
@@ -1085,7 +1111,8 @@ def scan(ep_dir: Path, res: dict | None = None, backend: str | None = "isaac", k
             why.append(fz["why"])
     elif best >= FREEZE_S:
         why.append(f"robot frozen for {best:.2f} s (every joint, torque and finger reading bit-identical)")
-    rm = robot_measures(ex, moves, coverage, reversal=v2, catchup=v2)  # 6. the robot's own frames vs the commands
+    rm = robot_measures(ex, moves, coverage, reversal=v2, catchup=v2,  # 6. the robot's own frames vs the commands
+                        ceiling=TAU_CEILING_NM_V2 if v2 else None)
     m.update(rm)
     why += robot_problems(rm)
     task = str(res.get("task") or "") or None

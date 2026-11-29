@@ -1150,5 +1150,228 @@ class StillFreeze(unittest.TestCase):
         self.assertEqual(BC.frozen_windows(ex[:30]), [])
 
 
+
+class PropSeriesV2(unittest.TestCase):
+    """jh-l12-propwatch (Nov 29): criteria 4, 5, 7, 12 and 13 still bite on the L12 trace format, and the near-misses
+    pass. Synthetic episodes in the exam lanes' shape: a kit cell's 10 Hz entries carry only `t`, the watch `w` (stage
+    frame) and its PhysX speed `wv` (tasks/kit/register.py `_watch`; the non-kit floor cells get the same keys from
+    tasks/kit/propwatch.py), the executor frames 30 Hz (q, tau, g; `parked` = the L12 rest: bit-identical readings with
+    the commanded q per frame constant), a clean server-log digest (v3), the cell's spec with a task whose declared
+    work surface (0.786 m) holds the props. A P4a-style entry (`p`, `st`, robot frame) for the task object and
+    stations."""
+    TASK = Surfaces.TASK
+    SPEC = {"params": {"kit": {"tid": "TX", "layout": {"items": {"box": {"at": [0.45, -0.02, 0.83]},
+                                                                  "cap": {"at": [0.40, 0.05, 0.80]}}}}}}
+    REST = [0.45, -0.02, 0.83]
+    N = 80                  # 8 s of 10 Hz samples
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        (self.tmp / "repo" / "tasks" / "TX").mkdir(parents=True)
+        (self.tmp / "repo" / "tasks" / "TX" / "task.json").write_text(json.dumps(self.TASK))
+        self._repo = mock.patch.object(BC, "REPO", self.tmp / "repo")
+        self._repo.start()
+
+    def tearDown(self):
+        self._repo.stop()
+        self._tmp.cleanup()
+
+    @staticmethod
+    def _exec(arms: str, secs: float = 8.0) -> list:
+        """30 Hz executor frames. still: held, a 0.01 N m torque flicker (L11-like); parked: bit-identical, commanded
+        still (the L12 rest, criterion 3's still freeze); fast: left J1 turning at 2 rad/s (hand bound 0.8 x 2 + 0.5)."""
+        q0 = [0.0, 0.5, 0.6, 0.0, 0.3, 0.0]
+        out = []
+        for k in range(int(secs * 30) + 1):
+            t = round(k / 30, 4)
+            lq = [2.0 * t if arms == "fast" and j == 0 else v for j, v in enumerate(q0)]
+            f = {"t": t, "left_q": [round(v, 4) for v in lq], "right_q": list(q0), "left_tau": [0.5, 4.2, 3.1, 0.2, 0.1, 0.0],
+                 "right_tau": [0.5, 4.2, 3.1, 0.2, 0.1, 0.0], "left_g": 0.02, "right_g": 0.02}
+            if arms == "still" and k % 2:
+                f["left_tau"] = [x + 0.01 for x in f["left_tau"]]
+            if arms == "parked":
+                f.update(left_q_cmd=list(q0), right_q_cmd=list(q0), left_g_cmd=0.02, right_g_cmd=0.02)
+            out.append(f)
+        return out
+
+    def _scan(self, name, w=None, wv=None, arms="still", p=None, st=None, key="v2", spec=SPEC, res=None):
+        """w / wv: {prop: [per-sample value]}; p: [per-sample robot-frame xyz]; st: {station: [...]}."""
+        trace = []
+        for i in range(self.N):
+            e = {"t": round(0.1 * i, 3)}
+            if w is not None:
+                e["w"] = {n: v[i] for n, v in w.items()}
+                e["wv"] = {n: (wv or {}).get(n, [0.0] * self.N)[i] for n in w}
+            if p is not None:
+                e["p"] = p[i]
+            if st is not None:
+                e["st"] = {n: v[i] for n, v in st.items()}
+            trace.append(e)
+        ep = self.tmp / name
+        ep.mkdir(parents=True)
+        (ep / "trace.json").write_text(json.dumps({"t0": 0.0, "trace": trace, "exec": self._exec(arms)}))
+        (ep / "result.json").write_text(json.dumps(res or {"task": "TX", "valid": True, "success": True, "gt": {}}))
+        (ep / "server_9020.log").write_text("\n".join(SERVER_OK) + "\n")
+        ns: dict = {}
+        exec(BC.DIGEST_PY, ns)          # noqa: S102 - the probe's own box-side digest, version 3
+        ns["jh_digest"](str(ep), ver=BC.DIGEST_V3)
+        if spec is not None:
+            (ep / "spec.json").write_text(json.dumps(spec))
+        return BC.scan(ep, key=key)
+
+    def _rest(self, xyz=None):
+        return [list(xyz or self.REST) for _ in range(self.N)]
+
+    def _calm(self):
+        return {"box": self._rest(), "cap": self._rest([0.40, 0.05, 0.80])}
+
+    def test_calm_l12_episode_passes(self):
+        for arms in ("still", "parked", "fast"):
+            s = self._scan(f"calm-{arms}", w=self._calm(), arms=arms)
+            self.assertEqual(s["verdict"], "ok", (arms, s["why"]))
+            self.assertTrue(s["m"]["support_geometry"].startswith("tasks/TX/task.json"))
+        self.assertTrue(self._scan("parked-ptr", w=self._calm(), arms="parked")["m"]["still_freezes"])   # criterion 14
+
+    def test_c4_watch_prop_jump_over_5_mps(self):
+        def jump(v):          # straight up between samples 30 and 31 (vertical: criterion 13 never judges it), stays up
+            z = [0.83] * 31 + [0.83 + 0.1 * v] * (self.N - 31)
+            return {"box": [[0.45, -0.02, zz] for zz in z], "cap": self._rest([0.40, 0.05, 0.80])}
+        s = self._scan("c4", w=jump(6.0))
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertEqual(s["reason"], BC.REASON_PHYSICS)
+        self.assertIn("w:box at 6.00 m/s between two 10 Hz samples", s["why"])
+        self.assertEqual(s["m"]["max_body_speed_mps"], 6.0)
+        near = self._scan("c4-near", w=jump(4.5))
+        self.assertEqual(near["verdict"], "ok", near["why"])
+        self.assertEqual(near["m"]["max_body_speed_mps"], 4.5)
+
+    def test_c4_task_object_and_station(self):
+        p0 = [0.45, 0.10, 0.04]                        # robot frame (floor -0.842): on the bench
+        def up(v):
+            return [list(p0) for _ in range(31)] + [[p0[0], p0[1], p0[2] + 0.1 * v] for _ in range(self.N - 31)]
+        s = self._scan("c4p", p=up(5.5))
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertIn("p:task_object at 5.50 m/s between two 10 Hz samples", s["why"])
+        s = self._scan("c4st", st={"sample_dish": up(5.5)})
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertIn("st:sample_dish at 5.50 m/s between two 10 Hz samples", s["why"])
+        self.assertEqual(self._scan("c4p-near", p=up(4.5), st={"sample_dish": up(4.5)})["verdict"], "ok")
+
+    def test_c7_physx_speed_with_calm_poses(self):
+        def fling(v):
+            sp = [0.0] * self.N
+            sp[40] = v
+            return {"box": sp}
+        s = self._scan("c7", w=self._calm(), wv=fling(5.5))
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertIn("wv:box (PhysX speed at t 4.0 s) at 5.50 m/s between two 10 Hz samples", s["why"])
+        near = self._scan("c7-near", w=self._calm(), wv=fling(4.9))
+        self.assertEqual(near["verdict"], "ok", near["why"])
+        self.assertEqual(near["m"]["max_body_speed_mps"], 4.9)
+        sp = [0.0] * self.N
+        sp[40] = None                                 # a failed read is missing, never a speed
+        self.assertEqual(self._scan("c7-none", w=self._calm(), wv={"box": sp})["verdict"], "ok")
+
+    def test_c13_prop_sliding_with_the_arms_still_or_parked(self):
+        slide = [[0.45 + 0.15 * max(0, min(i, 40) - 30), -0.02, 0.83] for i in range(self.N)]   # 1.5 m/s for 1 s
+        for arms in ("still", "parked"):
+            s = self._scan(f"c13-{arms}", w={"box": slide, "cap": self._rest([0.40, 0.05, 0.80])}, arms=arms)
+            self.assertEqual(s["verdict"], "blowup", (arms, s["why"]))
+            self.assertTrue(any(x.startswith("unexplained displacement: w:box moved 1.50 m/s horizontally") for x in s["why"]),
+                            (arms, s["why"]))
+            self.assertEqual(s["m"]["unexplained_max"]["bound_mps"], BC.UNEXPLAINED_SLACK_MPS)
+        s = self._scan("c13-fast", w={"box": slide, "cap": self._rest([0.40, 0.05, 0.80])}, arms="fast")
+        self.assertEqual(s["verdict"], "ok", s["why"])        # an arm moving 2.1 m/s explains a 1.5 m/s slide
+        self.assertAlmostEqual(s["m"]["unexplained_max"]["bound_mps"], 2.1, places=2)
+        # the task object `p` the same (robot frame), and the near-miss under the slack (0.45 m/s, arms parked)
+        pslide = [[x - 0.0, y, -0.012] for x, y, _ in slide]
+        self.assertEqual(self._scan("c13p", p=pslide, arms="parked")["verdict"], "blowup")
+        crawl = [[0.45 + 0.045 * max(0, min(i, 40) - 30), -0.02, 0.83] for i in range(self.N)]
+        near = self._scan("c13-near", w={"box": crawl, "cap": self._rest([0.40, 0.05, 0.80])}, arms="parked")
+        self.assertEqual(near["verdict"], "ok", near["why"])
+
+    def test_c5_on_the_watch(self):
+        cap = self._rest([0.40, 0.05, 0.80])
+        down = [[0.45, -0.02, max(0.83 - 0.3 * max(0, i - 30), -0.10)] for i in range(self.N)]   # through the floor
+        s = self._scan("c5-below", w={"box": down, "cap": cap})
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertIn("w:box below the floor (-0.100 m)", s["why"])
+        # off the table, then sliding along the floor (never judged by 13: on the floor) 3.2 m from its start
+        def away(dist):
+            return [[0.45, -0.02, 0.83]] * 30 + [[0.45, -0.02, 0.43], [0.45, -0.02, 0.05]] + \
+                   [[0.45 + min(dist, 0.4 * k), -0.02, 0.05] for k in range(1, self.N - 31)]
+        s = self._scan("c5-far", w={"box": away(3.2), "cap": cap})
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertIn("w:box 3.20 m from where it started", s["why"])
+        self.assertTrue(any(x.startswith("pointer: w:box off the table") for x in s["why"]), s["why"])
+        near = self._scan("c5-near", w={"box": away(2.9), "cap": cap})       # off the table only: a pointer, scored
+        self.assertEqual(near["verdict"], "ok", near["why"])
+
+    def test_c12_on_the_watch(self):
+        cap = self._rest([0.40, 0.05, 0.80])
+        sink = [list(self.REST)] * 40 + [[0.45, 0.0, 0.70]] * 2 + [list(self.REST)] * (self.N - 42)   # 2 samples in
+        s = self._scan("c12", w={"box": sink, "cap": cap})
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertTrue(any(x.startswith("box through its support: centre 0.086 m below the top") and
+                            x.endswith("for two 10 Hz samples") for x in s["why"]), s["why"])
+        one = [list(self.REST)] * 40 + [[0.45, 0.0, 0.70]] + [list(self.REST)] * (self.N - 41)
+        self.assertEqual(self._scan("c12-one", w={"box": one, "cap": cap})["verdict"], "ok")
+        shallow = [list(self.REST)] * 40 + [[0.45, 0.0, 0.76]] * 5 + [list(self.REST)] * (self.N - 45)   # 26 mm in
+        self.assertEqual(self._scan("c12-near", w={"box": shallow, "cap": cap})["verdict"], "ok")
+
+    def test_recorded_set_t785_tub_thrown_off_the_table(self):
+        # SET container smoke-0459-yc T785 s980483 (ff45e74): the tub 3.07 m away on the floor after the arms parked
+        with tempfile.TemporaryDirectory() as d:
+            ep = _ep(Path(d), "set_t785_tub_thrown")
+            _digest_v3(ep)
+            for key in ("v2", None):
+                s = BC.scan(ep, key=key)
+                self.assertEqual(s["verdict"], "blowup", (key, s["why"]))
+                self.assertIn("tub moved 3.07 m (drift_mm)", s["why"])
+                self.assertTrue(any(x.startswith("pointer: snap:tub off the table") for x in s["why"]), s["why"])
+            self.assertEqual(BC.scan(ep, key="v2")["reason"], BC.REASON_PHYSICS)
+
+    def test_tau_ceiling_v2_is_the_motor_peak(self):
+        def scan(name, key, j, v):
+            ep = _ep(self.tmp / name, "p4a_ok", mutate=lambda tr, res: tr["exec"].__setitem__(
+                20, {**tr["exec"][20], "left_tau": [v if k == j - 1 else x for k, x in enumerate(tr["exec"][20]["left_tau"])]}))
+            _digest_v3(ep)
+            return BC.scan(ep, key=key)
+        self.assertEqual(BC.TAU_CEILING_NM_V2, (28.0, 28.0, 28.0, 7.0, 7.0, 7.0))
+        self.assertEqual(BC.TAU_CEILING_NM, (28.0, 28.0, 28.0, 10.0, 10.0, 10.0))      # v1 unchanged
+        s = scan("v2j5", "v2", 5, 22.0)                                                 # 3.14 x 7
+        self.assertEqual(s["verdict"], "blowup", s["why"])
+        self.assertIn("left J5 torque reading 3.1 x its recorded ceiling 7 N m", s["why"][0])
+        self.assertEqual(s["m"]["tau_ceiling_nm"], [28.0, 28.0, 28.0, 7.0, 7.0, 7.0])
+        v1 = scan("v1j5", "v1", 5, 22.0)                                                # 2.2 x 10
+        self.assertEqual(v1["verdict"], "ok", v1["why"])
+        self.assertNotIn("tau_ceiling_nm", v1["m"])
+        self.assertEqual(scan("v2j5n", "v2", 5, 20.9)["verdict"], "ok")                 # 2.99 x 7
+        self.assertEqual(scan("v2j2", "v2", 2, -80.0)["verdict"], "ok")                 # J1-J3 still 28 N m
+
+    def test_prop_watch_hook_reaches_the_non_kit_floor_cells(self):
+        from stage import conformance as C
+        from stage import round as R
+        p4a = {"task": "P4a", "params": {"task": "T1"}, "floor": {"scenario": "P4a/nominal/reg"},
+               "hooks": ["floor.hook:make_hook"]}
+        kit = {"task": "T521", "params": {"kit": {"tid": "T521"}}, "floor": {"scenario": "T521/nominal/reg"},
+               "hooks": ["floor.hook:make_hook"]}
+        bare = {"task": "P4a", "params": {"task": "T1"}}                    # no floor block: no hooks added
+        for k in ("v1", "v2"):
+            out = R.exam_hooks({"blowup_check": k}, [p4a, kit, bare])
+            self.assertEqual(out[0]["hooks"], ["floor.hook:make_hook", BC.PROPWATCH_HOOK], k)
+            self.assertNotIn("watch", out[0]["params"])
+            self.assertEqual(out[1]["hooks"], ["floor.hook:make_hook"], k)
+            self.assertEqual(out[1]["params"]["kit"]["watch"], k)
+            self.assertNotIn("hooks", out[2])
+            self.assertIn(BC.PROPWATCH_HOOK, C.expected({"blowup_check": k})["hooks_allowed"])
+        self.assertEqual(R.exam_hooks({}, [p4a, kit, bare]), [p4a, kit, bare])          # no key: untouched
+        self.assertNotIn(BC.PROPWATCH_HOOK, C.expected({})["hooks_allowed"])
+        self.assertEqual(R.exam_hooks({"blowup_check": "v2"}, R.exam_hooks({"blowup_check": "v2"}, [p4a]))[0]["hooks"],
+                         ["floor.hook:make_hook", BC.PROPWATCH_HOOK])                    # idempotent
+        self.assertTrue(BC.propwatch_cell(p4a) and not BC.propwatch_cell(kit) and not BC.propwatch_cell(bare))
+
+
 if __name__ == "__main__":
     unittest.main()
