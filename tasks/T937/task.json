@@ -992,5 +992,10 @@
   "reference": "i-04e099dae78674a2f (jh-jh-era2-final-1, g7.8xlarge, us-east-1), lab tree b281fac (contains eb78b70)",
   "inert": "both records ran on lab trees at or after eb78b70 (era2_box.py labcheck PASS for the family-3 requirement); the task never reads the wrist sensor and uses no force move",
   "phantom_hand": "0/1216 (reference run, P(hand) >= 0.65)"
+ },
+ "pad_pairs": {
+  "paper": [
+   "seal_box"
+  ]
  }
 }

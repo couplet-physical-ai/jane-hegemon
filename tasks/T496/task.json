@@ -717,5 +717,10 @@
   "passed": false,
   "dropped": "D86/D69: both canary windows instrument-degraded (task arm lost 43 % and 50 % of its answers: the model refuses on the network equipment room's server-rack frames); the room (R1) cannot be judged and is dropped, no third window"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "cord_box"
+  ]
+ }
 }

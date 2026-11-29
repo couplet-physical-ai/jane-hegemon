@@ -841,7 +841,8 @@
  },
  "pad_pairs": {
   "paper": [
-   "bag_box"
+   "bag_box",
+   "label_box"
   ]
  }
 }

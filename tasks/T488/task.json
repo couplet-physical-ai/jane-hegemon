@@ -692,7 +692,8 @@
  "pool": "dropped",
  "pad_pairs": {
   "paper": [
-   "film_case"
+   "film_case",
+   "label_box"
   ]
  }
 }

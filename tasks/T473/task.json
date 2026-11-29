@@ -659,5 +659,10 @@
   "passed": false,
   "dropped": "veil_canary failed"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "bag_box"
+  ]
+ }
 }

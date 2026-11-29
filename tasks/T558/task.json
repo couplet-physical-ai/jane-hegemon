@@ -884,5 +884,11 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "pad_pairs": {
+  "paper": [
+   "folder_box",
+   "thread_box"
+  ]
+ }
 }

@@ -569,5 +569,11 @@
   "veil_canary": null,
   "dropped": "not canaried: its room (R6, pharmacy back store after hours, new) failed on its first task T512 (D86 pooled 12 vs 6: W1 6 vs 3, W2 6 vs 3), so the room is not admitted (first-time contract, Phase A); box part passed (teacher nominal 1.0, v:jam 0.5, v:stacked 0.5; reference 0.29; phantom 0.2 % hard; luma 107)"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "ampoule_box",
+   "label_box"
+  ]
+ }
 }

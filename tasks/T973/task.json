@@ -840,6 +840,7 @@
  },
  "pad_pairs": {
   "paper": [
+   "brush_box",
    "filter_box"
   ]
  }

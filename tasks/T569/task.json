@@ -902,5 +902,11 @@
   "passed": true,
   "dropped": null
  },
- "pool": "ready"
+ "pool": "ready",
+ "pad_pairs": {
+  "paper": [
+   "sachet_box",
+   "spoon_box"
+  ]
+ }
 }

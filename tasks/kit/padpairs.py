@@ -43,11 +43,21 @@ CLASSES = {
         "source": "Engineering ToolBox, Friction and friction coefficients: rubber / cardboard, clean and dry, 0.5-0.8",
         # the part's material words (the comment block above `part "<name>"` in scene.orb, as the task author wrote it)
         "words": re.compile(r"\b(cardboard|carton|cartons|corrugated|kraft|paperboard|card ?stock|chipboard|"
-                            r"paper|card|envelope|notebook|booklet|leaflet)\b", re.I),
+                            r"paper|card|envelope|notebook|booklet|leaflet|"
+                            # folding boxboard as the kit's authors write it (Hegemon's spot-check, 00:59Z Nov 29): "white
+                            # printed board", "archival-board box", "a flat buff board box"; never a bare "board" (a board
+                            # shear, a circuit board) and never "white board" (a whiteboard)
+                            r"(?:printed|archival-?|kraft|chip|fibre|fiber|folding|box) ?board|board (?:box|carton)|"
+                            r"mailer)\b", re.I),
+        # a retail / shipping box whose own words state NO material ("Box of tea bags", "a small white pastry box"): the
+        # kit's boxes are folding board unless a material is named; tagged with the reason "box, no material stated"
+        "box": re.compile(r"\b(box|boxed)\b", re.I),
         # words that make a part NOT a paper body even when a paper word appears (a label on a steel part, ...)
         "not": re.compile(r"\b(steel|alumin\w*|metal|chrome|brass|iron|glass|ceramic|polypropylene|polyethylene|"
                           r"plastic|PP|PE|HDPE|LDPE|ABS|PVC|nylon|acrylic|rubber|silicone|foam|wood\w*|ply\w*|"
-                          r"tin|zinc|holder|clip(?:board)?|binder|tray|tote)\b", re.I),
+                          r"tin|zinc|holder|clip(?:board)?|binder|tray|tote|"
+                          # a blister (PET / PVC over a card) and a waxed board: no sourced rubber pair (stay at the pad's value)
+                          r"blister|wax|waxed|tinplate|cast|melamine|whiteboard)\b", re.I),
     },
 }
 
@@ -133,10 +143,17 @@ def classify(tdir: Path) -> dict:
     out: dict = {}
     for item, part in sorted(items.items()):
         own, head = _own_sentence(comments.get(part, ""))
+        # the excluding words are read in the MATERIAL clause (after "<Name>:"), not in the name, which names the
+        # contents ("Carton of polyethylene foam sheets: a white corrugated carton" is a paper body)
+        mat = head.partition(":")[2] if ":" in head else head
         for cls, c in CLASSES.items():
+            if c["not"].search(mat):
+                continue
             w = c["words"].findall(own)
-            if w and not c["not"].search(head):
+            if w:
                 out.setdefault(cls, {})[item] = sorted({x.lower() for x in w})
+            elif c.get("box") and c["box"].search(head) and not c["not"].search(own.partition(":")[2] or own):
+                out.setdefault(cls, {})[item] = ["box, no material stated"]
     return out
 
 

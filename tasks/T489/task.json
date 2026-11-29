@@ -740,6 +740,7 @@
  "pool": "dropped",
  "pad_pairs": {
   "paper": [
+   "label_box",
    "returned_parcel"
   ]
  }

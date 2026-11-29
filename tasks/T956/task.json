@@ -2795,7 +2795,8 @@
  },
  "pad_pairs": {
   "paper": [
-   "filter_box"
+   "filter_box",
+   "tin_box"
   ]
  }
 }

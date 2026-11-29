@@ -819,5 +819,11 @@
   "passed": false,
   "dropped": "veil_canary failed"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "eartag_box",
+   "label_box"
+  ]
+ }
 }

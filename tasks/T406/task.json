@@ -769,5 +769,10 @@
   "dressing_level": 2,
   "realism_iteration": 1
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "box_b"
+  ]
+ }
 }

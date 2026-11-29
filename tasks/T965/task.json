@@ -4130,5 +4130,10 @@
   },
   "passed": true,
   "dropped": null
+ },
+ "pad_pairs": {
+  "paper": [
+   "tack_box"
+  ]
  }
 }

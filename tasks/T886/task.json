@@ -2682,5 +2682,11 @@
   },
   "slot_jam": "the T884/T885 jam (diag/slot-jam.md: the wrist look with the hand left part-open) is avoided by construction: a flat tray, a 75 mm box read whole by the pole camera, both hands opened fully after the carry"
  },
- "pool": "ready"
+ "pool": "ready",
+ "pad_pairs": {
+  "paper": [
+   "corner_box",
+   "sleeve_box"
+  ]
+ }
 }

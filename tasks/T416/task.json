@@ -556,7 +556,8 @@
  "pool": "dropped",
  "pad_pairs": {
   "paper": [
-   "paper_bag"
+   "paper_bag",
+   "pastry_box"
   ]
  }
 }

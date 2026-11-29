@@ -2921,5 +2921,11 @@
   "d111": "nominal won by the teacher (7/8) and the reference (7/8); v:turned won by the teacher (6/8) and after a Jane call (2/4)",
   "monitors": "0 torque trips, 0 heat trips, 0 pre-check refusals, 0 timed-out moves, 0 cells over a monitor peak, in 40 cells (val 16, reference 16, teacher smoke 4, Jane smoke 4)",
   "by": "era2-f9-s3"
+ },
+ "pad_pairs": {
+  "paper": [
+   "fuse_box",
+   "relay_box"
+  ]
  }
 }

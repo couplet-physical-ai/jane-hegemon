@@ -507,5 +507,11 @@
   "passed": false,
   "dropped": "not canaried: its room (R1, network equipment room) failed its probe (T496 instrument-degraded x2); v1 (item sfp_box) failed the teacher check (nominal 0/4: the box seen split, the lift's IK failed, it hung on the pocket lip), the renamed v2 (optic_box) was not re-validated"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "label_box",
+   "optic_box"
+  ]
+ }
 }

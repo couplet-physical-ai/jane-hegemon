@@ -491,5 +491,10 @@
   "by": "era2-f8-s3"
  },
  "pool": "pending",
- "spare": "era2-f8-s3, Nov 24: unshown spare candidate of family 8 (Hegemon 17:05Z: shown to the canary only if T880 or T881 failed pooled; both passed). Every record but the canary is made on lab 0c2757a."
+ "spare": "era2-f8-s3, Nov 24: unshown spare candidate of family 8 (Hegemon 17:05Z: shown to the canary only if T880 or T881 failed pooled; both passed). Every record but the canary is made on lab 0c2757a.",
+ "pad_pairs": {
+  "paper": [
+   "carton"
+  ]
+ }
 }

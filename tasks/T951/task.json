@@ -812,5 +812,11 @@
    "n_valid": 24,
    "n": 24
   }
+ },
+ "pad_pairs": {
+  "paper": [
+   "button_box",
+   "webbing_box"
+  ]
  }
 }

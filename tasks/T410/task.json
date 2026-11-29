@@ -496,7 +496,8 @@
  "pool": "dropped",
  "pad_pairs": {
   "paper": [
-   "chain_box"
+   "chain_box",
+   "tube_box"
   ]
  }
 }

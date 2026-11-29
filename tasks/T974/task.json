@@ -835,6 +835,7 @@
  },
  "pad_pairs": {
   "paper": [
+   "finings_box",
    "yeast_box"
   ]
  }

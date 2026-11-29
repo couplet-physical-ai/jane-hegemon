@@ -2786,5 +2786,11 @@
   "v:tool_moved": "n 4: won with Jane calls 3, won with 0 calls 0, lost with calls 1, lost with 0 calls 0: reaches Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f5-s2-20261124T073352Z, box i-0c7b4c12aa47986e6)",
   "v:in_front": "n 4: won with Jane calls 4, won with 0 calls 0, lost with calls 0, lost with 0 calls 0: reaches Jane (run /data/jane-hegemon/sealed/ft-validate/_jane-smoke/era2-f5-s2-20261124T073352Z, box i-0c7b4c12aa47986e6)"
  },
- "notes": "era2-f5-t958 (Nov 24): canary decided on its own two windows, blind review (review6.py, batches b6/b7): W1 20261124T0855Z (asked 09:34Z) task 4/6 vs dressed control 4/6 (undressed 4/6), W2 20261124T0855Z-w2 (asked 10:06Z) task 4/6 vs dressed 4/6 (undressed 4/6); both with JH_FT_DRESSED_CONTROL set, answers lost 0/30 per arm except W2 dressed 1/30; no voids. Pooled 8/12 vs 8/12: PASS (pooled-2w v1). Same room as T957 (T553's farm-supply barn, variable light): T957 failed the canary in this room (pooled 10/12 vs 6/12, dropped, never re-dressed); T958's numbers are reported as they are, and the room was not changed between the two tasks' windows or after any verdict."
+ "notes": "era2-f5-t958 (Nov 24): canary decided on its own two windows, blind review (review6.py, batches b6/b7): W1 20261124T0855Z (asked 09:34Z) task 4/6 vs dressed control 4/6 (undressed 4/6), W2 20261124T0855Z-w2 (asked 10:06Z) task 4/6 vs dressed 4/6 (undressed 4/6); both with JH_FT_DRESSED_CONTROL set, answers lost 0/30 per arm except W2 dressed 1/30; no voids. Pooled 8/12 vs 8/12: PASS (pooled-2w v1). Same room as T957 (T553's farm-supply barn, variable light): T957 failed the canary in this room (pooled 10/12 vs 6/12, dropped, never re-dressed); T958's numbers are reported as they are, and the room was not changed between the two tasks' windows or after any verdict.",
+ "pad_pairs": {
+  "paper": [
+   "drench_box",
+   "glove_box"
+  ]
+ }
 }

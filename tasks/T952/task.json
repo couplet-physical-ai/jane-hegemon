@@ -626,7 +626,8 @@
  },
  "pad_pairs": {
   "paper": [
-   "cone_box"
+   "cone_box",
+   "tag_box"
   ]
  }
 }

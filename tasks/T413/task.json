@@ -498,6 +498,7 @@
  "pool": "dropped",
  "pad_pairs": {
   "paper": [
+   "old_parcel",
    "parcel"
   ]
  }

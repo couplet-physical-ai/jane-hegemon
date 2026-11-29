@@ -476,5 +476,11 @@
   "passed": false,
   "dropped": "not canaried: its room (the fabrication shop parts cart at level 4) failed its probe window (T494: 6/6 vs dressed 3/6); box checks passed (teacher 1.0 all, reference 0.50, phantom 0 %)"
  },
- "pool": "dropped"
+ "pool": "dropped",
+ "pad_pairs": {
+  "paper": [
+   "disc_box",
+   "tape_box"
+  ]
+ }
 }
