@@ -2,7 +2,7 @@
 // generation (run as a subprocess: the pack reads JH_EXAM at import). Prints one JSON line.
 //   JH_EXAM=<exam> JH_LIBS=<libs> JH_RUNS=<runs> JH_CANDIDATES=4 node pack/test/null-pack.ts <runDir> <champion.json> <generation>
 import { readFileSync } from "node:fs";
-import janePack, { _resetNoveltyDraft } from "../pack.ts";
+import janePack, { _ftLeakFixtureRuns, _resetNoveltyDraft } from "../pack.ts";
 
 type Files = Record<string, string>;
 const [runDir, champFile, genArg] = process.argv.slice(2);
@@ -11,6 +11,8 @@ const generation = Number(genArg);
 const pack = janePack();
 const harness = pack.domains.find((d) => d.name === "harness")!;
 const changed = (files: Files): Files => Object.fromEntries(Object.entries(files).filter(([p, t]) => champion[p] !== t));
+// a fixture run dir (no round ever had a night) at generation >= 1: the D133 check is off here, as at generation 0
+_ftLeakFixtureRuns();
 _resetNoveltyDraft();
 const dossier = await pack.dossier!({ generation, domain: harness, champion: { id: "g0-champion", label: "champion", dir: runDir, files: champion },
   championRuns: [], memory: [], runDir });

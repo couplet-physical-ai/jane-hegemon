@@ -8508,6 +8508,11 @@ not allow it, because Jane never reads task definitions. Where it acts:
 - **The lint.** It checks every candidate, required ones included: the files it changes, its label and its
   rationale. The repair message never quotes the words.
 - **The CLI**, for back-audits: exit 0 clean, 3 hit, 1 error.
+- **On or off (overseer, 12:58Z Nov 29).** Before the dossier or the lint turns the check on, the pack asks
+  `dossier_check.py --check-sources` whether every round that had a night (`night/night.json`) has its train set:
+  live, restored (`JH_DOSSIER_CHECK_TRAINLOGS`) or in the run's per-round term cache. It is off only when no round
+  has had a night yet. A round whose set is found nowhere stops the pack with the restore command, never a check
+  switched off. At generation >= 1 it is never off.
 
 The "Dev failures by kind" table is no longer read. A voided candidate's rows in the pairing and regression-gate
 tables read "void (apparatus): not measured", with no numbers and no verdict. A voided round's mechanism can be

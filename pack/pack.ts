@@ -3035,23 +3035,72 @@ export function ftLeakOn(exam: { first_time?: { dev?: unknown } }): boolean {
   return Array.isArray(dev) && dev.length > 0;
 }
 
-/** The check needs the lineage's train shift logs (its allow-set): a run dir with at least one round's
- * night/workspace/shiftlogs. Without them (a fixture run, a lineage before its first night) the check is off and says
- * so on stderr each time; once they are there it stays on for the process. */
+/** The script's allow-set sources for a run dir: the run, its term cache (RUN/dossier-check; JH_DOSSIER_CHECK_CACHE
+ * overrides: tests never write into a run dir) and a restored copy of pruned train logs (JH_DOSSIER_CHECK_TRAINLOGS). */
+function ftSourceArgs(runDir: string): string[] {
+  return ["--run", runDir, "--cache", process.env.JH_DOSSIER_CHECK_CACHE ?? join(runDir, "dossier-check"),
+    ...(process.env.JH_DOSSIER_CHECK_TRAINLOGS ? ["--trainlogs", process.env.JH_DOSSIER_CHECK_TRAINLOGS] : [])];
+}
+
+/** Is the check on for this dossier or lint? It needs the lineage's train sets (its allow-set), and it FAILS CLOSED
+ * (overseer, 12:58Z Nov 29): scripts/dossier_check.py --check-sources resolves every round that had a night
+ * (rounds/<r>/night/night.json, kept by every prune) to its train set, live, restored (JH_DOSSIER_CHECK_TRAINLOGS) or
+ * from the run's per-round term cache, and checks the seed; it reads no term and writes nothing.
+ *  - every round found -> true (remembered for the process: the check itself refuses a source that goes missing later);
+ *  - no round has had a night yet (a fixture run, a lineage before its first night) -> false, said on stderr each time
+ *    and not remembered: legitimately nothing to check against;
+ *  - a round with a night whose train set is found nowhere, a missing run dir, no seed -> THROWS with the script's
+ *    reason and the restore command: never a guard switched off (a prune or a move mid-lineage);
+ *  - generation >= 1 (`opts.generation`): "nothing yet" is impossible (generation 0's nights ran), so not ready THROWS. */
 const ftReadyMemo = new Set<string>();
-export function ftLeakReady(runDir: string | null | undefined): boolean {
-  if (!runDir) return false;
-  if (ftReadyMemo.has(runDir)) return true;
-  const rounds = join(runDir, "rounds");
-  let ok = false;
-  try {
-    ok = existsSync(rounds) && readdirSync(rounds).some((id) => existsSync(join(rounds, id, "night", "workspace", "shiftlogs")));
-  } catch {
-    ok = false;
+let ftFixtureRuns = false;
+/** Tests only (the pack-object harnesses pack/test/*-pack.ts call it; nothing else does): this process drives fixture run
+ * dirs, which never had a night by construction, at generation >= 1. There ftLeakReady takes "no round has had a night"
+ * as at generation 0 (off, said on stderr). A round with a night whose train set is found nowhere still throws. */
+export function _ftLeakFixtureRuns(on = true): void {
+  ftFixtureRuns = on;
+}
+export function ftLeakReady(runDir: string | null | undefined, opts: { generation?: number; exam?: string } = {}): boolean {
+  const gen = opts.generation ?? 0;
+  const closed = (why: string): Error => new Error(`D133: the first-time leak check cannot be turned on for the generation ` +
+    `${gen} dossier or lint (${why}); at generation >= 1 it is never off: the pack stops`);
+  if (!runDir) {
+    if (gen >= 1) throw closed("no run dir");
+    console.error("D133: no run dir: the first-time leak check is OFF for this dossier or lint (nothing to check against yet)");
+    return false;
   }
-  if (ok) ftReadyMemo.add(runDir);
-  else console.error(`D133: no train shift logs under ${runDir}/rounds/*/night/workspace/shiftlogs: the first-time leak check is OFF for this dossier or lint`);
-  return ok;
+  const memo = ftSourceArgs(runDir).join("\0");
+  if (ftReadyMemo.has(memo)) return true;
+  const r = spawnSync(PY, [FT_LEAK_SCRIPT, "--exam", opts.exam ?? EXAM_PATH, "--check-sources", ...ftSourceArgs(runDir)],
+    { cwd: REPO, encoding: "utf8", timeout: 300_000, maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", GIT_TERMINAL_PROMPT: "0" } });
+  if (r.status !== 0) {
+    const err = String(r.stderr ?? r.error ?? "").trim().replace(/^dossier_check: error: /, "").slice(-900);
+    throw new Error(`D133: the first-time leak check cannot find its allow-set for ${runDir} (exit ${r.status ?? r.signal}): ${err}. ` +
+      "It is never switched off for a missing source: restore the train logs, then set JH_DOSSIER_CHECK_TRAINLOGS=DIR for " +
+      "the pack (or run scripts/dossier_check.py once with --run RUN --cache RUN/dossier-check --trainlogs DIR --stats: " +
+      "the run's cache then holds those rounds)");
+  }
+  let st: { train_sets_expected?: number; train_sets?: number } = {};
+  try {
+    st = (JSON.parse(String(r.stdout).trim().split("\n").pop() ?? "{}") as { sources?: typeof st }).sources ?? {};
+  } catch {
+    throw new Error(`D133: dossier_check.py --check-sources printed no counts for ${runDir}: ${String(r.stdout).slice(-300)}`);
+  }
+  if (typeof st.train_sets_expected !== "number" || typeof st.train_sets !== "number") {
+    throw new Error(`D133: dossier_check.py --check-sources printed no counts for ${runDir}: ${String(r.stdout).slice(-300)}`);
+  }
+  if (st.train_sets_expected === 0) {
+    if (gen >= 1 && !ftFixtureRuns) {
+      throw closed(`no round under ${runDir}/rounds has had a night (no night/night.json): generation 0's nights must be ` +
+        "there; a moved or pruned run is restored from the stamped archive (s3://exowatt-jane-hegemon-archive/runs/<lineage>/)");
+    }
+    console.error(`D133: no round under ${runDir}/rounds has had a night yet (no night/night.json): the first-time leak ` +
+      "check is OFF for this dossier or lint (nothing to check against yet)");
+    return false;
+  }
+  ftReadyMemo.add(memo);
+  return true;
 }
 
 /** The check on named texts: its hits (never a sealed word: a sealed hit is a location). Throws when it cannot run. The
@@ -3060,7 +3109,7 @@ export function ftLeakCheck(texts: Record<string, string>, opts: { exam: string;
   if (!Object.keys(texts).length) return [];
   // no run dir: the script refuses (exit 1: the allow-set's source is missing), it never checks against an empty allow-set
   const args = [FT_LEAK_SCRIPT, "--exam", opts.exam, "--stdin-json",
-    ...(opts.runDir ? ["--run", opts.runDir, "--cache", process.env.JH_DOSSIER_CHECK_CACHE ?? join(opts.runDir, "dossier-check")] : []),
+    ...(opts.runDir ? ftSourceArgs(opts.runDir) : []),
     ...(opts.minTrainSets ? ["--min-train-sets", String(opts.minTrainSets)] : [])];
   const r = spawnSync(PY, args, { cwd: REPO, encoding: "utf8", timeout: 600_000, input: JSON.stringify({ texts }),
     maxBuffer: 256 * 1024 * 1024, env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", GIT_TERMINAL_PROMPT: "0" } });
@@ -3812,6 +3861,7 @@ export default function janePack(): Pack {
   // D133: the first-time leak check (dossier and lint) for an exam with first-time dev tasks, never in a fake run
   const ftLeak = !fake && ftLeakOn(examFile as { first_time?: { dev?: unknown } });
   let ftRunDir: string | null = null;   // the run dir of the last dossier: the lint reads its train logs too
+  let ftGen = 0;                        // ... and its generation (ftLeakReady fails closed at generation >= 1)
   const started = new Map<string, Promise<string>>();
   // D134 item 5 (exam required_candidate): verified at load (key, frozen files, combined sha, insert file); null without it
   const reqCand = requiredCandidateLoad(examFile as { required_candidate?: unknown; null_candidate?: unknown; candidates_tested?: unknown;
@@ -4598,9 +4648,10 @@ export default function janePack(): Pack {
       const head: [FtPiece, string][] = cut < 0 ? [["lab", base]] : [["lab", base.slice(0, cut)], ["cands", base.slice(cut)]];
       // D133: every piece is checked for a first-time task's situation before the drafter sees it (ftLeakGuard)
       ftRunDir = context.runDir ?? ftRunDir;
+      ftGen = context.generation;
       // the core's own sections (the champion's files, the candidate memory with each rationale's first 600 characters)
       // cannot be filtered here: a hit in them stops the pack
-      const guard = { on: ftLeak && ftLeakReady(context.runDir), exam: EXAM_PATH, runDir: context.runDir ?? null, extra: Object.fromEntries([
+      const guard = { on: ftLeak && ftLeakReady(context.runDir, { generation: context.generation }), exam: EXAM_PATH, runDir: context.runDir ?? null, extra: Object.fromEntries([
         ...Object.entries(context.champion.files ?? {}).map(([p, t]) => [`the champion's ${p}`, t]),
         ...(context.memory ?? []).map((m, i) => [`candidate memory entry ${i + 1}`,
           `${String((m as { label?: unknown }).label ?? "")}\n${String((m as { rationale?: unknown }).rationale ?? "").slice(0, 600)}`]),
@@ -4646,7 +4697,7 @@ export default function janePack(): Pack {
             ? { startLibraryDescends: seedDescendsFrom(examFile.start_library, seedLibraryDir()) } : {}) }),
         ...(harness && champion ? timePlanProblems(candidate, champion, NIGHT_FILES) : []),
         // D133: every candidate, required ones too (a carried candidate's own words are checked like a new draft's)
-        ...(ftLeak && (!domain || domain.name === "harness") && ftLeakReady(ftRunDir)
+        ...(ftLeak && (!domain || domain.name === "harness") && ftLeakReady(ftRunDir, { generation: ftGen })
           ? ftLeakLint(candidate, champion, meta, { exam: EXAM_PATH, runDir: ftRunDir }) : []),
       ];
       // D78: exactly the candidate requiredDrafts put in (once): exempt from D51 / D62 / D75 / first-time steering. D92: so

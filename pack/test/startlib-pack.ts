@@ -3,7 +3,7 @@
 // once), of a copy of it, and of a drafted candidate that carries start-library.json with a skill change.
 //   JH_EXAM=<dir>/lineage-4.json JH_LIBS=<libs> JH_RUNS=<runs> node pack/test/startlib-pack.ts <runDir> <champion.json>
 import { readFileSync } from "node:fs";
-import janePack, { _resetNoveltyDraft, START_LIBRARY } from "../pack.ts";
+import janePack, { _ftLeakFixtureRuns, _resetNoveltyDraft, START_LIBRARY } from "../pack.ts";
 
 const [runDir, champFile] = process.argv.slice(2);
 const champion = JSON.parse(readFileSync(champFile, "utf8")) as Record<string, string>;
@@ -15,6 +15,8 @@ const req = (generation: number, champ = champion) =>
     .requiredDrafts({ generation, domain: harness, champion: champ, runDir });
 const changed = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).filter(([p, t]) => champion[p] !== t));
 
+// a fixture run dir (no round ever had a night) at generation >= 1: the D133 check is off here, as at generation 0
+_ftLeakFixtureRuns();
 _resetNoveltyDraft();
 const g1 = req(1);
 const lintRequired = g1.length ? pack.lint!(changed(g1[0].files), champion, harness) : ["(none)"];

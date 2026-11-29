@@ -33,6 +33,10 @@ sorted dev tasks) and the term; for a SEALED task only the location (no term, no
     python3 scripts/dossier_check.py --exam ... --stdin-json     # {"texts": {name: text}} -> {"hits": [...]} (the pack)
     python3 scripts/dossier_check.py --exam ... --run RUN --cache RUN/dossier-check --min-train-sets N --stats PATH...
                                                                  # pre-write gate: exit 1 below N train sets
+    python3 scripts/dossier_check.py --exam ... --run RUN --cache DIR --check-sources
+                                                                 # can every round's train set be found? counts as
+                                                                 # JSON, exit 0 / 1 + the restore command (no terms read,
+                                                                 # nothing written: the pack's ftLeakReady)
 
 The allow-set's sources are never silently empty: a round that had a night (night/night.json) and whose train logs are
 not on disk, not restored (--trainlogs) and not cached for that round is an error (exit 1), so is a missing run dir
@@ -336,7 +340,8 @@ def load_cache(cf: Path | None) -> tuple[dict[str, list[str]], dict[str, dict]]:
     return sets, rounds
 
 
-def train_terms(run: Path | None, cache: Path | None, trainlogs: Path | None = None) -> tuple[set[str], dict]:
+def train_terms(run: Path | None, cache: Path | None, trainlogs: Path | None = None,
+                resolve_only: bool = False) -> tuple[set[str], dict]:
     """Every term of the lineage's train shift logs (text files under rounds/<r>/night/workspace/shiftlogs: the Veil's
     logs a night is given), for every round that has a train set (train_rounds). Each round's set is found, in order:
       1. live: its shiftlogs on disk (the cache keeps it by content: sha of trainset.json and the file listing);
@@ -347,7 +352,9 @@ def train_terms(run: Path | None, cache: Path | None, trainlogs: Path | None = N
     first-time task look unseen (the check over-fires: a frozen required candidate would be withdrawn). Legitimately
     empty: no round has a night yet (train_sets_expected 0), or a night's night.json says workspace files 0.
     A cached round whose live dir now holds FEWER files than when it was cached (a partial prune) is served from the
-    cache. -> (terms, stats with train_sets = rounds found, by source)."""
+    cache. -> (terms, stats with train_sets = rounds found, by source).
+    resolve_only (--check-sources): the same resolution and the same errors, but no term is read and nothing is written
+    (terms = the empty set: only the stats count)."""
     stats = {"train_sets": 0, "train_sets_expected": 0, "train_sets_live": 0, "train_sets_restored": 0,
              "train_sets_cached": 0, "train_sets_empty": 0, "train_files": 0}
     if run is None:
@@ -393,6 +400,9 @@ def train_terms(run: Path | None, cache: Path | None, trainlogs: Path | None = N
             listing = _listing(ws)
             if not listing or (cached and len(listing) < int(cached.get("files", 0))):
                 continue   # an emptied or partly pruned dir is not the round's set
+            if resolve_only:
+                src = (kind, None, len(listing))
+                break
             key = read_set(ws, base / "rounds" / name / TRAINSET, listing)
             if rounds.get(name) != {"key": key, "files": len(listing)}:
                 rounds[name] = {"key": key, "files": len(listing)}
@@ -408,11 +418,12 @@ def train_terms(run: Path | None, cache: Path | None, trainlogs: Path | None = N
         if src is None:
             missing.append(name)
             continue
-        out.update(sets[src[1]])
+        if not resolve_only:
+            out.update(sets[src[1]])
         stats[f"train_sets_{src[0]}"] += 1
         stats["train_sets"] += 1
         stats["train_files"] += src[2]
-    if cf and changed:
+    if cf and changed and not resolve_only:
         try:
             cf.parent.mkdir(parents=True, exist_ok=True)
             tmp = cf.with_suffix(".tmp")
@@ -424,7 +435,8 @@ def train_terms(run: Path | None, cache: Path | None, trainlogs: Path | None = N
         raise CheckError(f"{len(missing)} of {len(expected)} round(s) of {run} had a night but their train shift logs are "
                          f"gone (pruned?) and are neither cached under --cache nor restored under --trainlogs "
                          f"(first: {missing[0]}): the allow-set would be incomplete; {RESTORE_HINT}")
-    stats["train_terms"] = len(out)
+    if not resolve_only:
+        stats["train_terms"] = len(out)
     return out, stats
 
 
@@ -433,6 +445,22 @@ LIB_SUFFIXES = {".rs", ".py", ".md", ".toml", ".txt"}
 
 def seed_sources(run: Path | None) -> int:
     return sum((run / d).is_dir() for d in ("seed", "seed-harness", "seed-library")) if run is not None else 0
+
+
+def need_seed(run: Path | None, tstats: dict) -> None:
+    if tstats["train_sets_expected"] and not seed_sources(run):
+        raise CheckError(f"run dir {run}: has nights but no seed, seed-harness or seed-library (the allow-set's seed "
+                         "source is missing)")
+
+
+def check_sources(run: Path, cache: Path | None, trainlogs: Path | None = None) -> dict:
+    """--check-sources (the pack's ftLeakReady asks this before it turns the check on): can every round that had a night
+    have its train set found (live, restored, cached), and is there a seed? No term is read, nothing is written. ->
+    the counts (train_sets_expected 0: no round has had a night yet, nothing to check against). Raises CheckError with
+    the restore command otherwise, exactly as the check itself would."""
+    _, tstats = train_terms(run, cache, trainlogs, resolve_only=True)
+    need_seed(run, tstats)
+    return {**tstats, "seed_sources": seed_sources(run)}
 
 
 def seed_terms(run: Path | None) -> set[str]:
@@ -586,9 +614,7 @@ def build(exam_path: Path, run: Path | None = None, cache: Path | None = None, r
     if sealed_extra:
         sealed_texts.append(list(sealed_extra))
     allowed, tstats = train_terms(run, cache, trainlogs)
-    if tstats["train_sets_expected"] and not seed_sources(run):
-        raise CheckError(f"run dir {run}: has nights but no seed, seed-harness or seed-library (the allow-set's seed "
-                         "source is missing)")
+    need_seed(run, tstats)
     allowed |= seed_terms(run)
     ordinary = ordinary_words(known_texts, repo)
 
@@ -670,6 +696,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--stats", action="store_true", help="print the term counts (no terms)")
     ap.add_argument("--stdin-json", action="store_true", help='read {"texts": {name: text}}, write {"hits": [...]}')
+    ap.add_argument("--check-sources", action="store_true",
+                    help="only resolve every round's train set (live, --trainlogs, --cache) and the seed: print the counts "
+                    "as JSON, exit 0, or 1 with the restore command; reads no term, writes nothing (the pack's ftLeakReady)")
     ap.add_argument("paths", nargs="*")
     a = ap.parse_args(argv)
     try:
@@ -680,6 +709,15 @@ def main(argv: list[str] | None = None) -> int:
         if run is None and not a.no_run:
             raise CheckError(f"no run dir for {exam.name} (the allow-set's source): give --run RUN, or --no-run to check "
                              "without any train-log or seed allow-set (more hits)")
+        if a.check_sources:
+            if run is None:
+                raise CheckError("--check-sources needs a run dir (--run RUN)")
+            st = check_sources(run, Path(a.cache) if a.cache else None, Path(a.trainlogs) if a.trainlogs else None)
+            if st["train_sets"] < a.min_train_sets:
+                raise CheckError(f"the allow-set holds {st['train_sets']} train set(s), fewer than --min-train-sets "
+                                 f"{a.min_train_sets}")
+            print(json.dumps({"sources": st}))
+            return 0
         ts = build(exam, run, Path(a.cache) if a.cache else None,
                    trainlogs=Path(a.trainlogs) if a.trainlogs else None)
         if ts.stats["train_sets"] < a.min_train_sets:

@@ -2,19 +2,27 @@
 // Synthetic hits come from a stub check; the real check (scripts/dossier_check.py) runs on the devbox's lineage-11
 // leak when that run is there. No first-time word is written here: the stubs match on placeholders.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { _internal, FT_LEFT_OUT, type FtLeakHit, ftLeakCheck, ftLeakGuard, ftLeakLint, ftLeakOn, ftLeakReady, NIGHT_HEAD, textBlocks } from "../pack.ts";
+import { _ftLeakFixtureRuns, _internal, FT_LEFT_OUT, type FtLeakHit, ftLeakCheck, ftLeakGuard, ftLeakLint, ftLeakOn, ftLeakReady, NIGHT_HEAD, textBlocks } from "../pack.ts";
 
 const RUN11 = "/data/jane-hegemon/runs/lineage-11";
 const EXAM11 = join(import.meta.dirname, "..", "exams", "lineage-11.json");
 const DIAG = join(import.meta.dirname, "..", "..", "lineages", "diagnosis.md");
-// the real check needs the run as it was: the dossier AND its rounds' train shift logs (the allow-set; the L11 tier-A
-// prune of Nov 29 removed the shift logs from disk, they live in the stamped archive): without them the check skips
-const real = existsSync(join(RUN11, "gens", "gen-1", "dossier.md")) && ftLeakReady(RUN11);
-process.env.JH_DOSSIER_CHECK_CACHE = mkdtempSync(join(tmpdir(), "jh-ftleak-"));   // never RUN/dossier-check
+// the check's term cache is a tmp dir, never RUN/dossier-check. The real check needs the run as it was: the dossier AND
+// every round's train set (the allow-set). The L11 tier-A prune of Nov 29 removed the shift logs from disk; the sets
+// live on in the run's per-round term cache (RUN/dossier-check/train-terms-v3-*.json), so a COPY of it goes into the tmp
+// cache (the run dir is only read); without it the real tests skip
+process.env.JH_DOSSIER_CHECK_CACHE = mkdtempSync(join(tmpdir(), "jh-ftleak-"));
+const CACHE11 = join(RUN11, "dossier-check");
+if (existsSync(CACHE11)) {
+  for (const f of readdirSync(CACHE11)) if (/^train-terms-v\d+-.*\.json$/.test(f)) copyFileSync(join(CACHE11, f), join(process.env.JH_DOSSIER_CHECK_CACHE, f));
+}
+const real = existsSync(join(RUN11, "gens", "gen-1", "dossier.md")) && (() => {
+  try { return ftLeakReady(RUN11, { exam: EXAM11, generation: 1 }); } catch { return false; }
+})();
 
 // a stub check: a block that holds the placeholder WORD is a hit on the line that holds it
 const stub = (word = "ZZLEAK") => (texts: Record<string, string>): FtLeakHit[] =>
@@ -28,15 +36,125 @@ test("ftLeakOn: on with first-time dev tasks only", () => {
   assert.equal(ftLeakOn(JSON.parse(readFileSync(EXAM11, "utf8"))), true);
 });
 
-test("ftLeakReady: on only for a run dir that holds a round's train shift logs (the allow-set)", () => {
+/** A fixture run dir: a seed, and rounds whose nights ran (night.json) with live train shift logs; a first-time dev task
+ * whose title the train log holds (so a cached or restored train set is visibly the allow-set). */
+function ftRun(rounds: string[] = ["g0-a"]): { run: string; exam: string; tasks: string } {
   const t = mkdtempSync(join(tmpdir(), "jh-ftready-"));
-  assert.equal(ftLeakReady(null), false);
-  assert.equal(ftLeakReady(t), false);
-  const u = mkdtempSync(join(tmpdir(), "jh-ftready-"));
-  assert.equal(ftLeakReady(u), false);   // a lineage before its first night: off, and not remembered as off
-  mkdirSync(join(u, "rounds", "g0-x", "night", "workspace", "shiftlogs"), { recursive: true });
-  assert.equal(ftLeakReady(u), true);
-  if (real) assert.equal(ftLeakReady(RUN11), true);
+  const tasks = join(t, "tasks");
+  mkdirSync(join(tasks, "kit"), { recursive: true });
+  mkdirSync(join(tasks, "TX1"));
+  writeFileSync(join(tasks, "TX1", "task.json"), JSON.stringify({ title: "Seat the copper ferrule in the gasket groove" }));
+  writeFileSync(join(tasks, "TX1", "routine.py"), "pass\n");
+  const exam = join(t, "exam.json");
+  writeFileSync(exam, JSON.stringify({ first_time: { dev: ["TX1"] }, graduated: { tasks: {} } }));
+  const run = join(t, "run");
+  mkdirSync(join(run, "seed"), { recursive: true });
+  writeFileSync(join(run, "seed", "SKILL.md"), "Look first.\n");
+  for (const r of rounds) {
+    const n = join(run, "rounds", r, "night");
+    mkdirSync(join(n, "workspace", "shiftlogs", "WO-1"), { recursive: true });
+    writeFileSync(join(n, "workspace", "shiftlogs", "WO-1", "shift.log"), "WO-1: seat the copper ferrule in the gasket groove; done\n");
+    mkdirSync(join(n, "train"));
+    writeFileSync(join(n, "train", "trainset.json"), "{}");
+    writeFileSync(join(n, "night.json"), JSON.stringify({ workspace: { files: 1 } }));
+  }
+  return { run, exam, tasks };
+}
+/** The tier-A prune (era2/disk/l11-prune.md): every round's night/workspace and night/train go, night.json stays. */
+const prune = (run: string): void => {
+  for (const r of readdirSync(join(run, "rounds"))) {
+    rmSync(join(run, "rounds", r, "night", "workspace"), { recursive: true, force: true });
+    rmSync(join(run, "rounds", r, "night", "train"), { recursive: true, force: true });
+  }
+};
+const stderrOf = (f: () => unknown): { value: unknown; err: string } => {
+  const lines: string[] = [];
+  const e = console.error;
+  console.error = (...a: unknown[]) => { lines.push(a.map(String).join(" ")); };
+  try { return { value: f(), err: lines.join("\n") }; } finally { console.error = e; }
+};
+const RESTORE = /aws s3 sync s3:\/\/exowatt-jane-hegemon-archive\/runs\/<lineage>\/rounds\/ DIR\/rounds\/.*JH_DOSSIER_CHECK_TRAINLOGS=DIR/s;
+
+test("ftLeakReady (a): no round has had a night yet -> off, said on stderr, not remembered; generation >= 1 -> throws", () => {
+  const { run, exam } = ftRun([]);
+  const off = stderrOf(() => ftLeakReady(run, { exam }));
+  assert.equal(off.value, false);
+  assert.match(off.err, /D133: no round under .* has had a night yet \(no night\/night\.json\): the first-time leak check is OFF/);
+  assert.equal(stderrOf(() => ftLeakReady(null)).value, false);
+  // a round with a night arrives: on (off was not remembered)
+  const { run: later } = ftRun(["g0-a"]);
+  cpSync(join(later, "rounds"), join(run, "rounds"), { recursive: true });
+  assert.equal(ftLeakReady(run, { exam }), true);
+  // generation >= 1: "nothing yet" is impossible, so it is an error, never off
+  const { run: none } = ftRun([]);
+  assert.throws(() => ftLeakReady(none, { exam, generation: 1 }),
+    /D133: the first-time leak check cannot be turned on for the generation 1 dossier or lint \(no round under .* has had a night/);
+  assert.throws(() => ftLeakReady(null, { exam, generation: 2 }), /generation 2 dossier or lint \(no run dir\)/);
+  // the pack-object harnesses (pack/test/*-pack.ts) drive fixture run dirs at generation >= 1: there "no night" is off,
+  // as at generation 0; a round with a night whose train set is found nowhere still throws
+  const pruned = ftRun(["g0-a"]);
+  prune(pruned.run);
+  _ftLeakFixtureRuns(true);
+  try {
+    const fx = stderrOf(() => ftLeakReady(none, { exam, generation: 1 }));
+    assert.equal(fx.value, false);
+    assert.match(fx.err, /the first-time leak check is OFF/);
+    assert.throws(() => ftLeakReady(pruned.run, { exam, generation: 1 }), RESTORE);
+  } finally {
+    _ftLeakFixtureRuns(false);
+  }
+  assert.throws(() => ftLeakReady(none, { exam, generation: 1 }), /cannot be turned on for the generation 1/);
+});
+
+test("ftLeakReady (b): nights + live train shift logs -> on (generation 0 and >= 1); a missing run dir or seed throws", () => {
+  const { run, exam } = ftRun(["g0-a", "g1-b"]);
+  assert.equal(ftLeakReady(run, { exam, generation: 1 }), true);
+  assert.equal(ftLeakReady(run, { exam }), true);
+  assert.throws(() => ftLeakReady(join(run, "nope"), { exam }), /D133: the first-time leak check cannot find its allow-set .*not a directory/);
+  const noSeed = ftRun(["g0-a"]);
+  rmSync(join(noSeed.run, "seed"), { recursive: true });
+  assert.throws(() => ftLeakReady(noSeed.run, { exam }), /has nights but no seed/);
+});
+
+test("ftLeakReady (c): nights + logs pruned + the run's v3 term cache -> on, the sets found in the cache", () => {
+  const { run, exam, tasks } = ftRun(["g0-a", "g1-b"]);
+  const prev = process.env.JH_TASKS_DIR;
+  process.env.JH_TASKS_DIR = tasks;
+  try {
+    // a check while the logs are live caches each round's set (as lineage 11's did before its prune)
+    assert.deepEqual(ftLeakCheck({ x: "nothing here" }, { exam, runDir: run }), []);
+    prune(run);
+    assert.equal(ftLeakReady(run, { exam, generation: 1 }), true);
+    // the check itself reads the sets from the cache: the train log's words are still allowed
+    assert.deepEqual(ftLeakCheck({ x: "seat the copper ferrule in the gasket groove" }, { exam, runDir: run }), []);
+  } finally {
+    if (prev === undefined) delete process.env.JH_TASKS_DIR; else process.env.JH_TASKS_DIR = prev;
+  }
+});
+
+test("ftLeakReady (d): nights + logs pruned + no cache -> throws with the restore command, never off", () => {
+  const { run, exam } = ftRun(["g0-a", "g1-b"]);
+  prune(run);
+  assert.throws(() => ftLeakReady(run, { exam }), (e: Error) => /D133: the first-time leak check cannot find its allow-set/.test(e.message)
+    && /2 of 2 round\(s\) .* had a night but their train shift logs are gone/.test(e.message) && RESTORE.test(e.message));
+  // a restored copy (JH_DOSSIER_CHECK_TRAINLOGS) is found
+  const { run: copy } = ftRun(["g0-a", "g1-b"]);
+  process.env.JH_DOSSIER_CHECK_TRAINLOGS = copy;
+  try {
+    assert.equal(ftLeakReady(run, { exam }), true);
+  } finally {
+    delete process.env.JH_DOSSIER_CHECK_TRAINLOGS;
+  }
+});
+
+test("ftLeakReady (e): generation >= 1 with (d) -> throws with the restore command", () => {
+  const { run, exam } = ftRun(["g0-a"]);
+  prune(run);
+  for (const generation of [1, 2]) {
+    assert.throws(() => ftLeakReady(run, { exam, generation }), (e: Error) =>
+      /D133: the first-time leak check cannot find its allow-set/.test(e.message) && RESTORE.test(e.message));
+  }
+  if (real) assert.equal(ftLeakReady(RUN11, { exam: EXAM11, generation: 2 }), true);
 });
 
 test("textBlocks: blank lines split, a fenced block stays one block", () => {

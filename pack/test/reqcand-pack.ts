@@ -17,7 +17,8 @@ const done = (o: Record<string, unknown>) => {
 };
 let stage = "load";
 try {
-  const { default: janePack, _resetNoveltyDraft } = await import("../pack.ts");
+  const { default: janePack, _ftLeakFixtureRuns, _resetNoveltyDraft } = await import("../pack.ts");
+  _ftLeakFixtureRuns();   // a fixture run dir (no round ever had a night) at generation >= 1: the D133 check is off, as at gen 0
   const pack = janePack();
   const harness = pack.domains.find((d) => d.name === "harness")!;
   const changed = (files: Files): Files => Object.fromEntries(Object.entries(files).filter(([p, t]) => champion[p] !== t));

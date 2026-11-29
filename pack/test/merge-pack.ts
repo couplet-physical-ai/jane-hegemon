@@ -3,7 +3,7 @@
 // slots in order: a non-merge first draft, the merge (declared), a copy of the merge (undeclared), another slot.
 //   JH_EXAM=<dir>/lineage-4.json JH_RUNS=<runs> node pack/test/merge-pack.ts <runDir> <champion.json> <generation> <merge.json> <round>
 import { readFileSync } from "node:fs";
-import janePack, { _resetNoveltyDraft } from "../pack.ts";
+import janePack, { _ftLeakFixtureRuns, _resetNoveltyDraft } from "../pack.ts";
 
 type Files = Record<string, string>;
 const [runDir, champFile, genArg, mergeFile, round] = process.argv.slice(2);
@@ -18,6 +18,8 @@ const harness = pack.domains.find((d) => d.name === "harness")!;
 const rt = "skills/realtime/SKILL.md";
 const meta = (fields: Record<string, unknown>) => ({ label: "x", rationale: "x", fields });
 
+// a fixture run dir (no round ever had a night) at generation >= 1: the D133 check is off here, as at generation 0
+_ftLeakFixtureRuns();
 _resetNoveltyDraft();
 const dossier = await pack.dossier!({ generation, domain: harness, champion: { id: "g9-champion", label: "champion", dir: runDir, files: champion },
   championRuns: [], memory: [], runDir });

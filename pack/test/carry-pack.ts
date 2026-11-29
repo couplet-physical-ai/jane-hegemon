@@ -3,7 +3,7 @@
 // (exempt, once), a drafter's near-copy and an exact copy of the carry (both linted like any draft), and the dossier.
 //   JH_EXAM=<dir>/lineage-4.json JH_LIBS=<libs> JH_RUNS=<runs> node pack/test/carry-pack.ts <runDir> <champion.json> <generation>
 import { readFileSync } from "node:fs";
-import janePack, { _resetNoveltyDraft } from "../pack.ts";
+import janePack, { _ftLeakFixtureRuns, _resetNoveltyDraft } from "../pack.ts";
 
 type Files = Record<string, string>;
 const [runDir, champFile, genArg] = process.argv.slice(2);
@@ -13,6 +13,8 @@ const pack = janePack();
 const harness = pack.domains.find((d) => d.name === "harness")!;
 const changed = (files: Files): Files => Object.fromEntries(Object.entries(files).filter(([p, t]) => champion[p] !== t));
 
+// a fixture run dir (no round ever had a night) at generation >= 1: the D133 check is off here, as at generation 0
+_ftLeakFixtureRuns();
 _resetNoveltyDraft();
 const dossier = await pack.dossier!({ generation, domain: harness, champion: { id: "g9-champion", label: "champion", dir: runDir, files: champion },
   championRuns: [], memory: [], runDir });

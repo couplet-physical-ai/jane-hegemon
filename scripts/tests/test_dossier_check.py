@@ -235,6 +235,49 @@ class AllowSetSources(unittest.TestCase):
             self.prune()
             self.assertEqual(D.main(base + [str(doc)]), 1)
 
+    def test_check_sources_resolves_like_the_check_and_writes_nothing(self):
+        # --check-sources (the pack's ftLeakReady): the same resolution and errors as the check, no term read, no write
+        cache = self.t / "cache"
+        st = D.check_sources(self.run, cache)
+        self.assertEqual((st["train_sets_expected"], st["train_sets"], st["train_sets_live"], st["seed_sources"]), (1, 1, 1, 1))
+        self.assertNotIn("train_terms", st)
+        self.assertFalse(cache.exists())                     # nothing written
+        self.prune()
+        with self.assertRaisesRegex(D.CheckError, r"1 of 1 round\(s\) .* gone .*aws s3 sync s3://exowatt-jane-hegemon-archive"):
+            D.check_sources(self.run, cache)
+
+    def test_check_sources_cached_restored_empty_and_seed(self):
+        cache, restored = self.t / "cache", self.t / "restored"
+        shutil.copytree(self.run / "rounds", restored / "rounds")
+        D.build(self.exam, self.run, cache, repo=self.t)    # a check while the logs are live caches the round's set
+        before = {p.name: p.read_bytes() for p in cache.iterdir()}
+        self.prune()
+        st = D.check_sources(self.run, cache)
+        self.assertEqual((st["train_sets"], st["train_sets_cached"]), (1, 1))
+        self.assertEqual({p.name: p.read_bytes() for p in cache.iterdir()}, before)
+        st = D.check_sources(self.run, None, restored)
+        self.assertEqual((st["train_sets"], st["train_sets_restored"]), (1, 1))
+        shutil.rmtree(self.run / "rounds")
+        self.assertEqual(D.check_sources(self.run, None)["train_sets_expected"], 0)   # before the first night
+        shutil.rmtree(self.run / "seed")
+        self.assertEqual(D.check_sources(self.run, None)["train_sets_expected"], 0)   # no night: no seed needed yet
+        shutil.copytree(restored / "rounds", self.run / "rounds")
+        with self.assertRaisesRegex(D.CheckError, "no seed"):
+            D.check_sources(self.run, None)
+
+    def test_cli_check_sources(self):
+        base = ["--exam", str(self.exam), "--run", str(self.run), "--cache", str(self.t / "cache"), "--check-sources"]
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), mock.patch("sys.stderr", err):
+            self.assertEqual(D.main(base), 0)
+            self.assertEqual(D.main(base + ["--min-train-sets", "2"]), 1)
+            self.prune()
+            self.assertEqual(D.main(base), 1)
+            self.assertEqual(D.main(["--exam", str(self.exam), "--no-run", "--check-sources"]), 1)
+        self.assertEqual(json.loads(out.getvalue().splitlines()[0])["sources"]["train_sets_live"], 1)
+        self.assertIn("--trainlogs DIR", err.getvalue())
+        self.assertFalse((self.t / "cache").exists())
+
     def test_prefreeze_exam_checks_its_first_time_tasks_as_locations(self):
         self.exam.write_text(json.dumps({"first_time": {"tasks": {self.ft: {}}}, "graduated": {"tasks": {}}}))
         ts = D.build(self.exam, None, None, repo=self.t)
