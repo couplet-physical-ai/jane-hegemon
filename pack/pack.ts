@@ -424,6 +424,17 @@ export function era2TouchFiles(exam: { era?: unknown; touch_record?: unknown }):
   return [...ERA2_TOUCH_FILES, ...(exam.touch_record === true ? TOUCH_RECORD_FILES : [])].map((p) => join(REPO, p));
 }
 
+/** Lineage 12+ (overseer 09:20Z Nov 29: "validity rules are measurement"): what decides whether a cell is VALID joins the
+ * exam digest with the key that turns it on, so the rule cannot change between nights of a lineage (a night-1 finding goes
+ * report-only, to the next lineage, or through the void plan): the fail-loud blow-up check with `blowup_check`, and the
+ * deep-contact FLAG / INVALID rule (and the audit reader it decides from) with `deep_contact_audit: "v2"`. [] without. */
+export const BLOWUP_CHECK_FILES = ["stage/blowupcheck.py"];
+export const DEEP_FLAG_FILES = ["stage/deepflag.py", "stage/deepcontact.py"];
+export function validityFiles(exam: { blowup_check?: unknown; deep_contact_audit?: unknown }): string[] {
+  return [...(exam.blowup_check ? BLOWUP_CHECK_FILES : []), ...(exam.deep_contact_audit === "v2" ? DEEP_FLAG_FILES : [])]
+    .map((p) => join(REPO, p));
+}
+
 /** The drafter's objective: the lineage objective plus, only when the exam allows it, the repeat-family lever's text. */
 export function objectiveFor(exam: Pick<ExamFile, "escalation_triggers">): string {
   if (!repeatFamilyOn(exam)) return OBJECTIVE;
@@ -3675,6 +3686,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...startLibraryFiles(examFile),
     // D99: the wrist reading and its faults, with the exam's `era` (2+)
     ...era2TouchFiles(examFile as { era?: unknown; touch_record?: unknown }),
+    // lineage 12+: the validity rules (blow-up check, deep-contact FLAG / INVALID), with their exam keys
+    ...validityFiles(examFile as { blowup_check?: unknown; deep_contact_audit?: unknown }),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions
