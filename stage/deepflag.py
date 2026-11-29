@@ -514,12 +514,18 @@ def judge(ep_dir: Path, res: dict | None, audit_row: dict | None, spec: dict | N
                              "why": "summary only (no flag evidence)"})
         out["sides"]["none"] = out["sides"].get("none", 0) + 1
     out["flags"] = out["flags"][:ROW_FLAGS]
-    # deep FIRST contacts on outcome pairs, with their approach speed (|sep| x rate, a lower bound; the watch's)
+    # deep FIRST contacts on outcome pairs, with their approach speed (|sep| x rate, a lower bound; the watch's), of
+    # the audit's listed first-deep events (the lab keeps the first 50); an overlap present at load (physics step <= 2,
+    # an authored overlap, deepaudit.md class (c)) is counted apart, not as an approach
+    fdo = []
     for e in a.get("events") or []:
         if not (isinstance(e, list) and len(e) >= 5 and _num(e[4]) is not None and _num(e[4]) < DEEP_MM):
             continue
         od, _ = outcome_pair(str(e[2]), str(e[3]), os_)
         if not od:
+            continue
+        if isinstance(e[1], int) and not isinstance(e[1], bool) and e[1] <= 2:
+            out["first_deep_outcome_at_load"] = int(out.get("first_deep_outcome_at_load") or 0) + 1
             continue
         t = _num(e[0])
         part = next((x for x in (e[2], e[3]) if _track_for(str(x), trk)[0]), None)
@@ -528,7 +534,9 @@ def judge(ep_dir: Path, res: dict | None, audit_row: dict | None, spec: dict | N
             sp = [(abs(ti - t), v) for ti, _, v in _track_for(str(part), trk)[1] if v is not None and ti <= t + 0.05]
             ws = min(sp)[1] if sp else None
         side = side_of(str(e[2])) or side_of(str(e[3])) or "none"
-        out["first_deep_outcome"].append([t, f"{e[2]}|{e[3]}", _num(e[4]), round(-_num(e[4]) / 1e3 * hz, 3), ws, side])
+        fdo.append([t, f"{e[2]}|{e[3]}", _num(e[4]), round(-_num(e[4]) / 1e3 * hz, 3), ws, side])
+    out["first_deep_outcome_n"] = len(fdo)
+    out["first_deep_outcome"] = fdo[:20]
     return out
 
 
@@ -546,6 +554,7 @@ def compact(df: dict | None, attempt: int) -> dict | None:
             "edge_straddle": int(df.get("edge_straddle") or 0),
             "edge_straddle_outcome": int(df.get("edge_straddle_outcome") or 0),
             "first_deep_outcome": list(df.get("first_deep_outcome") or [])[:10],
+            "first_deep_outcome_n": int(df.get("first_deep_outcome_n") or len(df.get("first_deep_outcome") or [])),
             **({"gripper_cmd_max_nm": (df.get("gripper_cmd") or {}).get("max_nm"),
                 "gripper_cmd_by_side": (df.get("gripper_cmd") or {}).get("by_side")} if df.get("gripper_cmd") else {})}
 
@@ -610,10 +619,12 @@ def summarize(rows: list[dict]) -> dict:
                     b["invalid"] += 1
             if not sides and x.get("flagged"):
                 side("none")["flagged"] += 1
-            for fd in x.get("first_deep_outcome") or []:
-                tot["first_deep_outcome"] += 1
+            fds = [fd for fd in x.get("first_deep_outcome") or [] if isinstance(fd, list)]
+            n_fd = int(x.get("first_deep_outcome_n") or len(fds))
+            tot["first_deep_outcome"] += n_fd
+            for i, fd in enumerate(fds):
                 sd = side(fd[5] if len(fd) > 5 else "none")
-                sd["first_deep_outcome"] += 1
+                sd["first_deep_outcome"] += 1 + (n_fd - len(fds) if i == len(fds) - 1 else 0)   # the unlisted on the last side
                 v = _num(fd[3]) or 0.0
                 tot["first_deep_outcome_mps_max"] = max(tot["first_deep_outcome_mps_max"], v)
                 sd["first_deep_outcome_mps_max"] = max(sd["first_deep_outcome_mps_max"], v)

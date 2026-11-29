@@ -238,7 +238,8 @@ class Judge(unittest.TestCase):
         self.assertEqual(r["n_flags"], 3)
 
     def test_deep_first_contacts_on_outcome_pairs_with_speed(self):
-        a = audit(events=[[10.0, 4800, "Props/lid", "stock_rack/collision_1", -1.1],
+        a = audit(events=[[0.002, 1, "Props/lid", "stock_rack/collision_1", -1.7],    # an overlap at load: apart
+                          [10.0, 4800, "Props/lid", "stock_rack/collision_1", -1.1],
                           [11.0, 5280, "Props/mug", "stock_rack/collision_1", -1.4],
                           [12.0, 5760, "Props/lid", "stock_rack/collision_1", -0.3]])
         tr = still(t1=12.0)
@@ -246,6 +247,7 @@ class Judge(unittest.TestCase):
         fd = r["first_deep_outcome"]
         self.assertEqual(len(fd), 1)
         self.assertEqual((fd[0][0], fd[0][2], fd[0][3], fd[0][4]), (10.0, -1.1, round(1.1e-3 * 480, 3), 0.0))
+        self.assertEqual((r["first_deep_outcome_n"], r["first_deep_outcome_at_load"]), (1, 1))
 
     def test_gripper_torque_readout(self):
         a = audit(gripper_cmd={"left": {"max_nm": 3.2}, "right": {"max_nm": 0.8}})
