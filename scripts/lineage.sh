@@ -96,11 +96,15 @@ case $cmd in
     # devbox no-starve rule (Felipe): a lineage uses at most 4 cores / 8 GB of the devbox. The orchestrator and Jane's
     # sandboxed nights share the slice's caps; each night runs in its own scope (3 GB, Nov 20: a Rust night OOMed at
     # 1.75 GB) inside it, and at most 2 nights run at once (stage/round.py DEVBOX_NIGHTS_MAX; the rest queue).
+    # MemoryHigh=4608M (overseer, Nov 30): the orchestrator's soft ceiling inside the 8 GB slice. Above it the kernel
+    # reclaims its page cache (132 lanes' traffic filled ~6 GB of it), so a night's own 3 GB scope always fits: lineage 12
+    # gen 0 night 0 was OOM-killed at 05:21:15Z by the slice cap, under its own. Also a dash-prefix drop-in for every
+    # lineage unit: ~/.config/systemd/user/jane-lineage-.service.d/50-memoryhigh.conf.
     # OOMPolicy=continue: a process the kernel kills for memory fails that process only; systemd's default (stop)
     # ended the whole lineage on it (Nov 18 18:59Z)
     timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=8G
     timeout 30 systemd-run --user --unit="$UNIT" --collect --slice="$SLICE" --working-directory="$REPO" "${ENVS[@]}" \
-      -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
+      -p CPUQuota=400% -p MemoryMax=8G -p MemoryHigh=4608M -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/lineage.log" --property=StandardError=append:"$RUN/lineage.log" \
       node "$CORE" run --pack "$REPO/pack" --domain harness --out "$RUN" --generations "$GENS" --candidates "$K" \
         --drafter bedrock --effort "${JH_DRAFT_EFFORT:-high}" "${USDARGS[@]}" --bar "$BAR"
@@ -115,7 +119,7 @@ case $cmd in
   final)
     timeout 30 systemctl --user set-property "$SLICE" CPUQuota=400% MemoryMax=8G
     timeout 30 systemd-run --user --unit="$UNIT-final" --collect --slice="$SLICE" --working-directory="$REPO" "${ENVS[@]}" \
-      -p CPUQuota=400% -p MemoryMax=8G -p OOMPolicy=continue \
+      -p CPUQuota=400% -p MemoryMax=8G -p MemoryHigh=4608M -p OOMPolicy=continue \
       --property=StandardOutput=append:"$RUN/final.log" --property=StandardError=append:"$RUN/final.log" \
       node "$CORE" final --pack "$REPO/pack" --domain harness --out "$RUN"
     echo "final started ($RUN/final.log)" ;;
