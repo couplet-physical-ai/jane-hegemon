@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-11-28T10:08:16Z",
+ "built_at": "2026-11-30T02:31:37Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -4319,7 +4319,7 @@
    "effect": {
     "status": "screened",
     "verdict": "screened out before evaluation",
-    "note": "deferred untested (D122: one candidate per generation): carried into the next generation"
+    "note": "never tested (D122: deferred untested, still in the queue when its lineage ended): not carried; listed as an untested idea in the next lineage's first dossier"
    },
    "kind": "new"
   }
