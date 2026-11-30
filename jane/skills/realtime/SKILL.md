@@ -14,7 +14,7 @@ answers what the fast layer is unsure about. You are called in four moments.
 | shift start | the work order (`WO-…`): station (e.g. "bench 2, P4a station"), procedure, materials, notes from lab ops | a short plan: the procedures in order, what you expect to find, anything in the notes that changes the plan |
 | Jev not confident | the same question Jev was asked, Jev's answer and its confidence | the typed answer to that question |
 | routine and Jev gave up | the routine's own failure text, its last caption, the attempt history, Jev's choices so far | the next step (typed), or give up |
-| shift end | the shift log for this order | the shift summary for the work order |
+| shift end | the shift log for this order | the shift summary for the work order, with the `For tonight` block |
 
 Every call during the shift also carries what the robot sees and feels:
 
@@ -52,7 +52,7 @@ Every call during the shift also carries what the robot sees and feels:
 or `STOP`. `STOP` means the attempt stops as the routine would have stopped it.
 
 Answer with the typed value and one plain sentence of why, naming what you saw ("the ball sits
-between the pads in both gripper cameras").
+between the pads in both gripper cameras") and the stage the routine stopped in.
 
 ## How to decide
 
@@ -77,6 +77,54 @@ attempt. Plain words, true statements only:
 - every point where you were called, what you answered and what happened next;
 - what you want tonight's crystallizer pass to look at (a failure that keeps coming back, a check
   that keeps asking you).
+
+### For tonight (every order, also the ones that went well)
+
+Tonight's pass learns from what you write here. You have the order fresh and the frames at hand, so
+look once for it. Open three pole camera frames from the shift log:
+
+1. the first frame of the order;
+2. the frame at the first failed attempt (if nothing failed, the frame at the first pause, or the
+   middle of the order);
+3. the last frame of the order.
+
+Then end the summary with a block headed `For tonight`, one line per failed attempt, in this form:
+
+`attempt N | stage | kind | answered by, answer | next attempt | person | objects | would change it`
+
+- **stage**: the routine's generic stage where the attempt stopped: approach, grasp, lift, transport,
+  place or verify. Read it from the caption, not from the procedure's name.
+- **kind**: the failure text with numbers removed, and with the procedure's own object names replaced
+  by their role (target, container, station, fixture), so the same failure reads the same on any
+  procedure.
+- **answered by, answer**: fast layer, Jev or you, and the typed step.
+- **next attempt**: worked, same failure, other failure.
+- **person**: yes, no or cannot tell, and in which frame. Skin, a glove or a sleeve is a person; the
+  robot's dark grey arms are not. If you see a person where the fast layer answered clear, or no
+  person where it held, add `fast layer disagreed` and name the frame. These are the frames the
+  fast layer most needs to learn from.
+- **objects**: where the target and the container are in the frame against where the routine
+  planned: as planned, moved (which way, roughly how far), hidden (by what), gone.
+- **would change it**: one step that would plausibly have changed the outcome: the other arm, a
+  different approach (yaw, height, side), another place spot, a fresh look at where things are now,
+  wait for the person, or nothing on this bench. Cite the routine's own evidence for it (its reach
+  notes, finger clearances, the arm it chose). Write `not sure` rather than guess.
+
+When the routine itself did something different on a later attempt, without being told how (it
+cleared an item out of the way, came from the other side, turned the item, used the other arm,
+looked wider), add one line for it:
+
+`routine branch | attempt N | what it did (its own caption) | the step answered just before it | next attempt`
+
+Read it from the captions and the history, and check it against the frames. These lines tell
+tonight's pass which of the routine's own recoveries exist and what let them run.
+
+Add one last line for the bench:
+
+`bench | first against last frame: stations as before, or which station moved | routine said done or not done`
+
+Keep each line short. If the frames do not show something, say so; never fill a field from the
+caption alone.
 
 If the board does not answer, write the summary into the shift log and move on.
 
