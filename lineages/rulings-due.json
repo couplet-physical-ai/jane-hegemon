@@ -1271,7 +1271,7 @@
     "by": "Hegemon",
     "at": "2026-11-29",
     "lineage": 12,
-    "evidence": "era2/l12-conditions.json sha256 4179a391 (111 conditions: 108 recorded wins on cd693aa, 3 cut, 0 open; records / records2 / records3 reports in l12-world/); the exam's lab 83bd936 is cd693aa plus a read-out-only guard, physics bit-identical (l12-world/wristguard.md test a, 9 A/B pairs, 0 fires in 44 recorded-win cells); the written plan cuts exactly the table's 3"
+    "evidence": "era2/l12-conditions.json sha256 35844a48 (127 conditions: 124 recorded wins, 3 cut, 0 open; records / records2 / records3 reports in l12-world/ on cd693aa; records4 (00:50Z-02:00Z Nov 30, l12-world/records4.md, rows4.json sha256 2912b5c3): the 16 conditions of lineage 11's 6 released held-out graduates, which the boundary brought in, all recorded wins on 83bd936 with their colour-fixed packages, 18 valid cells, nothing cut; was 4179a391, 111 conditions); the exam's lab 83bd936 is cd693aa plus a read-out-only guard, physics bit-identical (l12-world/wristguard.md test a, 9 A/B pairs, 0 fires in 44 recorded-win cells); the written plan cuts exactly the table's 3"
    }
   },
   {
@@ -3891,24 +3891,32 @@
    "who": "overseer",
    "due": 12,
    "scope": "once",
-   "what": "no saturated known task is sent to the reserve (era2.reserve empty)",
+   "what": "no saturated known task is sent to the reserve: every known (graduated) task of lineage 11's exam is a graduated task of lineage 12's exam and none is in era2.reserve",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json era2.reserve --eq '{}'",
+    "cmd": "timeout 30 python3 -c \"import json,sys; a=json.load(open('pack/exams/lineage-11.json'))['graduated']['tasks']; b=json.load(open('pack/exams/lineage-$N.json')); g=b['graduated']['tasks']; r=(b.get('era2') or {}).get('reserve') or {}; bad=[t for t in a if t not in g or t in r]; print('lineage 11 known tasks kept:', len(a)-len(bad), 'of', len(a)); sys.exit(1 if bad else 0)\"",
     "expect": {
      "rc": 0
     }
    },
    "status": {
     "as_of": 12,
-    "state": "met (candidate)",
-    "evidence": "candidate era2.reserve {} (plan without --reserve); recorded in D134 (604ed92a)"
+    "state": "met",
+    "evidence": "post-boundary exam: all lineage 11 known tasks kept as graduated, none in era2.reserve (the reserve's one new entry is a D99 known-cap rotation of a lineage-11 first-time graduate)"
    },
    "signed": null,
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
-   }
+   },
+   "proof_note": " | Hegemon 02:1xZ Nov 30: was cmd `probe key ... era2.reserve --eq '{}'` (true on the written exam). After the boundary the exam's era2.reserve is the driver's merge of lineage 11's reserve (70 entries, out_at <= 11) plus the D99 known-cap rotation of one of lineage 11's released held-out graduates (not a lineage-11 known task), so the old proof fails although the ruling holds, and freeze.sh (rulings_due --at freeze) would refuse. The new proof checks the ruling itself on every lineage-11 known task (a superset of the 13 saturated).",
+   "amended": [
+    {
+     "by": "Hegemon",
+     "at": "2026-11-30",
+     "why": "proof re-targeted to the ruling (post-boundary reserve merge); see proof_note"
+    }
+   ]
   },
   {
    "id": "O1040-8",
