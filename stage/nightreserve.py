@@ -8,8 +8,13 @@ favour short episodes). Off outside nights: then every job fills every lane exac
 - In flight: RUN/night-slots.json `running` has an entry whose pid is alive (stage/round.py night_slot holds it for
   the whole night: Jane's coding, every rehearsal, the repeats). RUN = the job's `run_dir`.
 - Scope: jobs of a lineage run dir runs/lineage-N with N >= FROM_LINEAGE (12), Isaac backend, not a night job (phase
-  `rehearse`: the night's legs and repeats, and basefill, the night's old leg filled ahead), not the reference arm
+  `rehearse`: a night's rehearsal legs, its cache-miss old leg and its repeats), not the reference arm
   (JH_REFERENCE_ARM_BOXES) and not scripts/rehearse.py (JH_REHEARSE_BOXES): those keep their behaviour exactly.
+  basefill (phase `rehearse`, arm `basefill-*`) is NOT night work: it fills a round's old-leg cache before that round's
+  own nights start, so it can only overlap another round's night, and the reserve holds it like any other job.
+- Night lanes in the ledger: a lane-ledger entry of a lineage-12+ job carries `night` (True: a night job's lane; False:
+  any other, basefill included); an entry without it (a runner from before this change, e.g. gen 0's round) is a night
+  lane when its job id is a `rehearse` phase job's (stage/round.py job_id).
 - Pool: the boxes of the in-flight nights' rehearsal GPU kind (exam gpu_kinds: stage/gpukind.py rehearsal_kind; no
   key: every box). N = their lanes_fit (running, ready, not starved: what a rehearsal could use), re-read at every
   dispatch, so a reclaim re-derives the cap. R_eff = min(R, N). A non-night lane on a pool box starts only while
@@ -40,9 +45,14 @@ _NIGHT_JOB = re.compile(r"-rehearse-[0-9a-f]{8}(-mj)?$")   # stage/round.py job_
 
 
 def lineage_of(run_dir) -> int | None:
-    """N for a run dir named lineage-N, else None (smoke runs, tests, the reference arm's work dir)."""
-    m = re.fullmatch(r"lineage-(\d+)", Path(str(run_dir or "")).name)
-    return int(m.group(1)) if m else None
+    """N for a lineage's run dir (.../lineage-N), else None (smoke runs, tests). The reference arm's work dir
+    (.../reference/runs/lineage-N, stage/refarm.py work_dir) is not a lineage's run dir: None (it runs no night, and with
+    or without its booked boxes it keeps its behaviour exactly)."""
+    p = Path(str(run_dir or ""))
+    m = re.fullmatch(r"lineage-(\d+)", p.name)
+    if not m or "reference" in p.parts:
+        return None
+    return int(m.group(1))
 
 
 def config(fleet_dir) -> dict:
@@ -58,13 +68,28 @@ def config(fleet_dir) -> dict:
 
 
 def night_job(job: dict) -> bool:
-    """A night's work: its rehearsal legs, repeats and the basefill of its old leg (phase `rehearse`)."""
-    return (job or {}).get("phase") == NIGHT_PHASE
+    """A night's work: its rehearsal legs (incl. a cache-miss old leg) and repeats: phase `rehearse`, arm not basefill."""
+    job = job or {}
+    return job.get("phase") == NIGHT_PHASE and not str(job.get("arm") or "").startswith("basefill")
 
 
 def night_lane(entry: dict) -> bool:
-    """A lane-ledger entry of a night job (by its job id: every runner, old or new, writes the same ids)."""
-    return bool(_NIGHT_JOB.search(str((entry or {}).get("job") or "")))
+    """A lane-ledger entry of a night job: its `night` mark (written by a lineage-12+ runner with this change), else its
+    job id is a `rehearse` phase job's (an older runner: the same ids, no mark)."""
+    entry = entry or {}
+    if "night" in entry:
+        return bool(entry["night"])
+    return bool(_NIGHT_JOB.search(str(entry.get("job") or "")))
+
+
+def mark(job: dict, rehearse_tag: str | None, reference_tag: str | None) -> bool | None:
+    """The `night` mark this job's ledger entries carry: True / False for a lineage-12+ Isaac job, None (no key: the
+    entry exactly as before) for everything else (lineages 1-11, tests, scripts/rehearse.py, the reference arm)."""
+    n = lineage_of((job or {}).get("run_dir"))
+    if n is None or n < FROM_LINEAGE or rehearse_tag is not None or reference_tag is not None \
+            or (job.get("backend") or "isaac") != "isaac":
+        return None
+    return night_job(job)
 
 
 def _alive(pid) -> bool:
@@ -106,9 +131,7 @@ def in_scope(job: dict, rehearse_tag: str | None, reference_tag: str | None) -> 
 
 def recorded(job: dict, rehearse_tag: str | None, reference_tag: str | None) -> bool:
     """Is this a night job of a lineage >= FROM_LINEAGE whose first dispatch is recorded (S4)?"""
-    n = lineage_of((job or {}).get("run_dir"))
-    return (n is not None and n >= FROM_LINEAGE and night_job(job) and rehearse_tag is None and reference_tag is None
-            and (job.get("backend") or "isaac") == "isaac")
+    return mark(job, rehearse_tag, reference_tag) is True
 
 
 def pool_counts(lanes: dict, pool: set, outside: dict | None = None) -> dict:

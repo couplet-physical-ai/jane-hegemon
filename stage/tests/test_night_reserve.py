@@ -134,7 +134,10 @@ class Scope(Base):
         self.assertTrue(NR.in_scope(j, None, None))
         self.assertFalse(NR.in_scope({**j, "phase": "rehearse"}, None, None))                 # a night's own work
         self.assertFalse(NR.in_scope({**j, "run_dir": str(self.tmp / "lineage-11")}, None, None))   # lineage 1-11
-        self.assertFalse(NR.in_scope({**j, "run_dir": str(self.tmp / "run")}, None, None))   # smoke / tests / refarm work
+        self.assertFalse(NR.in_scope({**j, "run_dir": str(self.tmp / "run")}, None, None))   # smoke / tests
+        ref = {**j, "id": "ref-lineage-12-ref-ft-dev-off-abcd1234", "run_dir": "/data/jane-hegemon/reference/runs/lineage-12"}
+        self.assertFalse(NR.in_scope(ref, None, None))       # the reference arm without booked boxes: its own work dir
+        self.assertIsNone(NR.mark(ref, None, None))           # ... and its ledger entries exactly as before
         self.assertFalse(NR.in_scope({**j, "backend": "mujoco"}, None, None))
         self.assertFalse(NR.in_scope(j, "rehearse-out", None))                                 # scripts/rehearse.py
         self.assertFalse(NR.in_scope(j, None, "ref-r1rs"))                                     # the reference arm
@@ -145,6 +148,24 @@ class Scope(Base):
         self.assertTrue(NR.night_lane({"job": "lineage-12-g1-x-rehearse-3e4ad42c-mj"}))
         self.assertFalse(NR.night_lane({"job": "lineage-12-g1-rehearse-more-dev-off-3e4ad42c"}))   # a slug, not the phase
         self.assertFalse(NR.night_lane({"job": "lineage-12-g0-jane-harness-seed-dev-off-4952de79"}))
+
+    def test_night_mark_wins_over_the_job_id(self):
+        """A lineage-12+ runner marks its entries (`night`); an older runner's entry (no mark) is judged by its job id;
+        basefill (phase rehearse, arm basefill-*) is not night work; lineages 1-11 get no mark (entries as before)."""
+        self.assertFalse(NR.night_lane({"job": "lineage-12-g1-null-rehearse-3e4ad42c", "night": False}))
+        self.assertTrue(NR.night_lane({"job": "lineage-12-g1-null-dev-off-3e4ad42c", "night": True}))
+        j = self.job([], "lineage-12-g1-null-rehearse-5555aaaa", phase="rehearse", split="train", arm="basefill-gpu4500")
+        self.assertFalse(NR.night_job(j))
+        self.assertTrue(NR.in_scope(j, None, None))
+        self.assertIs(NR.mark(j, None, None), False)
+        self.assertIs(NR.mark({**j, "arm": "rehearse-3f92ba6a-old"}, None, None), True)
+        self.assertIsNone(NR.mark({**j, "run_dir": str(self.tmp / "lineage-11")}, None, None))
+        self.assertIsNone(NR.mark(j, None, "ref-r1rs"))
+        ops = KOps(self.clock)
+        old = self.jr(self.job(self.cells(1), "lineage-11-g1-c-dev-off-12345678", run=self.tmp / "lineage-11"), ops=ops)
+        old.dispatch(self.boxes_of(kbox(1, 2)))
+        led, _ = lanes.Ledger().snapshot()
+        self.assertEqual([("night" in e) for e in led["lanes"].values()], [False])   # lineage 11: the entry as before
 
     def test_config_default_file_and_kill_switch(self):
         self.assertEqual(NR.config(self.tmp / "fleet"), {"lanes": 84, "off": False, "why": "", "source": "default"})
@@ -353,15 +374,19 @@ class S1(Fleet):
         self.assertEqual(self.held(pool), 24)
         running_at_night = {k for j in jobs for k, c in j.cells.items() if c["status"] == "running"}
         self.night(0)
+        n0 = sum(len(o.launched) for o in ops)
         for _ in range(60):
             for j in jobs:
                 j.poll(boxes)
+                before = sum(len(o.launched) for o in ops)
                 j.dispatch(boxes)
+                if sum(len(o.launched) for o in ops) > before:   # a new lane under the night: only within N - R
+                    self.assertLessEqual(self.held(pool, night=False), 8)
             starts = [n for o in ops for n, *_ in o.launched]
-            self.assertTrue(self.held(pool, night=False) <= 24)
             self.tick()
-            if self.held(pool, night=False) <= 8:
+            if self.held(pool, night=False) <= 8 and sum(len(o.launched) for o in ops) > n0:
                 break
+        self.assertGreater(sum(len(o.launched) for o in ops), n0)   # the others went on, within the 8 lanes
         self.assertEqual([s for o in ops for s in o.stopped], [])
         self.assertTrue(all(j.cells[k]["status"] == "done" for j in jobs for k in running_at_night if k in j.cells))
         self.assertTrue(all(j.cells[k]["attempts"] <= 1 for j in jobs for k in j.cells))
@@ -485,6 +510,27 @@ class More(Fleet):
         evs = (self.run / "events.jsonl").read_text() if (self.run / "events.jsonl").exists() else ""
         self.assertNotIn("night-reserve", evs)
         self.assertNotIn("night-dispatch", evs)
+
+    def test_another_rounds_basefill_is_held_and_counts_as_other(self):
+        """The null's basefill (phase rehearse, arm basefill-*) during the candidate's night: held to N - R like any
+        other job, its lanes marked night False; the candidate's rehearsal still finds R free lanes at its send."""
+        self.cfg(lanes=16)
+        self.night(0)
+        boxes = self.pool_fleet()
+        pool = self.pool_ids(boxes)
+        bf = self.jr(self.job(self.cells(60), "lineage-12-g1-null-rehearse-5555aaaa", phase="rehearse", split="train",
+                              arm="basefill-gpu4500", gpu_kind="4500", night=0, candidate="g1-null"))
+        for _ in range(3):
+            bf.dispatch(boxes)
+        self.assertEqual(self.held(pool, night=False), 8)
+        led, _ = lanes.Ledger().snapshot()
+        self.assertTrue(all(e.get("night") is False for e in led["lanes"].values()))
+        ops = KOps(self.clock)
+        reh = self.jr(self.rehearsal(16), ops=ops)
+        reh.dispatch(boxes)
+        self.assertEqual(len(ops.launched), 16)
+        led, _ = lanes.Ledger().snapshot()
+        self.assertEqual(sum(1 for e in led["lanes"].values() if e.get("night") is True), 16)
 
     def test_tail_duplicates_respect_the_reserve(self):
         """JH_TAIL_DUP: a scored arm's tail duplicate is a non-night lane: none while it would cut into R."""

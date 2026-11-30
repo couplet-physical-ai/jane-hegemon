@@ -46,7 +46,8 @@ fleet's status / idle-sweep count it as our live work and measure its throughput
   the reference arm neither marks nor yields.
 - Night lane reserve (overseer ruling 2, Nov 30; lineage 12+, code default on, stage/nightreserve.py; no env flag, so
   no unit restart): while a night of the job's lineage is in flight (RUN/night-slots.json `running`), a non-night job
-  (every phase but `rehearse`: day, dev, guard, the champion repeat, the speculative pair, tail duplicates) starts no new
+  (all but a night's rehearsal legs and repeats: day, dev, guard, the champion repeat, the speculative pair, another
+  round's basefill, tail duplicates) starts no new
   lane on a box of the night's rehearsal GPU kind that would leave fewer than R of those lanes free or held by night
   jobs (R = fleet/night-reserve.json `lanes`, default 84 = the exam night max_cells, never above their live lane count;
   checked under the ledger flock, so it holds fleet-wide across rounds and processes). A night's own jobs ignore it, a
@@ -316,14 +317,15 @@ class Ledger:
 
     def reserve(self, job_id: str, name: str, box_id: str, l2_on: bool, capacity: int, cells: list[str],
                 dup: bool = False, weight: int = 1, particle_cap: int | None = None,
-                night_reserve: dict | None = None) -> int | None:
+                night_reserve: dict | None = None, night: bool | None = None) -> int | None:
         """Atomically reserve one lane on box_id; None when the box is full or (l2_on) the fleet-wide L2-on cap is hit.
         Returns the lane's port. `dup` (JH_TAIL_DUP, lineage 4+): a tail duplicate's lane, marked so that a restarted
         runner never adopts it as a normal lane. `weight` (Era 2, stage/laneweight.py): the lane takes that many of the
         box's slots; `particle_cap`: at most that many lanes of weight > 1 on the box. Weight 1 (every Era-1 lane) is
         the old count exactly, and its ledger entry has no `w`. `night_reserve` (stage/nightreserve.py, a non-night job
         of lineage 12+ while a night is in flight): None when the lane would leave fewer than R of the night's pool lanes
-        free or held by night jobs (last_refusal() "reserve"); None (every other caller): exactly as before."""
+        free or held by night jobs (last_refusal() "reserve"); None (every other caller): exactly as before. `night`
+        (lineage 12+ jobs only): the entry's `night` mark (a night job's lane or not); None: no key, as before."""
         self._tl.why = None
         with self.both() as (led, l2):
             on_box = [e for e in led["lanes"].values() if e.get("box") == box_id]
@@ -353,6 +355,8 @@ class Ledger:
                    "runner": runner_id(), "cells": list(cells)}
             if dup:
                 ent["dup"] = True
+            if night is not None:
+                ent["night"] = bool(night)
             if w != 1:
                 ent["w"] = w
             if rehearsal_tag() is not None:
@@ -1541,6 +1545,7 @@ class JobRun:
         self.nr_ctx: dict | None = None           # night lane reserve (stage/nightreserve.py): this dispatch's context
         self.nr_held = False                      # ... this job is held back by it now (one log line / record per wait)
         self.nr_recorded = False                  # ... a night job's first dispatch is recorded (S4)
+        self.nr_mark = NR.mark(self.job, rehearsal_tag(), reference_tag())   # ... its ledger entries' `night` (None: none)
 
     def _weights(self) -> None:
         """Era 2 (stage/laneweight.py): each cell's lane weight and the per-box particle-lane cap, from the exam. Era 1
@@ -2707,7 +2712,8 @@ class JobRun:
             return False
         self.dups.pop(d["name"], None)
         if d.get("exited"):   # finished (or died) after its slot was freed: re-hold it until its result is pulled
-            self.ledger.reserve(self.id, d["name"], d["box"], False, 10 ** 6, [k], **self._wkw([k], cap=False))
+            self.ledger.reserve(self.id, d["name"], d["box"], False, 10 ** 6, [k], **self._wkw([k], cap=False),
+                                **({"night": self.nr_mark} if self.nr_mark is not None else {}))
         else:
             self.ledger.undup(d["name"])
         self.lanes[d["name"]] = {"name": d["name"], "box": d["box"], "port": d.get("port"), "l2_on": False,
@@ -2757,8 +2763,10 @@ class JobRun:
         return "ok"
 
     def _nrkw(self) -> dict:
-        """reserve() kwargs for the night lane reserve: {} when it does not govern this dispatch (the old call exactly)."""
-        return {"night_reserve": self.nr_ctx} if self.nr_ctx is not None else {}
+        """reserve() kwargs for the night lane reserve: the entry's `night` mark (lineage 12+) and, while it governs this
+        dispatch, its context; {} for every other job (the old call exactly)."""
+        return {**({"night_reserve": self.nr_ctx} if self.nr_ctx is not None else {}),
+                **({"night": self.nr_mark} if self.nr_mark is not None else {})}
 
     def _wkw(self, keys: list[str], cap: bool = True) -> dict:
         """Era 2: reserve() kwargs for a lane of these cells ({} for weight 1: the old call exactly)."""
