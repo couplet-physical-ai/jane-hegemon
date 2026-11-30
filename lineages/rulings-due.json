@@ -121,7 +121,12 @@
     "state": "manual",
     "evidence": "purges ran on Nov 24-25 (state notes); no per-boundary record checked by this worker"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "boundary 11 -> 12: the freeze's D108 rule 7 old-bundle purge on every jh-l1 lane box (runs/lineage-12/freeze.log, 02:30:04Z, rc 0: 17 boxes, 0 bundles left that no live lane uses); after the draw purge-packages --all --verify on 23 running lane boxes: found 0, left 0 (scratch/jh-l12-write/purge-verify-after-draw.txt, 02:42Z)"
+   },
    "phase": "after-draw",
    "phase_note": "asked by `rulings_due.py --lineage N --at after-draw` (after the draw and the driver's D108 rule 12 purge, scripts/lineages.py after freeze.sh), not by the freeze gate"
   },
@@ -145,7 +150,12 @@
     "state": "NOT met at the freeze",
     "evidence": "lineage 11: pool-1 still held 15 items of 5 sealed tasks after the draw, purged 14:0xZ (state 14:1xZ); purge-packages --authoring --dry-run deleted for real (bug, fix waits on branch jh-trace-gap)"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "freeze 02:29Z: D108 rule 12 purge-packages (remove) rc 0 and --verify rc 0 on the 17 lane boxes (freeze.log); after the draw, purge-packages --all --sealed-of the frozen exam --verify (02:42Z): 23 running boxes, 0 sealed dirs/files found, 0 left, 0 in use; the 26 Era-2 pool / authoring / SET boxes are stopped: the lane hydrate's rule-12 sealed check verifies and purges a box before its first cell (seen on the reference arm's lanes 02:37Z: verified, none on the box)"
+   },
    "phase": "after-draw",
    "phase_note": "asked by `rulings_due.py --lineage N --at after-draw` (after the draw and the driver's D108 rule 12 purge, scripts/lineages.py after freeze.sh), not by the freeze gate"
   },
@@ -2330,7 +2340,12 @@
     "state": "not due at 11",
     "evidence": ""
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "started by hand at lineage 12's start: python3 -m stage.refarm spawn --lineage 12 (the lineage unit's environment; ref ref-r1rs-2c7c6cb5, 16 lanes) at 02:37Z, unit jh-refarm-lineage-12 (log reference/runs/lineage-12/refarm.log); F_ref record path reference/results/lineage-12.json; the round's own maybe_spawn re-adopts the live unit. The retention run is not defined for lineage 12 (D127 r11's retention runs were lineage 11's)"
+   },
    "phase": "after-draw"
   },
   {
@@ -2405,7 +2420,12 @@
     "state": "not due at 11",
     "evidence": ""
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "right after lineage 12's draw (02:42Z): purge-packages --all --sealed-of pack/exams/lineage-12.json, then --verify: every running box 0 found / 0 left (23 lane boxes); every pool / authoring box (26 Era-2 boxes incl. pool-1..3, set-*, the rehearsal and records boxes) is stopped, purged by the rule-12 check when next started (listing scratch/jh-l12-write/purge-verify-after-draw.txt; era2_box.py list 02:41Z)"
+   },
    "phase": "after-draw",
    "phase_note": "asked by `rulings_due.py --lineage N --at after-draw` (after the draw and the driver's D108 rule 12 purge, scripts/lineages.py after freeze.sh), not by the freeze gate"
   },
@@ -4042,7 +4062,12 @@
     "state": "not due before the freeze",
     "evidence": ""
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "lineage 11's tier-B prune ran right after the freeze (freeze.log ends 02:30Z; lineage 12 started 02:30:35Z, still in generation 0's day): plan rebuilt 02:38Z, dry run 2,770,142 files / 86.66 GB kept 0, removal unit jh-prune-l11-tierB 02:40:32Z-02:52:33Z (era2/disk/work/rmB.out, era2/disk/removed-l11-B.jsonl), before night 1's first write; df -h /data after it: 79 % used, 202G free (was 88 %, 115G)"
+   },
    "added": {
     "by": "jh-l12-signprep (worker; for Hegemon's review)",
     "at": "2026-11-29"
