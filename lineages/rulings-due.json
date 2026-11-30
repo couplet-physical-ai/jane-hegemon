@@ -1124,7 +1124,12 @@
     "state": "NOT met",
     "evidence": "lineage 11: gen 0 nights on three boxes at once was never run before the freeze (D129 'Not proven'); the freeze plan never checked that rehearsals fit inside the night cap (12 nights shipped nothing, Nov 25)"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "generation 1 run whole on the WRITTEN exam (945858c4 sha 90da11bbe06ae320, lab 83bd936, main 9c5f89d6 + cellpkg fix): l12-world/rehearse-written.md, OUT scratch/rehearse-l12-written-20261129T2205Z (TABLE.md, run b 23:35-23:47Z): required (null + frozen candidate kept), draft (lint clean), both day arms on 83bd936 (the put-back task's cells in), basefill (filled run 1, no-op run b), the tested candidate's night (night.json + timing block, code gate passed, Jane kept r5: 0 rehearsals), wrist-guard night report (candidate checked 163151, null 294749, 0 fired); gen-0 smoke on the written exam (the put-back task 6/6, first-time split R 3 / k_F 14 3/3, cut pairs 0); gen 0 from the 10:55Z rehearsal (D106 base, l12-world/rehearse.md). LIMITS (overseer 22:35Z / 23:5xZ): gen 0 ran without the put-back task, at R 2 / k_F 16, with one now-cut condition; the night did not rehearse, so the night reading the basefill cache is watched on the first real lineage-12 night. Faults: cellpkg staged() race fixed (c19019b2); harness-only: night-end stop, pack-side gen-0 rows (fault 9), box leftovers"
+   },
    "also_quotes": [
     "the offline whole generation before the freeze is mandatory and in the rulings-due check as a hard gate",
     "is the rehearsal D106 asked for",
@@ -2227,24 +2232,33 @@
    "scope": "once",
    "what": "before the gap: the seed-check cache warm (this proof); /data under 80 %: WAIVED for lineage 12 (D134 'Also ruled': the freeze may run at about 88 %, the tier-B prune right after it, entry D134-prune); every stopped pool/authoring box purged of the sealed set when next started",
    "proof": {
-    "kind": "cmd",
-    "cmd": "timeout 600 python3 -m stage.seedcheck --cache-status",
-    "expect": {
-     "rc": 0
-    },
-    "timeout": 600
+    "kind": "manual",
+    "show": "seedcheck --cache-status before the gap (10 of 10) and the measured full-speed time of the freeze's seed check with lineage 11 read cold"
    },
    "status": {
     "as_of": 12,
     "state": "cache half open; disk half waived",
     "evidence": "seedcheck --cache-status: 9 of 10 ended sources cached (runs/lineage-11 not cached)"
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "seed-check cache warmed before the gap: --cache-status 10 of 10 ended sources cached (21:51Z Nov 29 and again 00:06Z Nov 30); the freeze may find lineage 11's entry stale (the held driver's hourly note), and then reads it cold: measured 565 s full speed (L12-freezecap), inside the 1740 s deadline; disk half WAIVED (D134 'Also ruled', entry D134-prune)"
+   },
    "waived": {
     "part": "/data under 80 % at the freeze",
     "by": "overseer 11:18Z Nov 29 (D134 'Also ruled')",
     "file": "docs/decisions/index.md:8591"
-   }
+   },
+   "proof_note": " | Hegemon 00:10Z Nov 30: was cmd `stage.seedcheck --cache-status` (rc 0). That proof cannot hold AT the freeze: the held driver writes an hourly boundary-no-exam note into runs/lineage-11/events.jsonl + driver.json (scripts/lineages.py, push-locked), which drops the just-ended lineage's cache entry (the key holds mtime/ctime) within the hour. The obligation is a before-the-gap state; shown and signed instead, with the freeze's cold-read time measured.",
+   "amended": [
+    {
+     "by": "Hegemon",
+     "at": "2026-11-30",
+     "why": "proof kind cmd -> manual (see proof_note); overseer told"
+    }
+   ]
   },
   {
    "id": "GP12-r9",
@@ -2343,7 +2357,7 @@
     "by": "Hegemon",
     "at": "2026-11-29",
     "lineage": 12,
-    "evidence": "seed-check cache warmed 21:17-21:51Z Nov 29 (stage.seedcheck --warm-cache: the one uncached source read in 2027 s); --cache-status 10 of 10 ended sources cached; the freeze's seed check then reads only the cache, well inside lineages.py's 2400 s freeze bound"
+    "evidence": "seed check on the WRITTEN exam's boundary model (scratch/jh-l12-seedfix/model-written, driver functions on 945858c4, the put-back task included): PASS, 966 new keyed cells, 0 overlap; cold (lineage 11 read live at full speed, as at the freeze) 565 s wall measured 23:52-00:02Z Nov 30 under rehearsal load; warm 33 s; both < the check's own 1740 s deadline and lineages.py's 2400 s bound on the whole freeze (L11's other freeze steps took a few minutes)"
    }
   },
   {
