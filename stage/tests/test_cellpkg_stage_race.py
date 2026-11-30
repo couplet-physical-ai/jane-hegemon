@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -23,12 +24,25 @@ from stage import cellpkg as CP
 TID = "T535"
 
 
+@unittest.skipUnless(shutil.which("git"), "needs git")
 @unittest.skipUnless((CP.REPO / "tasks" / TID / "task.json").is_file(), "needs the repo's tasks/T535")
 class StagedOnce(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="jh-staged-race-"))
         self.old = os.environ.get("JH_STAGE_DIR")
         os.environ["JH_STAGE_DIR"] = str(self.tmp)
+        # staged() reads tasks/T535 at a commit (git rev-parse + git archive of CP.REPO), but a ci-dagger container loads
+        # the source without .git ("fatal: not a git repository"): stage from a throwaway repo holding a copy of the
+        # package, committed once, so the test runs the real git path anywhere (devbox and CI alike).
+        repo = self.tmp / "repo"
+        shutil.copytree(CP.REPO / "tasks" / TID, repo / "tasks" / TID)
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1"}
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        for cmd in (["git", "init", "-q"], git + ["add", "-A"], git + ["commit", "-qm", TID]):
+            subprocess.run(cmd, cwd=repo, check=True, timeout=60, env=env, capture_output=True)
+        self.repo = mock.patch.object(CP, "REPO", repo)
+        self.repo.start()
+        self.addCleanup(self.repo.stop)
 
     def tearDown(self):
         if self.old is None:
