@@ -28,7 +28,7 @@
   0
  ],
  "lab_commit": "83bd936",
- "heldout_tokens_file": "",
+ "heldout_tokens_file": "vault/digests/lineage-12.tokens.json",
  "seed_scheme": {
   "kind": "per-cell",
   "stride": 20,
@@ -1404,21 +1404,6 @@
    "max_reps": 6
   },
   "tasks": {
-   "T561": {
-    "conditions": [
-     "nominal",
-     "v:snag"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:snag": "isaac"
-    },
-    "family": 0
-   },
    "T570": {
     "conditions": [
      "nominal",
@@ -1451,90 +1436,6 @@
     },
     "family": 0
    },
-   "T919": {
-    "conditions": [
-     "nominal",
-     "v:reversed",
-     "v:quarter"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:reversed": "isaac",
-     "v:quarter": "isaac"
-    },
-    "family": 1
-   },
-   "T934": {
-    "conditions": [
-     "nominal",
-     "v:pinned",
-     "v:half"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:pinned": "isaac",
-     "v:half": "isaac"
-    },
-    "family": 3
-   },
-   "T955": {
-    "conditions": [
-     "nominal",
-     "v:tool_moved",
-     "v:blocked"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:tool_moved": "isaac",
-     "v:blocked": "isaac"
-    },
-    "family": 5
-   },
-   "T977": {
-    "conditions": [
-     "nominal",
-     "v:facing",
-     "v:facing_left"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:facing": "isaac",
-     "v:facing_left": "isaac"
-    },
-    "family": 7
-   },
-   "T981": {
-    "conditions": [
-     "nominal",
-     "v:taken"
-    ],
-    "profiles": [
-     "reg",
-     "hard"
-    ],
-    "backend": {
-     "nominal": "isaac",
-     "v:taken": "isaac",
-     "v:crowded": "isaac"
-    },
-    "family": 8
-   },
    "T988": {
     "conditions": [
      "nominal",
@@ -1551,7 +1452,50 @@
     },
     "family": 8
    }
-  }
+  },
+  "dev": [
+   "T570",
+   "T579",
+   "T988"
+  ],
+  "reps": 6,
+  "heldout_reps": 6,
+  "plan": {
+   "R": 6,
+   "heldout_reps": 6,
+   "k_f": 14,
+   "k_f_heldout": 32,
+   "sd": 0.431,
+   "ft_dev_cells_per_library": 112,
+   "known_dev_cells_per_library": 718,
+   "cost_frac": 0.156,
+   "budget_frac": 0.5,
+   "over_budget": false,
+   "se_k": 0.0182,
+   "se_f": 0.047,
+   "se_o": 0.0252,
+   "tol_k": 0.0466,
+   "tol_f": 0.1204,
+   "se_k_heldout": 0.0158,
+   "se_f_heldout": 0.0311,
+   "tol_k_heldout": 0.0403,
+   "tol_f_heldout": 0.0796,
+   "mde80_f": 0.0998,
+   "mde80_o": 0.0535,
+   "z_ni": 2.56,
+   "formula": "tol = z_ni x SE; SE_F = sd / sqrt(R k_F); SE_O = 0.5 sqrt(SE_K^2 + SE_F^2)"
+  },
+  "split_draw": {
+   "n": 9,
+   "heldout": 6,
+   "dev": 3,
+   "seed_sha256": "ffcd51e5d002d80991dce754e32596046dde8b810acc17a9d47e745817ae63f5",
+   "vault": "ad67f8bbea364843/9624a5e52e44ad3d",
+   "method": "family-stratified (D99): every family present holds out 1 task(s) (carried sealed ones first), one random.Random(split_seed) over the families in ascending order; the seed is sealed, published at the final's release",
+   "families": 6,
+   "heldout_per_family": 1
+  },
+  "heldout_tokens_file": "vault/digests/lineage-12.ft-tokens.json"
  },
  "era": 2,
  "families": [
