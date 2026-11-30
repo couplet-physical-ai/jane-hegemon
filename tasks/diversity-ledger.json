@@ -6446,7 +6446,7 @@
    "family": "tool-use",
    "batch": "Era2 step 2 tool use",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -6678,7 +6678,7 @@
    "family": "articulated",
    "batch": "E2 step 2 articulated",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "push/slide"
    ],
@@ -6782,7 +6782,7 @@
    "title": "Fit the shear's keyed gauge pin into its holder block",
    "batch": "E2 step 2 insertion",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "insert"
    ],
@@ -6809,7 +6809,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 2 in-hand",
    "lineage": 10,
-   "status": "ready",
+   "status": "in-exam",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7538,7 +7538,7 @@
    "family": "in-hand-reorienting",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "reorient/stand-up",
     "place"
@@ -7565,7 +7565,7 @@
    "family": "articulated",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "open/close"
    ],
@@ -7637,7 +7637,7 @@
    "family": "tool-use",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "use a tool",
     "push/slide"
@@ -7739,7 +7739,7 @@
    "family": "precise-lab-handling",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "place",
     "sort"
@@ -7772,7 +7772,7 @@
    "family": "wiping-cleaning",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "wipe"
    ],
@@ -7799,7 +7799,7 @@
    "family": "wiping-cleaning",
    "batch": "E2 step 3 hardening",
    "lineage": 11,
-   "status": "in-exam",
+   "status": "graduated",
    "verbs": [
     "wipe"
    ],

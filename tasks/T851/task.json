@@ -606,11 +606,11 @@
  "scene_sha256": {
   "mjcf": "dbe410968d7b2bbb01600392b3acc05829ec3231a9f48409229738724d7130aa",
   "usd": "ea7d04cb258edd343aa88560f97ea04e643ee9f9a68a05865946f865677f3c45",
-  "isaac": "eea704b2be2d1874e7105222f911e966bcc0cdb799bfeb3377db4639c24f653e",
-  "realism": "10710ae8c0076745d1a6813bf6c9aab4c958a8115bbe27e3e8413ce0e50d4c4a",
+  "isaac": "630594f41218afdc3cb89f40a8b4cbbdf5c7b8d7abf20843ea08771fb98a7ca8",
+  "realism": "99a088cf6e881d413c75e7cf206e6318b9e72fec932fad5a7183df86dfb85f4a",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "c0a49725439659fdde63f2e193c6fac33752f9ddd4234a3f92a527d6648ef63f",
-  "realism4": "18da746e439d92aa531dd797862e8aa95e2bd91fee94b623ece09013eead379b"
+  "realism3": "4b5d68b134e7e3fe00166343620065437df77af92a3159b7c2da35c59425076a",
+  "realism4": "185c81828bf0fe8e834b284c363f0435e6af673ed47887d81cbba1952458fc77"
  },
  "room_copied_from": "room copied from T568 (also T953's room: upholsterer's store under a roof skylight, as admitted); hero props, tool, layout, work order, title, objects and challenges are T851's own (not a re-issue: Hegemon 06:11Z); near transfer by room to the known task T953",
  "validation": {

@@ -566,11 +566,11 @@
  "scene_sha256": {
   "mjcf": "fbf44c8568c2b4911c086dd845a8ffcb669fadd5bcad550f9a6a15dcd42c6fb5",
   "usd": "29323e21c89f062704536f60a69c354a11be239ff871728301f5de58de743e6b",
-  "isaac": "469538bdacf3236239e9e8cdfd4e47d8c6d1061b69968cf4ea232bd0547f9c0d",
-  "realism": "d929d64ab80c73a19b6c58d5c2cd5079b1f933f3d22a654d7bac7b3410a31ffc",
+  "isaac": "bab470f5d27247333981a73ffc15fb4febbef4e41f12d52fa343cd519bf8141a",
+  "realism": "3b9294ac7feead1744c0288fa6fa1179abc4599dacf05560f50c9bc5ab54d0bd",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
-  "realism3": "5048ab32be29210c652dfc7e9322255fe0297cb67378eb1a7c5ece1449e6fcaa",
-  "realism4": "4cbeba20e7ebefc3558953a2cb6ba7c4bdc3228aca6e0516281ed4c91491aa91"
+  "realism3": "8d550692cf4549d9f96e078f6756ac19db7c7e7150a1bc1450747b7b9594ec04",
+  "realism4": "bbe902a21888e1b0d390039f465f049ed4a15571597019087dd5a2c4ead79170"
  },
  "design_note": "same room as task T565 (its admitted wool merchant's store; T565's hero box replaced) and the spring-catch cabinet of T936/T938 (neither in the pool); kit tasks.kit.articulated2 HoldL11 (era2-l11h-f3); same-seed teacher flip pairs on i-03196db510fe40fcf: nominal 0/8, v:caught 0/8 flips (scratch/era2-l11h-f3/rep); seed help off 0.50, Jane-on v:caught 1/4 won after REGRASP",
  "validation": {
