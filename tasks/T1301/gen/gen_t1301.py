@@ -35,7 +35,7 @@ STAND = [[0.30, -0.20], [0.30, -0.2325], [0.30, -0.265]]
 TESTED_C = [0.395, -0.255]                      # TESTED cell, coupon long axis along x
 PUSH_REST = [0.40, -0.33]
 RAKE_REST = [0.40, -0.405]
-HEARTH_X = 0.64                                # coupon centre in the hearth pocket
+HEARTH_X = 0.66                                # coupon centre in the hearth pocket
 RACK_X = 0.505
 PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 PROGRAM_S = [15.0, 25.0]
@@ -320,8 +320,12 @@ def main(argv=None) -> int:
         "target": door_t, "pick": {"center": [0.46, 0.0], "half": [0.08, 0.08], "surface_z": DECK},
         "hinged": {**hinged, "goal_deg": 70.0, "over_deg": 0.0, "arms": ["left"]},
         "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
+    st.append({"name": "close_door_mid", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
+        "target": door_t, "pick": {"center": [0.45, -0.03], "half": [0.08, 0.08], "surface_z": DECK},
+        "hinged": {**hinged, "goal_deg": 35.0, "over_deg": 0.0, "arms": ["right"]},
+        "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "close_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
-        "target": door_t, "pick": {"center": [0.46, -0.05], "half": [0.08, 0.12], "surface_z": DECK},
+        "target": door_t, "pick": {"center": [0.47, -0.10], "half": [0.08, 0.10], "surface_z": DECK},
         "hinged": {**hinged, "goal_deg": 0.0, "over_deg": 3.0, "arms": ["right"]}, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     bolt_t = {"name": bolt_id, "size": [b["knob"][0], 0.012, round(b["knob_free"][2] - DECK, 4)], "mass": round(fur["parts"][bolt_id]["mass"], 4), "mu": 0.4,
@@ -382,7 +386,7 @@ def main(argv=None) -> int:
     fr = lambda c, h: {"center": [round(v, 4) for v in c], "half": h}   # noqa: E731
     tray_reg = fr([*TRAY_C, DECK + 0.004 + COUPON[2] / 2], [0.075, 0.05, 0.03])
     rack_reg = fr([RACK_X, RACK_C[1], RACK_TOP + COUPON[2] / 2], [0.035, 0.06, 0.02])
-    hearth_reg = fr([HEARTH_X, RACK_C[1], hearth_z + COUPON[2] / 2], [0.005, 0.01, 0.02])
+    hearth_reg = fr([0.665, RACK_C[1], hearth_z + COUPON[2] / 2], [0.045, 0.012, 0.02])   # fully inside, clear of the door
     tested_reg = fr([*TESTED_C, DECK + 0.004 + COUPON[2] / 2], [0.06, 0.04, 0.03])
     stand_reg = lambda xy: fr([*xy, sf + PROBE["length"] / 2], [0.006, 0.006, 0.006])   # noqa: E731
     door_open = {"kind": "joint", "machine": door_id, "joint": "hinge", "min": 1.309}   # >= 75 deg

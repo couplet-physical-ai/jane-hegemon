@@ -212,7 +212,7 @@
     "items": {
      "coupon": {
       "at": [
-       0.64,
+       0.66,
        -0.15,
        0.823
       ],
@@ -997,7 +997,7 @@
       },
       "place": {
        "center": [
-        0.64,
+        0.66,
         -0.15
        ],
        "half": [
@@ -1039,7 +1039,7 @@
        "mass": 0.1249,
        "mu": 0.6,
        "goal_xy": [
-        0.64,
+        0.66,
         -0.15
        ],
        "search": {
@@ -1154,6 +1154,93 @@
      }
     },
     {
+     "name": "close_door_mid",
+     "routine": "tasks.kit.articulated:make_hinged",
+     "cfg": {
+      "target": {
+       "name": "furnace_door",
+       "size": [
+        0.1,
+        0.014,
+        0.086
+       ],
+       "mass": 0.32,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.45,
+        -0.03
+       ],
+       "half": [
+        0.08,
+        0.08
+       ],
+       "surface_z": 0.786
+      },
+      "hinged": {
+       "axis_pt": [
+        0.569,
+        -0.053,
+        0.861
+       ],
+       "axis": [
+        0.0,
+        0.0,
+        -1.0
+       ],
+       "closed": [
+        0.497,
+        -0.158,
+        0.865
+       ],
+       "goal_deg": 35.0,
+       "over_deg": 0.0,
+       "tol_deg": 6.0,
+       "step_deg": 6.0,
+       "min_turn_deg": 8.0,
+       "arms": [
+        "right"
+       ],
+       "outer": [
+        -1.0,
+        0.0
+       ],
+       "side_margin_m": 0.05,
+       "load_kg": 2.0,
+       "retreat_m": 0.08,
+       "door": {
+        "width": 0.194,
+        "height": 0.088,
+        "thick": 0.015,
+        "bottom_z": 0.8170000000000001,
+        "leaf_dir": [
+         0.0,
+         -1.0
+        ]
+       },
+       "tol_hi_deg": 30.0
+      },
+      "lift_m": 0.06,
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "coupon",
+       "probe_red",
+       "probe_yellow",
+       "probe_blue",
+       "push_stick",
+       "furnace_rake"
+      ]
+     }
+    },
+    {
      "name": "close_door",
      "routine": "tasks.kit.articulated:make_hinged",
      "cfg": {
@@ -1172,12 +1259,12 @@
       },
       "pick": {
        "center": [
-        0.46,
-        -0.05
+        0.47,
+        -0.1
        ],
        "half": [
         0.08,
-        0.12
+        0.1
        ],
        "surface_z": 0.786
       },
@@ -1317,7 +1404,7 @@
       },
       "pick": {
        "center": [
-        0.64,
+        0.66,
         -0.15
        ],
        "half": [
@@ -1502,7 +1589,7 @@
       },
       "pick": {
        "center": [
-        0.64,
+        0.66,
         -0.15
        ],
        "half": [
@@ -2079,13 +2166,13 @@
      "object": "coupon",
      "region": {
       "center": [
-       0.64,
+       0.665,
        -0.15,
        0.8225
       ],
       "half": [
-       0.005,
-       0.01,
+       0.045,
+       0.012,
        0.02
       ]
      }
@@ -2138,13 +2225,13 @@
        "object": "coupon",
        "region": {
         "center": [
-         0.64,
+         0.665,
          -0.15,
          0.8225
         ],
         "half": [
-         0.005,
-         0.01,
+         0.045,
+         0.012,
          0.02
         ]
        }
