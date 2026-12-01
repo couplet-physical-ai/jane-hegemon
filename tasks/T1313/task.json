@@ -24,7 +24,7 @@
  "title": "Leads to the logger: seat each thermocouple plug in the logger channel of its colour",
  "setting": "Materials test lab, furnace bench logger: an 8-channel data logger with a 3-jack strip (red, green, blue dots), a probe-stand rail with three parked thermocouple plugs, an amber returns tray.",
  "objects": [
-  "three rigid type-K connector plugs 28 x 12 x 45 mm (enlarged to the kit grasp scale; red, green, blue; the leads are drawn only)",
+  "three rigid type-K connector plugs 28 x 22 x 45 mm (enlarged to the kit grasp scale; red, green, blue; the leads are drawn only)",
   "probe-stand rail (4 slots)",
   "logger jack strip (3 channels)",
   "amber returns tray"
@@ -113,10 +113,10 @@
      "name": "plug_1",
      "size": [
       0.028,
-      0.012,
+      0.022,
       0.045
      ],
-     "mass": 0.012,
+     "mass": 0.029,
      "mu": 0.6,
      "faces": [
       2
@@ -155,7 +155,7 @@
      ],
      "half": [
       0.018000000000000002,
-      0.008
+      0.012999999999999998
      ],
      "surface_z": 0.794
     },
@@ -166,10 +166,10 @@
      "name": "plug_2",
      "size": [
       0.028,
-      0.012,
+      0.022,
       0.045
      ],
-     "mass": 0.012,
+     "mass": 0.029,
      "mu": 0.6,
      "faces": [
       2
@@ -209,7 +209,7 @@
      ],
      "half": [
       0.018000000000000002,
-      0.008
+      0.012999999999999998
      ],
      "surface_z": 0.794
     },
@@ -220,10 +220,10 @@
      "name": "plug_3",
      "size": [
       0.028,
-      0.012,
+      0.022,
       0.045
      ],
-     "mass": 0.012,
+     "mass": 0.029,
      "mu": 0.6,
      "faces": [
       2
@@ -262,7 +262,7 @@
      ],
      "half": [
       0.018000000000000002,
-      0.008
+      0.012999999999999998
      ],
      "surface_z": 0.794
     },
@@ -273,10 +273,10 @@
    "name": "plug_1",
    "size": [
     0.028,
-    0.012,
+    0.022,
     0.045
    ],
-   "mass": 0.012,
+   "mass": 0.029,
    "mu": 0.6,
    "faces": [
     2
@@ -315,7 +315,7 @@
    ],
    "half": [
     0.018000000000000002,
-    0.008
+    0.012999999999999998
    ],
    "surface_z": 0.794
   },
@@ -675,8 +675,8 @@
  "dressing_local": true,
  "dressing_level": 1,
  "scene_sha256": {
-  "mjcf": "0b8d9a520cdc1e5e8409b3c46ddfabbf6d448e6cc2af12c0b463625cd0f34df2",
-  "usd": "c24c3c826daeca2992b699d6c94633c2854c7d14d7f56ccb68f2b878e55ba257",
-  "isaac": "08262d8c5a84c6df65d654e23ae532fb7d56794195d34968e3aa46b6ba18f109"
+  "mjcf": "2d5af4b0eb9c1049f75b3e86fcb462ad48fa5e5d29b3a7f871475ec41cf4b647",
+  "usd": "a8490356764bd0dc563836d4c2a9294ba202201ce6233be61d317516d2327b1c",
+  "isaac": "df904bda66f0daf890b34c6ddcdb9909a5bda56965a4fee6cddfe5cd7f82b302"
  }
 }
