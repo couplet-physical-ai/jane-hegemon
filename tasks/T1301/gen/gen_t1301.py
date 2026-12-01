@@ -266,7 +266,7 @@ def main(argv=None) -> int:
         "articulated": {"dir": [1.0, 0.0], "closed_xy": [HANDLE_CLOSED[0] - PULL, HANDLE_CLOSED[1]],
                         "goal_m": PULL - 0.004, "over_m": 0.004, "tol_m": 0.006, "load_kg": 3.0, "retreat_m": 0.08},
         "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
-    hinged = {"axis_pt": d["axis_pt"], "axis": d["axis"], "closed": d["closed_handle"], "goal_deg": 90.0, "over_deg": 3.0,
+    hinged = {"axis_pt": d["axis_pt"], "axis": d["axis"], "closed": d["closed_handle"], "goal_deg": 80.0, "over_deg": 2.0,
               "tol_deg": 6.0, "step_deg": 6.0, "min_turn_deg": 8.0, "arms": ["left", "right"], "outer": [-1.0, 0.0],
               "side_margin_m": 0.05, "load_kg": 2.0, "retreat_m": 0.08,
               "door": {"width": d["width"], "height": d["height"], "thick": d["thick"], "bottom_z": d["bottom_z"],
@@ -371,7 +371,7 @@ def main(argv=None) -> int:
     hearth_reg = fr([HEARTH_X, RACK_C[1], hearth_z + COUPON[2] / 2], [0.005, 0.01, 0.02])
     tested_reg = fr([*TESTED_C, DECK + 0.004 + COUPON[2] / 2], [0.06, 0.04, 0.03])
     stand_reg = lambda xy: fr([*xy, sf + PROBE["length"] / 2], [0.006, 0.006, 0.006])   # noqa: E731
-    door_open = {"kind": "joint", "machine": door_id, "joint": "hinge", "min": 1.5708}
+    door_open = {"kind": "joint", "machine": door_id, "joint": "hinge", "min": 1.309}   # >= 75 deg
     door_shut = {"kind": "joint", "machine": door_id, "joint": "hinge", "max": 0.0349}
     bolt_in = {"kind": "joint", "machine": bolt_id, "joint": "throw", "min": b["throw"] - 0.006}
     bolt_out = {"kind": "joint", "machine": bolt_id, "joint": "throw", "max": 0.006}
@@ -438,7 +438,7 @@ def main(argv=None) -> int:
     def rot(p, c, deg):   # rotate p about c (z axis) by deg
         a = _m.radians(deg); dx, dy = p[0] - c[0], p[1] - c[1]
         return [round(c[0] + dx * _m.cos(a) - dy * _m.sin(a), 5), round(c[1] + dx * _m.sin(a) + dy * _m.cos(a), 5), p[2]]
-    door_open_at = rot(d["at"], d["axis_pt"], 90.0 * d["axis"][2])
+    door_open_at = rot(d["at"], d["axis_pt"], 80.0 * d["axis"][2])
     on_rack = [RACK_X, RACK_C[1], round(RACK_TOP + COUPON[2] / 2 + 0.0005, 4)]
     in_hearth = [HEARTH_X, RACK_C[1], round(hearth_z + COUPON[2] / 2 + 0.0005, 4)]
     probe_rel = lambda cz: {n: {"at": [round(m["dx"], 4), round(m["dy"], 4),   # noqa: E731  (rel: z is absolute)
@@ -451,7 +451,7 @@ def main(argv=None) -> int:
         "start:K1": {"items": {}},
         "start:K6": {"items": {"coupon": {"at": on_rack, "yaw_deg": 0, "rel": None, "jitter_xy": [0.001, 0.001],
                                           "jitter_yaw_deg": 1},
-                               door_id: {"at": door_open_at, "yaw_deg": -90.0}, **probe_rel(on_rack[2])}},
+                               door_id: {"at": door_open_at, "yaw_deg": 80.0 * d["axis"][2]}, **probe_rel(on_rack[2])}},
         "start:K3": {"items": {"coupon": {"at": [TRAY_C[0], TRAY_C[1], round(DECK + 0.004 + COUPON[2] / 2 + 0.0005, 4)],
                                           "yaw_deg": 0, "rel": None, "jitter_xy": [0.003, 0.003], "jitter_yaw_deg": 3}}},
         "start:K10": {"items": {"coupon": {"at": in_hearth, "yaw_deg": 0, "rel": None, "jitter_xy": [0.002, 0.002],
