@@ -1,0 +1,682 @@
+{
+ "id": "T1313",
+ "status": "draft",
+ "domain": "materials-lab",
+ "authored_for": 13,
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and the cutting table.",
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "orb": "scene.orb",
+ "routine": "tasks.T1313.routine:Routine",
+ "gt": "tasks.T1313.gt:score",
+ "station_label": "Exowatt Austin materials test lab, receiving and inspection bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "family": 8,
+ "l13_family": "F10",
+ "title": "Leads to the logger: seat each thermocouple plug in the logger channel of its colour",
+ "setting": "Materials test lab, furnace bench logger: an 8-channel data logger with a 3-jack strip (red, green, blue dots), a probe-stand rail with three parked thermocouple plugs, an amber returns tray.",
+ "objects": [
+  "three rigid type-K connector plugs 20 x 14 x 40 mm (red, green, blue; the leads are drawn only)",
+  "probe-stand rail (4 slots)",
+  "logger jack strip (3 channels)",
+  "amber returns tray"
+ ],
+ "goal": "Each plug seated in the jack of its colour (red in 1, green in 2, blue in 3), let go.",
+ "work_order": "Materials test lab, furnace bench: connect the three thermocouples of the run to the data logger. Seat the red plug in channel 1 (red dot), the green plug in channel 2 (green dot) and the blue plug in channel 3 (blue dot). A plug from the last run still in a jack goes in the amber returns tray first.",
+ "challenges": [
+  {
+   "condition": "v:stale",
+   "what": "the last run's plug is still in channel 2: unplug it to the returns tray first (kit:look_again, place leftover)"
+  },
+  {
+   "condition": "v:taken",
+   "what": "the blue plug is parked one slot further along: look again over a wider area (kit:look_again)"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stale",
+  "v:taken"
+ ],
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "layout": {
+  "items": {
+   "plug_1": {
+    "at": [
+     0.3805,
+     0.305,
+     0.82
+    ],
+    "yaw_deg": 0
+   },
+   "plug_2": {
+    "at": [
+     0.4135,
+     0.305,
+     0.82
+    ],
+    "yaw_deg": 0
+   },
+   "plug_3": {
+    "at": [
+     0.4465,
+     0.305,
+     0.82
+    ],
+    "yaw_deg": 0
+   },
+   "old_plug": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:stale": {
+    "items": {
+     "old_plug": {
+      "absent": false,
+      "at": [
+       0.4,
+       0.235,
+       0.825
+      ],
+      "yaw_deg": 0
+     }
+    }
+   },
+   "v:taken": {
+    "items": {
+     "plug_3": {
+      "at": [
+       0.4795,
+       0.305,
+       0.82
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "plug_1",
+     "size": [
+      0.02,
+      0.014,
+      0.04
+     ],
+     "mass": 0.012,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.3805,
+      0.305
+     ],
+     "half": [
+      0.012,
+      0.012
+     ],
+     "surface_z": 0.8
+    },
+    "place": {
+     "center": [
+      0.367,
+      0.235
+     ],
+     "half": [
+      0.003,
+      0.003
+     ],
+     "surface_z": 0.8,
+     "drop_clear": 0.011,
+     "item_yaw_deg": [
+      0
+     ]
+    },
+    "place_check": {
+     "center": [
+      0.367,
+      0.235
+     ],
+     "half": [
+      0.02,
+      0.012
+     ],
+     "surface_z": 0.8
+    },
+    "say": "plug 1 into logger channel 1"
+   },
+   {
+    "target": {
+     "name": "plug_2",
+     "size": [
+      0.02,
+      0.014,
+      0.04
+     ],
+     "mass": 0.012,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.4135,
+      0.305
+     ],
+     "half": [
+      0.012,
+      0.012
+     ],
+     "surface_z": 0.8
+    },
+    "place": {
+     "center": [
+      0.4,
+      0.235
+     ],
+     "half": [
+      0.003,
+      0.003
+     ],
+     "surface_z": 0.8,
+     "drop_clear": 0.011,
+     "item_yaw_deg": [
+      0
+     ],
+     "clear": "returns"
+    },
+    "place_check": {
+     "center": [
+      0.4,
+      0.235
+     ],
+     "half": [
+      0.02,
+      0.012
+     ],
+     "surface_z": 0.8
+    },
+    "say": "plug 2 into logger channel 2"
+   },
+   {
+    "target": {
+     "name": "plug_3",
+     "size": [
+      0.02,
+      0.014,
+      0.04
+     ],
+     "mass": 0.012,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.4465,
+      0.305
+     ],
+     "half": [
+      0.012,
+      0.012
+     ],
+     "surface_z": 0.8
+    },
+    "place": {
+     "center": [
+      0.433,
+      0.235
+     ],
+     "half": [
+      0.003,
+      0.003
+     ],
+     "surface_z": 0.8,
+     "drop_clear": 0.011,
+     "item_yaw_deg": [
+      0
+     ]
+    },
+    "place_check": {
+     "center": [
+      0.433,
+      0.235
+     ],
+     "half": [
+      0.02,
+      0.012
+     ],
+     "surface_z": 0.8
+    },
+    "say": "plug 3 into logger channel 3"
+   }
+  ],
+  "target": {
+   "name": "plug_1",
+   "size": [
+    0.02,
+    0.014,
+    0.04
+   ],
+   "mass": 0.012,
+   "mu": 0.6,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.3805,
+    0.305
+   ],
+   "half": [
+    0.012,
+    0.012
+   ],
+   "surface_z": 0.8
+  },
+  "place": {
+   "center": [
+    0.367,
+    0.235
+   ],
+   "half": [
+    0.003,
+    0.003
+   ],
+   "surface_z": 0.8,
+   "drop_clear": 0.011,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.367,
+    0.235
+   ],
+   "half": [
+    0.02,
+    0.012
+   ],
+   "surface_z": 0.8
+  },
+  "grip_depth": 0.012,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "precise": {
+   "widen": 0.03,
+   "max_shift_m": 0.015,
+   "settle_s": 0.5
+  },
+  "returns": {
+   "center": [
+    0.36,
+    0.11
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.792,
+   "drop_clear": 0.01
+  },
+  "movable": [
+   "plug_1",
+   "plug_2",
+   "plug_3",
+   "old_plug"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "plug_1_in_slot_1",
+    "kind": "in_slot",
+    "object": "plug_1",
+    "slots": [
+     [
+      0.367,
+      0.235
+     ]
+    ],
+    "floor_z": 0.8,
+    "height": 0.04,
+    "tol_xy": 0.004,
+    "tol_z": 0.004,
+    "max_tilt_deg": 8
+   },
+   {
+    "name": "plug_2_in_slot_2",
+    "kind": "in_slot",
+    "object": "plug_2",
+    "slots": [
+     [
+      0.4,
+      0.235
+     ]
+    ],
+    "floor_z": 0.8,
+    "height": 0.04,
+    "tol_xy": 0.004,
+    "tol_z": 0.004,
+    "max_tilt_deg": 8
+   },
+   {
+    "name": "plug_3_in_slot_3",
+    "kind": "in_slot",
+    "object": "plug_3",
+    "slots": [
+     [
+      0.433,
+      0.235
+     ]
+    ],
+    "floor_z": 0.8,
+    "height": 0.04,
+    "tol_xy": 0.004,
+    "tol_z": 0.004,
+    "max_tilt_deg": 8
+   },
+   {
+    "name": "old_plug_in_returns",
+    "kind": "in_region",
+    "object": "old_plug",
+    "region": {
+     "center": [
+      0.36,
+      0.11,
+      0.812
+     ],
+     "half": [
+      0.03,
+      0.03,
+      0.03
+     ]
+    },
+    "conditions": [
+     "v:stale"
+    ]
+   },
+   {
+    "name": "plug_1_at_rest",
+    "kind": "at_rest",
+    "object": "plug_1"
+   },
+   {
+    "name": "plug_2_at_rest",
+    "kind": "at_rest",
+    "object": "plug_2"
+   },
+   {
+    "name": "plug_3_at_rest",
+    "kind": "at_rest",
+    "object": "plug_3"
+   },
+   {
+    "name": "released",
+    "kind": "released",
+    "object": "plug_3",
+    "opening_min": 0.02
+   }
+  ]
+ },
+ "sources": {
+  "card": "research/L13/tasks/l2-cards.md F10",
+  "cites": [
+   "V7",
+   "V27"
+  ],
+  "standards": [
+   "thermocouple hookup (topic)"
+  ],
+  "proxies": [
+   "connector plugs are rigid bodies; the lead cable is drawn only (not simulated)"
+  ],
+  "deviation": "v:jam (a plug on the jack's lip) replaced by v:taken: the plugs are seated by the precise pick and place, not the dock insert"
+ },
+ "backend": {
+  "nominal": "isaac",
+  "v:stale": "isaac",
+  "v:taken": "isaac"
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.1,
+   0.55,
+   1.3
+  ],
+  "target": [
+   0.4,
+   0.18,
+   0.84
+  ],
+  "hfov_deg": 48
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b7b2a6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8862e",
+    "#2f5f5f",
+    "#8a3a22",
+    "#3a3a3c",
+    "#bfb39a",
+    "#2e4a36",
+    "#5a2f45",
+    "#26344f",
+    "#6f6a62",
+    "#a36a3a"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5b5f63",
+    "#cfc4a2",
+    "#8fa58a",
+    "#a7a9a2",
+    "#3f4f6b"
+   ],
+   "roughness": 0.95,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d",
+    "#b8935f",
+    "#c9a46e"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#2a2c30"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e7a72",
+    "#8a7f6c"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#9a7f58",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f",
+    "#8a6a44",
+    "#e6e3da",
+    "#e2ddd0",
+    "#d9c9a0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2e8b57",
+    "#e9f4ec",
+    "#2a2a2a",
+    "#7a2a1e",
+    "#1f3a5f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8322a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.1,
+    0.4,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -0.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 1,
+ "scene_sha256": {
+  "mjcf": "ece6af181677722149671732e25f2169696c0be20948fc83e37eb39d561cc3bf",
+  "usd": "52281788bbbf876ee2044f1c7e0e3f9d3467aae8dae13e4791d2c5d7ee32dfdf",
+  "isaac": "f2120a91d7c99eab94831df733a44e9852c71f76b5f184de6d2ce1c9f3e0246f"
+ }
+}
