@@ -187,7 +187,7 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
 # ------------------------------------------------------------------------------------------------ rack / shelf
 def cooling_rack(center, *, deck_z: float, size=(0.10, 0.13), top_h: float = 0.014, bars: int = 5,
                  bar_w: float = 0.008, stops: str = "back+ends", stop_h: float = 0.012, open_side: str = "+x",
-                 bridge_to: float | None = None, name: str = "cooling rack") -> dict:
+                 bridge_to: float | None = None, solid: bool = False, name: str = "cooling rack") -> dict:
     """A cooling rack (and loading shelf): `bars` steel bars along x on two cross rails, top `top_h` above the deck
     (level with a furnace hearth), with stops as collision boxes: `ends` = two end rails across y (they locate a part
     along y), `back` = a stop rail on the side away from `open_side` (a part raked onto the rack comes to rest on it).
@@ -201,9 +201,12 @@ def cooling_rack(center, *, deck_z: float, size=(0.10, 0.13), top_h: float = 0.0
     for k in (-1, 1):
         st.append(_box([sx, 0.010, top_h - 0.004], [cx, cy + k * (sy / 2 - 0.005), deck_z + (top_h - 0.004) / 2],
                        "#6b7075", cm=f"{name} cross rail"))
+    if solid:
+        st.append(_box([sx, sy, top_h - 0.0005], [cx, cy, deck_z + (top_h - 0.0005) / 2], "#5b6167",
+                       cm=f"{name} top plate"))
     for i in range(bars):
         y = cy - sy / 2 + bar_w / 2 + i * (sy - bar_w) / max(1, bars - 1)
-        st.append(_box([sx, bar_w, 0.004], [cx, y, z - 0.002], "#9aa0a6", cm=f"{name} bar"))
+        st.append(_box([sx, bar_w, 0.004], [cx, y, z - 0.002], "#9aa0a6", collide=not solid, cm=f"{name} bar"))
     if "ends" in stops:
         for k in (-1, 1):
             st.append(_box([sx, 0.006, stop_h], [cx, cy + k * (sy / 2 + 0.003), z + stop_h / 2], "#6b7075",

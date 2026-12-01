@@ -117,12 +117,12 @@ def main(argv=None) -> int:
                      depth=FUR["depth"], hinge=FUR["hinge"], hearth_h=FUR["hearth_h"], sill_h=FUR["sill_h"],
                      pocket={"width": 0.12, "guide_h": 0.006}, lintel=False,
                      bolt_z=0.095, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
-    rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.004), top_h=0.014, stops="ends",
+    rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.004), top_h=0.014, stops="ends", solid=True,
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
     stand = MP.probe_stand(STAND, deck_z=DECK, colors=[h["ring"] for h in HOLES])
     tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.006, COUPON[0] + 0.006), wall_h=0.02,
                      label_rgb="#3a8a4a", name="TESTED cell")
-    retest = MP.tray(TRAY_C, deck_z=DECK, inner=(COUPON[0] + 0.02, COUPON[1] + 0.012), wall_h=0.014,
+    retest = MP.tray(TRAY_C, deck_z=DECK, inner=(COUPON[1] + 0.012, COUPON[0] + 0.02), wall_h=0.014,
                      label_rgb="#e0b322", name="receiving / RETEST tray")
     lab = MP.merge(fur, rack, stand, tested, retest)
     coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1)
@@ -155,7 +155,7 @@ def main(argv=None) -> int:
     for n, g in lab["parts"].items():
         at = g["at"]
         inst.append(f'    instance(part.{n}, id = "{n}", at = [{at[0]:.4f}, {at[1]:.4f}, {at[2]:.4f}] m, body = "dynamic"),')
-    coupon_drawer = [DRAWER_C[0] - 0.05, DRAWER_C[1], round(DRAWER_C[2] - 0.031 + COUPON[2] / 2 + 0.0005, 4)]
+    coupon_drawer = [DRAWER_C[0] - 0.033, DRAWER_C[1], round(DRAWER_C[2] - 0.031 + COUPON[2] / 2 + 0.0005, 4)]
     inst.append(f'    instance(part.coupon, id = "coupon", at = [{coupon_drawer[0]:.4f}, {coupon_drawer[1]:.4f}, '
                 f'{coupon_drawer[2]:.4f}] m, body = "dynamic"),')
     sf = stand["info"]["floor_z"]
@@ -229,7 +229,7 @@ def main(argv=None) -> int:
     })
     t["layout"] = {"items": {
         "drawer": {"at": DRAWER_C, "yaw_deg": 0},
-        "coupon": {"at": coupon_drawer, "yaw_deg": 0, "jitter_xy": [0.003, 0.006], "jitter_yaw_deg": 3},
+        "coupon": {"at": coupon_drawer, "yaw_deg": 90, "jitter_xy": [0.002, 0.006], "jitter_yaw_deg": 3},
         **{n: {"at": [xy[0], xy[1], round(sf + PROBE["length"] / 2 + 0.0005, 4)], "yaw_deg": 0}
            for n, xy in zip(probes, STAND)},
         "push_stick": {"at": [*PUSH_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
@@ -255,10 +255,10 @@ def main(argv=None) -> int:
         "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     open_c = [coupon_drawer[0] - PULL, coupon_drawer[1]]
     st.append({"name": "coupon_to_tray", "routine": "tasks.kit.routine:PickPlace", "cfg": {
-        "target": cyl, "pick": {"center": open_c, "half": [0.05, 0.07], "surface_z": DRAWER_C[2] - 0.031},
+        "target": cyl, "pick": {"center": open_c, "half": [0.07, 0.05], "surface_z": DRAWER_C[2] - 0.031},
         "place": {"center": TRAY_C, "half": [0.004, 0.004], "surface_z": DECK + 0.004, "drop_clear": 0.008,
-                  "item_yaw_deg": [0]},
-        "place_check": {"center": TRAY_C, "half": [0.04, 0.06], "surface_z": DECK + 0.004},
+                  "item_yaw_deg": [90]},
+        "place_check": {"center": TRAY_C, "half": [0.06, 0.04], "surface_z": DECK + 0.004},
         "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
     st.append({"name": "close_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
@@ -266,7 +266,7 @@ def main(argv=None) -> int:
         "articulated": {"dir": [1.0, 0.0], "closed_xy": [HANDLE_CLOSED[0] - PULL, HANDLE_CLOSED[1]],
                         "goal_m": PULL - 0.004, "over_m": 0.004, "tol_m": 0.006, "load_kg": 3.0, "retreat_m": 0.08},
         "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
-    hinged = {"axis_pt": d["axis_pt"], "axis": d["axis"], "closed": d["closed_handle"], "goal_deg": 80.0, "over_deg": 2.0,
+    hinged = {"axis_pt": d["axis_pt"], "axis": d["axis"], "closed": d["closed_handle"], "goal_deg": 90.0, "over_deg": 3.0,
               "tol_deg": 6.0, "step_deg": 6.0, "min_turn_deg": 8.0, "arms": ["left", "right"], "outer": [-1.0, 0.0],
               "side_margin_m": 0.05, "load_kg": 2.0, "retreat_m": 0.08,
               "door": {"width": d["width"], "height": d["height"], "thick": d["thick"], "bottom_z": d["bottom_z"],
@@ -278,7 +278,7 @@ def main(argv=None) -> int:
         "target": door_t, "pick": dpick, "hinged": hinged, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "coupon_to_shelf", "routine": "tasks.kit.inhand:make_turn_yaw", "cfg": {
-        "target": cyl, "pick": {"center": TRAY_C, "half": [0.06, 0.08], "surface_z": DECK + 0.004},
+        "target": cyl, "pick": {"center": TRAY_C, "half": [0.08, 0.06], "surface_z": DECK + 0.004},
         "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": RACK_TOP, "drop_clear": 0.006},
         "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
         "turn": {"end_rgb": [47, 95, 168], "end_yaw_deg": 90, "tol_deg": 40},
@@ -309,9 +309,15 @@ def main(argv=None) -> int:
                  "lift_m": 0.06, "mass": round(push["mass"], 4), "mu": 0.6, "goal_xy": [HEARTH_X, RACK_C[1]],
                  "search": {"center": [0.40, -0.33], "half": [0.08, 0.08], "surface_z": DECK}},
         "retries": 2, "wide_m": 0.04, "look_height": 0.3}})
+    # closing from 90 deg: the right arm loses the handle past ~80 deg, the left arm has it from 90 down to 65:
+    # the left hand brings the door to 70 deg, the right hand swings it shut
+    st.append({"name": "close_door_left", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
+        "target": door_t, "pick": {"center": [0.46, 0.0], "half": [0.08, 0.08], "surface_z": DECK},
+        "hinged": {**hinged, "goal_deg": 70.0, "over_deg": 0.0, "arms": ["left"]},
+        "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "close_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
-        "target": door_t, "pick": {"center": [0.46, -0.02], "half": [0.10, 0.10], "surface_z": DECK},
-        "hinged": {**hinged, "goal_deg": 0.0, "over_deg": 3.0}, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
+        "target": door_t, "pick": {"center": [0.46, -0.05], "half": [0.08, 0.12], "surface_z": DECK},
+        "hinged": {**hinged, "goal_deg": 0.0, "over_deg": 3.0, "arms": ["right"]}, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     bolt_t = {"name": bolt_id, "size": [b["knob"][0], 0.012, round(b["knob_free"][2] - DECK, 4)], "mass": round(fur["parts"][bolt_id]["mass"], 4), "mu": 0.4,
               "faces": [2]}
@@ -366,7 +372,7 @@ def main(argv=None) -> int:
 
     # ---------------------------------------------------------------- gt_cfg (chain judge, tasks/kit/chainjudge.py)
     fr = lambda c, h: {"center": [round(v, 4) for v in c], "half": h}   # noqa: E731
-    tray_reg = fr([*TRAY_C, DECK + 0.004 + COUPON[2] / 2], [0.04, 0.062, 0.03])
+    tray_reg = fr([*TRAY_C, DECK + 0.004 + COUPON[2] / 2], [0.062, 0.04, 0.03])
     rack_reg = fr([RACK_X, RACK_C[1], RACK_TOP + COUPON[2] / 2], [0.035, 0.06, 0.02])
     hearth_reg = fr([HEARTH_X, RACK_C[1], hearth_z + COUPON[2] / 2], [0.005, 0.01, 0.02])
     tested_reg = fr([*TESTED_C, DECK + 0.004 + COUPON[2] / 2], [0.06, 0.04, 0.03])
@@ -438,7 +444,7 @@ def main(argv=None) -> int:
     def rot(p, c, deg):   # rotate p about c (z axis) by deg
         a = _m.radians(deg); dx, dy = p[0] - c[0], p[1] - c[1]
         return [round(c[0] + dx * _m.cos(a) - dy * _m.sin(a), 5), round(c[1] + dx * _m.sin(a) + dy * _m.cos(a), 5), p[2]]
-    door_open_at = rot(d["at"], d["axis_pt"], 80.0 * d["axis"][2])
+    door_open_at = rot(d["at"], d["axis_pt"], 90.0 * d["axis"][2])
     on_rack = [RACK_X, RACK_C[1], round(RACK_TOP + COUPON[2] / 2 + 0.0005, 4)]
     in_hearth = [HEARTH_X, RACK_C[1], round(hearth_z + COUPON[2] / 2 + 0.0005, 4)]
     probe_rel = lambda cz: {n: {"at": [round(m["dx"], 4), round(m["dy"], 4),   # noqa: E731  (rel: z is absolute)
@@ -451,9 +457,9 @@ def main(argv=None) -> int:
         "start:K1": {"items": {}},
         "start:K6": {"items": {"coupon": {"at": on_rack, "yaw_deg": 0, "rel": None, "jitter_xy": [0.001, 0.001],
                                           "jitter_yaw_deg": 1},
-                               door_id: {"at": door_open_at, "yaw_deg": 80.0 * d["axis"][2]}, **probe_rel(on_rack[2])}},
+                               door_id: {"at": door_open_at, "yaw_deg": 90.0 * d["axis"][2]}, **probe_rel(on_rack[2])}},
         "start:K3": {"items": {"coupon": {"at": [TRAY_C[0], TRAY_C[1], round(DECK + 0.004 + COUPON[2] / 2 + 0.0005, 4)],
-                                          "yaw_deg": 0, "rel": None, "jitter_xy": [0.003, 0.003], "jitter_yaw_deg": 3}}},
+                                          "yaw_deg": 90, "rel": None, "jitter_xy": [0.003, 0.003], "jitter_yaw_deg": 3}}},
         "start:K10": {"items": {"coupon": {"at": in_hearth, "yaw_deg": 0, "rel": None, "jitter_xy": [0.002, 0.002],
                                            "jitter_yaw_deg": 1},
                                 bolt_id: {"at": bolt_eng, "yaw_deg": 0}, **probe_rel(in_hearth[2])}}}

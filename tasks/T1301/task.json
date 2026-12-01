@@ -55,13 +55,13 @@
    },
    "coupon": {
     "at": [
-     0.583,
+     0.6,
      0.13,
      0.825
     ],
-    "yaw_deg": 0,
+    "yaw_deg": 90,
     "jitter_xy": [
-     0.003,
+     0.002,
      0.006
     ],
     "jitter_yaw_deg": 3
@@ -155,11 +155,11 @@
      },
      "furnace_door": {
       "at": [
-       0.47478,
-       -0.07723,
+       0.472,
+       -0.0605,
        0.861
       ],
-      "yaw_deg": -80.0
+      "yaw_deg": -90.0
      },
      "probe_red": {
       "at": [
@@ -198,7 +198,7 @@
        -0.06,
        0.813
       ],
-      "yaw_deg": 0,
+      "yaw_deg": 90,
       "rel": null,
       "jitter_xy": [
        0.003,
@@ -343,12 +343,12 @@
       },
       "pick": {
        "center": [
-        0.44299999999999995,
+        0.45999999999999996,
         0.13
        ],
        "half": [
-        0.05,
-        0.07
+        0.07,
+        0.05
        ],
        "surface_z": 0.8019999999999999
       },
@@ -364,7 +364,7 @@
        "surface_z": 0.79,
        "drop_clear": 0.008,
        "item_yaw_deg": [
-        0
+        90
        ]
       },
       "place_check": {
@@ -373,8 +373,8 @@
         -0.06
        ],
        "half": [
-        0.04,
-        0.06
+        0.06,
+        0.04
        ],
        "surface_z": 0.79
       },
@@ -494,8 +494,8 @@
         -0.158,
         0.865
        ],
-       "goal_deg": 80.0,
-       "over_deg": 2.0,
+       "goal_deg": 90.0,
+       "over_deg": 3.0,
        "tol_deg": 6.0,
        "step_deg": 6.0,
        "min_turn_deg": 8.0,
@@ -561,8 +561,8 @@
         -0.06
        ],
        "half": [
-        0.06,
-        0.08
+        0.08,
+        0.06
        ],
        "surface_z": 0.79
       },
@@ -1012,6 +1012,93 @@
      }
     },
     {
+     "name": "close_door_left",
+     "routine": "tasks.kit.articulated:make_hinged",
+     "cfg": {
+      "target": {
+       "name": "furnace_door",
+       "size": [
+        0.1,
+        0.014,
+        0.086
+       ],
+       "mass": 0.325,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.46,
+        0.0
+       ],
+       "half": [
+        0.08,
+        0.08
+       ],
+       "surface_z": 0.786
+      },
+      "hinged": {
+       "axis_pt": [
+        0.569,
+        -0.053,
+        0.861
+       ],
+       "axis": [
+        0.0,
+        0.0,
+        -1.0
+       ],
+       "closed": [
+        0.497,
+        -0.158,
+        0.865
+       ],
+       "goal_deg": 70.0,
+       "over_deg": 0.0,
+       "tol_deg": 6.0,
+       "step_deg": 6.0,
+       "min_turn_deg": 8.0,
+       "arms": [
+        "left"
+       ],
+       "outer": [
+        -1.0,
+        0.0
+       ],
+       "side_margin_m": 0.05,
+       "load_kg": 2.0,
+       "retreat_m": 0.08,
+       "door": {
+        "width": 0.194,
+        "height": 0.088,
+        "thick": 0.015,
+        "bottom_z": 0.8170000000000001,
+        "leaf_dir": [
+         0.0,
+         -1.0
+        ]
+       },
+       "tol_hi_deg": 30.0
+      },
+      "lift_m": 0.06,
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "coupon",
+       "probe_red",
+       "probe_yellow",
+       "probe_blue",
+       "push_stick",
+       "furnace_rake"
+      ]
+     }
+    },
+    {
      "name": "close_door",
      "routine": "tasks.kit.articulated:make_hinged",
      "cfg": {
@@ -1031,11 +1118,11 @@
       "pick": {
        "center": [
         0.46,
-        -0.02
+        -0.05
        ],
        "half": [
-        0.1,
-        0.1
+        0.08,
+        0.12
        ],
        "surface_z": 0.786
       },
@@ -1061,7 +1148,6 @@
        "step_deg": 6.0,
        "min_turn_deg": 8.0,
        "arms": [
-        "left",
         "right"
        ],
        "outer": [
@@ -1298,8 +1384,8 @@
         -0.158,
         0.865
        ],
-       "goal_deg": 80.0,
-       "over_deg": 2.0,
+       "goal_deg": 90.0,
+       "over_deg": 3.0,
        "tol_deg": 6.0,
        "step_deg": 6.0,
        "min_turn_deg": 8.0,
@@ -1789,8 +1875,8 @@
        0.8125
       ],
       "half": [
-       0.04,
        0.062,
+       0.04,
        0.03
       ]
      }
@@ -2617,9 +2703,9 @@
   "iteration": 1
  },
  "scene_sha256": {
-  "mjcf": "a44414805972bd3b66c95b2141d6d6fe280908412b0bdc27aafa5ba984ac7763",
-  "usd": "dc2d6ef126dff296f438612bc3da01271c17420b68cc77df17adcc3a75e60607",
-  "isaac": "e9de51ec0609a5fae6eeb352bc2027ba2e58492fd2f590550cb901410dd09443",
+  "mjcf": "851037ef66af38d4f3cdf2697b8618a603d92e6aa4b858f82999d2746e834aa5",
+  "usd": "c2ba8349e7c4aeb8194712ddea2623159c72335dcf4dbab06b72714979774c04",
+  "isaac": "71b30d5ace3ec8692d615af88732c61b8bd16ae4bba1e93a40f237a8504b8577",
   "realism": "40d1865656272fbdb957a8d8321801792177454652a3630eeb8f889ba28a2fc8",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }
