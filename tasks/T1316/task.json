@@ -1,0 +1,763 @@
+{
+ "id": "T1316",
+ "status": "draft",
+ "domain": "materials-lab",
+ "authored_for": 13,
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and the cutting table.",
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "orb": "scene.orb",
+ "routine": "tasks.T1316.routine:Routine",
+ "gt": "tasks.T1316.gt:score",
+ "station_label": "Exowatt Austin materials test lab, receiving and inspection bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "family": 8,
+ "l13_family": "F30-A",
+ "title": "Record and bin by value: the value tag of each cube's traveler card into its record slot, then the cube to PASS or FAIL",
+ "setting": "Materials test lab, results bench: two gauged cubes on a numbered result pad with a traveler card behind each (green = GO, red = NO-GO), a record board with a green GO and a red NO-GO value tag, a green PASS tray and a red FAIL tray.",
+ "objects": [
+  "two 50 mm refractory cubes (blue tags 1, 2)",
+  "two traveler cards (flat plates: green GO, red NO-GO)",
+  "record board (4 slots) with a GO and a NO-GO value tag",
+  "green PASS tray",
+  "red FAIL tray"
+ ],
+ "goal": "Each cube's record slot holds the value tag its card shows, and each cube is in the tray its value calls for.",
+ "work_order": "Materials test lab, results bench: the traveler card behind each cube on the result pad shows its gauge result (green card GO, red card NO-GO). Record it: put the value tag of that colour in the cube's record slot on the record board (cube 1's record is slot 3, cube 2's is slot 4). Then put each GO cube in the green PASS tray and each NO-GO cube in the red FAIL tray. An old record still in a record slot goes in the FAIL tray first.",
+ "challenges": [
+  {
+   "condition": "v:stale",
+   "what": "the last job's record tag still stands in cube 1's record slot: clear it to the FAIL tray first (kit:look_again, place leftover)"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:stale"
+ ],
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "layout": {
+  "items": {
+   "cube_1": {
+    "at": [
+     0.35,
+     0.085,
+     0.811
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "cube_2": {
+    "at": [
+     0.41,
+     0.085,
+     0.811
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "tag_go": {
+    "at": [
+     0.3655,
+     0.305,
+     0.8165
+    ],
+    "yaw_deg": 0
+   },
+   "tag_nogo": {
+    "at": [
+     0.4085,
+     0.305,
+     0.8165
+    ],
+    "yaw_deg": 0
+   },
+   "old_tag": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:stale": {
+    "items": {
+     "old_tag": {
+      "absent": false,
+      "at": [
+       0.4515,
+       0.305,
+       0.8215
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "tag_go",
+     "size": [
+      0.03,
+      0.01,
+      0.045
+     ],
+     "mass": 0.013,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.3655,
+      0.305
+     ],
+     "half": [
+      0.012,
+      0.012
+     ],
+     "surface_z": 0.794
+    },
+    "place": {
+     "center": [
+      0.4515,
+      0.305
+     ],
+     "half": [
+      0.003,
+      0.003
+     ],
+     "surface_z": 0.794,
+     "drop_clear": 0.011,
+     "item_yaw_deg": [
+      0
+     ],
+     "clear": "fail_bin"
+    },
+    "place_check": {
+     "center": [
+      0.4515,
+      0.305
+     ],
+     "half": [
+      0.02,
+      0.012
+     ],
+     "surface_z": 0.794
+    },
+    "say": "the GO tag into cube 1's record slot (slot 3)",
+    "grip_depth": 0.012
+   },
+   {
+    "target": {
+     "name": "tag_nogo",
+     "size": [
+      0.03,
+      0.01,
+      0.045
+     ],
+     "mass": 0.013,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.4085,
+      0.305
+     ],
+     "half": [
+      0.012,
+      0.012
+     ],
+     "surface_z": 0.794
+    },
+    "place": {
+     "center": [
+      0.4945,
+      0.305
+     ],
+     "half": [
+      0.003,
+      0.003
+     ],
+     "surface_z": 0.794,
+     "drop_clear": 0.011,
+     "item_yaw_deg": [
+      0
+     ]
+    },
+    "place_check": {
+     "center": [
+      0.4945,
+      0.305
+     ],
+     "half": [
+      0.02,
+      0.012
+     ],
+     "surface_z": 0.794
+    },
+    "say": "the NO-GO tag into cube 2's record slot (slot 4)",
+    "grip_depth": 0.012
+   },
+   {
+    "target": {
+     "name": "cube_1",
+     "size": [
+      0.05,
+      0.05,
+      0.05
+     ],
+     "mass": 0.325,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.35,
+      0.085
+     ],
+     "half": [
+      0.035,
+      0.035
+     ],
+     "surface_z": 0.786
+    },
+    "place": {
+     "center": [
+      0.36,
+      0.235
+     ],
+     "half": [
+      0.008,
+      0.008
+     ],
+     "surface_z": 0.792,
+     "drop_clear": 0.01,
+     "item_yaw_deg": [
+      0
+     ]
+    },
+    "place_check": {
+     "center": [
+      0.36,
+      0.235
+     ],
+     "half": [
+      0.03,
+      0.03
+     ],
+     "surface_z": 0.792
+    },
+    "say": "cube 1 (GO) to the PASS tray"
+   },
+   {
+    "target": {
+     "name": "cube_2",
+     "size": [
+      0.05,
+      0.05,
+      0.05
+     ],
+     "mass": 0.325,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.41,
+      0.085
+     ],
+     "half": [
+      0.035,
+      0.035
+     ],
+     "surface_z": 0.786
+    },
+    "place": {
+     "center": [
+      0.44,
+      0.235
+     ],
+     "half": [
+      0.008,
+      0.008
+     ],
+     "surface_z": 0.792,
+     "drop_clear": 0.01,
+     "item_yaw_deg": [
+      0
+     ]
+    },
+    "place_check": {
+     "center": [
+      0.44,
+      0.235
+     ],
+     "half": [
+      0.03,
+      0.03
+     ],
+     "surface_z": 0.792
+    },
+    "say": "cube 2 (NO-GO) to the FAIL tray"
+   }
+  ],
+  "target": {
+   "name": "tag_go",
+   "size": [
+    0.03,
+    0.01,
+    0.045
+   ],
+   "mass": 0.013,
+   "mu": 0.6,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.3655,
+    0.305
+   ],
+   "half": [
+    0.012,
+    0.012
+   ],
+   "surface_z": 0.794
+  },
+  "place": {
+   "center": [
+    0.4515,
+    0.305
+   ],
+   "half": [
+    0.003,
+    0.003
+   ],
+   "surface_z": 0.794,
+   "drop_clear": 0.011,
+   "item_yaw_deg": [
+    0
+   ],
+   "clear": "fail_bin"
+  },
+  "place_check": {
+   "center": [
+    0.4515,
+    0.305
+   ],
+   "half": [
+    0.02,
+    0.012
+   ],
+   "surface_z": 0.794
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.03,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "precise": {
+   "widen": 0.03,
+   "max_shift_m": 0.015,
+   "settle_s": 0.5
+  },
+  "fail_bin": {
+   "center": [
+    0.44,
+    0.235
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.792,
+   "drop_clear": 0.01
+  },
+  "movable": [
+   "cube_1",
+   "cube_2",
+   "tag_go",
+   "tag_nogo",
+   "old_tag"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "cube_1_record_is_go",
+    "kind": "in_slot",
+    "object": "tag_go",
+    "slots": [
+     [
+      0.4515,
+      0.305
+     ]
+    ],
+    "floor_z": 0.794,
+    "height": 0.045,
+    "tol_xy": 0.005,
+    "tol_z": 0.004,
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "cube_2_record_is_nogo",
+    "kind": "in_slot",
+    "object": "tag_nogo",
+    "slots": [
+     [
+      0.4945,
+      0.305
+     ]
+    ],
+    "floor_z": 0.794,
+    "height": 0.045,
+    "tol_xy": 0.005,
+    "tol_z": 0.004,
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "cube_1_in_pass_tray",
+    "kind": "in_region",
+    "object": "cube_1",
+    "region": {
+     "center": [
+      0.36,
+      0.235,
+      0.817
+     ],
+     "half": [
+      0.03,
+      0.03,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "cube_2_in_fail_tray",
+    "kind": "in_region",
+    "object": "cube_2",
+    "region": {
+     "center": [
+      0.44,
+      0.235,
+      0.817
+     ],
+     "half": [
+      0.03,
+      0.03,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "old_record_cleared_to_the_fail_tray",
+    "kind": "in_region",
+    "object": "old_tag",
+    "region": {
+     "center": [
+      0.44,
+      0.235,
+      0.822
+     ],
+     "half": [
+      0.035,
+      0.035,
+      0.035
+     ]
+    },
+    "conditions": [
+     "v:stale"
+    ]
+   },
+   {
+    "name": "cube_1_at_rest",
+    "kind": "at_rest",
+    "object": "cube_1"
+   },
+   {
+    "name": "cube_2_at_rest",
+    "kind": "at_rest",
+    "object": "cube_2"
+   },
+   {
+    "name": "tag_go_at_rest",
+    "kind": "at_rest",
+    "object": "tag_go"
+   },
+   {
+    "name": "tag_nogo_at_rest",
+    "kind": "at_rest",
+    "object": "tag_nogo"
+   },
+   {
+    "name": "released",
+    "kind": "released",
+    "object": "cube_2",
+    "opening_min": 0.03
+   }
+  ]
+ },
+ "sources": {
+  "card": "research/L13/tasks/l2-cards.md F30-A",
+  "cites": [
+   "V20"
+  ],
+  "standards": [
+   "test record (topic)"
+  ],
+  "proxies": [
+   "value tags in record slots stand in for writing the log",
+   "traveler cards are flat 10 mm plates (looks + collider)"
+  ],
+  "deviation": "one challenge (v:stale); v:retest needs a third (amber) tray that does not fit the left arm's band; the card values are fixed per package (a sealed-side axis)"
+ },
+ "backend": {
+  "nominal": "isaac",
+  "v:stale": "isaac"
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.1,
+   0.55,
+   1.3
+  ],
+  "target": [
+   0.4,
+   0.18,
+   0.84
+  ],
+  "hfov_deg": 48
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b7b2a6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8862e",
+    "#2f5f5f",
+    "#8a3a22",
+    "#3a3a3c",
+    "#bfb39a",
+    "#2e4a36",
+    "#5a2f45",
+    "#26344f",
+    "#6f6a62",
+    "#a36a3a"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5b5f63",
+    "#cfc4a2",
+    "#8fa58a",
+    "#a7a9a2",
+    "#3f4f6b"
+   ],
+   "roughness": 0.95,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d",
+    "#b8935f",
+    "#c9a46e"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#2a2c30"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e7a72",
+    "#8a7f6c"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#9a7f58",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f",
+    "#8a6a44",
+    "#e6e3da",
+    "#e2ddd0",
+    "#d9c9a0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2e8b57",
+    "#e9f4ec",
+    "#2a2a2a",
+    "#7a2a1e",
+    "#1f3a5f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8322a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.1,
+    0.4,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -0.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 1,
+ "scene_sha256": {
+  "mjcf": "11c3afde40697bbd1943ab7c56f08390ffbe68cb9606a57a8534d0d605fc589a",
+  "usd": "5e4c960feb32e931f7873bb75020a25a3602f79a16cbed7baac02ca3b3699d1b",
+  "isaac": "e8265eb2ac1203e5b9e82b196f5e5236519fb8eb3708639b0b7424c3cbf5f663"
+ }
+}
