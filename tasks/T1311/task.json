@@ -313,6 +313,7 @@
     "name": "seated_in_go",
     "stage": "G1",
     "weight": 0.5,
+    "dwell_s": 1.0,
     "at": {
      "kind": "in_slot",
      "object": "cube_a",
@@ -469,7 +470,7 @@
   "proxies": [
    "dimension check = a go / no-go slot (a FIT, not a caliper reading)"
   ],
-  "open": "seat dwell >= 1 s waits for lot L0's dwell_s on an at-predicate (worker jh-l13-suite-kit2); today the seat latches on one 0.2 s trace sample"
+  "dwell": "the seat latches after it held >= 1 s (lot L0b dwell_s)"
  },
  "backend": {
   "nominal": "isaac",
