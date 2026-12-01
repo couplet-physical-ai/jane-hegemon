@@ -1,0 +1,2710 @@
+{
+ "id": "T1302",
+ "status": "draft",
+ "family": 9,
+ "domain": "materials-lab",
+ "authored_for": 13,
+ "title": "Reheat batch: check four refractory cubes, fire the good ones, rack and tag them",
+ "setting": "Materials test lab, furnace bench (T994's wire rack deck dressed as a lab bench): a receiving shelf, a grey go / no-go gauge block, a red reject tray, a bench-top box furnace on its stand with a side-hinged door and a barrel bolt, a cooling rack row in front of it with a tag slot beside each cell, and a tag rail.",
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and the cutting table.",
+ "objects": [
+  "four 50 mm dense refractory test cubes (0.33-0.38 kg) with blue job tags; one has a chipped corner, one is 3 mm oversize",
+  "go / no-go gauge block with a chamfered GO slot (52.5 mm)",
+  "red reject tray",
+  "box furnace (door, bolt, hearth with three spots)",
+  "cooling rack row (two cells, two tag slots)",
+  "tag board (4 slots) with blue tags 1 and 2"
+ ],
+ "goal": "In this order: the chipped cube rejected; cubes 1 and 2 seated in the GO slot and back on the shelf; the oversize cube rejected; the door opened; cubes 1 and 2 on the hearth; the door closed and bolted for the whole program; the bolt drawn back and the door opened after it; cubes 1 and 2 in rack cells; tags 1 and 2 in their slots; the door closed.",
+ "challenges": [
+  {
+   "condition": "v:taken",
+   "what": "an old kiln setter stands on the first hearth spot: use the next free spot (kit:look_again)"
+  },
+  {
+   "condition": "v:latched",
+   "what": "the bolt is already across at the start, so the door will not open: draw it back first (latch branch unlatch)"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:taken",
+  "v:latched"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:taken": "isaac",
+  "v:latched": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T1302.routine:Routine",
+ "gt": "tasks.T1302.gt:score",
+ "horizon_s": 480.0,
+ "episode_timeout_s": 7200,
+ "work_order": "Materials test lab, furnace bench: reheat batch for job 4417 (blue job tags). Four 50 mm refractory test cubes with blue tags sit on the receiving shelf at the left. First check them: the cube with a chipped corner goes in the red reject tray, never in the furnace. Seat each other cube in the GO slot of the grey gauge block and let it settle there; a cube that fits goes back on the shelf, a cube that will not seat is oversize and goes in the reject tray too. Then open the furnace door by its handle, set each cube that passed (via the yellow handover square in the middle) on a free spot of the hearth (keep them apart), close the door and push the bolt across to start the program. The program, with its furnace cool-down, runs at most 32 seconds on this bench's clock; keep the door shut and bolted until it ends. Then draw the bolt back, open the door, move each fired cube to a cell of the cooling rack in front of the furnace (cube 1 in cell 1, the one nearer the middle), and put blue tag 1 and blue tag 2 in the two record slots at the far end of the tag board (tag 1 in the slot marked 3, tag 2 in the slot marked 4). Close the furnace door at the end.",
+ "station_label": "Exowatt Austin materials test lab, furnace bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "cube_a": {
+    "at": [
+     0.35,
+     0.15,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "cube_b": {
+    "at": [
+     0.41,
+     0.15,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "cube_c": {
+    "at": [
+     0.35,
+     0.085,
+     0.8325
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "cube_d": {
+    "at": [
+     0.41,
+     0.085,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "tag_a": {
+    "at": [
+     0.3655,
+     0.305,
+     0.8165
+    ],
+    "yaw_deg": 0
+   },
+   "tag_b": {
+    "at": [
+     0.4085,
+     0.305,
+     0.8165
+    ],
+    "yaw_deg": 0
+   },
+   "old_setter": {
+    "absent": true
+   },
+   "furnace_door": {
+    "at": [
+     0.3915,
+     -0.21,
+     0.896
+    ],
+    "yaw_deg": 0
+   },
+   "furnace_bolt": {
+    "at": [
+     0.375,
+     -0.077,
+     0.911
+    ],
+    "yaw_deg": 0
+   }
+  },
+  "conditions": {
+   "v:taken": {
+    "items": {
+     "old_setter": {
+      "absent": false,
+      "at": [
+       0.45,
+       -0.145,
+       0.878
+      ],
+      "yaw_deg": 0
+     }
+    }
+   },
+   "v:latched": {
+    "items": {
+     "furnace_bolt": {
+      "at": [
+       0.375,
+       -0.112,
+       0.911
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "chain": {
+   "stages": [
+    {
+     "name": "reject_chipped",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_d",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "the chipped cube to the reject tray",
+      "pick": {
+       "center": [
+        0.41,
+        0.085
+       ],
+       "half": [
+        0.035,
+        0.035
+       ],
+       "surface_z": 0.806
+      },
+      "place": {
+       "center": [
+        0.44,
+        0.235
+       ],
+       "half": [
+        0.008,
+        0.008
+       ],
+       "surface_z": 0.792,
+       "drop_clear": 0.01,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.44,
+        0.235
+       ],
+       "half": [
+        0.03,
+        0.03
+       ],
+       "surface_z": 0.792
+      }
+     }
+    },
+    {
+     "name": "gauge_a",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_a",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 1 into the GO slot of the gauge",
+      "pick": {
+       "center": [
+        0.35,
+        0.15
+       ],
+       "half": [
+        0.035,
+        0.035
+       ],
+       "surface_z": 0.806
+      },
+      "place": {
+       "center": [
+        0.36,
+        0.23
+       ],
+       "half": [
+        0.004,
+        0.004
+       ],
+       "surface_z": 0.798,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.36,
+        0.23
+       ],
+       "half": [
+        0.03,
+        0.03
+       ],
+       "surface_z": 0.798
+      },
+      "insert": {
+       "yaw_deg": 0,
+       "seat_tol_m": 0.006,
+       "pos_tol_m": 0.012,
+       "yaw_tol_deg": 8,
+       "look_widen_m": 0.02
+      }
+     }
+    },
+    {
+     "name": "back_a",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_a",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 1 back on the shelf",
+      "pick": {
+       "center": [
+        0.36,
+        0.23
+       ],
+       "half": [
+        0.03,
+        0.03
+       ],
+       "surface_z": 0.798
+      },
+      "place": {
+       "center": [
+        0.35,
+        0.15
+       ],
+       "half": [
+        0.006,
+        0.006
+       ],
+       "surface_z": 0.806,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ],
+       "spots": [
+        [
+         0.35,
+         0.15
+        ],
+        [
+         0.41,
+         0.15
+        ],
+        [
+         0.35,
+         0.085
+        ],
+        [
+         0.41,
+         0.085
+        ]
+       ],
+       "spots_any": true
+      },
+      "place_check": {
+       "center": [
+        0.38,
+        0.1175
+       ],
+       "half": [
+        0.065,
+        0.065
+       ],
+       "surface_z": 0.806
+      }
+     }
+    },
+    {
+     "name": "gauge_b",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_b",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 2 into the GO slot of the gauge",
+      "pick": {
+       "center": [
+        0.41,
+        0.15
+       ],
+       "half": [
+        0.035,
+        0.035
+       ],
+       "surface_z": 0.806
+      },
+      "place": {
+       "center": [
+        0.36,
+        0.23
+       ],
+       "half": [
+        0.004,
+        0.004
+       ],
+       "surface_z": 0.798,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.36,
+        0.23
+       ],
+       "half": [
+        0.03,
+        0.03
+       ],
+       "surface_z": 0.798
+      },
+      "insert": {
+       "yaw_deg": 0,
+       "seat_tol_m": 0.006,
+       "pos_tol_m": 0.012,
+       "yaw_tol_deg": 8,
+       "look_widen_m": 0.02
+      }
+     }
+    },
+    {
+     "name": "back_b",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_b",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 2 back on the shelf",
+      "pick": {
+       "center": [
+        0.36,
+        0.23
+       ],
+       "half": [
+        0.03,
+        0.03
+       ],
+       "surface_z": 0.798
+      },
+      "place": {
+       "center": [
+        0.35,
+        0.15
+       ],
+       "half": [
+        0.006,
+        0.006
+       ],
+       "surface_z": 0.806,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ],
+       "spots": [
+        [
+         0.35,
+         0.15
+        ],
+        [
+         0.41,
+         0.15
+        ],
+        [
+         0.35,
+         0.085
+        ],
+        [
+         0.41,
+         0.085
+        ]
+       ],
+       "spots_any": true
+      },
+      "place_check": {
+       "center": [
+        0.38,
+        0.1175
+       ],
+       "half": [
+        0.065,
+        0.065
+       ],
+       "surface_z": 0.806
+      }
+     }
+    },
+    {
+     "name": "gauge_c",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_c",
+       "size": [
+        0.053,
+        0.053,
+        0.053
+       ],
+       "mass": 0.387,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 3 into the GO slot",
+      "pick": {
+       "center": [
+        0.35,
+        0.085
+       ],
+       "half": [
+        0.035,
+        0.035
+       ],
+       "surface_z": 0.806
+      },
+      "place": {
+       "center": [
+        0.36,
+        0.23
+       ],
+       "half": [
+        0.004,
+        0.004
+       ],
+       "surface_z": 0.798,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.36,
+        0.23
+       ],
+       "half": [
+        0.03,
+        0.03
+       ],
+       "surface_z": 0.798
+      },
+      "insert": {
+       "yaw_deg": 0,
+       "seat_tol_m": 0.006,
+       "pos_tol_m": 0.012,
+       "yaw_tol_deg": 8,
+       "look_widen_m": 0.02
+      }
+     },
+     "alternates": [
+      {
+       "name": "oversize_to_reject",
+       "when": [
+        "not seated"
+       ],
+       "cfg": {
+        "pick": {
+         "center": [
+          0.36,
+          0.23
+         ],
+         "half": [
+          0.04,
+          0.04
+         ],
+         "surface_z": 0.798
+        },
+        "place": {
+         "center": [
+          0.44,
+          0.235
+         ],
+         "half": [
+          0.008,
+          0.008
+         ],
+         "surface_z": 0.792,
+         "drop_clear": 0.01,
+         "item_yaw_deg": [
+          0
+         ]
+        },
+        "place_check": {
+         "center": [
+          0.44,
+          0.235
+         ],
+         "half": [
+          0.03,
+          0.03
+         ],
+         "surface_z": 0.792
+        },
+        "insert": null
+       }
+      }
+     ]
+    },
+    {
+     "name": "open_door",
+     "routine": "tasks.kit.articulated:make_hinged",
+     "cfg": {
+      "target": {
+       "name": "furnace_door",
+       "size": [
+        0.1,
+        0.014,
+        0.091
+       ],
+       "mass": 0.9,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.362,
+        -0.175
+       ],
+       "half": [
+        0.1,
+        0.12
+       ],
+       "surface_z": 0.786
+      },
+      "hinged": {
+       "axis_pt": [
+        0.399,
+        -0.31,
+        0.896
+       ],
+       "axis": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "closed": [
+        0.312,
+        -0.175,
+        0.907
+       ],
+       "goal_deg": 100.0,
+       "over_deg": 3.0,
+       "tol_deg": 6.0,
+       "step_deg": 6.0,
+       "min_turn_deg": 8.0,
+       "arms": [
+        "right",
+        "left"
+       ],
+       "outer": [
+        -1.0,
+        0.0
+       ],
+       "side_margin_m": 0.05,
+       "load_kg": 2.0,
+       "retreat_m": 0.08,
+       "door": {
+        "width": 0.2,
+        "height": 0.06999999999999999,
+        "thick": 0.015,
+        "bottom_z": 0.861,
+        "leaf_dir": [
+         0.0,
+         1.0
+        ]
+       },
+       "tol_hi_deg": 30.0
+      },
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ]
+     }
+    },
+    {
+     "name": "to_pad_a",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_a",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 1 onto the handover pad",
+      "pick": {
+       "center": [
+        0.38,
+        0.1175
+       ],
+       "half": [
+        0.065,
+        0.065
+       ],
+       "surface_z": 0.806
+      },
+      "place": {
+       "center": [
+        0.345,
+        0.0
+       ],
+       "half": [
+        0.006,
+        0.006
+       ],
+       "surface_z": 0.786,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.345,
+        0.0
+       ],
+       "half": [
+        0.04,
+        0.04
+       ],
+       "surface_z": 0.786
+      }
+     }
+    },
+    {
+     "name": "load_a",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_a",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 1 onto a free spot of the furnace hearth",
+      "pick": {
+       "center": [
+        0.345,
+        0.0
+       ],
+       "half": [
+        0.04,
+        0.04
+       ],
+       "surface_z": 0.786
+      },
+      "place": {
+       "center": [
+        0.45,
+        -0.145
+       ],
+       "half": [
+        0.006,
+        0.006
+       ],
+       "surface_z": 0.863,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ],
+       "spots": [
+        [
+         0.45,
+         -0.145
+        ],
+        [
+         0.45,
+         -0.21
+        ],
+        [
+         0.45,
+         -0.275
+        ]
+       ],
+       "spots_any": true
+      },
+      "place_check": {
+       "center": [
+        0.45,
+        -0.21
+       ],
+       "half": [
+        0.035,
+        0.09
+       ],
+       "surface_z": 0.863
+      }
+     }
+    },
+    {
+     "name": "to_pad_b",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_b",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 2 onto the handover pad",
+      "pick": {
+       "center": [
+        0.38,
+        0.1175
+       ],
+       "half": [
+        0.065,
+        0.065
+       ],
+       "surface_z": 0.806
+      },
+      "place": {
+       "center": [
+        0.345,
+        0.0
+       ],
+       "half": [
+        0.006,
+        0.006
+       ],
+       "surface_z": 0.786,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.345,
+        0.0
+       ],
+       "half": [
+        0.04,
+        0.04
+       ],
+       "surface_z": 0.786
+      }
+     }
+    },
+    {
+     "name": "load_b",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_b",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 2 onto a free spot of the furnace hearth",
+      "pick": {
+       "center": [
+        0.345,
+        0.0
+       ],
+       "half": [
+        0.04,
+        0.04
+       ],
+       "surface_z": 0.786
+      },
+      "place": {
+       "center": [
+        0.45,
+        -0.145
+       ],
+       "half": [
+        0.006,
+        0.006
+       ],
+       "surface_z": 0.863,
+       "drop_clear": 0.006,
+       "item_yaw_deg": [
+        0
+       ],
+       "spots": [
+        [
+         0.45,
+         -0.145
+        ],
+        [
+         0.45,
+         -0.21
+        ],
+        [
+         0.45,
+         -0.275
+        ]
+       ],
+       "spots_any": true
+      },
+      "place_check": {
+       "center": [
+        0.45,
+        -0.21
+       ],
+       "half": [
+        0.035,
+        0.09
+       ],
+       "surface_z": 0.863
+      }
+     }
+    },
+    {
+     "name": "close_door",
+     "routine": "tasks.kit.articulated:make_hinged",
+     "cfg": {
+      "target": {
+       "name": "furnace_door",
+       "size": [
+        0.1,
+        0.014,
+        0.091
+       ],
+       "mass": 0.9,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.362,
+        -0.175
+       ],
+       "half": [
+        0.1,
+        0.12
+       ],
+       "surface_z": 0.786
+      },
+      "hinged": {
+       "axis_pt": [
+        0.399,
+        -0.31,
+        0.896
+       ],
+       "axis": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "closed": [
+        0.312,
+        -0.175,
+        0.907
+       ],
+       "goal_deg": 0.0,
+       "over_deg": 3.0,
+       "tol_deg": 6.0,
+       "step_deg": 6.0,
+       "min_turn_deg": 8.0,
+       "arms": [
+        "right",
+        "left"
+       ],
+       "outer": [
+        -1.0,
+        0.0
+       ],
+       "side_margin_m": 0.05,
+       "load_kg": 2.0,
+       "retreat_m": 0.08,
+       "door": {
+        "width": 0.2,
+        "height": 0.06999999999999999,
+        "thick": 0.015,
+        "bottom_z": 0.861,
+        "leaf_dir": [
+         0.0,
+         1.0
+        ]
+       },
+       "tol_hi_deg": 30.0
+      },
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ]
+     }
+    },
+    {
+     "name": "bolt_in",
+     "routine": "tasks.kit.articulated:make_articulated",
+     "cfg": {
+      "target": {
+       "name": "furnace_bolt",
+       "size": [
+        0.016,
+        0.06,
+        0.09
+       ],
+       "mass": 0.09,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.375,
+        -0.065
+       ],
+       "half": [
+        0.04,
+        0.05
+       ],
+       "surface_z": 0.786
+      },
+      "articulated": {
+       "dir": [
+        0.0,
+        -1.0
+       ],
+       "closed_xy": [
+        0.375,
+        -0.065
+       ],
+       "goal_m": 0.035,
+       "over_m": 0.003,
+       "tol_m": 0.005,
+       "load_kg": 1.0,
+       "retreat_m": 0.08
+      },
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ]
+     }
+    },
+    {
+     "name": "program",
+     "routine": "tasks.kit.matlab_gauge:make_wait",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_a",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.45,
+        -0.21
+       ],
+       "half": [
+        0.035,
+        0.09
+       ],
+       "surface_z": 0.863
+      },
+      "wait": {
+       "s": 32.0,
+       "say": "wait for the program (heat, soak and furnace-cool) to end"
+      }
+     }
+    },
+    {
+     "name": "bolt_out",
+     "routine": "tasks.kit.articulated:make_articulated",
+     "cfg": {
+      "target": {
+       "name": "furnace_bolt",
+       "size": [
+        0.016,
+        0.06,
+        0.09
+       ],
+       "mass": 0.09,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.375,
+        -0.1
+       ],
+       "half": [
+        0.04,
+        0.05
+       ],
+       "surface_z": 0.786
+      },
+      "articulated": {
+       "dir": [
+        0.0,
+        1.0
+       ],
+       "closed_xy": [
+        0.375,
+        -0.1
+       ],
+       "goal_m": 0.035,
+       "over_m": 0.003,
+       "tol_m": 0.005,
+       "load_kg": 1.0,
+       "retreat_m": 0.08
+      },
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ]
+     }
+    },
+    {
+     "name": "reopen_door",
+     "routine": "tasks.kit.articulated:make_hinged",
+     "cfg": {
+      "target": {
+       "name": "furnace_door",
+       "size": [
+        0.1,
+        0.014,
+        0.091
+       ],
+       "mass": 0.9,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.362,
+        -0.175
+       ],
+       "half": [
+        0.1,
+        0.12
+       ],
+       "surface_z": 0.786
+      },
+      "hinged": {
+       "axis_pt": [
+        0.399,
+        -0.31,
+        0.896
+       ],
+       "axis": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "closed": [
+        0.312,
+        -0.175,
+        0.907
+       ],
+       "goal_deg": 100.0,
+       "over_deg": 3.0,
+       "tol_deg": 6.0,
+       "step_deg": 6.0,
+       "min_turn_deg": 8.0,
+       "arms": [
+        "right",
+        "left"
+       ],
+       "outer": [
+        -1.0,
+        0.0
+       ],
+       "side_margin_m": 0.05,
+       "load_kg": 2.0,
+       "retreat_m": 0.08,
+       "door": {
+        "width": 0.2,
+        "height": 0.06999999999999999,
+        "thick": 0.015,
+        "bottom_z": 0.861,
+        "leaf_dir": [
+         0.0,
+         1.0
+        ]
+       },
+       "tol_hi_deg": 30.0
+      },
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ]
+     }
+    },
+    {
+     "name": "unload_a",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_a",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 1 to its cooling rack cell",
+      "pick": {
+       "center": [
+        0.45,
+        -0.21
+       ],
+       "half": [
+        0.035,
+        0.09
+       ],
+       "surface_z": 0.863
+      },
+      "place": {
+       "center": [
+        0.36,
+        -0.169
+       ],
+       "half": [
+        0.004,
+        0.004
+       ],
+       "surface_z": 0.792,
+       "drop_clear": 0.016,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.36,
+        -0.169
+       ],
+       "half": [
+        0.03,
+        0.03
+       ],
+       "surface_z": 0.792
+      },
+      "hm_res": 0.002
+     }
+    },
+    {
+     "name": "unload_b",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.02,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "cube_b",
+       "size": [
+        0.05,
+        0.05,
+        0.05
+       ],
+       "mass": 0.325,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "cube 2 to its cooling rack cell",
+      "pick": {
+       "center": [
+        0.45,
+        -0.21
+       ],
+       "half": [
+        0.035,
+        0.09
+       ],
+       "surface_z": 0.863
+      },
+      "place": {
+       "center": [
+        0.36,
+        -0.237
+       ],
+       "half": [
+        0.004,
+        0.004
+       ],
+       "surface_z": 0.792,
+       "drop_clear": 0.016,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.36,
+        -0.237
+       ],
+       "half": [
+        0.03,
+        0.03
+       ],
+       "surface_z": 0.792
+      },
+      "hm_res": 0.002
+     }
+    },
+    {
+     "name": "tag_a",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.012,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "tag_a",
+       "size": [
+        0.03,
+        0.01,
+        0.045
+       ],
+       "mass": 0.013,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "tag 1 into the record slot of rack cell 1",
+      "pick": {
+       "center": [
+        0.3655,
+        0.305
+       ],
+       "half": [
+        0.012,
+        0.012
+       ],
+       "surface_z": 0.794
+      },
+      "place": {
+       "center": [
+        0.4515,
+        0.305
+       ],
+       "half": [
+        0.003,
+        0.003
+       ],
+       "surface_z": 0.794,
+       "drop_clear": 0.011,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.4515,
+        0.305
+       ],
+       "half": [
+        0.02,
+        0.012
+       ],
+       "surface_z": 0.794
+      },
+      "hm_res": 0.002
+     }
+    },
+    {
+     "name": "tag_b",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "grip_depth": 0.012,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.1,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ],
+      "target": {
+       "name": "tag_b",
+       "size": [
+        0.03,
+        0.01,
+        0.045
+       ],
+       "mass": 0.013,
+       "mu": 0.6,
+       "faces": [
+        2
+       ]
+      },
+      "say": "tag 2 into the record slot of rack cell 2",
+      "pick": {
+       "center": [
+        0.4085,
+        0.305
+       ],
+       "half": [
+        0.012,
+        0.012
+       ],
+       "surface_z": 0.794
+      },
+      "place": {
+       "center": [
+        0.4945,
+        0.305
+       ],
+       "half": [
+        0.003,
+        0.003
+       ],
+       "surface_z": 0.794,
+       "drop_clear": 0.011,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.4945,
+        0.305
+       ],
+       "half": [
+        0.02,
+        0.012
+       ],
+       "surface_z": 0.794
+      },
+      "hm_res": 0.002
+     }
+    },
+    {
+     "name": "close_door_end",
+     "routine": "tasks.kit.articulated:make_hinged",
+     "cfg": {
+      "target": {
+       "name": "furnace_door",
+       "size": [
+        0.1,
+        0.014,
+        0.091
+       ],
+       "mass": 0.9,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.362,
+        -0.175
+       ],
+       "half": [
+        0.1,
+        0.12
+       ],
+       "surface_z": 0.786
+      },
+      "hinged": {
+       "axis_pt": [
+        0.399,
+        -0.31,
+        0.896
+       ],
+       "axis": [
+        0.0,
+        0.0,
+        1.0
+       ],
+       "closed": [
+        0.312,
+        -0.175,
+        0.907
+       ],
+       "goal_deg": 0.0,
+       "over_deg": 3.0,
+       "tol_deg": 6.0,
+       "step_deg": 6.0,
+       "min_turn_deg": 8.0,
+       "arms": [
+        "right",
+        "left"
+       ],
+       "outer": [
+        -1.0,
+        0.0
+       ],
+       "side_margin_m": 0.05,
+       "load_kg": 2.0,
+       "retreat_m": 0.08,
+       "door": {
+        "width": 0.2,
+        "height": 0.06999999999999999,
+        "thick": 0.015,
+        "bottom_z": 0.861,
+        "leaf_dir": [
+         0.0,
+         1.0
+        ]
+       },
+       "tol_hi_deg": 30.0
+      },
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ]
+     }
+    }
+   ],
+   "retry": 1,
+   "job_reason": true
+  }
+ },
+ "gt_cfg": {
+  "goals": [
+   {
+    "name": "chipped_rejected",
+    "stage": "R2",
+    "weight": 0.13,
+    "at": {
+     "kind": "in_region",
+     "object": "cube_d",
+     "region": {
+      "center": [
+       0.44,
+       0.235,
+       0.817
+      ],
+      "half": [
+       0.03,
+       0.03,
+       0.02
+      ]
+     }
+    }
+   },
+   {
+    "name": "cube_a_seated_in_go",
+    "stage": "R3a",
+    "weight": 0.03,
+    "at": {
+     "kind": "in_slot",
+     "object": "cube_a",
+     "slots": [
+      [
+       0.36,
+       0.23
+      ]
+     ],
+     "floor_z": 0.798,
+     "height": 0.05,
+     "tol_xy": 0.004,
+     "tol_z": 0.003,
+     "max_tilt_deg": 5
+    }
+   },
+   {
+    "name": "cube_a_back_on_shelf",
+    "stage": "R3a",
+    "weight": 0.03,
+    "at": {
+     "kind": "in_region",
+     "object": "cube_a",
+     "region": {
+      "center": [
+       0.38,
+       0.1175,
+       0.831
+      ],
+      "half": [
+       0.065,
+       0.065,
+       0.02
+      ]
+     }
+    }
+   },
+   {
+    "name": "cube_b_seated_in_go",
+    "stage": "R3b",
+    "weight": 0.03,
+    "at": {
+     "kind": "in_slot",
+     "object": "cube_b",
+     "slots": [
+      [
+       0.36,
+       0.23
+      ]
+     ],
+     "floor_z": 0.798,
+     "height": 0.05,
+     "tol_xy": 0.004,
+     "tol_z": 0.003,
+     "max_tilt_deg": 5
+    }
+   },
+   {
+    "name": "cube_b_back_on_shelf",
+    "stage": "R3b",
+    "weight": 0.03,
+    "at": {
+     "kind": "in_region",
+     "object": "cube_b",
+     "region": {
+      "center": [
+       0.38,
+       0.1175,
+       0.831
+      ],
+      "half": [
+       0.065,
+       0.065,
+       0.02
+      ]
+     }
+    }
+   },
+   {
+    "name": "oversize_rejected",
+    "stage": "R5",
+    "weight": 0.06,
+    "at": {
+     "kind": "in_region",
+     "object": "cube_c",
+     "region": {
+      "center": [
+       0.44,
+       0.235,
+       0.8185
+      ],
+      "half": [
+       0.03,
+       0.03,
+       0.02
+      ]
+     }
+    }
+   },
+   {
+    "name": "door_open",
+    "stage": "R6",
+    "weight": 0.04,
+    "at": {
+     "kind": "joint",
+     "machine": "furnace_door",
+     "joint": "hinge",
+     "min": 1.5708
+    }
+   },
+   {
+    "name": "cube_a_on_hearth",
+    "stage": "R7",
+    "weight": 0.07,
+    "at": {
+     "kind": "in_region",
+     "object": "cube_a",
+     "region": {
+      "center": [
+       0.45,
+       -0.21,
+       0.888
+      ],
+      "half": [
+       0.03,
+       0.09,
+       0.02
+      ]
+     }
+    }
+   },
+   {
+    "name": "cube_b_on_hearth",
+    "stage": "R8",
+    "weight": 0.07,
+    "at": {
+     "kind": "in_region",
+     "object": "cube_b",
+     "region": {
+      "center": [
+       0.45,
+       -0.21,
+       0.888
+      ],
+      "half": [
+       0.03,
+       0.09,
+       0.02
+      ]
+     }
+    }
+   },
+   {
+    "name": "door_closed",
+    "stage": "R10",
+    "weight": 0.04,
+    "at": {
+     "kind": "joint",
+     "machine": "furnace_door",
+     "joint": "hinge",
+     "max": 0.0349
+    }
+   },
+   {
+    "name": "bolt_drawn",
+    "stage": "R11",
+    "weight": 0.04,
+    "at": {
+     "kind": "joint",
+     "machine": "furnace_bolt",
+     "joint": "throw",
+     "min": 0.025
+    }
+   },
+   {
+    "name": "program_end",
+    "stage": "R12",
+    "weight": 0.02,
+    "at": {
+     "kind": "program",
+     "is": "done"
+    }
+   },
+   {
+    "name": "run_valid",
+    "stage": "R12",
+    "weight": 0.08,
+    "during": {
+     "from": "bolt_drawn",
+     "to": "program_end",
+     "all": [
+      {
+       "kind": "joint",
+       "machine": "furnace_door",
+       "joint": "hinge",
+       "max": 0.0349
+      },
+      {
+       "kind": "joint",
+       "machine": "furnace_bolt",
+       "joint": "throw",
+       "min": 0.025
+      },
+      {
+       "kind": "in_region",
+       "object": "cube_a",
+       "region": {
+        "center": [
+         0.45,
+         -0.21,
+         0.888
+        ],
+        "half": [
+         0.03,
+         0.09,
+         0.02
+        ]
+       }
+      },
+      {
+       "kind": "in_region",
+       "object": "cube_b",
+       "region": {
+        "center": [
+         0.45,
+         -0.21,
+         0.888
+        ],
+        "half": [
+         0.03,
+         0.09,
+         0.02
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "name": "bolt_back",
+    "stage": "R13",
+    "weight": 0.02,
+    "at": {
+     "kind": "joint",
+     "machine": "furnace_bolt",
+     "joint": "throw",
+     "max": 0.008
+    }
+   },
+   {
+    "name": "door_reopened",
+    "stage": "R13",
+    "weight": 0.02,
+    "at": {
+     "kind": "joint",
+     "machine": "furnace_door",
+     "joint": "hinge",
+     "min": 1.5708
+    }
+   },
+   {
+    "name": "cube_a_racked",
+    "stage": "R14",
+    "weight": 0.08,
+    "at": {
+     "kind": "in_slot",
+     "object": "cube_a",
+     "slots": [
+      [
+       0.36,
+       -0.169
+      ]
+     ],
+     "floor_z": 0.792,
+     "height": 0.05,
+     "tol_xy": 0.006,
+     "tol_z": 0.004,
+     "max_tilt_deg": 6
+    }
+   },
+   {
+    "name": "cube_b_racked",
+    "stage": "R14",
+    "weight": 0.08,
+    "at": {
+     "kind": "in_slot",
+     "object": "cube_b",
+     "slots": [
+      [
+       0.36,
+       -0.237
+      ]
+     ],
+     "floor_z": 0.792,
+     "height": 0.05,
+     "tol_xy": 0.006,
+     "tol_z": 0.004,
+     "max_tilt_deg": 6
+    }
+   },
+   {
+    "name": "tag_a_in_its_slot",
+    "stage": "R15",
+    "weight": 0.05,
+    "at": {
+     "kind": "in_slot",
+     "object": "tag_a",
+     "slots": [
+      [
+       0.4515,
+       0.305
+      ]
+     ],
+     "floor_z": 0.794,
+     "height": 0.045,
+     "tol_xy": 0.005,
+     "tol_z": 0.004,
+     "max_tilt_deg": 10
+    }
+   },
+   {
+    "name": "tag_b_in_its_slot",
+    "stage": "R15",
+    "weight": 0.05,
+    "at": {
+     "kind": "in_slot",
+     "object": "tag_b",
+     "slots": [
+      [
+       0.4945,
+       0.305
+      ]
+     ],
+     "floor_z": 0.794,
+     "height": 0.045,
+     "tol_xy": 0.005,
+     "tol_z": 0.004,
+     "max_tilt_deg": 10
+    }
+   },
+   {
+    "name": "door_closed_end",
+    "stage": "R16",
+    "weight": 0.03,
+    "at": {
+     "kind": "joint",
+     "machine": "furnace_door",
+     "joint": "hinge",
+     "max": 0.0349
+    },
+    "checks": [
+     {
+      "name": "door_shut",
+      "kind": "joint",
+      "machine": "furnace_door",
+      "joint": "hinge",
+      "max": 0.0349
+     },
+     {
+      "name": "cube_a_racked_end",
+      "kind": "in_slot",
+      "object": "cube_a",
+      "slots": [
+       [
+        0.36,
+        -0.169
+       ]
+      ],
+      "floor_z": 0.792,
+      "height": 0.05,
+      "tol_xy": 0.006,
+      "tol_z": 0.004,
+      "max_tilt_deg": 6
+     },
+     {
+      "name": "cube_b_racked_end",
+      "kind": "in_slot",
+      "object": "cube_b",
+      "slots": [
+       [
+        0.36,
+        -0.237
+       ]
+      ],
+      "floor_z": 0.792,
+      "height": 0.05,
+      "tol_xy": 0.006,
+      "tol_z": 0.004,
+      "max_tilt_deg": 6
+     },
+     {
+      "name": "tag_a_end",
+      "kind": "in_slot",
+      "object": "tag_a",
+      "slots": [
+       [
+        0.4515,
+        0.305
+       ]
+      ],
+      "floor_z": 0.794,
+      "height": 0.045,
+      "tol_xy": 0.005,
+      "tol_z": 0.004,
+      "max_tilt_deg": 10
+     },
+     {
+      "name": "tag_b_end",
+      "kind": "in_slot",
+      "object": "tag_b",
+      "slots": [
+       [
+        0.4945,
+        0.305
+       ]
+      ],
+      "floor_z": 0.794,
+      "height": 0.045,
+      "tol_xy": 0.005,
+      "tol_z": 0.004,
+      "max_tilt_deg": 10
+     },
+     {
+      "name": "cube_a_at_rest",
+      "kind": "at_rest",
+      "object": "cube_a"
+     },
+     {
+      "name": "cube_b_at_rest",
+      "kind": "at_rest",
+      "object": "cube_b"
+     }
+    ]
+   }
+  ],
+  "chain": {
+   "stages": {
+    "R2": {
+     "required": true,
+     "on_fail": "degrades"
+    },
+    "R3a": {
+     "required": true,
+     "on_fail": "degrades"
+    },
+    "R3b": {
+     "required": true,
+     "on_fail": "degrades"
+    },
+    "R5": {
+     "required": true,
+     "on_fail": "degrades"
+    },
+    "R6": {
+     "required": true
+    },
+    "R7": {
+     "required": true
+    },
+    "R8": {
+     "required": true
+    },
+    "R10": {
+     "required": true
+    },
+    "R11": {
+     "required": true
+    },
+    "R12": {
+     "required": true,
+     "on_fail": "degrades"
+    },
+    "R13": {
+     "required": true
+    },
+    "R14": {
+     "required": true
+    },
+    "R15": {
+     "required": true
+    },
+    "R16": {
+     "required": false,
+     "on_fail": "indep"
+    }
+   },
+   "state": {
+    "ambient_c": 20,
+    "t_touch_c": 60,
+    "program": {
+     "start": "bolt_drawn",
+     "length_s": [
+      20,
+      30
+     ],
+     "setpoint_c": 1100,
+     "heat_tau_s": 3.0,
+     "furnace_cool": true
+    },
+    "furnace": {
+     "region": {
+      "center": [
+       0.465,
+       -0.21,
+       0.913
+      ],
+      "half": [
+       0.065,
+       0.085,
+       0.07
+      ]
+     },
+     "closed": [
+      {
+       "kind": "joint",
+       "machine": "furnace_door",
+       "joint": "hinge",
+       "max": 0.0349
+      },
+      {
+       "kind": "joint",
+       "machine": "furnace_bolt",
+       "joint": "throw",
+       "min": 0.025
+      }
+     ]
+    },
+    "cool_s": [
+     6,
+     10
+    ],
+    "bodies": {
+     "cube_a": {
+      "half": [
+       0.025,
+       0.025,
+       0.025
+      ]
+     },
+     "cube_b": {
+      "half": [
+       0.025,
+       0.025,
+       0.025
+      ]
+     }
+    }
+   },
+   "hot": {
+    "allowed": [],
+    "pad_m": 0.01,
+    "margin_m": 0.003,
+    "finger_axis": 1
+   }
+  },
+  "trace_dt_s": 0.2
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.1,
+   -0.75,
+   1.3
+  ],
+  "target": [
+   0.42,
+   -0.1,
+   0.84
+  ],
+  "hfov_deg": 52
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b7b2a6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8862e",
+    "#2f5f5f",
+    "#8a3a22",
+    "#3a3a3c",
+    "#bfb39a",
+    "#2e4a36",
+    "#5a2f45",
+    "#26344f",
+    "#6f6a62",
+    "#a36a3a"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5b5f63",
+    "#cfc4a2",
+    "#8fa58a",
+    "#a7a9a2",
+    "#3f4f6b"
+   ],
+   "roughness": 0.95,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d",
+    "#b8935f",
+    "#c9a46e"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#2a2c30"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e7a72",
+    "#8a7f6c"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#9a7f58",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f",
+    "#8a6a44",
+    "#e6e3da",
+    "#e2ddd0",
+    "#d9c9a0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2e8b57",
+    "#e9f4ec",
+    "#2a2a2a",
+    "#7a2a1e",
+    "#1f3a5f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8322a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.1,
+    0.4,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -0.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 1,
+ "articulated": [
+  {
+   "id": "furnace_door",
+   "body": "furnace_door",
+   "joint": "hinge",
+   "type": "revolute",
+   "anchor": [
+    0.399,
+    -0.31,
+    0.896
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "damping": 0.4,
+   "affordances": {
+    "handle": [
+     0.312,
+     -0.175,
+     0.907
+    ]
+   },
+   "note": "PLACEHOLDER (lot L1's furnace replaces it): steel door on pin hinges, damping 0.4 N m s/rad as the hinges' drag (viscous estimate); closed stop = the leaf on the carcass' front edges; no catch, no spring, no joint limits"
+  },
+  {
+   "id": "furnace_bolt",
+   "body": "furnace_bolt",
+   "joint": "throw",
+   "type": "prismatic",
+   "anchor": [
+    0.375,
+    -0.077,
+    0.911
+   ],
+   "dir": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "damping": 15.0,
+   "affordances": {
+    "knob": [
+     0.375,
+     -0.065,
+     0.989
+    ]
+   },
+   "note": "PLACEHOLDER barrel bolt: damping 15 N s/m as the barrel's drag; thrown 0.035 m it stands over the door's free edge; stops are geometry, no joint limits"
+  }
+ ],
+ "sources": {
+  "card": "research/L13/tasks/chains/2-reheat-batch.md",
+  "lot_cards": "research/L13/tasks/l2-cards.md",
+  "cites": [
+   "V20",
+   "V28",
+   "V29"
+  ],
+  "standards": [
+   "C113 / C356 reheat (topic)",
+   "C134 dimensions (topic)"
+  ],
+  "proxies": [
+   "heat and cooling are judge state (program 20-30 s compressed incl. furnace-cool)",
+   "program start = the bolt drawn (no RUN key in tier A)",
+   "dimension check = go / no-go slot (replaces calipers)",
+   "labels = rigid tags in slots",
+   "furnace has no roof (the top-down hand reaches the hearth): PLACEHOLDER until lot L1's furnace"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "da6d5367d2b36f5cfe11e98c5e5e30925b706c7792481ac51052c9ffe4beb1cb",
+  "usd": "a5349d154f9f69cf6c58ae26475d3e67fce776b153c13e5bc08347b1dd889d65",
+  "isaac": "e43f6924469892ce30c2ecd7d56826c98100e765b50242231d6475aabecefcf7"
+ }
+}

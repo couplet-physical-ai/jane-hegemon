@@ -32,6 +32,7 @@ heats, clamps, limits or stops anything (D103: no limits anywhere).
 from __future__ import annotations
 
 import math
+import re
 
 from .tooluse import _box, mass_props
 
@@ -223,6 +224,18 @@ def tag(*, w: float = 0.030, t: float = 0.010, h: float = 0.045, rgb: str = "#f2
     return g
 
 
+def _turn90(txt: str, cx: float, cy: float) -> str:
+    """Turn an Orb part built at the origin by +90 deg about z and move it to (cx, cy): box sizes swap x / y, positions
+    (x, y) -> (-y, x), and 45-degree ridge turns about x / y swap axes (a square bar's 45-degree turn is symmetric)."""
+    def box(m):
+        sx, sy, sz = (float(v) for v in m.group(1).split(","))
+        ax, ay, az = (float(v) for v in m.group(2).split(","))
+        rest = m.group(3)
+        rest = re.sub(r"rpy = \[(\S+), (\S+), (\S+)\] deg", lambda r: f"rpy = [{r.group(2)}, {r.group(1)}, {r.group(3)}] deg", rest)
+        return f"size = [{sy:.5f}, {sx:.5f}, {sz:.5f}] m at = [{cx - ay:.5f}, {cy + ax:.5f}, {az:.5f}] m{rest}"
+    return re.sub(r"size = \[([^\]]+)\] m at = \[([^\]]+)\] m((?: rpy = \[[^\]]+\] deg)?)", box, txt)
+
+
 def rail_slots(center, n: int, pitch: float, *, yaw_deg: float = 0.0) -> list[list[float]]:
     """Slot centres of a rail (n slots along the rail's local y, +y first), stage frame."""
     cx, cy = float(center[0]), float(center[1])
@@ -236,10 +249,15 @@ def rail_slots(center, n: int, pitch: float, *, yaw_deg: float = 0.0) -> list[li
 
 def tag_rail_orb(name: str, center, floor_z: float, n: int, *, tag_w: float = 0.030, tag_t: float = 0.010,
                  clear: float = 0.0015, depth: float = 0.015, wall: float = 0.010, base: float = 0.008,
-                 color: str = "#3d4247", comment: str = "") -> str:
+                 color: str = "#3d4247", comment: str = "", along: str = "y") -> str:
     """Orb part of a tag rail: n chamfered slots in a row along y (each tag_t + 2 clear along x, tag_w + 2 clear along
     y), 10 mm walls with 45-degree ridges (+-5 mm capture). Absolute coordinates; static. The tag dispenser is the same
-    rail (the tags stand in it at the start)."""
+    rail (the tags stand in it at the start). along="x": the same rail turned 90 degrees (slots along x, slot 0 at -x = rail_slots(..., yaw_deg=90); a
+    tag then stands with its broad faces toward +-y)."""
+    if along == "x":
+        t = tag_rail_orb(name, [0.0, 0.0], floor_z, n, tag_w=tag_w, tag_t=tag_t, clear=clear, depth=depth, wall=wall,
+                         base=base, color=color, comment=comment)
+        return _turn90(t, float(center[0]), float(center[1]))
     ix, iy = tag_t + 2 * clear, tag_w + 2 * clear
     pitch = iy + wall
     cx, cy = float(center[0]), float(center[1])
@@ -389,3 +407,31 @@ def which_slot(pose7, slots: list[list[float]], tol_xy: float = 0.006) -> int | 
         if d <= tol_xy and (best is None or d < best[1]):
             best = (i, d)
     return None if best is None else best[0]
+
+
+# ------------------------------------------------------------------------------------------------ teacher (box side)
+def make_wait():
+    """A chain stage that waits for a machine (the furnace program, a cool-down): the arms parked, `routine_cfg.wait`
+    {"s": seconds of sim time, "say": caption}, in 1 s settles (real sim time, never skipped: idling costs its true
+    time; families.md section 3). The work order states the longest program of the band, so the teacher waits it out;
+    the judge decides from its own state model whether the run was valid. Nothing is stopped or limited."""
+    from .routine import PickPlace   # noqa: PLC0415 - the lab tree (box side)
+
+    class Wait(PickPlace):
+        def run(self, ex) -> dict:
+            self.ex = ex
+            self.events = []
+            self.next_action = None
+            w = (self.rc.get("wait") or {})
+            s = float(w.get("s", 30.0))
+            self.park()
+            self.caption(w.get("say") or "wait for the program to end")
+            t = 0.0
+            while t < s - 1e-9:
+                d = min(1.0, s - t)
+                ex.settle(d)
+                t += d
+            self.note("waited", s=round(t, 2))
+            return {"success": True, "reason": "", "attempts": 1, "withheld_fired": list(self.withheld_fired)}
+
+    return Wait

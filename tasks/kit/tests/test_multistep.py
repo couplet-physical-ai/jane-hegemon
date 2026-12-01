@@ -129,6 +129,8 @@ class TestPackages(unittest.TestCase):
             t = json.loads((td / "task.json").read_text())
             if t.get("family") != 9:
                 continue
+            if (t.get("gt_cfg") or {}).get("chain"):
+                continue   # an L13 chain (10-30 stages): judged and checked by tasks.kit.chainjudge, not family 9's 3-6 rule
             self.assertEqual(M.check_cfg(t), [], td.name)
             st = t["routine_cfg"]["chain"]["stages"]
             self.assertTrue(3 <= len(t["gt_cfg"]["goals"]) <= 6, td.name)

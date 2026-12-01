@@ -108,6 +108,16 @@ class TraysRailsTruth(unittest.TestCase):
         t = G.tag_rail_orb("tag_rail", [0.45, 0.0], 0.80, 3)
         self.assertTrue(_balanced(t))
         self.assertEqual(len(_colliders(t)), 1 + 4 + 2 * 4)
+        tx = G.tag_rail_orb("tx", [0.35, -0.06], 0.80, 3, along="x")
+        cx = _colliders(tx)
+        self.assertEqual(len(cx), len(_colliders(t)))
+        xs = [a[0] for _, a in cx]
+        self.assertAlmostEqual(min(xs) + max(xs), 0.70, places=4)        # centred on x 0.35, long along x
+        self.assertGreater(max(xs) - min(xs), 0.1)
+        self.assertLess(max(a[1] for _, a in cx) - min(a[1] for _, a in cx), 0.03)
+        sl = G.rail_slots([0.35, -0.06], 3, p, yaw_deg=90)
+        self.assertAlmostEqual(sl[0][0], 0.307)
+        self.assertAlmostEqual(sl[0][1], -0.06)
         tg = G.tag()
         self.assertTrue(0.010 < tg["mass"] < 0.016, tg["mass"])
         js = G.jack_strip_orb("jacks", [0.45, 0.0], 0.80, 3, colors=["#d9a21b", "#2f5f8a", "#b8322a"])
