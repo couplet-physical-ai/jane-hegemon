@@ -30,6 +30,10 @@ SLIDER_MASS_KG = 0.0521
 TOUCHING = {"slider": ["body", 0.03, 0.29, 0.38]}   # 50 mm cube 0.29-0.38 kg, IFB piece light (>= 0.03 kg)
 MEASURE_Y = -0.024
 JAW_DEPTH_M = 0.024
+# the slide's presliding distance (behaviour input exowatt:slide_presliding_m; the lab asset's 1 mm estimate springs the
+# slider back 0.15-0.37 mm when the closing push is let go; 0.1 mm keeps it within 0.01-0.06 mm, L12 world 480 and 960,
+# research/L13/tasks/labdev.md): applied unless the task's "state" sets it. A real caliper's gib does not spring back.
+DEFAULT_STATE = {"slide_presliding_m": 0.0001}
 
 
 def author_extra(stage, s: dict, facts: dict) -> None:

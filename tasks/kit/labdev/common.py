@@ -159,7 +159,9 @@ def asset_facts(device: str, lab: Path | None = None) -> dict:
                 sz = bb.GetSize()
                 colliders.append({"path": rel, "min_dim_mm": round(1000 * min(sz), 2), "size_mm": [round(1000 * s, 1) for s in sz]})
     info = dict(root.GetCustomDataByKey("exowatt") or {})
-    return {"device": device, "root": rp, "file": str(f), "sha256": sha256(f), "customdata_id": info.get("id"),
+    attrs = {a.GetName()[len("exowatt:"):]: str(a.GetTypeName()) for a in root.GetAttributes()
+             if a.GetName().startswith("exowatt:")}
+    return {"device": device, "attrs": attrs, "root": rp, "file": str(f), "sha256": sha256(f), "customdata_id": info.get("id"),
             "state_api": sorted(json.loads(info["state_api"])) if info.get("state_api") else [],
             "geometry": dict(info.get("geometry") or {}), "links": links, "joints": joints, "affordances": affs,
             "limits": limits, "colliders": colliders}
@@ -213,8 +215,8 @@ def author(stage, task: dict, tdir: Path, lab: Path | None = None) -> list[str]:
         layer = stage.GetEditTarget().GetLayer()
         for j, qv in sorted((s.get("start") or {}).items()):
             start_pose(layer, rp, facts, j, float(qv))
-        for k, v in sorted((s.get("state") or {}).items()):
-            set_state(layer, rp, k, v)
+        for k, v in sorted({**getattr(mod, "DEFAULT_STATE", {}), **(s.get("state") or {})}.items()):
+            set_state(layer, rp, k, v, facts["attrs"].get(k))
         if hasattr(mod, "author_extra"):
             mod.author_extra(stage, s, facts)
         done.append(rp)
@@ -243,11 +245,13 @@ def start_pose(layer, rp: str, facts: dict, joint: str, q: float) -> None:
     a.default = Gf.Vec3d(*p)
 
 
-def set_state(layer, rp: str, name: str, value) -> None:
+def set_state(layer, rp: str, name: str, value, type_name: str | None = None) -> None:
+    """An exowatt:<name> input over on the device root, in the asset's own attribute type when it has one."""
     from pxr import Sdf  # noqa: PLC0415
 
     spec = Sdf.CreatePrimInLayer(layer, rp)
-    tn = (Sdf.ValueTypeNames.Bool if isinstance(value, bool) else Sdf.ValueTypeNames.Double if isinstance(value, (int, float))
+    tn = Sdf.ValueTypeNames.Find(type_name) if type_name else None
+    tn = tn if tn else (Sdf.ValueTypeNames.Bool if isinstance(value, bool) else Sdf.ValueTypeNames.Double if isinstance(value, (int, float))
           else Sdf.ValueTypeNames.String)
     a = spec.attributes.get(f"exowatt:{name}") or Sdf.AttributeSpec(spec, f"exowatt:{name}", tn, Sdf.VariabilityVarying, True)
     a.default = value

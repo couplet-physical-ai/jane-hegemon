@@ -219,7 +219,10 @@ class Build(unittest.TestCase):
             self.assertEqual(task["labdev_assets"]["sha256"][f"{dev}/{dev}.usda"], f["sha256"])
             for k, v in (spec.get("state") or {}).items():
                 self.assertEqual(root.GetAttribute(f"exowatt:{k}").Get(), v)
-            if dev == "digital_caliper":
+            if dev == "digital_caliper":   # the default presliding input, in the asset's float type
+                a = root.GetAttribute("exowatt:slide_presliding_m")
+                self.assertEqual(str(a.GetTypeName()), "float")
+                self.assertAlmostEqual(a.Get(), 0.0001, places=7)
                 self.assertTrue(st.GetPrimAtPath(f"/World/Devices/{dev}_at/stand_plate").HasAPI(UsdPhysics.CollisionAPI))
 
     def test_overlap_refused(self):
