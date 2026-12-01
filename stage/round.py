@@ -1071,14 +1071,32 @@ def plan_donors(plan, run: Path, cand_id: str, name: str, lib_pkg: Path, split: 
     return got
 
 
+ROUND_ARMS = ("dev-off", "dev-on", "g0-guard")   # a round's own night arms (the speculative pair runs as dev-off/dev-on)
+
+
+def plan_role(cand_id: str, name: str, phase: str) -> str | None:
+    """R1's arm role (review M2 + m1): R1 shares rows only among the nights of ONE arm in one generation. A round's
+    night arms (dev-off / dev-on / g0-guard, the speculative pair included) are the role `<cand>`; every other arm
+    (champion repeat, its guard, a re-score, the final's dev / guard) is `<cand>/<arm name without night suffix>`, so it
+    never takes a round's rows, the null's or another tag's. None for generation 0's seed round (the only round of its
+    generation, so the key stays the one the live lineage-12 gen-0 claims were made with)."""
+    base = arm_base(name)
+    base = base[len("spec-"):] if base.startswith("spec-") else base
+    if base in ROUND_ARMS and phase in ROUND_ARMS:
+        return None if cand_id.startswith("g0-") else cand_id
+    return f"{cand_id}/{base}"
+
+
 def plan_key(plan, run: Path, cand_id: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
-             cand_dir: Path | None) -> str:
+             cand_dir: Path | None, name: str = "", phase: str = "") -> str:
     kind = "guard" if split == "guard" else ("dev-on" if l2_on else "dev-off")
     skills = {}
     with contextlib.suppress(OSError, ValueError):
         st = json.loads((run / "rounds" / cand_id / "round.json").read_text())
         skills = {n: (r or {}).get("ckpt_sha256") or f"(uncheckpointed {cand_id})" for n, r in (st.get("skills") or {}).items()}
-    return plan.r1_key(lib_pkg, cand_dir, kind, skills, salt=sha8(*sorted(cell_key(c) for c in cells)))
+    role = plan_role(cand_id, name or kind, phase or kind)
+    salt = sha8(*sorted(cell_key(c) for c in cells))
+    return plan.r1_key(lib_pkg, cand_dir, kind, skills, salt=salt if role is None else f"{salt} role {role}")
 
 
 def plan_preclaim(run: Path, cand_id: str, entries: list[tuple]) -> None:
@@ -1097,7 +1115,8 @@ def plan_preclaim(run: Path, cand_id: str, entries: list[tuple]) -> None:
         if phase in ("dev-off", "dev-on", "g0-guard") and night is not None and night in voided:
             continue
         kept, _ = plan.split_kept(cells, split)
-        plan.claim(os.environ.get("JH_GEN", "x"), plan_key(plan, run, cand_id, split, kept, Path(lib), l2_on, cand_dir), me)
+        plan.claim(os.environ.get("JH_GEN", "x"), plan_key(plan, run, cand_id, split, kept, Path(lib), l2_on, cand_dir,
+                                                           name, phase), me)
 
 
 def plan_arm(plan, run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
@@ -1124,7 +1143,7 @@ def plan_arm(plan, run: Path, cand_id: str, phase: str, split: str, cells: list[
         event(run, {"event": "scoring-plan", "candidate": cand_id, "arm": name, "outcome": "voided-night"})
         jdump(cache, [])
         return []
-    key = plan_key(plan, run, cand_id, split, kept, Path(lib_pkg), l2_on, cand_dir)
+    key = plan_key(plan, run, cand_id, split, kept, Path(lib_pkg), l2_on, cand_dir, name, phase)
     rec["r1_key"] = key[:16]
     defining = me in plan.defining
     out_name = f"{name}.fresh" if defining else name   # the list's own evidence is never a score: a fresh pass

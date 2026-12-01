@@ -421,6 +421,38 @@ class ReviewFixes(Base):
             self.assertTrue((rd / "arms" / f"{name}.plan.json").exists())
             self.assertTrue((rd / "arms" / "spec-dev-off.plan.json").exists())   # the R1 owner's rows stay
 
+    def test_M2_the_final_and_a_rescore_never_take_round_rows(self):
+        self._plan_round()
+        gs = self.R.known_scenarios("guard", self.exam)
+        sf = self.tmp / "fdev.json"
+        sf.write_text(json.dumps({"scenarios": SCEN, "reps": 3}))
+        gf = self.tmp / "fguard.json"
+        gf.write_text(json.dumps({"scenarios": gs, "reps": 3}))
+        with self.patches():
+            self.R.do_eval(self.run_dir, "g0-seed", self.cand, "dev", "final-champ-dev", sf, True)
+            self.R.do_eval(self.run_dir, "g0-seed", self.cand, "guard", "final-champ-guard", gf, True)
+            self.R.do_eval(self.run_dir, "g0-seed", self.cand, "dev", "g1-champ-repeat", sf, True)
+        recs = {p.stem: json.loads(p.read_text()) for p in (self.run_dir / "rounds" / "g0-seed" / "scoring-plan").glob("*.json")}
+        for n, r in recs.items():
+            if n.startswith(("final-", "g1-champ-repeat")):
+                src = str(r.get("cached_from") or "")
+                own = n.rsplit("-n", 1)[0] if "-n" in n else n
+                self.assertTrue(not src or src.split("/")[1].startswith(own), (n, src))   # only its own nights
+        # within the final's own nights R1 still applies (nights 0, 2, 4 keep the input library)
+        self.assertTrue(any(r.get("outcome") == "cached" for n, r in recs.items() if n.startswith("final-champ-dev-off")))
+
+    def test_roles(self):
+        R = self.R
+        self.assertIsNone(R.plan_role("g0-jane-harness-seed", "dev-off-n2", "dev-off"))     # gen-0 keys unchanged
+        self.assertIsNone(R.plan_role("g0-jane-harness-seed", "spec-dev-off", "dev-off"))
+        self.assertEqual(R.plan_role("g1-abc", "dev-off-n2", "dev-off"), "g1-abc")
+        self.assertEqual(R.plan_role("g1-abc", "spec-dev-on", "dev-on"), "g1-abc")
+        self.assertEqual(R.plan_role("g0-seed", "g1-champ-repeat-off-n3", "g1-champ-repeat-off"), "g0-seed/g1-champ-repeat-off")
+        self.assertEqual(R.plan_role("g0-seed", "g1-champ-repeat-guard-n3", "g1-champ-repeat-guard"), "g0-seed/g1-champ-repeat-guard")
+        self.assertEqual(R.plan_role("g0-seed", "final-champ-dev-off", "final-champ-dev-off"), "g0-seed/final-champ-dev-off")
+        self.assertNotEqual(R.plan_role("g1-null", "dev-off-n1", "dev-off"),                 # m1: null vs repeat
+                            R.plan_role("g0-seed", "g1-champ-repeat-off-n1", "g1-champ-repeat-off"))
+
     def test_m5_a_reused_pid_is_not_the_claimant(self):
         self.write_plan(["R1"])
         with self.patches():
