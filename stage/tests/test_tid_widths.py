@@ -21,7 +21,7 @@ OLD = re.compile(r"^T\d{3}$")
 
 class Helper(unittest.TestCase):
     def test_tid_re(self):
-        for s in ("T1301", "T1000", "T1999", "T994", "T001"):
+        for s in ("T1301", "T1310", "T1329", "T994", "T001"):
             self.assertTrue(TIDS.is_tid(s), s)
         for s in ("T12", "T12345", "P4a", "t994", "T99a", "", None, "T1301/x"):
             self.assertFalse(TIDS.is_tid(s), s)
@@ -40,11 +40,11 @@ class Helper(unittest.TestCase):
         self.assertIsNone(TIDS.lineage_of("T12345"))
 
     def test_sort(self):
-        old = ["T994", "T401", "T130", "T131"]
+        old = ["T994", "T401", "T874"]
         mixed = sorted([*old, "T1301"])
         self.assertEqual([x for x in mixed if len(x) == 4], sorted(old))           # 3-digit order unchanged
-        self.assertEqual(mixed, ["T130", "T1301", "T131", "T401", "T994"])         # plain string order
-        self.assertEqual(sorted(mixed, key=TIDS.sort_key), ["T130", "T131", "T401", "T994", "T1301"])
+        self.assertEqual(mixed, ["T1301", "T401", "T874", "T994"])                 # plain string order
+        self.assertEqual(sorted(mixed, key=TIDS.sort_key), ["T401", "T874", "T994", "T1301"])
 
     def test_task_dirs(self):
         import tempfile
@@ -64,6 +64,7 @@ class Stage(unittest.TestCase):
         self.assertIsNone(FT.tid_of("T12345/nominal/reg"))
         self.assertIsNone(FT.tid_of("P4a/nominal/reg"))
         self.assertTrue(FT.TID_RE.match("T1301") and FT.TID_RE.match("T994"))
+        self.assertEqual(FT.TID_RE.pattern, TIDS.TID_RE.pattern)   # the inline copy is the helper's
 
     def test_families_family_of(self):
         import json
@@ -86,7 +87,7 @@ class Stage(unittest.TestCase):
         self.assertEqual(CP.spec_tid({"task": "T994", "batch_module": "tasks.kit.batch"}), "T994")
 
     def test_cellpkg_sealed_id_re(self):
-        self.assertEqual(CP.SEALED_ID_RE.findall("a T1301 b T994 c xT995 T12345 T9941"), ["T1301", "T994", "T9941"])
+        self.assertEqual(CP.SEALED_ID_RE.findall("a T1301 b T994 c xT874 T12345 T1302"), ["T1301", "T994", "T1302"])
         old = re.compile(r"(?<![A-Za-z0-9])T\d{3}(?!\d)")
         for s in ("see T994.", "T994/x", "aT994", "(T994)", "T99 T12345"):
             self.assertEqual(CP.SEALED_ID_RE.findall(s), old.findall(s), s)
@@ -111,7 +112,7 @@ class Stage(unittest.TestCase):
             import veil.core  # noqa: F401
         except ImportError as e:   # pragma: no cover
             self.skipTest(f"veil: {e}")
-        for tid, other in (("T1301", "T1302"), ("T994", "T995")):
+        for tid, other in (("T1301", "T1302"), ("T994", "T874")):
             with self.assertRaises(FX.Refused):
                 FX.work_order({"work_order": f"Put the part on the tray, as in {other}."}, tid)
 
@@ -128,7 +129,7 @@ class PackDiagnostics(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("jh_pack_diagnostics", REPO / "pack" / "diagnostics.py")
         D = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(D)
-        rows = [{"scenarioId": s} for s in ("T1301/v:x/reg", "T994/nominal/reg", "T995/nominal/reg", "P4a/nominal/reg",
+        rows = [{"scenarioId": s} for s in ("T1301/v:x/reg", "T994/nominal/reg", "T874/nominal/reg", "P4a/nominal/reg",
                                             "T12345/nominal/reg")]
         kept = [r["scenarioId"] for r in D.cold(rows, {"T994", "T1302"})]
         self.assertEqual(kept, ["T994/nominal/reg", "P4a/nominal/reg", "T12345/nominal/reg"])

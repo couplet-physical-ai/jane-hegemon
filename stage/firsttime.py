@@ -40,10 +40,8 @@ import os
 import re
 from pathlib import Path
 
-from tasks import tid as TIDS
-
 REPO = Path(__file__).resolve().parents[1]
-TID_RE = TIDS.TID_RE                          # T + 3 or 4 digits (tasks/tid.py)
+TID_RE = re.compile(r"^T\d{3,4}$")           # T + 3 or 4 digits: tasks/tid.py TID_RE (inline: stage/firsttime stays stdlib-only, the freeze copies stage/ alone)
 FT_TOKEN_RE = re.compile(r"^F[A-Za-z0-9-]+-[0-9a-f]{8}$")
 STRIDE = 20
 PROFILE_SLOTS = ("reg", "hard")              # 2 cell blocks per condition, whatever profiles a task lists

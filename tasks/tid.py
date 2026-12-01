@@ -5,7 +5,7 @@ T1301+). Every result for a 3-digit id is what the old `T\\d{3}` patterns gave (
 sort position relative to other 3-digit ids).
 
 Sorting: callers keep plain string sorting, so the order of 3-digit ids is unchanged; a 4-digit id sorts lexically
-among them (T1301 after T130x and before T131x, i.e. between T130 and T131 as strings). `sort_key` gives the
+among them (T1301 before T401 and T994 as strings). `sort_key` gives the
 numeric order (all 3-digit ids first, in their old order, then the 4-digit ones) where a caller wants it.
 
     TID           the pattern body, to compose: rf"\\b({TID})\\b"

@@ -24,7 +24,7 @@ test("pack.ts: isFtScenario and devRepsOf take a 4-digit first-time task", () =>
   assert.ok(!isFtScenario("T12345/nominal/reg") && !isFtScenario("P4a/nominal/reg"));
   const exam = { reps: 3, first_time: { tasks: {}, reps: 2 }, graduated: { tasks: { T994: {} } } } as never;
   assert.equal(devRepsOf(exam, "T1301/v:x/reg"), 2);   // first-time dev
-  assert.equal(devRepsOf(exam, "T995/v:x/reg"), 2);
+  assert.equal(devRepsOf(exam, "T874/v:x/reg"), 2);
   assert.equal(devRepsOf(exam, "T994/v:x/reg"), 3);    // graduated: the uniform reps
 });
 
