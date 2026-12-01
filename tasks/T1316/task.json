@@ -31,11 +31,11 @@
   "red FAIL tray"
  ],
  "goal": "Each cube's record slot holds the value tag its card shows, and each cube is in the tray its value calls for.",
- "work_order": "Materials test lab, results bench: the traveler card behind each cube on the result pad shows its gauge result (green card GO, red card NO-GO). Record it: put the value tag of that colour in the cube's record slot on the record board (cube 1's record is slot 3, cube 2's is slot 4). Then put each GO cube in the green PASS tray and each NO-GO cube in the red FAIL tray. An old record still in a record slot goes in the FAIL tray first.",
+ "work_order": "Materials test lab, results bench: the traveler card behind each cube on the result pad shows its gauge result (green card GO, red card NO-GO). Record it: put the value tag of that colour in the cube's record slot on the record board (cube 1's record is slot 3, cube 2's is slot 4). Then put each GO cube in the green PASS tray and each NO-GO cube in the red FAIL tray. Record cube 2 first; an old record still in a record slot goes back into the board's slot 2, emptied by then.",
  "challenges": [
   {
    "condition": "v:stale",
-   "what": "the last job's record tag still stands in cube 1's record slot: clear it to the FAIL tray first (kit:look_again, place leftover)"
+   "what": "the last job's record tag still stands in cube 1's record slot: put it back in the board's emptied slot 2 first (kit:look_again, place leftover)"
   }
  ],
  "conditions": [
@@ -112,61 +112,6 @@
   "steps": [
    {
     "target": {
-     "name": "tag_go",
-     "size": [
-      0.03,
-      0.022,
-      0.045
-     ],
-     "mass": 0.031,
-     "mu": 0.6,
-     "faces": [
-      2
-     ]
-    },
-    "pick": {
-     "center": [
-      0.342,
-      0.305
-     ],
-     "half": [
-      0.012,
-      0.012
-     ],
-     "surface_z": 0.794
-    },
-    "place": {
-     "center": [
-      0.446,
-      0.305
-     ],
-     "half": [
-      0.003,
-      0.003
-     ],
-     "surface_z": 0.794,
-     "drop_clear": 0.011,
-     "item_yaw_deg": [
-      0
-     ],
-     "clear": "fail_bin"
-    },
-    "place_check": {
-     "center": [
-      0.446,
-      0.305
-     ],
-     "half": [
-      0.019,
-      0.012999999999999998
-     ],
-     "surface_z": 0.794
-    },
-    "say": "the GO tag into cube 1's record slot (slot 3)",
-    "grip_depth": 0.012
-   },
-   {
-    "target": {
      "name": "tag_nogo",
      "size": [
       0.03,
@@ -217,6 +162,61 @@
      "surface_z": 0.794
     },
     "say": "the NO-GO tag into cube 2's record slot (slot 4)",
+    "grip_depth": 0.012
+   },
+   {
+    "target": {
+     "name": "tag_go",
+     "size": [
+      0.03,
+      0.022,
+      0.045
+     ],
+     "mass": 0.031,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.342,
+      0.305
+     ],
+     "half": [
+      0.012,
+      0.012
+     ],
+     "surface_z": 0.794
+    },
+    "place": {
+     "center": [
+      0.446,
+      0.305
+     ],
+     "half": [
+      0.003,
+      0.003
+     ],
+     "surface_z": 0.794,
+     "drop_clear": 0.011,
+     "item_yaw_deg": [
+      0
+     ],
+     "clear": "old_records"
+    },
+    "place_check": {
+     "center": [
+      0.446,
+      0.305
+     ],
+     "half": [
+      0.019,
+      0.012999999999999998
+     ],
+     "surface_z": 0.794
+    },
+    "say": "the GO tag into cube 1's record slot (slot 3)",
     "grip_depth": 0.012
    },
    {
@@ -327,7 +327,7 @@
    }
   ],
   "target": {
-   "name": "tag_go",
+   "name": "tag_nogo",
    "size": [
     0.03,
     0.022,
@@ -341,7 +341,7 @@
   },
   "pick": {
    "center": [
-    0.342,
+    0.394,
     0.305
    ],
    "half": [
@@ -352,7 +352,7 @@
   },
   "place": {
    "center": [
-    0.446,
+    0.498,
     0.305
    ],
    "half": [
@@ -363,12 +363,11 @@
    "drop_clear": 0.011,
    "item_yaw_deg": [
     0
-   ],
-   "clear": "fail_bin"
+   ]
   },
   "place_check": {
    "center": [
-    0.446,
+    0.498,
     0.305
    ],
    "half": [
@@ -388,17 +387,17 @@
    "max_shift_m": 0.015,
    "settle_s": 0.5
   },
-  "fail_bin": {
+  "old_records": {
    "center": [
-    0.452,
-    0.235
+    0.394,
+    0.305
    ],
    "half": [
-    0.01,
-    0.01
+    0.003,
+    0.003
    ],
-   "surface_z": 0.792,
-   "drop_clear": 0.01
+   "surface_z": 0.794,
+   "drop_clear": 0.011
   },
   "movable": [
    "cube_1",
@@ -477,21 +476,20 @@
     }
    },
    {
-    "name": "old_record_cleared_to_the_fail_tray",
-    "kind": "in_region",
+    "name": "old_record_back_in_board_slot_2",
+    "kind": "in_slot",
     "object": "old_tag",
-    "region": {
-     "center": [
-      0.452,
-      0.235,
-      0.822
-     ],
-     "half": [
-      0.035,
-      0.035,
-      0.035
+    "slots": [
+     [
+      0.394,
+      0.305
      ]
-    },
+    ],
+    "floor_z": 0.794,
+    "height": 0.055,
+    "tol_xy": 0.008,
+    "tol_z": 0.004,
+    "max_tilt_deg": 10,
     "conditions": [
      "v:stale"
     ]
