@@ -233,6 +233,18 @@ class Math(unittest.TestCase):
         self.assertFalse(face_up_ok(np.eye(4), [0, 1, 0], 15, either=True))   # lying flat
         self.assertTrue(face_up_ok(np.eye(4), [0, 0, 1], 15, None, False))
 
+    def test_chain_at_face_up_toward(self):
+        """The chain judge's `at` (multistep.at_ok) passes `toward` / `either` on to face_up_ok, as tasks.kit.gt does: a
+        marked end facing +y (T1301 S4) on a coupon lying flat, its local +y turned to world +y."""
+        from tasks.kit import multistep as MS
+        at = {"kind": "face_up", "object": "c", "axis": [0, 1, 0], "toward": [0, 1, 0], "max_tilt_deg": 30}
+        s = math.sin(math.radians(46)); c = math.cos(math.radians(46))   # noqa: E702 - yaw 92 deg: local +y -> world -x
+        snap = {"obj": {"c": [0.3, 0.0, 0.8, 0.0, 0.0, 0.0, 1.0]}}
+        snap2 = {"obj": {"c": [0.3, 0.0, 0.8, 0.0, 0.0, s, c]}}
+        ok1, ok2 = MS.at_ok(at, snap, None), MS.at_ok(at, snap2, None)
+        self.assertTrue(ok1)
+        self.assertFalse(ok2)
+
 
 @unittest.skipUnless(HAVE_NP and HAVE_PXR, "pxr/numpy not installed (the Orb venv has them)")
 class Build(unittest.TestCase):

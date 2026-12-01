@@ -166,7 +166,7 @@ def at_ok(at: dict, snap: dict, kit: dict | None = None) -> bool | None:
             ok = _quat_R(q[3:7])[2][2] >= math.cos(math.radians(float(at.get("max_tilt_deg", 20))))
         elif kind == "face_up":
             from .inhand import face_up_ok   # noqa: PLC0415
-            ok = face_up_ok(_T(q), at["axis"], float(at.get("max_tilt_deg", 15)))
+            ok = face_up_ok(_T(q), at["axis"], float(at.get("max_tilt_deg", 15)), at.get("toward"), bool(at.get("either")))
         elif kind == "in_slot":
             from .labhandle import in_slot_ok   # noqa: PLC0415
             ok = in_slot_ok(_T(q), at)
