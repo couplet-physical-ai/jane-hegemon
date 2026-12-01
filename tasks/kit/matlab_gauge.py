@@ -292,9 +292,10 @@ def plug(*, w: float = 0.020, t: float = 0.014, h: float = 0.040, rgb: str = "#d
 
 def jack_strip_orb(name: str, center, floor_z: float, n: int, *, plug_w: float = 0.020, plug_t: float = 0.014,
                    clear: float = 0.0015, depth: float = 0.015, wall: float = 0.010, colors: list[str] | None = None,
-                   comment: str = "") -> str:
-    """A logger's jack strip: the tag rail's geometry sized for plugs, a colour dot per channel on its front wall."""
-    txt = tag_rail_orb(name, center, floor_z, n, tag_w=plug_w, tag_t=plug_t, clear=clear, depth=depth, wall=wall,
+                   comment: str = "", base: float = 0.008) -> str:
+    """A logger's jack strip: the tag rail's geometry sized for plugs, a colour dot per channel on its front wall.
+    base: the strip's base under floor_z (a taller base = the strip on a riser)."""
+    txt = tag_rail_orb(name, center, floor_z, n, tag_w=plug_w, tag_t=plug_t, clear=clear, depth=depth, wall=wall, base=base,
                        color="#26292d", comment=comment or f"{name}: logger jack strip, {n} channels (leads drawn only)")
     if colors:
         P = _Part()
@@ -435,3 +436,21 @@ def make_wait():
             return {"success": True, "reason": "", "attempts": 1, "withheld_fired": list(self.withheld_fired)}
 
     return Wait
+
+
+# ------------------------------------------------------------------------------------------------ referee by condition
+def goals_for(meta: dict, condition: str | None) -> dict:
+    """The task meta with gt_cfg.goals replaced by gt_cfg.goals_by_condition[condition] when that is given (a
+    single-stage task whose truth differs by condition: in a go / no-go task's v:oversize the cube cannot seat and its
+    place is the FAIL tray). The condition is the layout's truth (the cell's own), never the routine's claim. Pure."""
+    gc = (meta or {}).get("gt_cfg") or {}
+    alt = (gc.get("goals_by_condition") or {}).get(condition or "")
+    if not alt:
+        return meta
+    return {**meta, "gt_cfg": {**gc, "goals": alt}}
+
+
+def score_by_condition(bench, meta: dict, kit: dict | None = None, track: dict | None = None) -> dict:
+    """task gt.py's `score`: lot L0's chainjudge on the goals of the cell's condition (goals_for)."""
+    from .chainjudge import score   # noqa: PLC0415
+    return score(bench, goals_for(meta, (kit or {}).get("condition")), kit, track)
