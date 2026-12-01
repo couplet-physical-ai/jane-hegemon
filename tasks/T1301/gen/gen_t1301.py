@@ -369,7 +369,7 @@ def main(argv=None) -> int:
             "grip_depth": 0.007, "retries": 2, "wide_m": 0.03, "lift_m": 0.06, "look_height": 0.3, "top_band": 0.004,
             # the hub stands 12 mm proud of the coupon's top: split tops at 8 mm steps (the kit default, 20 mm, merges
             # the hub with the coupon into one blob that matches nothing)
-            "edge_m": 0.008}})
+            "edge_m": 0.008, "hm_res": 0.002}})   # 2 mm cells: the 20 mm top in the stand's cell survives the edge split
     st.append({"name": "cool_down", "routine": f"tasks.{TID}.routine:Wait", "cfg": {
         "target": cyl, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": RACK_TOP},
         "wait_s": COOL_S[1] + 1.0, "say": "the coupon cools on the rack (the work order: 8 to 12 s)"}})

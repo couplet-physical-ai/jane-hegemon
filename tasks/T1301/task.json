@@ -1731,6 +1731,7 @@
       "look_height": 0.3,
       "top_band": 0.004,
       "edge_m": 0.008,
+      "hm_res": 0.002,
       "movable": [
        "coupon",
        "probe_yellow",
@@ -1802,6 +1803,7 @@
       "look_height": 0.3,
       "top_band": 0.004,
       "edge_m": 0.008,
+      "hm_res": 0.002,
       "movable": [
        "coupon",
        "probe_red",
@@ -1873,6 +1875,7 @@
       "look_height": 0.3,
       "top_band": 0.004,
       "edge_m": 0.008,
+      "hm_res": 0.002,
       "movable": [
        "coupon",
        "probe_red",
