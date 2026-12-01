@@ -320,8 +320,8 @@ def main(argv=None) -> int:
         "wait_s": PROGRAM_S[1] + 1.0, "say": "the program runs (the work order: 15 to 25 s); the door stays shut"}})
     st.append({"name": "draw_bolt_back", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": bolt_t, "pick": {"center": [kn[0], kn[1] + b["dir"][1] * b["throw"]], "half": [0.04, 0.04], "surface_z": DECK},
-        "articulated": {"dir": b["dir"][:2], "closed_xy": kn[:2], "goal_m": 0.002, "over_m": 0.004, "tol_m": 0.005,
-                        "load_kg": 1.0, "retreat_m": 0.08, "close": True},
+        "articulated": {"dir": [-b["dir"][0], -b["dir"][1]], "closed_xy": [kn[0], kn[1] + b["dir"][1] * b["throw"]],
+                        "goal_m": b["throw"] - 0.002, "over_m": 0.003, "tol_m": 0.005, "load_kg": 1.0, "retreat_m": 0.08},
         "grip_depth": 0.009, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "reopen_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
         "target": door_t, "pick": dpick, "hinged": hinged, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,

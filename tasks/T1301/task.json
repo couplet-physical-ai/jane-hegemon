@@ -1226,19 +1226,18 @@
       },
       "articulated": {
        "dir": [
-        0.0,
-        1.0
+        -0.0,
+        -1.0
        ],
        "closed_xy": [
         0.536,
-        -0.305
+        -0.275
        ],
-       "goal_m": 0.002,
-       "over_m": 0.004,
+       "goal_m": 0.027999999999999997,
+       "over_m": 0.003,
        "tol_m": 0.005,
        "load_kg": 1.0,
-       "retreat_m": 0.08,
-       "close": true
+       "retreat_m": 0.08
       },
       "grip_depth": 0.009,
       "top_band": 0.004,
