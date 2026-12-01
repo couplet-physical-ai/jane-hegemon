@@ -1,0 +1,795 @@
+{
+ "id": "T1310",
+ "status": "draft",
+ "domain": "materials-lab",
+ "authored_for": 13,
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and the cutting table.",
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "orb": "scene.orb",
+ "routine": "tasks.T1310.routine:Routine",
+ "gt": "tasks.T1310.gt:score",
+ "station_label": "Exowatt Austin materials test lab, receiving and inspection bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "title": "Receive a job's refractory test cubes: stage the job's good cubes, reject the chipped one",
+ "setting": "Materials test lab, receiving bench (T994's wire rack deck dressed as a lab bench): a receiving shelf with four test cubes, a staging row of three numbered squares, a red reject tray.",
+ "objects": [
+  "four 50 mm dense refractory test cubes (0.33 kg): two job cubes (blue tags), one job cube with a chipped corner, one cube of another job (amber tag)",
+  "staging row (three squares)",
+  "red reject tray"
+ ],
+ "goal": "The chipped job cube in the reject tray, both good job cubes on staging squares, the other job's cube left on the shelf.",
+ "work_order": "Materials test lab, receiving bench: job 4417 (blue tags) arrived. On the receiving shelf are three cubes of this job and one of another job (amber tag): leave that one on the shelf. A job cube with a chipped corner is damaged in transit: put it in the red reject tray, it is not tested. Put each good job cube on a free square of the staging row (any free square).",
+ "challenges": [
+  {
+   "condition": "v:taken",
+   "what": "an old kiln setter was left on staging square 1: use another free square (kit:look_again)"
+  },
+  {
+   "condition": "v:stacked",
+   "what": "the other job's cube was set down on top of job cube 1: take it off onto the shelf first (kit:unstack)"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:taken",
+  "v:stacked"
+ ],
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "layout": {
+  "items": {
+   "cube_a": {
+    "at": [
+     0.35,
+     0.15,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "cube_b": {
+    "at": [
+     0.41,
+     0.15,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "cube_e": {
+    "at": [
+     0.35,
+     0.085,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "cube_d": {
+    "at": [
+     0.41,
+     0.085,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "old_setter": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:taken": {
+    "items": {
+     "old_setter": {
+      "absent": false,
+      "at": [
+       0.36,
+       0.235,
+       0.801
+      ],
+      "yaw_deg": 0
+     }
+    }
+   },
+   "v:stacked": {
+    "items": {
+     "cube_e": {
+      "at": [
+       0.35,
+       0.15,
+       0.881
+      ],
+      "yaw_deg": 0,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ]
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "cube_d",
+     "size": [
+      0.05,
+      0.05,
+      0.05
+     ],
+     "mass": 0.325,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.41,
+      0.085
+     ],
+     "half": [
+      0.035,
+      0.035
+     ],
+     "surface_z": 0.806
+    },
+    "place": {
+     "center": [
+      0.44,
+      0.235
+     ],
+     "half": [
+      0.008,
+      0.008
+     ],
+     "surface_z": 0.792,
+     "drop_clear": 0.01,
+     "item_yaw_deg": [
+      0
+     ]
+    },
+    "place_check": {
+     "center": [
+      0.44,
+      0.235
+     ],
+     "half": [
+      0.03,
+      0.03
+     ],
+     "surface_z": 0.792
+    },
+    "say": "the chipped cube to the reject tray"
+   },
+   {
+    "target": {
+     "name": "cube_a",
+     "size": [
+      0.05,
+      0.05,
+      0.05
+     ],
+     "mass": 0.325,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.35,
+      0.15
+     ],
+     "half": [
+      0.035,
+      0.035
+     ],
+     "surface_z": 0.806
+    },
+    "place": {
+     "center": [
+      0.36,
+      0.235
+     ],
+     "half": [
+      0.006,
+      0.006
+     ],
+     "surface_z": 0.786,
+     "drop_clear": 0.006,
+     "item_yaw_deg": [
+      0
+     ],
+     "spots": [
+      [
+       0.36,
+       0.235
+      ],
+      [
+       0.35,
+       0.3
+      ],
+      [
+       0.415,
+       0.31
+      ]
+     ],
+     "spots_any": true
+    },
+    "place_check": {
+     "center": [
+      0.36,
+      0.235
+     ],
+     "half": [
+      0.03,
+      0.03
+     ],
+     "surface_z": 0.786
+    },
+    "say": "job cube 1 to the staging row"
+   },
+   {
+    "target": {
+     "name": "cube_b",
+     "size": [
+      0.05,
+      0.05,
+      0.05
+     ],
+     "mass": 0.325,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.41,
+      0.15
+     ],
+     "half": [
+      0.035,
+      0.035
+     ],
+     "surface_z": 0.806
+    },
+    "place": {
+     "center": [
+      0.35,
+      0.3
+     ],
+     "half": [
+      0.006,
+      0.006
+     ],
+     "surface_z": 0.786,
+     "drop_clear": 0.006,
+     "item_yaw_deg": [
+      0
+     ],
+     "spots": [
+      [
+       0.35,
+       0.3
+      ],
+      [
+       0.415,
+       0.31
+      ],
+      [
+       0.36,
+       0.235
+      ]
+     ],
+     "spots_any": true
+    },
+    "place_check": {
+     "center": [
+      0.36,
+      0.235
+     ],
+     "half": [
+      0.03,
+      0.03
+     ],
+     "surface_z": 0.786
+    },
+    "say": "job cube 2 to the staging row"
+   }
+  ],
+  "target": {
+   "name": "cube_d",
+   "size": [
+    0.05,
+    0.05,
+    0.05
+   ],
+   "mass": 0.325,
+   "mu": 0.6,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.41,
+    0.085
+   ],
+   "half": [
+    0.035,
+    0.035
+   ],
+   "surface_z": 0.806
+  },
+  "place": {
+   "center": [
+    0.44,
+    0.235
+   ],
+   "half": [
+    0.008,
+    0.008
+   ],
+   "surface_z": 0.792,
+   "drop_clear": 0.01,
+   "item_yaw_deg": [
+    0
+   ]
+  },
+  "place_check": {
+   "center": [
+    0.44,
+    0.235
+   ],
+   "half": [
+    0.03,
+    0.03
+   ],
+   "surface_z": 0.792
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.03,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "item_sizes": {
+   "cube_e": [
+    0.05,
+    0.05,
+    0.05
+   ],
+   "cube_a": [
+    0.05,
+    0.05,
+    0.05
+   ],
+   "cube_b": [
+    0.05,
+    0.05,
+    0.05
+   ],
+   "cube_d": [
+    0.05,
+    0.05,
+    0.05
+   ]
+  },
+  "unstack": {
+   "items": [
+    "cube_e"
+   ],
+   "aside": "aside"
+  },
+  "aside": {
+   "center": [
+    0.35,
+    0.085
+   ],
+   "half": [
+    0.006,
+    0.006
+   ],
+   "surface_z": 0.806,
+   "drop_clear": 0.006
+  },
+  "movable": [
+   "cube_a",
+   "cube_b",
+   "cube_d",
+   "cube_e",
+   "old_setter"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "chipped_in_reject_tray",
+    "kind": "in_region",
+    "object": "cube_d",
+    "region": {
+     "center": [
+      0.44,
+      0.235,
+      0.817
+     ],
+     "half": [
+      0.03,
+      0.03,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "cube_1_on_a_staging_square",
+    "kind": "in_slot",
+    "object": "cube_a",
+    "slots": [
+     [
+      0.36,
+      0.235
+     ],
+     [
+      0.35,
+      0.3
+     ],
+     [
+      0.415,
+      0.31
+     ]
+    ],
+    "floor_z": 0.786,
+    "height": 0.05,
+    "tol_xy": 0.02,
+    "tol_z": 0.006,
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "cube_2_on_a_staging_square",
+    "kind": "in_slot",
+    "object": "cube_b",
+    "slots": [
+     [
+      0.36,
+      0.235
+     ],
+     [
+      0.35,
+      0.3
+     ],
+     [
+      0.415,
+      0.31
+     ]
+    ],
+    "floor_z": 0.786,
+    "height": 0.05,
+    "tol_xy": 0.02,
+    "tol_z": 0.006,
+    "max_tilt_deg": 10
+   },
+   {
+    "name": "other_jobs_cube_left_on_the_shelf",
+    "kind": "not_moved",
+    "object": "cube_e",
+    "tol_m": 0.03,
+    "conditions": [
+     "nominal",
+     "v:taken"
+    ]
+   },
+   {
+    "name": "other_jobs_cube_set_on_the_shelf",
+    "kind": "in_region",
+    "object": "cube_e",
+    "region": {
+     "center": [
+      0.38,
+      0.1175,
+      0.831
+     ],
+     "half": [
+      0.06,
+      0.06,
+      0.01
+     ]
+    },
+    "conditions": [
+     "v:stacked"
+    ]
+   },
+   {
+    "name": "cube_a_at_rest",
+    "kind": "at_rest",
+    "object": "cube_a"
+   },
+   {
+    "name": "cube_b_at_rest",
+    "kind": "at_rest",
+    "object": "cube_b"
+   },
+   {
+    "name": "cube_d_at_rest",
+    "kind": "at_rest",
+    "object": "cube_d"
+   },
+   {
+    "name": "cube_e_at_rest",
+    "kind": "at_rest",
+    "object": "cube_e"
+   },
+   {
+    "name": "cubes_released",
+    "kind": "released",
+    "object": "cube_b",
+    "opening_min": 0.03
+   }
+  ]
+ },
+ "sources": {
+  "card": "research/L13/tasks/l2-cards.md F01",
+  "cites": [
+   "V20",
+   "V21"
+  ],
+  "standards": [
+   "specimen receipt before C134 / C20 / C133 (topic)"
+  ],
+  "proxies": [
+   "none (pick and place; the chip is geometry from the start)"
+  ],
+  "roles": "fixed per package (job cubes 1, 2, chipped 3, other job's cube): roles by seed is a sealed-side axis"
+ },
+ "backend": {
+  "nominal": "isaac",
+  "v:taken": "isaac",
+  "v:stacked": "isaac"
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.1,
+   0.55,
+   1.3
+  ],
+  "target": [
+   0.4,
+   0.18,
+   0.84
+  ],
+  "hfov_deg": 48
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b7b2a6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8862e",
+    "#2f5f5f",
+    "#8a3a22",
+    "#3a3a3c",
+    "#bfb39a",
+    "#2e4a36",
+    "#5a2f45",
+    "#26344f",
+    "#6f6a62",
+    "#a36a3a"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5b5f63",
+    "#cfc4a2",
+    "#8fa58a",
+    "#a7a9a2",
+    "#3f4f6b"
+   ],
+   "roughness": 0.95,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d",
+    "#b8935f",
+    "#c9a46e"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#2a2c30"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e7a72",
+    "#8a7f6c"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#9a7f58",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f",
+    "#8a6a44",
+    "#e6e3da",
+    "#e2ddd0",
+    "#d9c9a0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2e8b57",
+    "#e9f4ec",
+    "#2a2a2a",
+    "#7a2a1e",
+    "#1f3a5f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8322a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.1,
+    0.4,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -0.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 1,
+ "scene_sha256": {
+  "mjcf": "be775f9ce5fbdce3ba7f232dc32155e7e5ea8eadbe0ffaaaf0c756979a48c1eb",
+  "usd": "39c6a120da4173b28f5d0a1c4507b8664ba3c913300d303a65749b8cfa0c5107",
+  "isaac": "52d1d14b976ce91599254294418d7feb058cf599cd34a2fb9aed99bde6f957c0"
+ }
+}
