@@ -160,6 +160,8 @@ class AbsentPlan(Base):
         self.assertTrue(r["excluded"] and not r["valid"] and r["usd"] == 0.0)
         self.assertEqual(j2.cells[specs[1]["cell_key"]]["status"], "running")
         self.assertEqual(j2.cells[specs[2]["cell_key"]]["status"], "todo")
+        src = (REPO / "stage" / "lanes.py").read_text()   # tail duplicates skip excluded running cells
+        self.assertIn("k in excluded or ln is None", src)
 
 
 class R1Only(Base):

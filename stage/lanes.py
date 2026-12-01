@@ -2627,9 +2627,10 @@ class JobRun:
         for e in led.get("lanes", {}).values():
             if lane_counts(e):
                 held[e.get("box")] = held.get(e.get("box"), 0) + int(e.get("w", 1))
+        excluded = set(self.job.get("exclude") or ())   # scoring plan: a running excluded cell is never duplicated
         for k in running:
             ln = self.lanes.get(self.cells[k]["lane"] or "")
-            if k in have or ln is None or self.cells[k]["lost"] + 1 >= MAX_LOST:
+            if k in have or k in excluded or ln is None or self.cells[k]["lost"] + 1 >= MAX_LOST:
                 continue
             for bid in sorted(boxes, key=lambda x: (-(int(boxes[x].get("lanes_fit") or 0) - held.get(x, 0)), x)):
                 b = boxes[bid]
