@@ -303,18 +303,18 @@ part "recv_shelf" {
 # inspection pad: three numbered squares on the riser
 part "inspection_pad" {
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3500, 0.0800, 0.8063] m color = "#d8d8d0" }   # square
-  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3500, 0.0800, 0.8064] m color = "#1e1f21" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.0800, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4100, 0.0800, 0.8063] m color = "#d8d8d0" }
-  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4100, 0.0800, 0.8064] m color = "#1e1f21" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3840, 0.0770, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3840, 0.0830, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3500, 0.1550, 0.8063] m color = "#d8d8d0" }
-  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3500, 0.1550, 0.8064] m color = "#1e1f21" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.1490, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.1550, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.1610, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3450, 0.0800, 0.8063] m color = "#d8d8d0" }   # square
+  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3450, 0.0800, 0.8064] m color = "#1e1f21" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3190, 0.0800, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4150, 0.0800, 0.8063] m color = "#d8d8d0" }
+  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4150, 0.0800, 0.8064] m color = "#1e1f21" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3890, 0.0770, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3890, 0.0830, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3450, 0.1550, 0.8063] m color = "#d8d8d0" }
+  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3450, 0.1550, 0.8064] m color = "#1e1f21" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3190, 0.1490, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3190, 0.1550, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3190, 0.1610, 0.8066] m color = "#d8d8d0" }
 }
 
 # PASS bin (green card): sound specimens
@@ -411,10 +411,10 @@ fn t1314_scene() -> scene {
     instance(part.inspection_pad, id = "inspection_pad", at = [0, 0, 0] m, body = "static"),
     instance(part.pass_bin, id = "pass_bin", at = [0, 0, 0] m, body = "static"),
     instance(part.fail_bin, id = "fail_bin", at = [0, 0, 0] m, body = "static"),
-    instance(part.cube_1, id = "cube_1", at = [0.3500, 0.0800, 0.8310] m, body = "dynamic"),
-    instance(part.cube_2, id = "cube_2", at = [0.4100, 0.0800, 0.8310] m, body = "dynamic"),
-    instance(part.cube_3, id = "cube_3", at = [0.3500, 0.1550, 0.8310] m, body = "dynamic"),
-    instance(part.fragment, id = "fragment", at = [0.4460, 0.2200, 0.8045] m, body = "dynamic"),
+    instance(part.cube_1, id = "cube_1", at = [0.3450, 0.0800, 0.8310] m, body = "dynamic"),
+    instance(part.cube_2, id = "cube_2", at = [0.4150, 0.0800, 0.8310] m, body = "dynamic"),
+    instance(part.cube_3, id = "cube_3", at = [0.3450, 0.1550, 0.8310] m, body = "dynamic"),
+    instance(part.fragment, id = "fragment", at = [0.4460, 0.2220, 0.8045] m, body = "dynamic"),
     label = "materials test lab inspection bench",
   )
 }

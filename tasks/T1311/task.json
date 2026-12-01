@@ -52,7 +52,7 @@
   "items": {
    "cube_a": {
     "at": [
-     0.35,
+     0.345,
      0.155,
      0.831
     ],
@@ -76,7 +76,7 @@
      "cube_c": {
       "absent": false,
       "at": [
-       0.35,
+       0.345,
        0.155,
        0.8325
       ],
@@ -144,7 +144,7 @@
       "say": "seat the cube in the GO pocket of the gauge and let it settle",
       "pick": {
        "center": [
-        0.35,
+        0.345,
         0.155
        ],
        "half": [
@@ -277,7 +277,7 @@
       },
       "place": {
        "center": [
-        0.41,
+        0.415,
         0.155
        ],
        "half": [
@@ -292,7 +292,7 @@
       },
       "place_check": {
        "center": [
-        0.41,
+        0.415,
         0.155
        ],
        "half": [
@@ -344,7 +344,7 @@
      "object": "cube_a",
      "region": {
       "center": [
-       0.41,
+       0.415,
        0.155,
        0.831
       ],
@@ -362,7 +362,7 @@
       "object": "cube_a",
       "region": {
        "center": [
-        0.41,
+        0.415,
         0.155,
         0.831
        ],
@@ -696,8 +696,8 @@
  "dressing_local": true,
  "dressing_level": 1,
  "scene_sha256": {
-  "mjcf": "381983d46eb782e9d6588045364ab7cf61d41425fd7cdb4788bb672b86ffacd8",
-  "usd": "29d28149bdc19f5ed1232fc60b4e2b98d83ebeaac212afaadfa98d4c703127a0",
-  "isaac": "ea78cec2b46c18caa126dceb639754f03afa82f33b892f3e1bb3d86cf3aa251e"
+  "mjcf": "09070d26a42d4c33ba983420d65060128c966fbe1dbb54f4761ed9c5593f2304",
+  "usd": "1ff0184aef0c015ec03d6909d2d6f53fcafa9bc7b072e663615c5db1f325eb2c",
+  "isaac": "99177d6ef0eae44a779c652dd6d5796ce51133fd29c93a938aec81bde6efc658"
  }
 }

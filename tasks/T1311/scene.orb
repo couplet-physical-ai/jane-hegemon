@@ -344,9 +344,9 @@ part "fail_tray" {
 # PASS square (green) on the shelf
 part "pass_mark" {
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4100, 0.1550, 0.8063] m color = "#2f8a3e" }   # square
-  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4100, 0.1550, 0.8064] m color = "#1e1f21" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3840, 0.1550, 0.8066] m color = "#2f8a3e" }
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4150, 0.1550, 0.8063] m color = "#2f8a3e" }   # square
+  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4150, 0.1550, 0.8064] m color = "#1e1f21" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3890, 0.1550, 0.8066] m color = "#2f8a3e" }
 }
 
 # cube_a: 50 mm dense refractory cube, 0.325 kg
@@ -380,8 +380,8 @@ fn t1311_scene() -> scene {
     instance(part.gauge, id = "gauge", at = [0, 0, 0] m, body = "static"),
     instance(part.fail_tray, id = "fail_tray", at = [0, 0, 0] m, body = "static"),
     instance(part.pass_mark, id = "pass_mark", at = [0, 0, 0] m, body = "static"),
-    instance(part.cube_a, id = "cube_a", at = [0.3500, 0.1550, 0.8310] m, body = "dynamic"),
-    instance(part.cube_c, id = "cube_c", at = [0.3500, 0.0800, 0.8330] m, body = "dynamic"),
+    instance(part.cube_a, id = "cube_a", at = [0.3450, 0.1550, 0.8310] m, body = "dynamic"),
+    instance(part.cube_c, id = "cube_c", at = [0.3450, 0.0800, 0.8330] m, body = "dynamic"),
     label = "materials test lab dimension check bench",
   )
 }

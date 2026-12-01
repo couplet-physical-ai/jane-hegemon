@@ -6668,7 +6668,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.062, 0.062, 0.0006)
-                double3 xformOp:translate = (0.41, 0.155, 0.8063)
+                double3 xformOp:translate = (0.415, 0.155, 0.8063)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -6691,7 +6691,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.054, 0.054, 0.0007)
-                double3 xformOp:translate = (0.41, 0.155, 0.8064)
+                double3 xformOp:translate = (0.415, 0.155, 0.8064)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -6714,7 +6714,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.003, 0.008, 0.0008)
-                double3 xformOp:translate = (0.384, 0.155, 0.8066)
+                double3 xformOp:translate = (0.389, 0.155, 0.8066)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
         }
@@ -6816,7 +6816,7 @@ def Xform "World"
             float physics:mass = 0.325
             quatf physics:principalAxes = (1, 0, 0, 0)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.35, 0.155, 0.831)
+            double3 xformOp:translate = (0.345, 0.155, 0.831)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
@@ -6940,7 +6940,7 @@ def Xform "World"
             float physics:mass = 0.4094
             quatf physics:principalAxes = (1, 0, 0, 0)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.35, 0.08, 0.833)
+            double3 xformOp:translate = (0.345, 0.08, 0.833)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
