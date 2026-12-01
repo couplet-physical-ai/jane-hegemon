@@ -362,7 +362,9 @@ def main(argv=None) -> int:
         st.append({"name": f"withdraw_{n}", "routine": "tasks.kit.routine:PickPlace", "cfg": {
             "target": {"name": n, "size": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "mass": round(g["mass"], 4),
                        "mu": 0.5, "faces": [2]},
-            "pick": {"center": mo[:2], "half": [0.014, 0.014], "surface_z": mo[2] - h["depth"]},
+            # the rake leaves the coupon within the rack's 30 mm along x (its pull): look that far along x for the hub,
+            # never across (the next probe stands 30 mm away in y)
+            "pick": {"center": mo[:2], "half": [0.03, 0.014], "surface_z": mo[2] - h["depth"]},
             "place": {"center": xy, "half": [0.001, 0.001], "surface_z": sf, "drop_clear": 0.004, "item_yaw_deg": [0, 90]},
             "place_check": {"center": xy, "half": [0.03, 0.03], "surface_z": sf},
             "grip_depth": 0.007, "retries": 2, "wide_m": 0.03, "lift_m": 0.06, "look_height": 0.3, "top_band": 0.004,
