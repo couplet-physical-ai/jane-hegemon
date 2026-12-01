@@ -148,7 +148,7 @@ def main(argv=None) -> int:
     for n, g in lab["parts"].items():
         at = g["at"]
         inst.append(f'    instance(part.{n}, id = "{n}", at = [{at[0]:.4f}, {at[1]:.4f}, {at[2]:.4f}] m, body = "dynamic"),')
-    coupon_drawer = [DRAWER_C[0] - 0.06, DRAWER_C[1], DRAWER_C[2] - 0.031 + COUPON[2] / 2]
+    coupon_drawer = [DRAWER_C[0] - 0.05, DRAWER_C[1], round(DRAWER_C[2] - 0.031 + COUPON[2] / 2 + 0.0005, 4)]
     inst.append(f'    instance(part.coupon, id = "coupon", at = [{coupon_drawer[0]:.4f}, {coupon_drawer[1]:.4f}, '
                 f'{coupon_drawer[2]:.4f}] m, body = "dynamic"),')
     sf = stand["info"]["floor_z"]
@@ -222,7 +222,7 @@ def main(argv=None) -> int:
     })
     t["layout"] = {"items": {
         "drawer": {"at": DRAWER_C, "yaw_deg": 0},
-        "coupon": {"at": coupon_drawer, "yaw_deg": 0, "jitter_xy": [0.004, 0.006], "jitter_yaw_deg": 4},
+        "coupon": {"at": coupon_drawer, "yaw_deg": 0, "jitter_xy": [0.003, 0.006], "jitter_yaw_deg": 3},
         **{n: {"at": [xy[0], xy[1], round(sf + PROBE["length"] / 2 + 0.0005, 4)], "yaw_deg": 0}
            for n, xy in zip(probes, STAND)},
         "push_stick": {"at": [*PUSH_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
@@ -438,19 +438,24 @@ def main(argv=None) -> int:
                                        round(cz - 0.0005 + COUPON[2] / 2 - 0.025 + PROBE["length"] / 2 + 0.0003, 4)],
                                 "rel": "coupon", "yaw_deg": 0} for n, m in zip(probes, coupon["mouths"])}
     bolt_eng = [b["free_at"][0], round(b["free_at"][1] + b["dir"][1] * b["throw"], 5), b["free_at"][2]]
-    t["conditions"] = ["nominal", "start:K1", "start:K6", "start:K10"]
+    t["conditions"] = ["nominal", "start:K1", "start:K6", "start:K10", "start:K3"]
     t["backend"] = {c: "isaac" for c in t["conditions"]}
     t["layout"]["conditions"] = {
         "start:K1": {"items": {}},
         "start:K6": {"items": {"coupon": {"at": on_rack, "yaw_deg": 0, "rel": None, "jitter_xy": [0.001, 0.001],
                                           "jitter_yaw_deg": 1},
                                door_id: {"at": door_open_at, "yaw_deg": -90.0}, **probe_rel(on_rack[2])}},
+        "start:K3": {"items": {"coupon": {"at": [TRAY_C[0], TRAY_C[1], round(DECK + 0.004 + COUPON[2] / 2 + 0.0005, 4)],
+                                          "yaw_deg": 0, "rel": None, "jitter_xy": [0.003, 0.003], "jitter_yaw_deg": 3}}},
         "start:K10": {"items": {"coupon": {"at": in_hearth, "yaw_deg": 0, "rel": None, "jitter_xy": [0.002, 0.002],
                                            "jitter_yaw_deg": 1},
                                 bolt_id: {"at": bolt_eng, "yaw_deg": 0}, **probe_rel(in_hearth[2])}}}
     t["gt_cfg"]["chain"]["starts"] = {
         "start:K1": {"stage": "S1", "to": "S5", "routine_from": "open_drawer", "routine_to": f"seat_{list(probes)[-1]}", "harvested_from": [],
                      "note": "head segment: the episode start, stages S1-S5"},
+        "start:K3": {"stage": "S3", "to": "S5", "routine_from": "open_door", "routine_to": f"seat_{list(probes)[-1]}",
+                     "settle_s": 0.5, "harvested_from": [], "note": "AUTHORED (not yet harvested): coupon in the "
+                     "receiving tray, drawer closed"},
         "start:K6": {"stage": "S6", "to": "S9", "routine_from": "push_in", "routine_to": "program", "settle_s": 0.5,
                      "harvested_from": [], "note": "AUTHORED (not yet harvested): coupon on the shelf marked end left, "
                      "three probes seated, door open 90 deg; harvest from the first full-chain runs replaces it"},

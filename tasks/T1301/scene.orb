@@ -613,7 +613,7 @@ fn t1301_scene() -> scene {
     instance(part.drawer, id = "drawer", at = [0.6330, 0.1300, 0.8330] m, body = "dynamic"),
     instance(part.furnace_door, id = "furnace_door", at = [0.5765, -0.1500, 0.8860] m, body = "dynamic"),
     instance(part.furnace_bolt, id = "furnace_bolt", at = [0.5610, -0.2810, 0.8910] m, body = "dynamic"),
-    instance(part.coupon, id = "coupon", at = [0.5730, 0.1300, 0.8245] m, body = "dynamic"),
+    instance(part.coupon, id = "coupon", at = [0.5830, 0.1300, 0.8250] m, body = "dynamic"),
     instance(part.probe_red, id = "probe_red", at = [0.3000, -0.2000, 0.8090] m, body = "dynamic"),
     instance(part.probe_yellow, id = "probe_yellow", at = [0.3000, -0.2325, 0.8090] m, body = "dynamic"),
     instance(part.probe_blue, id = "probe_blue", at = [0.3000, -0.2650, 0.8090] m, body = "dynamic"),

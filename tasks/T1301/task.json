@@ -15,7 +15,8 @@
   "nominal",
   "start:K1",
   "start:K6",
-  "start:K10"
+  "start:K10",
+  "start:K3"
  ],
  "profiles": [
   "reg",
@@ -25,7 +26,8 @@
   "nominal": "isaac",
   "start:K1": "isaac",
   "start:K6": "isaac",
-  "start:K10": "isaac"
+  "start:K10": "isaac",
+  "start:K3": "isaac"
  },
  "orb": "scene.orb",
  "routine": "tasks.T1301.routine:Routine",
@@ -53,16 +55,16 @@
    },
    "coupon": {
     "at": [
-     0.573,
+     0.583,
      0.13,
-     0.8244999999999999
+     0.825
     ],
     "yaw_deg": 0,
     "jitter_xy": [
-     0.004,
+     0.003,
      0.006
     ],
-    "jitter_yaw_deg": 4
+    "jitter_yaw_deg": 3
    },
    "probe_red": {
     "at": [
@@ -185,6 +187,24 @@
       ],
       "rel": "coupon",
       "yaw_deg": 0
+     }
+    }
+   },
+   "start:K3": {
+    "items": {
+     "coupon": {
+      "at": [
+       0.31,
+       -0.06,
+       0.813
+      ],
+      "yaw_deg": 0,
+      "rel": null,
+      "jitter_xy": [
+       0.003,
+       0.003
+      ],
+      "jitter_yaw_deg": 3
      }
     }
    },
@@ -323,7 +343,7 @@
       },
       "pick": {
        "center": [
-        0.43299999999999994,
+        0.44299999999999995,
         0.13
        ],
        "half": [
@@ -2411,6 +2431,15 @@
      "harvested_from": [],
      "note": "head segment: the episode start, stages S1-S5"
     },
+    "start:K3": {
+     "stage": "S3",
+     "to": "S5",
+     "routine_from": "open_door",
+     "routine_to": "seat_probe_blue",
+     "settle_s": 0.5,
+     "harvested_from": [],
+     "note": "AUTHORED (not yet harvested): coupon in the receiving tray, drawer closed"
+    },
     "start:K6": {
      "stage": "S6",
      "to": "S9",
@@ -2589,9 +2618,9 @@
   "iteration": 1
  },
  "scene_sha256": {
-  "mjcf": "49f1b16ec2110967447a9236f0ef8b2573dfa8e18a37b0ffdb00722840cc5bb6",
-  "usd": "067eeb9b8163729bc60645656e75906833a9c898fcdc5190b1662d3f3cd8d3fb",
-  "isaac": "8e17837179902a8e12e541c8d9ffcdd97be4a3fe119522edb4468c1764070ee8",
+  "mjcf": "995dc965bf238a6f7e8a029b443551ac5a7e74666e314bb6dfc931a566f76083",
+  "usd": "a0fe3b065238eabe1ea5e0a38194a27f57c96920929d51b0137cf9a8df69e534",
+  "isaac": "f54f95c7cf9fa1237720974c973a3b9c3ffe82f97f0ee6e038b306114a2ca7be",
   "realism": "aa06bb461afe818c77ea24c2e95568ca208c824ac82494585284f04fc10fb49f",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }
