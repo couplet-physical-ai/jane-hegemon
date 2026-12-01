@@ -1,0 +1,728 @@
+{
+ "id": "T1314",
+ "status": "draft",
+ "domain": "materials-lab",
+ "authored_for": 13,
+ "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and the cutting table.",
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "orb": "scene.orb",
+ "routine": "tasks.T1314.routine:Routine",
+ "gt": "tasks.T1314.gt:score",
+ "station_label": "Exowatt Austin materials test lab, receiving and inspection bench",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "l13_family": "F28",
+ "title": "Crack inspection: bin each fired cube PASS or FAIL by what its faces show",
+ "setting": "Materials test lab, inspection bench after a reheat run: three fired cubes on a numbered inspection pad, a green PASS bin and a red FAIL bin.",
+ "objects": [
+  "three fired 50 mm refractory cubes (blue tags 1-3); one has a spalled corner",
+  "green PASS bin",
+  "red FAIL bin"
+ ],
+ "goal": "The spalled cube in the FAIL bin, the two sound cubes in the PASS bin (and any loose fragment in the FAIL bin).",
+ "work_order": "Materials test lab, inspection after the reheat run: look at each fired cube on the inspection pad. A cube with a crack or a spalled corner fails: put it in the red FAIL bin. Put each sound cube in the green PASS bin. Loose fragments belong in the FAIL bin too.",
+ "challenges": [
+  {
+   "condition": "v:full",
+   "what": "an old fragment lies in the FAIL bin's first place: set the cube in its other place (kit:look_again)"
+  },
+  {
+   "condition": "v:stacked",
+   "what": "a spalled fragment lies on top of cube 1: take it off into the FAIL bin first (kit:unstack)"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:full",
+  "v:stacked"
+ ],
+ "horizon_s": 150.0,
+ "episode_timeout_s": 2400,
+ "layout": {
+  "items": {
+   "cube_1": {
+    "at": [
+     0.35,
+     0.085,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "cube_2": {
+    "at": [
+     0.41,
+     0.085,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "cube_3": {
+    "at": [
+     0.35,
+     0.15,
+     0.831
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.004,
+     0.004
+    ],
+    "jitter_yaw_deg": 5
+   },
+   "fragment": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:full": {
+    "items": {
+     "fragment": {
+      "absent": false,
+      "at": [
+       0.445,
+       0.215,
+       0.8045
+      ],
+      "yaw_deg": 0
+     }
+    }
+   },
+   "v:stacked": {
+    "items": {
+     "fragment": {
+      "absent": false,
+      "at": [
+       0.35,
+       0.085,
+       0.8685
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "steps": [
+   {
+    "target": {
+     "name": "cube_2",
+     "size": [
+      0.05,
+      0.05,
+      0.05
+     ],
+     "mass": 0.325,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.41,
+      0.085
+     ],
+     "half": [
+      0.035,
+      0.035
+     ],
+     "surface_z": 0.806
+    },
+    "place": {
+     "center": [
+      0.445,
+      0.215
+     ],
+     "half": [
+      0.006,
+      0.006
+     ],
+     "surface_z": 0.792,
+     "drop_clear": 0.01,
+     "item_yaw_deg": [
+      0
+     ],
+     "spots": [
+      [
+       0.445,
+       0.215
+      ],
+      [
+       0.445,
+       0.265
+      ]
+     ],
+     "spots_any": true
+    },
+    "place_check": {
+     "center": [
+      0.445,
+      0.215
+     ],
+     "half": [
+      0.03,
+      0.03
+     ],
+     "surface_z": 0.792
+    },
+    "say": "the spalled cube (number 2) to the FAIL bin"
+   },
+   {
+    "target": {
+     "name": "cube_1",
+     "size": [
+      0.05,
+      0.05,
+      0.05
+     ],
+     "mass": 0.325,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.35,
+      0.085
+     ],
+     "half": [
+      0.035,
+      0.035
+     ],
+     "surface_z": 0.806
+    },
+    "place": {
+     "center": [
+      0.355,
+      0.232
+     ],
+     "half": [
+      0.006,
+      0.006
+     ],
+     "surface_z": 0.792,
+     "drop_clear": 0.01,
+     "item_yaw_deg": [
+      0
+     ]
+    },
+    "place_check": {
+     "center": [
+      0.355,
+      0.232
+     ],
+     "half": [
+      0.03,
+      0.03
+     ],
+     "surface_z": 0.792
+    },
+    "say": "sound cube 1 to the PASS bin",
+    "unstack": {
+     "items": [
+      "fragment"
+     ],
+     "aside": "aside"
+    }
+   },
+   {
+    "target": {
+     "name": "cube_3",
+     "size": [
+      0.05,
+      0.05,
+      0.05
+     ],
+     "mass": 0.325,
+     "mu": 0.6,
+     "faces": [
+      2
+     ]
+    },
+    "pick": {
+     "center": [
+      0.35,
+      0.15
+     ],
+     "half": [
+      0.035,
+      0.035
+     ],
+     "surface_z": 0.806
+    },
+    "place": {
+     "center": [
+      0.355,
+      0.298
+     ],
+     "half": [
+      0.006,
+      0.006
+     ],
+     "surface_z": 0.792,
+     "drop_clear": 0.01,
+     "item_yaw_deg": [
+      0
+     ]
+    },
+    "place_check": {
+     "center": [
+      0.355,
+      0.298
+     ],
+     "half": [
+      0.03,
+      0.03
+     ],
+     "surface_z": 0.792
+    },
+    "say": "sound cube 3 to the PASS bin"
+   }
+  ],
+  "target": {
+   "name": "cube_2",
+   "size": [
+    0.05,
+    0.05,
+    0.05
+   ],
+   "mass": 0.325,
+   "mu": 0.6,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.41,
+    0.085
+   ],
+   "half": [
+    0.035,
+    0.035
+   ],
+   "surface_z": 0.806
+  },
+  "place": {
+   "center": [
+    0.445,
+    0.215
+   ],
+   "half": [
+    0.006,
+    0.006
+   ],
+   "surface_z": 0.792,
+   "drop_clear": 0.01,
+   "item_yaw_deg": [
+    0
+   ],
+   "spots": [
+    [
+     0.445,
+     0.215
+    ],
+    [
+     0.445,
+     0.265
+    ]
+   ],
+   "spots_any": true
+  },
+  "place_check": {
+   "center": [
+    0.445,
+    0.215
+   ],
+   "half": [
+    0.03,
+    0.03
+   ],
+   "surface_z": 0.792
+  },
+  "grip_depth": 0.02,
+  "retries": 2,
+  "wide_m": 0.03,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "item_sizes": {
+   "fragment": [
+    0.035,
+    0.035,
+    0.025
+   ]
+  },
+  "aside": {
+   "center": [
+    0.445,
+    0.265
+   ],
+   "half": [
+    0.008,
+    0.008
+   ],
+   "surface_z": 0.792,
+   "drop_clear": 0.01
+  },
+  "movable": [
+   "cube_1",
+   "cube_2",
+   "cube_3",
+   "fragment"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "spalled_cube_in_fail_bin",
+    "kind": "in_region",
+    "object": "cube_2",
+    "region": {
+     "center": [
+      0.445,
+      0.24,
+      0.817
+     ],
+     "half": [
+      0.03,
+      0.05,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "cube_1_in_pass_bin",
+    "kind": "in_region",
+    "object": "cube_1",
+    "region": {
+     "center": [
+      0.355,
+      0.265,
+      0.817
+     ],
+     "half": [
+      0.03,
+      0.065,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "cube_3_in_pass_bin",
+    "kind": "in_region",
+    "object": "cube_3",
+    "region": {
+     "center": [
+      0.355,
+      0.265,
+      0.817
+     ],
+     "half": [
+      0.03,
+      0.065,
+      0.02
+     ]
+    }
+   },
+   {
+    "name": "fragment_in_fail_bin",
+    "kind": "in_region",
+    "object": "fragment",
+    "region": {
+     "center": [
+      0.445,
+      0.24,
+      0.812
+     ],
+     "half": [
+      0.03,
+      0.05,
+      0.03
+     ]
+    },
+    "conditions": [
+     "v:full",
+     "v:stacked"
+    ]
+   },
+   {
+    "name": "cube_1_at_rest",
+    "kind": "at_rest",
+    "object": "cube_1"
+   },
+   {
+    "name": "cube_2_at_rest",
+    "kind": "at_rest",
+    "object": "cube_2"
+   },
+   {
+    "name": "cube_3_at_rest",
+    "kind": "at_rest",
+    "object": "cube_3"
+   },
+   {
+    "name": "released",
+    "kind": "released",
+    "object": "cube_3",
+    "opening_min": 0.03
+   }
+  ]
+ },
+ "sources": {
+  "card": "research/L13/tasks/l2-cards.md F28",
+  "cites": [
+   "V23",
+   "V26"
+  ],
+  "standards": [
+   "C113 / IS 1528-6 visual examination after reheat (topic)"
+  ],
+  "proxies": [
+   "a spall is geometry from the start (no fracture)"
+  ],
+  "deviation": "v:hidden (the spall on a far face) needs a second look pose: replaced by v:stacked; the defect cube is fixed per package (a sealed-side axis)"
+ },
+ "backend": {
+  "nominal": "isaac",
+  "v:full": "isaac",
+  "v:stacked": "isaac"
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.1,
+   0.55,
+   1.3
+  ],
+  "target": [
+   0.4,
+   0.18,
+   0.84
+  ],
+  "hfov_deg": 48
+ },
+ "finishes": [
+  {
+   "colors": [
+    "#b7b2a6"
+   ],
+   "roughness": 0.85,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#b8862e",
+    "#2f5f5f",
+    "#8a3a22",
+    "#3a3a3c",
+    "#bfb39a",
+    "#2e4a36",
+    "#5a2f45",
+    "#26344f",
+    "#6f6a62",
+    "#a36a3a"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#5b5f63",
+    "#cfc4a2",
+    "#8fa58a",
+    "#a7a9a2",
+    "#3f4f6b"
+   ],
+   "roughness": 0.95,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#9b7b4f",
+    "#8a6c44",
+    "#a3845a",
+    "#94764d",
+    "#b8935f",
+    "#c9a46e"
+   ],
+   "roughness": 0.95,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#4a4f55",
+    "#6f767c",
+    "#5a6067",
+    "#3a3d42",
+    "#2a2c30"
+   ],
+   "roughness": 0.5,
+   "metallic": 0.45,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#7e7a72",
+    "#8a7f6c"
+   ],
+   "roughness": 0.55,
+   "clearcoat": 0.15,
+   "texture": "speckle"
+  },
+  {
+   "colors": [
+    "#a8865a",
+    "#7a6a52",
+    "#9a7f58",
+    "#c8a77a"
+   ],
+   "roughness": 0.75,
+   "texture": "wood"
+  },
+  {
+   "colors": [
+    "#b48a58",
+    "#a57c4f",
+    "#8a6a44",
+    "#e6e3da",
+    "#e2ddd0",
+    "#d9c9a0"
+   ],
+   "roughness": 0.85,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2e8b57",
+    "#e9f4ec",
+    "#2a2a2a",
+    "#7a2a1e",
+    "#1f3a5f"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#b8322a"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#d5d9dc",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#1e1f21"
+   ],
+   "roughness": 0.8,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#3d4247",
+    "#5b6167"
+   ],
+   "roughness": 0.45,
+   "metallic": 0.4,
+   "texture": "grime"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    2.35,
+    0.8,
+    0.0
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "wh:SM_CardBoxA_01",
+   "at": [
+    -0.45,
+    -1.6,
+    0.0
+   ],
+   "yaw_deg": 12
+  },
+  {
+   "asset": "wh:SM_CardBoxB_01",
+   "at": [
+    1.1,
+    0.4,
+    0.0
+   ],
+   "yaw_deg": 30
+  },
+  {
+   "asset": "office:SM_Clock_A",
+   "at": [
+    2.42,
+    -0.3,
+    2.4
+   ],
+   "yaw_deg": 180
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.5,
+    1.4,
+    0.0
+   ],
+   "yaw_deg": 0
+  }
+ ],
+ "dressing_local": true,
+ "dressing_level": 1,
+ "scene_sha256": {
+  "mjcf": "33d4223976da9419d70bcd8034b69f2b332604dc535a7e26825278dacdc7b2a8",
+  "usd": "b1a26d9850fff613952507d5c09e43a91dd68c7864e818fc2badc68fce6152ac",
+  "isaac": "d6ebbd9ea6a9b3f4a7b8e8624167aef8fe459ad6309f98c6b243dc1684345aca"
+ }
+}
