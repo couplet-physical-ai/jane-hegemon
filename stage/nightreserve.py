@@ -33,6 +33,15 @@ favour short episodes). Off outside nights: then every job fills every lane exac
 - Record (S4, read by scripts/night_reserve_report.py): RUN/night-reserve.jsonl, one line per night job's first
   dispatch (`night-dispatch`: pool lanes free / held by night / held by other jobs at that moment) and one per wait of a
   non-night job held back by the reserve (`held`). Never events.jsonl (nothing that reads it sees a new line).
+- Night box hold (jh-l12-nightpack, Dec 1; OFF unless JH_NIGHT_BOX_HOLD=1 or fleet/night-box-hold.json {"on": true}):
+  while the reserve governs a non-night job (the same scope and the same nights: in flight, or queued in a handover),
+  that job starts no new lane on a pool box that runs a night lane (each extra lane on a box adds ~2.4 min to a
+  rehearsal run, research/L12-speed/nightwall.md); it uses the other boxes or waits. The hold ends on a box when its
+  night lanes leave the ledger (the night job releases them as they end). A night lane whose runner is dead or that
+  is older than HOLD_MAX_S holds nothing (a stale entry can never pin a box), so a held job waits at most until the
+  night lanes on that box end. It only removes boxes from a non-night job's choice: the reserve's count (S4 (i)), the
+  night jobs, which cells run, seeds and results are untouched. Operator file (re-read every dispatch, no restart):
+  {"on": false} turns it off whatever the env says, {"on": true} turns it on; absent: the env flag (default off).
 """
 from __future__ import annotations
 
@@ -49,6 +58,9 @@ FILE = "night-reserve.json"    # operator file next to the lane ledger (fleet/),
 RECORD = "night-reserve.jsonl"
 NIGHT_PHASE = "rehearse"
 _NIGHT_JOB = re.compile(r"-rehearse-[0-9a-f]{8}(-mj)?$")   # stage/round.py job_id: {run}-{cand}-{phase}-{sha8}
+HOLD_ENV = "JH_NIGHT_BOX_HOLD"       # "1": the night box hold (module doc); unset / anything else: off (the old dispatch)
+HOLD_FILE = "night-box-hold.json"    # operator file next to the lane ledger: {"on": bool, "why": ...}, wins over the env
+HOLD_MAX_S = 45 * 60                 # a night lane older than this holds nothing (rehearsal lanes run one run: g1 max 30.5 min)
 
 
 def lineage_of(run_dir) -> int | None:
@@ -184,6 +196,44 @@ def refuses(lanes: dict, box_id: str, weight: int, ctx: dict | None) -> bool:
         return False
     c = pool_counts(lanes, set(ctx["pool"]), ctx.get("outside"))
     return c["other"] + max(1, int(weight)) > int(ctx["n"]) - int(ctx["r"])
+
+
+def hold_config(fleet_dir) -> dict:
+    """{"on": bool, "source": "file" | "env" | "default", "why": str}: fleet/night-box-hold.json's `on` when the file has
+    one (re-read on every call: on or off without a restart), else JH_NIGHT_BOX_HOLD == "1" (default off). An unreadable
+    file is the env's value."""
+    with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
+        d = json.loads((Path(fleet_dir) / HOLD_FILE).read_text())
+        if isinstance(d, dict) and "on" in d:
+            return {"on": d["on"] is True, "source": "file", "why": str(d.get("why") or "")}
+    env = os.environ.get(HOLD_ENV)
+    return {"on": env == "1", "source": "default" if env is None else "env", "why": ""}
+
+
+def night_boxes(lanes: dict, pool, now: float, alive=None, max_age_s: float = HOLD_MAX_S) -> dict:
+    """{box: night lanes} on pool boxes in a ledger's `lanes`, counting only fresh night lanes: younger than max_age_s
+    (the entry's `ts`) and, when `alive` is given (stage/lanes.py runner_alive), held by a live runner."""
+    pool = set(pool or ())
+    out: dict[str, int] = {}
+    for e in (lanes or {}).values():
+        b = e.get("box")
+        if b not in pool or not night_lane(e):
+            continue
+        with contextlib.suppress(TypeError, ValueError):
+            if float(now) - float(e.get("ts")) > float(max_age_s):
+                continue
+        if alive is not None and not alive(e.get("runner")):
+            continue
+        out[b] = out.get(b, 0) + int(e.get("w", 1))
+    return out
+
+
+def holds(lanes: dict, box_id: str, ctx: dict | None, now: float, alive=None) -> bool:
+    """Under the ledger lock: does the night box hold keep a new non-night lane off box_id (ctx `hold` on, box_id in the
+    pool, a fresh night lane on it)? ctx None (no reserve now) or hold off: False, the old check exactly."""
+    if not ctx or not ctx.get("hold") or box_id not in set(ctx.get("pool") or ()):
+        return False
+    return bool(night_boxes(lanes, {box_id}, now, alive, ctx.get("hold_max_s", HOLD_MAX_S)))
 
 
 def record(run_dir, ev: dict, t: float | None = None) -> None:

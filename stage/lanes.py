@@ -338,6 +338,9 @@ class Ledger:
             if night_reserve is not None and NR.refuses(led["lanes"], box_id, w, night_reserve):
                 self._tl.why = "reserve"
                 return None
+            if night_reserve is not None and NR.holds(led["lanes"], box_id, night_reserve, time.time(), runner_alive):
+                self._tl.why = "hold"   # night box hold (JH_NIGHT_BOX_HOLD): a night lane runs on this box
+                return None
             if l2_on and len(l2["lanes"]) >= l2["cap"]:
                 return None
             if l2_on and rehearsal_tag() is not None and len(l2["lanes"]) >= l2["cap"] - REHEARSE_L2_MARGIN:
@@ -1545,6 +1548,8 @@ class JobRun:
         self.nr_ctx: dict | None = None           # night lane reserve (stage/nightreserve.py): this dispatch's context
         self.nr_held: tuple | bool = False        # ... held back by it now: (nights, handover) (one line per wait + set)
         self.nr_recorded = False                  # ... a night job's first dispatch is recorded (S4)
+        self.nh_back = 0                          # night box hold (JH_NIGHT_BOX_HOLD): lanes it kept this job off now
+        self.nh_noted: tuple | bool = False       # ... one `box-hold` record per wait and set of nights
         self.nr_mark = NR.mark(self.job, rehearsal_tag(), reference_tag())   # ... its ledger entries' `night` (None: none)
 
     def _weights(self) -> None:
@@ -2299,16 +2304,21 @@ class JobRun:
         if total <= 0:
             self.yield_since = self.first_since = None
             self._mark_waiting(len(todo))
-            self._timing_wait(len(todo), "night reserve" if held_back else "no free lane")
+            self._timing_wait(len(todo), "night reserve" if held_back else "night box hold" if self.nh_back
+                              else "no free lane")
             if held_back:
                 self._note_reserve_held(held_back, len(todo))
+            if self.nh_back:
+                self._note_box_hold(self.nh_back, len(todo))
             want = getattr(self.fleet, "want", None)   # a fleet view that can bring boxes up (stage/mjlanes.py)
-            if want is not None and not spec:          # a speculative arm never brings a box up
+            if want is not None and not spec and not (self.nh_back and not held_back):   # a hold ends by itself
                 with contextlib.suppress(Exception):
                     want(len(todo))
             return
         if held_back:
             self._note_reserve_held(held_back, len(todo))
+        if self.nh_back:
+            self._note_box_hold(self.nh_back, len(todo))
         if self._yield_to_rehearsals(len(todo)):
             self._mark_first(len(todo))   # a first job waiting behind a night's rehearsal still holds the others back
             return
@@ -2360,6 +2370,10 @@ class JobRun:
                             avail[x] = 0
                     self._note_reserve_held(1, len(todo))
                     continue
+                if r == "hold":   # night box hold: a night lane started on this box since the snapshot
+                    avail[bid] = 0
+                    self._note_box_hold(1, len(todo))
+                    continue
                 if r == "l2cap":
                     self._timing_wait(len(todo), "L2-on cap")
                     if not self.l2_full_logged:
@@ -2406,9 +2420,12 @@ class JobRun:
             n += int(b.get("lanes_fit") or 0)
             if int(b.get("lanes_ours") or 0) > 0:
                 outside[bid] = int(b["lanes_ours"])
-        return {"pool": sorted(pool), "n": n, "r": min(int(cfg["lanes"]), n), "R": int(cfg["lanes"]), "outside": outside,
-                "kinds": sorted(kinds), "nights": [x["key"] for x in nights],
-                "handover": all(x.get("queued") for x in nights)}
+        ctx = {"pool": sorted(pool), "n": n, "r": min(int(cfg["lanes"]), n), "R": int(cfg["lanes"]), "outside": outside,
+               "kinds": sorted(kinds), "nights": [x["key"] for x in nights],
+               "handover": all(x.get("queued") for x in nights)}
+        if NR.hold_config(fleet_dir())["on"]:   # night box hold (jh-l12-nightpack): off unless the flag / file says on
+            ctx["hold"] = True
+        return ctx
 
     def _apply_night_reserve(self, boxes: dict, led: dict, avail: dict) -> int:
         """Trim this dispatch's free pool lanes to the room the reserve leaves (n - r - other jobs' pool lanes), the
@@ -2416,10 +2433,18 @@ class JobRun:
         The ledger re-checks every reservation under its lock (Ledger.reserve night_reserve), so a lane another round
         took meanwhile is never exceeded."""
         nr = self.nr_ctx = self._night_reserve(boxes)
+        self.nh_back = 0
         if nr is None:
-            self.nr_held = False
+            self.nr_held = self.nh_noted = False
             return 0
         pool = set(nr["pool"])
+        if nr.get("hold"):   # night box hold: no new lane of this job on a pool box running a fresh night lane
+            for x in NR.night_boxes(led.get("lanes", {}), pool, time.time(), runner_alive, nr.get("hold_max_s", NR.HOLD_MAX_S)):
+                if avail.get(x, 0) > 0:
+                    self.nh_back += avail[x]
+                    avail[x] = 0
+        if not self.nh_back:
+            self.nh_noted = False
         c = NR.pool_counts(led.get("lanes", {}), pool, nr["outside"])
         room = max(0, nr["n"] - nr["r"] - c["other"])
         order = sorted((x for x in avail if x in pool and avail[x] > 0), key=lambda x: (-avail[x], x))
@@ -2448,6 +2473,21 @@ class JobRun:
                                            "r": nr.get("r"), "R": nr.get("R"), "kinds": nr.get("kinds"),
                                            "nights": nr.get("nights"), "handover": bool(nr.get("handover"))},
                   t=self.now())
+
+    def _note_box_hold(self, n_held: int, n_todo: int) -> None:
+        """Night box hold: once per wait and per set of nights, a log line and a `box-hold` record (RUN/night-reserve.jsonl;
+        lanes = the free lanes on night boxes this job did not take at that dispatch)."""
+        nr = self.nr_ctx or {}
+        key = (tuple(nr.get("nights") or ()), bool(nr.get("handover")))
+        if self.nh_noted == key:
+            return
+        self.nh_noted = key
+        log(f"{self.id}: night box hold: {n_held} free lane(s) on boxes running a night lane left alone "
+            f"({', '.join(nr.get('nights') or [])}); {n_todo} cells")
+        NR.record(self.job.get("run_dir"), {"event": "box-hold", "job": self.id, "phase": self.job.get("phase"),
+                                           "arm": self.job.get("arm"), "candidate": self.job.get("candidate"),
+                                           "lanes": int(n_held), "cells": int(n_todo), "nights": nr.get("nights"),
+                                           "handover": bool(nr.get("handover"))}, t=self.now())
 
     def _record_night_dispatch(self, boxes: dict, led: dict, n_todo: int) -> None:
         """S4 (i): a night job's first dispatch (the rehearsal send): its pool's lanes free / held by night jobs / held by
@@ -2760,8 +2800,9 @@ class JobRun:
         port = self.ledger.reserve(self.id, name, b["id"], l2, capacity, keys, **self._wkw(keys), **self._nrkw())
         if port is None:
             self.seq -= 1
-            if getattr(self.ledger, "last_refusal", lambda: None)() == "reserve":
-                return "reserve"
+            why = getattr(self.ledger, "last_refusal", lambda: None)()
+            if why in ("reserve", "hold"):
+                return why
             return "l2cap" if l2 and self.ledger.l2_count() >= self.ledger.cap else "full"
         lane = {"name": name, "run": f"~/jh/runs/{self.slug}/{name}", "port": port, "l2_on": l2,
                 "specs": [self.specs[k] for k in keys], "lab_commit": self.job["lab_commit"],
