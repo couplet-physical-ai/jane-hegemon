@@ -134,6 +134,10 @@ def make_spec_class():
             from .gt import tracked   # noqa: PLC0415
             from .multistep import monitor_class, traced   # noqa: PLC0415 - D99 family 9 (gt_cfg goals only)
 
+            if stask is not None and isinstance((self.meta.get("gt_cfg") or {}).get("chain"), dict):   # L13 only
+                from .chainjudge import judged, monitor_class as chain_monitor   # noqa: PLC0415 - the chain judge
+                if judged(self.meta):
+                    return _watch(chain_monitor(T)(self, bench, stask, policy, self.meta), bench, stask)
             if traced(self.meta) and stask is not None:
                 return _watch(monitor_class(T)(self, bench, stask, policy, self.meta), bench, stask)
             names = tracked(self.meta)
