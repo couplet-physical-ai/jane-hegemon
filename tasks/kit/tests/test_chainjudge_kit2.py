@@ -267,3 +267,190 @@ class L0Unchanged(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ------------------------------------------------------------------------------------------------ machine state
+def lab_task() -> dict:
+    """A device chain on lot L3's devices: tare the balance (reading 0), weigh the block (reading near 300 g, stable,
+    held 1 s), record the reading (a tag), run the furnace program to its End (controller state), door shut through
+    the run (machine state in a `during`), and a start:K3 after the weighing."""
+    W = {"kind": "labdev_state", "machine": "bench_scale_ne", "attr": "reading_g", "min": 299.0, "max": 301.0,
+         "dwell_s": 1.0}
+    goals = [
+        {"name": "tared", "stage": "S1", "weight": 0.2,
+         "at": {"kind": "labdev_state", "machine": "bench_scale_ne", "attr": "reading_g", "min": -0.002, "max": 0.002}},
+        {"name": "weighed", "stage": "S2", "weight": 0.2, "at": W},
+        {"name": "recorded", "stage": "S3", "weight": 0.2, "record": {
+            "fields": {"m_g": {"count": 0.001, "res": 0.05}},
+            "slots": {"m_g": {"center": [0.3, 0.3, 0.8], "half": [0.01, 0.01, 0.01]}},
+            "tags": {"tag_300_000": 300.0, "tag_299_500": 299.5},
+            "truth": {"m_g": {"kit": "mass_g"}},
+            "reading": {"m_g": {"state": "bench_scale_ne/reading_g", "at_goal": "weighed"}}}},
+        {"name": "furnace_end", "stage": "S4", "weight": 0.2,
+         "at": {"kind": "labdev_state", "machine": "furnace_carbolite", "attr": "program_state", "eq": "end"}},
+        {"name": "door_shut_run", "stage": "S5", "weight": 0.2,
+         "during": {"from": "recorded", "to": "furnace_end",
+                    "all": [{"kind": "labdev_state", "machine": "furnace_carbolite", "attr": "door_open", "eq": False}]},
+         "checks": [{"name": "x", "kind": "in_region", "object": "tag_300_000",
+                     "region": {"center": [0.3, 0.3, 0.8], "half": [0.01, 0.01, 0.01]}}]},
+    ]
+    return {"id": "T997", "conditions": ["nominal", "start:K3"],
+            "layout": {"items": {"tag_300_000": {"at": [0.2, 0.3, 0.8]}, "tag_299_500": {"at": [0.2, 0.35, 0.8]}},
+                       "conditions": {"start:K3": {"items": {}}}},
+            "gt_cfg": {"goals": goals, "chain": {
+                "stages": {"S1": {"style": "P"}, "S2": {"style": "P"}, "S3": {"style": "R"}, "S4": {"style": "X"},
+                           "S5": {"style": "X", "on_fail": "degrades"}},
+                "starts": {"start:K3": {"stage": "S3", "harvested_from": ["fixture/run-1"],
+                                        "extra": [{"kind": "labdev_state", "machine": "furnace_carbolite",
+                                                   "attr": "power", "eq": True}]}}}}}
+
+
+def lab_trace(reading_at=3.0, door_open_at=None, end_at=12.0, tag="tag_300_000", t_end=16.0, noisy=False):
+    tr = []
+    for i in range(int(round(t_end / 0.2)) + 1):
+        t = round(i * 0.2, 2)
+        r = 0.0 if t < reading_at else 300.0 + (0.004 if noisy else 0.0)
+        if noisy and abs(t - (reading_at + 0.6)) < 1e-6:
+            r = 290.0   # the block bumped: one sample off
+        st = {"bench_scale_ne/reading_g": r, "furnace_carbolite/program_state": "end" if t >= end_at else "control",
+              "furnace_carbolite/door_open": door_open_at is not None and door_open_at <= t < door_open_at + 1.0,
+              "furnace_carbolite/power": True}
+        tag_p = [0.3, 0.3, 0.8] if t >= 6.0 else [0.2, 0.3, 0.8]
+        tr.append({"t": t, "obj": {tag: [*tag_p, 0, 0, 0, 1]}, "joint": {}, "state": st})
+    return tr
+
+
+def lab_run(meta, tr, cond="nominal", end=None):
+    kit = {"tid": "T997", "seed": 960000, "condition": cond, "mass_g": 300.0}
+    return C.judge(meta, kit, tr, None, end if end is not None else {"door_shut_run": [["x", True]]})
+
+
+class MachineState(unittest.TestCase):
+    def test_check_and_names(self):
+        self.assertEqual(C.check(lab_task()), [])
+        self.assertEqual(C.state_names(lab_task()), [("bench_scale_ne", "reading_g"), ("furnace_carbolite", "door_open"),
+                                                     ("furnace_carbolite", "power"), ("furnace_carbolite", "program_state")])
+        self.assertEqual(C.state_names(task()), [])   # a chain without devices: no state block
+        bad = lab_task()
+        bad["gt_cfg"]["goals"][0]["at"] = {"kind": "labdev_state", "machine": "bench_scale_ne", "attr": "reading_g"}
+        self.assertTrue(any("labdev_state needs" in e for e in C.check(bad)))
+        bad = lab_task()
+        bad["gt_cfg"]["goals"][3]["name"] = "program_end"
+        self.assertTrue(any("reserved" in e for e in C.check(bad)))
+
+    def test_full_device_chain(self):
+        r = lab_run(lab_task(), lab_trace())
+        tm = r["subgoals"]["times"]
+        self.assertEqual(tm["tared"], 0.0)
+        self.assertAlmostEqual(tm["weighed"], 4.0)          # 300 g from 3.0 s, held 1 s
+        self.assertAlmostEqual(tm["recorded"], 6.0)         # the right tag in the slot at 6 s
+        self.assertAlmostEqual(tm["furnace_end"], 12.0)     # the controller's End
+        self.assertAlmostEqual(tm["door_shut_run"], 12.0)
+        self.assertTrue(r["success"])
+        rec = r["subgoals"]["goals"]["recorded"]["record"]
+        self.assertEqual(rec["reading"]["m_g"], 300.0)
+
+    def test_the_dwell_needs_a_steady_reading(self):
+        r = lab_run(lab_task(), lab_trace(noisy=True))
+        self.assertAlmostEqual(r["subgoals"]["times"]["weighed"], 4.8)   # one bumped sample at 3.6: restart at 3.8
+
+    def test_door_opened_during_the_run_fails_the_held_condition(self):
+        r = lab_run(lab_task(), lab_trace(door_open_at=8.0))
+        self.assertIsNone(r["subgoals"]["times"]["door_shut_run"])
+        self.assertFalse(r["success"])
+        self.assertEqual(r["subgoals"]["stages"]["passed"], [1, 1, 1, 1, 0])
+
+    def test_a_wrong_record_fails(self):
+        r = lab_run(lab_task(), lab_trace(tag="tag_299_500"), end={"door_shut_run": [["x", False]]})
+        self.assertIsNone(r["subgoals"]["times"]["recorded"])
+
+    def test_unread_state_is_not_reached(self):
+        tr = lab_trace()
+        for s in tr:
+            s.pop("state")
+        r = lab_run(lab_task(), tr)
+        self.assertIsNone(r["subgoals"]["times"]["tared"])
+        self.assertFalse(r["success"])
+
+    def test_start_extra_on_state(self):
+        r = lab_run(lab_task(), lab_trace(reading_at=0.0), cond="start:K3")
+        self.assertTrue(r["start_check"]["valid"], r["start_check"])
+        tr = lab_trace(reading_at=0.0)
+        for s in tr:
+            s["state"]["furnace_carbolite/power"] = False
+        r = lab_run(lab_task(), tr, cond="start:K3")
+        self.assertFalse(r["start_check"]["valid"])
+        self.assertIn("extra.0", r["start_check"]["failed"])
+
+    def test_layout_check_leaves_state_to_the_box(self):
+        from unittest import mock
+        with mock.patch("tasks.kit.layout", lambda t, c, s: {"items": {}}, create=True):
+            out = C.layout_check(lab_task(), "start:K3")
+        self.assertIn("extra.0", out["boot_only"])
+        self.assertTrue(out["ok"])
+
+    def test_furnace_closed_on_state(self):
+        m = cool_task()
+        m["gt_cfg"]["chain"]["state"]["furnace"]["closed"] = [
+            {"kind": "labdev_state", "machine": "furnace_carbolite", "attr": "door_open", "eq": False}]
+        tr = cool_job(t_open=40.0)
+        for s in tr:
+            s["state"] = {"furnace_carbolite/door_open": s["joint"]["furnace/hinge"] > 0.03}
+        S = C.State(m, {"tid": "T999", "seed": 960000}, tr, None)
+        S.set_start(6.0)
+        self.assertGreater(S.T("block", 15.8), 800.0)   # heated: the closed test read the controller's door switch
+
+    def test_monitor_one_read_fills_joints_and_state(self):
+        import sys
+        import types
+        from unittest import mock
+
+        class FakeBase:
+            def __init__(self, spec, bench, stask, policy):
+                self.bench, self.errs = bench, []
+
+            def sample(self, t, station_objects=()):
+                return {}
+
+            def info(self):
+                return {}
+
+            def _err(self, what, e):
+                self.errs.append((what, repr(e)))
+
+        calls = []
+
+        class Bench:
+            world = {}
+
+            class _l:   # noqa: N801
+                @staticmethod
+                def run(x):
+                    calls.append(x)
+                    return [{"id": "bench_scale_ne", "joints": {}, "state": {"reading_g": 300.0001234567, "stable": True}},
+                            {"id": "furnace_carbolite", "joints": {"door_lift": 0.0},
+                             "state": {"program_state": "end", "door_open": False, "power": True}}]
+
+            class aio:   # noqa: N801
+                class _t:   # noqa: N801
+                    @staticmethod
+                    def request(op):
+                        return op
+
+        m = lab_task()
+        m["gt_cfg"]["goals"][3]["at"] = {"kind": "joint", "machine": "furnace_carbolite", "joint": "door_lift", "max": 0.005}
+        fake = {"numpy": types.ModuleType("numpy"), "openyam_bench": types.ModuleType("openyam_bench"),
+                "openyam_bench.geometry": types.ModuleType("openyam_bench.geometry")}
+        fake["openyam_bench.geometry"].Pose = object
+        with mock.patch.dict(sys.modules, fake):
+            Mon = C.monitor_class(types.SimpleNamespace(RoutineGT=FakeBase))
+            mon = Mon({}, Bench(), types.SimpleNamespace(), None, m)
+            mon._objs = []   # the poses need the lab's numpy / Pose: not this test
+            s = mon._snap(0.4)
+        self.assertEqual(calls, ["machine.list"])   # ONE read per sample
+        self.assertEqual(s["joint"], {"furnace_carbolite/door_lift": 0.0})
+        self.assertEqual(s["state"]["bench_scale_ne/reading_g"], 300.000123)
+        self.assertEqual(sorted(s["state"]), ["bench_scale_ne/reading_g", "furnace_carbolite/door_open",
+                                              "furnace_carbolite/power"])
+        self.assertNotIn("bench_scale_ne/stable", s["state"])
+        self.assertEqual(mon.errs, [])

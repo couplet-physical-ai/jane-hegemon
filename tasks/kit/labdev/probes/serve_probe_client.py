@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Client of the live-server device probe (jh-l13-suite-l3): the lab server (robots/tools/serve_lab.py, MachinesPlugin
-stepping each device's behaviour) on the kit episode stage of TL3P (T833's room + the three devices). Paused mode,
+stepping each device's behaviour) on the kit episode stage of TL3P (a kit room + the three devices). Paused mode,
 stepped 0.2 s at a time; every sample: machine.list (state, joints) and every prop pose. Measurement only."""
 import json, math, sys, time
 import numpy as np

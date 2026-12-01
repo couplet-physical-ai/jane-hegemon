@@ -178,8 +178,8 @@ class RealRows(unittest.TestCase):
         self.assertTrue(g["starts"])
         if t is not None:
             ids = [s["id"] for s in C.stage_list(t)]
-            for k, s in g["starts"].items():
-                self.assertEqual(s["prev"], ids[s["start"] - 2], k)
+            for k, s in g["starts"].items():   # a head segment (start:K1, stages 1..j) has no previous stage
+                self.assertEqual(s["prev"], ids[s["start"] - 2] if s["start"] >= 2 else None, k)
 
 
 class ValidateResults(unittest.TestCase):

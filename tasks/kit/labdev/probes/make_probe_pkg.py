@@ -3,7 +3,7 @@
 0.300 kg probe cubes + the labdev referee checks. Not a scored task: a physics / composition probe for the live lab
 server (serve_probe.sh + serve_probe_client.py) and the build path.
 
-    python3 tasks/kit/labdev/probes/make_probe_pkg.py --src T833 --tid TL3P && python3 -m tasks.kit.build TL3P
+    python3 tasks/kit/labdev/probes/make_probe_pkg.py --src <a kit room package> --tid TL3P && python3 -m tasks.kit.build TL3P
 
 The package is generated (never committed: its room is the source package's). Device placements are clear of every
 static collider of the source room (tasks.kit.build refuses an overlap); the balance and caliper sit off the rack

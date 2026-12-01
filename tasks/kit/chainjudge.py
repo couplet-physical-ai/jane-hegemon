@@ -37,6 +37,10 @@ task.json (family 9's `gt_cfg.goals`, plus):
   once latched it stays latched. A required stage that never latches and `blocks` stops every later stage; one that
   `degrades` / is `indep` lets later stages latch from the last latched time. Credit-only stages (required false) never
   move the reference time.
+- **Machine state** (lot L0b, with lot L3's devices): `{"kind": "labdev_state", "machine": m, "attr": a, eq | in |
+  min / max}` is a predicate anywhere (goal `at`, `during`, start `extra`, furnace `closed`); the monitor then adds a
+  `state` block {"m/attr": value} to each trace sample (one machine.list read per sample, `labdev.sample_state`), and a
+  record reading may come from state: `{"state": "m/attr", "at_goal": g}`. Unread state = not reached.
 - **Minimum dwell** (lot L0b): `dwell_s` on a goal (or on its `at`) = the goal latches only when its predicate has
   held on EVERY trace sample of one run that began at or after the reference time and lasted >= dwell_s; the latch
   time is the dwell's end; one false sample restarts the run (chain 2's gauge seat: `"dwell_s": 1.0`). Plain `at`
@@ -83,7 +87,8 @@ HANDS = "__hands__"
 STYLES = ("P", "I", "X", "H", "M", "R")
 ON_FAIL = ("blocks", "degrades", "indep")
 CHAIN_KINDS = ("program", "temp")
-AT_KINDS = (*M.AT_KINDS, *CHAIN_KINDS)
+STATE_KIND = "labdev_state"   # a machine-STATE predicate (lot L3's devices: balance reading, furnace controller ...)
+AT_KINDS = (*M.AT_KINDS, *CHAIN_KINDS, STATE_KIND)
 POSE_KINDS = ("joint", "in_region", "upright", "face_up", "in_slot")   # end-check kinds usable as start predicates
 SETTLE_S = 0.5
 AMBIENT_C = 20.0
@@ -236,6 +241,26 @@ def trace_names(meta: dict) -> tuple[list[str], list[tuple[str, str]]]:
     return sorted(set(o9) | objs), sorted(set(j9) | joints)
 
 
+def state_names(meta: dict) -> list[tuple[str, str]]:
+    """(machine, attr) pairs of machine STATE the chain monitor samples into each trace sample's `state` block
+    ({"m/attr": value}): every labdev_state predicate (goal `at`, `during`, start `extra`, furnace `closed`) and every
+    record reading taken from state ({"state": "m/attr", "at_goal": g}). Empty = no state block (the trace as before)."""
+    from .labdev.common import state_pairs   # noqa: PLC0415 - lot L3's helper (pure)
+
+    preds = []
+    for g in goals(meta):
+        preds += list((g.get("during") or {}).get("all") or [])
+        if g.get("at"):
+            preds.append(g["at"])
+        preds += [rd for rd in ((g.get("record") or {}).get("reading") or {}).values() if isinstance(rd, dict)]
+    for v in (chain_cfg(meta).get("starts") or {}).values():
+        preds += list(v.get("extra") or [])
+    preds += list(((chain_cfg(meta).get("state") or {}).get("furnace") or {}).get("closed") or [])
+    for st in starts(meta).values():
+        preds += [p for _, p in start_predicates(meta, st)]
+    return sorted(state_pairs(preds))
+
+
 def hands_wanted(meta: dict) -> bool:
     """The monitor samples the hands (the hot rule is on: a chain with hot bodies)."""
     return bool((chain_cfg(meta).get("state") or {}).get("bodies"))
@@ -319,7 +344,8 @@ class State:
 
     def _closed(self, snap: dict) -> bool:
         fur = self.cfg.get("furnace") or {}
-        return all(bool(M.at_ok(p, snap, self.kit)) for p in fur.get("closed") or [])
+        return all(bool(pred_ok(p, snap, self.kit, None) if p.get("kind") == STATE_KIND else M.at_ok(p, snap, self.kit))
+                   for p in fur.get("closed") or [])
 
     def _inside(self, snap: dict, b: str) -> bool:
         """Inside the furnace region with the furnace closed (every `closed` predicate true)."""
@@ -413,6 +439,12 @@ def pred_ok(at: dict, snap: dict, kit: dict | None, state: State | None) -> bool
                  (at.get("above_c") is None or T > float(at["above_c"]))
             if at.get("below_c") is None and at.get("above_c") is None:
                 ok = T < state.t_touch
+        return (not ok) if at.get("not") else bool(ok)
+    if kind == STATE_KIND:   # machine state on the sample (lot L3's at_state_ok; unread = not reached)
+        from .labdev.common import at_state_ok   # noqa: PLC0415
+        if f"{at['machine']}/{at['attr']}" not in (snap.get("state") or {}):
+            return None
+        ok = at_state_ok(snap, at)
         return (not ok) if at.get("not") else bool(ok)
     return M.at_ok(at, snap, kit)
 
@@ -810,6 +842,7 @@ def monitor_class(T):
         def __init__(self, spec, bench, stask, policy, meta):
             super().__init__(spec, bench, stask, policy, meta)
             self._objs, self._joints = trace_names(meta)
+            self._state_pairs = state_names(meta)   # machine STATE channels (empty: the family-9 sample as before)
             self._hands: list = []
             self._hand_on = hands_wanted(meta)
             self._zmax[HANDS] = self._hands
@@ -837,6 +870,30 @@ def monitor_class(T):
                     self._err("hand", e)
             return h
 
+        def _snap(self, t: float) -> dict:
+            """family 9's sample; with machine-state channels, ONE machine.list read fills both the joints and the
+            `state` block {"m/attr": value} (lot L3's sample_state)."""
+            if not self._state_pairs:
+                return super()._snap(t)
+            from .labdev.common import sample_state   # noqa: PLC0415
+
+            joints, self._joints = self._joints, []
+            try:
+                s = super()._snap(t)   # the object poses only
+            finally:
+                self._joints = joints
+            s["state"] = {}
+            try:
+                ms = {m["id"]: m for m in self.bench._l.run(self.bench.aio._t.request("machine.list"))}
+                for mid, j in self._joints:
+                    v = ((ms.get(mid) or {}).get("joints") or {}).get(j)
+                    if v is not None:
+                        s["joint"][f"{mid}/{j}"] = round(float(v), 5)
+                s["state"] = sample_state(ms, self._state_pairs)
+            except Exception as e:  # noqa: BLE001 - recorded; a state predicate then reads None (not reached)
+                self._err("trace_state", e)
+            return s
+
         def sample(self, t: float, station_objects=()) -> dict:
             e = super().sample(t, station_objects)
             if self._hand_on:
@@ -846,6 +903,8 @@ def monitor_class(T):
         def info(self) -> dict:
             out = super().info()
             out["trace"]["hands"] = len(self._hands)
+            if self._state_pairs:
+                out["trace"]["state"] = [f"{m}/{a}" for m, a in self._state_pairs]
             return out
 
     return ChainGT
@@ -977,6 +1036,9 @@ def layout_check(task: dict, condition: str, seed: int = 960000) -> dict:
         if at.get("kind") == "joint" and f"{at['machine']}/{at['joint']}" not in snap["joint"]:
             boot_only.append(label)
             continue
+        if at.get("kind") == STATE_KIND:   # machine state exists only on the box (the device's behaviour runs there)
+            boot_only.append(label)
+            continue
         try:
             ok = pred_ok(at, snap, nominal_kit(task, kit), state)
         except Exception:  # noqa: BLE001
@@ -996,6 +1058,11 @@ def check(task: dict) -> list[str]:
     names = [g.get("name") for g in gs]
     if len(set(names)) != len(names) or not all(names):
         errs.append("goals: every goal needs a unique name")
+    for g in gs:   # a goal named like the program clock refs: fine only when it IS that clock event (chain 2's style)
+        n = g.get("name")
+        if n in ("program_start", "program_end") and (g.get("at") or {}).get("kind") != "program":
+            errs.append(f"goal {n}: the name is reserved (a `during` from / to {n} reads the state model's program "
+                        "clock, not this goal): rename it, or make it {kind: program} itself")
     if not 2 <= len(gs) <= 80:
         errs.append(f"goals: {len(gs)} (a chain has 2-80 goals)")
     sl = stage_list(task)
@@ -1052,12 +1119,23 @@ def check(task: dict) -> list[str]:
             if f not in (rc.get("truth") or {}):
                 errs.append(f"goal {g.get('name')}: record field {f!r} has no truth (a value or {{'kit': 'a.b'}})")
             rd = (rc.get("reading") or {}).get(f)
-            if rd and not rd.get("truth") and (rd.get("at_goal") not in names or "/" not in str(rd.get("joint") or "")):
-                errs.append(f"goal {g.get('name')}: record reading {f!r} needs joint 'm/j' and at_goal (a goal)")
+            if rd and not rd.get("truth") and (rd.get("at_goal") not in names or
+                                               "/" not in str(rd.get("joint") or rd.get("state") or "")):
+                errs.append(f"goal {g.get('name')}: record reading {f!r} needs joint 'm/j' (or state 'm/attr') and "
+                            "at_goal (a goal)")
             elif rd and rd.get("at_goal") in names and names.index(rd["at_goal"]) > names.index(g["name"]):
                 errs.append(f"goal {g.get('name')}: record reading {f!r} is measured at a later goal")
         if not rc.get("tags"):
             errs.append(f"goal {g.get('name')}: record.tags is empty")
+    def _state_pred_errs(where, p):
+        if p.get("kind") == STATE_KIND and not (p.get("machine") and p.get("attr") and
+                                                 any(k in p for k in ("eq", "in", "min", "max"))):
+            errs.append(f"{where}: labdev_state needs machine, attr and eq | in | min / max")
+    for g in gs:
+        if g.get("at"):
+            _state_pred_errs(f"goal {g.get('name')}", g["at"])
+        for p in (g.get("during") or {}).get("all") or []:
+            _state_pred_errs(f"goal {g.get('name')} during", p)
     if not gs or not gs[-1].get("checks"):
         errs.append("the last goal needs end `checks` (the job's end state is read from the world)")
     stt = chain_cfg(task).get("state") or {}
@@ -1158,7 +1236,13 @@ def record_at(rc: dict, snap: dict, trace: list[dict], times: dict, kit: dict | 
             reading[f] = None   # the measuring event never happened: never measured
             continue
         sm = next((x for x in trace if float(x.get("t", 0.0)) >= t - 1e-9), None)
-        q = ((sm or {}).get("joint") or {}).get(rd["joint"])
+        if rd.get("state"):   # a device reading from machine STATE (balance reading_g, ...): the trace's state block
+            q = ((sm or {}).get("state") or {}).get(rd["state"])
+            if q is not None and not _num(q):
+                reading[f] = q   # a non-numeric state (a display text, a program state) compares as is
+                continue
+        else:
+            q = ((sm or {}).get("joint") or {}).get(rd["joint"])
         reading[f] = None if q is None else float(rd.get("scale", 1.0)) * float(q) + float(rd.get("offset", 0.0))
     out = record_check(rec, reading, truth, rc.get("fields") or {})
     return {**out, "record": rec, "reading": {k: _r(v, 5) if _num(v) else v for k, v in reading.items()}, "truth": truth}

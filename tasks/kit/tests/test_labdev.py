@@ -11,7 +11,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:   # the devices' judges need numpy (the lab tree's python / Orb venv); the stdlib CI python skips
+    raise unittest.SkipTest("numpy not installed: needs the lab tree's python (Orb venv)") from None
 
 from tasks.kit import labdev as LD
 from tasks.kit.labdev import balance as BAL
