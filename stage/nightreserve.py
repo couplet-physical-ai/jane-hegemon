@@ -7,6 +7,13 @@ favour short episodes). Off outside nights: then every job fills every lane exac
 
 - In flight: RUN/night-slots.json `running` has an entry whose pid is alive (stage/round.py night_slot holds it for
   the whole night: Jane's coding, every rehearsal, the repeats). RUN = the job's `run_dir`.
+- Handover (jh-l12-handover, Dec 1): with no night in flight but a night of the run queued for a slot (`queue`, a live
+  pid), the reserve holds too (nights_reserved). Serial nights hand the slot over by polling: night j frees it and the
+  next queued night takes it at its own next poll, up to SLOT_POLL_S (30 s) later; without this, a waiting non-night
+  job dispatching in that gap took the lanes night j's rehearsal had just freed (2 cells per lane, ~30 min) and the
+  next night's first send found more than N - R of them busy. So the reserve holds for the whole nights phase: from
+  the first night's slot to the end of the last night anyone has queued. A dead round's entries hold nothing (the
+  same live-pid test), and with a night in flight the queued ones change nothing (its pool as before).
 - Scope: jobs of a lineage run dir runs/lineage-N with N >= FROM_LINEAGE (12), Isaac backend, not a night job (phase
   `rehearse`: a night's rehearsal legs, its cache-miss old leg and its repeats), not the reference arm
   (JH_REFERENCE_ARM_BOXES) and not scripts/rehearse.py (JH_REHEARSE_BOXES): those keep their behaviour exactly.
@@ -119,6 +126,21 @@ def nights_in_flight(run_dir) -> list[dict]:
         if isinstance(v, dict) and _alive(v.get("pid")):
             out.append({"key": key, "k": int(v.get("k") or 0), "pid": v.get("pid"), "ts": v.get("ts")})
     return out
+
+
+def nights_reserved(run_dir) -> list[dict]:
+    """The nights the reserve holds lanes for: those in flight (nights_in_flight, exactly as before); with none in flight,
+    the nights queued for a slot whose pid is alive, each marked `queued` (the handover gap between two serial nights,
+    module doc). [] outside every nights phase."""
+    run = nights_in_flight(run_dir)
+    if run:
+        return run
+    try:
+        s = json.loads((Path(str(run_dir)) / "night-slots.json").read_text())
+    except (OSError, ValueError, TypeError):
+        return []
+    return [{"key": key, "k": int(v.get("k") or 0), "pid": v.get("pid"), "ts": v.get("ts"), "queued": True}
+            for key, v in sorted(((s or {}).get("queue") or {}).items()) if isinstance(v, dict) and _alive(v.get("pid"))]
 
 
 def in_scope(job: dict, rehearse_tag: str | None, reference_tag: str | None) -> bool:

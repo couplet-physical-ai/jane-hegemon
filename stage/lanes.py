@@ -1543,7 +1543,7 @@ class JobRun:
         self.marked_first = False                 # `lanes_first`: this first job is in first_waiting_path()
         self.cellpkg = CP.on()                    # D108 rule 7 (exam task_packages): a lane holds cells of one task
         self.nr_ctx: dict | None = None           # night lane reserve (stage/nightreserve.py): this dispatch's context
-        self.nr_held = False                      # ... this job is held back by it now (one log line / record per wait)
+        self.nr_held: tuple | bool = False        # ... held back by it now: (nights, handover) (one line per wait + set)
         self.nr_recorded = False                  # ... a night job's first dispatch is recorded (S4)
         self.nr_mark = NR.mark(self.job, rehearsal_tag(), reference_tag())   # ... its ledger entries' `night` (None: none)
 
@@ -2384,14 +2384,16 @@ class JobRun:
     # night lane reserve (overseer ruling 2, lineage 12+; stage/nightreserve.py) ------------------------------------
     def _night_reserve(self, boxes: dict) -> dict | None:
         """This non-night job's reserve context now: {pool, n, r, outside, R, kinds, nights}, or None (out of scope, off,
-        or no night of its lineage in flight: the dispatch is exactly the old one). The pool: the boxes of the in-flight
-        nights' rehearsal kind (every box without gpu_kinds), not starved; n: their lanes_fit (re-read every dispatch)."""
+        or no night of its lineage in flight or queued: the dispatch is exactly the old one). The pool: the boxes of the
+        in-flight nights' rehearsal kind (none in flight: the queued nights', NR.nights_reserved: the handover between
+        two serial nights; `handover` True) (every box without gpu_kinds), not starved; n: their lanes_fit (re-read every
+        dispatch)."""
         if not NR.in_scope(self.job, rehearsal_tag(), reference_tag()):
             return None
         cfg = NR.config(fleet_dir())
         if cfg["off"]:
             return None
-        nights = NR.nights_in_flight(self.job.get("run_dir"))
+        nights = NR.nights_reserved(self.job.get("run_dir"))
         if not nights:
             return None
         kinds = {GK.rehearsal_kind(self.gk_exam, x["k"]) for x in nights} if self.gk_exam is not None else set()
@@ -2405,7 +2407,8 @@ class JobRun:
             if int(b.get("lanes_ours") or 0) > 0:
                 outside[bid] = int(b["lanes_ours"])
         return {"pool": sorted(pool), "n": n, "r": min(int(cfg["lanes"]), n), "R": int(cfg["lanes"]), "outside": outside,
-                "kinds": sorted(kinds), "nights": [x["key"] for x in nights]}
+                "kinds": sorted(kinds), "nights": [x["key"] for x in nights],
+                "handover": all(x.get("queued") for x in nights)}
 
     def _apply_night_reserve(self, boxes: dict, led: dict, avail: dict) -> int:
         """Trim this dispatch's free pool lanes to the room the reserve leaves (n - r - other jobs' pool lanes), the
@@ -2430,18 +2433,21 @@ class JobRun:
         return have - room
 
     def _note_reserve_held(self, n_held: int, n_todo: int) -> None:
-        """Once per wait: a log line and a `held` record (RUN/night-reserve.jsonl)."""
-        if self.nr_held:
-            return
-        self.nr_held = True
+        """Once per wait and per set of nights it holds for (a handover gap, `handover` True, is its own line): a log line
+        and a `held` record (RUN/night-reserve.jsonl)."""
         nr = self.nr_ctx or {}
+        key = (tuple(nr.get("nights") or ()), bool(nr.get("handover")))
+        if self.nr_held == key:
+            return
+        self.nr_held = key
         log(f"{self.id}: night lane reserve: {nr.get('r')} of {nr.get('n')} lanes of kind {','.join(nr.get('kinds') or ['*'])} "
             f"kept for the night ({', '.join(nr.get('nights') or [])}); {n_held} lane(s) held back, {n_todo} cells wait")
         NR.record(self.job.get("run_dir"), {"event": "held", "job": self.id, "phase": self.job.get("phase"),
                                            "arm": self.job.get("arm"), "candidate": self.job.get("candidate"),
                                            "held_back": int(n_held), "cells": int(n_todo), "n_pool": nr.get("n"),
                                            "r": nr.get("r"), "R": nr.get("R"), "kinds": nr.get("kinds"),
-                                           "nights": nr.get("nights")}, t=self.now())
+                                           "nights": nr.get("nights"), "handover": bool(nr.get("handover"))},
+                  t=self.now())
 
     def _record_night_dispatch(self, boxes: dict, led: dict, n_todo: int) -> None:
         """S4 (i): a night job's first dispatch (the rehearsal send): its pool's lanes free / held by night jobs / held by
