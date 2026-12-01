@@ -22,9 +22,9 @@
  "family": 9,
  "l13_family": "F02",
  "title": "Go / no-go gauge: seat the test cube in the GO slot; it goes to PASS if it seats, to FAIL if it will not",
- "setting": "Materials test lab, dimension check bench: a receiving shelf with a green PASS square, a grey go / no-go slot gauge block (GO pocket 52.5 mm), a red FAIL tray.",
+ "setting": "Materials test lab, dimension check bench: a receiving shelf with a green PASS square, a grey go / no-go slot gauge block (GO pocket 53.5 mm), a red FAIL tray.",
  "objects": [
-  "one 50 mm dense refractory test cube (blue tag 1); in v:oversize a 53 mm cube",
+  "one 50 mm dense refractory test cube (blue tag 1); in v:oversize a 54 mm cube",
   "go / no-go gauge block",
   "red FAIL tray",
   "green PASS square on the shelf"
@@ -34,7 +34,7 @@
  "challenges": [
   {
    "condition": "v:oversize",
-   "what": "the cube is 3 mm oversize: it will not seat; it goes to the FAIL tray (kit:alternate)"
+   "what": "the cube is 4 mm oversize: it will not seat; it goes to the FAIL tray (kit:alternate)"
   },
   {
    "condition": "v:jam",
@@ -112,7 +112,7 @@
    "stages": [
     {
      "name": "gauge",
-     "routine": "tasks.kit.routine:PickPlace",
+     "routine": "tasks.kit.labhandle:PrecisePickPlace",
      "cfg": {
       "grip_depth": 0.02,
       "retries": 2,
@@ -123,6 +123,11 @@
        "cube_a",
        "cube_c"
       ],
+      "precise": {
+       "widen": 0.03,
+       "max_shift_m": 0.015,
+       "settle_s": 0.5
+      },
       "target": {
        "name": "cube_a",
        "size": [
@@ -202,7 +207,7 @@
         },
         "place": {
          "center": [
-          0.44,
+          0.445,
           0.235
          ],
          "half": [
@@ -217,7 +222,7 @@
         },
         "place_check": {
          "center": [
-          0.44,
+          0.445,
           0.235
          ],
          "half": [
@@ -395,9 +400,9 @@
        "object": "cube_c",
        "region": {
         "center": [
-         0.44,
+         0.445,
          0.235,
-         0.8185
+         0.819
         ],
         "half": [
          0.03,
@@ -419,9 +424,9 @@
        "object": "cube_c",
        "region": {
         "center": [
-         0.44,
+         0.445,
          0.235,
-         0.8185
+         0.819
         ],
         "half": [
          0.03,
@@ -691,8 +696,8 @@
  "dressing_local": true,
  "dressing_level": 1,
  "scene_sha256": {
-  "mjcf": "b6543cd1d54bbddc4f027510e5d6a5be2efb4dbfa154e704360d33f84fecbaa4",
-  "usd": "25ef611d889ea329842dffd60951cb72a0b2b04ba5ef94272a78aa1eec90fef7",
-  "isaac": "b4d9f5db99290a84f093b67d1762dfb79db21f34134bcb161b26ae2826e18b75"
+  "mjcf": "bda878d57fdcf4ce3d0bccc513fa0ddc758ea0c83b25678148e1fd3338f18740",
+  "usd": "e22de1e15a3d653680fa2df27b9d868d4d5e19fc30d00420f4119581288b57aa",
+  "isaac": "d11d7d43967561e96cb980c44a192187e229a59ffd6451ef9a0a1defee6647c7"
  }
 }

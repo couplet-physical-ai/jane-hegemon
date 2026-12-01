@@ -164,7 +164,7 @@
     },
     "place": {
      "center": [
-      0.44,
+      0.445,
       0.235
      ],
      "half": [
@@ -179,7 +179,7 @@
     },
     "place_check": {
      "center": [
-      0.44,
+      0.445,
       0.235
      ],
      "half": [
@@ -353,7 +353,7 @@
   },
   "place": {
    "center": [
-    0.44,
+    0.445,
     0.235
    ],
    "half": [
@@ -368,7 +368,7 @@
   },
   "place_check": {
    "center": [
-    0.44,
+    0.445,
     0.235
    ],
    "half": [
@@ -438,7 +438,7 @@
     "object": "cube_d",
     "region": {
      "center": [
-      0.44,
+      0.445,
       0.235,
       0.817
      ],
@@ -788,8 +788,8 @@
  "dressing_local": true,
  "dressing_level": 1,
  "scene_sha256": {
-  "mjcf": "be775f9ce5fbdce3ba7f232dc32155e7e5ea8eadbe0ffaaaf0c756979a48c1eb",
-  "usd": "39c6a120da4173b28f5d0a1c4507b8664ba3c913300d303a65749b8cfa0c5107",
-  "isaac": "52d1d14b976ce91599254294418d7feb058cf599cd34a2fb9aed99bde6f957c0"
+  "mjcf": "f5453b132477e1be318af6332b907b5696c374ce2d5dcd7d5a7b3461b0cb5f5a",
+  "usd": "1996b8d1902169212aa1cc94551c2c97c090435488c7256dafb31c3a32d118ae",
+  "isaac": "da1efb4d170f30db9e6f8db35fc0377b2c5345cf9efa87f6592992583cd85108"
  }
 }

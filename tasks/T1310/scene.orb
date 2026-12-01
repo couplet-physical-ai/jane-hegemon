@@ -320,18 +320,18 @@ part "staging_row" {
 # reject tray (red card): damaged specimens, not tested
 part "reject_tray" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.08000, 0.08000, 0.00600] m at = [0.44000, 0.23500, 0.78900] m color = "#5b6167" }   # tray floor
-  collision "box" { size = [0.08000, 0.08000, 0.00600] m at = [0.44000, 0.23500, 0.78900] m }
-  visual "box" { size = [0.01000, 0.08000, 0.03000] m at = [0.40500, 0.23500, 0.80700] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.08000, 0.03000] m at = [0.40500, 0.23500, 0.80700] m }
-  visual "box" { size = [0.06000, 0.01000, 0.03000] m at = [0.44000, 0.20000, 0.80700] m color = "#5b6167" }
-  collision "box" { size = [0.06000, 0.01000, 0.03000] m at = [0.44000, 0.20000, 0.80700] m }
-  visual "box" { size = [0.01000, 0.08000, 0.03000] m at = [0.47500, 0.23500, 0.80700] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.08000, 0.03000] m at = [0.47500, 0.23500, 0.80700] m }
-  visual "box" { size = [0.06000, 0.01000, 0.03000] m at = [0.44000, 0.27000, 0.80700] m color = "#5b6167" }
-  collision "box" { size = [0.06000, 0.01000, 0.03000] m at = [0.44000, 0.27000, 0.80700] m }
-  visual "box" { size = [0.00060, 0.03600, 0.01600] m at = [0.39970, 0.23500, 0.80700] m color = "#f2f1ec" }   # label card
-  visual "box" { size = [0.00040, 0.03000, 0.00500] m at = [0.39930, 0.23500, 0.80900] m color = "#b8322a" }   # label band
+  visual "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.44500, 0.23500, 0.78900] m color = "#5b6167" }   # tray floor
+  collision "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.44500, 0.23500, 0.78900] m }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40250, 0.23500, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40250, 0.23500, 0.80200] m }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.19250, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.19250, 0.80200] m }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.48750, 0.23500, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.48750, 0.23500, 0.80200] m }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.27750, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.27750, 0.80200] m }
+  visual "box" { size = [0.00060, 0.04500, 0.01600] m at = [0.39720, 0.23500, 0.80200] m color = "#f2f1ec" }   # label card
+  visual "box" { size = [0.00040, 0.03750, 0.00500] m at = [0.39680, 0.23500, 0.80400] m color = "#b8322a" }   # label band
 }
 
 # cube_a: 50 mm dense refractory cube, 0.325 kg
