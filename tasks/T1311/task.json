@@ -53,7 +53,7 @@
    "cube_a": {
     "at": [
      0.35,
-     0.15,
+     0.155,
      0.831
     ],
     "yaw_deg": 0,
@@ -77,7 +77,7 @@
       "absent": false,
       "at": [
        0.35,
-       0.15,
+       0.155,
        0.8325
       ],
       "yaw_deg": 0,
@@ -145,7 +145,7 @@
       "pick": {
        "center": [
         0.35,
-        0.15
+        0.155
        ],
        "half": [
         0.035,
@@ -163,7 +163,7 @@
         0.004
        ],
        "surface_z": 0.798,
-       "drop_clear": 0.006,
+       "drop_clear": 0.011,
        "item_yaw_deg": [
         0
        ]
@@ -207,8 +207,8 @@
         },
         "place": {
          "center": [
-          0.445,
-          0.235
+          0.45,
+          0.24
          ],
          "half": [
           0.008,
@@ -222,8 +222,8 @@
         },
         "place_check": {
          "center": [
-          0.445,
-          0.235
+          0.45,
+          0.24
          ],
          "half": [
           0.03,
@@ -278,7 +278,7 @@
       "place": {
        "center": [
         0.41,
-        0.15
+        0.155
        ],
        "half": [
         0.006,
@@ -293,7 +293,7 @@
       "place_check": {
        "center": [
         0.41,
-        0.15
+        0.155
        ],
        "half": [
         0.03,
@@ -345,7 +345,7 @@
      "region": {
       "center": [
        0.41,
-       0.15,
+       0.155,
        0.831
       ],
       "half": [
@@ -363,7 +363,7 @@
       "region": {
        "center": [
         0.41,
-        0.15,
+        0.155,
         0.831
        ],
        "half": [
@@ -400,8 +400,8 @@
        "object": "cube_c",
        "region": {
         "center": [
-         0.445,
-         0.235,
+         0.45,
+         0.24,
          0.819
         ],
         "half": [
@@ -424,8 +424,8 @@
        "object": "cube_c",
        "region": {
         "center": [
-         0.445,
-         0.235,
+         0.45,
+         0.24,
          0.819
         ],
         "half": [
@@ -696,8 +696,8 @@
  "dressing_local": true,
  "dressing_level": 1,
  "scene_sha256": {
-  "mjcf": "bda878d57fdcf4ce3d0bccc513fa0ddc758ea0c83b25678148e1fd3338f18740",
-  "usd": "e22de1e15a3d653680fa2df27b9d868d4d5e19fc30d00420f4119581288b57aa",
-  "isaac": "d11d7d43967561e96cb980c44a192187e229a59ffd6451ef9a0a1defee6647c7"
+  "mjcf": "381983d46eb782e9d6588045364ab7cf61d41425fd7cdb4788bb672b86ffacd8",
+  "usd": "29d28149bdc19f5ed1232fc60b4e2b98d83ebeaac212afaadfa98d4c703127a0",
+  "isaac": "ea78cec2b46c18caa126dceb639754f03afa82f33b892f3e1bb3d86cf3aa251e"
  }
 }

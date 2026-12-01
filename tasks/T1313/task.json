@@ -24,7 +24,7 @@
  "title": "Leads to the logger: seat each thermocouple plug in the logger channel of its colour",
  "setting": "Materials test lab, furnace bench logger: an 8-channel data logger with a 3-jack strip (red, green, blue dots), a probe-stand rail with three parked thermocouple plugs, an amber returns tray.",
  "objects": [
-  "three rigid type-K connector plugs 20 x 14 x 40 mm (red, green, blue; the leads are drawn only)",
+  "three rigid type-K connector plugs 28 x 12 x 45 mm (enlarged to the kit grasp scale; red, green, blue; the leads are drawn only)",
   "probe-stand rail (4 slots)",
   "logger jack strip (3 channels)",
   "amber returns tray"
@@ -52,25 +52,25 @@
   "items": {
    "plug_1": {
     "at": [
-     0.376,
+     0.364,
      0.305,
-     0.82
+     0.8165
     ],
     "yaw_deg": 0
    },
    "plug_2": {
     "at": [
-     0.412,
+     0.408,
      0.305,
-     0.82
+     0.8165
     ],
     "yaw_deg": 0
    },
    "plug_3": {
     "at": [
-     0.448,
+     0.452,
      0.305,
-     0.82
+     0.8165
     ],
     "yaw_deg": 0
    },
@@ -86,7 +86,7 @@
       "at": [
        0.4,
        0.235,
-       0.825
+       0.8215
       ],
       "yaw_deg": 0
      }
@@ -96,9 +96,9 @@
     "items": {
      "plug_3": {
       "at": [
-       0.484,
+       0.496,
        0.305,
-       0.82
+       0.8165
       ],
       "yaw_deg": 0
      }
@@ -112,9 +112,9 @@
     "target": {
      "name": "plug_1",
      "size": [
-      0.02,
-      0.014,
-      0.04
+      0.028,
+      0.012,
+      0.045
      ],
      "mass": 0.012,
      "mu": 0.6,
@@ -124,25 +124,25 @@
     },
     "pick": {
      "center": [
-      0.376,
+      0.364,
       0.305
      ],
      "half": [
       0.012,
       0.012
      ],
-     "surface_z": 0.8
+     "surface_z": 0.794
     },
     "place": {
      "center": [
-      0.364,
+      0.356,
       0.235
      ],
      "half": [
       0.003,
       0.003
      ],
-     "surface_z": 0.8,
+     "surface_z": 0.794,
      "drop_clear": 0.011,
      "item_yaw_deg": [
       0
@@ -150,14 +150,14 @@
     },
     "place_check": {
      "center": [
-      0.364,
+      0.356,
       0.235
      ],
      "half": [
-      0.011000000000000001,
-      0.009000000000000001
+      0.015000000000000001,
+      0.008
      ],
-     "surface_z": 0.8
+     "surface_z": 0.794
     },
     "say": "plug 1 into logger channel 1"
    },
@@ -165,9 +165,9 @@
     "target": {
      "name": "plug_2",
      "size": [
-      0.02,
-      0.014,
-      0.04
+      0.028,
+      0.012,
+      0.045
      ],
      "mass": 0.012,
      "mu": 0.6,
@@ -177,14 +177,14 @@
     },
     "pick": {
      "center": [
-      0.412,
+      0.408,
       0.305
      ],
      "half": [
       0.012,
       0.012
      ],
-     "surface_z": 0.8
+     "surface_z": 0.794
     },
     "place": {
      "center": [
@@ -195,7 +195,7 @@
       0.003,
       0.003
      ],
-     "surface_z": 0.8,
+     "surface_z": 0.794,
      "drop_clear": 0.011,
      "item_yaw_deg": [
       0
@@ -208,10 +208,10 @@
       0.235
      ],
      "half": [
-      0.011000000000000001,
-      0.009000000000000001
+      0.015000000000000001,
+      0.008
      ],
-     "surface_z": 0.8
+     "surface_z": 0.794
     },
     "say": "plug 2 into logger channel 2"
    },
@@ -219,9 +219,9 @@
     "target": {
      "name": "plug_3",
      "size": [
-      0.02,
-      0.014,
-      0.04
+      0.028,
+      0.012,
+      0.045
      ],
      "mass": 0.012,
      "mu": 0.6,
@@ -231,25 +231,25 @@
     },
     "pick": {
      "center": [
-      0.448,
+      0.452,
       0.305
      ],
      "half": [
       0.012,
       0.012
      ],
-     "surface_z": 0.8
+     "surface_z": 0.794
     },
     "place": {
      "center": [
-      0.436,
+      0.444,
       0.235
      ],
      "half": [
       0.003,
       0.003
      ],
-     "surface_z": 0.8,
+     "surface_z": 0.794,
      "drop_clear": 0.011,
      "item_yaw_deg": [
       0
@@ -257,14 +257,14 @@
     },
     "place_check": {
      "center": [
-      0.436,
+      0.444,
       0.235
      ],
      "half": [
-      0.011000000000000001,
-      0.009000000000000001
+      0.015000000000000001,
+      0.008
      ],
-     "surface_z": 0.8
+     "surface_z": 0.794
     },
     "say": "plug 3 into logger channel 3"
    }
@@ -272,9 +272,9 @@
   "target": {
    "name": "plug_1",
    "size": [
-    0.02,
-    0.014,
-    0.04
+    0.028,
+    0.012,
+    0.045
    ],
    "mass": 0.012,
    "mu": 0.6,
@@ -284,25 +284,25 @@
   },
   "pick": {
    "center": [
-    0.376,
+    0.364,
     0.305
    ],
    "half": [
     0.012,
     0.012
    ],
-   "surface_z": 0.8
+   "surface_z": 0.794
   },
   "place": {
    "center": [
-    0.364,
+    0.356,
     0.235
    ],
    "half": [
     0.003,
     0.003
    ],
-   "surface_z": 0.8,
+   "surface_z": 0.794,
    "drop_clear": 0.011,
    "item_yaw_deg": [
     0
@@ -310,14 +310,14 @@
   },
   "place_check": {
    "center": [
-    0.364,
+    0.356,
     0.235
    ],
    "half": [
-    0.011000000000000001,
-    0.009000000000000001
+    0.015000000000000001,
+    0.008
    ],
-   "surface_z": 0.8
+   "surface_z": 0.794
   },
   "grip_depth": 0.012,
   "retries": 2,
@@ -357,12 +357,12 @@
     "object": "plug_1",
     "slots": [
      [
-      0.364,
+      0.356,
       0.235
      ]
     ],
-    "floor_z": 0.8,
-    "height": 0.04,
+    "floor_z": 0.794,
+    "height": 0.045,
     "tol_xy": 0.005,
     "tol_z": 0.004,
     "max_tilt_deg": 8
@@ -377,8 +377,8 @@
       0.235
      ]
     ],
-    "floor_z": 0.8,
-    "height": 0.04,
+    "floor_z": 0.794,
+    "height": 0.045,
     "tol_xy": 0.005,
     "tol_z": 0.004,
     "max_tilt_deg": 8
@@ -389,12 +389,12 @@
     "object": "plug_3",
     "slots": [
      [
-      0.436,
+      0.444,
       0.235
      ]
     ],
-    "floor_z": 0.8,
-    "height": 0.04,
+    "floor_z": 0.794,
+    "height": 0.045,
     "tol_xy": 0.005,
     "tol_z": 0.004,
     "max_tilt_deg": 8
@@ -675,8 +675,8 @@
  "dressing_local": true,
  "dressing_level": 1,
  "scene_sha256": {
-  "mjcf": "749ceda38873239e776c9d7e5c9646518813557e9c71980505ccbcfb9abe277c",
-  "usd": "e213d998a7d3ee65452fd425fe3adb21cfc55015d0b5913591319d5ba1b4d702",
-  "isaac": "d403ec6f23b46df34bfd4d14ec2161dafdd1f910da9d6dcb0571e38b2873be47"
+  "mjcf": "e2339c53e000a969ccd305a838f3f21ec6c6926d5ba9aeafc486f7330de3efcf",
+  "usd": "1a8bb710d4366bf74ece5036dd73bdfefe9b5bb2383ee0eb4d36ec3b81e566aa",
+  "isaac": "8dd388f6cde9d9bfb8f49104a8e79f95afeffd1660877f38c648c078b98619f7"
  }
 }

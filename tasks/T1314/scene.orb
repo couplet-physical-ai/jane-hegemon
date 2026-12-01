@@ -295,26 +295,26 @@ part "upholstery_store" {
 # receiving shelf: a 20 mm riser block (no lip: a lip met the cubes' footprint)
 part "recv_shelf" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.12500, 0.12000, 0.02000] m at = [0.38000, 0.11750, 0.79600] m color = "#6f6a62" }   # riser
-  collision "box" { size = [0.12500, 0.12000, 0.02000] m at = [0.38000, 0.11750, 0.79600] m }
+  visual "box" { size = [0.12500, 0.13000, 0.02000] m at = [0.38000, 0.11750, 0.79600] m color = "#6f6a62" }   # riser
+  collision "box" { size = [0.12500, 0.13000, 0.02000] m at = [0.38000, 0.11750, 0.79600] m }
   visual "box" { size = [0.00060, 0.05000, 0.00800] m at = [0.31720, 0.11750, 0.79600] m color = "#2f6fb0" }   # label band
 }
 
 # inspection pad: three numbered squares on the riser
 part "inspection_pad" {
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3500, 0.0850, 0.8063] m color = "#d8d8d0" }   # square
-  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3500, 0.0850, 0.8064] m color = "#1e1f21" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.0850, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4100, 0.0850, 0.8063] m color = "#d8d8d0" }
-  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4100, 0.0850, 0.8064] m color = "#1e1f21" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3840, 0.0820, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3840, 0.0880, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3500, 0.1500, 0.8063] m color = "#d8d8d0" }
-  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3500, 0.1500, 0.8064] m color = "#1e1f21" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.1440, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.1500, 0.8066] m color = "#d8d8d0" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.1560, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3500, 0.0800, 0.8063] m color = "#d8d8d0" }   # square
+  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3500, 0.0800, 0.8064] m color = "#1e1f21" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.0800, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4100, 0.0800, 0.8063] m color = "#d8d8d0" }
+  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4100, 0.0800, 0.8064] m color = "#1e1f21" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3840, 0.0770, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3840, 0.0830, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3500, 0.1550, 0.8063] m color = "#d8d8d0" }
+  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3500, 0.1550, 0.8064] m color = "#1e1f21" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.1490, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.1550, 0.8066] m color = "#d8d8d0" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.1610, 0.8066] m color = "#d8d8d0" }
 }
 
 # PASS bin (green card): sound specimens
@@ -337,18 +337,18 @@ part "pass_bin" {
 # FAIL bin (red card): cracked or spalled specimens
 part "fail_bin" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.09500, 0.12000, 0.00600] m at = [0.44600, 0.24000, 0.78900] m color = "#5b6167" }   # tray floor
-  collision "box" { size = [0.09500, 0.12000, 0.00600] m at = [0.44600, 0.24000, 0.78900] m }
-  visual "box" { size = [0.01000, 0.12000, 0.02000] m at = [0.40350, 0.24000, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.12000, 0.02000] m at = [0.40350, 0.24000, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44600, 0.18500, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44600, 0.18500, 0.80200] m }
-  visual "box" { size = [0.01000, 0.12000, 0.02000] m at = [0.48850, 0.24000, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.12000, 0.02000] m at = [0.48850, 0.24000, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44600, 0.29500, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44600, 0.29500, 0.80200] m }
-  visual "box" { size = [0.00060, 0.06000, 0.01600] m at = [0.39820, 0.24000, 0.80200] m color = "#f2f1ec" }   # label card
-  visual "box" { size = [0.00040, 0.05000, 0.00500] m at = [0.39780, 0.24000, 0.80400] m color = "#b8322a" }   # label band
+  visual "box" { size = [0.09500, 0.12000, 0.00600] m at = [0.44600, 0.24500, 0.78900] m color = "#5b6167" }   # tray floor
+  collision "box" { size = [0.09500, 0.12000, 0.00600] m at = [0.44600, 0.24500, 0.78900] m }
+  visual "box" { size = [0.01000, 0.12000, 0.02000] m at = [0.40350, 0.24500, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.12000, 0.02000] m at = [0.40350, 0.24500, 0.80200] m }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44600, 0.19000, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44600, 0.19000, 0.80200] m }
+  visual "box" { size = [0.01000, 0.12000, 0.02000] m at = [0.48850, 0.24500, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.12000, 0.02000] m at = [0.48850, 0.24500, 0.80200] m }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44600, 0.30000, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44600, 0.30000, 0.80200] m }
+  visual "box" { size = [0.00060, 0.06000, 0.01600] m at = [0.39820, 0.24500, 0.80200] m color = "#f2f1ec" }   # label card
+  visual "box" { size = [0.00040, 0.05000, 0.00500] m at = [0.39780, 0.24500, 0.80400] m color = "#b8322a" }   # label band
 }
 
 # cube_1: fired 50 mm refractory cube, 0.325 kg
@@ -411,10 +411,10 @@ fn t1314_scene() -> scene {
     instance(part.inspection_pad, id = "inspection_pad", at = [0, 0, 0] m, body = "static"),
     instance(part.pass_bin, id = "pass_bin", at = [0, 0, 0] m, body = "static"),
     instance(part.fail_bin, id = "fail_bin", at = [0, 0, 0] m, body = "static"),
-    instance(part.cube_1, id = "cube_1", at = [0.3500, 0.0850, 0.8310] m, body = "dynamic"),
-    instance(part.cube_2, id = "cube_2", at = [0.4100, 0.0850, 0.8310] m, body = "dynamic"),
-    instance(part.cube_3, id = "cube_3", at = [0.3500, 0.1500, 0.8310] m, body = "dynamic"),
-    instance(part.fragment, id = "fragment", at = [0.4460, 0.2150, 0.8045] m, body = "dynamic"),
+    instance(part.cube_1, id = "cube_1", at = [0.3500, 0.0800, 0.8310] m, body = "dynamic"),
+    instance(part.cube_2, id = "cube_2", at = [0.4100, 0.0800, 0.8310] m, body = "dynamic"),
+    instance(part.cube_3, id = "cube_3", at = [0.3500, 0.1550, 0.8310] m, body = "dynamic"),
+    instance(part.fragment, id = "fragment", at = [0.4460, 0.2200, 0.8045] m, body = "dynamic"),
     label = "materials test lab inspection bench",
   )
 }

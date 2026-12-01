@@ -295,8 +295,8 @@ part "upholstery_store" {
 # receiving shelf: a 20 mm riser block
 part "recv_shelf" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.12500, 0.13000, 0.02000] m at = [0.38000, 0.11750, 0.79600] m color = "#6f6a62" }   # riser
-  collision "box" { size = [0.12500, 0.13000, 0.02000] m at = [0.38000, 0.11750, 0.79600] m }
+  visual "box" { size = [0.12500, 0.14500, 0.02000] m at = [0.38000, 0.11750, 0.79600] m color = "#6f6a62" }   # riser
+  collision "box" { size = [0.12500, 0.14500, 0.02000] m at = [0.38000, 0.11750, 0.79600] m }
   visual "box" { size = [0.00060, 0.05000, 0.00800] m at = [0.31720, 0.11750, 0.79600] m color = "#2f6fb0" }   # label band
 }
 
@@ -327,18 +327,18 @@ part "gauge" {
 # reject tray (chipped or oversize: not fired)
 part "reject_tray" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.44500, 0.23500, 0.78900] m color = "#5b6167" }   # tray floor
-  collision "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.44500, 0.23500, 0.78900] m }
-  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40250, 0.23500, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40250, 0.23500, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.19250, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.19250, 0.80200] m }
-  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.48750, 0.23500, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.48750, 0.23500, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.27750, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.27750, 0.80200] m }
-  visual "box" { size = [0.00060, 0.04500, 0.01600] m at = [0.39720, 0.23500, 0.80200] m color = "#f2f1ec" }   # label card
-  visual "box" { size = [0.00040, 0.03750, 0.00500] m at = [0.39680, 0.23500, 0.80400] m color = "#b8322a" }   # label band
+  visual "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.45000, 0.24000, 0.78900] m color = "#5b6167" }   # tray floor
+  collision "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.45000, 0.24000, 0.78900] m }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40750, 0.24000, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40750, 0.24000, 0.80200] m }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45000, 0.19750, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45000, 0.19750, 0.80200] m }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.49250, 0.24000, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.49250, 0.24000, 0.80200] m }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45000, 0.28250, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45000, 0.28250, 0.80200] m }
+  visual "box" { size = [0.00060, 0.04500, 0.01600] m at = [0.40220, 0.24000, 0.80200] m color = "#f2f1ec" }   # label card
+  visual "box" { size = [0.00040, 0.03750, 0.00500] m at = [0.40180, 0.24000, 0.80400] m color = "#b8322a" }   # label band
 }
 
 # box furnace (lot L1 tasks.kit.matlab_parts.furnace, lintel off, short bolt)
@@ -572,10 +572,10 @@ fn t1302_scene() -> scene {
     instance(part.tag_dispenser, id = "tag_dispenser", at = [0, 0, 0] m, body = "static"),
     instance(part.furnace_door, id = "furnace_door", at = [0.3915, -0.2100, 0.8785] m, body = "dynamic"),
     instance(part.furnace_bolt, id = "furnace_bolt", at = [0.3760, -0.0790, 0.8800] m, body = "dynamic"),
-    instance(part.cube_a, id = "cube_a", at = [0.3500, 0.1500, 0.8310] m, body = "dynamic"),
-    instance(part.cube_b, id = "cube_b", at = [0.4100, 0.1500, 0.8310] m, body = "dynamic"),
-    instance(part.cube_c, id = "cube_c", at = [0.3500, 0.0850, 0.8330] m, body = "dynamic"),
-    instance(part.cube_d, id = "cube_d", at = [0.4100, 0.0850, 0.8310] m, body = "dynamic"),
+    instance(part.cube_a, id = "cube_a", at = [0.3500, 0.1550, 0.8310] m, body = "dynamic"),
+    instance(part.cube_b, id = "cube_b", at = [0.4100, 0.1550, 0.8310] m, body = "dynamic"),
+    instance(part.cube_c, id = "cube_c", at = [0.3500, 0.0800, 0.8330] m, body = "dynamic"),
+    instance(part.cube_d, id = "cube_d", at = [0.4100, 0.0800, 0.8310] m, body = "dynamic"),
     instance(part.old_setter, id = "old_setter", at = [0.4500, -0.1750, 0.8880] m, body = "dynamic"),
     instance(part.tag_a, id = "tag_a", at = [0.3655, 0.3050, 0.8165] m, body = "dynamic"),
     instance(part.tag_b, id = "tag_b", at = [0.4085, 0.3050, 0.8165] m, body = "dynamic"),
