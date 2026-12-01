@@ -163,11 +163,10 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
         rg = {"boxes": rod}
         rg.update(mass_props(rod))
         far = cy_free - s * (rod_l / 2)                    # the rod's outer end (away from the door), free
-        st.append(_box([0.024, 0.006, 0.030], [bx + 0.004, far - s * 0.004, bz], "#8a8f94", cm="bolt free stop"))
-        for dz in (-1, 1):
-            st.append(_box([0.024, 0.030, 0.004], [bx + 0.004, far + s * 0.020, bz + dz * (rod_s / 2 + 0.003)], "#8a8f94",
-                           cm="bolt guide strap"))
-        st.append(_box([0.006, 0.036, 0.034], [bx + rod_s / 2 + 0.005, far + s * 0.020, bz], "#8a8f94",
+        # the free stop: a low block at the rod's outer end (no guide straps: the prismatic joint holds the rod on its
+        # line; nothing near the knob stands as high, so the pole camera's top band sees the knob alone)
+        st.append(_box([0.020, 0.006, rod_s + 0.004], [bx, far - s * 0.004, bz], "#8a8f94", cm="bolt free stop"))
+        st.append(_box([0.006, 0.030, rod_s + 0.004], [bx + rod_s / 2 + 0.004, far + s * 0.012, bz], "#8a8f94",
                        cm="bolt back plate (on the carcass side's front)"))
         free_at = [bx, cy_free, bz]
         knob_free = [bx - rod_s / 2 - knob_l / 2 + 0.006, cy_free - s * (rod_l / 2 - 0.006), bz + knob_h - rod_s / 2]

@@ -334,14 +334,10 @@ part "matlab_fixtures" {
   collision "box" { size = [0.0120, 0.0080, 0.0060] m at = [0.6010, -0.0820, 0.8030] m rpy = [0.0, 0.0, -45.0] deg }
   visual "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m color = "#3d4247" }   # furnace door sill (front, at the hearth's level; the door's bottom edge clears it)
   collision "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m }
-  visual "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.8810] m color = "#8a8f94" }   # bolt free stop
-  collision "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.8810] m }
-  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8720] m color = "#8a8f94" }   # bolt guide strap
-  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8720] m }
-  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8900] m color = "#8a8f94" }   # bolt guide strap
-  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8900] m }
-  visual "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.8810] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
-  collision "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.8810] m }
+  visual "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.5610, -0.3150, 0.8810] m color = "#8a8f94" }   # bolt free stop
+  collision "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.5610, -0.3150, 0.8810] m }
+  visual "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.5710, -0.2990, 0.8810] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
+  collision "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.5710, -0.2990, 0.8810] m }
   visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2020, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
   collision "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2020, 0.7910] m }
   visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.0980, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
@@ -439,12 +435,12 @@ part "furnace_door" {
 
 # furnace_bolt (tasks.kit.matlab_parts)
 part "furnace_bolt" {
-  mass = 0.1243 kg  com = [-0.01136, -0.01091, 0.00409] m  inertia = [0.0000463, 0.0000394, 0.0000706, -0.0000185, 0.0000069, 0.0000067] kg*m2
+  mass = 0.1432 kg  com = [-0.01316, -0.01263, 0.00737] m  inertia = [0.0000597, 0.0000567, 0.0000806, -0.0000214, 0.0000125, 0.0000120] kg*m2
   mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.1
   visual "box" { size = [0.0120, 0.0600, 0.0120] m at = [0.0000, 0.0000, 0.0000] m color = "#9aa0a6" }   # bolt rod
   collision "box" { size = [0.0120, 0.0600, 0.0120] m at = [0.0000, 0.0000, 0.0000] m }
-  visual "box" { size = [0.0500, 0.0120, 0.0300] m at = [-0.0250, -0.0240, 0.0090] m color = "#2b2d30" }   # bolt knob (black)
-  collision "box" { size = [0.0500, 0.0120, 0.0300] m at = [-0.0250, -0.0240, 0.0090] m }
+  visual "box" { size = [0.0500, 0.0120, 0.0400] m at = [-0.0250, -0.0240, 0.0140] m color = "#2b2d30" }   # bolt knob (black)
+  collision "box" { size = [0.0500, 0.0120, 0.0400] m at = [-0.0250, -0.0240, 0.0140] m }
 }
 
 # IFB test coupon 60 x 110 x 45 mm with three pre-made square bores (PROXY for drilled holes), red / yellow / blue depth rings, a blue band on its marked (+y) end
