@@ -27,6 +27,9 @@ Kinds (all in the task's stage frame: Z up, metres):
   world.wiped coverage from the contact trace above a force), loose pieces inside / left in a region;
 - tool_home (tasks.kit.tooluse): a hand tool back on its rest: its origin in `region` (centre, half), its yaw within
   yaw_tol_deg of yaw_deg, flat, at rest and released (the fingers measured at `grip_at`, its handle, in its frame);
+- labdev_state / labdev_balance / labdev_furnace_run / labdev_caliper (tasks.kit.labdev, L13 lot L3): a lab device's
+  world state (machine.list: its behaviour's state model, joints, affordances) against the check, a reading against the
+  world's truth;
 - not_lifted: the object was never lifted: its highest point over the episode (the origin's stage z, sampled at 10 Hz by
   the referee's own monitor, tasks.kit.register; without a monitor, its z now) at most max_rise_m (5 mm) above where
   the layout put it (a slide: pushed along its support, never carried).
@@ -157,6 +160,11 @@ def score(bench, meta: dict, kit: dict | None = None, track: dict | None = None)
                 from .tooluse import tool_home_ok   # noqa: PLC0415
                 g = np.asarray(T, float) @ np.array([*map(float, c.get("grip_at", [0.0, 0.0, 0.09])), 1.0])
                 ok = tool_home_ok(T, ps, c, _released(bench, (np.linalg.inv(S_W) @ g)[:3], float(c.get("opening_min", 0.03))))
+            elif kind.startswith("labdev_"):   # L13 lot L3 (tasks.kit.labdev): the lab devices' world state vs truth
+                from . import labdev as LD   # noqa: PLC0415
+                cache.setdefault("_S_W", S_W)
+                ok, nums = LD.gt_ok(bench, c, cache, lambda n: pose(n))
+                objs.setdefault("_labdev", {})[name] = nums
             elif kind == "not_lifted":
                 ref = np.asarray(((kit or {}).get("layout", {}).get("items", {}).get(obj) or {}).get("at") or c["at"], float)
                 zmax = max(float(T[2, 3]), float((track or {}).get(obj, -math.inf)))

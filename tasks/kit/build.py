@@ -199,6 +199,12 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
     # models analytic shapes only and must see the Cylinder; task.json "round_hull": false keeps the package as before
     from . import roundhull as RH   # noqa: PLC0415
     print("round hull:", json.dumps(RH.apply(stage, tj)))
+    if tj.get("labdev"):   # L13 lot L3: the lab's own devices (tasks.kit.labdev), after the floor and the hulls (the lab
+        from . import labdev as LD   # noqa: PLC0415 - assets keep their validated colliders); without the key nothing changes
+        print("labdev:", json.dumps(LD.author(stage, tj, tdir)))
+        t2 = json.loads((tdir / "task.json").read_text())
+        t2["labdev_assets"] = tj["labdev_assets"]
+        (tdir / "task.json").write_text(json.dumps(t2, indent=1) + "\n")
     for lname, spec in sorted(((ir.get("other") or {}).get("light") or {}).items()):
         _lux(stage, f"/World/Lights/{lname}", spec)
     dst.customLayerData = {"exowatt:task": tdir.name, "doc": f"tasks/{tdir.name} setting (tasks.kit.build from scene.orb); do not hand-edit",
