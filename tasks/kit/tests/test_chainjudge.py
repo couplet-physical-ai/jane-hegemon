@@ -263,6 +263,73 @@ class Record(unittest.TestCase):
         self.assertFalse(r["fields"]["mass_g"][0])
 
 
+SLOT = {"center": [0.2, 0.3, 0.8], "half": [0.02, 0.02, 0.03]}
+
+
+def record_task() -> dict:
+    """measure (the gauge plunger reads the block's height at the `measured` latch) -> record (place the tag of the
+    value in the slot) -> done; truth from the seed (params.kit.dims.h)."""
+    goals = [
+        {"name": "measured", "stage": "M", "at": {"kind": "joint", "machine": "gauge", "joint": "seat", "min": 0.5}},
+        {"name": "recorded", "stage": "R", "record": {
+            "fields": {"h": {"count": 0.0005, "res": 0.0005}}, "slots": {"h": SLOT},
+            "tags": {"tag_50": 0.050, "tag_52": 0.052}, "truth": {"h": {"kit": "dims.h"}},
+            "reading": {"h": {"joint": "gauge/plunger", "at_goal": "measured"}}}},
+        {"name": "home", "stage": "H", "at": {"kind": "in_region", "object": "rake", "region": HOME},
+         "checks": [{"name": "home", "kind": "in_region", "object": "rake", "region": HOME}]}]
+    return {"id": "T999", "conditions": ["nominal"], "layout": {"items": {"rake": {"at": [0.3, -0.3, 0.8]}}},
+            "gt_cfg": {"goals": goals, "chain": {"stages": {"M": {"style": "P"}, "R": {"style": "R"}, "H": {"style": "R"}}}}}
+
+
+def record_job(tag: str = "tag_50", plunger: float = 0.050, seated: bool = True) -> list[dict]:
+    tr = []
+    for i in range(51):
+        t = round(i * 0.2, 2)
+        tg = {"tag_50": [0.0, 0.5, 0.8, 0, 0, 0, 1], "tag_52": [0.05, 0.5, 0.8, 0, 0, 0, 1]}
+        if t >= 6 and tag:
+            tg[tag] = [0.2, 0.3, 0.8, 0, 0, 0, 1]
+        tr.append({"t": t, "obj": {**tg, "rake": [0.3, -0.3, 0.8, 0, 0, 0, 1]},
+                   "joint": {"gauge/seat": 1.0 if (t >= 2 and seated) else (0.0 if t < 2 else 0.6),
+                             "gauge/plunger": plunger if seated else plunger + 0.004}})
+    return tr
+
+
+class RecordGoal(unittest.TestCase):
+    KIT = {"tid": "T999", "seed": 960000, "condition": "nominal", "dims": {"h": 0.0501}}
+
+    def go(self, **kw):
+        return C.judge(record_task(), self.KIT, record_job(**kw), None, {"home": [["home", True]]})
+
+    def test_check_and_names(self):
+        self.assertEqual(C.check(record_task()), [])
+        objs, joints = C.trace_names(record_task())
+        self.assertTrue({"tag_50", "tag_52"} <= set(objs))
+        self.assertIn(("gauge", "plunger"), joints)
+        bad = record_task()
+        bad["gt_cfg"]["goals"][1]["record"].pop("truth")
+        self.assertTrue(any("no truth" in e for e in C.check(bad)))
+
+    def test_right_tag_passes(self):
+        out = self.go()
+        self.assertTrue(out["success"], out["subgoals"]["goals"]["recorded"])
+        self.assertEqual(out["subgoals"]["times"]["recorded"], 6.0)
+        self.assertEqual(out["subgoals"]["goals"]["recorded"]["record"]["record"], {"h": 0.05})
+
+    def test_wrong_tag_fails(self):
+        out = self.go(tag="tag_52")
+        self.assertFalse(out["success"])
+        self.assertEqual(out["subgoals"]["stages"]["passed"], [1, 0, 0])   # R blocks the rest
+
+    def test_no_tag_is_not_recorded(self):
+        out = self.go(tag="")
+        self.assertEqual(out["subgoals"]["goals"]["recorded"]["record"]["fields"]["h"], [False, "not recorded"])
+
+    def test_reading_off_the_truth_fails_even_if_copied(self):
+        out = self.go(plunger=0.052, tag="tag_52")   # a bad reading, faithfully recorded
+        self.assertFalse(out["success"])
+        self.assertIn("reading off the truth", out["subgoals"]["goals"]["recorded"]["record"]["fields"]["h"][1])
+
+
 class Lineage12Untouched(unittest.TestCase):
     """No package of today's kit is chain-judged; family 9's referee and teacher are imported, never changed."""
 

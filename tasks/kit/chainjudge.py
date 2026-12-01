@@ -210,6 +210,12 @@ def trace_names(meta: dict) -> tuple[list[str], list[tuple[str, str]]]:
     fur = stt.get("furnace") or {}
     preds += list(fur.get("closed") or [])
     objs, joints = _pred_names(preds)
+    for g in goals(meta):   # a judged record: its tags, its slots' frames, its device joints
+        rc = g.get("record") or {}
+        objs |= set((rc.get("tags") or {}).keys())
+        objs |= {r["frame"] for r in (rc.get("slots") or {}).values() if isinstance(r, dict) and r.get("frame")}
+        joints |= {tuple(rd["joint"].split("/", 1)) for rd in (rc.get("reading") or {}).values()
+                   if isinstance(rd, dict) and "/" in str(rd.get("joint") or "")}
     if (fur.get("region") or {}).get("frame"):
         objs.add(fur["region"]["frame"])
     objs |= set((stt.get("bodies") or {}).keys())
@@ -404,6 +410,8 @@ def latch(meta: dict, trace: list[dict], kit: dict | None, st: dict | None, stat
                     held = bool(span) and all(all(pred_ok(p, s, kit, state) for p in d.get("all") or []) for s in span)
                     at_ok_ = (not g.get("at")) or first(lambda s: pred_ok(g["at"], s, kit, state), max(t_in, b)) is not None
                     hit = b if (held and at_ok_) else None
+            elif g.get("record"):   # a judged record: the first sample at which the record matches reading and truth
+                hit = first(lambda s, g=g: record_at(g["record"], s, tr, times, kit)["ok"], t_in)
             elif g.get("at"):
                 hit = first(lambda s, at=g["at"]: pred_ok(at, s, kit, state), t_in)
             else:
@@ -612,7 +620,11 @@ def judge(meta: dict, kit: dict | None, trace: list[dict] | None, hands: list[di
         latched = times.get(n) is not None and trace is not None
         ch = end.get(n) or []
         rows.append([n, bool(latched and all(v for _, v in ch))])
-        detail[n] = {"at": _r(times.get(n)) if (g.get("at") or g.get("during")) else None, "checks": ch}
+        detail[n] = {"at": _r(times.get(n)) if (g.get("at") or g.get("during") or g.get("record")) else None, "checks": ch}
+        if g.get("record") and tr:   # what the judge compared: at the latch, else on the last sample
+            tl = times.get(n)
+            sm = next((x for x in tr if float(x.get("t", 0.0)) >= tl - 1e-9), tr[-1]) if tl is not None else tr[-1]
+            detail[n]["record"] = record_at(g["record"], sm, tr, times, kit)
     stg_ok = {}
     for s in stg:
         stg_ok[s["id"]] = all(v for n, v in rows if n in s["goals"])
@@ -889,6 +901,25 @@ def check(task: dict) -> list[str]:
             for p in d.get("all") or []:
                 if p.get("kind") not in AT_KINDS:
                     errs.append(f"goal {g['name']}: during predicate kind {p.get('kind')!r} not in {AT_KINDS}")
+    for g in gs:
+        rc = g.get("record")
+        if rc is None:
+            continue
+        fs = rc.get("fields") or {}
+        if not fs:
+            errs.append(f"goal {g.get('name')}: record.fields is empty")
+        for f in fs:
+            if f not in (rc.get("slots") or {}):
+                errs.append(f"goal {g.get('name')}: record field {f!r} has no slot")
+            if f not in (rc.get("truth") or {}):
+                errs.append(f"goal {g.get('name')}: record field {f!r} has no truth (a value or {{'kit': 'a.b'}})")
+            rd = (rc.get("reading") or {}).get(f)
+            if rd and not rd.get("truth") and (rd.get("at_goal") not in names or "/" not in str(rd.get("joint") or "")):
+                errs.append(f"goal {g.get('name')}: record reading {f!r} needs joint 'm/j' and at_goal (a goal)")
+            elif rd and rd.get("at_goal") in names and names.index(rd["at_goal"]) > names.index(g["name"]):
+                errs.append(f"goal {g.get('name')}: record reading {f!r} is measured at a later goal")
+        if not rc.get("tags"):
+            errs.append(f"goal {g.get('name')}: record.tags is empty")
     if not gs or not gs[-1].get("checks"):
         errs.append("the last goal needs end `checks` (the job's end state is read from the world)")
     stt = chain_cfg(task).get("state") or {}
@@ -910,8 +941,8 @@ def check(task: dict) -> list[str]:
             errs.append(f"start {c}: name it start:K<j>")
         if v.get("stage") not in ids:
             errs.append(f"start {c}: stage {v.get('stage')!r} is not a stage")
-        elif ids.index(v["stage"]) == 0:
-            errs.append(f"start {c}: the first stage is the full chain (nominal)")
+        elif ids.index(v["stage"]) == 0 and v.get("to") in (None, ids[-1]):
+            errs.append(f"start {c}: the first stage to the end is the full chain (nominal); a head segment needs `to`")
         if v.get("to") is not None and (v["to"] not in ids or (v.get("stage") in ids and ids.index(v["to"]) < ids.index(v["stage"]))):
             errs.append(f"start {c}: to {v.get('to')!r} must be a stage at or after its stage")
         if c not in conds:
@@ -930,6 +961,56 @@ def check(task: dict) -> list[str]:
 
 
 # ------------------------------------------------------------------------------------------------ the judged record
+def _kit_value(kit: dict | None, path: str):
+    v = kit or {}
+    for k in str(path).split("."):
+        if not isinstance(v, dict) or k not in v:
+            return None
+        v = v[k]
+    return v
+
+
+def _truth(spec, kit: dict | None):
+    """A field's truth: a literal, or {"kit": "a.b"} (the seed's own value in the cell's params.kit: the world as built)."""
+    return _kit_value(kit, spec["kit"]) if isinstance(spec, dict) and "kit" in spec else spec
+
+
+def record_at(rc: dict, snap: dict, trace: list[dict], times: dict, kit: dict | None) -> dict:
+    """A goal's `record` block on one trace sample (tier A: value tags in record slots; the routine "writes" by placing a
+    tag, which is world state the judge reads):
+
+        "record": {"fields": {"<f>": {"count": c, "res": r} | {"equals": true}},
+                   "slots": {"<f>": <region>},                 # where the routine places the tag of its record of f
+                   "tags": {"<tag object>": <value>},          # what each tag says
+                   "truth": {"<f>": <value> | {"kit": "a.b"}}, # the world's truth (seed value from params.kit)
+                   "reading": {"<f>": {"joint": "m/j", "at_goal": "<goal>", "scale": 1, "offset": 0}
+                                      | {"truth": true}}}       # the device reading the judge's trace captured at the
+                                                                # measuring goal's latch (default: the truth: no device)
+    -> record_check's {ok, fields} (+ the record, reading and truth it compared)."""
+    objs = snap.get("obj") or {}
+    rec = {}
+    for f, reg in (rc.get("slots") or {}).items():
+        inside = [tg for tg in (rc.get("tags") or {}) if objs.get(tg) is not None and
+                  M._in_region(objs[tg][:3], reg, objs.get((reg or {}).get("frame")) if (reg or {}).get("frame") else None)]
+        rec[f] = (rc["tags"][inside[0]] if len(inside) == 1 else None)   # none, or two tags in one slot: not recorded
+    truth = {f: _truth(v, kit) for f, v in (rc.get("truth") or {}).items()}
+    reading = {}
+    for f in (rc.get("fields") or {}):
+        rd = (rc.get("reading") or {}).get(f) or {"truth": True}
+        if rd.get("truth"):
+            reading[f] = truth.get(f)
+            continue
+        t = times.get(rd.get("at_goal"))
+        if t is None:
+            reading[f] = None   # the measuring event never happened: never measured
+            continue
+        sm = next((x for x in trace if float(x.get("t", 0.0)) >= t - 1e-9), None)
+        q = ((sm or {}).get("joint") or {}).get(rd["joint"])
+        reading[f] = None if q is None else float(rd.get("scale", 1.0)) * float(q) + float(rd.get("offset", 0.0))
+    out = record_check(rec, reading, truth, rc.get("fields") or {})
+    return {**out, "record": rec, "reading": {k: _r(v, 5) if _num(v) else v for k, v in reading.items()}, "truth": truth}
+
+
 def record_check(record: dict | None, reading: dict, truth: dict, spec: dict) -> dict:
     """The judged record (families.md section 3, "Record stages against the world"): per field, the routine's record
     (the record device's stored entry, or the value tag in a record slot: WORLD state the judge reads, never a message
