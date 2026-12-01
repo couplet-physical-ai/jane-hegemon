@@ -63,6 +63,69 @@ class Insert(InsertFit):
         self.rc = {**self.rc, "fit": fit}
         self.note("host_mouth", ok=True, taught=m0, mouth=fit["mouth"], blob=c.as_dict())
 
+    def _shift_mouth(self, xy_world) -> list:
+        """Move the taught mouth (stage frame) so its world x-y is `xy_world`; -> the new mouth."""
+        fit = dict(self.rc["fit"])
+        m0 = list(fit["mouth"])
+        w0 = self.to_world(m0)
+        fit["mouth"] = [round(m0[0] + float(xy_world[0] - w0[0]), 5), round(m0[1] + float(xy_world[1] - w0[1]), 5), m0[2]]
+        self.rc = {**self.rc, "fit": fit}
+        return fit["mouth"]
+
+    def press(self, side, yaw, it, over):
+        """InsertFit.press, at the probe where the pole camera sees it now: the light coupon can slide on the shelf
+        while the probe goes into its bore (box row w18: the probe was in its bore 12 mm proud and the coupon had
+        moved 14 mm, so the press at the taught mouth came down beside the probe). The hand backs up out of the pole
+        camera's view, the camera finds the probe's top near the mouth, and the press comes down on it (perception
+        only; a technician looks where the probe stands before pushing it home)."""
+        import numpy as np   # noqa: PLC0415
+        f = self.fit()
+        ck = self._free_ck(side)
+        try:
+            tcp = self.models[side].tcp_pose(np.asarray(getattr(self.bench.refresh(), side).q, float))
+            self.linear(side, tcp.translated(dz=0.05), label="up for a look", ck=ck)
+        except Exception as e:   # noqa: BLE001
+            self.note("press_look", ok=False, why=repr(e)[:160])
+        self.park()
+        c = self.mouth_world()
+        reg = {"c": c[:2], "half": np.asarray([0.04, 0.04]), "z": float(c[2]), "key": "fit"}
+        cs = self.cuboids(self.read_fresh("top"), reg, "top")
+        sec = float(max(f.part[:2]))
+        want = self.seated_top_z()
+        near = [x for x in cs if x.major <= sec + 0.008 and x.minor >= 0.5 * sec and float(x.center[2]) > float(c[2]) + 0.004
+                and float(np.linalg.norm(x.center[:2] - c[:2])) < 0.025]
+        proud = [x for x in near if float(x.center[2]) > want + 0.003]
+        pick = max(proud, key=lambda x: float(x.center[2])) if proud else (
+            min(near, key=lambda x: float(np.linalg.norm(x.center[:2] - c[:2]))) if near else None)
+        self.note("press_look", ok=pick is not None, mouth=[round(float(v), 4) for v in c[:2]],
+                  seen=None if pick is None else pick.as_dict(), n=len(near), host=self._host_seen())
+        if pick is not None:
+            self._shift_mouth(pick.center[:2])
+        clear_tips = self.seated_top_z() + (f.depth + 0.010)
+        pose = self._hand_pose(yaw, clear_tips)
+        q0 = np.asarray(getattr(self.bench.refresh(), side).q, float)
+        q = self.planners[side].ik(pose, q0, collision_kwargs=ck, restarts=4)
+        if q is not None:
+            self.plan_and_go(side, q, label="over the probe", ck=ck)
+        return super().press(side, yaw, it, over)
+
+    def _host_seen(self):
+        """The coupon's blob as the pole camera sees it (a note for the box rows: where the coupon is now)."""
+        h = self.rc.get("host")
+        if not h:
+            return None
+        try:
+            import numpy as np   # noqa: PLC0415
+            reg = {"c": self.to_world([h["center"][0], h["center"][1], h["surface_z"]])[:2],
+                   "half": np.asarray(h["half"], float) + 0.02, "z": float(self.to_world([0.0, 0.0, h["surface_z"]])[2]),
+                   "key": "host"}
+            cs = self.cuboids(self.read_fresh("top"), reg, "top")
+            L = float(h["size"][0])
+            big = [c.as_dict() for c in cs if c.major > 0.6 * L]
+            return big[:2]
+        except Exception as e:   # noqa: BLE001
+            return repr(e)[:120]
+
 
 def _pp():
     from tasks.kit.routine import PickPlace   # noqa: PLC0415 - the lab tree (box side)
@@ -90,3 +153,33 @@ class Wait(metaclass=_Lazy):
                     ex.settle(min(1.0, s - (float(ex.t) - t0)) or 0.05)
                 return {"success": True, "reason": "", "attempts": 1}
         return _Wait
+
+
+class ShelfTurn(metaclass=_Lazy):
+    """The kit's in-hand turn (tasks.kit.inhand:make_turn_yaw, T874's teacher) with one look after the set-down: the
+    marked end's direction as the pole camera reads it, noted for the box rows (the judge's S4 marked-end goal had not
+    passed on any row; this says whether the turn or the reading is off). Perception only."""
+    @staticmethod
+    def build():
+        from tasks.kit.inhand import make_turn_yaw   # noqa: PLC0415
+        import math   # noqa: PLC0415
+        TurnYaw = make_turn_yaw()
+
+        class _ShelfTurn(TurnYaw):
+            def run_step(self, action) -> dict:
+                v = super().run_step(action)
+                try:
+                    self._no_colour = True
+                    try:
+                        cs, it = self.look("place_check")
+                    finally:
+                        self._no_colour = False
+                    if it is not None and self.tu_cfg():
+                        mk = self.marked(it)
+                        self.note("turn_after", item=it.as_dict(), end_dir_deg=round(math.degrees(mk["dir"]), 1),
+                                  known=mk["known"], marked=mk["top"],
+                                  off_deg=round(math.degrees(abs(self._wrap(mk["dir"] - self.end_yaw()))), 1))
+                except Exception as e:   # noqa: BLE001
+                    self.note("turn_after", ok=False, why=repr(e)[:160])
+                return v
+        return _ShelfTurn

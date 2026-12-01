@@ -541,7 +541,7 @@
     },
     {
      "name": "coupon_to_shelf",
-     "routine": "tasks.kit.inhand:make_turn_yaw",
+     "routine": "tasks.T1301.routine:ShelfTurn",
      "cfg": {
       "target": {
        "name": "coupon",
@@ -687,7 +687,7 @@
         0.8450000000000001
        ],
        "mouth_yaw_deg": 0.0,
-       "approach_m": 0.004,
+       "approach_m": 0.008,
        "enter_m": 0.0025,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
@@ -713,7 +713,7 @@
        ],
        "along": -0.03,
        "axis_deg": 90.0,
-       "max_shift_m": 0.012
+       "max_shift_m": 0.03
       },
       "grip_depth": 0.008,
       "retries": 2,
@@ -806,7 +806,7 @@
         0.8450000000000001
        ],
        "mouth_yaw_deg": 0.0,
-       "approach_m": 0.004,
+       "approach_m": 0.008,
        "enter_m": 0.0025,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
@@ -832,7 +832,7 @@
        ],
        "along": 0.0,
        "axis_deg": 90.0,
-       "max_shift_m": 0.012
+       "max_shift_m": 0.03
       },
       "grip_depth": 0.008,
       "retries": 2,
@@ -925,7 +925,7 @@
         0.8450000000000001
        ],
        "mouth_yaw_deg": 0.0,
-       "approach_m": 0.004,
+       "approach_m": 0.008,
        "enter_m": 0.0025,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
@@ -951,7 +951,7 @@
        ],
        "along": 0.03,
        "axis_deg": 90.0,
-       "max_shift_m": 0.012
+       "max_shift_m": 0.03
       },
       "grip_depth": 0.008,
       "retries": 2,
@@ -1070,6 +1070,93 @@
      }
     },
     {
+     "name": "close_door_left",
+     "routine": "tasks.kit.articulated:make_hinged",
+     "cfg": {
+      "target": {
+       "name": "furnace_door",
+       "size": [
+        0.1,
+        0.014,
+        0.0685
+       ],
+       "mass": 0.221,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.46,
+        -0.06
+       ],
+       "half": [
+        0.08,
+        0.1
+       ],
+       "surface_z": 0.786
+      },
+      "hinged": {
+       "axis_pt": [
+        0.569,
+        -0.053,
+        0.8435
+       ],
+       "axis": [
+        0.0,
+        0.0,
+        -1.0
+       ],
+       "closed": [
+        0.497,
+        -0.158,
+        0.8475
+       ],
+       "goal_deg": 63.0,
+       "over_deg": 2.0,
+       "tol_deg": 5.0,
+       "step_deg": 6.0,
+       "min_turn_deg": 8.0,
+       "arms": [
+        "left"
+       ],
+       "outer": [
+        -1.0,
+        0.0
+       ],
+       "side_margin_m": 0.05,
+       "load_kg": 2.0,
+       "retreat_m": 0.08,
+       "door": {
+        "width": 0.194,
+        "height": 0.053000000000000005,
+        "thick": 0.015,
+        "bottom_z": 0.8170000000000001,
+        "leaf_dir": [
+         0.0,
+         -1.0
+        ]
+       },
+       "tol_hi_deg": 5.0
+      },
+      "lift_m": 0.06,
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "coupon",
+       "probe_red",
+       "probe_yellow",
+       "probe_blue",
+       "push_stick",
+       "furnace_rake"
+      ]
+     }
+    },
+    {
      "name": "close_door",
      "routine": "tasks.kit.articulated:make_hinged",
      "cfg": {
@@ -1138,7 +1225,7 @@
          -1.0
         ]
        },
-       "tol_hi_deg": 30.0
+       "tol_hi_deg": 1.5
       },
       "lift_m": 0.06,
       "grip_depth": 0.011,
@@ -1559,6 +1646,7 @@
       "lift_m": 0.06,
       "look_height": 0.3,
       "top_band": 0.004,
+      "support_tol": 0.004,
       "edge_m": 0.008,
       "hm_res": 0.002,
       "movable": [
@@ -1631,6 +1719,7 @@
       "lift_m": 0.06,
       "look_height": 0.3,
       "top_band": 0.004,
+      "support_tol": 0.004,
       "edge_m": 0.008,
       "hm_res": 0.002,
       "movable": [
@@ -1703,6 +1792,7 @@
       "lift_m": 0.06,
       "look_height": 0.3,
       "top_band": 0.004,
+      "support_tol": 0.004,
       "edge_m": 0.008,
       "hm_res": 0.002,
       "movable": [
