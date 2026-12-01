@@ -542,16 +542,12 @@ part "push_stick" {
 
 # furnace rake (tasks.kit.tooluse.rake)
 part "furnace_rake" {
-  mass = 0.1196 kg  com = [0.11530, 0.00000, 0.06050] m  inertia = [0.0001716, 0.0018451, 0.0017697, 0.0000000, 0.0001910, 0.0000000] kg*m2
+  mass = 0.1296 kg  com = [0.12726, 0.00000, 0.05999] m  inertia = [0.0001731, 0.0020648, 0.0019862, 0.0000000, 0.0002039, 0.0000000] kg*m2
   mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
   visual "box" { size = [0.2900, 0.0160, 0.0080] m at = [0.1150, 0.0000, 0.0740] m color = "#aeb3b8" }   # shaft (aluminium channel)
   collision "box" { size = [0.2900, 0.0160, 0.0080] m at = [0.1150, 0.0000, 0.0740] m }
-  visual "box" { size = [0.0040, 0.1000, 0.0780] m at = [0.2600, 0.0000, 0.0390] m color = "#2b2d30" }   # head plate
-  collision "box" { size = [0.0040, 0.1000, 0.0780] m at = [0.2600, 0.0000, 0.0390] m }
-  visual "box" { size = [0.0250, 0.0040, 0.0300] m at = [0.2455, 0.0480, 0.0150] m color = "#2b2d30" }   # tine
-  collision "box" { size = [0.0250, 0.0040, 0.0300] m at = [0.2455, 0.0480, 0.0150] m }
-  visual "box" { size = [0.0250, 0.0040, 0.0300] m at = [0.2455, -0.0480, 0.0150] m color = "#2b2d30" }   # tine
-  collision "box" { size = [0.0250, 0.0040, 0.0300] m at = [0.2455, -0.0480, 0.0150] m }
+  visual "box" { size = [0.0060, 0.1000, 0.0780] m at = [0.2600, 0.0000, 0.0390] m color = "#2b2d30" }   # head plate
+  collision "box" { size = [0.0060, 0.1000, 0.0780] m at = [0.2600, 0.0000, 0.0390] m }
   visual "box" { size = [0.0300, 0.0300, 0.0700] m at = [-0.0150, 0.0000, 0.0350] m color = "#1c1c1c" }   # foot (rubber, hollow)
   collision "box" { size = [0.0300, 0.0300, 0.0700] m at = [-0.0150, 0.0000, 0.0350] m }
   visual "box" { size = [0.0160, 0.0440, 0.0500] m at = [0.0000, 0.0000, 0.1030] m color = "#c98a2e" }   # grip post (lacquered beech)

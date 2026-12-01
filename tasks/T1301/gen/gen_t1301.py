@@ -128,7 +128,7 @@ def main(argv=None) -> int:
     coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1)
     probes = {f"probe_{h['ring']}": MP.probe(f"probe_{h['ring']}", hub_color=MP.RING[h["ring"]], **PROBE) for h in HOLES}
     push = rake(reach=0.18, head_w=0.11, head_h=0.07, head_t=0.006, tines=False, grip_color="#2f5f8a")
-    rk = rake(reach=0.26, head_w=0.10, head_h=0.07, head_t=0.004)
+    rk = rake(reach=0.26, head_w=0.10, head_h=0.07, head_t=0.006, tines=False)   # a flat hoe blade: tines would land on the coupon
 
     parts_txt = [stock, store, cab, drw,
                  MP.orb_static_part("matlab_fixtures", lab["static"], comment="Materials-lab fixtures (tasks.kit."
@@ -345,7 +345,7 @@ def main(argv=None) -> int:
         "place": {"center": [RACK_X + 0.002, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
         "tool": {"name": "furnace_rake", "mode": "pull", "home": {"center": RAKE_REST, "half": [0.05, 0.05], "surface_z": DECK,
                                                                  "yaw_deg": 0},
-                 "post": rk["post"], "reach": 0.26, "head_t": 0.004, "head_w": 0.10, "face_pull": rk["face_pull"],
+                 "post": rk["post"], "reach": 0.26, "head_t": 0.006, "head_w": 0.10, "face_pull": rk["face_pull"],
                  "face_push": rk["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
                  "lift_m": 0.06, "mass": round(rk["mass"], 4), "mu": 0.6, "goal_xy": [RACK_X + 0.002, RACK_C[1]],
                  "search": {"center": [0.40, -0.42], "half": [0.08, 0.08], "surface_z": DECK}},
