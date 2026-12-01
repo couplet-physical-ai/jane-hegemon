@@ -3846,17 +3846,50 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
   return frozen;
 }
 
+/** The lineage run's scoring plan (stage/scoringplan.py, RUN/scoring-plan.json; SPEED ORDER, l12-world/exam.md Dec 1):
+ * null without the file (nothing changes, no python spawned). Rules that cut cells (R2/R3/R4, `cuts`) make the core
+ * expect the kept dev and guard counts and put the plan and its kept list into the exam digest (an exam amendment);
+ * R1 alone (one scoring per distinct library) changes neither. A refused plan throws (fail closed). */
+export interface ScoringPlanInfo { run: string; plan: string; sha256: string; rules: string[]; cuts: boolean;
+  kept_file: string | null; dev?: number; guard?: number }
+export function scoringPlanFor(examPath: string = EXAM_PATH, env: NodeJS.ProcessEnv = process.env): ScoringPlanInfo | null {
+  const n = examLineage(examPath);
+  if (n === null) return null;
+  const run = join(env.JH_RUNS ?? "/data/jane-hegemon/runs", `lineage-${n}`);
+  if (!existsSync(join(run, "scoring-plan.json"))) return null;
+  const r = spawnSync(PY, ["-m", "stage.scoringplan", "expected", "--run", run], {
+    cwd: REPO, encoding: "utf8", timeout: 120_000,
+    env: { ...env, JH_EXAM: examPath, PYTHONPATH: [REPO, env.PYTHONPATH].filter(Boolean).join(":") },
+  });
+  const last = (r.stdout || "").trim().split("\n").pop() ?? "";
+  if (r.status !== 0 || !last.startsWith("{")) {
+    throw new Error(`scoring plan ${run}/scoring-plan.json refused: ${(r.stderr || r.stdout || "").trim().slice(-400)}`);
+  }
+  const info = JSON.parse(last) as Omit<ScoringPlanInfo, "run">;
+  if (!info.plan) return null;
+  if (info.cuts && (!info.kept_file || !resolve(info.kept_file).startsWith(resolve(run) + "/"))) {
+    throw new Error(`scoring plan ${run}/scoring-plan.json: the kept list must live under the run dir (digested as plan:<path>)`);
+  }
+  return { ...info, run };
+}
+
 export default function janePack(): Pack {
   const examFile = loadExamFile();
   const exam = buildExam(examFile);
   // scripts/rehearse.py only (D106 whole-generation rehearsal): under its cell cap the core expects the capped counts of
   // gen 0's dev and guard arms (stage/rehearsecap.py, which refuses to act outside a rehearsal). Unset: nothing changes.
   if (process.env.JH_REHEARSE_CAP) Object.assign(exam, { expected: rehearseExpected() });
+  // SPEED ORDER (Dec 1): RUN/scoring-plan.json. Absent: exam, frozen files and roots exactly as before.
+  const plan = scoringPlanFor();
+  if (plan && process.env.JH_REHEARSE_CAP) throw new Error("scoring plan: refused in a rehearsal (JH_REHEARSE_CAP)");
+  if (plan?.cuts) Object.assign(exam, { expected: { ...(exam.expected ?? {}), dev: plan.dev, guard: plan.guard } });
+  process.env.JH_SCORING_PLAN = plan ? plan.sha256 : "none";   // stage/round.py refuses a plan this process did not load
   const promotion = promotionFor(examFile, JSON.parse(readFileSync(join(PACK_DIR, "promotion.json"), "utf8")));
   const regression = regressionGateFor(examFile);
   const ftL2On = ftL2OnGateFor(examFile as { gates?: { first_time_l2on?: Partial<FtL2OnGate> } });   // D80, lineage 5+
   const labDir = process.env.JH_LAB_DIR ?? `/data/jane-hegemon/lab/${examFile.lab_commit}`;
   const frozen = frozenFiles(examFile, labDir);
+  if (plan?.cuts) frozen.push(join(plan.run, "scoring-plan.json"), resolve(plan.kept_file as string));   // the amendment
   const fake = process.env.JH_FAKE === "1";
   // D133: the first-time leak check (dossier and lint) for an exam with first-time dev tasks, never in a fake run
   const ftLeak = !fake && ftLeakOn(examFile as { first_time?: { dev?: unknown } });
@@ -4536,7 +4569,7 @@ export default function janePack(): Pack {
     promotion,
     objective: objectiveFor(examFile),
     frozen,
-    frozenRoots: frozenRootsFor(examFile, labDir),
+    frozenRoots: plan?.cuts ? { ...(frozenRootsFor(examFile, labDir) ?? {}), plan: plan.run } : frozenRootsFor(examFile, labDir),
 
     async evaluate(req: EvaluateRequest): Promise<RunScore[]> {
       const { candidate, split, tag, runDir } = req;

@@ -286,6 +286,11 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     cold_exposure_guard(split, cells)
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
+        excl = set((job_extra or {}).get("exclude") or ())
+        if excl:   # scoring plan (lanes.JobRun.exclude_cells): excluded cells never run
+            ran = {lane_key(r): r for r in _fake_rows([c for c in cells if lane_key(c) not in excl], cand_id, lib_sha,
+                                                      l2_on, phase)}
+            return [ran.get(lane_key(c)) or excluded_row(c) for c in cells]
         return _fake_rows(cells, cand_id, lib_sha, l2_on, phase)
     if skill is None and EXAM.get("vla"):   # D59: a VLA candidate's trained skill on all its cells (day, rehearsals,
         from stage import vlaspec  # noqa: PLC0415     dev, guard, re-scores, final); None for every other candidate
@@ -926,6 +931,10 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     now) at the moment it starts (for a shared arm: once it holds the cache lock, which it waits for only until the
     deadline). None: as before. `job_extra` (D64, a speculative dev arm): extra lane-job keys (scheduling only)."""
     rd = run / "rounds" / cand_id
+    plan = scoring_plan(run) if split in ("dev", "guard") and not shared and plan_scores(phase) else None
+    if plan is not None:   # stage/scoringplan.py (RUN/scoring-plan.json): R1 cache, kept cells; absent: below, as before
+        return plan_arm(plan, run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, cache_name, timeout_s,
+                        night, deadline, job_extra)
     cache = rd / "arms" / f"{cache_name or phase}.json"
     if cache.exists():
         return json.loads(cache.read_text())
@@ -970,6 +979,259 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
                     "valid": sum(1 for r in rs if r.get("valid")), "success": sum(1 for r in rs if r.get("valid") and r.get("success")),
                     "wall_s": round(time.time() - t0, 1), **tags, **look_counts(rs)})
     return rows
+
+
+# ---------------------------------------------------------------------------------------------------- scoring plan
+def scoring_plan(run: Path):
+    """The run's scoring plan (stage/scoringplan.py, RUN/scoring-plan.json; SPEED ORDER R1-R4), or None: without the
+    file (and without a plan the lineage process loaded, JH_SCORING_PLAN) every caller runs exactly as before."""
+    if not (run / "scoring-plan.json").exists() and os.environ.get("JH_SCORING_PLAN") in (None, "", "none"):
+        return None
+    if os.environ.get("JH_REHEARSE_CAP"):
+        raise SystemExit("scoring plan: refused in a rehearsal (JH_REHEARSE_CAP)")
+    from stage import scoringplan as SP  # noqa: PLC0415
+    return SP.load(run, EXAM)
+
+
+def plan_scores(phase: str) -> bool:
+    """A scoring arm the plan applies to: dev L2 off / on and guard of rounds, re-scores, repeats and the final's dev and
+    guard arms (its held-out cells are split heldout: never touched); never a rehearsal, the day or basefill (their
+    splits are never dev/guard either)."""
+    return not phase.startswith(("rehearse", "basefill", "day"))
+
+
+def arm_cache_path(rd: Path, name: str, plan) -> Path:
+    """An arm's row cache: arms/<name>.json; under a scoring plan arms/<name>.plan.json (the arm's rows before the plan
+    stay where they were, untouched: the audit trail and the rollback)."""
+    return rd / "arms" / (f"{name}.plan.json" if plan is not None else f"{name}.json")
+
+
+def lane_key(c: dict) -> str:
+    """stage.exam.cell_key of a round cell (the lane runner's cell id)."""
+    return f"{c['scenario'].replace('/', '-').replace(':', '_')}-s{int(c['seed'])}"
+
+
+def excluded_row(c: dict) -> dict:
+    return {**c, "cell_key": lane_key(c), "valid": False, "success": False, "strict": False, "excluded": True,
+            "invalid_reason": "excluded by the scoring plan", "usd": 0.0}
+
+
+def arm_base(name: str) -> str:
+    """dev-off-n3 -> dev-off; g0-guard -> g0-guard (an arm's name without its night suffix)."""
+    head, sep, tail = name.rpartition("-n")
+    return head if sep and tail.isdigit() else name
+
+
+def _lane_state_rows(d: Path) -> dict:
+    """Finished rows (lane cell id -> row) of an arm's lane job(s) under shifts/<arm>/_lanes*/state.json and its
+    arms/<arm>.json cache; rows cut off or excluded are no result."""
+    out: dict = {}
+    for sp in sorted(d.glob("_lanes*/state.json")) if d.is_dir() else []:
+        try:
+            rows = (json.loads(sp.read_text()).get("rows") or {})
+        except (OSError, ValueError):
+            continue
+        for k, r in rows.items():
+            if isinstance(r, dict) and not r.get("cutoff") and not r.get("excluded"):
+                out.setdefault(k, r)
+    return out
+
+
+def plan_donors(plan, run: Path, cand_id: str, name: str, lib_pkg: Path, split: str, me_night: int | None) -> dict:
+    """R1 in a round already part-scored before the plan (lineage 12 gen 0): rows other arms of THIS round with the same
+    library bytes already finished, by lane cell id -> (row, donor arm). Donors in night order, the first row of a cell
+    wins (outcome-blind); never a defining arm, a voided night or this arm. {} for an arm with no night siblings."""
+    rd = run / "rounds" / cand_id
+    try:
+        st = json.loads((rd / "round.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    outs = st.get("library_outs") or []
+    base, mine = arm_base(name), files_sha(Path(lib_pkg)) if Path(lib_pkg).exists() else None
+    if not mine or len(outs) < 2:
+        return {}
+    voided = night_void(rd)
+    got: dict = {}
+    for k, o in enumerate(outs):
+        dn = base if k == 0 else f"{base}-n{k}"
+        if dn == name or (k in voided and not plan.voided_donors) or f"{cand_id}/{dn}" in plan.defining or k == me_night:
+            continue
+        if not o or not Path(o).exists() or files_sha(Path(o)) != mine:
+            continue
+        rows = _lane_state_rows(rd / "shifts" / dn)
+        cache = rd / "arms" / f"{dn}.json"
+        if cache.exists():
+            with contextlib.suppress(OSError, ValueError):
+                for r in json.loads(cache.read_text()):
+                    if not r.get("cutoff") and not r.get("excluded"):
+                        rows.setdefault(r.get("cell_key") or lane_key(r), r)
+        for k2, r in rows.items():
+            if plan.is_kept(split, r["scenario"], r["seed"]):
+                got.setdefault(k2, (r, dn))
+    return got
+
+
+def plan_key(plan, run: Path, cand_id: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
+             cand_dir: Path | None) -> str:
+    kind = "guard" if split == "guard" else ("dev-on" if l2_on else "dev-off")
+    skills = {}
+    with contextlib.suppress(OSError, ValueError):
+        st = json.loads((run / "rounds" / cand_id / "round.json").read_text())
+        skills = {n: (r or {}).get("ckpt_sha256") or f"(uncheckpointed {cand_id})" for n, r in (st.get("skills") or {}).items()}
+    return plan.r1_key(lib_pkg, cand_dir, kind, skills, salt=sha8(*sorted(cell_key(c) for c in cells)))
+
+
+def plan_preclaim(run: Path, cand_id: str, entries: list[tuple]) -> None:
+    """R1: claim the keys of arms about to start, in the given (night) order, in the caller's thread, so which arm of a
+    key scores it never depends on thread timing. entries: (name, phase, split, cells, lib, l2_on, cand_dir, night).
+    No plan: nothing."""
+    plan = scoring_plan(run)
+    if plan is None:
+        return
+    rd = run / "rounds" / cand_id
+    voided = night_void(rd)
+    for name, phase, split, cells, lib, l2_on, cand_dir, night in entries:
+        me = f"{cand_id}/{name}"
+        if not plan_scores(phase) or arm_cache_path(rd, name, plan).exists() or me in plan.defining:
+            continue
+        if phase in ("dev-off", "dev-on", "g0-guard") and night is not None and night in voided:
+            continue
+        kept, _ = plan.split_kept(cells, split)
+        plan.claim(os.environ.get("JH_GEN", "x"), plan_key(plan, run, cand_id, split, kept, Path(lib), l2_on, cand_dir), me)
+
+
+def plan_arm(plan, run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
+             cand_dir: Path | None, fake: bool, cache_name: str | None, timeout_s: float | None, night: int | None,
+             deadline: float | None, job_extra: dict | None) -> list[dict]:
+    """arm() under a scoring plan. The lane job keeps the arm's FULL cell list (same job id: a restarted round re-adopts
+    the job's running lanes) with job key `exclude` = the cells this arm does not run: non-kept cells (R2/R3) and cells
+    another arm of the same key already finished (R1, own rows first). An arm whose key another arm claimed first runs
+    nothing new: it lets its own running lanes finish (all its cells excluded) and takes that arm's rows (R1). A round
+    arm of a D95-voided night is not run under a plan (never scored). Rows of every cell are returned (excluded ones
+    marked `excluded`); the scores drop non-kept rows (plan_rows). Record: rounds/<cand>/scoring-plan/<arm>.json."""
+    rd = run / "rounds" / cand_id
+    name = cache_name or phase
+    cache = arm_cache_path(rd, name, plan)
+    if cache.exists():
+        return json.loads(cache.read_text())
+    me, gen = f"{cand_id}/{name}", os.environ.get("JH_GEN", "x")
+    kept, dropped = plan.split_kept(cells, split)
+    rec: dict = {"arm": me, "phase": phase, "split": split, "night": night, "library": str(lib_pkg),
+                 "library_sha8": files_sha(Path(lib_pkg)) if Path(lib_pkg).exists() else None,
+                 "cells": len(cells), "kept": len(kept), "not_kept": len(dropped)}
+    if phase in ("dev-off", "dev-on", "g0-guard") and night is not None and night in night_void(rd):
+        plan.record(rd, name, {**rec, "outcome": "voided night (D95): not run, never scored"})
+        event(run, {"event": "scoring-plan", "candidate": cand_id, "arm": name, "outcome": "voided-night"})
+        jdump(cache, [])
+        return []
+    key = plan_key(plan, run, cand_id, split, kept, Path(lib_pkg), l2_on, cand_dir)
+    rec["r1_key"] = key[:16]
+    defining = me in plan.defining
+    out_name = f"{name}.fresh" if defining else name   # the list's own evidence is never a score: a fresh pass
+    tags = arm_tags(phase, cache_name, night)
+    own_state = rd / "shifts" / out_name
+
+    def lanes_run(cs: list[dict], excl: set[str], nm: str) -> list[dict]:
+        jx = {**(job_extra or {}), **({"exclude": sorted(excl)} if excl else {})}
+        return run_cells(run, cand_id, phase, split, cs, lib_pkg, l2_on, cand_dir, fake, rd / "shifts" / nm,
+                         timeout_s if timeout_s is not None else (None if deadline is None else max(60.0, float(deadline) - time.time())),
+                         tags, **({"job_extra": jx} if jx else {}))
+
+    c = plan.claim(gen, key, me)
+    if c.get("owner") != me:   # R1: another arm scores this key; let my own running lanes finish, then take its rows
+        if any(own_state.glob("_lanes*/state.json")):
+            lanes_run(cells, {lane_key(x) for x in cells}, out_name)
+        rows, owner = plan.wait_rows(gen, key, me)
+        if rows is not None:
+            rows = [{**r, "cached_from": owner} for r in rows]
+            jdump(cache, rows)
+            plan.record(rd, name, {**rec, "outcome": "cached", "cached_from": owner, "rows": len(rows)})
+            event(run, {"event": "scoring-plan", "candidate": cand_id, "arm": name, "outcome": "cached", "cached_from": owner})
+            return rows
+    # this arm scores the key (it claimed it, or the claim passed to it)
+    ok = False
+    try:
+        donors = {} if defining else plan_donors(plan, run, cand_id, name, Path(lib_pkg), split, night)
+        own = {} if defining else _lane_state_rows(own_state)
+        take = {k: v for k, v in donors.items() if k not in own}
+        excl = {lane_key(x) for x in dropped} | set(take)
+        for backend, cs in arm_backends(kept, l2_on, phase):
+            event(run, {"event": "arm-started", "candidate": cand_id, "split": split, "phase": phase, "backend": backend,
+                        "n": len(cs), "cells": [f"{x['scenario']}#{x['rep']}" for x in cs], **tags})
+        t0 = time.time()
+        rows = lanes_run(cells, excl, out_name)
+        by = {}
+        for r in rows:
+            k = r.get("cell_key") or lane_key(r)
+            if k in take and r.get("excluded"):   # never chosen by outcome: only a cell this job did not run
+                d, dn = take[k]
+                r = {**d, "cached_from": f"{cand_id}/{dn}"}
+            by[k] = r
+        rows = [by.get(lane_key(x)) or excluded_row(x) for x in cells]
+        jdump(cache, rows)
+        deep_flag_reports(run, cand_id, name, tags, rows)
+        wrist_guard_reports(run, cand_id, name, tags, rows)
+        kk = {lane_key(x) for x in kept}
+        kr = [r for r in rows if (r.get("cell_key") or lane_key(r)) in kk]
+        for backend, rs in arm_rows_by_backend(arm_backends(kept, l2_on, phase), kr):
+            event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": backend,
+                        "n": len(rs), "valid": sum(1 for r in rs if r.get("valid")),
+                        "success": sum(1 for r in rs if r.get("valid") and r.get("success")),
+                        "wall_s": round(time.time() - t0, 1), **tags, **look_counts(rs)})
+        from_donor: dict = {}
+        for r in kr:
+            if r.get("cached_from"):
+                from_donor[r["cached_from"]] = from_donor.get(r["cached_from"], 0) + 1
+        pre = sum(1 for x in dropped if lane_key(x) in own)
+        plan.record(rd, name, {**rec, "outcome": "scored" + (" (fresh pass: defining arm)" if defining else ""),
+                               "scored_here": sum(1 for r in kr if not r.get("cached_from")), "from_donors": from_donor,
+                               "excluded_never_run": sum(1 for r in rows if r.get("excluded")
+                                                         and (r.get("cell_key") or lane_key(r)) not in kk),
+                               "excluded_with_result": pre, "out_dir": str(rd / "shifts" / out_name)})
+        event(run, {"event": "scoring-plan", "candidate": cand_id, "arm": name, "outcome": "scored", "kept": len(kept),
+                    "not_kept": len(dropped), "from_donors": sum(from_donor.values())})
+        ok = not any(r.get("cutoff") for r in kr)
+        return rows
+    finally:
+        plan.settle(gen, key, me, "done" if ok else "failed", cache if ok else None)
+
+
+def plan_round_arms(run: Path, rd: Path, cand_id: str, cand_dir: Path, fake: bool, outs: list, keep: list[int]) -> None:
+    """Under a scoring plan, a round's dev score reads only plan rows (arms/<name>.plan.json). A kept night whose arm
+    has none yet (its round ended before the plan) gets it now through arm() (R1, kept cells; the lane job resumes from
+    its pulled results, so only what the plan still needs runs). No plan: nothing."""
+    if scoring_plan(run) is None:
+        return
+    plan = scoring_plan(run)
+    nn = len(outs)
+    scen = known_scenarios("dev")
+    ft_off, ft_on = (FT.dev_off_cells(EXAM), FT.dev_on_cells(EXAM)) if FT.frozen(EXAM) else ([], [])
+    cells_off = dev_off_cells(scen, EXAM["reps"]) + ft_off
+    cells_on = cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on
+    lean = on_nights()
+    todo = []
+    for k in keep:
+        sx = "" if k == 0 else f"-n{k}"
+        todo.append((f"dev-off{sx}", "dev-off", cells_off, False, k))
+        if lean is None or k in lean:
+            todo.append((f"dev-on{sx}", "dev-on", cells_on, True, k))
+    todo = [t for t in todo if not arm_cache_path(rd, t[0], plan).exists() and outs[t[4]]]
+    if not todo:
+        return
+    plan_preclaim(run, cand_id, [(n, ph, "dev", cs, Path(outs[k]), l2, cand_dir, nightk(k, nn)) for n, ph, cs, l2, k in todo])
+    with cf.ThreadPoolExecutor(len(todo)) as ex:
+        for f in [ex.submit(arm, run, cand_id, ph, "dev", cs, Path(outs[k]), l2, cand_dir, fake, None if k == 0 else n,
+                            night=nightk(k, nn)) for n, ph, cs, l2, k in todo]:
+            f.result()
+
+
+def plan_rows(run: Path, rows: list[dict], split: str) -> list[dict]:
+    """Uniform exclusion: a scoring arm's rows without the cells the plan does not keep (and without excluded rows).
+    No plan: the rows untouched."""
+    plan = scoring_plan(run)
+    if plan is None:
+        return rows
+    return [r for r in plan.filter_rows(rows, split) if not r.get("excluded")]
 
 
 def deep_flag_reports(run: Path, cand_id: str, name: str, tags: dict, rows: list[dict]) -> None:
@@ -2112,6 +2374,19 @@ def _nights_and_dev(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, ca
     cells_on = cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on
     early = speed_on("JH_DEV_PER_NIGHT")
     greq = guard_prefetch(rd, cand_id)
+    if scoring_plan(run) is not None:   # R1: the nights already finished (a restarted round) claim in night order
+        lean0, pre = on_nights(), []
+        gc0 = guard_cells(greq["scenarios"], greq["reps"]) if greq else []
+        for k in range(nn):
+            with contextlib.suppress(OSError, ValueError, KeyError):
+                lib = Path(json.loads((night_dir(run, cand_id, k) / "night" / "night.json").read_text())["library_out"])
+                sx = "" if k == 0 else f"-n{k}"
+                pre.append((f"dev-off{sx}", "dev-off", "dev", cells_off, lib, False, cand_dir, nightk(k, nn)))
+                if lean0 is None or k in lean0:
+                    pre.append((f"dev-on{sx}", "dev-on", "dev", cells_on, lib, True, cand_dir, nightk(k, nn)))
+                if greq:
+                    pre.append((f"g0-guard{sx}", "g0-guard", "guard", gc0, lib, False, cand_dir, nightk(k, nn)))
+        plan_preclaim(run, cand_id, pre)
     t0 = t_dev = time.time()
     timing_event(run, "stage-started", "nights", cand_id, nights=nn)
     nress: list[dict | None] = [None] * nn
@@ -2349,8 +2624,10 @@ def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str,
 
 
 def _arm_rows(rd: Path, name: str, k: int) -> list[dict]:
-    p = rd / "arms" / (f"{name}.json" if k == 0 else f"{name}-n{k}.json")
-    return json.loads(p.read_text()) if p.exists() else []
+    plan = scoring_plan(rd.parent.parent)   # a round's dev arm under a scoring plan: its plan rows, kept cells only
+    p = arm_cache_path(rd, name if k == 0 else f"{name}-n{k}", plan)
+    rows = json.loads(p.read_text()) if p.exists() else []
+    return rows if plan is None else plan_rows(rd.parent.parent, rows, "dev")
 
 
 def night_void(rd: Path) -> dict[int, dict]:
@@ -2536,6 +2813,7 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
             return no_change_rows([], scenarios, reps, tag, {"reason": why}, float(state.get("overhead_usd") or 0))
         libs = [Path(outs[k]) for k in keep if outs[k]]
         nc = no_change_marker(run, rd, cand_id, cand_dir, libs)
+        plan_round_arms(run, rd, cand_id, cand_dir, fake, outs, keep)   # scoring plan: every kept night's arms planned
         want = set(scenarios)
         offs = [[r for r in _arm_rows(rd, "dev-off", k) if r["scenario"] in want] for k in keep]
         lean = on_nights()   # D122 item 4: only the on-nights' help-on rows count (a speculative pair's extra is ignored)
@@ -2590,7 +2868,8 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
                        True, cand_dir, fake, sfx(f"{tag}-on", k), night=nk(k), **xk)
                    if (on_cells or not rerun) and (lean is None or k in lean) else None
                    for i, (k, lib) in enumerate(libs)]   # (a rerun with no on cell left: no empty lane job)
-            return mark_regression(to_runscores_nights([f.result() for f in offs], [f.result() if f else [] for f in ons], tag,
+            return mark_regression(to_runscores_nights([plan_rows(run, f.result(), "dev") for f in offs],
+                                                       [plan_rows(run, f.result(), "dev") if f else [] for f in ons], tag,
                                                        night_ids=[k for k, _ in libs] if night_gate_on() else None))
     if split in ("guard", "heldout"):
         cells = guard_cells(scenarios, reps) if split == "guard" else heldout_cells(run, scenarios, fake)
@@ -2607,7 +2886,8 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
         with cf.ThreadPoolExecutor(len(libs)) as ex:
             futs = [ex.submit(arm, run, cand_id, tag, split, cells, lib, False, cand_dir, fake, sfx(tag, k),
                               night=nk(k)) for k, lib in libs]
-            rows = to_runscores_nights([f.result() for f in futs], [], tag)
+            rows = to_runscores_nights([plan_rows(run, f.result(), split) if split == "guard" else f.result() for f in futs],
+                                       [], tag)
             return mark_regression(rows, real) if split == "heldout" else rows
     raise SystemExit(f"unknown split {split}")
 

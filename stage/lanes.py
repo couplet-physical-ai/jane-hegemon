@@ -1860,6 +1860,7 @@ class JobRun:
             if c["started"] and c["status"] == "todo":
                 self._requeue_lost(k, "runner restarted", "")
                 c["avoid"] = [x for x in c["avoid"] if x]
+        self.exclude_cells()
         deadline = self.now() + float(self.job.get("timeout_s") or 48 * 3600)
         self.save()
         while not self.done():
@@ -1885,6 +1886,27 @@ class JobRun:
                 self._kind_back(kind, self.now(), returned=False)
         self.finish()
         return [self.rows[k] for k in self.order]
+
+    def exclude_cells(self) -> None:
+        """Job key `exclude` (stage/scoringplan.py, a lineage's RUN/scoring-plan.json; absent = nothing happens): cell keys
+        (stage.exam.cell_key) the plan does not score. Each one still `todo` (never started, or requeued after a restart)
+        ends here as an `excluded` row (invalid, no spend, no attempt) and is never dispatched. A cell already running on
+        a lane (re-adopted after a restart) runs to its end and a result already pulled stays: the round drops their rows
+        before any score. The row is never a final result on disk: without the key the next run dispatches the cell."""
+        ex = set(self.job.get("exclude") or ())
+        if not ex:
+            return
+        n = 0
+        for k in self.order:
+            c = self.cells[k]
+            if k in ex and c["status"] == "todo":
+                self.rows[k] = {**build_row(self.specs[k], None, {"invalid_reason": "excluded by the scoring plan",
+                                                                 "attempts": c["attempts"]}, self.job.get("blowup")),
+                                "excluded": True, "usd": 0.0, "backend": self.job.get("backend") or "isaac"}
+                c.update(status="done", lane=None)
+                n += 1
+        if n:
+            log(f"{self.id}: scoring plan: {n} cell(s) excluded (never dispatched)")
 
     def tail_cutoff(self) -> bool:
         """Job option `tail_cutoff: {"after_s": S}` (rehearsals only: Jane's night feedback, never a scored arm). Once

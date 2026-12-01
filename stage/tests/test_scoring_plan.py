@@ -1,0 +1,383 @@
+"""SPEED ORDER (l12-world/exam.md, Dec 1): RUN/scoring-plan.json (stage/scoringplan.py, stage/round.py plan_arm,
+stage/lanes.py JobRun.exclude_cells). Absent plan: the round byte for byte as origin/main's (the round below run by
+both modules). R1 alone: every cell still gets a row, one scoring per distinct library. R2/R3: only kept cells run and
+score, every scenario stays. Refusals. A restarted part-scored round: same lane job ids, donors, defining arms."""
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO = Path(__file__).resolve().parents[2]
+SCEN = [f"P4a/{c}/{p}" for c in ("nominal", "v1:nudge_boat") for p in ("reg", "hard")]
+ENV = {"JH_DEV_SPECULATE": "1", "JH_GUARD_WITH_DEV": "1", "JH_SPEC_MARGIN_STOP": "0", "JH_GEN": "0",
+       "JH_FAKE_NIGHT_SHIP": "1,3"}
+
+
+def small_exam(R) -> dict:
+    return {**R.EXAM, "nights": 5, "reps": 3, "conditions": ["nominal", "v1:nudge_boat"], "profiles": ["reg", "hard"],
+            "guard_profiles": ["reg", "hard"],
+            "seeds": {"train_base": 940100, "train_reps": 1, "dev_base": 960000, "guard_base": 961000},
+            "seed_scheme": {"kind": "per-cell", "stride": 20}, "dev_on_reps": [0],
+            "dev_reps": {"default": 3, "regression": {"reps": 1, "scenarios": ["P4a/nominal/reg"]}}}
+
+
+def old_round():
+    """origin/main's stage/round.py (before the scoring plan), as module stage._round_main."""
+    try:
+        src = subprocess.run(["git", "-C", str(REPO), "show", "4dd88787:stage/round.py"], capture_output=True, text=True,
+                             timeout=30, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if src.returncode != 0:
+        return None
+    d = Path(tempfile.mkdtemp(prefix="jh-oldround-"))
+    (d / "_round_main.py").write_text(src.stdout.replace("REPO = Path(__file__).resolve().parents[1]", f"REPO = Path({str(REPO)!r})"))
+    spec = importlib.util.spec_from_file_location("stage._round_main", d / "_round_main.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        from stage import round as R
+        from stage import scoringplan as SP
+        self.R, self.SP = R, SP
+        SP._CACHE.clear()
+        self.tmp = Path(tempfile.mkdtemp(prefix="jh-plan-"))
+        self.run_dir, self.cand = self.tmp / "lineage-t", self.tmp / "cand"
+        (self.cand / "skills" / "crystallizer").mkdir(parents=True)
+        (self.cand / "skills" / "crystallizer" / "recipe.json").write_text("{}")
+        (self.cand / "settings.json").write_text("{}")
+        self.exam = small_exam(R)
+        self.env = mock.patch.dict(os.environ, ENV)
+        self.env.start()
+        os.environ.pop("JH_SCORING_PLAN", None)
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        self.SP._CACHE.clear()
+
+    def patches(self, mod=None):
+        mod = mod or self.R
+        st = contextlib.ExitStack()
+        st.enter_context(mock.patch.object(mod, "EXAM", self.exam))
+        st.enter_context(mock.patch.object(mod, "LIBS", self.tmp / "libs"))
+        if mod is not self.R:
+            st.enter_context(mock.patch.object(self.R, "EXAM", self.exam))
+        return st
+
+    def round_and_scores(self, mod=None, run=None):
+        mod = mod or self.R
+        run = run or self.run_dir
+        rd = run / "rounds" / "g0-seed"
+        rd.mkdir(parents=True, exist_ok=True)
+        gs = self.R.known_scenarios("guard", self.exam)
+        (rd / "g0-guard.scenarios.json").write_text(json.dumps({"scenarios": gs, "reps": 3}))
+        sf = self.tmp / "dev.json"
+        sf.write_text(json.dumps({"scenarios": SCEN, "reps": 3}))
+        gf = self.tmp / "guard.json"
+        gf.write_text(json.dumps({"scenarios": gs, "reps": 3}))
+        with self.patches(mod):
+            mod.do_round(run, "g0-seed", self.cand, True)
+            dev = mod.do_eval(run, "g0-seed", self.cand, "dev", "g0-dev", sf, True)
+            guard = mod.do_eval(run, "g0-seed", self.cand, "guard", "g0-guard", gf, True)
+        return dev, guard
+
+    def write_plan(self, rules, kept=None, kind=None, defining=(), run=None):
+        run = run or self.run_dir
+        run.mkdir(parents=True, exist_ok=True)
+        spec = {"schema": 1, "rules": rules, "set_by": "test", "ts": "2026-12-01T06:00:00Z", "defining_arms": list(defining)}
+        if kept is not None:
+            (run / "scoring-plan").mkdir(exist_ok=True)
+            kp = run / "scoring-plan" / "kept.json"
+            kp.write_text(json.dumps(kept))
+            spec.update(kept_file="scoring-plan/kept.json", kept_sha256=hashlib.sha256(kp.read_bytes()).hexdigest(),
+                        list_kind=kind or "uniform")
+        (run / "scoring-plan.json").write_text(json.dumps(spec))
+        self.SP._CACHE.clear()
+
+    def uniform(self, d: int, g: int) -> dict:
+        with self.patches():
+            full = self.SP.full_cells(self.exam)
+        dev = [f"{c['scenario']}#{c['rep']}#{c['seed']}" for c in full["dev"] if c["rep"] < d]
+        guard = [f"{c['scenario']}#{c['rep']}#{c['seed']}" for c in full["guard"] if c["rep"] < g]
+        return {"dev": dev, "guard": guard}
+
+
+def strip(o):
+    """Rows / RunScores without wall-clock noise."""
+    return json.loads(json.dumps(o, sort_keys=True))
+
+
+class AbsentPlan(Base):
+    def test_absent_plan_is_bit_identical_to_origin_main(self):
+        old = old_round()
+        if old is None:
+            self.skipTest("no git history (CI container): origin/main's round.py is not readable")
+        new_dev, new_guard = self.round_and_scores()
+        run2 = self.tmp / "lineage-o"
+        old_dev, old_guard = self.round_and_scores(old, run2)
+        self.assertEqual(strip(new_dev), strip(old_dev))
+        self.assertEqual(strip(new_guard), strip(old_guard))
+        a = sorted(p.name for p in (self.run_dir / "rounds" / "g0-seed" / "arms").iterdir())
+        b = sorted(p.name for p in (run2 / "rounds" / "g0-seed" / "arms").iterdir())
+        self.assertEqual(a, b)
+        for n in a:
+            if n.endswith(".json") and not n.endswith(".cells.json"):
+                self.assertEqual(strip(json.loads((self.run_dir / "rounds" / "g0-seed" / "arms" / n).read_text())),
+                                 strip(json.loads((run2 / "rounds" / "g0-seed" / "arms" / n).read_text())), n)
+        self.assertFalse((self.run_dir / "scoring-plan").exists())
+        self.assertFalse(any((self.run_dir / "rounds" / "g0-seed").glob("scoring-plan")))
+
+    def test_lane_runner_without_exclude_key_changes_nothing(self):
+        from stage import lanes as L
+        specs = [{"seed": 960000 + i, "cell_key": f"P4a-nominal-reg-s{960000 + i}",
+                  "floor": {"scenario": "P4a/nominal/reg"}, "jh": {"scenario": "P4a/nominal/reg", "rep": i, "seed": 960000 + i}}
+                 for i in range(3)]
+        job = {"id": "t", "out_dir": str(self.tmp / "o"), "cells": specs, "lab_commit": "x"}
+        j = L.JobRun(job, fleet=object(), ops=object(), ledger=object())
+        j.exclude_cells()
+        self.assertEqual(j.rows, {})
+        self.assertTrue(all(c["status"] == "todo" for c in j.cells.values()))
+        j2 = L.JobRun({**job, "exclude": [specs[0]["cell_key"], specs[1]["cell_key"]]}, fleet=object(), ops=object(),
+                      ledger=object())
+        j2.cells[specs[1]["cell_key"]]["status"] = "running"   # re-adopted: runs to its end
+        j2.exclude_cells()
+        self.assertEqual(set(j2.rows), {specs[0]["cell_key"]})
+        r = j2.rows[specs[0]["cell_key"]]
+        self.assertTrue(r["excluded"] and not r["valid"] and r["usd"] == 0.0)
+        self.assertEqual(j2.cells[specs[1]["cell_key"]]["status"], "running")
+        self.assertEqual(j2.cells[specs[2]["cell_key"]]["status"], "todo")
+
+
+class R1Only(Base):
+    def test_r1_alone_scores_each_distinct_library_once_and_keeps_every_cell(self):
+        base_dev, base_guard = self.round_and_scores(run=self.tmp / "lineage-b")
+        self.write_plan(["R1"])
+        dev, guard = self.round_and_scores()
+        self.assertEqual(len(dev), len(base_dev))          # no count change: every cell has its row
+        self.assertEqual(len(guard), len(base_guard))
+        self.assertEqual([(r["scenarioId"], r["rep"]) for r in dev], [(r["scenarioId"], r["rep"]) for r in base_dev])
+        recs = {p.stem: json.loads(p.read_text()) for p in (self.run_dir / "rounds" / "g0-seed" / "scoring-plan").glob("*.json")}
+        # nights 0, 2, 4 keep the input library (JH_FAKE_NIGHT_SHIP=1,3): one scores it, the others are cached from it
+        offs = {k: v for k, v in recs.items() if k.startswith(("dev-off", "spec-dev-off"))}
+        lib_in = {k for k in offs if k in ("dev-off", "dev-off-n2", "dev-off-n4", "spec-dev-off")}
+        scored = [k for k in lib_in if offs[k]["outcome"].startswith("scored")]
+        self.assertEqual(len(scored), 1, offs)       # the speculative pair (D64) scores the input library once
+        self.assertEqual({offs[k]["outcome"] for k in lib_in - set(scored)}, {"cached"})
+        self.assertEqual({offs[k]["cached_from"] for k in lib_in - set(scored)}, {f"g0-seed/{scored[0]}"})
+        self.assertTrue(offs["dev-off-n1"]["outcome"].startswith("scored"))
+        self.assertTrue(offs["dev-off-n3"]["outcome"].startswith("scored"))
+        # the cached nights' night scores are the scoring night's
+        for r in dev:
+            ns = r["metrics"]["night_scores"]
+            self.assertEqual(ns[0], ns[2])
+            self.assertEqual(ns[0], ns[4])
+
+    def test_r1_key_covers_harness_library_and_world(self):
+        self.write_plan(["R1"])
+        lib = self.tmp / "lib"
+        (lib / "library").mkdir(parents=True)
+        (lib / "library" / "r1.py").write_text("x = 1\n")
+        with self.patches():
+            plan = self.SP.load(self.run_dir)
+            k0 = plan.r1_key(lib, self.cand, "dev-off", {})
+            (self.cand / "settings.json").write_text('{"a": 1}')            # harness
+            k1 = plan.r1_key(lib, self.cand, "dev-off", {})
+            (lib / "library" / "r1.py").write_text("x = 2\n")                # library bytes
+            k2 = plan.r1_key(lib, self.cand, "dev-off", {})
+            k3 = plan.r1_key(lib, self.cand, "dev-on", {})                    # arm kind
+            k4 = plan.r1_key(lib, self.cand, "dev-off", {"vla": "abc"})       # learned skill
+            with mock.patch.dict(os.environ, {"JH_SRC_REF": "deadbeef"}):    # box bundle
+                k5 = plan.r1_key(lib, self.cand, "dev-off", {})
+            (self.cand / "skills" / "crystallizer" / "recipe.json").write_text('{"night": 1}')   # night-only file
+            k6 = plan.r1_key(lib, self.cand, "dev-off", {})
+        self.assertEqual(len({k0, k1, k2, k3, k4, k5}), 6)
+        self.assertEqual(k6, k2)
+
+
+class Cuts(Base):
+    def test_uniform_cut_runs_and_scores_only_kept_cells_every_scenario_stays(self):
+        self.write_plan(["R1", "R2", "R3"], self.uniform(1, 2))
+        with self.patches():
+            plan = self.SP.load(self.run_dir)
+            exp = plan.expected()
+            full = plan.full_counts()
+        dev, guard = self.round_and_scores()
+        self.assertEqual(len(dev), exp["dev"])
+        self.assertEqual(len(guard), exp["guard"])
+        self.assertLess(exp["dev"], full["dev"])
+        self.assertEqual({r["scenarioId"] for r in dev}, set(SCEN))      # every scenario in the objective
+        self.assertTrue(all(r["rep"] == 0 for r in dev))
+        self.assertTrue(all(r["rep"] < 2 for r in guard))
+        arms = self.run_dir / "rounds" / "g0-seed" / "arms"
+        for p in arms.glob("dev-off*.plan.json"):
+            rows = json.loads(p.read_text())
+            ran = [r for r in rows if not r.get("excluded")]
+            self.assertTrue(all(r["rep"] == 0 for r in ran), p.name)    # no non-kept cell was run
+        self.assertEqual(self.SP.check(self.run_dir), [])
+
+    def test_rows_of_non_kept_cells_scored_before_the_plan_are_ignored(self):
+        self.round_and_scores()                                             # every cell scored, no plan
+        self.write_plan(["R1", "R2", "R3"], self.uniform(1, 1))
+        sf = self.tmp / "dev.json"
+        with self.patches():
+            self.SP._CACHE.clear()
+            dev = self.R.do_eval(self.run_dir, "g0-seed", self.cand, "dev", "g0-dev", sf, True)
+        self.assertTrue(dev and all(r["rep"] == 0 for r in dev))
+
+    def test_refusals(self):
+        u = self.uniform(1, 1)
+        cases = {
+            "train": {**u, "dev": u["dev"] + ["train:P4a/nominal/reg#0#940100"]},
+            "no seed": {**u, "dev": [k for k in u["dev"] if not k.startswith("P4a/nominal/hard#")]},
+            "regression": {**u, "dev": [k for k in u["dev"] if not k.startswith("P4a/nominal/reg#")]},
+            "foreign": {**u, "guard": u["guard"] + ["P4a/nominal/reg#9#999999"]},
+        }
+        for why, kept in cases.items():
+            self.write_plan(["R1", "R2"], kept)
+            with self.patches(), self.subTest(why), self.assertRaises(SystemExit):
+                self.SP.load(self.run_dir)
+        self.write_plan(["R1", "R2"], u)
+        spec = json.loads((self.run_dir / "scoring-plan.json").read_text())
+        for bad in ({"kept_sha256": "0" * 64}, {"rules": ["R1", "R5"]}, {"rules": ["R2"]}, {"list_kind": "result-selected"},
+                    {"list_kind": "uniform", "defining_arms": ["g0-seed/dev-off"]}, {"set_by": ""}):
+            (self.run_dir / "scoring-plan.json").write_text(json.dumps({**spec, **bad}))
+            self.SP._CACHE.clear()
+            with self.patches(), self.subTest(bad), self.assertRaises(SystemExit):
+                self.SP.load(self.run_dir)
+
+    def test_a_plan_the_lineage_process_did_not_load_is_refused(self):
+        self.write_plan(["R1"])
+        with self.patches(), mock.patch.dict(os.environ, {"JH_SCORING_PLAN": "none"}), self.assertRaises(SystemExit):
+            self.R.scoring_plan(self.run_dir)
+
+
+class Restart(Base):
+    """A round part-scored before the plan (lineage 12 gen 0): lane job ids unchanged, donor rows, defining arms."""
+
+    def test_job_ids_are_unchanged_under_the_plan(self):
+        seen = []
+
+        def rc(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, out_dir, *a, **kw):
+            seen.append((self.R.job_id(run, cand_id, phase, cells, lib_pkg, out_dir), sorted((kw.get("job_extra") or {}).get("exclude") or [])))
+            return [self.R.excluded_row(c) if self.R.lane_key(c) in set((kw.get("job_extra") or {}).get("exclude") or [])
+                    else {**c, "valid": True, "success": True, "strict": True, "usd": 0.0} for c in cells]
+        lib = self.tmp / "lib"
+        (lib / "library").mkdir(parents=True)
+        (lib / "library" / "r1.py").write_text("x = 1\n")
+        self.run_dir.mkdir(parents=True)
+        with self.patches():
+            cells = self.R.dev_off_cells(SCEN, 3, self.exam)
+            with mock.patch.object(self.R, "run_cells", rc):
+                self.R.arm(self.run_dir, "g0-seed", "dev-off", "dev", cells, lib, False, self.cand, True, "dev-off-n2", night=2)
+                self.write_plan(["R1", "R2"], self.uniform(1, 1))
+                (self.run_dir / "rounds" / "g0-seed" / "arms" / "dev-off-n2.json").unlink()
+                self.R.arm(self.run_dir, "g0-seed", "dev-off", "dev", cells, lib, False, self.cand, True, "dev-off-n2", night=2)
+        self.assertEqual(seen[0][0], seen[1][0])          # same lane job id: running lanes are re-adopted
+        self.assertEqual(seen[0][1], [])
+        self.assertEqual(len(seen[1][1]), sum(1 for c in cells if c["rep"] > 0))
+
+    def _part_scored(self, kind, defining=()):
+        """Night arms of the input library with lane state from before the plan: night 2 has rep-0 rows of 2 scenarios,
+        night 4 of all 4 scenarios, night 0 (voided) of everything."""
+        self.round_and_scores(run=self.tmp / "lineage-x")       # libraries + nights exist there; copy the round, drop arms
+        shutil.copytree(self.tmp / "lineage-x", self.run_dir)
+        rd = self.run_dir / "rounds" / "g0-seed"
+        st = json.loads((rd / "round.json").read_text())
+        st["library_outs"] = [p.replace("lineage-x", "lineage-t") if "lineage-x" in p else p for p in st["library_outs"]]
+        (rd / "round.json").write_text(json.dumps(st))
+        for p in (rd / "arms").glob("dev-*"):
+            if p.name not in ("dev-off.json", "dev-on.json"):
+                p.unlink()
+        for p in (rd / "arms").glob("g0-guard*.json"):
+            if not p.name.endswith(".cells.json"):
+                p.unlink()
+        (rd / "night-void.json").write_text(json.dumps({"nights": {"0": {"reason": "test", "by": "t", "ts": "x"}}}))
+        with self.patches():
+            cells = self.R.dev_off_cells(SCEN, 3, self.exam)
+
+        def state(name, keep):
+            d = rd / "shifts" / name / "_lanes"
+            d.mkdir(parents=True, exist_ok=True)
+            rows = {self.R.lane_key(c): {**c, "cell_key": self.R.lane_key(c), "valid": True, "success": True,
+                                         "strict": True, "usd": 0.0, "donor_mark": name} for c in cells if keep(c)}
+            (d / "state.json").write_text(json.dumps({"id": name, "rows": rows, "cells": {}}))
+        state("dev-off-n2", lambda c: c["rep"] == 0 and c["scenario"] in SCEN[:2])
+        state("dev-off-n4", lambda c: c["rep"] == 0)
+        self.write_plan(["R1", "R2", "R3"], self.uniform(1, 1), kind=kind, defining=defining)
+        return rd
+
+    def test_uniform_takes_rows_other_nights_finished_own_first(self):
+        rd = self._part_scored("uniform")
+        sf = self.tmp / "dev.json"
+        sf.write_text(json.dumps({"scenarios": SCEN, "reps": 3}))
+        with self.patches():
+            self.R.do_round(self.run_dir, "g0-seed", self.cand, True)
+        n2 = json.loads((rd / "arms" / "dev-off-n2.plan.json").read_text())
+        kept = {r["scenario"]: r for r in n2 if r["rep"] == 0}
+        # own cells (pulled results of its own job) are its own; the rest come from nights that finished them, in night
+        # order (uniform: the voided night 0's arm may give: same library bytes, no results selected the list)
+        self.assertFalse(kept[SCEN[0]].get("cached_from"))
+        self.assertEqual(kept[SCEN[2]].get("cached_from"), "g0-seed/dev-off")
+        self.assertTrue(all(r.get("excluded") for r in n2 if r["rep"] > 0))
+        rec = json.loads((rd / "scoring-plan" / "dev-off-n2.json").read_text())
+        self.assertTrue(rec["outcome"].startswith("scored"))
+        self.assertEqual(json.loads((rd / "scoring-plan" / "dev-off-n4.json").read_text())["cached_from"], "g0-seed/dev-off-n2")
+        # night 0 is voided: its prefetched guard arm is not run under the plan (its dev pair, the speculative pair
+        # adopted before the plan, is never called again and never read: _kept_nights drops night 0)
+        self.assertEqual(json.loads((rd / "scoring-plan" / "g0-guard.json").read_text())["outcome"],
+                         "voided night (D95): not run, never scored")
+        self.assertEqual(json.loads((rd / "arms" / "g0-guard.plan.json").read_text()), [])
+
+    def test_result_selected_never_uses_the_defining_arm(self):
+        rd = self._part_scored("result-selected", defining=["g0-seed/dev-off", "g0-seed/dev-on", "g0-seed/g0-guard"])
+        with self.patches():
+            self.R.do_round(self.run_dir, "g0-seed", self.cand, True)
+        for p in (rd / "arms").glob("*.plan.json"):
+            for r in json.loads(p.read_text()):
+                self.assertNotEqual(r.get("cached_from"), "g0-seed/dev-off", p.name)
+                self.assertNotEqual(r.get("donor_mark"), "dev-off", p.name)
+        n2 = json.loads((rd / "arms" / "dev-off-n2.plan.json").read_text())
+        self.assertEqual({r.get("donor_mark") for r in n2 if r["rep"] == 0 and r["scenario"] in SCEN[2:]}, {"dev-off-n4"})
+
+
+class PackDigest(unittest.TestCase):
+    """The pack: R1 alone leaves the exam digest; a cut moves it (expected counts + plan files)."""
+
+    def test_digest(self):
+        core = Path.home() / "src" / "hegemon" / "core" / "cli.ts"
+        exam = REPO / "pack" / "exams" / "lineage-12.json"
+        if not core.exists() or not exam.exists() or shutil.which("node") is None:
+            self.skipTest("no hegemon core / node here")
+        tmp = Path(tempfile.mkdtemp(prefix="jh-plan-digest-"))
+        try:
+            def digest(runs: Path) -> str:
+                r = subprocess.run(["timeout", "180", "node", str(core), "domains", "--pack", "pack"], cwd=REPO,
+                                   capture_output=True, text=True, env={**os.environ, "JH_EXAM": str(exam), "JH_RUNS": str(runs)})
+                line = [x for x in (r.stdout + r.stderr).splitlines() if " exam " in x]
+                self.assertTrue(line, r.stdout + r.stderr)
+                return line[0].split(" exam ")[1].split()[0]
+            d0 = digest(tmp / "none")
+            run = tmp / "r1" / "lineage-12"
+            run.mkdir(parents=True)
+            (run / "scoring-plan.json").write_text(json.dumps({"rules": ["R1"], "set_by": "t", "ts": "x"}))
+            self.assertEqual(digest(tmp / "r1"), d0)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
