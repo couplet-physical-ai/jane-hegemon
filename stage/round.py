@@ -2168,10 +2168,10 @@ class Speculation:
             (sp.d / "t0").write_text(f"{sp.t0:.3f}\n")
         extra = {"speculative": {"promote_file": str(sp.promote_p), "cancel_file": str(sp.cancel_p)}}
         moved = sp.names(sp.night) if sp.night is not None else (None, None)
-        if not (moved[0] and (rd / "arms" / f"{moved[0]}.json").exists()):
+        if not (moved[0] and sp._cache(moved[0]).exists()):   # a scoring plan: the night's plan cache (review M3)
             sp.off = ex.submit(arm, run, cand_id, "dev-off", "dev", cells_off, lib_in, False, cand_dir, fake, SPEC_OFF,
                                job_extra=extra)
-        if not (moved[1] and (rd / "arms" / f"{moved[1]}.json").exists()):
+        if not (moved[1] and sp._cache(moved[1]).exists()):
             sp.on = ex.submit(arm, run, cand_id, "dev-on", "dev", cells_on, lib_in, True, cand_dir, fake, SPEC_ON,
                               job_extra=extra)
         if sp.night is None:
@@ -2251,12 +2251,16 @@ class Speculation:
         with self._lock:
             return self._offer(k, lib_out)
 
+    def _cache(self, name: str) -> Path:
+        """An arm's row cache: arms/<name>.json, or arms/<name>.plan.json under a scoring plan (review M3)."""
+        return arm_cache_path(self.rd, name, scoring_plan(self.run))
+
     def _offer(self, k: int, lib_out: Path) -> bool:
         if self.closed or self.night is not None or not Path(lib_out).exists():
             return False
         if files_sha(Path(lib_out)) != self.lib_sha:
             return False
-        if any((self.rd / "arms" / f"{n}.json").exists() for n in self.names(k)):
+        if any(self._cache(n).exists() for n in self.names(k)):
             return False
         self.night = int(k)
         self.night_end = _now()
@@ -2276,7 +2280,7 @@ class Speculation:
 
     def _take(self, fut, spec_name: str, night_name: str, phase: str, cells: list[dict], l2_on: bool, k: int,
               lib: Path) -> list[dict]:
-        dst = self.rd / "arms" / f"{night_name}.json"
+        dst = self._cache(night_name)
         err = None
         if fut is not None:
             try:
@@ -2285,7 +2289,7 @@ class Speculation:
                 err = e
         if dst.exists():   # moved by an earlier process of this round
             return json.loads(dst.read_text())
-        src = self.rd / "arms" / f"{spec_name}.json"
+        src = self._cache(spec_name)
         rows = json.loads(src.read_text()) if err is None and src.exists() else None
         why = None if err is None else repr(err)
         if rows is not None and l2_on:   # Nov 20 (overseer): keyed on the round, not the wall-clock date (see class doc)
@@ -2299,7 +2303,15 @@ class Speculation:
             log(f"round {self.cand_id}: speculative {spec_name} unusable ({why}); night {k}'s own {night_name} runs")
             return arm(self.run, self.cand_id, phase, "dev", cells, lib, l2_on, self.cand_dir, self.fake,
                        None if k == 0 else night_name, night=nightk(k, self.nn))
-        os.replace(src, dst)
+        if src.name.endswith(".plan.json"):   # scoring plan: the speculative arm owns library_in's R1 key; its file stays
+            jdump(dst, rows)
+            plan = scoring_plan(self.run)
+            if plan is not None:
+                plan.record(self.rd, night_name, {"arm": f"{self.cand_id}/{night_name}", "phase": phase, "split": "dev",
+                                                  "night": k, "outcome": "speculative pair (D64): its rows",
+                                                  "cached_from": f"{self.cand_id}/{spec_name}", "rows": len(rows)})
+        else:
+            os.replace(src, dst)
         link, tgt = self.rd / "shifts" / night_name, self.rd / "shifts" / spec_name
         if tgt.exists() and not link.exists() and not link.is_symlink():
             link.symlink_to(spec_name)
@@ -2339,9 +2351,9 @@ class Speculation:
     def _tidy(self) -> None:
         ts = int(time.time())
         for n in (SPEC_OFF, SPEC_ON):
-            p = self.rd / "arms" / f"{n}.json"
+            p = self._cache(n)
             if p.exists():
-                os.replace(p, p.with_name(f"{n}.discarded-{ts}.json"))
+                os.replace(p, p.with_name(f"{n}.discarded-{ts}" + (".plan.json" if p.name.endswith(".plan.json") else ".json")))
 
     def _stopped_lane_min(self) -> float:
         """Lane time of the cells the cancel stopped mid-episode (their closing shift-scored events)."""
@@ -2376,13 +2388,18 @@ def _nights_and_dev(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, ca
     greq = guard_prefetch(rd, cand_id)
     if scoring_plan(run) is not None:   # R1: the nights already finished (a restarted round) claim in night order
         lean0, pre = on_nights(), []
+        spec_night = None   # review M3: the night that adopted the speculative pair: its dev arms ARE the speculative arms
+        with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
+            sj = json.loads((rd / "spec" / "spec.json").read_text())
+            spec_night = int(sj["night"]) if sj.get("state") == "assigned" else None
         gc0 = guard_cells(greq["scenarios"], greq["reps"]) if greq else []
         for k in range(nn):
             with contextlib.suppress(OSError, ValueError, KeyError):
                 lib = Path(json.loads((night_dir(run, cand_id, k) / "night" / "night.json").read_text())["library_out"])
                 sx = "" if k == 0 else f"-n{k}"
-                pre.append((f"dev-off{sx}", "dev-off", "dev", cells_off, lib, False, cand_dir, nightk(k, nn)))
-                if lean0 is None or k in lean0:
+                if k != spec_night or not speed_on("JH_DEV_SPECULATE"):
+                    pre.append((f"dev-off{sx}", "dev-off", "dev", cells_off, lib, False, cand_dir, nightk(k, nn)))
+                if (lean0 is None or k in lean0) and (k != spec_night or not speed_on("JH_DEV_SPECULATE")):
                     pre.append((f"dev-on{sx}", "dev-on", "dev", cells_on, lib, True, cand_dir, nightk(k, nn)))
                 if greq:
                     pre.append((f"g0-guard{sx}", "g0-guard", "guard", gc0, lib, False, cand_dir, nightk(k, nn)))

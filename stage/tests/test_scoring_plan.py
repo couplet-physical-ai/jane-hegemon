@@ -178,7 +178,8 @@ class R1Only(Base):
         lib_in = {k for k in offs if k in ("dev-off", "dev-off-n2", "dev-off-n4", "spec-dev-off")}
         scored = [k for k in lib_in if offs[k]["outcome"].startswith("scored")]
         self.assertEqual(len(scored), 1, offs)       # the speculative pair (D64) scores the input library once
-        self.assertEqual({offs[k]["outcome"] for k in lib_in - set(scored)}, {"cached"})
+        self.assertLessEqual({offs[k]["outcome"] for k in lib_in - set(scored)},
+                             {"cached", "speculative pair (D64): its rows"})   # the adopting night: D64's own path
         self.assertEqual({offs[k]["cached_from"] for k in lib_in - set(scored)}, {f"g0-seed/{scored[0]}"})
         self.assertTrue(offs["dev-off-n1"]["outcome"].startswith("scored"))
         self.assertTrue(offs["dev-off-n3"]["outcome"].startswith("scored"))
@@ -308,6 +309,8 @@ class Restart(Base):
             if not p.name.endswith(".cells.json"):
                 p.unlink()
         (rd / "night-void.json").write_text(json.dumps({"nights": {"0": {"reason": "test", "by": "t", "ts": "x"}}}))
+        sj = json.loads((rd / "spec" / "spec.json").read_text())   # the live gen-0 shape: night 0 adopted the pair
+        (rd / "spec" / "spec.json").write_text(json.dumps({**sj, "state": "assigned", "night": 0}))
         with self.patches():
             cells = self.R.dev_off_cells(SCEN, 3, self.exam)
 
@@ -354,6 +357,79 @@ class Restart(Base):
                 self.assertNotEqual(r.get("donor_mark"), "dev-off", p.name)
         n2 = json.loads((rd / "arms" / "dev-off-n2.plan.json").read_text())
         self.assertEqual({r.get("donor_mark") for r in n2 if r["rep"] == 0 and r["scenario"] in SCEN[2:]}, {"dev-off-n4"})
+
+
+class ReviewFixes(Base):
+    """jh-l12-prune-review (research/L12-speed/prune-review.md) M2/M3/m1/m5, reproductions reused as tests."""
+
+    def _plan_round(self, run=None):
+        self.write_plan(["R1", "R2", "R3"], self.uniform(2, 2), run=run)
+        return self.round_and_scores(run=run)
+
+    def test_M3_a_waiter_on_an_owner_that_never_runs_fails_instead_of_hanging(self):
+        import threading
+        self.write_plan(["R1", "R2", "R3"], self.uniform(2, 2))
+        self.round_and_scores(run=self.tmp / "lineage-x")
+        lib = Path(json.loads((self.tmp / "lineage-x" / "rounds" / "g0-seed" / "round.json").read_text())["library_outs"][0])
+        err = []
+        with self.patches(), mock.patch.dict(os.environ, {"JH_SCORING_PLAN_WAIT_S": "1"}):
+            cells = self.R.dev_off_cells(SCEN, 3, self.exam)
+            self.R.plan_preclaim(self.run_dir, "g0-seed", [("dev-off-n2", "dev-off", "dev", cells, lib, False, self.cand, 2)])
+
+            def spec():
+                try:
+                    self.R.arm(self.run_dir, "g0-seed", "dev-off", "dev", cells, lib, False, self.cand, True, "spec-dev-off")
+                except RuntimeError as e:
+                    err.append(str(e))
+            with mock.patch.object(self.SP.Plan.wait_rows, "__defaults__", (0.2, None)):
+                th = threading.Thread(target=spec, daemon=True)
+                th.start()
+                th.join(20)
+        self.assertFalse(th.is_alive())
+        self.assertTrue(err and "waited" in err[0], err)
+
+    def test_M3_restart_after_a_night_adopted_the_speculative_pair(self):
+        """Gen-1 shape: night 2 (not night 0) adopts the speculative pair; the unit dies before the speculative arm and
+        night 2's arm finished; the restarted round must finish (no wait on a preclaimed owner) with night 2's plan rows."""
+        import threading
+        with mock.patch.dict(os.environ, {"JH_FAKE_NIGHT_SHIP": "0,1,3"}):
+            self._plan_round()
+            rd = self.run_dir / "rounds" / "g0-seed"
+            sj = json.loads((rd / "spec" / "spec.json").read_text())
+            k = int(sj["night"])
+            self.assertIn(k, (2, 4))
+            name = f"dev-off-n{k}"
+            for p in [rd / "arms" / f"{name}.plan.json", rd / "arms" / "spec-dev-off.plan.json",
+                      rd / "arms" / f"dev-on-n{k}.plan.json", rd / "arms" / "spec-dev-on.plan.json"]:
+                if p.exists():
+                    p.unlink()
+            shutil.rmtree(self.run_dir / "scoring-plan" / "r1")      # the dead process's claims: gone with it
+            st = json.loads((rd / "round.json").read_text())
+            st.pop("done", None)
+            (rd / "round.json").write_text(json.dumps(st))
+            done = threading.Event()
+
+            def again():
+                with self.patches():
+                    self.R.do_round(self.run_dir, "g0-seed", self.cand, True)
+                done.set()
+            with mock.patch.object(self.SP.Plan.wait_rows, "__defaults__", (0.2, None)):
+                th = threading.Thread(target=again, daemon=True)
+                th.start()
+                th.join(90)
+            self.assertTrue(done.is_set(), "the restarted round hung")
+            self.assertTrue((rd / "arms" / f"{name}.plan.json").exists())
+            self.assertTrue((rd / "arms" / "spec-dev-off.plan.json").exists())   # the R1 owner's rows stay
+
+    def test_m5_a_reused_pid_is_not_the_claimant(self):
+        self.write_plan(["R1"])
+        with self.patches():
+            plan = self.SP.load(self.run_dir)
+            c = plan.claim("0", "k" * 64, "a/x")
+            self.assertTrue(plan._alive(c))
+            self.assertFalse(plan._alive({**c, "pid_start": "1"}))           # same pid, another start time
+            self.assertFalse(plan._alive({**c, "pid": 999999999, "pid_start": None}))
+            self.assertTrue(plan._alive({**c, "pid_start": None}))           # a claim written before pid_start
 
 
 class PackDigest(unittest.TestCase):

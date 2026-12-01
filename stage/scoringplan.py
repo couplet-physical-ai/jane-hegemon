@@ -270,15 +270,24 @@ class Plan:
 
     @staticmethod
     def _alive(c: dict) -> bool:
+        """The claim's owner process still runs: same host, its pid exists AND (when recorded) has the same start time
+        (a reused pid, also another user's, is not the owner: review m5)."""
         if c.get("host") != socket.gethostname():
             return True
         try:
-            os.kill(int(c["pid"]), 0)
-        except ProcessLookupError:
-            return False
-        except (PermissionError, KeyError, TypeError, ValueError):
+            pid = int(c["pid"])
+        except (KeyError, TypeError, ValueError):
             return True
-        return True
+        st = _pid_start(pid)
+        if st is None:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return False
+            except PermissionError:
+                return False   # another user's process: never our claimant
+            return True
+        return c.get("pid_start") in (None, st)
 
     def claim(self, gen, key: str, me: str) -> dict:
         """-> the key's claim {owner, ...}: mine if nobody live holds it (or holds it with a failed arm)."""
@@ -290,7 +299,8 @@ class Plan:
                 c = None
             if c and c.get("owner") != me and c.get("state") != "failed" and (c.get("state") == "done" or self._alive(c)):
                 return c
-            c = {"key": key, "owner": me, "pid": os.getpid(), "host": socket.gethostname(), "state": "claimed",
+            c = {"key": key, "owner": me, "pid": os.getpid(), "pid_start": _pid_start(os.getpid()),
+                 "host": socket.gethostname(), "state": "claimed",
                  "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "plan_sha": self.sha}
             tmp = p.with_suffix(f".tmp.{os.getpid()}")
             tmp.write_text(json.dumps(c, indent=1))
@@ -312,18 +322,27 @@ class Plan:
             tmp.write_text(json.dumps(c, indent=1))
             tmp.replace(p)
 
-    def wait_rows(self, gen, key: str, me: str, poll: float = 10.0) -> tuple[list[dict] | None, str]:
+    def wait_rows(self, gen, key: str, me: str, poll: float = 10.0, max_wait_s: float | None = None
+                  ) -> tuple[list[dict] | None, str]:
         """Wait for the key's owner to settle. -> (rows, owner) when it is done; (None, me) when the claim passed to me
-        (owner failed or died before settling: this arm scores the key itself)."""
-        p = self._cdir(gen) / f"{key[:32]}.json"
+        (owner failed, or died / a reused pid before settling: this arm scores the key itself). Bounded (review M3):
+        after max_wait_s (default JH_SCORING_PLAN_WAIT_S, 8 h) it raises, so a hung wait becomes a round failure the
+        driver sees (crash restart), never a silent hang. A done claim whose rows file is gone is taken over."""
+        bound = float(max_wait_s if max_wait_s is not None else os.environ.get("JH_SCORING_PLAN_WAIT_S", 8 * 3600))
+        t0 = time.time()
         while True:
             c = self.claim(gen, key, me)
             if c.get("owner") == me:
                 return None, me
-            if c.get("state") == "done" and c.get("rows") and Path(c["rows"]).exists():
-                return json.loads(Path(c["rows"]).read_text()), c["owner"]
+            if c.get("state") == "done":
+                if c.get("rows") and Path(c["rows"]).exists():
+                    return json.loads(Path(c["rows"]).read_text()), c["owner"]
+                self.settle(gen, key, c["owner"], "failed")   # rows gone: the next claim() hands the key over
+                continue
+            if time.time() - t0 > bound:
+                raise RuntimeError(f"scoring plan R1: {me} waited {bound:.0f} s for {c.get('owner')} (key {key[:16]}) "
+                                   "without rows: failing the arm (the driver restarts the round)")
             time.sleep(poll)
-            _ = p
 
     # -------------------------------------------------------------------------------------------------- records
     def record(self, rd: Path, name: str, rec: dict) -> None:
@@ -334,6 +353,15 @@ class Plan:
         tmp = d / f"{name}.json.tmp.{os.getpid()}"
         tmp.write_text(json.dumps(rec, indent=1, default=str))
         tmp.replace(d / f"{name}.json")
+
+
+def _pid_start(pid: int) -> str | None:
+    """/proc/<pid>/stat start time (field 22), or None (no /proc, or no such process)."""
+    try:
+        raw = Path(f"/proc/{int(pid)}/stat").read_text()
+        return raw.rsplit(")", 1)[1].split()[19]
+    except (OSError, ValueError, IndexError):
+        return None
 
 
 _CACHE: dict = {}
