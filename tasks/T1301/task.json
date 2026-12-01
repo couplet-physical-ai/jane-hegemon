@@ -335,7 +335,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2111,
+       "mass": 0.2146,
        "mu": 0.6,
        "faces": [
         2
@@ -550,7 +550,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2111,
+       "mass": 0.2146,
        "mu": 0.6,
        "faces": [
         2
@@ -978,7 +978,7 @@
         0.06,
         0.057
        ],
-       "mass": 0.2111,
+       "mass": 0.2146,
        "mu": 0.6,
        "faces": [
         2
@@ -1396,7 +1396,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2111,
+       "mass": 0.2146,
        "mu": 0.6,
        "faces": [
         2
@@ -1581,7 +1581,7 @@
         0.06,
         0.057
        ],
-       "mass": 0.2111,
+       "mass": 0.2146,
        "mu": 0.6,
        "faces": [
         2
@@ -1893,7 +1893,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2111,
+       "mass": 0.2146,
        "mu": 0.6,
        "faces": [
         2
@@ -1932,7 +1932,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2111,
+       "mass": 0.2146,
        "mu": 0.6,
        "faces": [
         2
@@ -2848,10 +2848,25 @@
   "site": "workshop",
   "iteration": 1
  },
+ "insertion": {
+  "items": [
+   "coupon",
+   "probe_red",
+   "probe_yellow",
+   "probe_blue"
+  ],
+  "contact_offset": 0.001,
+  "rest_offset": 0.0,
+  "fits": {
+   "probe_red": "0.5 mm clearance, 3 mm lead-in (T917's socket)",
+   "probe_yellow": "0.5 mm clearance, 3 mm lead-in (T917's socket)",
+   "probe_blue": "0.5 mm clearance, 3 mm lead-in (T917's socket)"
+  }
+ },
  "scene_sha256": {
-  "mjcf": "116286c22a7ccf68ef1d131b43e542a80f6c8fb473c8c06e645fed6dee032986",
-  "usd": "e73359c57549ffecb57ef99b218ba4e614149614b610a186a5fbc776b58482e5",
-  "isaac": "312c5a5818ba9c9ef6121608c2374092a7bdbe3176174e994b864e86ea7e9de1",
+  "mjcf": "68d16f2234585639284c8294611633fc444ef044a567114b978a0c0f3216fc48",
+  "usd": "f3136c8e57f5ca9b8ae55cfea2bb709a54b7a1c2e47c0d8e234d5796d611c446",
+  "isaac": "a90f92718e8c3660d145871b704da67c785f85487a9cb815419bd1d1a5d049e5",
   "realism": "40d1865656272fbdb957a8d8321801792177454652a3630eeb8f889ba28a2fc8",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

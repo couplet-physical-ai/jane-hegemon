@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import math
 
-from .tooluse import ABS, AL, STEEL, WOOD, _box, mass_props, orb_part   # noqa: F401  (orb_part re-exported)
+from .tooluse import ABS, AL, STEEL, WOOD, _box, mass_props   # noqa: F401
 
 IFB = 800.0          # insulating firebrick class (kg/m3), the light end of the storage / refractory range
 ALUMINA = 3900.0     # dense alumina ceramic
@@ -259,13 +259,15 @@ def probe_stand(cells_xy, *, deck_z: float, cell: float = 0.0225, depth: float =
 # ------------------------------------------------------------------------------------------------ specimens
 def holed_specimen(name: str, *, size=(0.06, 0.11, 0.045), density: float = IFB, holes=(), clearance: float = 0.0005,
                    sec: float = 0.020, chamfer: float = 0.003, band_rgb: str | None = "#2f5fa8", band_end: int = 1,
-                   color: str = "#e8dcc0") -> dict:
+                   color: str = "#e8dcc0", lead_in: bool = False) -> dict:
     """A rectangular test piece (x, y, z sizes; origin at its centre) with pre-made square bores in its top face (a
     PROXY for drilled holes: no material removal), each `sec + 2*clearance` square, `depth` deep, with a `chamfer`
     lead-in and a coloured depth ring (looks) at its mouth. holes: [{"dx", "dy", "depth", "ring"}]. The body is the
     exact solid as boxes (a bottom slab under the deepest bore, then strips around the bores). A colour band on one
     end face (`band_end` +1 = +y end) marks the end. Returns geom + info (bore mouths in the part frame)."""
     sx, sy, sz = (float(v) for v in size)
+    if lead_in:
+        return _holed_lead_in(name, (sx, sy, sz), density, holes, clearance, sec, chamfer, band_rgb, band_end, color)
     b = []
     bw = sec + 2 * clearance
     hs = sorted(holes, key=lambda h: float(h["dy"]))
@@ -313,6 +315,60 @@ def holed_specimen(name: str, *, size=(0.06, 0.11, 0.045), density: float = IFB,
          "mouths": [{"dx": float(h.get("dx", 0.0)), "dy": float(h["dy"]), "z": sz / 2, "depth": float(h["depth"]),
                      "ring": h.get("ring")} for h in hs],
          "bore": bw}
+    g.update(mass_props(b))
+    return g
+
+
+def _holed_lead_in(name, size, density, holes, clearance, sec, chamfer, band_rgb, band_end, color) -> dict:
+    """holed_specimen(lead_in=True): every bore is the kit's validated socket (tasks.kit.insertion.socket_boxes: walls,
+    a 45 degree collision lead-in `chamfer` deep, the base under it), the sockets side by side along y (one row, dx = 0,
+    equal depths), filler boxes for the rest of the body. Needs numpy (the insertion module)."""
+    from .insertion import fit_of, socket_boxes   # noqa: PLC0415
+    sx, sy, sz = size
+    hs = sorted(holes, key=lambda h: float(h["dy"]))
+    d = float(hs[0]["depth"])
+    if any(abs(float(h["depth"]) - d) > 1e-9 or abs(float(h.get("dx", 0.0))) > 1e-9 for h in hs):
+        raise ValueError("lead_in: one row of equal-depth bores at dx = 0")
+    bw = sec + 2 * clearance
+    pitch = min([float(b2["dy"]) - float(b1["dy"]) for b1, b2 in zip(hs, hs[1:])] or [sx])
+    wall = min((pitch - bw) / 2, (sx - bw) / 2)
+    if wall < chamfer + 0.001:
+        raise ValueError(f"lead_in: bores too close for a {chamfer * 1000:.0f} mm lead-in (wall {wall * 1000:.1f} mm)")
+    base = sz - d
+    f = fit_of({"name": "bore", "part": [sec, sec, d + 0.01], "clearance": clearance, "depth": d, "chamfer": chamfer,
+                "wall": wall, "base": base, "symmetry_deg": 90.0})
+    b = []
+    top = sz / 2
+    for h in hs:
+        for bx in socket_boxes(f):
+            x, y, z = bx["at"]
+            bb = _box(bx["size"], [x, float(h["dy"]) + y, top + z], color, density, cm="specimen bore " + bx["role"])
+            if any(abs(v) > 1e-9 for v in bx["rpy_deg"]):
+                bb["rpy_deg"] = [float(v) for v in bx["rpy_deg"]]
+            b.append(bb)
+        rc = RING.get(h.get("ring", "white"), h.get("ring", "#f2f2ee"))
+        o = bw / 2 + chamfer + 0.0015
+        for k in (-1, 1):
+            b.append(_box([2 * o, 0.002, 0.0006], [0, float(h["dy"]) + k * (o - 0.001), top + 0.0003], rc, collide=False,
+                          cm="depth ring"))
+            b.append(_box([0.002, 2 * o, 0.0006], [k * (o - 0.001), float(h["dy"]), top + 0.0003], rc, collide=False,
+                          cm=""))
+    so = bw / 2 + wall                       # a socket's outer half width
+    y0, y1 = float(hs[0]["dy"]) - so, float(hs[-1]["dy"]) + so
+    if sx / 2 - so > 1e-6:                   # the long sides beside the socket row
+        for k in (-1, 1):
+            w = sx / 2 - so
+            b.append(_box([w, y1 - y0, sz], [k * (so + w / 2), (y0 + y1) / 2, 0], color, density, cm="specimen body"))
+    if y0 + sy / 2 > 1e-6:
+        b.append(_box([sx, y0 + sy / 2, sz], [0, (-sy / 2 + y0) / 2, 0], color, density, cm="specimen body"))
+    if sy / 2 - y1 > 1e-6:
+        b.append(_box([sx, sy / 2 - y1, sz], [0, (y1 + sy / 2) / 2, 0], color, density, cm="specimen body"))
+    if band_rgb:
+        b.append(_box([sx + 0.0006, 0.012, sz + 0.0006], [0, band_end * (sy / 2 - 0.006), 0], band_rgb, collide=False,
+                      cm="end marking band"))
+    g = {"boxes": b, "size": [sx, sy, sz],
+         "mouths": [{"dx": 0.0, "dy": float(h["dy"]), "z": sz / 2, "depth": d, "ring": h.get("ring")} for h in hs],
+         "bore": bw, "lead_in": {"chamfer": chamfer, "wall": wall, "base": base}}
     g.update(mass_props(b))
     return g
 
@@ -370,6 +426,27 @@ def orb_static_part(name: str, boxes: list[dict], *, mu=(0.55, 0.45), restitutio
         if b.get("collide", True):
             out.append(f'  collision "box" {{ size = [{s[0]:.4f}, {s[1]:.4f}, {s[2]:.4f}] m at = [{a[0]:.4f}, '
                        f'{a[1]:.4f}, {a[2]:.4f}] m{rp} }}')
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
+def orb_part(name: str, g: dict, *, mu=(0.6, 0.5), restitution: float = 0.05, comment: str = "") -> str:
+    """The Orb `part` text of a dynamic body (tasks.kit.tooluse.orb_part's format) with per-box `rpy_deg` (a socket's
+    lead-in boxes are turned 45 degrees)."""
+    I = g["inertia"]
+    c = g["com"]
+    out = [f"# {comment}" if comment else f"# {name}", f'part "{name}" {{',
+           f"  mass = {g['mass']:.4f} kg  com = [{c[0]:.5f}, {c[1]:.5f}, {c[2]:.5f}] m  inertia = [{I[0]:.7f}, {I[1]:.7f}, "
+           f"{I[2]:.7f}, {I[3]:.7f}, {I[4]:.7f}, {I[5]:.7f}] kg*m2",
+           f"  mu_static = {mu[0]}  mu_dynamic = {mu[1]}  restitution = {restitution}"]
+    for b in g["boxes"]:
+        sz, a = b["size"], b["at"]
+        rpy = b.get("rpy_deg")
+        rp = f" rpy = [{rpy[0]:.3f}, {rpy[1]:.3f}, {rpy[2]:.3f}] deg" if rpy else ""
+        geo = f"size = [{sz[0]:.5f}, {sz[1]:.5f}, {sz[2]:.5f}] m at = [{a[0]:.5f}, {a[1]:.5f}, {a[2]:.5f}] m{rp}"
+        out.append(f'  visual "box" {{ {geo} color = "{b["color"]}" }}' + (f"   # {b['cm']}" if b.get("cm") else ""))
+        if b.get("collide", True):
+            out.append(f'  collision "box" {{ {geo} }}')
     out.append("}")
     return "\n".join(out) + "\n"
 

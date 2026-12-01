@@ -81,7 +81,8 @@ def main(argv=None) -> int:
     repo = Path(a.repo)
     sys.path.insert(0, str(repo))
     from tasks.kit import matlab_parts as MP   # noqa: PLC0415
-    from tasks.kit.tooluse import orb_part, rake   # noqa: PLC0415
+    from tasks.kit.tooluse import rake   # noqa: PLC0415
+    orb_part = MP.orb_part
 
     src = repo / "tasks" / "T994"
     out = repo / "tasks" / TID
@@ -125,7 +126,8 @@ def main(argv=None) -> int:
     retest = MP.tray(TRAY_C, deck_z=DECK, inner=(COUPON[1] + 0.04, COUPON[0] + 0.04), wall_h=0.010,
                      label_rgb="#e0b322", name="receiving / RETEST tray")
     lab = MP.merge(fur, rack, stand, tested, retest)
-    coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1)
+    coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1,
+                                lead_in=True)   # the kit pin-in-jig socket per bore (3 mm collision lead-in)
     probes = {f"probe_{h['ring']}": MP.probe(f"probe_{h['ring']}", hub_color=MP.RING[h["ring"]], **PROBE) for h in HOLES}
     push = rake(reach=0.18, head_w=0.11, head_h=0.07, head_t=0.006, tines=False, grip_color="#2f5f8a")
     rk = rake(reach=0.26, head_w=0.10, head_h=0.07, head_t=0.006, tines=False)   # a flat hoe blade: tines would land on the coupon
@@ -488,6 +490,8 @@ def main(argv=None) -> int:
                       "state": {"program": "done", "T": {"coupon": 700, **{n: 700 for n in probes}}},
                       "harvested_from": [], "note": "AUTHORED (not yet harvested): program done, coupon hot in the "
                       "hearth with its probes, door shut and bolted"}}
+    t["insertion"] = {"items": ["coupon", *probes], "contact_offset": 0.001, "rest_offset": 0.0,
+                      "fits": {n: "0.5 mm clearance, 3 mm lead-in (T917's socket)" for n in probes}}
     t.pop("articulated_note", None)
     (out / "task.json").write_text(json.dumps(t, indent=1) + "\n")
     (out / "__init__.py").write_text(f'"""{TID} chain 1A: storage-material coupon thermal cycle (tasks/{TID}/task.json)."""\n')
