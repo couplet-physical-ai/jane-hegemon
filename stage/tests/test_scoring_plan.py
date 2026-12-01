@@ -464,6 +464,114 @@ class ReviewFixes(Base):
             self.assertTrue(plan._alive({**c, "pid_start": None}))           # a claim written before pid_start
 
 
+class PlanCheck(Base):
+    """jh-l12-plancheck (research/L12-speed/plancheck.md): the live lineage-12 gen-0 case. Arms part-scored before the plan
+    had pulled results of cells the plan does not keep; the lane job keeps a done cell's row even when it is excluded
+    (lanes.JobRun.exclude_cells), so the arm's plan cache carried those rows (45 per start-library arm on the live run)
+    and `stage.scoringplan check` failed. The scores never read them (plan_rows); the cache now never holds them."""
+
+    _part_scored = Restart._part_scored
+
+    def _lanes_like(self, real):
+        """run_cells as the real lane job answers it: a cell with a result already pulled in out_dir/_lanes*/state.json
+        keeps that row, excluded or not (JobRun.exclude_cells only excludes `todo` cells); the rest as the fake lanes."""
+        R = self.R
+
+        def rc(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, out_dir, *a, **kw):
+            rows = real(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, out_dir, *a, **kw)
+            pulled = {}
+            for sp in sorted(Path(out_dir).glob("_lanes*/state.json")):
+                pulled.update(json.loads(sp.read_text()).get("rows") or {})
+            return [pulled.get(R.lane_key(r)) or r for r in rows]
+        return rc
+
+    def _pre_plan_state(self, rd, name, cells, keep):
+        d = rd / "shifts" / name / "_lanes"
+        d.mkdir(parents=True, exist_ok=True)
+        rows = {self.R.lane_key(c): {**c, "cell_key": self.R.lane_key(c), "valid": True, "success": True, "strict": True,
+                                     "usd": 0.0, "pre_plan": name} for c in cells if keep(c)}
+        (d / "state.json").write_text(json.dumps({"id": name, "rows": rows, "cells": {}}))
+        return rows
+
+    def test_pre_plan_non_kept_results_never_enter_a_plan_cache(self):
+        rd = self._part_scored("uniform")
+        R = self.R
+        with self.patches():
+            cells = R.dev_off_cells(SCEN, 3, self.exam)
+            gs = R.known_scenarios("guard", self.exam)
+            gcells = R.guard_cells(gs, 3)
+            plan = self.SP.load(self.run_dir)
+        # the live shape: night 2 (R1 owner of the input library) finished kept AND non-kept cells before the plan;
+        # night 2's guard arm too; nights 4 (same library) take night 2's rows
+        pre = self._pre_plan_state(rd, "dev-off-n2", cells, lambda c: c["scenario"] in SCEN[:2])
+        gpre = self._pre_plan_state(rd, "g0-guard-n2", gcells, lambda c: True)
+        n_nk = sum(1 for r in pre.values() if not plan.is_kept("dev", r["scenario"], r["seed"]))
+        g_nk = sum(1 for r in gpre.values() if not plan.is_kept("guard", r["scenario"], r["seed"]))
+        self.assertGreater(n_nk, 0)
+        self.assertGreater(g_nk, 0)
+        sf = self.tmp / "dev.json"
+        sf.write_text(json.dumps({"scenarios": SCEN, "reps": 3}))
+        gf = self.tmp / "guard.json"
+        gf.write_text(json.dumps({"scenarios": gs, "reps": 3}))
+        with self.patches(), mock.patch.object(R, "run_cells", self._lanes_like(R.run_cells)):
+            R.do_round(self.run_dir, "g0-seed", self.cand, True)      # the restarted round finishes its arms
+            dev = R.do_eval(self.run_dir, "g0-seed", self.cand, "dev", "g0-dev", sf, True)
+            guard = R.do_eval(self.run_dir, "g0-seed", self.cand, "guard", "g0-guard", gf, True)
+            exp = plan.expected()
+        self.assertEqual(self.SP.check(self.run_dir), [])
+        self.assertEqual(len(dev), exp["dev"])                     # every arm scored on the kept cells only
+        self.assertEqual(len(guard), exp["guard"])
+        for p in (rd / "arms").glob("*.plan.json"):
+            split = "guard" if "guard" in p.name else "dev"
+            for r in json.loads(p.read_text()):
+                if not plan.is_kept(split, r["scenario"], r["seed"]):
+                    self.assertTrue(r.get("excluded") and not r.get("valid") and "pre_plan" not in r, p.name)
+        n2 = json.loads((rd / "arms" / "dev-off-n2.plan.json").read_text())
+        self.assertEqual(sum(1 for r in n2 if r.get("excluded_with_result")), n_nk)
+        self.assertTrue(any(r.get("pre_plan") == "dev-off-n2" for r in n2))   # its kept pre-plan rows are its own
+        rec = json.loads((rd / "scoring-plan" / "dev-off-n2.json").read_text())
+        self.assertEqual(rec["excluded_with_result"], n_nk)
+        self.assertEqual(rec["excluded_never_run"] + n_nk, rec["not_kept"])
+        g2 = json.loads((rd / "arms" / "g0-guard-n2.plan.json").read_text())
+        self.assertEqual(sum(1 for r in g2 if r.get("excluded_with_result")), g_nk)
+        self.assertEqual(json.loads((rd / "scoring-plan" / "dev-off-n4.json").read_text())["cached_from"],
+                         "g0-seed/dev-off-n2")
+
+    def test_normalize_rewrites_an_old_cache_with_a_backup_and_the_same_score(self):
+        rd = self._part_scored("uniform")
+        R = self.R
+        with self.patches():
+            cells = R.dev_off_cells(SCEN, 3, self.exam)
+            self._pre_plan_state(rd, "dev-off-n2", cells, lambda c: c["scenario"] in SCEN[:2])
+            sf = self.tmp / "dev.json"
+            sf.write_text(json.dumps({"scenarios": SCEN, "reps": 3}))
+            # the cache as origin/main's plan_arm wrote it (07:21Z live): plan_kept_only absent
+            with mock.patch.object(R, "run_cells", self._lanes_like(R.run_cells)), \
+                    mock.patch.object(R, "plan_kept_only", lambda plan, rows, split, cells=None: rows):
+                R.do_round(self.run_dir, "g0-seed", self.cand, True)
+            before = R.do_eval(self.run_dir, "g0-seed", self.cand, "dev", "g0-dev", sf, True)
+            probs = self.SP.check(self.run_dir)
+            self.assertTrue(any("non-kept cells carry a scored row" in p for p in probs), probs)   # the live failure
+            files = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in (rd / "arms").glob("*.plan.json")}
+            dry = self.SP.normalize(self.run_dir)
+            self.assertEqual({p: (p.read_bytes(), p.stat().st_mtime_ns) for p in files}, files)    # a dry run writes nothing
+            bdir = self.tmp / "backup"
+            recs = self.SP.normalize(self.run_dir, apply=True, backup=bdir)
+            self.assertEqual([(r["file"], r["rewritten"]) for r in recs], [(r["file"], r["rewritten"]) for r in dry])
+            self.assertGreater(sum(r["rewritten"] for r in recs), 0)
+            self.assertEqual(self.SP.check(self.run_dir), [])
+            for r in recs:
+                p = self.run_dir / r["file"]
+                self.assertEqual(p.stat().st_mtime_ns, files[p][1], r["file"])     # lastArmAt reads the mtime
+                if r["rewritten"]:
+                    self.assertEqual((bdir / r["file"]).read_bytes(), files[p][0])
+                else:
+                    self.assertEqual(p.read_bytes(), files[p][0])
+            after = R.do_eval(self.run_dir, "g0-seed", self.cand, "dev", "g0-dev", sf, True)
+            self.assertEqual(strip(after), strip(before))                       # the score is the same
+            self.assertEqual(sum(r["rewritten"] for r in self.SP.normalize(self.run_dir, apply=True, backup=bdir)), 0)
+
+
 class PackDigest(unittest.TestCase):
     """The pack: R1 alone leaves the exam digest; a cut moves it (expected counts + plan files)."""
 

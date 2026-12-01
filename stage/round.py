@@ -1016,6 +1016,29 @@ def excluded_row(c: dict) -> dict:
             "invalid_reason": "excluded by the scoring plan", "usd": 0.0}
 
 
+def plan_kept_only(plan, rows: list[dict], split: str, cells: list[dict] | None = None) -> list[dict]:
+    """Uniform exclusion in an arm's plan cache (jh-l12-plancheck, research/L12-speed/plancheck.md): the row of a cell
+    the plan does not keep is always an `excluded` row, also when the cell's lane job pulled a result before the plan
+    (lanes.JobRun.exclude_cells keeps a done cell's row; lineage 12 gen 0: 45 such rows per start-library arm). The
+    result stays in the lane state (shifts/<arm>/_lanes*/state.json, the audit trail); the scores never read it
+    (plan_rows) and now no reader of arms/<name>.plan.json sees it (`stage.scoringplan check`). Kept rows and rows
+    already `excluded` are returned as they are; `cached_from` is kept. No plan, or R1 alone: the rows untouched."""
+    if plan is None or plan.kept is None:
+        return rows
+    by = {lane_key(c): c for c in cells or ()}
+    out = []
+    for r in rows:
+        if r.get("excluded") or plan.is_kept(split, r["scenario"], r["seed"]):
+            out.append(r)
+            continue
+        c = by.get(r.get("cell_key") or lane_key(r)) or {k: r[k] for k in ("scenario", "rep", "seed") if k in r}
+        x = {**excluded_row(c), "excluded_with_result": True}
+        if r.get("cached_from"):
+            x["cached_from"] = r["cached_from"]
+        out.append(x)
+    return out
+
+
 def arm_base(name: str) -> str:
     """dev-off-n3 -> dev-off; g0-guard -> g0-guard (an arm's name without its night suffix)."""
     head, sep, tail = name.rpartition("-n")
@@ -1162,7 +1185,7 @@ def plan_arm(plan, run: Path, cand_id: str, phase: str, split: str, cells: list[
             lanes_run(cells, {lane_key(x) for x in cells}, out_name)
         rows, owner = plan.wait_rows(gen, key, me)
         if rows is not None:
-            rows = [{**r, "cached_from": owner} for r in rows]
+            rows = [{**r, "cached_from": owner} for r in plan_kept_only(plan, rows, split, cells)]
             jdump(cache, rows)
             plan.record(rd, name, {**rec, "outcome": "cached", "cached_from": owner, "rows": len(rows)})
             event(run, {"event": "scoring-plan", "candidate": cand_id, "arm": name, "outcome": "cached", "cached_from": owner})
@@ -1186,7 +1209,7 @@ def plan_arm(plan, run: Path, cand_id: str, phase: str, split: str, cells: list[
                 d, dn = take[k]
                 r = {**d, "cached_from": f"{cand_id}/{dn}"}
             by[k] = r
-        rows = [by.get(lane_key(x)) or excluded_row(x) for x in cells]
+        rows = plan_kept_only(plan, [by.get(lane_key(x)) or excluded_row(x) for x in cells], split, cells)
         jdump(cache, rows)
         deep_flag_reports(run, cand_id, name, tags, rows)
         wrist_guard_reports(run, cand_id, name, tags, rows)
@@ -1201,10 +1224,11 @@ def plan_arm(plan, run: Path, cand_id: str, phase: str, split: str, cells: list[
         for r in kr:
             if r.get("cached_from"):
                 from_donor[r["cached_from"]] = from_donor.get(r["cached_from"], 0) + 1
-        pre = sum(1 for x in dropped if lane_key(x) in own)
+        pre = sum(1 for r in rows if r.get("excluded_with_result"))   # a non-kept cell's result: never in the cache
         plan.record(rd, name, {**rec, "outcome": "scored" + (" (fresh pass: defining arm)" if defining else ""),
                                "scored_here": sum(1 for r in kr if not r.get("cached_from")), "from_donors": from_donor,
                                "excluded_never_run": sum(1 for r in rows if r.get("excluded")
+                                                         and not r.get("excluded_with_result")
                                                          and (r.get("cell_key") or lane_key(r)) not in kk),
                                "excluded_with_result": pre, "out_dir": str(rd / "shifts" / out_name)})
         event(run, {"event": "scoring-plan", "candidate": cand_id, "arm": name, "outcome": "scored", "kept": len(kept),
@@ -2323,6 +2347,7 @@ class Speculation:
             return arm(self.run, self.cand_id, phase, "dev", cells, lib, l2_on, self.cand_dir, self.fake,
                        None if k == 0 else night_name, night=nightk(k, self.nn))
         if src.name.endswith(".plan.json"):   # scoring plan: the speculative arm owns library_in's R1 key; its file stays
+            rows = plan_kept_only(scoring_plan(self.run), rows, "dev", cells)
             jdump(dst, rows)
             plan = scoring_plan(self.run)
             if plan is not None:

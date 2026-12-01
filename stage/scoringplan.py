@@ -29,6 +29,7 @@ unknown rule, R2/R3 without a kept file.
 
 CLI: python -m stage.scoringplan expected --run RUN | --exam EXAM   ({"plan": null} or {"dev", "guard", "rules", ...})
      python -m stage.scoringplan check --run RUN                      (exit 2 on a problem)
+     python -m stage.scoringplan normalize --run RUN [--apply] [--backup DIR]   (plan caches from before plan_kept_only)
      python -m stage.scoringplan sha FILE
 """
 from __future__ import annotations
@@ -429,12 +430,62 @@ def check(run: Path) -> list[str]:
     return probs
 
 
+def _kept_view(plan: Plan, rows: list[dict], split: str) -> str:
+    """What a score reads of a plan cache (stage/round.py plan_rows): kept rows that are not `excluded`, as JSON."""
+    return json.dumps([r for r in plan.filter_rows(rows, split) if not r.get("excluded")], sort_keys=True, default=str)
+
+
+def normalize(run: Path, apply: bool = False, backup: Path | None = None) -> list[dict]:
+    """jh-l12-plancheck: the plan caches written before stage/round.py plan_kept_only (lineage 12 gen 0, 07:21Z: a
+    non-kept cell's pre-plan result was cached as a row) get that row replaced by its `excluded` row, as plan_arm now
+    writes it. Only non-kept, non-excluded rows change; what a score reads (kept, non-excluded rows) must stay byte
+    identical or the file is refused. `apply`: each changed file is first copied (copy2) to `backup`/<path under RUN>
+    (default RUN/scoring-plan/backup-plancheck-<UTC ts>/), then rewritten atomically with its mtime kept (the repeat
+    gate's lastArmAt reads it). -> one record per plan cache: {file, rows, rewritten, kept_rows, backup}. Counts only."""
+    import shutil  # noqa: PLC0415
+    from stage import round as R  # noqa: PLC0415
+    run = Path(run)
+    plan = load(run)
+    if plan is None or not plan.cuts:
+        return []
+    ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    bdir = Path(backup) if backup else run / "scoring-plan" / f"backup-plancheck-{ts}"
+    out = []
+    for rd in sorted((run / "rounds").glob("*")):
+        for p in sorted((rd / "arms").glob("*.plan.json")):
+            raw = p.read_bytes()
+            rows = json.loads(raw)
+            split = "guard" if "guard" in p.name else "dev"
+            new = R.plan_kept_only(plan, rows, split)
+            n = sum(1 for a, b in zip(rows, new) if a is not b)
+            rec = {"file": str(p.relative_to(run)), "rows": len(rows), "rewritten": n,
+                   "kept_rows": len(plan.filter_rows(rows, split)), "backup": None}
+            if n and _kept_view(plan, rows, split) != _kept_view(plan, new, split):
+                raise PlanError(f"scoring plan normalize: {p}: the kept rows would change: refused")
+            if n and apply:
+                st = p.stat()
+                b = bdir / p.relative_to(run)
+                b.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, b)
+                if b.read_bytes() != raw:
+                    raise PlanError(f"scoring plan normalize: backup {b} differs from {p}: refused")
+                tmp = p.with_name(p.name + f".tmp.{os.getpid()}")
+                tmp.write_text(json.dumps(new, indent=1, default=str))
+                os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
+                tmp.replace(p)
+                rec["backup"] = str(b)
+            out.append(rec)
+    return out
+
+
 def main(argv=None) -> int:
     import argparse  # noqa: PLC0415
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["expected", "check", "sha"])
+    ap.add_argument("cmd", choices=["expected", "check", "sha", "normalize"])
     ap.add_argument("--run")
     ap.add_argument("--exam")
+    ap.add_argument("--apply", action="store_true", help="normalize: rewrite (with a backup); default: a dry run")
+    ap.add_argument("--backup", help="normalize --apply: backup directory (default RUN/scoring-plan/backup-plancheck-<ts>)")
     ap.add_argument("file", nargs="?")
     a = ap.parse_args(argv)
     if a.cmd == "sha":
@@ -456,6 +507,14 @@ def main(argv=None) -> int:
         if plan.cuts:
             out.update(plan.expected())
         print(json.dumps(out))
+        return 0
+    if a.cmd == "normalize":
+        recs = normalize(run, apply=a.apply, backup=Path(a.backup) if a.backup else None)
+        for r in recs:
+            print(json.dumps(r))
+        n = sum(r["rewritten"] for r in recs)
+        print(f"scoring plan normalize {run}: {n} non-kept row(s) with a result in {sum(1 for r in recs if r['rewritten'])} "
+              f"file(s) {'rewritten' if a.apply else 'to rewrite (dry run; --apply writes)'}")
         return 0
     probs = check(run)
     for p in probs:
