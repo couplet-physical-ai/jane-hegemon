@@ -303,7 +303,7 @@ def main(argv=None) -> int:
                     "grasp_correct": True},
             "host": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.08], "surface_z": RACK_TOP,
                      "size": [COUPON[1], COUPON[0]], "along": h["dy"], "axis_deg": 90.0, "max_shift_m": 0.012},
-            "grip_depth": 0.008, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002,
+            "grip_depth": 0.008, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002, "edge_m": 0.008,
             "top_band": 0.004}})
     near = RACK_X - COUPON[0] / 2
     st.append({"name": "push_in", "routine": "tasks.kit.tooluse:make_tooluse", "cfg": {

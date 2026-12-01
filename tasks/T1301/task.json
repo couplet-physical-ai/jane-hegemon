@@ -721,6 +721,7 @@
       "lift_m": 0.08,
       "look_height": 0.3,
       "hm_res": 0.002,
+      "edge_m": 0.008,
       "top_band": 0.004,
       "movable": [
        "coupon",
@@ -839,6 +840,7 @@
       "lift_m": 0.08,
       "look_height": 0.3,
       "hm_res": 0.002,
+      "edge_m": 0.008,
       "top_band": 0.004,
       "movable": [
        "coupon",
@@ -957,6 +959,7 @@
       "lift_m": 0.08,
       "look_height": 0.3,
       "hm_res": 0.002,
+      "edge_m": 0.008,
       "top_band": 0.004,
       "movable": [
        "coupon",
