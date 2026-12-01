@@ -338,23 +338,19 @@ part "matlab_fixtures" {
   collision "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.5610, -0.3150, 0.8710] m }
   visual "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.5710, -0.2990, 0.8710] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
   collision "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.5710, -0.2990, 0.8710] m }
-  visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2070, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
-  collision "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2070, 0.7910] m }
-  visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.0930, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
-  collision "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.0930, 0.7910] m }
-  visual "box" { size = [0.0800, 0.1240, 0.0135] m at = [0.5050, -0.1500, 0.7928] m color = "#5b6167" }   # cooling rack top plate
-  collision "box" { size = [0.0800, 0.1240, 0.0135] m at = [0.5050, -0.1500, 0.7928] m }
-  visual "box" { size = [0.0800, 0.0080, 0.0040] m at = [0.5050, -0.2080, 0.7980] m color = "#9aa0a6" }   # cooling rack bar
-  visual "box" { size = [0.0800, 0.0080, 0.0040] m at = [0.5050, -0.1790, 0.7980] m color = "#9aa0a6" }   # cooling rack bar
+  visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2150, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
+  collision "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2150, 0.7910] m }
+  visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.0850, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
+  collision "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.0850, 0.7910] m }
+  visual "box" { size = [0.0800, 0.1400, 0.0135] m at = [0.5050, -0.1500, 0.7928] m color = "#5b6167" }   # cooling rack top plate
+  collision "box" { size = [0.0800, 0.1400, 0.0135] m at = [0.5050, -0.1500, 0.7928] m }
+  visual "box" { size = [0.0800, 0.0080, 0.0040] m at = [0.5050, -0.2160, 0.7980] m color = "#9aa0a6" }   # cooling rack bar
+  visual "box" { size = [0.0800, 0.0080, 0.0040] m at = [0.5050, -0.1830, 0.7980] m color = "#9aa0a6" }   # cooling rack bar
   visual "box" { size = [0.0800, 0.0080, 0.0040] m at = [0.5050, -0.1500, 0.7980] m color = "#9aa0a6" }   # cooling rack bar
-  visual "box" { size = [0.0800, 0.0080, 0.0040] m at = [0.5050, -0.1210, 0.7980] m color = "#9aa0a6" }   # cooling rack bar
-  visual "box" { size = [0.0800, 0.0080, 0.0040] m at = [0.5050, -0.0920, 0.7980] m color = "#9aa0a6" }   # cooling rack bar
-  visual "box" { size = [0.0800, 0.0060, 0.0120] m at = [0.5050, -0.2150, 0.8060] m color = "#6b7075" }   # cooling rack end stop
-  collision "box" { size = [0.0800, 0.0060, 0.0120] m at = [0.5050, -0.2150, 0.8060] m }
-  visual "box" { size = [0.0800, 0.0060, 0.0120] m at = [0.5050, -0.0850, 0.8060] m color = "#6b7075" }   # cooling rack end stop
-  collision "box" { size = [0.0800, 0.0060, 0.0120] m at = [0.5050, -0.0850, 0.8060] m }
-  visual "box" { size = [0.0600, 0.1240, 0.0140] m at = [0.5750, -0.1500, 0.7930] m color = "#9aa0a6" }   # cooling rack loading plate (bridge to the hearth)
-  collision "box" { size = [0.0600, 0.1240, 0.0140] m at = [0.5750, -0.1500, 0.7930] m }
+  visual "box" { size = [0.0800, 0.0080, 0.0040] m at = [0.5050, -0.1170, 0.7980] m color = "#9aa0a6" }   # cooling rack bar
+  visual "box" { size = [0.0800, 0.0080, 0.0040] m at = [0.5050, -0.0840, 0.7980] m color = "#9aa0a6" }   # cooling rack bar
+  visual "box" { size = [0.0600, 0.1400, 0.0140] m at = [0.5750, -0.1500, 0.7930] m color = "#9aa0a6" }   # cooling rack loading plate (bridge to the hearth)
+  collision "box" { size = [0.0600, 0.1400, 0.0140] m at = [0.5750, -0.1500, 0.7930] m }
   visual "box" { size = [0.0425, 0.0425, 0.0040] m at = [0.3000, -0.2000, 0.7880] m color = "#2b2d30" }   # probe stand base
   collision "box" { size = [0.0425, 0.0425, 0.0040] m at = [0.3000, -0.2000, 0.7880] m }
   visual "box" { size = [0.0100, 0.0425, 0.0120] m at = [0.3162, -0.2000, 0.7960] m color = "#3a3f44" }   # probe stand wall

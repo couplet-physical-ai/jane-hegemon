@@ -118,7 +118,7 @@ def main(argv=None) -> int:
                      depth=FUR["depth"], hinge=FUR["hinge"], hearth_h=FUR["hearth_h"], sill_h=FUR["sill_h"],
                      pocket={"width": 0.13, "guide_h": 0.006}, lintel=False,
                      bolt_z=0.085, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
-    rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.014), top_h=0.014, stops="ends", solid=True,
+    rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.03), top_h=0.014, stops="none", solid=True,
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
     stand = MP.probe_stand(STAND, deck_z=DECK, colors=[h["ring"] for h in HOLES])
     tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.014, COUPON[0] + 0.014), wall_h=0.015,
