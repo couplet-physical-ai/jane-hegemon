@@ -274,25 +274,25 @@ part "upholstery_store" {
 # its colliders 6 mm slabs inside the real envelope; the front top rail is the drawer's open stop.
 part "notions_cabinet" {
   mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.1
-  visual "box" { size = [0.2000, 0.2600, 0.0060] m at = [0.6560, 0.1300, 0.7890] m color = "#4c5257" }   # bottom
-  collision "box" { size = [0.2000, 0.2600, 0.0060] m at = [0.6560, 0.1300, 0.7890] m }
-  visual "box" { size = [0.2000, 0.2600, 0.0060] m at = [0.6560, 0.1300, 0.8980] m color = "#4c5257" }   # top
-  collision "box" { size = [0.2000, 0.2600, 0.0060] m at = [0.6560, 0.1300, 0.8980] m }
-  visual "box" { size = [0.2000, 0.0060, 0.1030] m at = [0.6560, 0.0030, 0.8435] m color = "#4c5257" }   # side
-  collision "box" { size = [0.2000, 0.0060, 0.1030] m at = [0.6560, 0.0030, 0.8435] m }
-  visual "box" { size = [0.2000, 0.0060, 0.1030] m at = [0.6560, 0.2570, 0.8435] m color = "#4c5257" }   # side
-  collision "box" { size = [0.2000, 0.0060, 0.1030] m at = [0.6560, 0.2570, 0.8435] m }
-  visual "box" { size = [0.0060, 0.2480, 0.1030] m at = [0.7530, 0.1300, 0.8435] m color = "#4c5257" }   # back
-  collision "box" { size = [0.0060, 0.2480, 0.1030] m at = [0.7530, 0.1300, 0.8435] m }
-  visual "box" { size = [0.0150, 0.2480, 0.0160] m at = [0.5635, 0.1300, 0.8870] m color = "#4c5257" }   # front top rail (the open stop)
-  collision "box" { size = [0.0150, 0.2480, 0.0160] m at = [0.5635, 0.1300, 0.8870] m }
-  visual "box" { size = [0.0006, 0.0700, 0.0220] m at = [0.5557, 0.2100, 0.8850] m color = "#f2f2ee" }   # cabinet label
-  visual "box" { size = [0.0004, 0.0500, 0.0030] m at = [0.5553, 0.2100, 0.8890] m color = "#151515" }
-  visual "box" { size = [0.0004, 0.0400, 0.0030] m at = [0.5553, 0.2100, 0.8820] m color = "#151515" }
-  visual "box" { size = [0.1200, 0.0900, 0.0008] m at = [0.6660, 0.0800, 0.9014] m color = "#e9e4d4" }   # job card on top
-  visual "box" { size = [0.0800, 0.0020, 0.0004] m at = [0.6660, 0.1000, 0.9020] m color = "#2a2a2a" }
-  visual "box" { size = [0.0700, 0.0020, 0.0004] m at = [0.6660, 0.0800, 0.9020] m color = "#2a2a2a" }
-  visual "box" { size = [0.0500, 0.0020, 0.0004] m at = [0.6660, 0.0600, 0.9020] m color = "#2a2a2a" }
+  visual "box" { size = [0.2000, 0.2600, 0.0060] m at = [0.6430, 0.1300, 0.7890] m color = "#4c5257" }   # bottom
+  collision "box" { size = [0.2000, 0.2600, 0.0060] m at = [0.6430, 0.1300, 0.7890] m }
+  visual "box" { size = [0.2000, 0.2600, 0.0060] m at = [0.6430, 0.1300, 0.8980] m color = "#4c5257" }   # top
+  collision "box" { size = [0.2000, 0.2600, 0.0060] m at = [0.6430, 0.1300, 0.8980] m }
+  visual "box" { size = [0.2000, 0.0060, 0.1030] m at = [0.6430, 0.0030, 0.8435] m color = "#4c5257" }   # side
+  collision "box" { size = [0.2000, 0.0060, 0.1030] m at = [0.6430, 0.0030, 0.8435] m }
+  visual "box" { size = [0.2000, 0.0060, 0.1030] m at = [0.6430, 0.2570, 0.8435] m color = "#4c5257" }   # side
+  collision "box" { size = [0.2000, 0.0060, 0.1030] m at = [0.6430, 0.2570, 0.8435] m }
+  visual "box" { size = [0.0060, 0.2480, 0.1030] m at = [0.7400, 0.1300, 0.8435] m color = "#4c5257" }   # back
+  collision "box" { size = [0.0060, 0.2480, 0.1030] m at = [0.7400, 0.1300, 0.8435] m }
+  visual "box" { size = [0.0150, 0.2480, 0.0160] m at = [0.5505, 0.1300, 0.8870] m color = "#4c5257" }   # front top rail (the open stop)
+  collision "box" { size = [0.0150, 0.2480, 0.0160] m at = [0.5505, 0.1300, 0.8870] m }
+  visual "box" { size = [0.0006, 0.0700, 0.0220] m at = [0.5427, 0.2100, 0.8850] m color = "#f2f2ee" }   # cabinet label
+  visual "box" { size = [0.0004, 0.0500, 0.0030] m at = [0.5423, 0.2100, 0.8890] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0400, 0.0030] m at = [0.5423, 0.2100, 0.8820] m color = "#151515" }
+  visual "box" { size = [0.1200, 0.0900, 0.0008] m at = [0.6530, 0.0800, 0.9014] m color = "#e9e4d4" }   # job card on top
+  visual "box" { size = [0.0800, 0.0020, 0.0004] m at = [0.6530, 0.1000, 0.9020] m color = "#2a2a2a" }
+  visual "box" { size = [0.0700, 0.0020, 0.0004] m at = [0.6530, 0.0800, 0.9020] m color = "#2a2a2a" }
+  visual "box" { size = [0.0500, 0.0020, 0.0004] m at = [0.6530, 0.0600, 0.9020] m color = "#2a2a2a" }
 }
 
 # The notions drawer (grey steel front with a chrome offset pull handle on 65 mm posts (for gloved hands), a plywood box 180 x 240 x 74 mm
@@ -354,14 +354,14 @@ part "matlab_fixtures" {
   collision "box" { size = [0.0120, 0.0080, 0.0120] m at = [0.6010, -0.0845, 0.8060] m rpy = [0.0, 0.0, -45.0] deg }
   visual "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m color = "#3d4247" }   # furnace door sill (front, at the hearth's level; the door's bottom edge clears it)
   collision "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m }
-  visual "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.9110] m color = "#8a8f94" }   # bolt free stop
-  collision "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.9110] m }
-  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.9020] m color = "#8a8f94" }   # bolt guide strap
-  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.9020] m }
-  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.9200] m color = "#8a8f94" }   # bolt guide strap
-  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.9200] m }
-  visual "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.9110] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
-  collision "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.9110] m }
+  visual "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.8910] m color = "#8a8f94" }   # bolt free stop
+  collision "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.8910] m }
+  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8820] m color = "#8a8f94" }   # bolt guide strap
+  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8820] m }
+  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.9000] m color = "#8a8f94" }   # bolt guide strap
+  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.9000] m }
+  visual "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.8910] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
+  collision "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.8910] m }
   visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2020, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
   collision "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2020, 0.7910] m }
   visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.0980, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
@@ -461,12 +461,12 @@ part "furnace_door" {
 
 # furnace_bolt (tasks.kit.matlab_parts)
 part "furnace_bolt" {
-  mass = 0.0815 kg  com = [-0.00320, -0.00404, 0.00000] m  inertia = [0.0000281, 0.0000067, 0.0000328, -0.0000052, 0.0000000, 0.0000000] kg*m2
+  mass = 0.1243 kg  com = [-0.01136, -0.01091, 0.00409] m  inertia = [0.0000463, 0.0000394, 0.0000706, -0.0000185, 0.0000069, 0.0000067] kg*m2
   mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.1
   visual "box" { size = [0.0120, 0.0600, 0.0120] m at = [0.0000, 0.0000, 0.0000] m color = "#9aa0a6" }   # bolt rod
   collision "box" { size = [0.0120, 0.0600, 0.0120] m at = [0.0000, 0.0000, 0.0000] m }
-  visual "box" { size = [0.0260, 0.0120, 0.0140] m at = [-0.0190, -0.0240, 0.0000] m color = "#2b2d30" }   # bolt knob (black)
-  collision "box" { size = [0.0260, 0.0120, 0.0140] m at = [-0.0190, -0.0240, 0.0000] m }
+  visual "box" { size = [0.0500, 0.0120, 0.0300] m at = [-0.0250, -0.0240, 0.0090] m color = "#2b2d30" }   # bolt knob (black)
+  collision "box" { size = [0.0500, 0.0120, 0.0300] m at = [-0.0250, -0.0240, 0.0090] m }
 }
 
 # IFB test coupon 60 x 110 x 45 mm with three pre-made square bores (PROXY for drilled holes), red / yellow / blue depth rings, a blue band on its marked (+y) end
@@ -610,10 +610,10 @@ fn t1301_scene() -> scene {
     instance(part.upholstery_store, id = "upholstery_store", at = [0, 0, 0] m, body = "static"),
     instance(part.notions_cabinet, id = "notions_cabinet", at = [0, 0, 0] m, body = "static"),
     instance(part.matlab_fixtures, id = "matlab_fixtures", at = [0, 0, 0] m, body = "static"),
-    instance(part.drawer, id = "drawer", at = [0.6460, 0.1300, 0.8330] m, body = "dynamic"),
+    instance(part.drawer, id = "drawer", at = [0.6330, 0.1300, 0.8330] m, body = "dynamic"),
     instance(part.furnace_door, id = "furnace_door", at = [0.5765, -0.1500, 0.8860] m, body = "dynamic"),
-    instance(part.furnace_bolt, id = "furnace_bolt", at = [0.5610, -0.2810, 0.9110] m, body = "dynamic"),
-    instance(part.coupon, id = "coupon", at = [0.5860, 0.1300, 0.8245] m, body = "dynamic"),
+    instance(part.furnace_bolt, id = "furnace_bolt", at = [0.5610, -0.2810, 0.8910] m, body = "dynamic"),
+    instance(part.coupon, id = "coupon", at = [0.5730, 0.1300, 0.8245] m, body = "dynamic"),
     instance(part.probe_red, id = "probe_red", at = [0.3000, -0.2000, 0.8090] m, body = "dynamic"),
     instance(part.probe_yellow, id = "probe_yellow", at = [0.3000, -0.2325, 0.8090] m, body = "dynamic"),
     instance(part.probe_blue, id = "probe_blue", at = [0.3000, -0.2650, 0.8090] m, body = "dynamic"),

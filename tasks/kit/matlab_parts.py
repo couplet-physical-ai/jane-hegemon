@@ -48,7 +48,7 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
             depth: float = 0.20, wall: float = 0.012, hinge: str = "right", hearth_h: float = 0.014,
             pocket: dict | None = None, door_t: float = 0.015, handle_proud: float = 0.072, bolt: bool = True,
             bolt_throw: float = 0.03, door_damping: float = 0.4, bolt_damping: float = 15.0,
-            sill_h: float = 0.0, bolt_z: float = 0.094, bolt_len: float = 0.07, handle_from_hinge: float | None = None,
+            sill_h: float = 0.0, bolt_z: float = 0.094, bolt_len: float = 0.07, bolt_knob=(0.026, 0.014), handle_from_hinge: float | None = None,
             prefix: str = "furnace") -> dict:
     """A bench box furnace built from kit parts: a steel carcass lined with IFB (static), its chamber open at the front
     (x = front_x), a hearth plate `hearth_h` above the deck with a pocket (two side guides + the back wall as the stop,
@@ -154,10 +154,10 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
         bx = door_at[0] - door_t / 2 - 0.002 - rod_s / 2   # just in front of the leaf
         edge = center_y - s * dw / 2                       # the leaf's free edge (y)
         cy_free = edge - s * (0.004 + rod_l / 2)           # rod centre, free
-        knob_l = 0.026
-        rod = [_box([rod_s, rod_l, rod_s], [0, 0, 0], "#9aa0a6", STEEL, cm="bolt rod"),
-               _box([knob_l, 0.012, 0.014], [-(rod_s / 2 + knob_l / 2), -s * (rod_l / 2 - 0.006), 0.0], "#2b2d30",
-                    STEEL * 0.4, cm="bolt knob (black)")]
+        knob_l, knob_h = float(bolt_knob[0]), float(bolt_knob[1])   # the knob stands up out of the rod (the pole
+        rod = [_box([rod_s, rod_l, rod_s], [0, 0, 0], "#9aa0a6", STEEL, cm="bolt rod"),   # camera's top band sees it)
+               _box([knob_l, 0.012, knob_h], [-(rod_s / 2 + knob_l / 2) + 0.006, -s * (rod_l / 2 - 0.006),
+                                              knob_h / 2 - rod_s / 2], "#2b2d30", STEEL * 0.4, cm="bolt knob (black)")]
         rg = {"boxes": rod}
         rg.update(mass_props(rod))
         far = cy_free - s * (rod_l / 2)                    # the rod's outer end (away from the door), free
@@ -168,7 +168,7 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
         st.append(_box([0.006, 0.036, 0.034], [bx + rod_s / 2 + 0.005, far + s * 0.020, bz], "#8a8f94",
                        cm="bolt back plate (on the carcass side's front)"))
         free_at = [bx, cy_free, bz]
-        knob_free = [bx - rod_s / 2 - knob_l / 2, cy_free - s * (rod_l / 2 - 0.006), bz + 0.007]
+        knob_free = [bx - rod_s / 2 - knob_l / 2 + 0.006, cy_free - s * (rod_l / 2 - 0.006), bz + knob_h - rod_s / 2]
         engage_dir = [0.0, s, 0.0]
         parts[f"{prefix}_bolt"] = {**rg, "at": _r(free_at)}
         arts.append({"id": f"{prefix}_bolt", "body": f"{prefix}_bolt", "joint": "throw", "type": "prismatic",
@@ -178,6 +178,7 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
                              "rod's end on the stop block; engaged = the rod in front of the door leaf's free edge "
                              "(it stops the leaf opening by collision only); no spring, detent or joint limit"})
         info["bolt"] = {"free_at": _r(free_at), "knob_free": _r(knob_free), "dir": engage_dir, "throw": bolt_throw,
+                        "knob": [knob_l, 0.012, knob_h],
                         "rod": [rod_s, rod_l, rod_s]}
     return {"static": st, "parts": parts, "articulated": arts, "info": info}
 

@@ -45,7 +45,7 @@
   "items": {
    "drawer": {
     "at": [
-     0.646,
+     0.633,
      0.13,
      0.833
     ],
@@ -53,7 +53,7 @@
    },
    "coupon": {
     "at": [
-     0.5860000000000001,
+     0.573,
      0.13,
      0.8244999999999999
     ],
@@ -126,7 +126,7 @@
     "at": [
      0.561,
      -0.281,
-     0.911
+     0.891
     ],
     "yaw_deg": 0
    }
@@ -208,7 +208,7 @@
       "at": [
        0.561,
        -0.251,
-       0.911
+       0.891
       ],
       "yaw_deg": 0
      },
@@ -265,7 +265,7 @@
       },
       "pick": {
        "center": [
-        0.408,
+        0.395,
         0.13
        ],
        "half": [
@@ -280,7 +280,7 @@
         0.0
        ],
        "closed_xy": [
-        0.46799999999999997,
+        0.455,
         0.13
        ],
        "goal_m": 0.14,
@@ -323,7 +323,7 @@
       },
       "pick": {
        "center": [
-        0.44600000000000006,
+        0.43299999999999994,
         0.13
        ],
        "half": [
@@ -391,7 +391,7 @@
       },
       "pick": {
        "center": [
-        0.358,
+        0.345,
         0.13
        ],
        "half": [
@@ -406,7 +406,7 @@
         0.0
        ],
        "closed_xy": [
-        0.32799999999999996,
+        0.315,
         0.13
        ],
        "goal_m": 0.136,
@@ -437,9 +437,9 @@
       "target": {
        "name": "furnace_door",
        "size": [
-        0.11,
+        0.1,
         0.014,
-        0.091
+        0.111
        ],
        "mass": 0.467,
        "mu": 0.4,
@@ -901,7 +901,7 @@
        "size": [
         0.06,
         0.11,
-        0.045
+        0.057
        ],
        "mass": 0.2111,
        "mu": 0.6,
@@ -998,9 +998,9 @@
       "target": {
        "name": "furnace_door",
        "size": [
-        0.11,
+        0.1,
         0.014,
-        0.091
+        0.111
        ],
        "mass": 0.467,
        "mu": 0.4,
@@ -1086,11 +1086,11 @@
       "target": {
        "name": "furnace_bolt",
        "size": [
-        0.038,
+        0.05,
         0.012,
-        0.014
+        0.129
        ],
-       "mass": 0.0815,
+       "mass": 0.1243,
        "mu": 0.4,
        "faces": [
         2
@@ -1098,7 +1098,7 @@
       },
       "pick": {
        "center": [
-        0.542,
+        0.536,
         -0.305
        ],
        "half": [
@@ -1113,7 +1113,7 @@
         1.0
        ],
        "closed_xy": [
-        0.542,
+        0.536,
         -0.305
        ],
        "goal_m": 0.03,
@@ -1183,11 +1183,11 @@
       "target": {
        "name": "furnace_bolt",
        "size": [
-        0.038,
+        0.05,
         0.012,
-        0.014
+        0.129
        ],
-       "mass": 0.0815,
+       "mass": 0.1243,
        "mu": 0.4,
        "faces": [
         2
@@ -1195,7 +1195,7 @@
       },
       "pick": {
        "center": [
-        0.542,
+        0.536,
         -0.275
        ],
        "half": [
@@ -1210,7 +1210,7 @@
         1.0
        ],
        "closed_xy": [
-        0.542,
+        0.536,
         -0.305
        ],
        "goal_m": 0.002,
@@ -1242,9 +1242,9 @@
       "target": {
        "name": "furnace_door",
        "size": [
-        0.11,
+        0.1,
         0.014,
-        0.091
+        0.111
        ],
        "mass": 0.467,
        "mu": 0.4,
@@ -1332,7 +1332,7 @@
        "size": [
         0.06,
         0.11,
-        0.045
+        0.057
        ],
        "mass": 0.2111,
        "mu": 0.6,
@@ -2511,7 +2511,7 @@
    "joint": "slide",
    "type": "prismatic",
    "anchor": [
-    0.646,
+    0.633,
     0.13,
     0.833
    ],
@@ -2523,7 +2523,7 @@
    "damping": 25.0,
    "affordances": {
     "handle": [
-     0.46799999999999997,
+     0.455,
      0.13,
      0.846
     ]
@@ -2563,7 +2563,7 @@
    "anchor": [
     0.561,
     -0.281,
-    0.911
+    0.891
    ],
    "dir": [
     0.0,
@@ -2573,9 +2573,9 @@
    "damping": 15.0,
    "affordances": {
     "knob": [
-     0.542,
+     0.536,
      -0.305,
-     0.918
+     0.915
     ]
    },
    "note": "barrel bolt: damping = the barrel's drag as a viscous term (estimate); free stop = the rod's end on the stop block; engaged = the rod in front of the door leaf's free edge (it stops the leaf opening by collision only); no spring, detent or joint limit"
@@ -2589,9 +2589,9 @@
   "iteration": 1
  },
  "scene_sha256": {
-  "mjcf": "dd749a72c019b9b323508588e3df6e6b013b99fe9aca6f7ac817b4e8ad7a89ce",
-  "usd": "584ebf51cccaffec087f64ee38058b97c54c9d2d9491ae8a9b642a10eb358cbb",
-  "isaac": "b88896f8081851e5e7e17f9ccb7a95d513e1a12ad612a432df08b169705eb852",
+  "mjcf": "49f1b16ec2110967447a9236f0ef8b2573dfa8e18a37b0ffdb00722840cc5bb6",
+  "usd": "067eeb9b8163729bc60645656e75906833a9c898fcdc5190b1662d3f3cd8d3fb",
+  "isaac": "8e17837179902a8e12e541c8d9ffcdd97be4a3fe119522edb4468c1764070ee8",
   "realism": "aa06bb461afe818c77ea24c2e95568ca208c824ac82494585284f04fc10fb49f",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

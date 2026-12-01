@@ -17,7 +17,7 @@ from pathlib import Path
 TID = "T1301"
 DECK = 0.786
 # ---- layout (stage frame; reach-checked 20:0x-20:5xZ, scratch reach2.txt / reach3.txt)
-DRAWER_DX, DRAWER_DY = -0.034, 0.17          # T994 cabinet + drawer moved: drawer centre 0.646, 0.13
+DRAWER_DX, DRAWER_DY = -0.047, 0.17          # T994 cabinet + drawer moved: drawer centre 0.633, 0.13
 DRAWER_C = [0.68 + DRAWER_DX, -0.04 + DRAWER_DY, 0.833]
 HANDLE_CLOSED = [0.502 + DRAWER_DX, -0.04 + DRAWER_DY]
 PULL = 0.14
@@ -109,7 +109,7 @@ def main(argv=None) -> int:
 
     fur = MP.furnace(FUR["front_x"], FUR["center_y"], deck_z=DECK, width=FUR["width"], height=FUR["height"],
                      depth=FUR["depth"], hinge=FUR["hinge"], hearth_h=FUR["hearth_h"], sill_h=FUR["sill_h"],
-                     bolt_z=0.125, bolt_len=0.06, handle_from_hinge=0.105)
+                     bolt_z=0.105, bolt_len=0.06, bolt_knob=(0.05, 0.030), handle_from_hinge=0.105)
     rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.004), top_h=0.014, stops="back+ends",
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
     stand = MP.probe_stand(STAND, deck_z=DECK, colors=[h["ring"] for h in HOLES])
@@ -237,6 +237,8 @@ def main(argv=None) -> int:
     t["station_objects"] = []
 
     cyl = {"name": "coupon", "size": COUPON, "mass": round(coupon["mass"], 4), "mu": 0.6, "faces": [2]}
+    # with the probes seated their hubs stand 12 mm proud: the tool stages see the coupon that tall
+    cylp = {**cyl, "size": [COUPON[0], COUPON[1], round(COUPON[2] + PROBE["length"] - 0.025, 4)]}
     st = []
     st.append({"name": "open_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
@@ -262,7 +264,7 @@ def main(argv=None) -> int:
               "side_margin_m": 0.05, "load_kg": 2.0, "retreat_m": 0.08,
               "door": {"width": d["width"], "height": d["height"], "thick": d["thick"], "bottom_z": d["bottom_z"],
                        "leaf_dir": d["leaf_dir"][:2]}, "tol_hi_deg": 30.0}
-    door_t = {"name": door_id, "size": [0.11, 0.014, 0.091], "mass": round(fur["parts"][door_id]["mass"], 3), "mu": 0.4,
+    door_t = {"name": door_id, "size": [0.10, 0.014, round(d["closed_handle"][2] + 0.007 - DECK, 4)], "mass": round(fur["parts"][door_id]["mass"], 3), "mu": 0.4,
               "faces": [2]}
     dpick = {"center": [d["closed_handle"][0] - 0.03, d["closed_handle"][1] + 0.06], "half": [0.09, 0.14], "surface_z": DECK}
     st.append({"name": "open_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
@@ -291,7 +293,7 @@ def main(argv=None) -> int:
             "top_band": 0.004}})
     near = RACK_X - COUPON[0] / 2
     st.append({"name": "push_in", "routine": "tasks.kit.tooluse:make_tooluse", "cfg": {
-        "target": cyl, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.06, 0.08], "surface_z": RACK_TOP},
+        "target": cylp, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.06, 0.08], "surface_z": RACK_TOP},
         "place": {"center": [HEARTH_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": hearth_z},
         "tool": {"name": "push_stick", "mode": "push", "home": {"center": PUSH_REST, "half": [0.05, 0.05], "surface_z": DECK,
                                                                "yaw_deg": 0},
@@ -304,7 +306,7 @@ def main(argv=None) -> int:
         "target": door_t, "pick": {"center": [0.46, -0.02], "half": [0.10, 0.10], "surface_z": DECK},
         "hinged": {**hinged, "goal_deg": 0.0, "over_deg": 3.0}, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
-    bolt_t = {"name": bolt_id, "size": [0.038, 0.012, 0.014], "mass": round(fur["parts"][bolt_id]["mass"], 4), "mu": 0.4,
+    bolt_t = {"name": bolt_id, "size": [b["knob"][0], 0.012, round(b["knob_free"][2] - DECK, 4)], "mass": round(fur["parts"][bolt_id]["mass"], 4), "mu": 0.4,
               "faces": [2]}
     kn = b["knob_free"]
     st.append({"name": "draw_bolt", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
@@ -324,7 +326,7 @@ def main(argv=None) -> int:
         "target": door_t, "pick": dpick, "hinged": hinged, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "rake_out", "routine": "tasks.kit.tooluse:make_tooluse", "cfg": {
-        "target": cyl, "pick": {"center": [HEARTH_X, RACK_C[1]], "half": [0.07, 0.08], "surface_z": hearth_z},
+        "target": cylp, "pick": {"center": [HEARTH_X, RACK_C[1]], "half": [0.07, 0.08], "surface_z": hearth_z},
         "place": {"center": [RACK_X + 0.002, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
         "tool": {"name": "furnace_rake", "mode": "pull", "home": {"center": RAKE_REST, "half": [0.05, 0.05], "surface_z": DECK,
                                                                  "yaw_deg": 0},
