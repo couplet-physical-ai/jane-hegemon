@@ -249,16 +249,17 @@ def rail_slots(center, n: int, pitch: float, *, yaw_deg: float = 0.0) -> list[li
 
 def tag_rail_orb(name: str, center, floor_z: float, n: int, *, tag_w: float = 0.030, tag_t: float = 0.010,
                  clear: float = 0.0015, depth: float = 0.015, wall: float = 0.010, base: float = 0.008,
-                 color: str = "#3d4247", comment: str = "", along: str = "y") -> str:
+                 color: str = "#3d4247", comment: str = "", along: str = "y", clear_w: float | None = None) -> str:
     """Orb part of a tag rail: n chamfered slots in a row along y (each tag_t + 2 clear along x, tag_w + 2 clear along
     y), 10 mm walls with 45-degree ridges (+-5 mm capture). Absolute coordinates; static. The tag dispenser is the same
     rail (the tags stand in it at the start). along="x": the same rail turned 90 degrees (slots along x, slot 0 at -x = rail_slots(..., yaw_deg=90); a
     tag then stands with its broad faces toward +-y)."""
     if along == "x":
         t = tag_rail_orb(name, [0.0, 0.0], floor_z, n, tag_w=tag_w, tag_t=tag_t, clear=clear, depth=depth, wall=wall,
-                         base=base, color=color, comment=comment)
+                         base=base, color=color, comment=comment, clear_w=clear_w)
         return _turn90(t, float(center[0]), float(center[1]))
-    ix, iy = tag_t + 2 * clear, tag_w + 2 * clear
+    cw = clear if clear_w is None else clear_w   # clear_w: the play along the rail (the tag's width), clear: across it
+    ix, iy = tag_t + 2 * clear, tag_w + 2 * cw
     pitch = iy + wall
     cx, cy = float(center[0]), float(center[1])
     P = _Part()
@@ -292,14 +293,14 @@ def plug(*, w: float = 0.020, t: float = 0.014, h: float = 0.040, rgb: str = "#d
 
 def jack_strip_orb(name: str, center, floor_z: float, n: int, *, plug_w: float = 0.020, plug_t: float = 0.014,
                    clear: float = 0.0015, depth: float = 0.015, wall: float = 0.010, colors: list[str] | None = None,
-                   comment: str = "", base: float = 0.008) -> str:
+                   comment: str = "", base: float = 0.008, clear_w: float | None = None) -> str:
     """A logger's jack strip: the tag rail's geometry sized for plugs, a colour dot per channel on its front wall.
     base: the strip's base under floor_z (a taller base = the strip on a riser)."""
-    txt = tag_rail_orb(name, center, floor_z, n, tag_w=plug_w, tag_t=plug_t, clear=clear, depth=depth, wall=wall, base=base,
+    txt = tag_rail_orb(name, center, floor_z, n, tag_w=plug_w, tag_t=plug_t, clear=clear, depth=depth, wall=wall, base=base, clear_w=clear_w,
                        color="#26292d", comment=comment or f"{name}: logger jack strip, {n} channels (leads drawn only)")
     if colors:
         P = _Part()
-        pitch = rail_pitch(plug_w, clear, wall)
+        pitch = rail_pitch(plug_w, clear if clear_w is None else clear_w, wall)
         X = plug_t + 2 * clear + 2 * wall
         for (sx, sy), col in zip(rail_slots(center, n, pitch), colors):
             P.box([0.0006, 0.008, 0.008], [float(center[0]) - X / 2 - 0.0003, sy, floor_z + depth + 0.006], col,
