@@ -94,7 +94,7 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
     pk = dict(pocket or {})
     p_w = float(pk.get("width", 0.115))           # between the guides (y)
     p_g = float(pk.get("guide", (0.008, 0.012)) [0]) if isinstance(pk.get("guide"), (list, tuple)) else 0.008
-    g_h = 0.012
+    g_h = float(pk.get("guide_h", 0.012))           # keep it below a tool head's bottom (support + clear_m)
     p_x0 = front_x + float(pk.get("from", 0.02))
     p_x1 = back_x
     for sy in (-1, 1):
