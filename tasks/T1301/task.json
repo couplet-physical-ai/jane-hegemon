@@ -1638,7 +1638,7 @@
        "clear_m": 0.008,
        "behind_m": 0.025,
        "over_m": 0.0,
-       "lift_m": 0.06,
+       "lift_m": 0.12,
        "mass": 0.1296,
        "mu": 0.6,
        "goal_xy": [

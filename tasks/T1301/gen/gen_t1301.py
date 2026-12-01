@@ -356,7 +356,7 @@ def main(argv=None) -> int:
                                                                  "yaw_deg": 0},
                  "post": rk["post"], "reach": 0.26, "head_t": 0.006, "head_w": 0.10, "face_pull": rk["face_pull"],
                  "face_push": rk["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
-                 "lift_m": 0.06, "mass": round(rk["mass"], 4), "mu": 0.6, "goal_xy": [RACK_X + 0.002, RACK_C[1]],
+                 "lift_m": 0.12, "mass": round(rk["mass"], 4), "mu": 0.6, "goal_xy": [RACK_X + 0.002, RACK_C[1]],
                  "search": {"center": RAKE_REST, "half": [0.08, 0.06], "surface_z": DECK}},
         "retries": 2, "wide_m": 0.04, "look_height": 0.3}})
     for (n, g), mo, xy in zip(probes.items(), mouths, STAND):
