@@ -1,7 +1,7 @@
 # Lineage 12 adoption rule (Hegemon ↔ Jane)
 
 Pre-registered 2026-11-30T02:28:34Z by Hegemon (the lineage driver, `scripts/lineages.py`), before gen 0 and before any number of lineage 12.
-Exam digest `06ee191c19c7bb7f` (pack `jane`, domain `harness`; `pack/exams/lineage-12.json`, `pack/promotion.json`,
+Exam digest `74b5f09007209159` (amended from `06ee191c19c7bb7f`, Amendment A1) (pack `jane`, domain `harness`; `pack/exams/lineage-12.json`, `pack/promotion.json`,
 `pack/scoring.json`, `stage/variants/*.toml`, `veil/vocabulary.txt` and the frozen paths listed in `pack/pack.ts`
 `frozenFiles`, including the router, the MuJoCo gate verdicts and the MuJoCo world code; digested by repo-relative
 path, so it is the same in any checkout, D29). Held-out sets drawn and sealed by the Vault: digest `37b6cc69fc3b3a43/9c199f719f1f108d`
@@ -449,3 +449,21 @@ or 8 generations.
 If adopted: the next lineage starts from the champion's harness and its night's library (the first of the champion's
 nights, in night order, that shipped a new library; else the library its round started from). If not adopted: main
 keeps the seed harness; the next lineage changes approach.
+
+## Amendment A1: SPEED ORDER scoring volume (registered 2026-12-01T06:34Z, during generation 0, before state.json)
+
+Felipe's order via the overseer (l12-world/exam.md, "SPEED ORDER", Dec 1 05:29Z; overseer ruling 05:50Z): scoring
+VOLUME only. Gates, tolerances, night counts, seed values, the sealed final and the 3 GB night cap are unchanged.
+- **Kept list (uniform, no result used):** `kept-U22.json` sha256 `45e2afba7f39ce8f3059acf54e8b28d490671317c03c67f950bf7a724fadbec2`: every known dev scenario keeps its
+  lowest-numbered seeds, every guard scenario likewise; regression and first-time dev cells untouched; every scenario
+  stays in the scenario-mean objective. Expected cells per library: dev 443 (was 620 ), guard 182 (was 364 ).
+  The same list for every library and arm for the rest of the lineage (gen 0 and every later generation).
+- **R1:** within a generation each distinct (library bytes + harness files + world) is scored once per cell; every
+  night with that key takes those rows (rounds/<cand>/scoring-plan/<arm>.json records scored / cached-from / excluded).
+  Gen 0: night 2 scores 243b26b7 for nights 2, 5, 6, 7, 10, 12, 13 (night 0 stays D95-voided; with a uniform list its
+  already-finished cells of 243b26b7 are valid rows).
+- **Uniform exclusion:** a row of a cell outside the list is in no score and no gate.
+- **R4 and R5 are not applied.**
+- Plan: `RUN/scoring-plan.json` sha256 `00b20da3c7e7cff796e0a0035e28a600903ec414b580eae6f3ac2003a119fb8c` (stage/scoringplan.py); the plan and the list are frozen files of the
+  digest. **Exam digest `06ee191c19c7bb7f` -> `74b5f09007209159`** (generation 0 had not frozen its digest; the whole lineage is scored
+  under `74b5f09007209159`).
