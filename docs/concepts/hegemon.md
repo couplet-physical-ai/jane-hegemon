@@ -94,7 +94,7 @@ should climb, lineage after lineage, until it is very high on its own. Hegemon o
 
 | role | model | effort |
 |---|---|---|
-| Hegemon, the agent in charge | `anthropic/claude-fable-5-2` (from Nov 23 2026, D100; Opus 5.5 `xhigh` before) | **`high`** (thinking) |
+| Hegemon, the agent in charge | `anthropic/claude-fable-5-2` (from Nov 23 2026, D100; Opus 5.5 `xhigh` before, and Nov 27 – Dec 1 2026 during a provider outage: D100 addendum) | **`high`** (thinking) |
 | Hegemon's drafter (`core/drafter.ts`) | `global.anthropic.claude-opus-5-5` | `JH_DRAFT_EFFORT`: `high` as the lineages run |
 | Jane (realtime + crystallizer) | `global.anthropic.claude-opus-5-5` | `high` |
 | Jev | `jev-latest` (TypeSafe System One) | frozen |

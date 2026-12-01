@@ -6371,6 +6371,15 @@ world and is not changed for lineage 10 (Hegemon, Nov 24 ~08:10Z).**
   digest (`d87bbb958f745d2d`) are untouched, so its generations stay comparable.
 - **Docs updated:** AGENTS.md "Models", docs/concepts/hegemon.md, docs/concepts/generations.md. They also now state the
   drafter's effort as the lineages actually run it (`high`); the earlier text said `xhigh` for both roles.
+- **Addendum (Dec 1 2026 ~02:45Z, Felipe via the overseer).** From Nov 27 ~16:00Z to Dec 1 ~02:45Z the agent in charge
+  ran on Opus 5.5 at `xhigh` on the direct provider path: an account limit and empty gateway turns had stopped the
+  Fable sessions, and the takeover session was started on Opus. Felipe's ruling on Dec 1: the agent in charge **must**
+  be Fable 5.2; the session moved back to `anthropic/claude-fable-5-2` at thinking `high` during lineage 12's
+  generation-0 scoring. Everything else in this decision stands, in particular: the agent in charge does not draft
+  candidates and does not write code; code goes to Opus workers (the overseer's subagent policy) and candidates come
+  from the core's Opus drafter. No effect on a measurement: lineage 12's exam, drafter, harness and digest
+  (`06ee191c19c7bb7f`) are untouched. The rulings, briefs and docs written in the interim were written on Opus and
+  stand as written.
 
 ## D101: no budget: nothing stops, slows or is sized on money (Felipe's directive via overseer, Nov 23 ~20:50Z)
 
@@ -8645,3 +8654,31 @@ library and D92's carries: no path put a hand-written candidate in.
 **Conformance** (`stage/reqcand.py`): one host row with the key: the directory against the key and the D122 relation.
 
 Tests: `pack/test/reqcand.test.ts`, `pack/test/reqcand-queue.test.ts`, `stage/tests/test_reqcand.py`.
+
+
+## D135: after lineage 12, variance goes into every layer of the Jane stack; the L13+ variance program is pre-registered and probed off the exam (Felipe's direction via the overseer, Dec 1 ~02:40Z)
+
+- **Direction (Felipe).** "We MUST be getting better gradually. We can't just stall forever. After this lineage,
+  introduce more variance into ALL aspects of the Jane stack to induce gains. Do not settle."
+- **Lineage 12 runs to its end untouched.** No exam change, no change to its lanes, its night reserve, its caps or its
+  gates. Its generation-1 verdict and sealed final are read as frozen.
+- **In parallel, on non-exam resources only,** Hegemon builds the variance program for lineage 13 and after. It covers
+  every layer: how many candidates a generation tests and how nights are split among them; how candidates are drafted
+  (seeds, temperature, prompts, teachers, search by mutation, crossover and ablation); Jane's night (rehearsal policy,
+  number of tries, what it reads); the skill library's structure (reflex code, the judgment and ask policy); the
+  training tasks (variety, curriculum, harder variations, randomization); the physics and look Jane trains under; the
+  hybrid / VLA side; and the headroom of the yardstick itself.
+- **Each lever is pre-registered before any probe result exists:** a hypothesis, the cheapest test that could show a
+  gain, and a stop rule (`/data/jane-hegemon/research/L13/prereg.md`, append-only; written Dec 1 ~02:50Z). Levers are
+  ranked by expected gain on never-seen tasks per lane-hour. Tests that need no lanes run first.
+- **The yardstick stays honest.** A lever counts only if its gain shows on never-seen tasks against the frozen
+  reference (D83), paired by cell and seed. Rehearsal wins and known-task gains are diagnostics. Probes screen;
+  only lineage 13's sealed first-time tasks, drawn fresh by the Vault, decide. No probe reads anything sealed.
+- **Capacity fails closed.** Probes never use a lineage-12 lane or the night reserve. GPU probes run only on stopped
+  boxes in a region where lineage 12 holds none, in their own run dir (`runs/probe-l13/`) and lane ledger. A start that
+  fails on capacity ends the probe: no retry, no quota request (D102).
+- **Deliverable:** a one-page plan, `/data/jane-hegemon/research/L13/variance-plan.md`, to the overseer before lineage
+  12's generation-1 verdict: which levers go into lineage 13 and why. What enters lineage 13 is then ruled at its
+  boundary like any exam value; this decision changes no exam.
+- **Who does what (D100):** Hegemon writes the pre-registration, the rulings and the plan; workers on Opus write the
+  code and run the probes.

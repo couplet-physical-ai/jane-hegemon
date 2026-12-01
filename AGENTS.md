@@ -9,7 +9,8 @@ rules come from `Exowatt-Labs/hegemon` `AGENTS.md`, the Teacher Covenant
 
 - **Jane** runs on Claude Opus 5.5 (`global.anthropic.claude-opus-5-5`) at effort **`high`**.
 - **Hegemon, the agent in charge,** runs on Claude Fable 5.2 (`anthropic/claude-fable-5-2`) at thinking **`high`**
-  (Felipe's request, Nov 23 2026, D100; before that, Opus 5.5 at effort `xhigh`). It decides, orchestrates, reviews,
+  (Felipe's request, Nov 23 2026, D100; before that, and again Nov 27 – Dec 1 2026 during a provider outage, Opus 5.5
+  at effort `xhigh`; back on Fable since Dec 1 by Felipe's ruling, D100 addendum). It decides, orchestrates, reviews,
   and writes decisions, briefs and docs.
 - **Hegemon's drafter** (the core's candidate drafter, `core/drafter.ts`) stays on Claude Opus 5.5 on Bedrock. Its
   effort is `JH_DRAFT_EFFORT`, `high` as the lineages run (`scripts/lineage.sh`).
