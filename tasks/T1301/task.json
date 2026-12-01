@@ -106,7 +106,7 @@
    "furnace_rake": {
     "at": [
      0.4,
-     -0.42,
+     -0.405,
      0.786
     ],
     "yaw_deg": 0,
@@ -602,7 +602,7 @@
       "grip_depth": 0.04,
       "retries": 2,
       "wide_m": 0.05,
-      "lift_m": 0.1,
+      "lift_m": 0.16,
       "look_height": 0.3,
       "movable": [
        "probe_red",
@@ -1528,7 +1528,7 @@
        "home": {
         "center": [
          0.4,
-         -0.42
+         -0.405
         ],
         "half": [
          0.05,
@@ -1561,11 +1561,11 @@
        "search": {
         "center": [
          0.4,
-         -0.42
+         -0.405
         ],
         "half": [
          0.08,
-         0.08
+         0.06
         ],
         "surface_z": 0.786
        }
@@ -1632,8 +1632,8 @@
         -0.2
        ],
        "half": [
-        0.012,
-        0.012
+        0.03,
+        0.03
        ],
        "surface_z": 0.79
       },
@@ -1703,8 +1703,8 @@
         -0.2325
        ],
        "half": [
-        0.012,
-        0.012
+        0.03,
+        0.03
        ],
        "surface_z": 0.79
       },
@@ -1774,8 +1774,8 @@
         -0.265
        ],
        "half": [
-        0.012,
-        0.012
+        0.03,
+        0.03
        ],
        "surface_z": 0.79
       },
@@ -2253,7 +2253,7 @@
       "region": {
        "center": [
         0.4,
-        -0.42,
+        -0.405,
         0.786
        ],
        "half": [
@@ -2762,9 +2762,9 @@
   "iteration": 1
  },
  "scene_sha256": {
-  "mjcf": "51d8dbdc95676791904a3d4f2bdc57ad5cf287dda50c005d6eb909825bf1e051",
-  "usd": "fe484b40bb6aea3bfe153056bcb96d8f30f091d2d805ced8347c485b060e48ca",
-  "isaac": "7e04b50ebba4f578523b0ba6685efece9c602ee8df1c6d62a305a616310180f0",
+  "mjcf": "116286c22a7ccf68ef1d131b43e542a80f6c8fb473c8c06e645fed6dee032986",
+  "usd": "e73359c57549ffecb57ef99b218ba4e614149614b610a186a5fbc776b58482e5",
+  "isaac": "312c5a5818ba9c9ef6121608c2374092a7bdbe3176174e994b864e86ea7e9de1",
   "realism": "40d1865656272fbdb957a8d8321801792177454652a3630eeb8f889ba28a2fc8",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

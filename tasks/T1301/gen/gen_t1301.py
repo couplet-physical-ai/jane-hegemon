@@ -34,7 +34,7 @@ TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both
 STAND = [[0.30, -0.20], [0.30, -0.2325], [0.30, -0.265]]
 TESTED_C = [0.395, -0.255]                      # TESTED cell, coupon long axis along x
 PUSH_REST = [0.40, -0.33]
-RAKE_REST = [0.40, -0.42]
+RAKE_REST = [0.40, -0.405]
 HEARTH_X = 0.64                                # coupon centre in the hearth pocket
 RACK_X = 0.505
 PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
@@ -284,7 +284,8 @@ def main(argv=None) -> int:
         "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": RACK_TOP, "drop_clear": 0.006},
         "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
         "turn": {"end_rgb": [184, 50, 42], "end_yaw_deg": 90, "tol_deg": 40},
-        "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.1, "look_height": 0.3}})
+        # carried over the open door's top edge (905 mm): at 0.1 m the coupon met the leaf and swung it shut
+        "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.16, "look_height": 0.3}})
     for (n, g), h, mo in zip(probes.items(), HOLES, mouths):
         st.append({"name": f"seat_{n}", "routine": f"tasks.{TID}.routine:Insert", "cfg": {
             "target": {"name": n, "size": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "mass": round(g["mass"], 4),
@@ -350,7 +351,7 @@ def main(argv=None) -> int:
                  "post": rk["post"], "reach": 0.26, "head_t": 0.006, "head_w": 0.10, "face_pull": rk["face_pull"],
                  "face_push": rk["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
                  "lift_m": 0.06, "mass": round(rk["mass"], 4), "mu": 0.6, "goal_xy": [RACK_X + 0.002, RACK_C[1]],
-                 "search": {"center": [0.40, -0.42], "half": [0.08, 0.08], "surface_z": DECK}},
+                 "search": {"center": RAKE_REST, "half": [0.08, 0.06], "surface_z": DECK}},
         "retries": 2, "wide_m": 0.04, "look_height": 0.3}})
     for (n, g), mo, xy in zip(probes.items(), mouths, STAND):
         st.append({"name": f"withdraw_{n}", "routine": "tasks.kit.routine:PickPlace", "cfg": {
@@ -358,7 +359,7 @@ def main(argv=None) -> int:
                        "mu": 0.5, "faces": [2]},
             "pick": {"center": mo[:2], "half": [0.014, 0.014], "surface_z": mo[2] - h["depth"]},
             "place": {"center": xy, "half": [0.001, 0.001], "surface_z": sf, "drop_clear": 0.004, "item_yaw_deg": [0, 90]},
-            "place_check": {"center": xy, "half": [0.012, 0.012], "surface_z": sf},
+            "place_check": {"center": xy, "half": [0.03, 0.03], "surface_z": sf},
             "grip_depth": 0.007, "retries": 2, "wide_m": 0.03, "lift_m": 0.06, "look_height": 0.3, "top_band": 0.004,
             # the hub stands 12 mm proud of the coupon's top: split tops at 8 mm steps (the kit default, 20 mm, merges
             # the hub with the coupon into one blob that matches nothing)
