@@ -32,7 +32,7 @@ HOLES = [{"dy": -0.03, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.02
 BAND = "#b8322a"                               # the marked end's band (blue) on the +y end
 TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both arms
 STAND = [[0.30, -0.20], [0.30, -0.2325], [0.30, -0.265]]
-TESTED_C = [0.40, -0.255]                      # TESTED cell, coupon long axis along x
+TESTED_C = [0.395, -0.255]                      # TESTED cell, coupon long axis along x
 PUSH_REST = [0.40, -0.33]
 RAKE_REST = [0.40, -0.42]
 HEARTH_X = 0.64                                # coupon centre in the hearth pocket
@@ -115,14 +115,14 @@ def main(argv=None) -> int:
 
     fur = MP.furnace(FUR["front_x"], FUR["center_y"], deck_z=DECK, width=FUR["width"], height=FUR["height"],
                      depth=FUR["depth"], hinge=FUR["hinge"], hearth_h=FUR["hearth_h"], sill_h=FUR["sill_h"],
-                     pocket={"width": 0.12, "guide_h": 0.006}, lintel=False,
+                     pocket={"width": 0.13, "guide_h": 0.006}, lintel=False,
                      bolt_z=0.095, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
-    rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.016), top_h=0.014, stops="ends", solid=True,
+    rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.014), top_h=0.014, stops="ends", solid=True,
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
     stand = MP.probe_stand(STAND, deck_z=DECK, colors=[h["ring"] for h in HOLES])
-    tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.006, COUPON[0] + 0.006), wall_h=0.02,
+    tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.014, COUPON[0] + 0.014), wall_h=0.015,
                      label_rgb="#3a8a4a", name="TESTED cell")
-    retest = MP.tray(TRAY_C, deck_z=DECK, inner=(COUPON[1] + 0.012, COUPON[0] + 0.02), wall_h=0.014,
+    retest = MP.tray(TRAY_C, deck_z=DECK, inner=(COUPON[1] + 0.04, COUPON[0] + 0.04), wall_h=0.010,
                      label_rgb="#e0b322", name="receiving / RETEST tray")
     lab = MP.merge(fur, rack, stand, tested, retest)
     coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1)
@@ -258,7 +258,7 @@ def main(argv=None) -> int:
         "target": cyl, "pick": {"center": open_c, "half": [0.07, 0.05], "surface_z": DRAWER_C[2] - 0.031},
         "place": {"center": TRAY_C, "half": [0.004, 0.004], "surface_z": DECK + 0.004, "drop_clear": 0.008,
                   "item_yaw_deg": [0, 180]},
-        "place_check": {"center": TRAY_C, "half": [0.06, 0.04], "surface_z": DECK + 0.004},
+        "place_check": {"center": TRAY_C, "half": [0.075, 0.05], "surface_z": DECK + 0.004},
         "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
     st.append({"name": "close_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
@@ -377,7 +377,7 @@ def main(argv=None) -> int:
 
     # ---------------------------------------------------------------- gt_cfg (chain judge, tasks/kit/chainjudge.py)
     fr = lambda c, h: {"center": [round(v, 4) for v in c], "half": h}   # noqa: E731
-    tray_reg = fr([*TRAY_C, DECK + 0.004 + COUPON[2] / 2], [0.062, 0.04, 0.03])
+    tray_reg = fr([*TRAY_C, DECK + 0.004 + COUPON[2] / 2], [0.075, 0.05, 0.03])
     rack_reg = fr([RACK_X, RACK_C[1], RACK_TOP + COUPON[2] / 2], [0.035, 0.06, 0.02])
     hearth_reg = fr([HEARTH_X, RACK_C[1], hearth_z + COUPON[2] / 2], [0.005, 0.01, 0.02])
     tested_reg = fr([*TESTED_C, DECK + 0.004 + COUPON[2] / 2], [0.06, 0.04, 0.03])
