@@ -35,8 +35,9 @@ TOUCHING = {"pan": [0.026, 0.1, 0.3, 0.6, 1.0, 1.2], "door_l": ["body"], "door_r
 
 
 def on_pan(T_obj, T_pan, radius: float = PAN_RADIUS_M, dz: tuple = (-0.005, 0.15)) -> bool:
-    """The object's origin over the pan disc (stage frame 4x4s; T_pan = the aff_pan frame: its origin = pan top centre)."""
-    d = np.linalg.inv(np.asarray(T_pan, float)) @ np.asarray(T_obj, float)[:, 3]
+    """The object's origin over the pan disc (stage frame 4x4s; T_pan = the aff_pan frame: only its ORIGIN is used, the
+    pan top centre, with the stage's own up axis: an affordance frame's rotation is its approach, not the pan's)."""
+    d = np.asarray(T_obj, float)[:3, 3] - np.asarray(T_pan, float)[:3, 3]
     return math.hypot(float(d[0]), float(d[1])) <= radius and dz[0] <= float(d[2]) <= dz[1]
 
 

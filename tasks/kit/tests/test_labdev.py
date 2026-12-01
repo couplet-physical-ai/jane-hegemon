@@ -120,9 +120,10 @@ class Caliper(unittest.TestCase):
     def m(self, q=0.0502, **st):
         base = {"reading_mm": 50.02, "zero_mm": 0.0, "power": True}
         base.update(st)
-        T_meas = T_at(0.40, -0.10, 0.80325)
+        T_meas = T_at(0.40, -0.10, 0.80325) @ T_at(0, 0, 0, 33.0)   # an affordance frame's own rotation is ignored
+        T_beam = T_at(0.40 + 0.150, -0.10 + 0.032, 0.80325)
         return {"id": "digital_caliper", "state": base, "joints": {"slide": q},
-                "affordances": {"body/aff_measure": {"T_world": T_meas.tolist()}}}
+                "affordances": {"body/aff_measure": {"T_world": T_meas.tolist()}, "body/aff_beam": {"T_world": T_beam.tolist()}}}
 
     def score(self, m, c, at):
         return CAL.gt_ok(m, c, lambda n: (T_at(*at), None), {"_S_W": np.eye(4)})
@@ -134,6 +135,17 @@ class Caliper(unittest.TestCase):
         self.assertFalse(self.score(self.m(), c, (0.48, -0.11, 0.825))[0])       # beyond the open jaw
         self.assertFalse(self.score(self.m(zero_mm=3.0), c, (0.425, -0.11, 0.825))[0])   # zeroed at the wrong opening
         self.assertTrue(self.score(self.m(zero_mm=3.0, reading_mm=50.0), {**c, "zero_any": True}, (0.425, -0.11, 0.825))[0])
+
+    def test_measure_frame_yaw(self):
+        for yaw in (0.0, 90.0, 180.0, -37.0):
+            P = np.array(C.place_T([0.3, 0.1, 0.8], yaw), float)
+            pm = C.apply_T(P.tolist(), [0.0, -0.024, 0.00325])
+            pb = C.apply_T(P.tolist(), [0.150, 0.008, 0.00325])
+            T = CAL.measure_frame(pm, pb)
+            spec = C.apply_T(P.tolist(), [0.025, -0.024 - 0.01, 0.025])
+            self.assertTrue(CAL.between_jaws(T_at(*spec), T, 0.0502), yaw)
+            far = C.apply_T(P.tolist(), [0.070, -0.034, 0.025])
+            self.assertFalse(CAL.between_jaws(T_at(*far), T, 0.0502), yaw)
 
     def test_stand_rule(self):
         self.assertGreaterEqual(CAL.STAND["plate_h"], 0.010)

@@ -255,7 +255,7 @@ def set_state(layer, rp: str, name: str, value) -> None:
 
 # ------------------------------------------------------------------------------------------------ overlap (pxr)
 def overlaps(stage, tol_m: float = 0.001) -> dict:
-    """{device: [(collider path, overlap x/y/z m)]}: every collider of the scene (not the device's own) whose world AABB
+    """{device: [(collider path, overlap x/y/z m)]}: every STATIC collider of the scene (not the device's own) whose world AABB
     overlaps the device's world AABB by more than tol_m on all three axes. A device's links start inside another body's
     collider -> the solver throws them out (probe 19:5xZ: a balance set 6 mm into a deck and a furnace inside a rack's
     lower decks blew their doors and keys off at 480 x 64). Conservative (AABBs): a hit is a placement to look at."""
@@ -272,6 +272,11 @@ def overlaps(stage, tol_m: float = 0.001) -> dict:
         if not p.HasAPI(UsdPhysics.CollisionAPI):
             continue
         s = str(p.GetPath())
+        q = p
+        while q and not q.HasAPI(UsdPhysics.RigidBodyAPI):
+            q = q.GetParent()
+        if q:            # a dynamic prop (a specimen on the pan, between the jaws) may sit inside the device's box
+            continue
         r = bc.ComputeWorldBound(p).ComputeAlignedRange()
         if r.IsEmpty():
             continue

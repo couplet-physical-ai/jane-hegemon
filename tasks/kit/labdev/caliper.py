@@ -20,6 +20,8 @@ module (tier C: droop 7-15 deg, thumb method 0/3 on real friction, lab-robots).
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 DEVICE = "digital_caliper"
@@ -52,8 +54,26 @@ def author_extra(stage, s: dict, facts: dict) -> None:
                                                            "look); the caliper's body is welded where it lies"})
 
 
+AFF_MEASURE = (0.0, -0.024)     # asset frame (m): the fixed jaw face at the place site
+AFF_BEAM = (0.150, 0.008)       # asset frame (m): the beam grasp site
+
+
+def measure_frame(p_measure, p_beam):
+    """Stage 4x4 of the caliper's measuring frame (origin = body/aff_measure, +X along the beam toward the open end,
+    +Z up), from the two body affordance ORIGINS (an affordance frame's own rotation is its approach direction)."""
+    pm, pb = np.asarray(p_measure, float), np.asarray(p_beam, float)
+    d = pb - pm
+    yaw = math.atan2(d[1], d[0]) - math.atan2(AFF_BEAM[1] - AFF_MEASURE[1], AFF_BEAM[0] - AFF_MEASURE[0])
+    c, s = math.cos(yaw), math.sin(yaw)
+    T = np.eye(4)
+    T[:3, :3] = [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]]
+    T[:3, 3] = pm
+    return T
+
+
 def between_jaws(T_obj, T_measure, opening_m: float, half_y: float = 0.035, dz: tuple = (-0.01, 0.10)) -> bool:
-    """The specimen's origin between the jaw faces (x in (0, opening)) beside the jaws (|y| <= half_y), on the plate."""
+    """The specimen's origin between the jaw faces (x in (0, opening)) beside the jaws (|y| <= half_y), on the plate;
+    T_measure from measure_frame."""
     d = np.linalg.inv(np.asarray(T_measure, float)) @ np.asarray(T_obj, float)[:, 3]
     return 0.0 < float(d[0]) < float(opening_m) and abs(float(d[1])) <= half_y and dz[0] <= float(d[2]) <= dz[1]
 
@@ -74,10 +94,12 @@ def gt_ok(m: dict, c: dict, pose, cache: dict):
     if not c.get("zero_any"):
         ok = ok and abs(float(st.get("zero_mm") or 0.0)) <= float(c.get("tol_mm", 0.2))
     S_W = cache.get("_S_W")
-    aff = (m.get("affordances") or {}).get("body/aff_measure")
+    affs = m.get("affordances") or {}
+    am, ab = affs.get("body/aff_measure"), affs.get("body/aff_beam")
     if c.get("object"):
-        if pose is not None and S_W is not None and aff is not None and q is not None:
-            T_meas = np.asarray(S_W, float) @ np.asarray(aff["T_world"], float)
+        if pose is not None and S_W is not None and am is not None and ab is not None and q is not None:
+            Sw = np.asarray(S_W, float)
+            T_meas = measure_frame((Sw @ np.asarray(am["T_world"], float))[:3, 3], (Sw @ np.asarray(ab["T_world"], float))[:3, 3])
             nums["between_jaws"] = between_jaws(pose(c["object"])[0], T_meas, float(q))
             ok = ok and nums["between_jaws"]
         else:
