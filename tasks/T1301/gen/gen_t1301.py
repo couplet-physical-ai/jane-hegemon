@@ -31,7 +31,7 @@ HOLES = [{"dy": -0.03, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.02
          {"dy": 0.03, "depth": 0.025, "ring": "blue"}]
 BAND = "#b8322a"                               # the marked end's band (blue) on the +y end
 TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both arms
-STAND = [[0.30, -0.20], [0.30, -0.2325], [0.30, -0.265]]
+STAND = [[0.30, -0.19], [0.30, -0.232], [0.30, -0.274]]   # probe stand cells (red, yellow, blue), 42 mm pitch
 TESTED_C = [0.395, -0.255]                      # TESTED cell, coupon long axis along x
 PUSH_REST = [0.40, -0.33]
 RAKE_REST = [0.40, -0.405]
@@ -120,7 +120,7 @@ def main(argv=None) -> int:
                      bolt_z=0.075, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
     rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.03), top_h=0.014, stops="none", solid=True,
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
-    stand = MP.probe_stand(STAND, deck_z=DECK, colors=[h["ring"] for h in HOLES])
+    stand = MP.probe_stand(STAND, deck_z=DECK, cell=0.030, depth=0.010, wall=0.006, colors=[h["ring"] for h in HOLES])
     tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.014, COUPON[0] + 0.014), wall_h=0.015,
                      label_rgb="#3a8a4a", name="TESTED cell")
     retest = MP.tray(TRAY_C, deck_z=DECK, inner=(COUPON[1] + 0.04, COUPON[0] + 0.04), wall_h=0.010,
