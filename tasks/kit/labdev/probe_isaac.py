@@ -85,7 +85,13 @@ VI.build_stage = build_stage
 
 
 def l3_edits(st):
-    """As tasks.kit.labdev composes the device: the caliper's stand plate and slider start opening."""
+    """As tasks.kit.labdev composes the device: the caliper's stand plate and slider start opening; L3_STATE =
+    "name=value,..." exowatt:* inputs written before the behaviour starts (labdev spec "state")."""
+    root = st.GetPrimAtPath(f"/World/{DEVICE}")
+    for kv in filter(None, os.environ.get("L3_STATE", "").split(",")):
+        k, v = kv.split("=", 1)
+        a = root.GetAttribute(f"exowatt:{k}")
+        a.Set(type(a.Get())(float(v)) if a.Get() is not None else float(v))
     if DEVICE == "digital_caliper":
         plate = UsdGeom.Cube.Define(st, "/World/stand_plate")
         plate.CreateSizeAttr(1.0)
@@ -98,7 +104,7 @@ def l3_edits(st):
         sl = st.GetPrimAtPath(f"/World/{DEVICE}/slider")
         op = next(o for o in UsdGeom.Xformable(sl).GetOrderedXformOps() if o.GetOpType() == UsdGeom.XformOp.TypeTranslate)
         t = op.Get()
-        op.Set(type(t)(t[0] + 0.080, t[1], t[2]))
+        op.Set(type(t)(t[0] + max(0.080, VALUE / 1000.0 + 0.030), t[1], t[2]))   # jaws open 30 mm past the specimen
 
 
 
@@ -232,7 +238,7 @@ def weigh(ctx, sim):
     run(ctx, sim, 2.5)
     out["after_tare_g"] = ctx.attr("reading_g")
     out["tare_g"] = ctx.attr("tare_g")
-    out["pass"] = (rd is not None and abs(rd - m * 1000) <= 0.05 and bool(out["stable"]) and abs(out["after_tare_g"] or 9) <= 0.005)
+    out["pass"] = (rd is not None and abs(rd - m * 1000) <= 0.05 and bool(out["stable"]) and out["after_tare_g"] is not None and abs(out["after_tare_g"]) <= 0.005)
     return out
 
 
@@ -286,7 +292,7 @@ def measure(ctx, sim):
     out["slide_start_mm"] = round(1000 * ctx.joint_pos("slide"), 3)
     meas = np.array(ctx.aff_world("measure"))
     zb = float(root_T(ctx)[2, 3])                  # plate top = the caliper's base (world z)
-    c = [meas[0] + d / 2 + 0.0003, -0.008 - d / 2 - 0.002, zb + d / 2 + 0.0005]
+    c = [meas[0] + d / 2 + 0.00005, -0.008 - d / 2 - 0.002, zb + d / 2 + 0.0005]   # set against the fixed jaw
     mass = min(0.38, 2400.0 * d ** 3)
     spawn_box(ctx.stage, "spec", c, (d, d, d), mass)
     SPEC_T0["spec"] = sim.t
@@ -358,6 +364,7 @@ if __name__ == "__main__":
         tb = traceback.format_exc()
         VI.log("HARNESS ERROR\n" + tb)
         VI.finish(dict(id=DEVICE, checks={}, errors=[tb]), code=2)
+    report["l3_state"] = os.environ.get("L3_STATE", "")
     report["l12_world"] = {"hz": HZ, "position_iterations": 64, "gpu": True, "mode": MODE, "case": CASE, "value": VALUE,
                            "lab": str(LAB), "probe": "tasks/kit/labdev/probe_isaac.py"}
     VI.finish(report)
