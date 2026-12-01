@@ -331,19 +331,17 @@ part "matlab_fixtures" {
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
   visual "box" { size = [0.2000, 0.1940, 0.0140] m at = [0.6850, -0.1500, 0.7930] m color = "#c9b79a" }   # furnace hearth slab
   collision "box" { size = [0.2000, 0.1940, 0.0140] m at = [0.6850, -0.1500, 0.7930] m }
-  visual "box" { size = [0.2000, 0.0120, 0.1700] m at = [0.6850, -0.2410, 0.8710] m color = "#3d4247" }   # furnace side wall
-  collision "box" { size = [0.2000, 0.0120, 0.1700] m at = [0.6850, -0.2410, 0.8710] m }
-  visual "box" { size = [0.2000, 0.0120, 0.1700] m at = [0.6850, -0.0590, 0.8710] m color = "#3d4247" }   # furnace side wall
-  collision "box" { size = [0.2000, 0.0120, 0.1700] m at = [0.6850, -0.0590, 0.8710] m }
-  visual "box" { size = [0.0120, 0.1940, 0.1700] m at = [0.7910, -0.1500, 0.8710] m color = "#3d4247" }   # furnace back wall
-  collision "box" { size = [0.0120, 0.1940, 0.1700] m at = [0.7910, -0.1500, 0.8710] m }
-  visual "box" { size = [0.0300, 0.1940, 0.0200] m at = [0.6000, -0.1500, 0.9460] m color = "#3d4247" }   # furnace lintel
-  collision "box" { size = [0.0300, 0.1940, 0.0200] m at = [0.6000, -0.1500, 0.9460] m }
-  visual "box" { size = [0.1900, 0.0020, 0.1360] m at = [0.6850, -0.2340, 0.8680] m color = "#d9cfb8" }
-  visual "box" { size = [0.1900, 0.0020, 0.1360] m at = [0.6850, -0.0660, 0.8680] m color = "#d9cfb8" }
-  visual "box" { size = [0.0020, 0.1660, 0.1360] m at = [0.7840, -0.1500, 0.8680] m color = "#d9cfb8" }   # lining
-  visual "box" { size = [0.0600, 0.0030, 0.0500] m at = [0.6350, -0.2485, 0.8965] m color = "#1b1d1f" }   # controller fascia (looks)
-  visual "box" { size = [0.0120, 0.0008, 0.0080] m at = [0.6350, -0.2502, 0.9084] m color = "#d23b2a" }   # controller display (looks)
+  visual "box" { size = [0.2000, 0.0120, 0.1200] m at = [0.6850, -0.2410, 0.8460] m color = "#3d4247" }   # furnace side wall
+  collision "box" { size = [0.2000, 0.0120, 0.1200] m at = [0.6850, -0.2410, 0.8460] m }
+  visual "box" { size = [0.2000, 0.0120, 0.1200] m at = [0.6850, -0.0590, 0.8460] m color = "#3d4247" }   # furnace side wall
+  collision "box" { size = [0.2000, 0.0120, 0.1200] m at = [0.6850, -0.0590, 0.8460] m }
+  visual "box" { size = [0.0120, 0.1940, 0.1200] m at = [0.7910, -0.1500, 0.8460] m color = "#3d4247" }   # furnace back wall
+  collision "box" { size = [0.0120, 0.1940, 0.1200] m at = [0.7910, -0.1500, 0.8460] m }
+  visual "box" { size = [0.1900, 0.0020, 0.0860] m at = [0.6850, -0.2340, 0.8430] m color = "#d9cfb8" }
+  visual "box" { size = [0.1900, 0.0020, 0.0860] m at = [0.6850, -0.0660, 0.8430] m color = "#d9cfb8" }
+  visual "box" { size = [0.0020, 0.1660, 0.0860] m at = [0.7840, -0.1500, 0.8430] m color = "#d9cfb8" }   # lining
+  visual "box" { size = [0.0600, 0.0030, 0.0500] m at = [0.6350, -0.2485, 0.8640] m color = "#1b1d1f" }   # controller fascia (looks)
+  visual "box" { size = [0.0120, 0.0008, 0.0080] m at = [0.6350, -0.2502, 0.8724] m color = "#d23b2a" }   # controller display (looks)
   visual "box" { size = [0.1800, 0.0080, 0.0060] m at = [0.6950, -0.2140, 0.8030] m color = "#a8977a" }   # hearth pocket guide
   collision "box" { size = [0.1800, 0.0080, 0.0060] m at = [0.6950, -0.2140, 0.8030] m }
   visual "box" { size = [0.0120, 0.0080, 0.0060] m at = [0.6010, -0.2180, 0.8030] m rpy = [0.0, 0.0, 45.0] deg color = "#a8977a" }   # pocket lead-in
@@ -354,14 +352,14 @@ part "matlab_fixtures" {
   collision "box" { size = [0.0120, 0.0080, 0.0060] m at = [0.6010, -0.0820, 0.8030] m rpy = [0.0, 0.0, -45.0] deg }
   visual "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m color = "#3d4247" }   # furnace door sill (front, at the hearth's level; the door's bottom edge clears it)
   collision "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m }
-  visual "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.8910] m color = "#8a8f94" }   # bolt free stop
-  collision "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.8910] m }
-  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8820] m color = "#8a8f94" }   # bolt guide strap
-  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8820] m }
-  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.9000] m color = "#8a8f94" }   # bolt guide strap
-  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.9000] m }
-  visual "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.8910] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
-  collision "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.8910] m }
+  visual "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.8810] m color = "#8a8f94" }   # bolt free stop
+  collision "box" { size = [0.0240, 0.0060, 0.0300] m at = [0.5650, -0.3150, 0.8810] m }
+  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8720] m color = "#8a8f94" }   # bolt guide strap
+  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8720] m }
+  visual "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8900] m color = "#8a8f94" }   # bolt guide strap
+  collision "box" { size = [0.0240, 0.0300, 0.0040] m at = [0.5650, -0.2910, 0.8900] m }
+  visual "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.8810] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
+  collision "box" { size = [0.0060, 0.0360, 0.0340] m at = [0.5720, -0.2910, 0.8810] m }
   visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2020, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
   collision "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2020, 0.7910] m }
   visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.0980, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
@@ -441,20 +439,20 @@ part "matlab_fixtures" {
 
 # furnace_door (tasks.kit.matlab_parts)
 part "furnace_door" {
-  mass = 0.4665 kg  com = [-0.00921, -0.00235, 0.00087] m  inertia = [0.0019727, 0.0008790, 0.0016117, -0.0000309, 0.0000131, 0.0000185] kg*m2
+  mass = 0.3253 kg  com = [-0.01333, -0.00337, 0.00103] m  inertia = [0.0010733, 0.0004000, 0.0011491, -0.0000263, 0.0000114, 0.0000119] kg*m2
   mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.1
-  visual "box" { size = [0.0150, 0.1940, 0.1380] m at = [0.0000, 0.0000, 0.0000] m color = "#3d4247" }   # door leaf (steel skin, IFB core)
-  collision "box" { size = [0.0150, 0.1940, 0.1380] m at = [0.0000, 0.0000, 0.0000] m }
-  visual "box" { size = [0.0030, 0.1740, 0.1180] m at = [0.0090, 0.0000, 0.0000] m color = "#d9cfb8" }   # door lining plug
-  collision "box" { size = [0.0030, 0.1740, 0.1180] m at = [0.0090, 0.0000, 0.0000] m }
+  visual "box" { size = [0.0150, 0.1940, 0.0880] m at = [0.0000, 0.0000, 0.0000] m color = "#3d4247" }   # door leaf (steel skin, IFB core)
+  collision "box" { size = [0.0150, 0.1940, 0.0880] m at = [0.0000, 0.0000, 0.0000] m }
+  visual "box" { size = [0.0030, 0.1740, 0.0680] m at = [0.0090, 0.0000, 0.0000] m color = "#d9cfb8" }   # door lining plug
+  collision "box" { size = [0.0030, 0.1740, 0.0680] m at = [0.0090, 0.0000, 0.0000] m }
   visual "box" { size = [0.0140, 0.1000, 0.0140] m at = [-0.0725, -0.0080, 0.0040] m color = "#c8ccd0" }   # handle bar (chrome)
   collision "box" { size = [0.0140, 0.1000, 0.0140] m at = [-0.0725, -0.0080, 0.0040] m }
   visual "box" { size = [0.0705, 0.0100, 0.0080] m at = [-0.0365, -0.0530, 0.0010] m color = "#c8ccd0" }   # handle post (low: under the bar's top)
   collision "box" { size = [0.0705, 0.0100, 0.0080] m at = [-0.0365, -0.0530, 0.0010] m }
   visual "box" { size = [0.0705, 0.0100, 0.0080] m at = [-0.0365, 0.0370, 0.0010] m color = "#c8ccd0" }   # handle post (low: under the bar's top)
   collision "box" { size = [0.0705, 0.0100, 0.0080] m at = [-0.0365, 0.0370, 0.0010] m }
-  visual "box" { size = [0.0100, 0.0120, 0.0200] m at = [-0.0125, -0.0910, 0.0345] m color = "#8a8f94" }   # bolt keeper
-  collision "box" { size = [0.0100, 0.0120, 0.0200] m at = [-0.0125, -0.0910, 0.0345] m }
+  visual "box" { size = [0.0100, 0.0120, 0.0200] m at = [-0.0125, -0.0910, 0.0220] m color = "#8a8f94" }   # bolt keeper
+  collision "box" { size = [0.0100, 0.0120, 0.0200] m at = [-0.0125, -0.0910, 0.0220] m }
 }
 
 # furnace_bolt (tasks.kit.matlab_parts)
@@ -609,8 +607,8 @@ fn t1301_scene() -> scene {
     instance(part.notions_cabinet, id = "notions_cabinet", at = [0, 0, 0] m, body = "static"),
     instance(part.matlab_fixtures, id = "matlab_fixtures", at = [0, 0, 0] m, body = "static"),
     instance(part.drawer, id = "drawer", at = [0.6330, 0.1300, 0.8330] m, body = "dynamic"),
-    instance(part.furnace_door, id = "furnace_door", at = [0.5765, -0.1500, 0.8860] m, body = "dynamic"),
-    instance(part.furnace_bolt, id = "furnace_bolt", at = [0.5610, -0.2810, 0.8910] m, body = "dynamic"),
+    instance(part.furnace_door, id = "furnace_door", at = [0.5765, -0.1500, 0.8610] m, body = "dynamic"),
+    instance(part.furnace_bolt, id = "furnace_bolt", at = [0.5610, -0.2810, 0.8810] m, body = "dynamic"),
     instance(part.coupon, id = "coupon", at = [0.5830, 0.1300, 0.8250] m, body = "dynamic"),
     instance(part.probe_red, id = "probe_red", at = [0.3000, -0.2000, 0.8090] m, body = "dynamic"),
     instance(part.probe_yellow, id = "probe_yellow", at = [0.3000, -0.2325, 0.8090] m, body = "dynamic"),

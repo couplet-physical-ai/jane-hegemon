@@ -21,7 +21,7 @@ DRAWER_DX, DRAWER_DY = -0.047, 0.17          # T994 cabinet + drawer moved: draw
 DRAWER_C = [0.68 + DRAWER_DX, -0.04 + DRAWER_DY, 0.833]
 HANDLE_CLOSED = [0.502 + DRAWER_DX, -0.04 + DRAWER_DY]
 PULL = 0.14
-FUR = dict(front_x=0.585, center_y=-0.15, width=0.17, height=0.17, depth=0.20, hinge="left", hearth_h=0.014,
+FUR = dict(front_x=0.585, center_y=-0.15, width=0.17, height=0.12, depth=0.20, hinge="left", hearth_h=0.014,
            sill_h=0.030)
 RACK_C = [0.505, -0.15]
 RACK_TOP = DECK + 0.014
@@ -109,8 +109,8 @@ def main(argv=None) -> int:
 
     fur = MP.furnace(FUR["front_x"], FUR["center_y"], deck_z=DECK, width=FUR["width"], height=FUR["height"],
                      depth=FUR["depth"], hinge=FUR["hinge"], hearth_h=FUR["hearth_h"], sill_h=FUR["sill_h"],
-                     pocket={"width": 0.12, "guide_h": 0.006},
-                     bolt_z=0.105, bolt_len=0.06, bolt_knob=(0.05, 0.030), handle_from_hinge=0.105)
+                     pocket={"width": 0.12, "guide_h": 0.006}, lintel=False,
+                     bolt_z=0.095, bolt_len=0.06, bolt_knob=(0.05, 0.030), handle_from_hinge=0.105)
     rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.004), top_h=0.014, stops="ends",
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
     stand = MP.probe_stand(STAND, deck_z=DECK, colors=[h["ring"] for h in HOLES])

@@ -120,7 +120,7 @@
     "at": [
      0.5765,
      -0.15,
-     0.886
+     0.861
     ],
     "yaw_deg": 0
    },
@@ -128,7 +128,7 @@
     "at": [
      0.561,
      -0.281,
-     0.891
+     0.881
     ],
     "yaw_deg": 0
    }
@@ -157,7 +157,7 @@
       "at": [
        0.472,
        -0.0605,
-       0.886
+       0.861
       ],
       "yaw_deg": -90.0
      },
@@ -228,7 +228,7 @@
       "at": [
        0.561,
        -0.251,
-       0.891
+       0.881
       ],
       "yaw_deg": 0
      },
@@ -459,9 +459,9 @@
        "size": [
         0.1,
         0.014,
-        0.111
+        0.086
        ],
-       "mass": 0.467,
+       "mass": 0.325,
        "mu": 0.4,
        "faces": [
         2
@@ -482,7 +482,7 @@
        "axis_pt": [
         0.569,
         -0.053,
-        0.886
+        0.861
        ],
        "axis": [
         0.0,
@@ -492,7 +492,7 @@
        "closed": [
         0.497,
         -0.158,
-        0.89
+        0.865
        ],
        "goal_deg": 90.0,
        "over_deg": 3.0,
@@ -512,7 +512,7 @@
        "retreat_m": 0.08,
        "door": {
         "width": 0.194,
-        "height": 0.138,
+        "height": 0.088,
         "thick": 0.015,
         "bottom_z": 0.8170000000000001,
         "leaf_dir": [
@@ -1020,9 +1020,9 @@
        "size": [
         0.1,
         0.014,
-        0.111
+        0.086
        ],
-       "mass": 0.467,
+       "mass": 0.325,
        "mu": 0.4,
        "faces": [
         2
@@ -1043,7 +1043,7 @@
        "axis_pt": [
         0.569,
         -0.053,
-        0.886
+        0.861
        ],
        "axis": [
         0.0,
@@ -1053,7 +1053,7 @@
        "closed": [
         0.497,
         -0.158,
-        0.89
+        0.865
        ],
        "goal_deg": 0.0,
        "over_deg": 3.0,
@@ -1073,7 +1073,7 @@
        "retreat_m": 0.08,
        "door": {
         "width": 0.194,
-        "height": 0.138,
+        "height": 0.088,
         "thick": 0.015,
         "bottom_z": 0.8170000000000001,
         "leaf_dir": [
@@ -1108,7 +1108,7 @@
        "size": [
         0.05,
         0.012,
-        0.129
+        0.119
        ],
        "mass": 0.1243,
        "mu": 0.4,
@@ -1205,7 +1205,7 @@
        "size": [
         0.05,
         0.012,
-        0.129
+        0.119
        ],
        "mass": 0.1243,
        "mu": 0.4,
@@ -1264,9 +1264,9 @@
        "size": [
         0.1,
         0.014,
-        0.111
+        0.086
        ],
-       "mass": 0.467,
+       "mass": 0.325,
        "mu": 0.4,
        "faces": [
         2
@@ -1287,7 +1287,7 @@
        "axis_pt": [
         0.569,
         -0.053,
-        0.886
+        0.861
        ],
        "axis": [
         0.0,
@@ -1297,7 +1297,7 @@
        "closed": [
         0.497,
         -0.158,
-        0.89
+        0.865
        ],
        "goal_deg": 90.0,
        "over_deg": 3.0,
@@ -1317,7 +1317,7 @@
        "retreat_m": 0.08,
        "door": {
         "width": 0.194,
-        "height": 0.138,
+        "height": 0.088,
         "thick": 0.015,
         "bottom_z": 0.8170000000000001,
         "leaf_dir": [
@@ -2325,12 +2325,12 @@
       "center": [
        0.685,
        -0.15,
-       0.878
+       0.853
       ],
       "half": [
        0.1,
        0.085,
-       0.078
+       0.053
       ]
      },
      "closed": [
@@ -2567,7 +2567,7 @@
    "anchor": [
     0.569,
     -0.053,
-    0.886
+    0.861
    ],
    "dir": [
     0.0,
@@ -2579,7 +2579,7 @@
     "handle": [
      0.497,
      -0.158,
-     0.89
+     0.865
     ]
    },
    "note": "furnace door on two pin hinges: damping = the hinges' drag as a viscous term (estimate); closed stop = the leaf's back on the carcass front edges; it swings free open (nothing stops it short of the carcass side); no catch, detent, spring or joint limit"
@@ -2592,7 +2592,7 @@
    "anchor": [
     0.561,
     -0.281,
-    0.891
+    0.881
    ],
    "dir": [
     0.0,
@@ -2604,7 +2604,7 @@
     "knob": [
      0.536,
      -0.305,
-     0.915
+     0.905
     ]
    },
    "note": "barrel bolt: damping = the barrel's drag as a viscous term (estimate); free stop = the rod's end on the stop block; engaged = the rod in front of the door leaf's free edge (it stops the leaf opening by collision only); no spring, detent or joint limit"
@@ -2618,9 +2618,9 @@
   "iteration": 1
  },
  "scene_sha256": {
-  "mjcf": "5c4ddc7f6059a4e4bc002b5a1516edc4e0b22b6c5a0f15b1227a01c89608ce32",
-  "usd": "43c3652622feac686f476d0667911bcd4f6d713d243f7e691d47adbb2b79c70e",
-  "isaac": "dde5c8be95dbb09ecde7a188fdafaac873a655be1db8c97091eeea0f208fea90",
+  "mjcf": "b908180822903850aaa191d77ceba67c31c03620a3f0148d574cf95bbeeb95cb",
+  "usd": "d3d03b229cc2c879a9495950a243a2de643707a6cde453d956aa1fc6ac461c5a",
+  "isaac": "de4d30bab7c33c6eabb15e8312e97db5ca02f60451f580e0263311d8052c1ff6",
   "realism": "aa06bb461afe818c77ea24c2e95568ca208c824ac82494585284f04fc10fb49f",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

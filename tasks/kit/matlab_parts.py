@@ -48,7 +48,7 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
             depth: float = 0.20, wall: float = 0.012, hinge: str = "right", hearth_h: float = 0.014,
             pocket: dict | None = None, door_t: float = 0.015, handle_proud: float = 0.072, bolt: bool = True,
             bolt_throw: float = 0.03, door_damping: float = 0.4, bolt_damping: float = 15.0,
-            sill_h: float = 0.0, bolt_z: float = 0.094, bolt_len: float = 0.07, bolt_knob=(0.026, 0.014), handle_from_hinge: float | None = None,
+            sill_h: float = 0.0, lintel: bool = True, bolt_z: float = 0.094, bolt_len: float = 0.07, bolt_knob=(0.026, 0.014), handle_from_hinge: float | None = None,
             prefix: str = "furnace") -> dict:
     """A bench box furnace built from kit parts: a steel carcass lined with IFB (static), its chamber open at the front
     (x = front_x), a hearth plate `hearth_h` above the deck with a pocket (two side guides + the back wall as the stop,
@@ -78,7 +78,9 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
                        CARCASS, cm=f"{prefix} side wall"))
     st.append(_box([wall, width + 2 * wall, height], [back_x + wall / 2, center_y, z0 + height / 2], CARCASS,
                    cm=f"{prefix} back wall"))
-    st.append(_box([0.03, width + 2 * wall, 0.02], [front_x + 0.015, center_y, ztop - 0.01], CARCASS, cm=f"{prefix} lintel"))
+    if lintel:   # (off: the pole camera's oblique view of the hearth is not cut by it)
+        st.append(_box([0.03, width + 2 * wall, 0.02], [front_x + 0.015, center_y, ztop - 0.01], CARCASS,
+                       cm=f"{prefix} lintel"))
     # lining looks (inside faces), a control panel on the free side's outer wall, a name plate
     for sy in (-1, 1):
         st.append(_box([depth - 0.01, 0.002, height - hearth_h - 0.02],
