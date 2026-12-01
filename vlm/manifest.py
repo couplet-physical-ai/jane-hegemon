@@ -43,7 +43,7 @@ IMAGE = re.compile(r"^images/([0-9a-f]{64})\.jpg$")
 CELL = re.compile(r"^lineage-\d+/(?:shared/(?:day|rehearse)-[^/]+|rounds/[^/]+/shifts/(?:day[^/]*|rehearse-[^/]+))"
                   r"/[^/]+$")
 # a multi-scene set episode (D68, data/multiscene): ms/<task>/<condition>/s<seed>
-MS_CELL = re.compile(r"^ms/(P4a|T\d{3})/[A-Za-z0-9_:.-]+/s\d+$")
+MS_CELL = re.compile(r"^ms/(P4a|T\d{3,4})/[A-Za-z0-9_:.-]+/s\d+$")   # tasks/tid.py TID
 SEALED_ROOTS = ("/data/jane-hegemon/sealed", "/data/jane-hegemon/vault")
 FORBIDDEN_TASKS = ("P1",)
 CHECKS = ["night.trainset.cell_problem (the exam)", "train shift dir, no split word", "not sealed / Vault",

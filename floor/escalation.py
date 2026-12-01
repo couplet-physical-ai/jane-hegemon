@@ -97,7 +97,7 @@ def make_hook(spec: dict):
 
 
 # ---------------------------------------------------------------------------------------------- first-time tasks (D44)
-FT_TID_RE = re.compile(r"^T\d{3}$")
+FT_TID_RE = re.compile(r"^T\d{3,4}$")   # tasks/tid.py TID_RE (floor/ ships to the box without tasks/tid.py)
 FT_STATION_FALLBACK = "the work cell"
 
 

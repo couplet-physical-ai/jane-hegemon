@@ -29,7 +29,7 @@ from pathlib import Path
 from . import P4A_OFFSETS, REPO, SEED_HI, SEED_LO
 
 SEALED_ROOTS = ("/data/jane-hegemon/sealed", "/data/jane-hegemon/vault")
-TID = re.compile(r"^T\d{3}$")
+TID = re.compile(r"^T\d{3,4}$")   # tasks/tid.py TID_RE (not imported: data/ stands alone)
 EXAMS = REPO / "pack" / "exams"
 
 
