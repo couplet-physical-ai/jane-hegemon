@@ -95,6 +95,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 from stage import families as FAM  # noqa: E402
+from tasks import tid as TIDS  # noqa: E402
 from stage import firsttime as FT  # noqa: E402
 from floor import touchfaults as TF  # noqa: E402
 from tasks import diversity as DIV  # noqa: E402
@@ -504,7 +505,7 @@ def p4a_keep(conditions: list[str], k: int, seed: str = ERA2_SEED) -> list[str]:
     return [c for c in conditions if c in pick]
 
 
-TID_RE = re.compile(r"^T\d{3}$")
+TID_RE = TIDS.TID_RE
 
 
 def supersedes_of(tj: dict | None) -> list[str]:
@@ -775,7 +776,7 @@ def ready_tasks(tasks_dir: Path, used: set[str], n: int, ledger: dict) -> dict[s
     """READY tasks (task.json pool "ready") no exam names, authored for lineage <= n, D83-admitted: TID -> task.json."""
     L = _lineages()
     out = {}
-    for d in sorted(Path(tasks_dir).glob("T[0-9][0-9][0-9]")):
+    for d in TIDS.task_dirs(tasks_dir, need=None):
         tj = jload(d / "task.json")
         if not isinstance(tj, dict) or tj.get("pool") != "ready" or d.name in used:
             continue

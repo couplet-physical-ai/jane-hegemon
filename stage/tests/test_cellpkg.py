@@ -440,10 +440,10 @@ class KitLint(unittest.TestCase):
             if p.suffix not in (".py", ".json", ".toml", ".txt", ".usda", ".yaml", ".yml", ".sh"):
                 continue   # binary assets (textures, hdr, usdc)
             for i, line in enumerate(p.read_text(errors="replace").splitlines()):
-                if re.search(r"\bT\d{3}\b", line):
+                if re.search(r"\bT\d{3,4}\b", line):
                     bad.append(f"{rel}:{i + 1}")
         init = REPO / "tasks" / "__init__.py"
-        if init.exists() and re.search(r"\bT\d{3}\b", init.read_text()):
+        if init.exists() and re.search(r"\bT\d{3,4}\b", init.read_text()):
             bad.append("tasks/__init__.py")
         self.assertEqual(bad, [], "a bundled kit file names a task id (D108 rule 7): write the kind of task instead")
 

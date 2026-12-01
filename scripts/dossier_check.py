@@ -59,7 +59,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 ROOT = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
-TID_RE = re.compile(r"^T\d{3}$")
+TID_RE = re.compile(r"^T\d{3,4}$")   # tasks/tid.py TID_RE
 CACHE_VERSION = 3
 
 STOP = set("""a an the its it it's of to in on at is are be been being and or nor from with by for that this these those
@@ -70,7 +70,7 @@ us me my he she him let""".split())
 CLAUSE_RE = re.compile(r"[.,;:!?|()\[\]{}\"<>=/\\]+")
 WORD_RE = re.compile(r"[a-z0-9]+")
 BLOCK_START = re.compile(r"^\s*([-*+>#|]|\d+[.)])")
-SCEN_RE = re.compile(r"\b(T\d{3})(?:/[\w:.+-]+){0,2}")
+SCEN_RE = re.compile(r"\b(T\d{3,4})(?:/[\w:.+-]+){0,2}")
 TEXT_SUFFIXES = {".md", ".txt", ".json", ".jsonl", ".log", ".py", ".ts", ".toml", ".yaml", ".yml", ".rs", ".sh", ".csv", ""}
 
 
@@ -519,7 +519,7 @@ class TermSet:
                 tid = m.group(1)
                 if tid in self.dev_ids:
                     out.append({"path": name, "line": n, "kind": "first-time-dev", "task": self.dev_ids[tid],
-                                "terms": ["<its task id>"], "excerpt": re.sub(r"T\d{3}", "<t>", line.strip()[:240])})
+                                "terms": ["<its task id>"], "excerpt": re.sub(r"T\d{3,4}", "<t>", line.strip()[:240])})
                 elif tid in self.sealed_ids:
                     out.append({"path": name, "line": n, "kind": "sealed"})
         text = SCEN_RE.sub(lambda m: " " * len(m.group(0)), text)
@@ -544,7 +544,7 @@ class TermSet:
                     out.append({"path": name, "line": ln, "kind": "sealed"})
                 else:
                     out.append({"path": name, "line": ln, "kind": "first-time-dev", "task": f, "terms": sorted(fired[ln]),
-                                "excerpt": re.sub(r"T\d{3}", "<t>", lines[ln - 1].strip()[:240]) if ln - 1 < len(lines) else ""})
+                                "excerpt": re.sub(r"T\d{3,4}", "<t>", lines[ln - 1].strip()[:240]) if ln - 1 < len(lines) else ""})
         # one sealed hit per line, whichever sealed task it is
         seen: set[int] = set()
         keep = []

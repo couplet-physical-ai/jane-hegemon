@@ -31,6 +31,7 @@ testguard.install()
 from stage import firsttime as FT  # noqa: E402
 from stage import ftexam  # noqa: E402
 from stage.tests import ftfakes  # noqa: E402
+from tasks import tid as TIDS  # noqa: E402
 
 GIT = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x",
        "GIT_TERMINAL_PROMPT": "0"}
@@ -79,7 +80,7 @@ class Sandbox(unittest.TestCase):
             if s.is_file() and "__pycache__" not in f:
                 (self.src / f).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(s, self.src / f)
-        for d in (self.src / "tasks").glob("T[0-9][0-9][0-9]"):   # the real packages (D47) give way to the fakes
+        for d in TIDS.task_dirs(self.src / "tasks", need=None):   # the real packages (D47) give way to the fakes
             shutil.rmtree(d)
         self.tasks = ftfakes.make_tasks(self.src / "tasks", 6, first=301)
         e = unfreeze_lineage_3(self.src, EXAM3)                                  # lineage 3 as before its freeze
@@ -137,7 +138,7 @@ class FirstTimeEndToEnd(Sandbox):
         for t in held:
             self.assertNotIn(t, rule)
         tracked = sh(["git", "ls-files", "tasks"], self.src, self.env)
-        self.assertEqual(sorted({p.split("/")[1] for p in tracked.split() if re.fullmatch(r"T\d{3}", p.split("/")[1])}),
+        self.assertEqual(sorted({p.split("/")[1] for p in tracked.split() if re.fullmatch(r"T\d{3,4}", p.split("/")[1])}),
                          sorted(b["dev"]))
         self.assertTrue((self.src / "tasks/kit").is_dir())                       # the kit stays
         digest = re.search(r"exam ([0-9a-f]{16})", out).group(1)
@@ -215,7 +216,7 @@ class FallbackBoundaryEndToEnd(Sandbox):
 
     def setUp(self):
         super().setUp()
-        for d in (self.src / "tasks").glob("T[0-9][0-9][0-9]"):
+        for d in TIDS.task_dirs(self.src / "tasks", need=None):
             shutil.rmtree(d)
         self.tasks = ftfakes.make_tasks(self.src / "tasks", 4, first=301)     # lineage 3's batch: T301-T304
         e = json.loads((self.src / "pack/exams/lineage-3.json").read_text())

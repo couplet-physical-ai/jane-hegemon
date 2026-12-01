@@ -88,7 +88,7 @@ test("D104 addendum: the dossier: two slots taken, the drafter drafts one, what 
   assert.match(text, /never tested: that generation started every candidate from a reset start library/);
   assert.match(text, /What it does: /);
   assert.deepEqual(veilHits("jane/x.md", text), []);
-  assert.ok(!/\bT\d{3}\b|(?<![\w.])9\d{5}(?!\w)/.test(text));
+  assert.ok(!/\bT\d{3,4}\b|(?<![\w.])9\d{5}(?!\w)/.test(text));
 });
 
 test("D104 addendum: other generations, carried before, one slot, a missing source, no file", () => {

@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from tasks.kit import colour as COL
+from tasks import tid as TIDS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]          # tasks/
 
@@ -83,7 +84,7 @@ class RepoLayers(unittest.TestCase):
 
     def test_task_json_pins_the_decoded_layer(self):
         import hashlib
-        for td in sorted(ROOT.glob("T[0-9][0-9][0-9]")):
+        for td in TIDS.task_dirs(ROOT, need=None):
             p = td / "isaac" / "setting.usda"
             if not p.exists():
                 continue

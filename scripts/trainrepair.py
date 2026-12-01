@@ -57,7 +57,7 @@ D90_PAST_MM = 1.0                  # a replacement jam seed must lay its box >= 
 D90_FLOOR_MARGIN_MM = 0.5          # amendment 2: ... or >= 0.5 mm past the task's success floor (see success_floor)
 RESERVED = (16, 19)                # D41 smoke/test offsets
 TRAIN_RANGE = (940100, 940999)     # stage/exam.py SPLITS train
-CELL_DIR = re.compile(r"^(T\d{3})-.+-s(\d{6})$")   # an episode dir: <TID>-<cond>-<profile>-s<seed>
+CELL_DIR = re.compile(r"^(T\d{3,4})-.+-s(\d{6})$")   # an episode dir: <TID>-<cond>-<profile>-s<seed>
 
 
 def _ft():

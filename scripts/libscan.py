@@ -193,7 +193,7 @@ HELDOUT_BLOCK = (970000, 979999)
 VIEW_ATTRS = ("task", "stask", "bench", "wide", "touch", "look", "ccfg")   # what the narrow view's facade has
 KINDS = ("P4a", "kit")
 
-TID = re.compile(r"(?<![A-Za-z0-9_+/])(T\d{3})(?![0-9])")
+TID = re.compile(r"(?<![A-Za-z0-9_+/])(T\d{3,4})(?![0-9])")   # tasks/tid.py TID
 TOKEN_SHAPE = re.compile(r"(?<![A-Za-z0-9])([HF]\d{1,2}-[0-9a-f]{8})(?![0-9a-f])")
 SIX = re.compile(r"(?<![0-9A-Za-z_.])(9[0-9]{5})(?![0-9.eE_xX])")
 
@@ -267,7 +267,7 @@ OWN = {
                                                     r"|\.(?:getattr|getattr_opt|hasattr)\(\s*(?![\"\s])",
     "own package: cell path named": r"jh/cells|\bcells/|JH_TASKS_DIRS|\btask\.json\b|\bgt\.py\b|\broutine\.py\b"
                                    r"|\bscene\.orb\b|\.orb\b|\bspec\.json\b|/proc/self|[\"']/proc[\"']|[\"']self[\"']"
-                                   r"|\btasks/T\d{3}|[\"']tasks[\"']|\b_gen/|/isaac/",
+                                   r"|\btasks/T\d{3,4}|[\"']tasks[\"']|\b_gen/|/isaac/",
     "own package: path leaves the library": r"[\"']\.\.[\"']|[\"']\.\./|/\.\.[\"'/]|\.parent\(\)[^;\n]*\.parent\(\)",
     "own package: working directory": r"\bgetcwd\w*\b|\.cwd\(|\bchdir\b|\bcurrent_dir\b|\bPath\(\s*\)"
                                      r"|\bPath\(\s*[\"']\.{1,2}[\"']|[\"']\.\.?/",
@@ -276,7 +276,7 @@ OWN = {
     "own package: Rust alias or raw call": r"\buse\s+std::(?:\{[^}]*\b(?:fs|process|env|os)\b|(?:fs|process|env|os)\b)"
                                           r"|\bextern\s+crate\b|\blibc::|\bnix::|\bstd::os::unix\b|\binclude!\(",
 }
-OWN_DATA = re.compile(r"jh/cells|JH_TASKS_DIRS|/proc/self|\btasks/T\d{3}|\btask\.json\b|\bgt\.py\b|\bscene\.orb\b"
+OWN_DATA = re.compile(r"jh/cells|JH_TASKS_DIRS|/proc/self|\btasks/T\d{3,4}|\btask\.json\b|\bgt\.py\b|\bscene\.orb\b"
                       r"|[\"'](?:/data/|/home/|~/|/opt/|/etc/|/srv/|/tmp/|/proc/|/sys/|/root/|/mnt/|/run/|/var/)"
                       r"|[\"']\.\.?/|/\.\./")
 ANCHOR_DEF = re.compile(r"^\s*(?:(?:pub\s+)?(?:static|const|let(?:\s+mut)?)\s+)?(HERE|MODELS|models_dir)\s*(?::[^=]+)?=(?!=)\s*(.+)$")
@@ -307,7 +307,7 @@ KEYED = {
     "task compare": r"\b(?:task|tid|procedure|task_id|proc)\w*\s*(?:==|!=)\s*(?:Some\()?[\"']([A-Za-z0-9_:-]+)[\"']"
                     r"|[\"']([A-Za-z0-9_:-]+)[\"']\s*(?:==|!=)\s*\b(?:task|tid|procedure)\w*",
     "task in-list": r"\b(?:task|tid|procedure)\w*\s+(?:not\s+)?in\s+[\(\[\{]\s*[\"']([A-Za-z0-9_:-]+)[\"']",
-    "id literal key": r"[\{,]\s*[\"'](T\d{3})[\"']\s*:|\"(T\d{3})\"\s*=>|TaskId::new\(\s*\"(T\d{3})\"",
+    "id literal key": r"[\{,]\s*[\"'](T\d{3,4})[\"']\s*:|\"(T\d{3,4})\"\s*=>|TaskId::new\(\s*\"(T\d{3,4})\"",
 }
 
 
@@ -1583,7 +1583,7 @@ def code_hits(rel: str, i: int, line: str, prev: str, view: str, test: bool) -> 
                 v = next((g for g in m.groups() if g), "")
                 if v in KINDS or v in ("", "None"):
                     continue
-                if kind == "task compare" and not re.fullmatch(r"T\d{3}|P\d[a-z]?|[A-Z]\d{3}.*", v):
+                if kind == "task compare" and not re.fullmatch(r"T\d{3,4}|P\d[a-z]?|[A-Z]\d{3}.*", v):
                     continue
                 out.append(Hit("c", kind, where, s[:180]))
     return out

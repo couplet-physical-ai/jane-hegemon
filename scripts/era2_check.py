@@ -189,7 +189,7 @@ def box_package_tids(exam: dict) -> list[str]:
     ft = exam.get("first_time") or {}
     ids = (set((exam.get("graduated") or {}).get("tasks") or {}) | set(ft.get("tasks") or {}) | set(ft.get("dev") or [])
            | set((exam.get("first_time_carry") or {}).get("tasks") or {}))
-    return sorted(t for t in ids if re.match(r"^T\d{3}$", str(t)))
+    return sorted(t for t in ids if re.match(r"^T\d{3,4}$", str(t)))   # tasks/tid.py TID_RE
 
 
 def _skip(rel: Path, lean: bool, in_kit: bool) -> bool:

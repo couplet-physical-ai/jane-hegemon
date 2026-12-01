@@ -684,7 +684,7 @@ def generated_exam(m: int, n: int, exam_m: dict, when: float) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ first-time (D44)
-FT_TID = re.compile(r"^T\d{3}$")
+FT_TID = re.compile(r"^T\d{3,4}$")   # tasks/tid.py TID_RE
 FT_MIN_TASKS = 4
 # D73 (seed-text fix, overseer Nov 19): the crystallizer skill's "the digital twin is clean ... the light is always right"
 # is our text priming the comparison the live frames then fail (veil-unprompted, docs/findings/2026-11-19-veil-unprompted.md);
@@ -945,7 +945,7 @@ def task_authored_for(tj: dict, ledger: dict | None) -> int | None:
                 return int(e.get("lineage"))
             except (TypeError, ValueError):
                 break
-    return int(tid[1]) if FT_TID.match(tid) else None
+    return (int(tid[1]) if len(tid) == 4 else int(tid[1:3])) if FT_TID.match(tid) else None   # tasks/tid.py lineage_of
 
 
 def _refmod():

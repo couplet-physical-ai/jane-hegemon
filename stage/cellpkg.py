@@ -53,11 +53,13 @@ import tarfile
 import time
 from pathlib import Path
 
+from tasks import tid as TIDS
+
 REPO = Path(__file__).resolve().parents[1]
 KEY = "task_packages"
 PER_CELL = "per_cell"
 CELLS = "jh/cells"                  # under the box user's $HOME
-TID_RE = re.compile(r"^T\d{3}$")
+TID_RE = TIDS.TID_RE
 SWEEP_MIN = 15                      # a cells dir without a pid file younger than this belongs to a lane being launched
 IGNORE = ("__pycache__", "*.pyc", "build", ".orb", "orb.state.json")   # as stage.box.build_src's outside packages
 TEXT_KEY = "task_package_text"
@@ -285,7 +287,7 @@ def package_tgz(tids: list[str], allowed: dict, ref: str | None = None, strip: b
     return out
 
 
-SEALED_ID_RE = re.compile(r"(?<![A-Za-z0-9])T\d{3}(?!\d)")
+SEALED_ID_RE = re.compile(rf"(?<![A-Za-z0-9]){TIDS.TID}(?!\d)")
 
 
 def sealed_text_check(data: bytes, sealed: set[str]) -> list[str]:
@@ -411,7 +413,7 @@ def lane_lines(name: str, lab_commit: str | None, src_content: str | None = None
     gen = f" $HOME/jh/lab/{lab_commit}/learning/eval/_gen/{name}" if lab_commit and re.match(r"^[A-Za-z0-9._-]+$", lab_commit) else ""
     return (f"# D108 rule 7 (exam task_packages): this lane's task package only; removed when the lane ends\n"
             f"if [ -d {d}/tasks ]; then   # a lane with a package (P4a-only lanes have none)\n"
-            f"  for x in {src}/tasks/* {src}/tasks/.[!.]*; do n=${{x##*/}}; case $n in T[0-9][0-9][0-9]|'*'|'.[!.]*') ;; "
+            f"  for x in {src}/tasks/* {src}/tasks/.[!.]*; do n=${{x##*/}}; case $n in T[0-9][0-9][0-9]|T[0-9][0-9][0-9][0-9]|'*'|'.[!.]*') ;; "
             f"*) [ -e \"$x\" ] && ln -sfn \"$x\" {d}/tasks/\"$n\";; esac; done\n"
             f"  export PYTHONPATH={d}${{PYTHONPATH:+:$PYTHONPATH}}\n"
             f"fi\n"
@@ -446,7 +448,7 @@ def cleanup_cmd(name: str, lab_commit: str | None = None, runs: bool = False) ->
 SCAN_PY = r'''
 import glob, json, os, re, sys, time
 H = os.path.expanduser("~")
-TID = re.compile(r"^T\d{3}$")
+TID = re.compile(r"^T\d{3,4}$")
 def alive(pid):
     if pid <= 1:
         return False
@@ -533,7 +535,7 @@ import glob, json, os, re, shutil, sys, time
 P = json.loads(sys.argv[1])
 H = os.path.expanduser("~")
 NOW = time.time()
-TID = re.compile(r"^T\d{3}$")
+TID = re.compile(r"^T\d{3,4}$")
 ME = os.getpid()
 def alive(pid):
     if pid <= 1:

@@ -46,6 +46,8 @@ import sys
 import time
 from pathlib import Path
 
+from tasks import tid as TIDS
+
 REPO = Path(__file__).resolve().parents[1]
 ROOT = Path(os.environ.get("JH_ROOT", "/data/jane-hegemon"))
 REF_ID = "ref-r1rs-2c7c6cb5"
@@ -157,7 +159,7 @@ def authored_for(t: dict, ledger: dict | None = None) -> int | None:
     if lin is not None:
         return lin
     tid = str(t.get("id") or "")
-    return int(tid[1]) if len(tid) == 4 and tid[0] == "T" and tid[1:].isdigit() else None
+    return TIDS.lineage_of(tid)   # T6xx -> 6, T13xx -> 13
 
 
 def needs_reference(t: dict, ledger: dict | None = None) -> bool:

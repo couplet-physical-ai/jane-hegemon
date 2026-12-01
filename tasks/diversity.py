@@ -37,6 +37,7 @@ import sys
 from pathlib import Path
 
 from night.diversity import axis_counts, effective_number
+from tasks import tid as TIDS
 
 REPO = Path(__file__).resolve().parents[1]
 LEDGER = REPO / "tasks" / "diversity-ledger.json"
@@ -45,7 +46,7 @@ FIRST_TIME = REPO / "lineages" / "FIRST-TIME.md"
 SCHEMA = "jane-hegemon.task-diversity/v1"
 STATUSES = ("ready", "dropped", "pending", "in-exam", "graduated")
 IN_EXAM = ("in-exam", "graduated")
-TID = re.compile(r"^T\d{3}$")
+TID = TIDS.TID_RE
 
 # the axes: name -> what of an entry it reads. `task` is n by construction (each task weighs 1): reported, never the
 # weakest. The steering axes are the rest.

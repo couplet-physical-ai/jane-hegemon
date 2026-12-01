@@ -22,7 +22,7 @@ const candB = { "skills/realtime/SKILL.md": `${champ["skills/realtime/SKILL.md"]
 const candC = night(NIGHT_C);
 
 type Row = { scenarioId: string; rep: number; runId: string; score: number; valid: boolean; part?: string; metrics?: Record<string, number> };
-const rows = (scores: Record<string, number[]>, calls = 0, part = (s: string) => (/^T\d{3}\//.test(s) ? "first_time" : "known")): Row[] =>
+const rows = (scores: Record<string, number[]>, calls = 0, part = (s: string) => (/^T\d{3,4}\//.test(s) ? "first_time" : "known")): Row[] =>
   Object.entries(scores).flatMap(([s, xs]) => xs.map((x, rep) => ({ scenarioId: s, rep, runId: `${s}#${rep}`, score: x, valid: true, part: part(s),
     metrics: { llm_calls_on: calls, success_on: x } })));
 

@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { assertDomainFiles, examDigest, examLeaks } from "../../hegemon/core/fairness.ts";
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, PromotionRule, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
+import { tidOf } from "./tid.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
 import { type Era2Exam, era2Dossier } from "./families.ts";
 import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
@@ -164,7 +165,7 @@ export interface FirstTimeBlock {
 export const ftFrozen = (exam: Pick<ExamFile, "first_time">): boolean =>
   Boolean(exam.first_time?.tasks && exam.first_time.dev?.length && (exam.first_time.reps ?? 0) > 0);
 
-export const isFtScenario = (s: string): boolean => /^T\d{3}\//.test(s) || /^F[A-Za-z0-9-]+-[0-9a-f]{8}$/.test(s);
+export const isFtScenario = (s: string): boolean => tidOf(s) !== undefined || /^F[A-Za-z0-9-]+-[0-9a-f]{8}$/.test(s);
 
 /** First-time-dev scenarios, exam order (stage/firsttime.py dev_scenarios). */
 export function ftDevScenarios(exam: Pick<ExamFile, "first_time">): string[] {
@@ -451,7 +452,7 @@ export const scenarioId = (task: string, cond: string, profile: string) => `${ta
 /** Dev L2-off reps of one scenario: the exam's `dev_reps` (lineage 3+, D40), else the uniform `reps` (stage/round.py
  * dev_reps_of is the same rule on the python side). */
 export function devRepsOf(exam: Pick<ExamFile, "reps" | "dev_reps" | "first_time" | "graduated">, scenario: string): number {
-  const tid = /^(T\d{3})\//.exec(scenario)?.[1];
+  const tid = tidOf(scenario);
   if (tid && !(tid in (exam.graduated?.tasks ?? {}))) return exam.first_time?.reps ?? 0;   // first-time-dev (D44)
   const dr = exam.dev_reps;
   if (!dr) return exam.reps;
@@ -2197,7 +2198,7 @@ export function safeSummary(text: string, max = 420): string {
   let n = 0;
   const prose = text.split(/\n\n+/).filter((p) => !/^\s*[-*] /m.test(p) && !/:\s*$/.test(p.trim())).join(" ");
   for (const sent of prose.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z(])/)) {
-    if (/\bT\d{3}\b|\bF[A-Za-z0-9]*-[0-9a-f]{8}\b|(?<![\w.])9\d{5}(?!\w)/.test(sent) || veilHits("jane/x.md", sent).length) continue;
+    if (/\bT\d{3,4}\b|\bF[A-Za-z0-9]*-[0-9a-f]{8}\b|(?<![\w.])9\d{5}(?!\w)/.test(sent) || veilHits("jane/x.md", sent).length) continue;
     if (n + sent.length > max) break;
     out.push(sent);
     n += sent.length + 1;
@@ -2809,7 +2810,7 @@ export function rustLibraryStructure(libDir: string): LibraryStructure | null {
       if (def && (def[1] === "monitor" || def[1] === "hold")) out.holdHooks!.push(`${rel}:${i + 1} ${def[1]}`);
       const where = `${rel}:${i + 1}${fn ? ` ${fn}` : ""}`;
       if (!taskCrate) {
-        const tg = /"(P\d+[a-z]?|T\d{3})"/.exec(code);
+        const tg = /"(P\d+[a-z]?|T\d{3,4})"/.exec(code);
         if (tg) out.taskGates.push(`${where}: ${code.trim().slice(0, 80)}`);
         const wg = /"([A-Z]\d*\.[a-z_]+\w*)"/.exec(code);
         if (wg) out.workIdGates.push(`${where}: answers check id "${wg[1]}" by name`);

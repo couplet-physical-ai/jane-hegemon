@@ -47,7 +47,7 @@ function main(): number {
     [join(REPO, "scripts", "dossier_check.py"), "--exam", exam, "--stdin-json", "--run", run, "--cache", cache, "--min-train-sets", min],
     { cwd: REPO, encoding: "utf8", timeout: 600_000, input: JSON.stringify({ texts }), maxBuffer: 256 * 1024 * 1024,
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", GIT_TERMINAL_PROMPT: "0" } });
-  for (const l of String(r.stderr ?? "").split("\n")) if (l.trim()) console.error(l.replace(/T\d{3}/g, "<t>"));
+  for (const l of String(r.stderr ?? "").split("\n")) if (l.trim()) console.error(l.replace(/T\d{3,4}/g, "<t>"));
   if (r.status !== 0 && r.status !== 3) {
     console.error(`reqcand-gate: the dossier check could not run (exit ${r.status ?? r.signal}): the gate FAILS`);
     return 1;

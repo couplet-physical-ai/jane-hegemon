@@ -31,11 +31,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
+from tasks import tid as TIDS  # noqa: E402
 from tasks import canary_refusals as CR  # noqa: E402  (stdlib only: the per-call records, D69 / D99 note 13)
 FTV = Path(os.environ.get("JH_FT_VALIDATE", "/data/jane-hegemon/sealed/ft-validate"))
 SEALED_LEDGER = Path(os.environ.get("JH_DIVERSITY_SEALED", "/data/jane-hegemon/sealed/diversity/heldout.json"))
 OUT = Path("/data/jane-hegemon/era2")
-TID = re.compile(r"^T\d{3}$")
+TID = TIDS.TID_RE
 FAMILIES = {0: "pick-and-place", 1: "insertion-assembly", 2: "pouring-scooping", 3: "articulated",
             4: "soft-deformable", 5: "tool-use", 6: "wiping-cleaning", 7: "in-hand-reorienting",
             8: "precise-lab-handling", 9: "long-multi-step"}
@@ -228,7 +229,7 @@ def collect(repo: Path = REPO, ftv: Path = FTV) -> dict:
     rows, problems, sealed_wins = [], [], []
     seen_dirs: set[str] = set()
     public = {}
-    for p in sorted((repo / "tasks").glob("T[0-9][0-9][0-9]/task.json")):
+    for p in sorted(d / "task.json" for d in TIDS.task_dirs(repo / "tasks")):
         tj = jload(p)
         if isinstance(tj, dict):
             public[p.parent.name] = tj
@@ -261,7 +262,7 @@ def collect(repo: Path = REPO, ftv: Path = FTV) -> dict:
         rows += recs
     # sealed (no public package): counts only
     sidx = sealed_index()
-    for d in sorted(ftv.glob("T[0-9][0-9][0-9]")):
+    for d in TIDS.task_dirs(ftv, need=None):
         if d.name in public:
             continue
         for w in disk_windows(d):

@@ -20,6 +20,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Files, RunScore } from "../../hegemon/core/pack.ts";
 import { championEvalsAt, changeSet, layerOf, type PriorCandidate, priorCandidates, veilHits } from "./pack.ts";
+import { isTid } from "./tid.ts";
 
 // ---------------------------------------------------------------- the rule (D62; the text in docs/decisions)
 
@@ -52,7 +53,7 @@ const CATEGORY: Record<string, string> = {
 /** The condition category of a known dev scenario ("P4a/v2:hand_steal_relocate/reg" -> "person"). */
 export function categoryOf(scenarioId: string): string {
   const parts = scenarioId.split("/");
-  if (/^T\d{3}$/.test(parts[0] ?? "")) return "other tasks";
+  if (isTid(parts[0] ?? "")) return "other tasks";
   const cond = (parts[1] ?? "").replace(/^v\d+:/, "");
   return CATEGORY[cond] ?? "other";
 }
@@ -764,7 +765,7 @@ export function effectCells(e: Effect): { k: string; f: string; cats: string; ca
 /** Lines that never reach the drafter from an earlier candidate's text: a Veil word, a first-time task id, a sealed
  * token, a number in the reserved range. */
 function safeLine(file: string, line: string): boolean {
-  if (/\bT\d{3}\b|\bF[A-Za-z0-9]*-[0-9a-f]{8}\b|(?<![\w.])9\d{5}(?!\w)/.test(line)) return false;
+  if (/\bT\d{3,4}\b|\bF[A-Za-z0-9]*-[0-9a-f]{8}\b|(?<![\w.])9\d{5}(?!\w)/.test(line)) return false;
   return veilHits(`jane/${file}`, line).length === 0;
 }
 

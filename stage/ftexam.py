@@ -24,6 +24,7 @@ from pathlib import Path
 
 from stage import exam as X
 from stage import firsttime as FT
+from tasks import tid as TIDS
 
 FT_RELEASE = "ft-cells.json"
 FT_MARKER = "vault-ft-release.json"
@@ -105,7 +106,7 @@ def work_order(task: dict, tid: str) -> str:
     if not text:
         raise Refused(f"{tid}: task.json has no work_order")
     hits = V.lint(text, where=f"{tid} work_order")
-    if hits or re.search(r"\bT\d{3}\b", text) or tid in text:
+    if hits or re.search(rf"\b{TIDS.TID}\b", text) or tid in text:
         raise Refused(f"{tid}: the work order fails the Veil lint ({len(hits)} hit(s)) or names the task id")
     return text
 

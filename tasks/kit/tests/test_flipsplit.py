@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 
 from tasks.kit import inhand as I
+from tasks import tid as TIDS  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
 try:
@@ -25,7 +26,7 @@ except ImportError:   # the system python: the pixel tests skip
 
 def _flip_packages():
     out = []
-    for p in sorted((REPO / "tasks").glob("T[0-9][0-9][0-9]")):
+    for p in TIDS.task_dirs(REPO / "tasks", need=None):
         r = p / "routine.py"
         if not r.exists() or not (p / "task.json").exists():
             continue
@@ -128,7 +129,7 @@ class TestLint(unittest.TestCase):
         spec.loader.exec_module(self.L)
 
     def test_kinds(self):
-        kinds = {p.name: self.L.kind(p) for p in sorted((REPO / "tasks").glob("T[0-9][0-9][0-9]"))}
+        kinds = {p.name: self.L.kind(p) for p in TIDS.task_dirs(REPO / "tasks", need=None)}
         flips = sorted(k for k, v in kinds.items() if v == "flip")
         self.assertEqual(flips, sorted(p.name for p in _flip_packages()))
         self.assertTrue(any(v == "turnover" for v in kinds.values()))

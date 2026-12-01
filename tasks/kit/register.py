@@ -353,7 +353,7 @@ def _floor_text_patch(metas: dict) -> None:
 
 
 def register(roots: list[Path] | None = None, only: list[str] | None = None, narrow: bool = False) -> list[str]:
-    """Register every task package found (tasks/T\\d{3}/task.json); returns the ids. Idempotent. `only`: register just
+    """Register every task package found (tasks/T\\d{3,4}/task.json); returns the ids. Idempotent. `only`: register just
     these ids (the first package found for each); `narrow`: the narrow registration (module doc)."""
     from learning.eval import tasks as T
 

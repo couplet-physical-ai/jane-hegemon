@@ -171,7 +171,7 @@ test("D78: the rationale and the dossier lines keep the Veil's words, task ids a
     ...startLibraryDossier({ start_library: KEY() }, { ...CHAMP, [START_LIBRARY]: HYB }, null, 3)];
   for (const t of texts) {
     assert.deepEqual(veilHits("jane/x.md", t), [], t);
-    assert.ok(!/\bT\d{3}\b|(?<![\w.])9\d{5}(?!\w)/.test(t), t);
+    assert.ok(!/\bT\d{3,4}\b|(?<![\w.])9\d{5}(?!\w)/.test(t), t);
   }
   const d = startLibraryDossier({ start_library: KEY() }, CHAMP, draft, 3).join("\n");
   assert.match(d, /One slot of this generation is already taken: the hybrid-rs start library/);
@@ -283,7 +283,7 @@ test("D82: lineage 5 lists hybrid-rs as lineage 4 pinned it and requires hybrid-
     const lines = startLibraryDossier(exam(5), CHAMP, r.draft, 3);
     for (const t of [HYBRID2_RATIONALE, ...lines]) {
       assert.deepEqual(veilHits("jane/x.md", t), [], t);
-      assert.ok(!/\bT\d{3}\b|(?<![\w.])9\d{5}(?!\w)/.test(t), t);
+      assert.ok(!/\bT\d{3,4}\b|(?<![\w.])9\d{5}(?!\w)/.test(t), t);
       assert.ok(!/STANDIN_MEASURED/.test(t), "the measured numbers are filled in");
     }
     assert.match(lines.join("\n"), /One slot of this generation is already taken: the hybrid-rs-2 start library/);

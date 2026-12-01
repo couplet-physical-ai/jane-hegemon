@@ -51,7 +51,7 @@ def in_scope(task: dict) -> bool:
 
 def scope_tids(root: Path) -> list[str]:
     out = []
-    for p in sorted(Path(root).glob("T[0-9][0-9][0-9]")):
+    for p in sorted(q for g in ("T[0-9][0-9][0-9]", "T[0-9][0-9][0-9][0-9]") for q in Path(root).glob(g)):
         if setting_path(p).exists() and (p / "task.json").exists() and in_scope(json.loads((p / "task.json").read_text())):
             out.append(p.name)
     return out
@@ -109,7 +109,7 @@ def built_as(td: Path) -> str:
     p = Path(td) / "isaac" / "realism.usda"
     if p.exists():
         import re   # noqa: PLC0415
-        m = re.search(r'doc = "(T\d{3}) kit realism level 2', p.read_text()[:2000])
+        m = re.search(r'doc = "(T\d{3,4}) kit realism level 2', p.read_text()[:2000])
         if m:
             return m.group(1)
     return Path(td).name

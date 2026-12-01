@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RunScore } from "../../hegemon/core/pack.ts";
+import { tidOf } from "./tid.ts";
 
 const REPO = resolve(fileURLToPath(import.meta.url), "..", "..");
 
@@ -39,7 +40,7 @@ const tasksDir = (): string => process.env.JH_TASKS_DIR ?? join(REPO, "tasks");
  * `family` (absent 0); a sealed token (F...) has none (null). */
 export function familyOf(scenario: string, exam: Era2Exam): number | null {
   if (/^F[A-Za-z0-9-]+-[0-9a-f]{8}$/.test(scenario)) return null;
-  const tid = /^(T\d{3})\//.exec(scenario)?.[1];
+  const tid = tidOf(scenario);
   if (!tid) return exam.task_family ?? 0;
   const spec = exam.graduated?.tasks?.[tid] ?? exam.first_time?.tasks?.[tid];
   if (spec && typeof spec.family === "number") return spec.family;

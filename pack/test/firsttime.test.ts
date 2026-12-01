@@ -30,7 +30,7 @@ const l4NoBlock = () => {
 test("without the block, lineage 2 and 4 exams build exactly as before (no parts, no first-time ids)", () => {
   for (const e of [loadExamFile(L2), l4NoBlock()]) {
     const x = buildExam(e);
-    assert.ok(!x.dev.some((s) => /^T\d{3}\//.test(s)));
+    assert.ok(!x.dev.some((s) => /^T\d{3,4}\//.test(s)));
     assert.equal(partsFor(e), undefined);
     assert.equal("parts" in promotionFor(e, { confidence: 0.9 }), false);
   }

@@ -51,7 +51,7 @@ from pathlib import Path
 
 
 FT_TOKEN = re.compile(r"^F[A-Za-z0-9-]+-[0-9a-f]{8}$")
-TID = re.compile(r"^(T\d{3})/")
+TID = re.compile(r"^(T\d{3,4})/")   # tasks/tid.py TID
 
 
 def graduated(run: Path) -> set[str]:

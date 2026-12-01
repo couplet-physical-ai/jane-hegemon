@@ -32,7 +32,7 @@ test("night times: first rehearsal, full-set first pass, re-runs and cuts per ge
   assert.match(text, /Gen 0: 1 night\(s\).*first pass took 45 min.*1 of 1 night\(s\) shipped/);
   assert.match(text, /Gen 1: .*cut at the cap \(40\/84 orders done\).*ran out of time/);
   assert.match(text, /## Night time plan/);
-  assert.doesNotMatch(text, /\bT\d{3}\b|held-out|guard/);
+  assert.doesNotMatch(text, /\bT\d{3,4}\b|held-out|guard/);
   mkdirSync(join(run, "dossier-notes"));
   writeFileSync(join(run, "dossier-notes", "time-budget.md"), "From gen 2 the lab runs 48 rehearsal lanes.");
   assert.match(timeBudgetDossier(run).join("\n"), /48 rehearsal lanes/);

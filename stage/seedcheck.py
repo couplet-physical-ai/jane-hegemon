@@ -210,7 +210,7 @@ def repo_parity_seeds(repo: Path) -> set[int]:
 
 # ------------------------------------------------------------------------------------------------ the check
 # ------------------------------------------------------------------------------------------------ first-time: (task, seed)
-FT_SCEN = re.compile(r'"T[0-9]{3}/')
+FT_SCEN = re.compile(r'"T[0-9]{3,4}/')   # tasks/tid.py TID (ERE form: also given to grep -E)
 
 
 def ft_new(e: dict) -> dict[str, set[tuple[str, int]]]:

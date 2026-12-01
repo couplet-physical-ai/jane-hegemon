@@ -208,7 +208,7 @@ test("D92 dossier: the taken slot and the voided list; the Veil's words, task id
     const conflict = carryDossier({ drafts: [], conflicts: [{ round: ROUND, gen: 3, label: "combo-x", files: [SK] }], skipped: [] }, 3, 0);
     for (const t of [...carryDossier(c, 3, 1), ...conflict, c.drafts[0].rationale.split("\n\n")[0]]) {
       assert.deepEqual(veilHits("jane/x.md", t), [], t);
-      assert.ok(!/\bT\d{3}\b|(?<![\w.])9\d{5}(?!\w)/.test(t), t);
+      assert.ok(!/\bT\d{3,4}\b|(?<![\w.])9\d{5}(?!\w)/.test(t), t);
     }
   });
   assert.equal(shortReason(REASON), "both nights SIGKILLed at 553 s / 621 s by the 3G night memory slice");

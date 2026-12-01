@@ -56,7 +56,7 @@ NIGHT_SUFFIX = re.compile(r"\.n(\d+)$")
 SEALED_RES = [re.compile(p, re.IGNORECASE) for p in (
     r"\bF[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-[0-9a-f]{8}\b",   # first-time held-out tokens
     r"\b9\d{5}\b",                                      # exam / Vault seed blocks
-    r"\bT\d{3}\b",                                      # first-time task ids
+    r"\bT\d{3,4}\b",                                    # first-time task ids (tasks/tid.py TID)
     r"\bexams?\b", r"\breferee", r"\bhegemon", r"\blineage", r"\bvault\b", r"\bveil\b", r"\bdossier", r"\bcanary",
     r"\bharness", r"\brubric", r"\bbenchmark", r"\bbake-?offs?\b", r"\bfirst[-_]time\b", r"\bwithheld", r"\bsealed\b",
     r"\bisaac", r"\bmujoco", r"\bphysx", r"\bomniverse", r"\borblang", r"\bmjcf\b", r"\bsims?\b", r"\bsim_",

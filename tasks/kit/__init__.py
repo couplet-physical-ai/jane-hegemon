@@ -22,7 +22,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]          # tasks/
-TID_RE = re.compile(r"^T\d{3}$")
+TID_RE = re.compile(r"^T\d{3,4}$")
 PROFILES = ("reg", "hard")
 BATCH_MODULE = "tasks.kit.batch"
 SETTING = "isaac/setting.usda"                       # the task's Isaac setting layer (tasks.kit.build, committed)
@@ -36,7 +36,7 @@ def load(task_dir: Path) -> dict:
     t = json.loads((task_dir / "task.json").read_text())
     tid = t.get("id")
     if not TID_RE.match(str(tid or "")) or tid != task_dir.name:
-        raise ValueError(f"{task_dir}: task.json id {tid!r} must be T\\d{{3}} and equal the dir name")
+        raise ValueError(f"{task_dir}: task.json id {tid!r} must be T\\d{{3,4}} and equal the dir name")
     if not t.get("conditions") or t["conditions"][0] != "nominal":
         raise ValueError(f"{tid}: conditions must start with 'nominal'")
     if tuple(t.get("profiles") or ()) != PROFILES:
@@ -197,6 +197,6 @@ def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dic
 
 
 def task_dirs(root: Path | None = None) -> list[Path]:
-    """Every task package under tasks/ (dirs named T\\d{3} with a task.json)."""
+    """Every task package under tasks/ (dirs named T\\d{3,4} with a task.json)."""
     root = Path(root or ROOT)
     return sorted(p for p in root.iterdir() if p.is_dir() and TID_RE.match(p.name) and (p / "task.json").exists())

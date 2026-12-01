@@ -11,6 +11,7 @@ from unittest import mock
 
 from tasks import reference as R
 from tasks import validate as V
+from tasks import tid as TIDS  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 SRC_TASK = "T459"   # a real level-4 package (kit + ftexam compile it offline)
@@ -352,7 +353,7 @@ class RepoPool(unittest.TestCase):
     def test_ready_tasks_authored_for_6_carry_a_passing_record(self):
         led = R.load_ledger(REPO)
         bad = {}
-        for tj in sorted((REPO / "tasks").glob("T[0-9][0-9][0-9]/task.json")):
+        for tj in (d / "task.json" for d in TIDS.task_dirs(REPO / "tasks")):
             t = json.loads(tj.read_text())
             if t.get("pool") == "ready":
                 ok, why = R.admits(t, led)
