@@ -21,7 +21,7 @@ DRAWER_DX, DRAWER_DY = -0.047, 0.17          # T994 cabinet + drawer moved: draw
 DRAWER_C = [0.68 + DRAWER_DX, -0.04 + DRAWER_DY, 0.833]
 HANDLE_CLOSED = [0.502 + DRAWER_DX, -0.04 + DRAWER_DY]
 PULL = 0.14
-FUR = dict(front_x=0.585, center_y=-0.15, width=0.17, height=0.12, depth=0.20, hinge="left", hearth_h=0.014,
+FUR = dict(front_x=0.585, center_y=-0.15, width=0.17, height=0.10, depth=0.20, hinge="left", hearth_h=0.014,
            sill_h=0.030)
 RACK_C = [0.505, -0.15]
 RACK_TOP = DECK + 0.014
@@ -35,7 +35,7 @@ STAND = [[0.30, -0.20], [0.30, -0.2325], [0.30, -0.265]]
 TESTED_C = [0.395, -0.255]                      # TESTED cell, coupon long axis along x
 PUSH_REST = [0.40, -0.33]
 RAKE_REST = [0.40, -0.405]
-HEARTH_X = 0.66                                # coupon centre in the hearth pocket
+HEARTH_X = 0.65                                # coupon centre in the hearth pocket
 RACK_X = 0.505
 PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 PROGRAM_S = [15.0, 25.0]
@@ -117,7 +117,7 @@ def main(argv=None) -> int:
     fur = MP.furnace(FUR["front_x"], FUR["center_y"], deck_z=DECK, width=FUR["width"], height=FUR["height"],
                      depth=FUR["depth"], hinge=FUR["hinge"], hearth_h=FUR["hearth_h"], sill_h=FUR["sill_h"],
                      pocket={"width": 0.13, "guide_h": 0.006}, lintel=False,
-                     bolt_z=0.095, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
+                     bolt_z=0.085, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
     rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.014), top_h=0.014, stops="ends", solid=True,
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
     stand = MP.probe_stand(STAND, deck_z=DECK, colors=[h["ring"] for h in HOLES])
@@ -388,7 +388,7 @@ def main(argv=None) -> int:
     fr = lambda c, h: {"center": [round(v, 4) for v in c], "half": h}   # noqa: E731
     tray_reg = fr([*TRAY_C, DECK + 0.004 + COUPON[2] / 2], [0.075, 0.05, 0.03])
     rack_reg = fr([RACK_X, RACK_C[1], RACK_TOP + COUPON[2] / 2], [0.035, 0.06, 0.02])
-    hearth_reg = fr([0.665, RACK_C[1], hearth_z + COUPON[2] / 2], [0.045, 0.012, 0.02])   # fully inside, clear of the door
+    hearth_reg = fr([0.6625, RACK_C[1], hearth_z + COUPON[2] / 2], [0.0475, 0.012, 0.02])   # fully inside, clear of the door
     tested_reg = fr([*TESTED_C, DECK + 0.004 + COUPON[2] / 2], [0.06, 0.04, 0.03])
     stand_reg = lambda xy: fr([*xy, sf + PROBE["length"] / 2], [0.006, 0.006, 0.006])   # noqa: E731
     door_open = {"kind": "joint", "machine": door_id, "joint": "hinge", "min": 1.309}   # >= 75 deg
