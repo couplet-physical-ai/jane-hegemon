@@ -300,106 +300,120 @@ part "recv_shelf" {
   visual "box" { size = [0.00060, 0.05000, 0.00800] m at = [0.31720, 0.11750, 0.79600] m color = "#2f6fb0" }   # label band
 }
 
-# gauge: go / no-go slot gauge (GO 52.5 mm)
+# gauge: go / no-go slot gauge (GO 53.5 mm)
 part "gauge" {
   mu_static = 0.3  mu_dynamic = 0.25  restitution = 0.05
-  visual "box" { size = [0.07250, 0.07250, 0.01200] m at = [0.36000, 0.23000, 0.79200] m color = "#8c939a" }   # gauge block base (ground steel)
-  collision "box" { size = [0.07250, 0.07250, 0.01200] m at = [0.36000, 0.23000, 0.79200] m }
-  visual "box" { size = [0.01000, 0.07250, 0.01500] m at = [0.32875, 0.23000, 0.80550] m color = "#8c939a" }
-  collision "box" { size = [0.01000, 0.07250, 0.01500] m at = [0.32875, 0.23000, 0.80550] m }
-  visual "box" { size = [0.00707, 0.07250, 0.00707] m at = [0.32875, 0.23000, 0.81300] m rpy = [0, 45, 0] deg color = "#8c939a" }
-  collision "box" { size = [0.00707, 0.07250, 0.00707] m at = [0.32875, 0.23000, 0.81300] m rpy = [0, 45, 0] deg }
-  visual "box" { size = [0.01000, 0.07250, 0.01500] m at = [0.39125, 0.23000, 0.80550] m color = "#8c939a" }
-  collision "box" { size = [0.01000, 0.07250, 0.01500] m at = [0.39125, 0.23000, 0.80550] m }
-  visual "box" { size = [0.00707, 0.07250, 0.00707] m at = [0.39125, 0.23000, 0.81300] m rpy = [0, 45, 0] deg color = "#8c939a" }
-  collision "box" { size = [0.00707, 0.07250, 0.00707] m at = [0.39125, 0.23000, 0.81300] m rpy = [0, 45, 0] deg }
-  visual "box" { size = [0.05250, 0.01000, 0.01500] m at = [0.36000, 0.19875, 0.80550] m color = "#8c939a" }
-  collision "box" { size = [0.05250, 0.01000, 0.01500] m at = [0.36000, 0.19875, 0.80550] m }
-  visual "box" { size = [0.05250, 0.00707, 0.00707] m at = [0.36000, 0.19875, 0.81300] m rpy = [45, 0, 0] deg color = "#8c939a" }
-  collision "box" { size = [0.05250, 0.00707, 0.00707] m at = [0.36000, 0.19875, 0.81300] m rpy = [45, 0, 0] deg }
-  visual "box" { size = [0.05250, 0.01000, 0.01500] m at = [0.36000, 0.26125, 0.80550] m color = "#8c939a" }
-  collision "box" { size = [0.05250, 0.01000, 0.01500] m at = [0.36000, 0.26125, 0.80550] m }
-  visual "box" { size = [0.05250, 0.00707, 0.00707] m at = [0.36000, 0.26125, 0.81300] m rpy = [45, 0, 0] deg color = "#8c939a" }
-  collision "box" { size = [0.05250, 0.00707, 0.00707] m at = [0.36000, 0.26125, 0.81300] m rpy = [45, 0, 0] deg }
-  visual "box" { size = [0.00060, 0.04200, 0.00600] m at = [0.32345, 0.23000, 0.80550] m color = "#2f8a3e" }   # GO band
+  visual "box" { size = [0.07350, 0.07350, 0.01200] m at = [0.36000, 0.23000, 0.79200] m color = "#8c939a" }   # gauge block base (ground steel)
+  collision "box" { size = [0.07350, 0.07350, 0.01200] m at = [0.36000, 0.23000, 0.79200] m }
+  visual "box" { size = [0.01000, 0.07350, 0.01500] m at = [0.32825, 0.23000, 0.80550] m color = "#8c939a" }
+  collision "box" { size = [0.01000, 0.07350, 0.01500] m at = [0.32825, 0.23000, 0.80550] m }
+  visual "box" { size = [0.00707, 0.07350, 0.00707] m at = [0.32825, 0.23000, 0.81300] m rpy = [0, 45, 0] deg color = "#8c939a" }
+  collision "box" { size = [0.00707, 0.07350, 0.00707] m at = [0.32825, 0.23000, 0.81300] m rpy = [0, 45, 0] deg }
+  visual "box" { size = [0.01000, 0.07350, 0.01500] m at = [0.39175, 0.23000, 0.80550] m color = "#8c939a" }
+  collision "box" { size = [0.01000, 0.07350, 0.01500] m at = [0.39175, 0.23000, 0.80550] m }
+  visual "box" { size = [0.00707, 0.07350, 0.00707] m at = [0.39175, 0.23000, 0.81300] m rpy = [0, 45, 0] deg color = "#8c939a" }
+  collision "box" { size = [0.00707, 0.07350, 0.00707] m at = [0.39175, 0.23000, 0.81300] m rpy = [0, 45, 0] deg }
+  visual "box" { size = [0.05350, 0.01000, 0.01500] m at = [0.36000, 0.19825, 0.80550] m color = "#8c939a" }
+  collision "box" { size = [0.05350, 0.01000, 0.01500] m at = [0.36000, 0.19825, 0.80550] m }
+  visual "box" { size = [0.05350, 0.00707, 0.00707] m at = [0.36000, 0.19825, 0.81300] m rpy = [45, 0, 0] deg color = "#8c939a" }
+  collision "box" { size = [0.05350, 0.00707, 0.00707] m at = [0.36000, 0.19825, 0.81300] m rpy = [45, 0, 0] deg }
+  visual "box" { size = [0.05350, 0.01000, 0.01500] m at = [0.36000, 0.26175, 0.80550] m color = "#8c939a" }
+  collision "box" { size = [0.05350, 0.01000, 0.01500] m at = [0.36000, 0.26175, 0.80550] m }
+  visual "box" { size = [0.05350, 0.00707, 0.00707] m at = [0.36000, 0.26175, 0.81300] m rpy = [45, 0, 0] deg color = "#8c939a" }
+  collision "box" { size = [0.05350, 0.00707, 0.00707] m at = [0.36000, 0.26175, 0.81300] m rpy = [45, 0, 0] deg }
+  visual "box" { size = [0.00060, 0.04280, 0.00600] m at = [0.32295, 0.23000, 0.80550] m color = "#2f8a3e" }   # GO band
 }
 
 # reject tray (chipped or oversize: not fired)
 part "reject_tray" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.08000, 0.08000, 0.00600] m at = [0.44000, 0.23500, 0.78900] m color = "#5b6167" }   # tray floor
-  collision "box" { size = [0.08000, 0.08000, 0.00600] m at = [0.44000, 0.23500, 0.78900] m }
-  visual "box" { size = [0.01000, 0.08000, 0.03000] m at = [0.40500, 0.23500, 0.80700] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.08000, 0.03000] m at = [0.40500, 0.23500, 0.80700] m }
-  visual "box" { size = [0.06000, 0.01000, 0.03000] m at = [0.44000, 0.20000, 0.80700] m color = "#5b6167" }
-  collision "box" { size = [0.06000, 0.01000, 0.03000] m at = [0.44000, 0.20000, 0.80700] m }
-  visual "box" { size = [0.01000, 0.08000, 0.03000] m at = [0.47500, 0.23500, 0.80700] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.08000, 0.03000] m at = [0.47500, 0.23500, 0.80700] m }
-  visual "box" { size = [0.06000, 0.01000, 0.03000] m at = [0.44000, 0.27000, 0.80700] m color = "#5b6167" }
-  collision "box" { size = [0.06000, 0.01000, 0.03000] m at = [0.44000, 0.27000, 0.80700] m }
-  visual "box" { size = [0.00060, 0.03600, 0.01600] m at = [0.39970, 0.23500, 0.80700] m color = "#f2f1ec" }   # label card
-  visual "box" { size = [0.00040, 0.03000, 0.00500] m at = [0.39930, 0.23500, 0.80900] m color = "#b8322a" }   # label band
+  visual "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.44500, 0.23500, 0.78900] m color = "#5b6167" }   # tray floor
+  collision "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.44500, 0.23500, 0.78900] m }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40250, 0.23500, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40250, 0.23500, 0.80200] m }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.19250, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.19250, 0.80200] m }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.48750, 0.23500, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.48750, 0.23500, 0.80200] m }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.27750, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.44500, 0.27750, 0.80200] m }
+  visual "box" { size = [0.00060, 0.04500, 0.01600] m at = [0.39720, 0.23500, 0.80200] m color = "#f2f1ec" }   # label card
+  visual "box" { size = [0.00040, 0.03750, 0.00500] m at = [0.39680, 0.23500, 0.80400] m color = "#b8322a" }   # label band
 }
 
-# PLACEHOLDER box furnace carcass (lot L2 skeleton only; replaced by tasks.kit.matlab_parts when lot L1 posts it)
+# box furnace (lot L1 tasks.kit.matlab_parts.furnace, lintel off, short bolt)
 part "furnace_body" {
-  mu_static = 0.5  mu_dynamic = 0.45  restitution = 0.05
-  visual "box" { size = [0.1450, 0.2200, 0.0650] m at = [0.4725, -0.2100, 0.8185] m color = "#3d4247" }   # furnace stand (plinth)
-  collision "box" { size = [0.1450, 0.2200, 0.0650] m at = [0.4725, -0.2100, 0.8185] m }
-  visual "box" { size = [0.1300, 0.2200, 0.0120] m at = [0.4650, -0.2100, 0.8570] m color = "#d8cfbf" }   # hearth plate (cordierite setter)
-  collision "box" { size = [0.1300, 0.2200, 0.0120] m at = [0.4650, -0.2100, 0.8570] m }
-  visual "box" { size = [0.0150, 0.2200, 0.0900] m at = [0.5375, -0.2100, 0.8960] m color = "#8a8f94" }   # back wall (steel case)
-  collision "box" { size = [0.0150, 0.2200, 0.0900] m at = [0.5375, -0.2100, 0.8960] m }
-  visual "box" { size = [0.1260, 0.0040, 0.0800] m at = [0.4650, -0.2100, 0.9010] m color = "#e6dfd2" }
-  visual "box" { size = [0.1450, 0.0150, 0.0900] m at = [0.4725, -0.3125, 0.8960] m color = "#8a8f94" }   # side wall (steel case)
-  collision "box" { size = [0.1450, 0.0150, 0.0900] m at = [0.4725, -0.3125, 0.8960] m }
-  visual "box" { size = [0.1450, 0.0150, 0.0900] m at = [0.4725, -0.1075, 0.8960] m color = "#8a8f94" }   # side wall (steel case)
-  collision "box" { size = [0.1450, 0.0150, 0.0900] m at = [0.4725, -0.1075, 0.8960] m }
-  visual "box" { size = [0.0120, 0.0300, 0.0400] m at = [0.3940, -0.0850, 0.9110] m color = "#5b6167" }   # bolt keeper post
-  collision "box" { size = [0.0120, 0.0300, 0.0400] m at = [0.3940, -0.0850, 0.9110] m }
-  visual "box" { size = [0.0006, 0.0600, 0.0200] m at = [0.5453, -0.2100, 0.9110] m color = "#f2f1ec" }   # furnace plate
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.1300, 0.2140, 0.0770] m at = [0.4650, -0.2100, 0.8245] m color = "#c9b79a" }   # furnace hearth slab
+  collision "box" { size = [0.1300, 0.2140, 0.0770] m at = [0.4650, -0.2100, 0.8245] m }
+  visual "box" { size = [0.1300, 0.0120, 0.1200] m at = [0.4650, -0.3110, 0.8460] m color = "#3d4247" }   # furnace side wall
+  collision "box" { size = [0.1300, 0.0120, 0.1200] m at = [0.4650, -0.3110, 0.8460] m }
+  visual "box" { size = [0.1300, 0.0120, 0.1200] m at = [0.4650, -0.1090, 0.8460] m color = "#3d4247" }   # furnace side wall
+  collision "box" { size = [0.1300, 0.0120, 0.1200] m at = [0.4650, -0.1090, 0.8460] m }
+  visual "box" { size = [0.0120, 0.2140, 0.1200] m at = [0.5360, -0.2100, 0.8460] m color = "#3d4247" }   # furnace back wall
+  collision "box" { size = [0.0120, 0.2140, 0.1200] m at = [0.5360, -0.2100, 0.8460] m }
+  visual "box" { size = [0.1200, 0.0020, 0.0230] m at = [0.4650, -0.3040, 0.8745] m color = "#d9cfb8" }
+  visual "box" { size = [0.1200, 0.0020, 0.0230] m at = [0.4650, -0.1160, 0.8745] m color = "#d9cfb8" }
+  visual "box" { size = [0.0020, 0.1860, 0.0230] m at = [0.5290, -0.2100, 0.8745] m color = "#d9cfb8" }   # lining
+  visual "box" { size = [0.0600, 0.0030, 0.0500] m at = [0.4500, -0.1015, 0.8640] m color = "#1b1d1f" }   # controller fascia (looks)
+  visual "box" { size = [0.0120, 0.0008, 0.0080] m at = [0.4500, -0.0998, 0.8724] m color = "#d23b2a" }   # controller display (looks)
+  visual "box" { size = [0.1300, 0.0080, 0.0120] m at = [0.4650, -0.2990, 0.8690] m color = "#a8977a" }   # hearth pocket guide
+  collision "box" { size = [0.1300, 0.0080, 0.0120] m at = [0.4650, -0.2990, 0.8690] m }
+  visual "box" { size = [0.0120, 0.0080, 0.0120] m at = [0.3960, -0.3030, 0.8690] m rpy = [0.0, 0.0, 45.0] deg color = "#a8977a" }   # pocket lead-in
+  collision "box" { size = [0.0120, 0.0080, 0.0120] m at = [0.3960, -0.3030, 0.8690] m rpy = [0.0, 0.0, 45.0] deg }
+  visual "box" { size = [0.1300, 0.0080, 0.0120] m at = [0.4650, -0.1210, 0.8690] m color = "#a8977a" }   # hearth pocket guide
+  collision "box" { size = [0.1300, 0.0080, 0.0120] m at = [0.4650, -0.1210, 0.8690] m }
+  visual "box" { size = [0.0120, 0.0080, 0.0120] m at = [0.3960, -0.1170, 0.8690] m rpy = [0.0, 0.0, -45.0] deg color = "#a8977a" }   # pocket lead-in
+  collision "box" { size = [0.0120, 0.0080, 0.0120] m at = [0.3960, -0.1170, 0.8690] m rpy = [0.0, 0.0, -45.0] deg }
+  visual "box" { size = [0.0160, 0.2140, 0.0770] m at = [0.3920, -0.2100, 0.8245] m color = "#3d4247" }   # furnace door sill (front, at the hearth's level; the door's bottom edge clears it)
+  collision "box" { size = [0.0160, 0.2140, 0.0770] m at = [0.3920, -0.2100, 0.8245] m }
+  visual "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.3760, -0.0550, 0.8800] m color = "#8a8f94" }   # bolt free stop
+  collision "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.3760, -0.0550, 0.8800] m }
+  visual "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.3860, -0.0710, 0.8800] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
+  collision "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.3860, -0.0710, 0.8800] m }
 }
 
-# PLACEHOLDER furnace door (side-hinged at the -y edge; T932's leaf and handle pattern, mirrored)
+# furnace door (lot L1)
 part "furnace_door" {
-  mass = 0.9 kg  com = [0, 0, 0] m  inertia = [0.003368, 0.000384, 0.003017, 0, 0, 0] kg*m2
-  mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.1
-  visual "box" { size = [0.0150, 0.2000, 0.0700] m at = [0, 0, 0] m color = "#56606a" }   # door leaf
-  collision "box" { size = [0.0150, 0.2000, 0.0700] m at = [0, 0, 0] m }
-  visual "box" { size = [0.0140, 0.1000, 0.0140] m at = [-0.0795, 0.0350, 0.0040] m color = "#c8ccd0" }   # handle bar
-  collision "box" { size = [0.0140, 0.1000, 0.0140] m at = [-0.0795, 0.0350, 0.0040] m }
-  visual "box" { size = [0.0650, 0.0100, 0.0080] m at = [-0.0400, -0.0100, 0.0010] m color = "#c8ccd0" }   # handle post
-  collision "box" { size = [0.0650, 0.0100, 0.0080] m at = [-0.0400, -0.0100, 0.0010] m }
-  visual "box" { size = [0.0650, 0.0100, 0.0080] m at = [-0.0400, 0.0800, 0.0010] m color = "#c8ccd0" }   # handle post
-  collision "box" { size = [0.0650, 0.0100, 0.0080] m at = [-0.0400, 0.0800, 0.0010] m }
-  visual "box" { size = [0.0006, 0.0700, 0.0220] m at = [-0.0078, -0.0500, 0.04] m color = "#f2f2ee" }   # door label
+  mass = 0.2361 kg  com = [-0.01817, 0.00216, 0.00089] m  inertia = [0.0007555, 0.0002544, 0.0009313, 0.0000210, 0.0000105, -0.0000010] kg*m2
+  mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.05
+  visual "box" { size = [0.0150, 0.2140, 0.0530] m at = [0.0000, 0.0000, 0.0000] m color = "#3d4247" }   # door leaf (steel skin, IFB core)
+  collision "box" { size = [0.0150, 0.2140, 0.0530] m at = [0.0000, 0.0000, 0.0000] m }
+  visual "box" { size = [0.0030, 0.1940, 0.0330] m at = [0.0090, 0.0000, 0.0000] m color = "#d9cfb8" }   # door lining plug
+  collision "box" { size = [0.0030, 0.1940, 0.0330] m at = [0.0090, 0.0000, 0.0000] m }
+  visual "box" { size = [0.0140, 0.1000, 0.0140] m at = [-0.0725, 0.0070, 0.0040] m color = "#c8ccd0" }   # handle bar (chrome)
+  collision "box" { size = [0.0140, 0.1000, 0.0140] m at = [-0.0725, 0.0070, 0.0040] m }
+  visual "box" { size = [0.0705, 0.0100, 0.0080] m at = [-0.0365, -0.0380, 0.0010] m color = "#c8ccd0" }   # handle post (low: under the bar's top)
+  collision "box" { size = [0.0705, 0.0100, 0.0080] m at = [-0.0365, -0.0380, 0.0010] m }
+  visual "box" { size = [0.0705, 0.0100, 0.0080] m at = [-0.0365, 0.0520, 0.0010] m color = "#c8ccd0" }   # handle post (low: under the bar's top)
+  collision "box" { size = [0.0705, 0.0100, 0.0080] m at = [-0.0365, 0.0520, 0.0010] m }
 }
 
-# PLACEHOLDER barrel bolt (T935's bolt pattern): drawn = clear of the door; thrown along -y it stands over the door's edge
+# furnace barrel bolt (lot L1)
 part "furnace_bolt" {
-  mass = 0.09 kg  com = [0, 0, 0] m  inertia = [0.00002, 0.00002, 0.00002, 0, 0, 0] kg*m2
+  mass = 0.0589 kg  com = [-0.00303, 0.00326, 0.00023] m  inertia = [0.0000090, 0.0000039, 0.0000113, 0.0000019, 0.0000001, -0.0000001] kg*m2
   mu_static = 0.4  mu_dynamic = 0.35  restitution = 0.05
-  visual "box" { size = [0.0160, 0.0600, 0.0160] m at = [0, 0, 0] m color = "#b7b9b4" }   # barrel
-  collision "box" { size = [0.0160, 0.0600, 0.0160] m at = [0, 0, 0] m }
-  visual "box" { size = [0.0120, 0.0120, 0.0700] m at = [0, 0.012, 0.043] m color = "#2b2d30" }   # knob post
-  collision "box" { size = [0.0120, 0.0120, 0.0700] m at = [0, 0.012, 0.043] m }
+  visual "box" { size = [0.0120, 0.0400, 0.0120] m at = [0.0000, 0.0000, 0.0000] m color = "#9aa0a6" }   # bolt rod
+  collision "box" { size = [0.0120, 0.0400, 0.0120] m at = [0.0000, 0.0000, 0.0000] m }
+  visual "box" { size = [0.0260, 0.0120, 0.0140] m at = [-0.0130, 0.0140, 0.0010] m color = "#2b2d30" }   # bolt knob (black)
+  collision "box" { size = [0.0260, 0.0120, 0.0140] m at = [-0.0130, 0.0140, 0.0010] m }
 }
 
 # cooling rack row: 2 cells (lot L1's rack replaces it)
 part "cool_rack" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.07800, 0.14600, 0.00600] m at = [0.36000, -0.20300, 0.78900] m color = "#5b6167" }   # rack base
-  collision "box" { size = [0.07800, 0.14600, 0.00600] m at = [0.36000, -0.20300, 0.78900] m }
-  visual "box" { size = [0.01000, 0.14600, 0.02000] m at = [0.32600, -0.20300, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.14600, 0.02000] m at = [0.32600, -0.20300, 0.80200] m }
-  visual "box" { size = [0.01000, 0.14600, 0.02000] m at = [0.39400, -0.20300, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.14600, 0.02000] m at = [0.39400, -0.20300, 0.80200] m }
-  visual "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.36000, -0.13500, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.36000, -0.13500, 0.80200] m }
-  visual "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.36000, -0.20300, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.36000, -0.20300, 0.80200] m }
-  visual "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.36000, -0.27100, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.36000, -0.27100, 0.80200] m }
+  visual "box" { size = [0.07800, 0.14600, 0.00600] m at = [0.33500, -0.20300, 0.78900] m color = "#5b6167" }   # rack base
+  collision "box" { size = [0.07800, 0.14600, 0.00600] m at = [0.33500, -0.20300, 0.78900] m }
+  visual "box" { size = [0.01000, 0.14600, 0.02000] m at = [0.30100, -0.20300, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.14600, 0.02000] m at = [0.30100, -0.20300, 0.80200] m }
+  visual "box" { size = [0.01000, 0.14600, 0.02000] m at = [0.36900, -0.20300, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.14600, 0.02000] m at = [0.36900, -0.20300, 0.80200] m }
+  visual "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.33500, -0.13500, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.33500, -0.13500, 0.80200] m }
+  visual "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.33500, -0.20300, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.33500, -0.20300, 0.80200] m }
+  visual "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.33500, -0.27100, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.05800, 0.01000, 0.02000] m at = [0.33500, -0.27100, 0.80200] m }
 }
 
 # tag board: 4 slots; tags 1 and 2 stand in slots 0 and 1, slots 2 and 3 are the record slots of rack cells 1 and 2
@@ -452,7 +466,7 @@ part "handover_pad" {
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
   visual "box" { size = [0.07, 0.07, 0.0006] m at = [0.3450, 0.0000, 0.7863] m color = "#e8c33a" }
   visual "box" { size = [0.06, 0.06, 0.0007] m at = [0.3450, 0.0000, 0.7864] m color = "#1e1f21" }
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3600, -0.0800, 0.7863] m color = "#9aa0a6" }   # setter square (grey)
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.3200, -0.0800, 0.7863] m color = "#9aa0a6" }   # setter square (grey)
 }
 
 # cube_a: 50 mm dense refractory cube, 0.325 kg
@@ -478,17 +492,17 @@ part "cube_b" {
   visual "box" { size = [0.0005, 0.0180, 0.0025] m at = [-0.0253, 0.0000, -0.0170] m color = "#3a3632" }   # scribe
 }
 
-# cube_c: 53 mm dense refractory cube, 0.387 kg
+# cube_c: 54 mm dense refractory cube, 0.409 kg
 part "cube_c" {
-  mass = 0.3871 kg  com = [0.00000, 0.00000, 0.00000] m  inertia = [0.0001812, 0.0001812, 0.0001812, 0.0000000, 0.0000000, 0.0000000] kg*m2
+  mass = 0.4094 kg  com = [0.00000, 0.00000, 0.00000] m  inertia = [0.0001990, 0.0001990, 0.0001990, 0.0000000, 0.0000000, 0.0000000] kg*m2
   mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
-  visual "box" { size = [0.0530, 0.0530, 0.0530] m at = [0.0000, 0.0000, 0.0000] m color = "#b9a48a" }   # dense refractory cube
-  collision "box" { size = [0.0530, 0.0530, 0.0530] m at = [0.0000, 0.0000, 0.0000] m }
-  visual "box" { size = [0.0260, 0.0161, 0.0006] m at = [0.0000, 0.0000, 0.0268] m color = "#2f6fb0" }   # job tag
-  visual "box" { size = [0.0025, 0.0080, 0.0004] m at = [-0.0120, -0.0040, 0.0273] m color = "#151515" }   # tag number
-  visual "box" { size = [0.0025, 0.0080, 0.0004] m at = [-0.0070, -0.0040, 0.0273] m color = "#151515" }
-  visual "box" { size = [0.0025, 0.0080, 0.0004] m at = [-0.0020, -0.0040, 0.0273] m color = "#151515" }
-  visual "box" { size = [0.0005, 0.0180, 0.0025] m at = [-0.0267, 0.0000, -0.0185] m color = "#3a3632" }   # scribe
+  visual "box" { size = [0.0540, 0.0540, 0.0540] m at = [0.0000, 0.0000, 0.0000] m color = "#b9a48a" }   # dense refractory cube
+  collision "box" { size = [0.0540, 0.0540, 0.0540] m at = [0.0000, 0.0000, 0.0000] m }
+  visual "box" { size = [0.0260, 0.0161, 0.0006] m at = [0.0000, 0.0000, 0.0273] m color = "#2f6fb0" }   # job tag
+  visual "box" { size = [0.0025, 0.0080, 0.0004] m at = [-0.0120, -0.0040, 0.0278] m color = "#151515" }   # tag number
+  visual "box" { size = [0.0025, 0.0080, 0.0004] m at = [-0.0070, -0.0040, 0.0278] m color = "#151515" }
+  visual "box" { size = [0.0025, 0.0080, 0.0004] m at = [-0.0020, -0.0040, 0.0278] m color = "#151515" }
+  visual "box" { size = [0.0005, 0.0180, 0.0025] m at = [-0.0272, 0.0000, -0.0190] m color = "#3a3632" }   # scribe
 }
 
 # cube_d: 50 mm dense refractory cube, 0.321 kg, chipped (12 mm corner)
@@ -514,10 +528,10 @@ part "cube_d" {
 
 # old_setter: a used kiln setter block (v:taken: on hearth spot 1)
 part "old_setter" {
-  mass = 0.1500 kg  com = [0.00000, 0.00000, 0.00000] m  inertia = [0.0000425, 0.0000425, 0.0000625, 0.0000000, 0.0000000, 0.0000000] kg*m2
+  mass = 0.2500 kg  com = [0.00000, 0.00000, 0.00000] m  inertia = [0.0001042, 0.0001042, 0.0001042, 0.0000000, 0.0000000, 0.0000000] kg*m2
   mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
-  visual "box" { size = [0.0500, 0.0500, 0.0300] m at = [0.0000, 0.0000, 0.0000] m color = "#cbbfa8" }   # old cordierite kiln setter (v:taken)
-  collision "box" { size = [0.0500, 0.0500, 0.0300] m at = [0.0000, 0.0000, 0.0000] m }
+  visual "box" { size = [0.0500, 0.0500, 0.0500] m at = [0.0000, 0.0000, 0.0000] m color = "#cbbfa8" }   # old cordierite kiln post 50 mm (v:taken; 50 mm tall: a 30 mm setter on the hearth is below the right arm's reach)
+  collision "box" { size = [0.0500, 0.0500, 0.0500] m at = [0.0000, 0.0000, 0.0000] m }
 }
 
 # tag_a: rigid ABS tag (proxy for a printed label)
@@ -556,13 +570,13 @@ fn t1302_scene() -> scene {
     instance(part.furnace_body, id = "furnace_body", at = [0, 0, 0] m, body = "static"),
     instance(part.cool_rack, id = "cool_rack", at = [0, 0, 0] m, body = "static"),
     instance(part.tag_dispenser, id = "tag_dispenser", at = [0, 0, 0] m, body = "static"),
-    instance(part.furnace_door, id = "furnace_door", at = [0.3915, -0.2100, 0.8960] m, body = "dynamic"),
-    instance(part.furnace_bolt, id = "furnace_bolt", at = [0.3750, -0.0770, 0.9110] m, body = "dynamic"),
+    instance(part.furnace_door, id = "furnace_door", at = [0.3915, -0.2100, 0.8785] m, body = "dynamic"),
+    instance(part.furnace_bolt, id = "furnace_bolt", at = [0.3760, -0.0790, 0.8800] m, body = "dynamic"),
     instance(part.cube_a, id = "cube_a", at = [0.3500, 0.1500, 0.8310] m, body = "dynamic"),
     instance(part.cube_b, id = "cube_b", at = [0.4100, 0.1500, 0.8310] m, body = "dynamic"),
-    instance(part.cube_c, id = "cube_c", at = [0.3500, 0.0850, 0.8325] m, body = "dynamic"),
+    instance(part.cube_c, id = "cube_c", at = [0.3500, 0.0850, 0.8330] m, body = "dynamic"),
     instance(part.cube_d, id = "cube_d", at = [0.4100, 0.0850, 0.8310] m, body = "dynamic"),
-    instance(part.old_setter, id = "old_setter", at = [0.4500, -0.1750, 0.8780] m, body = "dynamic"),
+    instance(part.old_setter, id = "old_setter", at = [0.4500, -0.1750, 0.8880] m, body = "dynamic"),
     instance(part.tag_a, id = "tag_a", at = [0.3655, 0.3050, 0.8165] m, body = "dynamic"),
     instance(part.tag_b, id = "tag_b", at = [0.4085, 0.3050, 0.8165] m, body = "dynamic"),
     label = "materials test lab: furnace bench",

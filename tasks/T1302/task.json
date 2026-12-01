@@ -8,10 +8,10 @@
  "setting": "Materials test lab, furnace bench (T994's wire rack deck dressed as a lab bench): a receiving shelf, a grey go / no-go gauge block, a red reject tray, a bench-top box furnace on its stand with a side-hinged door and a barrel bolt, a cooling rack row in front of it with a tag slot beside each cell, and a tag rail.",
  "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and the cutting table.",
  "objects": [
-  "four 50 mm dense refractory test cubes (0.33-0.38 kg) with blue job tags; one has a chipped corner, one is 3 mm oversize",
-  "go / no-go gauge block with a chamfered GO slot (52.5 mm)",
+  "four 50 mm dense refractory test cubes (0.33-0.38 kg) with blue job tags; one has a chipped corner, one is 4 mm oversize",
+  "go / no-go gauge block with a chamfered GO slot (53.5 mm)",
   "red reject tray",
-  "box furnace (door, bolt, hearth with three spots)",
+  "box furnace (door, bolt, hearth with two spots)",
   "cooling rack row (two cells, two tag slots)",
   "tag board (4 slots) with blue tags 1 and 2"
  ],
@@ -86,7 +86,7 @@
     "at": [
      0.35,
      0.085,
-     0.8325
+     0.833
     ],
     "yaw_deg": 0,
     "jitter_xy": [
@@ -131,15 +131,15 @@
     "at": [
      0.3915,
      -0.21,
-     0.896
+     0.8785
     ],
     "yaw_deg": 0
    },
    "furnace_bolt": {
     "at": [
-     0.375,
-     -0.077,
-     0.911
+     0.376,
+     -0.079,
+     0.88
     ],
     "yaw_deg": 0
    }
@@ -152,7 +152,7 @@
       "at": [
        0.45,
        -0.175,
-       0.878
+       0.888
       ],
       "yaw_deg": 0
      }
@@ -162,9 +162,9 @@
     "items": {
      "furnace_bolt": {
       "at": [
-       0.375,
-       -0.112,
-       0.911
+       0.376,
+       -0.109,
+       0.88
       ],
       "yaw_deg": 0
      }
@@ -220,7 +220,7 @@
       },
       "place": {
        "center": [
-        0.44,
+        0.445,
         0.235
        ],
        "half": [
@@ -235,7 +235,7 @@
       },
       "place_check": {
        "center": [
-        0.44,
+        0.445,
         0.235
        ],
        "half": [
@@ -248,7 +248,7 @@
     },
     {
      "name": "gauge_a",
-     "routine": "tasks.kit.routine:PickPlace",
+     "routine": "tasks.kit.labhandle:PrecisePickPlace",
      "cfg": {
       "grip_depth": 0.02,
       "retries": 2,
@@ -314,6 +314,11 @@
         0.03
        ],
        "surface_z": 0.798
+      },
+      "precise": {
+       "widen": 0.03,
+       "max_shift_m": 0.015,
+       "settle_s": 0.5
       },
       "insert": {
        "yaw_deg": 0,
@@ -416,7 +421,7 @@
     },
     {
      "name": "gauge_b",
-     "routine": "tasks.kit.routine:PickPlace",
+     "routine": "tasks.kit.labhandle:PrecisePickPlace",
      "cfg": {
       "grip_depth": 0.02,
       "retries": 2,
@@ -482,6 +487,11 @@
         0.03
        ],
        "surface_z": 0.798
+      },
+      "precise": {
+       "widen": 0.03,
+       "max_shift_m": 0.015,
+       "settle_s": 0.5
       },
       "insert": {
        "yaw_deg": 0,
@@ -584,7 +594,7 @@
     },
     {
      "name": "gauge_c",
-     "routine": "tasks.kit.routine:PickPlace",
+     "routine": "tasks.kit.labhandle:PrecisePickPlace",
      "cfg": {
       "grip_depth": 0.02,
       "retries": 2,
@@ -603,11 +613,11 @@
       "target": {
        "name": "cube_c",
        "size": [
-        0.053,
-        0.053,
-        0.053
+        0.054,
+        0.054,
+        0.054
        ],
-       "mass": 0.387,
+       "mass": 0.409,
        "mu": 0.6,
        "faces": [
         2
@@ -651,6 +661,11 @@
        ],
        "surface_z": 0.798
       },
+      "precise": {
+       "widen": 0.03,
+       "max_shift_m": 0.015,
+       "settle_s": 0.5
+      },
       "insert": {
        "yaw_deg": 0,
        "seat_tol_m": 0.006,
@@ -679,7 +694,7 @@
         },
         "place": {
          "center": [
-          0.44,
+          0.445,
           0.235
          ],
          "half": [
@@ -694,7 +709,7 @@
         },
         "place_check": {
          "center": [
-          0.44,
+          0.445,
           0.235
          ],
          "half": [
@@ -715,11 +730,11 @@
       "target": {
        "name": "furnace_bolt",
        "size": [
-        0.016,
-        0.06,
-        0.09
+        0.026,
+        0.012,
+        0.102
        ],
-       "mass": 0.09,
+       "mass": 0.12,
        "mu": 0.4,
        "faces": [
         2
@@ -727,8 +742,8 @@
       },
       "pick": {
        "center": [
-        0.375,
-        -0.0825
+        0.363,
+        -0.08
        ],
        "half": [
         0.04,
@@ -738,14 +753,14 @@
       },
       "articulated": {
        "dir": [
-        0.0,
+        -0.0,
         1.0
        ],
        "closed_xy": [
-        0.375,
-        -0.1
+        0.363,
+        -0.095
        ],
-       "goal_m": 0.035,
+       "goal_m": 0.03,
        "over_m": 0.003,
        "tol_m": 0.005,
        "load_kg": 1.0,
@@ -776,9 +791,9 @@
        "size": [
         0.1,
         0.014,
-        0.091
+        0.1035
        ],
-       "mass": 0.9,
+       "mass": 0.47,
        "mu": 0.4,
        "faces": [
         2
@@ -787,7 +802,7 @@
       "pick": {
        "center": [
         0.362,
-        -0.175
+        -0.203
        ],
        "half": [
         0.1,
@@ -797,9 +812,9 @@
       },
       "hinged": {
        "axis_pt": [
-        0.399,
-        -0.31,
-        0.896
+        0.384,
+        -0.317,
+        0.8785
        ],
        "axis": [
         0.0,
@@ -808,8 +823,8 @@
        ],
        "closed": [
         0.312,
-        -0.175,
-        0.907
+        -0.203,
+        0.8825
        ],
        "goal_deg": 100.0,
        "over_deg": 3.0,
@@ -828,10 +843,10 @@
        "load_kg": 2.0,
        "retreat_m": 0.08,
        "door": {
-        "width": 0.2,
-        "height": 0.06999999999999999,
+        "width": 0.214,
+        "height": 0.05299999999999999,
         "thick": 0.015,
-        "bottom_z": 0.861,
+        "bottom_z": 0.852,
         "leaf_dir": [
          0.0,
          1.0
@@ -998,7 +1013,7 @@
       },
       "setter_out": {
        "center": [
-        0.36,
+        0.32,
         -0.08
        ],
        "half": [
@@ -1153,7 +1168,7 @@
       },
       "setter_out": {
        "center": [
-        0.36,
+        0.32,
         -0.08
        ],
        "half": [
@@ -1174,9 +1189,9 @@
        "size": [
         0.1,
         0.014,
-        0.091
+        0.1035
        ],
-       "mass": 0.9,
+       "mass": 0.47,
        "mu": 0.4,
        "faces": [
         2
@@ -1185,7 +1200,7 @@
       "pick": {
        "center": [
         0.362,
-        -0.175
+        -0.203
        ],
        "half": [
         0.1,
@@ -1195,9 +1210,9 @@
       },
       "hinged": {
        "axis_pt": [
-        0.399,
-        -0.31,
-        0.896
+        0.384,
+        -0.317,
+        0.8785
        ],
        "axis": [
         0.0,
@@ -1206,8 +1221,8 @@
        ],
        "closed": [
         0.312,
-        -0.175,
-        0.907
+        -0.203,
+        0.8825
        ],
        "goal_deg": 0.0,
        "over_deg": 3.0,
@@ -1226,10 +1241,10 @@
        "load_kg": 2.0,
        "retreat_m": 0.08,
        "door": {
-        "width": 0.2,
-        "height": 0.06999999999999999,
+        "width": 0.214,
+        "height": 0.05299999999999999,
         "thick": 0.015,
-        "bottom_z": 0.861,
+        "bottom_z": 0.852,
         "leaf_dir": [
          0.0,
          1.0
@@ -1260,11 +1275,11 @@
       "target": {
        "name": "furnace_bolt",
        "size": [
-        0.016,
-        0.06,
-        0.09
+        0.026,
+        0.012,
+        0.102
        ],
-       "mass": 0.09,
+       "mass": 0.12,
        "mu": 0.4,
        "faces": [
         2
@@ -1272,7 +1287,7 @@
       },
       "pick": {
        "center": [
-        0.375,
+        0.363,
         -0.065
        ],
        "half": [
@@ -1287,10 +1302,10 @@
         -1.0
        ],
        "closed_xy": [
-        0.375,
+        0.363,
         -0.065
        ],
-       "goal_m": 0.035,
+       "goal_m": 0.03,
        "over_m": 0.003,
        "tol_m": 0.005,
        "load_kg": 1.0,
@@ -1367,11 +1382,11 @@
       "target": {
        "name": "furnace_bolt",
        "size": [
-        0.016,
-        0.06,
-        0.09
+        0.026,
+        0.012,
+        0.102
        ],
-       "mass": 0.09,
+       "mass": 0.12,
        "mu": 0.4,
        "faces": [
         2
@@ -1379,8 +1394,8 @@
       },
       "pick": {
        "center": [
-        0.375,
-        -0.0825
+        0.363,
+        -0.08
        ],
        "half": [
         0.04,
@@ -1390,14 +1405,14 @@
       },
       "articulated": {
        "dir": [
-        0.0,
+        -0.0,
         1.0
        ],
        "closed_xy": [
-        0.375,
-        -0.1
+        0.363,
+        -0.095
        ],
-       "goal_m": 0.035,
+       "goal_m": 0.03,
        "over_m": 0.003,
        "tol_m": 0.005,
        "load_kg": 1.0,
@@ -1428,9 +1443,9 @@
        "size": [
         0.1,
         0.014,
-        0.091
+        0.1035
        ],
-       "mass": 0.9,
+       "mass": 0.47,
        "mu": 0.4,
        "faces": [
         2
@@ -1439,7 +1454,7 @@
       "pick": {
        "center": [
         0.362,
-        -0.175
+        -0.203
        ],
        "half": [
         0.1,
@@ -1449,9 +1464,9 @@
       },
       "hinged": {
        "axis_pt": [
-        0.399,
-        -0.31,
-        0.896
+        0.384,
+        -0.317,
+        0.8785
        ],
        "axis": [
         0.0,
@@ -1460,8 +1475,8 @@
        ],
        "closed": [
         0.312,
-        -0.175,
-        0.907
+        -0.203,
+        0.8825
        ],
        "goal_deg": 100.0,
        "over_deg": 3.0,
@@ -1480,10 +1495,10 @@
        "load_kg": 2.0,
        "retreat_m": 0.08,
        "door": {
-        "width": 0.2,
-        "height": 0.06999999999999999,
+        "width": 0.214,
+        "height": 0.05299999999999999,
         "thick": 0.015,
-        "bottom_z": 0.861,
+        "bottom_z": 0.852,
         "leaf_dir": [
          0.0,
          1.0
@@ -1552,7 +1567,7 @@
       },
       "place": {
        "center": [
-        0.36,
+        0.335,
         -0.169
        ],
        "half": [
@@ -1567,7 +1582,7 @@
       },
       "place_check": {
        "center": [
-        0.36,
+        0.335,
         -0.169
        ],
        "half": [
@@ -1624,7 +1639,7 @@
       },
       "place": {
        "center": [
-        0.36,
+        0.335,
         -0.237
        ],
        "half": [
@@ -1639,7 +1654,7 @@
       },
       "place_check": {
        "center": [
-        0.36,
+        0.335,
         -0.237
        ],
        "half": [
@@ -1804,9 +1819,9 @@
        "size": [
         0.1,
         0.014,
-        0.091
+        0.1035
        ],
-       "mass": 0.9,
+       "mass": 0.47,
        "mu": 0.4,
        "faces": [
         2
@@ -1815,7 +1830,7 @@
       "pick": {
        "center": [
         0.362,
-        -0.175
+        -0.203
        ],
        "half": [
         0.1,
@@ -1825,9 +1840,9 @@
       },
       "hinged": {
        "axis_pt": [
-        0.399,
-        -0.31,
-        0.896
+        0.384,
+        -0.317,
+        0.8785
        ],
        "axis": [
         0.0,
@@ -1836,8 +1851,8 @@
        ],
        "closed": [
         0.312,
-        -0.175,
-        0.907
+        -0.203,
+        0.8825
        ],
        "goal_deg": 0.0,
        "over_deg": 3.0,
@@ -1856,10 +1871,10 @@
        "load_kg": 2.0,
        "retreat_m": 0.08,
        "door": {
-        "width": 0.2,
-        "height": 0.06999999999999999,
+        "width": 0.214,
+        "height": 0.05299999999999999,
         "thick": 0.015,
-        "bottom_z": 0.861,
+        "bottom_z": 0.852,
         "leaf_dir": [
          0.0,
          1.0
@@ -1899,7 +1914,7 @@
      "object": "cube_d",
      "region": {
       "center": [
-       0.44,
+       0.445,
        0.235,
        0.817
       ],
@@ -2004,9 +2019,9 @@
      "object": "cube_c",
      "region": {
       "center": [
-       0.44,
+       0.445,
        0.235,
-       0.8185
+       0.819
       ],
       "half": [
        0.03,
@@ -2197,7 +2212,7 @@
      "object": "cube_a",
      "slots": [
       [
-       0.36,
+       0.335,
        -0.169
       ]
      ],
@@ -2217,7 +2232,7 @@
      "object": "cube_b",
      "slots": [
       [
-       0.36,
+       0.335,
        -0.237
       ]
      ],
@@ -2292,7 +2307,7 @@
       "object": "cube_a",
       "slots": [
        [
-        0.36,
+        0.335,
         -0.169
        ]
       ],
@@ -2308,7 +2323,7 @@
       "object": "cube_b",
       "slots": [
        [
-        0.36,
+        0.335,
         -0.237
        ]
       ],
@@ -2366,9 +2381,9 @@
       "object": "old_setter",
       "region": {
        "center": [
-        0.36,
+        0.32,
         -0.08,
-        0.801
+        0.811
        ],
        "half": [
         0.03,
@@ -2731,9 +2746,9 @@
    "joint": "hinge",
    "type": "revolute",
    "anchor": [
-    0.399,
-    -0.31,
-    0.896
+    0.384,
+    -0.317,
+    0.8785
    ],
    "dir": [
     0.0,
@@ -2744,11 +2759,11 @@
    "affordances": {
     "handle": [
      0.312,
-     -0.175,
-     0.907
+     -0.203,
+     0.8825
     ]
    },
-   "note": "PLACEHOLDER (lot L1's furnace replaces it): steel door on pin hinges, damping 0.4 N m s/rad as the hinges' drag (viscous estimate); closed stop = the leaf on the carcass' front edges; no catch, no spring, no joint limits"
+   "note": "furnace door on two pin hinges: damping = the hinges' drag as a viscous term (estimate); closed stop = the leaf's back on the carcass front edges; it swings free open (nothing stops it short of the carcass side); no catch, detent, spring or joint limit"
   },
   {
    "id": "furnace_bolt",
@@ -2756,9 +2771,9 @@
    "joint": "throw",
    "type": "prismatic",
    "anchor": [
-    0.375,
-    -0.077,
-    0.911
+    0.376,
+    -0.079,
+    0.88
    ],
    "dir": [
     0.0,
@@ -2768,12 +2783,12 @@
    "damping": 15.0,
    "affordances": {
     "knob": [
-     0.375,
+     0.363,
      -0.065,
-     0.989
+     0.888
     ]
    },
-   "note": "PLACEHOLDER barrel bolt: damping 15 N s/m as the barrel's drag; thrown 0.035 m it stands over the door's free edge; stops are geometry, no joint limits"
+   "note": "barrel bolt: damping = the barrel's drag as a viscous term (estimate); free stop = the rod's end on the stop block; engaged = the rod in front of the door leaf's free edge (it stops the leaf opening by collision only); no spring, detent or joint limit"
   }
  ],
  "sources": {
@@ -2793,12 +2808,14 @@
    "program start = the bolt drawn (no RUN key in tier A)",
    "dimension check = go / no-go slot (replaces calipers)",
    "labels = rigid tags in slots",
-   "furnace has no roof (the top-down hand reaches the hearth): PLACEHOLDER until lot L1's furnace"
+   "lot L1's furnace (tasks.kit.matlab_parts.furnace: no roof, lintel off, short bolt)",
+   "hearth wall clearance 35 mm (scale proxy of the card's 50 mm; 20 mm between cubes kept)",
+   "start condition (dried at 110 +/- 5 degC to constant mass, cooled in the desiccator) is on the traveler card, not a stage"
   ]
  },
  "scene_sha256": {
-  "mjcf": "2f66a8572abac34783ea014b4c81f67fbcc49c5502b95835b9ce7b02f5a270d2",
-  "usd": "d9fa39ad19ee288465d3f6f48bbaa8aa4dd77bcca571bd64f962a437de4c75d1",
-  "isaac": "5c18fe4c44b9a33e402a6b16dbd04beb95185c41cd3e7f9512bb49036d480d65"
+  "mjcf": "ebffbd122c0fb4d66f4fa73a4568ecdc76e1e0d42a790aee9068b901cf778d46",
+  "usd": "ecf6882810210dffbdde4fd35c56389adbc420630509164e28a3f1d3716ba190",
+  "isaac": "2d737041b784c486db68e7d4f0fda56577e2ab126e9c713aba726d460e6a1dc9"
  }
 }
