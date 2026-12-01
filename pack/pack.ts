@@ -2924,9 +2924,14 @@ export function libraryErrorsDossier(runDir: string): string[] {
       libIn = basename(r.library_in ?? "");
       libOut = basename(r.library_out ?? r.library_in ?? "");
     } catch { /* a round without round.json: labelled by its id */ }
-    for (const f of readdirSync(arms).sort()) {
-      const split = f === "day.json" ? "train" : /^dev-(off|on)(-n\d+)?\.json$/.test(f) ? "dev" : null;
+    const files = readdirSync(arms).sort();
+    const seen = new Set<string>();   // scoring plan (stage/scoringplan.py): an R1 copy or a donor row is one episode
+    const planRound = files.some((f) => f.endsWith(".plan.json"));   // no plan file: every row counted, as before
+    for (const f of files) {
+      const split = f === "day.json" ? "train" : /^dev-(off|on)(-n\d+)?(\.plan)?\.json$/.test(f) ? "dev" : null;
       if (!split) continue;
+      // an arm scored under a scoring plan: its arms/<name>.plan.json is the arm (never also its pre-plan <name>.json)
+      if (split === "dev" && !f.endsWith(".plan.json") && files.includes(f.replace(/\.json$/, ".plan.json"))) continue;
       let rows: Array<Record<string, unknown>>;
       try { rows = JSON.parse(readFileSync(join(arms, f), "utf8")); } catch { continue; }
       if (!Array.isArray(rows)) continue;
@@ -2935,6 +2940,12 @@ export function libraryErrorsDossier(runDir: string): string[] {
       for (const row of rows) {
         const e = row.l1_errors;
         if (!e || typeof e !== "object") continue;
+        if (row.excluded) continue;
+        if (planRound && split === "dev") {   // the same episode read twice (cached copy, donor row): counted once
+          const ep = JSON.stringify([key, row.cell_key ?? row.scenario, row.seed, row.box, row.wall_s, row.lane_s]);
+          if (seen.has(ep)) continue;
+          seen.add(ep);
+        }
         const a = table.get(key) ?? { shifts: 0, total: 0, withErrors: 0, kinds: {} };
         const t = Number(row.l1_errors_total ?? 0);
         a.shifts += 1; a.total += t; a.withErrors += t > 0 ? 1 : 0;

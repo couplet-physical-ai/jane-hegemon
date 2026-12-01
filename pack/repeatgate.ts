@@ -74,14 +74,15 @@ export function repeatRows(runDir: string, gen: number, exam: Exam): RepeatRows 
 export const missingCells = (rr: RepeatRows): string[] => rr.rows.filter((r) => !r.valid).map(key).sort();
 
 /** When the last candidate's dev arm finished: the newest of its round's dev arm files (rounds/<id>/arms/dev-off|on
- * [-nK].json, written when the arm completes), over `ids`. null: no candidate has a dev arm. */
+ * [-nK][.plan].json, written when the arm completes; .plan under a scoring plan), over `ids`. null: no candidate
+ * has a dev arm. */
 export function lastArmAt(runDir: string, ids: string[]): number | null {
   let last: number | null = null;
   for (const id of ids) {
     const arms = join(runDir, "rounds", id, "arms");
     if (!existsSync(arms)) continue;
     for (const f of readdirSync(arms)) {
-      if (!/^dev-(off|on)(-n\d+)?\.json$/.test(f)) continue;
+      if (!/^dev-(off|on)(-n\d+)?(\.plan)?\.json$/.test(f)) continue;   // .plan: an arm under a scoring plan
       const t = statSync(join(arms, f)).mtimeMs;
       if (last === null || t > last) last = t;
     }
