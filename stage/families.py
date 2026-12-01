@@ -236,14 +236,69 @@ def per_family(rows: list[dict], exam: dict | None, released: dict[str, int] | N
         pv = _pmean(groups[f])
         if pv is not None:   # D99 family 9: the scenario mean of the sub-goals reached in order (never in O, K or F)
             out[str(f)]["P"] = _r4(pv)
+        cs = _mmean(groups[f], "chain_success")
+        if cs is not None:   # L13 chain judge (report-only): full-chain success of the full-chain cells
+            out[str(f)]["CS"] = _r4(cs)
     return out
 
 
-def _pmean(rows: list[dict]) -> float | None:
-    """Scenario mean of metrics.subgoal_frac over the valid rows that carry it (multi-goal tasks only), else None."""
+def _isnum(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _mmean(rows: list[dict], key: str) -> float | None:
+    """Scenario mean of a numeric RunScore metric over the valid rows that carry it, else None."""
     by: dict[str, list[float]] = {}
     for r in rows:
-        v = (r.get("metrics") or {}).get("subgoal_frac")
+        v = (r.get("metrics") or {}).get(key)
+        if r.get("valid") and isinstance(v, (int, float)) and not isinstance(v, bool):
+            by.setdefault(r["scenarioId"], []).append(float(v))
+    return sum(sum(v) / len(v) for v in by.values()) / len(by) if by else None
+
+
+STYLE_NAMES = {"P": "prep and measure", "I": "instrument", "X": "fixture and run", "H": "hot handling",
+               "M": "mechanical test and post", "R": "record and disposition", "-": "unstyled"}
+
+
+def chains(rows: list[dict]) -> dict | None:
+    """L13 chain judge (research/L13/tasks/stage-kit.md): the chain cells' aggregates over the valid rows that carry
+    `stage_credit`, None when none does (every report before L13 is unchanged). Aggregates only (no task or scenario
+    id): stage credit, chain success and the run score (full-chain cells, scenario means), stage-start cells' window
+    credit, the mean position of the first failed stage (as a fraction of the stages run), hot contacts per cell, and per
+    style of work the mean stage credit ("stage credit inside chains", research/L13/dynamics/scoring.md section 3)."""
+    rs = [r for r in rows if r.get("valid") and isinstance((r.get("metrics") or {}).get("stage_credit"), (int, float))]
+    if not rs:
+        return None
+    full = [r for r in rs if int(r["metrics"].get("stage_start") or 1) == 1]
+    short = [r for r in rs if int(r["metrics"].get("stage_start") or 1) > 1]
+    style: dict[str, list[float]] = {}
+    ff = []
+    for r in rs:
+        m = r["metrics"]
+        ps = [p for p in str(m.get("stage_pass") or "").split(",") if p != ""]
+        sy = str(m.get("stage_style") or "")
+        for i, p in enumerate(ps):
+            style.setdefault(sy[i] if i < len(sy) else "-", []).append(float(p))
+        if ps:
+            k = m.get("stage_first_failed")
+            ff.append((float(k) - 1.0) / len(ps) if isinstance(k, int) else 1.0)
+    hc = [float(r["metrics"]["hot_contacts"]) for r in rs if _isnum(r["metrics"].get("hot_contacts"))]
+    return {"cells": len(rs), "full_cells": len(full), "start_cells": len(short),
+            "stage_credit": _r4(_mmean(full, "stage_credit")), "chain_success": _r4(_mmean(full, "chain_success")),
+            "run_score": _r4(_mmean(full, "run_score")), "start_credit": _r4(_mmean(short, "stage_credit")),
+            "hot_contacts_per_cell": _r4(sum(hc) / len(hc)) if hc else None,
+            "first_failed_at": _r4(sum(ff) / len(ff)) if ff else None,
+            "by_style": {STYLE_NAMES.get(s, s): {"stages": len(v), "passed": _r4(sum(v) / len(v))}
+                         for s, v in sorted(style.items())}}
+
+
+def _pmean(rows: list[dict]) -> float | None:
+    """Scenario mean of metrics.subgoal_frac over the valid rows that carry it (multi-goal tasks only), else None. L13
+    chain judge (families.md section 3): P = the weighted stage credit (metrics.stage_credit) on a row that has it."""
+    by: dict[str, list[float]] = {}
+    for r in rows:
+        m = r.get("metrics") or {}
+        v = m.get("stage_credit", m.get("subgoal_frac"))
         if r.get("valid") and v is not None:
             by.setdefault(r["scenarioId"], []).append(float(v))
     return sum(sum(v) / len(v) for v in by.values()) / len(by) if by else None
@@ -280,9 +335,10 @@ def summary(rows: list[dict], exam: dict | None, released: dict[str, int] | None
     k, f = _smean(kn), _smean(ft)
     fam = per_family(rows, exam, released, tasks_dir)
     os_ = [v["O"] for v in fam.values() if v["O"] is not None]
+    ch = chains(rows)   # L13 stage kit: report-only, present only when chain cells carry stage credit
     return {"era": 2, "headline": {"O": _r4(_o(k, f)), "K": _r4(k), "F": _r4(f)},
             "family_mean_O": _r4(sum(os_) / len(os_)) if os_ else None, "families": fam,
-            "era1": era1_line(rows, era1_scenarios(exam, tasks_dir))}
+            "era1": era1_line(rows, era1_scenarios(exam, tasks_dir)), **({"chains": ch} if ch else {})}
 
 
 def _x(v) -> str:
@@ -297,7 +353,16 @@ def line(s: dict, head: str = "") -> str:
                      + (f" sub-goals {_x(v['P'])}" if v.get("P") is not None else "") for f, v in s["families"].items())
     e1 = s.get("era1") or {}
     return (f"{head}Era 2 O {_x(h['O'])} (K {_x(h['K'])}, F {_x(h['F'])}); family mean O {_x(s.get('family_mean_O'))}; "
-            f"{fams}; Era-1 line (pick-and-place, {e1.get('scenarios', 0)} retained scenarios) K {_x(e1.get('K'))}")
+            f"{fams}; Era-1 line (pick-and-place, {e1.get('scenarios', 0)} retained scenarios) K {_x(e1.get('K'))}"
+            + (chains_line(s["chains"]) if s.get("chains") else ""))
+
+
+def chains_line(c: dict) -> str:
+    """The lineage.log tail of the L13 stage kit's chain aggregates (report-only)."""
+    return (f"; chains: stage credit {_x(c.get('stage_credit'))}, chain success {_x(c.get('chain_success'))}, run score "
+            f"{_x(c.get('run_score'))} ({c.get('full_cells', 0)} full-chain cells), stage-start credit "
+            f"{_x(c.get('start_credit'))} ({c.get('start_cells', 0)} cells), first failed stage at "
+            f"{_x(c.get('first_failed_at'))} of the way")
 
 
 # ------------------------------------------------------------------------------------------------ direct-known tasks

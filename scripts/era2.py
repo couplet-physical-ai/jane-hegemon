@@ -225,7 +225,7 @@ def verdict_fields(run: Path, exam: dict | None, gen: int) -> dict:
     except Exception:  # noqa: BLE001 - reporting only
         return {}
     return {"era": 2, "era2": s["headline"], "family_mean_O": s["family_mean_O"], "families": s["families"],
-            "era1": s["era1"]} if s else {}
+            "era1": s["era1"], **({"chains": s["chains"]} if s.get("chains") else {})} if s else {}
 
 
 def _x(v) -> str:
@@ -278,7 +278,19 @@ def status_block(s: dict, ref: dict | None = None, prev: dict | None = None, dir
             "| family | K | F | O | F_ref (D83) | direct-known reference mean (scored/tasks; admitted <= 0.90) | known "
             "scenarios | first-time scenarios |\n|---|---|---|---|---|---|---|---|\n"
             + rows + f"\n{FAMILY_SCORE_NOTE}\n\n- **Era-1 line** (pick-and-place only, the {e1.get('scenarios', 0)} retained scenarios): "
-            f"K {_x(e1.get('K'))}{prev_txt}.\n")
+            f"K {_x(e1.get('K'))}{prev_txt}.\n" + (chains_block(s["chains"]) if s.get("chains") else ""))
+
+
+def chains_block(c: dict) -> str:
+    """STATUS.md's L13 stage-kit lines (report-only; stage/families.py chains): the chain aggregates and, per style
+    of work, the share of stages passed. Only when the champion's dev runs carry stage credit."""
+    sty = "".join(f"| {k} | {v['stages']} | {_x(v['passed'])} |\n" for k, v in (c.get("by_style") or {}).items())
+    return (f"\n- **Long chains** (L13 chain judge): stage credit {_x(c.get('stage_credit'))}, chain success "
+            f"{_x(c.get('chain_success'))}, run score {_x(c.get('run_score'))} ({c.get('full_cells', 0)} full-chain cells); "
+            f"hot contacts per cell {_x(c.get('hot_contacts_per_cell'))}; stage-start cells "
+            f"{c.get('start_cells', 0)}, their window credit {_x(c.get('start_credit'))}; first failed stage at "
+            f"{_x(c.get('first_failed_at'))} of the way (1.000 = none failed).\n\n"
+            "| style of work | stages run | mean stage credit |\n|---|---|---|\n" + sty)
 
 
 def final_families(run: Path, exam: dict | None) -> dict | None:

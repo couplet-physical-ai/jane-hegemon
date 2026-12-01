@@ -2612,10 +2612,86 @@ def to_runscores(off_rows: list[dict], on_rows: list[dict], tag: str, overhead_u
                      realtime_calls_on=o.get("realtime_calls"))
         if r.get("valid") and isinstance(r.get("subgoals"), dict):   # D99 family 9: partial credit, never the score
             m["subgoal_frac"] = float(r["subgoals"].get("frac") or 0.0)
+            m.update(stage_metrics(r["subgoals"]))   # L13 stage kit: report-only; {} without the referee's stage block
         out.append({"scenarioId": r["scenario"], "rep": int(r["rep"]), "runId": f"{tag}:{r['scenario']}#{r['rep']}",
-                    "score": float(bool(r.get("success"))) if r.get("valid") else 0.0, "valid": bool(r.get("valid")),
+                    "score": cell_score(r) if r.get("valid") else 0.0, "valid": bool(r.get("valid")),
                     "metrics": m})
     return out
+
+
+def stage_metrics(sg: dict | None) -> dict:
+    """L13 chain judge (tasks/kit/chainjudge.py; families.md section 3): a chain cell's RunScore metrics from its lane
+    row's `subgoals.stages`: stage_credit (the weighted stage credit), chain_success (0/1, full-chain cells only),
+    run_score (overseer ruling Dec 1: 1/2 stage credit + 1/2 success; the score itself only under the exam key
+    `chain_run_score`), stage_pass (per stage credit, comma-separated), stage_style (one letter per stage), stage_start
+    (1 = the full chain; j = a stage-start cell), stage_first_failed (1-based; null = none), stage_s (seconds per stage
+    from the world trace; empty = not passed) and hot_contacts. {} without the block (every row before L13 and every
+    family-9 task: the metrics are exactly as before)."""
+    s = (sg or {}).get("stages") if isinstance(sg, dict) else None
+    if not isinstance(s, dict) or not s.get("of"):
+        return {}
+    ck = s.get("credit_k") if isinstance(s.get("credit_k"), list) else s.get("passed") or []
+    m: dict = {"stage_credit": round(float(s.get("credit") or 0.0), 4),
+               "stage_pass": ",".join(f"{float(v):.4g}" for v in ck),
+               "stage_style": str(s.get("style") or ""), "stage_start": int(s.get("start") or 1),
+               "stage_first_failed": (int(s["first_failed"]) if s.get("first_failed") is not None else None),
+               "stage_s": ",".join("" if d is None else f"{float(d):.2f}" for d in s.get("dt") or [])}
+    if s.get("run_score") is not None:
+        m["run_score"] = round(float(s["run_score"]), 4)
+    if s.get("full_chain") and s.get("chain_success") is not None:
+        m["chain_success"] = float(bool(s["chain_success"]))
+    if s.get("hot_contacts") is not None:
+        m["hot_contacts"] = int(s["hot_contacts"])
+    return m
+
+
+def chain_run_score_on() -> bool:
+    """Exam key `chain_run_score` (L13; overseer ruling Dec 1): "half" = a chain cell's RunScore.score is its run score,
+    1/2 stage credit + 1/2 success (stage_credit and chain_success stay separate metrics), so every gate reads it.
+    Absent (every exam up to lineage 12): False, the score is the 0/1 success as before. Any other value fails closed."""
+    v = EXAM.get("chain_run_score")
+    if v is None:
+        return False
+    if v != "half":
+        raise ValueError(f"exam chain_run_score {v!r}: the only value is 'half' (1/2 stage credit + 1/2 success)")
+    return True
+
+
+def cell_score(r: dict) -> float:
+    """A valid lane row's RunScore.score: its 0/1 success; under the exam key `chain_run_score` a chain row's run score
+    (its lane row's subgoals.stages.run_score)."""
+    if chain_run_score_on():
+        st = (r.get("subgoals") or {}).get("stages") if isinstance(r.get("subgoals"), dict) else None
+        if isinstance(st, dict) and st.get("run_score") is not None:
+            return float(st["run_score"])
+    return float(bool(r.get("success")))
+
+
+def stage_metrics_nights(ms: list[dict]) -> dict:
+    """stage_metrics over a cell's nights (D27): the means (stage_pass and stage_s per stage), when every night's row
+    carries them; {} otherwise."""
+    if not ms or not all("stage_credit" in m for m in ms):
+        return {}
+    avg = lambda xs: sum(xs) / len(xs)  # noqa: E731
+
+    def per(key: str) -> str:
+        cols = [str(m.get(key) or "").split(",") for m in ms]
+        out = []
+        for i in range(max(len(c) for c in cols)):
+            v = [float(c[i]) for c in cols if i < len(c) and c[i] != ""]
+            out.append("" if not v else f"{avg(v):.4g}")
+        return ",".join(out)
+    m: dict = {"stage_credit": round(avg([float(x["stage_credit"]) for x in ms]), 4), "stage_pass": per("stage_pass"),
+               "stage_style": ms[0].get("stage_style", ""), "stage_start": ms[0].get("stage_start", 1),
+               "stage_first_failed": min((x["stage_first_failed"] for x in ms if x.get("stage_first_failed") is not None),
+                                         default=None), "stage_s": per("stage_s")}
+    if all("chain_success" in x for x in ms):
+        m["chain_success"] = avg([float(x["chain_success"]) for x in ms])
+    if all("run_score" in x for x in ms):
+        m["run_score"] = round(avg([float(x["run_score"]) for x in ms]), 4)
+    if all("hot_contacts" in x for x in ms):
+        m["hot_contacts"] = avg([float(x["hot_contacts"]) for x in ms])
+    return m
 
 
 def night_gate_on() -> bool:
@@ -2679,6 +2755,7 @@ def to_runscores_nights(offs: list[list[dict]], ons: list[list[dict]], tag: str,
                 rt = [r["metrics"].get("realtime_calls_on") for r in ors if r["metrics"].get("realtime_calls_on") is not None]
                 m["llm_calls_on"] = avg(calls) if calls else None
                 m["realtime_calls_on"] = avg(rt) if rt else None
+            m.update(stage_metrics_nights([r["metrics"] for r in rs]))   # L13 stage kit: {} without stage rows
         out.append({"scenarioId": key[0], "rep": int(key[1]), "runId": f"{tag}:{key[0]}#{key[1]}",
                     "score": avg([r["score"] for r in rs]) if valid else 0.0, "valid": valid, "metrics": m})
     return out
@@ -2768,7 +2845,7 @@ def era2_report(run: Path, cand_id: str, split: str, tag: str, rows: list[dict])
         with open(run / "lineage.log", "a") as f:
             f.write(FAM.line(s, head) + "\n")
         return {"era": 2, "era2": s["headline"], "family_mean_O": s["family_mean_O"], "families": s["families"],
-                "era1": s["era1"]}
+                "era1": s["era1"], **({"chains": s["chains"]} if s.get("chains") else {})}
     except Exception as e:  # noqa: BLE001 - reporting only
         print(f"era-2 report of {tag}: {type(e).__name__}: {e}", file=sys.stderr)
         return None

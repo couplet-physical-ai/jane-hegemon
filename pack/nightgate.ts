@@ -160,7 +160,9 @@ const avg = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
 const r4 = (x: number): number => Math.round(x * 10000) / 10000;
 /** secondary metrics pooled as the night-weighted mean of the stored and the null rows (per-night values of these are
  * not kept: the repeat's replacement applies to the objective's night values only) */
-const POOLED_METRICS = ["strict", "l1_ms_p95", "success_on", "llm_calls_on", "realtime_calls_on", "subgoal_frac"] as const;
+const POOLED_METRICS = ["strict", "l1_ms_p95", "success_on", "llm_calls_on", "realtime_calls_on", "subgoal_frac",
+  // L13 chain judge: set only on rows that carry them, so every pool before L13 is unchanged
+  "stage_credit", "chain_success", "run_score"] as const;
 const ON_METRICS: ReadonlySet<string> = new Set(["success_on", "llm_calls_on", "realtime_calls_on"]);
 
 export interface Pooled {

@@ -159,10 +159,19 @@ def run_lanes(job: dict, max_lanes: int) -> list[dict]:
 
 
 # ------------------------------------------------------------------------------------------------ F_ref
-def runscores(rows: list[dict]) -> list[dict]:
-    """The arm's rows as RunScores (stage/round.py to_runscores, part first_time): what scripts/lineages.py ft_f reads."""
+def runscores(rows: list[dict], exam: dict | None = None) -> list[dict]:
+    """The arm's rows as RunScores (stage/round.py to_runscores, part first_time): what scripts/lineages.py ft_f reads.
+    L13 (exam `chain_run_score` "half"): a chain row's score is its run score, as stage/round.py cell_score; without
+    the key exactly as before."""
+    half = (exam or {}).get("chain_run_score") == "half"
+
+    def sc(r: dict) -> float:
+        st = (r.get("subgoals") or {}).get("stages") if half and isinstance(r.get("subgoals"), dict) else None
+        if isinstance(st, dict) and st.get("run_score") is not None:
+            return float(st["run_score"])
+        return float(bool(r.get("success")))
     return [{"scenarioId": r["scenario"], "rep": int(r["rep"]), "part": "first_time", "valid": bool(r.get("valid")),
-             "score": float(bool(r.get("success"))) if r.get("valid") else 0.0} for r in rows]
+             "score": sc(r) if r.get("valid") else 0.0} for r in rows]
 
 
 def f_of(runs: list[dict]) -> float | None:
@@ -218,7 +227,7 @@ def per_family(runs: list[dict], exam: dict) -> dict:
 
 def summarize(n: int, exam: dict, rows: list[dict], vr: dict, extra: dict | None = None) -> dict:
     from stage import firsttime as FT  # noqa: PLC0415
-    runs = runscores(rows)
+    runs = runscores(rows, exam)
     f = f_of(runs)
     ps = per_scenario(runs)
     pf = per_family(runs, exam)   # D99: reported per family (only with `era: 2`)

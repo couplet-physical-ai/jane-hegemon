@@ -112,5 +112,68 @@ export function era2Dossier(runs: RunScore[], exam: Era2Exam): string[] {
     ...rows.map((r) => `| ${r.name} | ${x3(r.K)} | ${x3(r.F)} | ${x3(r.O)} | ${r.k} | ${r.f} |`),
     "",
     `Era-1 line (pick-and-place only, on the ${want.size} retained pick-and-place cases): K ${x3(e1)}.`,
+    ...chainsDossier(runs),
+  ];
+}
+
+/** L13 chain judge (tasks/kit/chainjudge.py; reporting): the long chains' aggregates, the same
+ * arithmetic as stage/families.py chains. Empty when no run carries `stage_credit` (every dossier before L13 is
+ * byte-identical). Aggregates only: no task id, no scenario id, no stage name; styles of work by their plain names. */
+export const STYLE_NAMES: Record<string, string> = {
+  P: "prep and measure", I: "instrument", X: "fixture and run", H: "hot handling", M: "mechanical test and post",
+  R: "record and disposition", "-": "unstyled",
+};
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const mmean = (rs: RunScore[], key: string): number | null => {
+  const by = new Map<string, number[]>();
+  for (const r of rs) {
+    const v = num(r.metrics?.[key]);
+    if (r.valid && v !== null) by.set(r.scenarioId, [...(by.get(r.scenarioId) ?? []), v]);
+  }
+  return by.size ? [...by.values()].reduce((s, v) => s + v.reduce((a, b) => a + b, 0) / v.length, 0) / by.size : null;
+};
+
+export interface ChainsSummary { cells: number; full: number; starts: number; stageCredit: number | null;
+  chainSuccess: number | null; runScore: number | null; startCredit: number | null; firstFailedAt: number | null;
+  byStyle: { style: string; stages: number; passed: number }[] }
+
+export function chainsSummary(runs: RunScore[]): ChainsSummary | null {
+  const rs = runs.filter((r) => r.valid && num(r.metrics?.stage_credit) !== null);
+  if (!rs.length) return null;
+  const start = (r: RunScore): number => num(r.metrics?.stage_start) ?? 1;
+  const full = rs.filter((r) => start(r) === 1), short = rs.filter((r) => start(r) > 1);
+  const style = new Map<string, number[]>();
+  const ff: number[] = [];
+  for (const r of rs) {
+    const ps = String(r.metrics?.stage_pass ?? "").split(",").filter((p) => p !== "");
+    const sy = String(r.metrics?.stage_style ?? "");
+    ps.forEach((p, i) => { const k = i < sy.length ? sy[i] : "-"; style.set(k, [...(style.get(k) ?? []), Number(p)]); });
+    if (ps.length) {
+      const k = num(r.metrics?.stage_first_failed);
+      ff.push(k !== null ? (k - 1) / ps.length : 1);
+    }
+  }
+  return { cells: rs.length, full: full.length, starts: short.length, stageCredit: mmean(full, "stage_credit"),
+    chainSuccess: mmean(full, "chain_success"), runScore: mmean(full, "run_score"), startCredit: mmean(short, "stage_credit"),
+    firstFailedAt: ff.length ? ff.reduce((a, b) => a + b, 0) / ff.length : null,
+    byStyle: [...style.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+      .map(([s, v]) => ({ style: STYLE_NAMES[s] ?? s, stages: v.length, passed: v.reduce((a, b) => a + b, 0) / v.length })) };
+}
+
+export function chainsDossier(runs: RunScore[]): string[] {
+  const c = chainsSummary(runs);
+  if (!c) return [];
+  return [
+    "",
+    "## Long chains: stage credit",
+    "",
+    `Stage credit ${x3(c.stageCredit)}, whole-chain success ${x3(c.chainSuccess)} and their even mix ${x3(c.runScore)} on ` +
+      `${c.full} full-chain cases; ${c.starts} short cases that start part-way, their credit ${x3(c.startCredit)}; the ` +
+      `first missed stage comes at ${x3(c.firstFailedAt)} of the way on average (1.000 = none missed).`,
+    "",
+    "| style of work | stages run | mean stage credit |",
+    "|---|---|---|",
+    ...c.byStyle.map((s) => `| ${s.style} | ${s.stages} | ${x3(s.passed)} |`),
   ];
 }

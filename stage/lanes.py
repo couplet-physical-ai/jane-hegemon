@@ -1363,6 +1363,11 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
     lp = look_problem(spec, res) if vlm_cell and res else None
     if lp and not meta.get("invalid_reason"):
         meta = {**meta, "invalid_reason": f"{LOOK_INVALID}: {lp}"}
+    # L13 chain judge (tasks/kit/chainjudge.py): a stage-start cell whose start check failed (the previous stage's end
+    # predicate not true on the first settled sample) is INVALID, retried, never a loss; absent on every other row
+    ssi = stage_start_invalid(res)
+    if ssi and not meta.get("invalid_reason"):
+        meta = {**meta, "invalid_reason": ssi}
     valid = bool(res.get("valid")) and not meta.get("invalid_reason")
     return {
         "scenario": jh.get("scenario") or (spec.get("floor") or {}).get("scenario"), "seed": int(spec["seed"]),
@@ -1413,11 +1418,38 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
 
 
 def subgoals_row(res: dict | None) -> dict | None:
-    """{of, in_order, reached, frac} of a multi-goal referee's score (gt.subgoals), else None."""
+    """{of, in_order, reached, frac} of a multi-goal referee's score (gt.subgoals), else None. L13 stage kit: plus
+    `stages` (the per-stage block, STAGE_ROW_KEYS) when the referee reported one; absent otherwise (row unchanged)."""
     sg = ((res or {}).get("gt") or {}).get("subgoals") if isinstance((res or {}).get("gt"), dict) else None
     if not isinstance(sg, dict) or not sg.get("of"):
         return None
-    return {k: sg.get(k) for k in ("of", "in_order", "reached", "frac")}
+    out = {k: sg.get(k) for k in ("of", "in_order", "reached", "frac")}
+    if isinstance(sg.get("stages"), dict):   # L13 chain judge: the per-stage block (absent: the row exactly as before)
+        out["stages"] = {k: sg["stages"].get(k) for k in STAGE_ROW_KEYS if k in sg["stages"]}
+        hc = (res.get("gt") or {}).get("hot_contact")
+        if isinstance(hc, dict):
+            out["stages"]["hot_contacts"] = int(hc.get("n") or 0)
+    return out
+
+
+# the per-stage block a lane row carries (tasks/kit/chainjudge.py report): the per-goal vector, the weights and stage
+# ids, per-stage credit and pass, credit, chain success, the run score, the first failed stage, time per stage
+STAGE_ROW_KEYS = ("of", "ids", "style", "weights", "required", "credit_k", "passed", "credit", "chain_success", "success",
+                  "run_score", "first_failed", "dt", "hot_stages", "goal_stage", "goal_reached", "start", "window",
+                  "full_chain")
+
+
+STAGE_START_INVALID = "stage start not satisfied"   # = tasks/kit/chainjudge.py START_INVALID (the box side's text)
+
+
+def stage_start_invalid(res: dict | None) -> str | None:
+    """L13 chain judge: the invalid reason of a stage-start cell whose start check failed (the referee's
+    gt.start_check.valid false), else None (every other result)."""
+    gt = (res or {}).get("gt") if isinstance((res or {}).get("gt"), dict) else None
+    ss = (gt or {}).get("start_check")
+    if not isinstance(ss, dict) or ss.get("valid") is not False:
+        return None
+    return str(ss.get("why") or "stage start not satisfied")[:300]
 
 
 def append_event(path: str | os.PathLike | None, ev: dict) -> None:
