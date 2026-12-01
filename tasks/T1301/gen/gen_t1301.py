@@ -243,9 +243,11 @@ def main(argv=None) -> int:
     door_id, bolt_id = "furnace_door", "furnace_bolt"
     t["station_objects"] = []
 
-    cyl = {"name": "coupon", "size": COUPON, "mass": round(coupon["mass"], 4), "mu": 0.6, "faces": [2]}
+    # the kit's masters list the long side first (T874's in-hand turn reads size[0] as the item's length)
+    cyl = {"name": "coupon", "size": [COUPON[1], COUPON[0], COUPON[2]], "mass": round(coupon["mass"], 4), "mu": 0.6,
+           "faces": [2]}
     # with the probes seated their hubs stand 12 mm proud: the tool stages see the coupon that tall
-    cylp = {**cyl, "size": [COUPON[0], COUPON[1], round(COUPON[2] + PROBE["length"] - 0.025, 4)]}
+    cylp = {**cyl, "size": [COUPON[1], COUPON[0], round(COUPON[2] + PROBE["length"] - 0.025, 4)]}
     st = []
     st.append({"name": "open_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
