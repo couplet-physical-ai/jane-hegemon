@@ -57,13 +57,19 @@ def shift_boxes(part: str, dx: float, dy: float) -> str:
 
 
 def drop_lines(part: str, pred) -> str:
-    out = []
-    for ln in part.splitlines(keepends=True):
+    """Drop the boxes `pred` names (by their visual line's comment or position) and their collision twins (same size
+    and position: Orb collision lines carry no comment)."""
+    out, dropped = [], set()
+    lines = part.splitlines(keepends=True)
+    for ln in lines:
         m = re.search(r'size = \[([^\]]*)\] m at = \[([^\]]*)\]', ln)
-        if m:
-            a = [float(v) for v in m.group(2).split(",")]
-            if pred(a, ln):
-                continue
+        if m and "visual" in ln and pred([float(v) for v in m.group(2).split(",")], ln):
+            dropped.add((m.group(1).replace(" ", ""), m.group(2).replace(" ", "")))
+    for ln in lines:
+        m = re.search(r'size = \[([^\]]*)\] m at = \[([^\]]*)\]', ln)
+        if m and ((m.group(1).replace(" ", ""), m.group(2).replace(" ", "")) in dropped
+                  or pred([float(v) for v in m.group(2).split(",")], ln)):
+            continue
         out.append(ln)
     return "".join(out)
 
@@ -93,7 +99,7 @@ def main(argv=None) -> int:
     seam = scene[scene.index('seam "mujoco"'):]
 
     def unwanted(at, ln):   # the kit tray + card, the tote + kitting card, the cord roll, the job sheet on the deck
-        if "kit tray" in ln or "kit card" in ln or "tote" in ln or "kitting card" in ln or "piping cord" in ln or \
+        if "kit tray" in ln or "kit card" in ln or "tote" in ln or "stand leg" in ln or "kitting card" in ln or "piping cord" in ln or \
                 "spool core" in ln or "job sheet" in ln:
             return True
         x, y, z = at

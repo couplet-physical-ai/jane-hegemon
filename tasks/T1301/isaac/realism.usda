@@ -387,48 +387,6 @@ over "World"
                 }
             }
 
-            def Material "s_coated_00932_01090_01260_55_0"
-            {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Preview.outputs:surface>
-
-                def Shader "Shader"
-                {
-                    uniform token info:implementationSource = "sourceAsset"
-                    uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
-                    uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
-                    float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.046665207, 0.054480467, 0.06300985)
-                    asset inputs:diffuse_texture = @../../kit/realism/textures/coated_detail.jpg@ (
-                        colorSpace = "sRGB"
-                    )
-                    color3f inputs:diffuse_tint = (0.0933, 0.109, 0.126)
-                    float inputs:metallic_constant = 0
-                    asset inputs:normalmap_texture = @../../kit/realism/textures/coated_normal.jpg@ (
-                        colorSpace = "raw"
-                    )
-                    bool inputs:project_uvw = 1
-                    float inputs:reflection_roughness_constant = 0.62500006
-                    float inputs:reflection_roughness_texture_influence = 0.6
-                    asset inputs:reflectionroughness_texture = @../../kit/realism/textures/coated_rough.jpg@ (
-                        colorSpace = "raw"
-                    )
-                    float2 inputs:texture_scale = (1, 1)
-                    bool inputs:world_or_object = 1
-                    token outputs:out
-                }
-
-                def Shader "Preview"
-                {
-                    uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.046665207, 0.054480467, 0.06300985)
-                    float inputs:roughness = 0.62500006
-                    token outputs:surface
-                }
-            }
-
             def Material "s_block_09471_08904_07627_55_0"
             {
                 token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_block_09471_08904_07627_55_0/Shader.outputs:out>
@@ -1810,6 +1768,48 @@ over "World"
                 {
                     uniform token info:id = "UsdPreviewSurface"
                     color3f inputs:diffuseColor = (0.58407795, 0.47353142, 0.32314372)
+                    float inputs:roughness = 0.62500006
+                    token outputs:surface
+                }
+            }
+
+            def Material "s_coated_00932_01090_01260_55_0"
+            {
+                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Shader.outputs:out>
+                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Shader.outputs:out>
+                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Shader.outputs:out>
+                token outputs:surface.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Preview.outputs:surface>
+
+                def Shader "Shader"
+                {
+                    uniform token info:implementationSource = "sourceAsset"
+                    uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
+                    uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
+                    float inputs:bump_factor = 1
+                    color3f inputs:diffuse_color_constant = (0.046665207, 0.054480467, 0.06300985)
+                    asset inputs:diffuse_texture = @../../kit/realism/textures/coated_detail.jpg@ (
+                        colorSpace = "sRGB"
+                    )
+                    color3f inputs:diffuse_tint = (0.0933, 0.109, 0.126)
+                    float inputs:metallic_constant = 0
+                    asset inputs:normalmap_texture = @../../kit/realism/textures/coated_normal.jpg@ (
+                        colorSpace = "raw"
+                    )
+                    bool inputs:project_uvw = 1
+                    float inputs:reflection_roughness_constant = 0.62500006
+                    float inputs:reflection_roughness_texture_influence = 0.6
+                    asset inputs:reflectionroughness_texture = @../../kit/realism/textures/coated_rough.jpg@ (
+                        colorSpace = "raw"
+                    )
+                    float2 inputs:texture_scale = (1, 1)
+                    bool inputs:world_or_object = 1
+                    token outputs:out
+                }
+
+                def Shader "Preview"
+                {
+                    uniform token info:id = "UsdPreviewSurface"
+                    color3f inputs:diffuseColor = (0.046665207, 0.054480467, 0.06300985)
                     float inputs:roughness = 0.62500006
                     token outputs:surface
                 }
@@ -7373,94 +7373,74 @@ over "World"
                 rel material:binding = </World/Dressing/Looks/s_coated_00260_00274_00304_55_0>
             }
 
-            over "visual_6"
+            over "visual_2"
             {
                 rel material:binding = </World/Dressing/Looks/s_coated_09703_10298_10790_55_0>
+            }
+
+            over "visual_24"
+            {
+                rel material:binding = </World/Dressing/Looks/s_coated_09703_10298_10790_55_0>
+            }
+
+            over "visual_26"
+            {
+                rel material:binding = </World/Dressing/Looks/s_coated_15826_15363_14021_55_0>
+            }
+
+            over "visual_27"
+            {
+                rel material:binding = </World/Dressing/Looks/s_coated_00569_02289_02289_55_0>
             }
 
             over "visual_28"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_09703_10298_10790_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_09128_05083_01952_55_0>
+            }
+
+            over "visual_29"
+            {
+                rel material:binding = </World/Dressing/Looks/s_coated_05083_00846_00320_55_0>
             }
 
             over "visual_30"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_15826_15363_14021_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_05083_02883_01156_55_0>
             }
 
             over "visual_31"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_00569_02289_02289_55_0>
-            }
-
-            over "visual_32"
-            {
-                rel material:binding = </World/Dressing/Looks/s_coated_09128_05083_01952_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_09703_10298_10790_55_0>
             }
 
             over "visual_33"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_05083_00846_00320_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_15826_15363_14021_55_0>
             }
 
             over "visual_34"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_05083_02883_01156_55_0>
+                rel material:binding = </World/Dressing/Looks/s_coated_00569_02289_02289_55_0>
             }
 
             over "visual_35"
             {
-                rel material:binding = </World/Dressing/Looks/s_coated_09703_10298_10790_55_0>
-            }
-
-            over "visual_37"
-            {
-                rel material:binding = </World/Dressing/Looks/s_coated_15826_15363_14021_55_0>
-            }
-
-            over "visual_38"
-            {
-                rel material:binding = </World/Dressing/Looks/s_coated_00569_02289_02289_55_0>
-            }
-
-            over "visual_39"
-            {
                 rel material:binding = </World/Dressing/Looks/s_coated_09128_05083_01952_55_0>
             }
 
-            over "visual_40"
+            over "visual_36"
             {
                 rel material:binding = </World/Dressing/Looks/s_coated_05083_00846_00320_55_0>
             }
 
-            over "visual_41"
+            over "visual_37"
             {
                 rel material:binding = </World/Dressing/Looks/s_coated_05083_02883_01156_55_0>
             }
 
-            over "visual_42"
+            over "visual_38"
             {
                 rel material:binding = </World/Dressing/Looks/s_coated_16297_15982_14907_55_0>
-            }
-
-            over "visual_109"
-            {
-                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0>
-            }
-
-            over "visual_111"
-            {
-                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0>
-            }
-
-            over "visual_113"
-            {
-                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0>
-            }
-
-            over "visual_115"
-            {
-                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0>
             }
         }
 
