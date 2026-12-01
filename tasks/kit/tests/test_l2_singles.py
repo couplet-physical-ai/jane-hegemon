@@ -95,7 +95,8 @@ class Packages(unittest.TestCase):
                 gs = (gc.get("goals_by_condition") or {}).get(cond) or gc.get("goals") or []
                 objs = {c.get("object") for c in gc.get("checks") or [] if not c.get("conditions") or cond in c["conditions"]}
                 for g in gs:
-                    objs |= {(g.get("at") or {}).get("object")} | {c.get("object") for c in g.get("checks") or []}
+                    objs |= {(g.get("at") or {}).get("object")} | {c.get("object") for c in g.get("checks") or []
+                                                                     if not c.get("conditions") or cond in c["conditions"]}
                 for o in objs - {None}:
                     self.assertIn(o, L, f"{tid} {cond}")
                     self.assertFalse((L[o] or {}).get("absent"), f"{tid} {cond}: judged {o} is absent")
@@ -130,7 +131,7 @@ class Packages(unittest.TestCase):
     def test_start_overlaps(self):
         """No dynamic item starts inside a job fixture or another dynamic item (every condition, seed +16, the nominal
         jitter ignored): the shelf-lip overlap found at authoring (cubes 2.5 mm into a 4 mm lip) is this test's case."""
-        for tid in SINGLES:
+        for tid in [*SINGLES, "T1302"]:
             td = REPO / "tasks" / tid
             t = K.load(td)
             orb = (td / "scene.orb").read_text()

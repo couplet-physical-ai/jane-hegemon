@@ -19,11 +19,11 @@
  "challenges": [
   {
    "condition": "v:taken",
-   "what": "an old kiln setter stands on the first hearth spot: use the next free spot (kit:look_again)"
+   "what": "an old kiln setter stands on hearth spot 1: take it out to the setter square first (kit:look_again, place leftover)"
   },
   {
    "condition": "v:latched",
-   "what": "the bolt is already across at the start, so the door will not open: draw it back first (latch branch unlatch)"
+   "what": "the bolt is already across at the start, so the door will not open: the latch check stage draws it back first (in every condition the bolt is checked before the door is opened)"
   }
  ],
  "conditions": [
@@ -45,7 +45,7 @@
  "gt": "tasks.T1302.gt:score",
  "horizon_s": 480.0,
  "episode_timeout_s": 7200,
- "work_order": "Materials test lab, furnace bench: reheat batch for job 4417 (blue job tags). Four 50 mm refractory test cubes with blue tags sit on the receiving shelf at the left. First check them: the cube with a chipped corner goes in the red reject tray, never in the furnace. Seat each other cube in the GO slot of the grey gauge block and let it settle there; a cube that fits goes back on the shelf, a cube that will not seat is oversize and goes in the reject tray too. Then open the furnace door by its handle, set each cube that passed (via the yellow handover square in the middle) on a free spot of the hearth (keep them apart), close the door and push the bolt across to start the program. The program, with its furnace cool-down, runs at most 32 seconds on this bench's clock; keep the door shut and bolted until it ends. Then draw the bolt back, open the door, move each fired cube to a cell of the cooling rack in front of the furnace (cube 1 in cell 1, the one nearer the middle), and put blue tag 1 and blue tag 2 in the two record slots at the far end of the tag board (tag 1 in the slot marked 3, tag 2 in the slot marked 4). Close the furnace door at the end.",
+ "work_order": "Materials test lab, furnace bench: reheat batch for job 4417 (blue job tags). Four 50 mm refractory test cubes with blue tags sit on the receiving shelf at the left; the traveler card says they were dried at 110 +/- 5 degC to constant mass and cooled in the desiccator. First check them: the cube with a chipped corner goes in the red reject tray, never in the furnace. Seat each other cube in the GO slot of the grey gauge block and let it settle there; a cube that fits goes back on the shelf, a cube that will not seat is oversize and goes in the reject tray too. Then check the furnace's bolt is drawn back (draw it back if it is across), open the furnace door by its handle, set each cube that passed (via the yellow handover square in the middle) on its hearth spot (cube 1 on the spot nearer the middle, cube 2 beside it, 20 mm apart; anything left on a spot comes out to the grey setter square in front of the furnace first), close the door and push the bolt across to start the program. The program, with its furnace cool-down, runs at most 32 seconds on this bench's clock; keep the door shut and bolted until it ends. Then draw the bolt back, open the door, move each fired cube to a cell of the cooling rack in front of the furnace (cube 1 in cell 1, the one nearer the middle), and put blue tag 1 and blue tag 2 in the two record slots at the far end of the tag board (tag 1 in the slot marked 3, tag 2 in the slot marked 4). Close the furnace door at the end.",
  "station_label": "Exowatt Austin materials test lab, furnace bench",
  "bench": {
   "at": [
@@ -151,7 +151,7 @@
       "absent": false,
       "at": [
        0.45,
-       -0.145,
+       -0.175,
        0.878
       ],
       "yaw_deg": 0
@@ -709,6 +709,65 @@
      ]
     },
     {
+     "name": "check_bolt",
+     "routine": "tasks.kit.articulated:make_articulated",
+     "cfg": {
+      "target": {
+       "name": "furnace_bolt",
+       "size": [
+        0.016,
+        0.06,
+        0.09
+       ],
+       "mass": 0.09,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.375,
+        -0.0825
+       ],
+       "half": [
+        0.04,
+        0.07
+       ],
+       "surface_z": 0.786
+      },
+      "articulated": {
+       "dir": [
+        0.0,
+        1.0
+       ],
+       "closed_xy": [
+        0.375,
+        -0.1
+       ],
+       "goal_m": 0.035,
+       "over_m": 0.003,
+       "tol_m": 0.005,
+       "load_kg": 1.0,
+       "retreat_m": 0.08
+      },
+      "grip_depth": 0.011,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "cube_a",
+       "cube_b",
+       "cube_c",
+       "cube_d",
+       "tag_a",
+       "tag_b",
+       "old_setter"
+      ]
+     }
+    },
+    {
      "name": "open_door",
      "routine": "tasks.kit.articulated:make_hinged",
      "cfg": {
@@ -898,7 +957,7 @@
         2
        ]
       },
-      "say": "cube 1 onto a free spot of the furnace hearth",
+      "say": "cube 1 onto hearth spot 1 (anything else on the spot comes out first)",
       "pick": {
        "center": [
         0.345,
@@ -913,43 +972,41 @@
       "place": {
        "center": [
         0.45,
-        -0.145
+        -0.175
        ],
        "half": [
-        0.006,
-        0.006
+        0.004,
+        0.004
        ],
        "surface_z": 0.863,
        "drop_clear": 0.006,
        "item_yaw_deg": [
         0
        ],
-       "spots": [
-        [
-         0.45,
-         -0.145
-        ],
-        [
-         0.45,
-         -0.21
-        ],
-        [
-         0.45,
-         -0.275
-        ]
-       ],
-       "spots_any": true
+       "clear": "setter_out"
       },
       "place_check": {
        "center": [
         0.45,
-        -0.21
+        -0.175
        ],
        "half": [
-        0.035,
-        0.09
+        0.03,
+        0.03
        ],
        "surface_z": 0.863
+      },
+      "setter_out": {
+       "center": [
+        0.36,
+        -0.08
+       ],
+       "half": [
+        0.008,
+        0.008
+       ],
+       "surface_z": 0.786,
+       "drop_clear": 0.006
       }
      }
     },
@@ -1055,7 +1112,7 @@
         2
        ]
       },
-      "say": "cube 2 onto a free spot of the furnace hearth",
+      "say": "cube 2 onto hearth spot 2 (anything else on the spot comes out first)",
       "pick": {
        "center": [
         0.345,
@@ -1070,43 +1127,41 @@
       "place": {
        "center": [
         0.45,
-        -0.145
+        -0.245
        ],
        "half": [
-        0.006,
-        0.006
+        0.004,
+        0.004
        ],
        "surface_z": 0.863,
        "drop_clear": 0.006,
        "item_yaw_deg": [
         0
        ],
-       "spots": [
-        [
-         0.45,
-         -0.145
-        ],
-        [
-         0.45,
-         -0.21
-        ],
-        [
-         0.45,
-         -0.275
-        ]
-       ],
-       "spots_any": true
+       "clear": "setter_out"
       },
       "place_check": {
        "center": [
         0.45,
-        -0.21
+        -0.245
        ],
        "half": [
-        0.035,
-        0.09
+        0.03,
+        0.03
        ],
        "surface_z": 0.863
+      },
+      "setter_out": {
+       "center": [
+        0.36,
+        -0.08
+       ],
+       "half": [
+        0.008,
+        0.008
+       ],
+       "surface_z": 0.786,
+       "drop_clear": 0.006
       }
      }
     },
@@ -1325,11 +1380,11 @@
       "pick": {
        "center": [
         0.375,
-        -0.1
+        -0.0825
        ],
        "half": [
         0.04,
-        0.05
+        0.07
        ],
        "surface_z": 0.786
       },
@@ -1487,11 +1542,11 @@
       "pick": {
        "center": [
         0.45,
-        -0.21
+        -0.175
        ],
        "half": [
-        0.035,
-        0.09
+        0.03,
+        0.03
        ],
        "surface_z": 0.863
       },
@@ -1559,11 +1614,11 @@
       "pick": {
        "center": [
         0.45,
-        -0.21
+        -0.245
        ],
        "half": [
-        0.035,
-        0.09
+        0.03,
+        0.03
        ],
        "surface_z": 0.863
       },
@@ -1860,6 +1915,7 @@
     "name": "cube_a_seated_in_go",
     "stage": "R3a",
     "weight": 0.03,
+    "dwell_s": 1.0,
     "at": {
      "kind": "in_slot",
      "object": "cube_a",
@@ -1901,6 +1957,7 @@
     "name": "cube_b_seated_in_go",
     "stage": "R3b",
     "weight": 0.03,
+    "dwell_s": 1.0,
     "at": {
      "kind": "in_slot",
      "object": "cube_b",
@@ -1960,9 +2017,20 @@
     }
    },
    {
+    "name": "bolt_checked_drawn",
+    "stage": "R6",
+    "weight": 0.01,
+    "at": {
+     "kind": "joint",
+     "machine": "furnace_bolt",
+     "joint": "throw",
+     "max": 0.008
+    }
+   },
+   {
     "name": "door_open",
     "stage": "R6",
-    "weight": 0.04,
+    "weight": 0.03,
     "at": {
      "kind": "joint",
      "machine": "furnace_door",
@@ -1980,13 +2048,13 @@
      "region": {
       "center": [
        0.45,
-       -0.21,
+       -0.175,
        0.888
       ],
       "half": [
-       0.03,
-       0.09,
-       0.02
+       0.012,
+       0.008,
+       0.01
       ]
      }
     }
@@ -2001,13 +2069,13 @@
      "region": {
       "center": [
        0.45,
-       -0.21,
+       -0.245,
        0.888
       ],
       "half": [
-       0.03,
-       0.09,
-       0.02
+       0.012,
+       0.008,
+       0.01
       ]
      }
     }
@@ -2024,7 +2092,7 @@
     }
    },
    {
-    "name": "bolt_drawn",
+    "name": "bolt_thrown",
     "stage": "R11",
     "weight": 0.04,
     "at": {
@@ -2048,7 +2116,7 @@
     "stage": "R12",
     "weight": 0.08,
     "during": {
-     "from": "bolt_drawn",
+     "from": "bolt_thrown",
      "to": "program_end",
      "all": [
       {
@@ -2291,6 +2359,26 @@
       "name": "cube_b_at_rest",
       "kind": "at_rest",
       "object": "cube_b"
+     },
+     {
+      "name": "old_setter_out_of_the_furnace",
+      "kind": "in_region",
+      "object": "old_setter",
+      "region": {
+       "center": [
+        0.36,
+        -0.08,
+        0.801
+       ],
+       "half": [
+        0.03,
+        0.03,
+        0.02
+       ]
+      },
+      "conditions": [
+       "v:taken"
+      ]
      }
     ]
    }
@@ -2314,7 +2402,8 @@
      "on_fail": "degrades"
     },
     "R6": {
-     "required": true
+     "required": true,
+     "ordered": true
     },
     "R7": {
      "required": true
@@ -2350,14 +2439,19 @@
     "ambient_c": 20,
     "t_touch_c": 60,
     "program": {
-     "start": "bolt_drawn",
+     "start": "bolt_thrown",
      "length_s": [
-      20,
-      30
+      16,
+      22
      ],
      "setpoint_c": 1100,
      "heat_tau_s": 3.0,
-     "furnace_cool": true
+     "furnace_cool": true,
+     "furnace_cool_s": [
+      6,
+      8
+     ],
+     "furnace_cool_label": "furnace-cool to below 60 degC in the shut furnace (compressed)"
     },
     "furnace": {
      "region": {
@@ -2703,8 +2797,8 @@
   ]
  },
  "scene_sha256": {
-  "mjcf": "da6d5367d2b36f5cfe11e98c5e5e30925b706c7792481ac51052c9ffe4beb1cb",
-  "usd": "a5349d154f9f69cf6c58ae26475d3e67fce776b153c13e5bc08347b1dd889d65",
-  "isaac": "e43f6924469892ce30c2ecd7d56826c98100e765b50242231d6475aabecefcf7"
+  "mjcf": "2f66a8572abac34783ea014b4c81f67fbcc49c5502b95835b9ce7b02f5a270d2",
+  "usd": "d9fa39ad19ee288465d3f6f48bbaa8aa4dd77bcca571bd64f962a437de4c75d1",
+  "isaac": "5c18fe4c44b9a33e402a6b16dbd04beb95185c41cd3e7f9512bb49036d480d65"
  }
 }
