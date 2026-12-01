@@ -1,0 +1,469 @@
+"""Generator of the chain 1A package (lot L1, jh-l13-suite-c1): tasks/T1301 from T994's admitted room (upholsterer's
+store rack; its notions cabinet + drawer moved left, its kit tray / tote / cord roll removed) + the materials-lab parts
+of tasks/kit/matlab_parts.py. Writes task.json, scene.orb, routine.py, gt.py, __init__.py; then run
+`python3 -m tasks.kit.build T1301`.
+
+    python3 tasks/T1301/gen/gen_t1301.py --repo .     (a copy of scratch/jh-l13-suite-c1/gen_t1301.py)
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import re
+import sys
+from pathlib import Path
+
+TID = "T1301"
+DECK = 0.786
+# ---- layout (stage frame; reach-checked 20:0x-20:5xZ, scratch reach2.txt / reach3.txt)
+DRAWER_DX, DRAWER_DY = -0.034, 0.17          # T994 cabinet + drawer moved: drawer centre 0.646, 0.13
+DRAWER_C = [0.68 + DRAWER_DX, -0.04 + DRAWER_DY, 0.833]
+HANDLE_CLOSED = [0.502 + DRAWER_DX, -0.04 + DRAWER_DY]
+PULL = 0.14
+FUR = dict(front_x=0.585, center_y=-0.15, width=0.17, height=0.17, depth=0.20, hinge="left", hearth_h=0.014,
+           sill_h=0.030)
+RACK_C = [0.505, -0.15]
+RACK_TOP = DECK + 0.014
+COUPON = [0.06, 0.11, 0.045]
+COUPON_KG_DENS = 800.0
+HOLES = [{"dy": -0.035, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.025, "ring": "yellow"},
+         {"dy": 0.035, "depth": 0.025, "ring": "blue"}]
+BAND = "#2f5fa8"                               # the marked end's band (blue) on the +y end
+TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both arms
+STAND = [[0.30, -0.20], [0.30, -0.2325], [0.30, -0.265]]
+TESTED_C = [0.41, -0.265]                      # TESTED cell, coupon long axis along x
+PUSH_REST = [0.40, -0.33]
+RAKE_REST = [0.40, -0.42]
+HEARTH_X = 0.64                                # coupon centre in the hearth pocket
+RACK_X = 0.505
+PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
+PROGRAM_S = [15.0, 25.0]
+COOL_S = [8.0, 12.0]
+
+
+def strip_part(text: str, name: str) -> tuple[str, str]:
+    m = re.search(r'(?ms)^(# [^\n]*\n)*part "%s" \{.*?^\}\n' % re.escape(name), text)
+    if not m:
+        raise SystemExit(f"part {name} not found")
+    return m.group(0), text[:m.start()] + text[m.end():]
+
+
+def shift_boxes(part: str, dx: float, dy: float) -> str:
+    def f(m):
+        a = [float(v) for v in m.group(1).split(",")]
+        return f"at = [{a[0] + dx:.4f}, {a[1] + dy:.4f}, {a[2]:.4f}] m"
+    return re.sub(r"at = \[([^\]]*)\] m", f, part)
+
+
+def drop_lines(part: str, pred) -> str:
+    out = []
+    for ln in part.splitlines(keepends=True):
+        m = re.search(r'size = \[([^\]]*)\] m at = \[([^\]]*)\]', ln)
+        if m:
+            a = [float(v) for v in m.group(2).split(",")]
+            if pred(a, ln):
+                continue
+        out.append(ln)
+    return "".join(out)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", required=True)
+    a = ap.parse_args(argv)
+    repo = Path(a.repo)
+    sys.path.insert(0, str(repo))
+    from tasks.kit import matlab_parts as MP   # noqa: PLC0415
+    from tasks.kit.tooluse import orb_part, rake   # noqa: PLC0415
+
+    src = repo / "tasks" / "T994"
+    out = repo / "tasks" / TID
+    (out / "isaac").mkdir(parents=True, exist_ok=True)
+    base = json.loads((src / "task.json").read_text())
+    scene = (src / "scene.orb").read_text()
+
+    # ---------------------------------------------------------------- scene
+    stock, scene = strip_part(scene, "stock_rack")
+    store, scene = strip_part(scene, "upholstery_store")
+    cab, scene = strip_part(scene, "notions_cabinet")
+    drw, scene = strip_part(scene, "drawer")
+    head = scene[:scene.index("include")]
+    tail_lights = "\n".join(l for l in scene.splitlines() if l.startswith("light "))
+    seam = scene[scene.index('seam "mujoco"'):]
+
+    def unwanted(at, ln):   # the kit tray + card, the tote + kitting card, the cord roll, the job sheet on the deck
+        if "kit tray" in ln or "kit card" in ln or "tote" in ln or "kitting card" in ln or "piping cord" in ln or \
+                "spool core" in ln or "job sheet" in ln:
+            return True
+        x, y, z = at
+        if 0.33 < x < 0.36 and -0.4 < y < -0.2 and 0.78 < z < 0.82:     # kit card lines
+            return True
+        if 0.28 < x < 0.30 and 0.2 < y < 0.45 and z > 0.8:               # kitting card lines
+            return True
+        if 0.6 < x < 0.8 and -0.35 < y < -0.2 and 0.786 < z < 0.79:      # job sheet lines
+            return True
+        return False
+    stock = drop_lines(stock, unwanted)
+    cab = shift_boxes(cab, DRAWER_DX, DRAWER_DY)
+
+    fur = MP.furnace(FUR["front_x"], FUR["center_y"], deck_z=DECK, width=FUR["width"], height=FUR["height"],
+                     depth=FUR["depth"], hinge=FUR["hinge"], hearth_h=FUR["hearth_h"], sill_h=FUR["sill_h"],
+                     bolt_z=0.125, bolt_len=0.06, handle_from_hinge=0.105)
+    rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.004), top_h=0.014, stops="back+ends",
+                           open_side="+x", bridge_to=FUR["front_x"] + 0.02)
+    stand = MP.probe_stand(STAND, deck_z=DECK, colors=[h["ring"] for h in HOLES])
+    tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.006, COUPON[0] + 0.006), wall_h=0.02,
+                     label_rgb="#3a8a4a", name="TESTED cell")
+    retest = MP.tray(TRAY_C, deck_z=DECK, inner=(COUPON[0] + 0.02, COUPON[1] + 0.012), wall_h=0.014,
+                     label_rgb="#e0b322", name="receiving / RETEST tray")
+    lab = MP.merge(fur, rack, stand, tested, retest)
+    coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1)
+    probes = {f"probe_{h['ring']}": MP.probe(f"probe_{h['ring']}", hub_color=MP.RING[h["ring"]], **PROBE) for h in HOLES}
+    push = rake(reach=0.18, head_w=0.11, head_h=0.07, head_t=0.006, tines=False, grip_color="#2f5f8a")
+    rk = rake(reach=0.26, head_w=0.12, head_h=0.07, head_t=0.004)
+
+    parts_txt = [stock, store, cab, drw,
+                 MP.orb_static_part("matlab_fixtures", lab["static"], comment="Materials-lab fixtures (tasks.kit."
+                                    "matlab_parts): the kit-built box furnace's carcass, hearth pocket and bolt guides, "
+                                    "the loading shelf / cooling rack, the probe stand, the TESTED cell, the receiving "
+                                    "(RETEST) tray")]
+    for n, g in lab["parts"].items():
+        parts_txt.append(orb_part(n, g, mu=(0.4, 0.35), restitution=0.1, comment=f"{n} (tasks.kit.matlab_parts)"))
+    parts_txt.append(orb_part("coupon", coupon, mu=(0.6, 0.5), comment="IFB test coupon 60 x 110 x 45 mm with three "
+                              "pre-made square bores (PROXY for drilled holes), red / yellow / blue depth rings, a blue "
+                              "band on its marked (+y) end"))
+    for n, g in probes.items():
+        parts_txt.append(orb_part(n, g, mu=(0.5, 0.4), comment=f"{n}: rigid thermocouple PROXY (square ceramic "
+                                  "insulator, coloured cold hub; the lead is drawn only)"))
+    parts_txt.append(orb_part("push_stick", push, comment="push stick (tasks.kit.tooluse.rake, tines=False)"))
+    parts_txt.append(orb_part("furnace_rake", rk, comment="furnace rake (tasks.kit.tooluse.rake)"))
+
+    inst = ['    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),',
+            '    instance(part.stock_rack, id = "stock_rack", at = [0, 0, 0] m, body = "static"),',
+            '    instance(part.upholstery_store, id = "upholstery_store", at = [0, 0, 0] m, body = "static"),',
+            '    instance(part.notions_cabinet, id = "notions_cabinet", at = [0, 0, 0] m, body = "static"),',
+            '    instance(part.matlab_fixtures, id = "matlab_fixtures", at = [0, 0, 0] m, body = "static"),',
+            f'    instance(part.drawer, id = "drawer", at = [{DRAWER_C[0]:.4f}, {DRAWER_C[1]:.4f}, {DRAWER_C[2]:.4f}] m, body = "dynamic"),']
+    for n, g in lab["parts"].items():
+        at = g["at"]
+        inst.append(f'    instance(part.{n}, id = "{n}", at = [{at[0]:.4f}, {at[1]:.4f}, {at[2]:.4f}] m, body = "dynamic"),')
+    coupon_drawer = [DRAWER_C[0] - 0.06, DRAWER_C[1], DRAWER_C[2] - 0.031 + COUPON[2] / 2]
+    inst.append(f'    instance(part.coupon, id = "coupon", at = [{coupon_drawer[0]:.4f}, {coupon_drawer[1]:.4f}, '
+                f'{coupon_drawer[2]:.4f}] m, body = "dynamic"),')
+    sf = stand["info"]["floor_z"]
+    for (n, g), xy in zip(probes.items(), STAND):
+        inst.append(f'    instance(part.{n}, id = "{n}", at = [{xy[0]:.4f}, {xy[1]:.4f}, {sf + PROBE["length"] / 2 + 0.0005:.4f}] m, '
+                    'body = "dynamic"),')
+    inst.append(f'    instance(part.push_stick, id = "push_stick", at = [{PUSH_REST[0]}, {PUSH_REST[1]}, {DECK}] m, body = "dynamic"),')
+    inst.append(f'    instance(part.furnace_rake, id = "furnace_rake", at = [{RAKE_REST[0]}, {RAKE_REST[1]}, {DECK}] m, body = "dynamic"),')
+    orb_txt = (f"# {TID} (L13 chain 1A, jh-l13-suite-c1): storage-material coupon thermal cycle on a kit-built box furnace.\n"
+               "# Built by scratch/jh-l13-suite-c1/gen_t1301.py from T994's admitted room (T931's upholsterer's store rack,\n"
+               "# its notions cabinet and drawer moved left; the kit tray, tote, cord roll and job sheet removed) plus the\n"
+               "# materials-lab parts of tasks/kit/matlab_parts.py. NO LIMITS anywhere: every joint has no limit, stops\n"
+               "# are geometry (task.json articulated).\n\n"
+               'include "../../orb/anvil-openyam"\n\n'
+               'site "materials_lab_bench" {\n  floor = [8, 6] m\n  color = "#7e7a72"\n}\n\n'
+               + "\n".join(parts_txt) + "\n"
+               + "fn t1301_scene() -> scene {\n  return compose(\n" + "\n".join(inst) + "\n"
+               '    label = "materials-lab bench: furnace thermal cycle",\n  )\n}\n'
+               'output "scene" {\n  prefix = ""\n  label  = "T1301 materials-lab bench"\n  value  = t1301_scene()\n}\n\n'
+               + tail_lights + "\n\n" + seam)
+    (out / "scene.orb").write_text(orb_txt)
+
+    # ---------------------------------------------------------------- task.json
+    t = {k: copy.deepcopy(v) for k, v in base.items() if k not in ("validation", "jane_smoke", "scene_sha256", "realism",
+                                                                    "pad_pairs", "dressing_local", "finishes")}
+    fi = fur["info"]
+    d = fi["door"]
+    b = fi["bolt"]
+    mouths = [[RACK_X + m["dx"], RACK_C[1] + m["dy"], RACK_TOP + COUPON[2]] for m in coupon["mouths"]]
+    hearth_z = fi["hearth_z"]
+    t.update({
+        "id": TID, "title": "Thermal-cycle a storage-material test coupon in the box furnace",
+        "family": 9, "domain": "materials-lab", "origin": "l13-suite", "authored_for": 13, "pool": "draft",
+        "setting": "Materials-lab test bench (an upholsterer's store rack's top deck refitted as a lab bench): a small "
+                   "kit-built box furnace with a side-hinged door and a barrel bolt on its right, a loading shelf / "
+                   "cooling rack level with its hearth in front of it, a steel sample cabinet with one drawer on the "
+                   "left, a receiving tray, a probe stand with three thermocouple probes, a TESTED cell, a push stick "
+                   "and a furnace rake on their rests.",
+        "objects": ["test coupon: insulating firebrick (IFB), 60 x 110 x 45 mm, about 0.21 kg, three pre-made square "
+                    "bores in its top face with red / yellow / blue depth rings, a blue band on its marked end; lying in "
+                    "the sample drawer",
+                    "three thermocouple probes: rigid square ceramic insulators 20 x 20 x 37 mm with a red / yellow / "
+                    "blue cold hub, standing in the probe stand",
+                    "box furnace: chamber 170 mm wide behind a side-hinged door (handle on the right), barrel bolt on "
+                    "the right, hearth pocket inside; the hearth is beyond the hand (push stick in, rake out)",
+                    "push stick (180 mm reach) and furnace rake (260 mm reach) on their rests on the right"],
+        "goal": "In this order: drawer open; coupon in the receiving tray; drawer closed; furnace door open; coupon on "
+                "the loading shelf with its marked (blue) end to the left; each probe seated in the bore of its colour; "
+                "coupon pushed into the hearth pocket, push stick home; door closed; bolt drawn (the program starts); "
+                "the program runs with the door shut and bolted; bolt back and door open after the program; coupon "
+                "raked out onto the cooling rack, rake home; the three probes back in the stand by their cold hubs; the "
+                "cool-down; the coupon in the TESTED cell if the run was valid, else back in the receiving tray.",
+        "work_order": "Materials lab, furnace bench: thermal-cycle the IFB test coupon. Open the sample cabinet's drawer, "
+                      "take the coupon out into the receiving tray and close the drawer. Open the furnace door. Set the "
+                      "coupon on the loading shelf in front of the furnace with its blue-banded end to the left. Seat "
+                      "the three thermocouple probes from the stand, each in the bore with the ring of its own colour. "
+                      "Push the coupon into the hearth with the push stick and put the stick back. Close the door and "
+                      "draw the bolt: that starts the program (it shows 1 s per 10 min; this program runs 15 to 25 s). "
+                      "Keep the door shut until it ends. Then draw the bolt back, open the door and rake the coupon out "
+                      "onto the cooling rack, rake back on its rest. The coupon and the probe sheaths are hot: touch the "
+                      "probes only by their cold coloured hubs and the coupon only with the tools until it has cooled "
+                      "(8 to 12 s on the rack). Put the probes back in the stand, wait for the cool-down, then set the "
+                      "coupon in the TESTED cell, or back in the receiving tray if the run was not valid.",
+        "station_label": "Exowatt Austin materials lab, furnace bench",
+        "horizon_s": 900.0, "episode_timeout_s": 7200,
+        "conditions": ["nominal"], "challenges": [],
+        "backend": {"nominal": "isaac"},
+        "routine": f"tasks.{TID}.routine:Routine", "gt": f"tasks.{TID}.gt:score",
+        "hero": {"eye": [1.15, -0.85, 1.3], "target": [0.5, -0.12, 0.84], "hfov_deg": 52},
+        "dressing_level": 2, "realism": {"site": "workshop", "iteration": 1},
+    })
+    t["layout"] = {"items": {
+        "drawer": {"at": DRAWER_C, "yaw_deg": 0},
+        "coupon": {"at": coupon_drawer, "yaw_deg": 0, "jitter_xy": [0.004, 0.006], "jitter_yaw_deg": 4},
+        **{n: {"at": [xy[0], xy[1], round(sf + PROBE["length"] / 2 + 0.0005, 4)], "yaw_deg": 0}
+           for n, xy in zip(probes, STAND)},
+        "push_stick": {"at": [*PUSH_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
+        "furnace_rake": {"at": [*RAKE_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
+        **{n: {"at": g["at"], "yaw_deg": 0} for n, g in lab["parts"].items()},
+    }, "conditions": {}}
+    drawer_art = copy.deepcopy(base["articulated"][0])
+    drawer_art.update({"id": "sample_drawer", "anchor": DRAWER_C,
+                       "affordances": {"handle": [HANDLE_CLOSED[0], HANDLE_CLOSED[1], 0.846]}})
+    t["articulated"] = [drawer_art] + lab["articulated"]
+    door_id, bolt_id = "furnace_door", "furnace_bolt"
+    t["station_objects"] = []
+
+    cyl = {"name": "coupon", "size": COUPON, "mass": round(coupon["mass"], 4), "mu": 0.6, "faces": [2]}
+    st = []
+    st.append({"name": "open_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
+        "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
+        "pick": {"center": [HANDLE_CLOSED[0] - 0.06, HANDLE_CLOSED[1]], "half": [0.085, 0.07], "surface_z": DECK},
+        "articulated": {"dir": [-1.0, 0.0], "closed_xy": HANDLE_CLOSED, "goal_m": PULL, "over_m": 0.008, "tol_m": 0.006,
+                        "load_kg": 3.0, "retreat_m": 0.08},
+        "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
+    open_c = [coupon_drawer[0] - PULL, coupon_drawer[1]]
+    st.append({"name": "coupon_to_tray", "routine": "tasks.kit.routine:PickPlace", "cfg": {
+        "target": cyl, "pick": {"center": open_c, "half": [0.05, 0.07], "surface_z": DRAWER_C[2] - 0.031},
+        "place": {"center": TRAY_C, "half": [0.004, 0.004], "surface_z": DECK + 0.004, "drop_clear": 0.008,
+                  "item_yaw_deg": [0]},
+        "place_check": {"center": TRAY_C, "half": [0.04, 0.06], "surface_z": DECK + 0.004},
+        "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
+    st.append({"name": "close_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
+        "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
+        "pick": {"center": [HANDLE_CLOSED[0] - PULL + 0.03, HANDLE_CLOSED[1]], "half": [0.105, 0.07], "surface_z": DECK},
+        "articulated": {"dir": [1.0, 0.0], "closed_xy": [HANDLE_CLOSED[0] - PULL, HANDLE_CLOSED[1]],
+                        "goal_m": PULL - 0.004, "over_m": 0.004, "tol_m": 0.006, "load_kg": 3.0, "retreat_m": 0.08},
+        "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
+    hinged = {"axis_pt": d["axis_pt"], "axis": d["axis"], "closed": d["closed_handle"], "goal_deg": 90.0, "over_deg": 3.0,
+              "tol_deg": 6.0, "step_deg": 6.0, "min_turn_deg": 8.0, "arms": ["left", "right"], "outer": [-1.0, 0.0],
+              "side_margin_m": 0.05, "load_kg": 2.0, "retreat_m": 0.08,
+              "door": {"width": d["width"], "height": d["height"], "thick": d["thick"], "bottom_z": d["bottom_z"],
+                       "leaf_dir": d["leaf_dir"][:2]}, "tol_hi_deg": 30.0}
+    door_t = {"name": door_id, "size": [0.11, 0.014, 0.091], "mass": round(fur["parts"][door_id]["mass"], 3), "mu": 0.4,
+              "faces": [2]}
+    dpick = {"center": [d["closed_handle"][0] - 0.03, d["closed_handle"][1] + 0.06], "half": [0.09, 0.14], "surface_z": DECK}
+    st.append({"name": "open_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
+        "target": door_t, "pick": dpick, "hinged": hinged, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
+        "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
+    st.append({"name": "coupon_to_shelf", "routine": "tasks.kit.inhand:make_turn_yaw", "cfg": {
+        "target": cyl, "pick": {"center": TRAY_C, "half": [0.06, 0.08], "surface_z": DECK + 0.004},
+        "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": RACK_TOP, "drop_clear": 0.006},
+        "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
+        "turn": {"end_rgb": [47, 95, 168], "end_yaw_deg": 90, "tol_deg": 40},
+        "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
+    for (n, g), h, mo in zip(probes.items(), HOLES, mouths):
+        st.append({"name": f"seat_{n}", "routine": f"tasks.{TID}.routine:Insert", "cfg": {
+            "target": {"name": n, "size": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "mass": round(g["mass"], 4),
+                       "mu": 0.5, "faces": [2]},
+            "pick": {"center": STAND[list(probes).index(n)], "half": [0.014, 0.014], "surface_z": sf},
+            "place": {"center": mo[:2], "half": [0.002, 0.002], "surface_z": mo[2], "drop_clear": 0.004,
+                      "item_yaw_deg": [0, 90]},
+            "place_check": {"center": mo[:2], "half": [0.02, 0.02], "surface_z": mo[2]},
+            "fit": {"name": "bore", "part": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "clearance": 0.0005,
+                    "depth": h["depth"], "chamfer": 0.003, "wall": 0.0145, "base": 0.02, "symmetry_deg": 90.0,
+                    "mouth": mo, "mouth_yaw_deg": 0.0, "approach_m": 0.004, "enter_m": 0.0025, "press_over_m": 0.0005,
+                    "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.010,
+                    "grasp_correct": True},
+            "grip_depth": 0.008, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002,
+            "top_band": 0.004}})
+    near = RACK_X - COUPON[0] / 2
+    st.append({"name": "push_in", "routine": "tasks.kit.tooluse:make_tooluse", "cfg": {
+        "target": cyl, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.06, 0.08], "surface_z": RACK_TOP},
+        "place": {"center": [HEARTH_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": hearth_z},
+        "tool": {"name": "push_stick", "mode": "push", "home": {"center": PUSH_REST, "half": [0.05, 0.05], "surface_z": DECK,
+                                                               "yaw_deg": 0},
+                 "post": push["post"], "reach": 0.18, "head_t": 0.006, "head_w": 0.11, "face_pull": push["face_pull"],
+                 "face_push": push["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
+                 "lift_m": 0.06, "mass": round(push["mass"], 4), "mu": 0.6, "goal_xy": [HEARTH_X, RACK_C[1]],
+                 "search": {"center": [0.40, -0.33], "half": [0.08, 0.08], "surface_z": DECK}},
+        "retries": 2, "wide_m": 0.04, "look_height": 0.3}})
+    st.append({"name": "close_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
+        "target": door_t, "pick": {"center": [0.46, -0.02], "half": [0.10, 0.10], "surface_z": DECK},
+        "hinged": {**hinged, "goal_deg": 0.0, "over_deg": 3.0}, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
+        "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
+    bolt_t = {"name": bolt_id, "size": [0.038, 0.012, 0.014], "mass": round(fur["parts"][bolt_id]["mass"], 4), "mu": 0.4,
+              "faces": [2]}
+    kn = b["knob_free"]
+    st.append({"name": "draw_bolt", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
+        "target": bolt_t, "pick": {"center": kn[:2], "half": [0.04, 0.04], "surface_z": DECK},
+        "articulated": {"dir": b["dir"][:2], "closed_xy": kn[:2], "goal_m": b["throw"], "over_m": 0.003, "tol_m": 0.005,
+                        "load_kg": 1.0, "retreat_m": 0.08},
+        "grip_depth": 0.009, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
+    st.append({"name": "program", "routine": f"tasks.{TID}.routine:Wait", "cfg": {
+        "target": cyl, "pick": {"center": [HEARTH_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": hearth_z},
+        "wait_s": PROGRAM_S[1] + 1.0, "say": "the program runs (the work order: 15 to 25 s); the door stays shut"}})
+    st.append({"name": "draw_bolt_back", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
+        "target": bolt_t, "pick": {"center": [kn[0], kn[1] + b["dir"][1] * b["throw"]], "half": [0.04, 0.04], "surface_z": DECK},
+        "articulated": {"dir": b["dir"][:2], "closed_xy": kn[:2], "goal_m": 0.002, "over_m": 0.004, "tol_m": 0.005,
+                        "load_kg": 1.0, "retreat_m": 0.08, "close": True},
+        "grip_depth": 0.009, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
+    st.append({"name": "reopen_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
+        "target": door_t, "pick": dpick, "hinged": hinged, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
+        "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
+    st.append({"name": "rake_out", "routine": "tasks.kit.tooluse:make_tooluse", "cfg": {
+        "target": cyl, "pick": {"center": [HEARTH_X, RACK_C[1]], "half": [0.07, 0.08], "surface_z": hearth_z},
+        "place": {"center": [RACK_X + 0.002, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
+        "tool": {"name": "furnace_rake", "mode": "pull", "home": {"center": RAKE_REST, "half": [0.05, 0.05], "surface_z": DECK,
+                                                                 "yaw_deg": 0},
+                 "post": rk["post"], "reach": 0.26, "head_t": 0.004, "head_w": 0.12, "face_pull": rk["face_pull"],
+                 "face_push": rk["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
+                 "lift_m": 0.06, "mass": round(rk["mass"], 4), "mu": 0.6, "goal_xy": [RACK_X + 0.002, RACK_C[1]],
+                 "search": {"center": [0.40, -0.42], "half": [0.08, 0.08], "surface_z": DECK}},
+        "retries": 2, "wide_m": 0.04, "look_height": 0.3}})
+    for (n, g), mo, xy in zip(probes.items(), mouths, STAND):
+        st.append({"name": f"withdraw_{n}", "routine": "tasks.kit.routine:PickPlace", "cfg": {
+            "target": {"name": n, "size": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "mass": round(g["mass"], 4),
+                       "mu": 0.5, "faces": [2]},
+            "pick": {"center": mo[:2], "half": [0.014, 0.014], "surface_z": mo[2] - h["depth"]},
+            "place": {"center": xy, "half": [0.001, 0.001], "surface_z": sf, "drop_clear": 0.004, "item_yaw_deg": [0, 90]},
+            "place_check": {"center": xy, "half": [0.012, 0.012], "surface_z": sf},
+            "grip_depth": 0.007, "retries": 2, "wide_m": 0.03, "lift_m": 0.06, "look_height": 0.3, "top_band": 0.004}})
+    st.append({"name": "cool_down", "routine": f"tasks.{TID}.routine:Wait", "cfg": {
+        "target": cyl, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": RACK_TOP},
+        "wait_s": COOL_S[1] + 1.0, "say": "the coupon cools on the rack (the work order: 8 to 12 s)"}})
+    st.append({"name": "disposition", "routine": "tasks.kit.routine:PickPlace", "cfg": {
+        "target": cyl, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": RACK_TOP},
+        "place": {"center": TESTED_C, "half": [0.003, 0.003], "surface_z": DECK + 0.004, "drop_clear": 0.008,
+                  "item_yaw_deg": [90]},
+        "place_check": {"center": TESTED_C, "half": [0.06, 0.04], "surface_z": DECK + 0.004},
+        "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
+    movable = ["coupon", *probes, "push_stick", "furnace_rake"]
+    for s in st:
+        s["cfg"].setdefault("movable", [m for m in movable if m != (s["cfg"].get("target") or {}).get("name")])
+    t["routine_cfg"] = {"chain": {"stages": st, "retry": 1}}
+
+    # ---------------------------------------------------------------- gt_cfg (chain judge, tasks/kit/chainjudge.py)
+    fr = lambda c, h: {"center": [round(v, 4) for v in c], "half": h}   # noqa: E731
+    tray_reg = fr([*TRAY_C, DECK + 0.004 + COUPON[2] / 2], [0.04, 0.062, 0.03])
+    rack_reg = fr([RACK_X, RACK_C[1], RACK_TOP + COUPON[2] / 2], [0.035, 0.06, 0.02])
+    hearth_reg = fr([HEARTH_X, RACK_C[1], hearth_z + COUPON[2] / 2], [0.005, 0.01, 0.02])
+    tested_reg = fr([*TESTED_C, DECK + 0.004 + COUPON[2] / 2], [0.06, 0.04, 0.03])
+    stand_reg = lambda xy: fr([*xy, sf + PROBE["length"] / 2], [0.006, 0.006, 0.006])   # noqa: E731
+    door_open = {"kind": "joint", "machine": door_id, "joint": "hinge", "min": 1.5708}
+    door_shut = {"kind": "joint", "machine": door_id, "joint": "hinge", "max": 0.0349}
+    bolt_in = {"kind": "joint", "machine": bolt_id, "joint": "throw", "min": b["throw"] - 0.006}
+    bolt_out = {"kind": "joint", "machine": bolt_id, "joint": "throw", "max": 0.006}
+    seated = lambda n, mo: {"kind": "in_region", "object": n, "region": {   # noqa: E731
+        "center": [round(mo[0] - RACK_X, 4), round(mo[1] - RACK_C[1], 4), round(COUPON[2] / 2 - 0.025 + PROBE["length"] / 2, 4)],
+        "half": [0.003, 0.003, 0.003], "frame": "coupon"}}
+    G = []
+    G.append({"name": "drawer_open", "stage": "S1", "weight": 0.04,
+              "at": {"kind": "joint", "machine": "sample_drawer", "joint": "slide", "min": 0.09}})
+    G.append({"name": "coupon_in_tray", "stage": "S2", "weight": 0.04, "at": {"kind": "in_region", "object": "coupon", "region": tray_reg}})
+    G.append({"name": "drawer_closed", "stage": "S2b", "weight": 0.01,
+              "at": {"kind": "joint", "machine": "sample_drawer", "joint": "slide", "max": 0.015}})
+    G.append({"name": "door_open", "stage": "S3", "weight": 0.04, "at": door_open})
+    G.append({"name": "coupon_on_shelf_marked_left", "stage": "S4", "weight": 0.06,
+              "at": {"kind": "in_region", "object": "coupon", "region": rack_reg}})
+    G.append({"name": "coupon_marked_end_left", "stage": "S4", "weight": 0.01,
+              "at": {"kind": "face_up", "object": "coupon", "axis": [0, 1, 0], "toward": [0, 1, 0], "max_tilt_deg": 30}})
+    for n, mo in zip(probes, mouths):
+        G.append({"name": f"{n}_seated", "stage": "S5", "weight": 0.04, "at": seated(n, mo)})
+    G.append({"name": "coupon_in_hearth", "stage": "S6", "weight": 0.08, "at": {"kind": "in_region", "object": "coupon",
+                                                                               "region": hearth_reg}})
+    G.append({"name": "door_closed", "stage": "S7", "weight": 0.05, "at": door_shut})
+    G.append({"name": "bolt_drawn", "stage": "S8", "weight": 0.05, "at": bolt_in})
+    G.append({"name": "run_valid", "stage": "S9", "weight": 0.08,
+              "during": {"from": "bolt_drawn", "to": "program_end",
+                         "all": [door_shut, bolt_in, {"kind": "in_region", "object": "coupon", "region": hearth_reg},
+                                 *[seated(n, mo) for n, mo in zip(probes, mouths)]]}})
+    G.append({"name": "bolt_back", "stage": "S10", "weight": 0.025, "at": bolt_out})
+    G.append({"name": "door_reopened", "stage": "S10", "weight": 0.025, "at": door_open})
+    G.append({"name": "coupon_raked_onto_rack", "stage": "S11", "weight": 0.10,
+              "at": {"kind": "in_region", "object": "coupon", "region": rack_reg},
+              "checks": [{"name": "rake_home", "kind": "tool_home", "object": "furnace_rake",
+                          "region": {"center": [*RAKE_REST, DECK], "half": [0.03, 0.03, 0.02]}, "yaw_deg": 0,
+                          "yaw_tol_deg": 12, "max_tilt_deg": 8, "grip_at": [0.0, 0.0, 0.108]}]})
+    for n, xy in zip(probes, STAND):
+        G.append({"name": f"{n}_in_stand", "stage": "S12", "weight": 0.03, "at": {"kind": "in_region", "object": n,
+                                                                                  "region": stand_reg(xy)}})
+    G.append({"name": "cooled", "stage": "S13", "weight": 0.05, "at": {"kind": "temp", "body": "coupon", "below_c": 60}})
+    G.append({"name": "coupon_dispositioned", "stage": "S14", "weight": 0.13,
+              "at": {"kind": "in_region", "object": "coupon", "region": tested_reg},
+              "checks": [{"name": "in_tested_cell", "kind": "in_region", "object": "coupon", "region": tested_reg},
+                         {"name": "at_rest", "kind": "at_rest", "object": "coupon"},
+                         {"name": "released", "kind": "released", "object": "coupon"}]})
+    t["gt_cfg"] = {"goals": G, "trace_dt_s": 0.2, "chain": {
+        "stages": {"S1": {"style": "X"}, "S2": {"style": "P"}, "S2b": {"style": "X", "required": False, "on_fail": "indep"},
+                   "S3": {"style": "X"}, "S4": {"style": "P"}, "S5": {"style": "I", "on_fail": "degrades"},
+                   "S6": {"style": "X"}, "S7": {"style": "X"}, "S8": {"style": "X"},
+                   "S9": {"style": "X", "on_fail": "degrades"}, "S10": {"style": "X", "ordered": True},
+                   "S11": {"style": "H"}, "S12": {"style": "I"}, "S13": {"style": "H", "on_fail": "indep"},
+                   "S14": {"style": "R"}},
+        "state": {"ambient_c": 20, "t_touch_c": 60,
+                  "program": {"start": "bolt_drawn", "length_s": PROGRAM_S, "setpoint_c": 900, "heat_tau_s": 2.0},
+                  "furnace": {"region": {"center": fi["chamber"]["center"], "half": fi["chamber"]["half"]},
+                              "closed": [door_shut, bolt_in]},
+                  "cool_s": COOL_S,
+                  "bodies": {"coupon": {"half": [v / 2 for v in COUPON]},
+                             **{n: {"half": [PROBE["sec"] / 2, PROBE["sec"] / 2, PROBE["length"] / 2],
+                                    "hot_center": [0, 0, -PROBE["hub_h"] / 2],
+                                    "hot_half": [PROBE["sec"] / 2, PROBE["sec"] / 2, (PROBE["length"] - PROBE["hub_h"]) / 2]}
+                                for n in probes}}},
+        "hot": {"allowed": ["furnace_rake", "push_stick"], "pad_m": 0.010, "margin_m": 0.003, "finger_axis": 1}}}
+    # ---------------------------------------------------------------- authored stage starts (families.md section 3)
+    import math as _m
+    def rot(p, c, deg):   # rotate p about c (z axis) by deg
+        a = _m.radians(deg); dx, dy = p[0] - c[0], p[1] - c[1]
+        return [round(c[0] + dx * _m.cos(a) - dy * _m.sin(a), 5), round(c[1] + dx * _m.sin(a) + dy * _m.cos(a), 5), p[2]]
+    door_open_at = rot(d["at"], d["axis_pt"], 90.0 * d["axis"][2])
+    on_rack = [RACK_X, RACK_C[1], round(RACK_TOP + COUPON[2] / 2 + 0.0005, 4)]
+    in_hearth = [HEARTH_X, RACK_C[1], round(hearth_z + COUPON[2] / 2 + 0.0005, 4)]
+    probe_rel = lambda cz: {n: {"at": [round(m["dx"], 4), round(m["dy"], 4),   # noqa: E731  (rel: z is absolute)
+                                       round(cz - 0.0005 + COUPON[2] / 2 - 0.025 + PROBE["length"] / 2 + 0.0003, 4)],
+                                "rel": "coupon", "yaw_deg": 0} for n, m in zip(probes, coupon["mouths"])}
+    bolt_eng = [b["free_at"][0], round(b["free_at"][1] + b["dir"][1] * b["throw"], 5), b["free_at"][2]]
+    t["conditions"] = ["nominal", "start:K1", "start:K6", "start:K10"]
+    t["backend"] = {c: "isaac" for c in t["conditions"]}
+    t["layout"]["conditions"] = {
+        "start:K1": {"items": {}},
+        "start:K6": {"items": {"coupon": {"at": on_rack, "yaw_deg": 0, "rel": None, "jitter_xy": [0.001, 0.001],
+                                          "jitter_yaw_deg": 1},
+                               door_id: {"at": door_open_at, "yaw_deg": -90.0}, **probe_rel(on_rack[2])}},
+        "start:K10": {"items": {"coupon": {"at": in_hearth, "yaw_deg": 0, "rel": None, "jitter_xy": [0.002, 0.002],
+                                           "jitter_yaw_deg": 1},
+                                bolt_id: {"at": bolt_eng, "yaw_deg": 0}, **probe_rel(in_hearth[2])}}}
+    t["gt_cfg"]["chain"]["starts"] = {
+        "start:K1": {"stage": "S1", "to": "S5", "routine_from": "open_drawer", "routine_to": f"seat_{list(probes)[-1]}", "harvested_from": [],
+                     "note": "head segment: the episode start, stages S1-S5"},
+        "start:K6": {"stage": "S6", "to": "S9", "routine_from": "push_in", "routine_to": "program", "settle_s": 0.5,
+                     "harvested_from": [], "note": "AUTHORED (not yet harvested): coupon on the shelf marked end left, "
+                     "three probes seated, door open 90 deg; harvest from the first full-chain runs replaces it"},
+        "start:K10": {"stage": "S10", "to": "S14", "routine_from": "draw_bolt_back", "settle_s": 0.5,
+                      "state": {"program": "done", "T": {"coupon": 700, **{n: 700 for n in probes}}},
+                      "harvested_from": [], "note": "AUTHORED (not yet harvested): program done, coupon hot in the "
+                      "hearth with its probes, door shut and bolted"}}
+    t.pop("articulated_note", None)
+    (out / "task.json").write_text(json.dumps(t, indent=1) + "\n")
+    (out / "__init__.py").write_text(f'"""{TID} chain 1A: storage-material coupon thermal cycle (tasks/{TID}/task.json)."""\n')
+    (out / "gt.py").write_text(f'"""{TID} referee: the L13 chain judge (tasks/kit/chainjudge.py): weighted stages, the run-valid held\n'
+                               'condition, the program / temperature state model, the hot-contact rule."""\n'
+                               "from tasks.kit.chainjudge import score  # noqa: F401\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
