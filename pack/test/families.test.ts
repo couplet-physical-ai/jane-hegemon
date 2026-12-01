@@ -42,3 +42,29 @@ test("per-family K, F, O and the Era-1 line; aggregates only, Veil-clean", () =>
   assert.deepEqual(veilHits("jane/x.md", text), []);
   assert.deepEqual(veilHits("jane/x.md", Object.values(FAMILIES).join("\n")), []);
 });
+
+test("L13 chain judge: the long-chains section only with stage-credit rows; aggregates only", async () => {
+  const { chainsSummary } = await import("../families.ts");
+  const runs = [r("T501/nominal/reg", 1, "known"), r("T911/nominal/reg", 0, "first_time")];
+  const before = era2Dossier(runs, exam).join("\n");
+  assert.doesNotMatch(before, /Long chains/);
+  assert.equal(chainsSummary(runs), null);
+  const m = (credit: number, success: number, start: number, pass: string, ff: number | null) =>
+    ({ stage_credit: credit, chain_success: success, run_score: 0.5 * credit + 0.5 * success, stage_start: start,
+      stage_pass: pass, stage_style: "XXH", stage_first_failed: ff });
+  const chain = [
+    { ...r("T913/nominal/reg", 0, "first_time"), metrics: m(0.6, 0, 1, "1,1,0", 3) },
+    { ...r("T913/nominal/reg", 1, "first_time", 1), metrics: m(1, 1, 1, "1,1,1", null) },
+    { ...r("T913/start:K2/reg", 0, "first_time"), metrics: { ...m(0.5, 0, 2, "1,0", 2), chain_success: undefined } },
+  ] as unknown as RunScore[];
+  const c = chainsSummary([...runs, ...chain])!;
+  assert.equal(c.full, 2);
+  assert.equal(c.starts, 1);
+  assert.equal(c.stageCredit, 0.8);
+  assert.equal(c.chainSuccess, 0.5);
+  assert.equal(c.runScore, 0.65);
+  const text = era2Dossier([...runs, ...chain], exam).join("\n");
+  assert.match(text, /## Long chains: stage credit/);
+  assert.match(text, /\| hot handling \| 2 \| 0\.500 \|/);
+  assert.deepEqual(veilHits("jane/x.md", text), []);
+});
