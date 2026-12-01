@@ -12,7 +12,7 @@ import tasks.kit as K
 from tasks.kit import matlab_gauge as G
 
 REPO = Path(__file__).resolve().parents[3]
-SINGLES = ["T1310", "T1311", "T1312", "T1313", "T1314", "T1316"]
+SINGLES = ["T1310", "T1311", "T1312", "T1313", "T1314", "T1315", "T1316"]
 OFFS = (16, 17, 18, 19)
 CHECK_KINDS = {"in_region", "upright", "at_rest", "released", "left_start", "not_moved", "joint", "face_up", "in_slot",
                "pieces_in", "pieces_out", "tool_home", "wiped", "not_lifted"}
@@ -105,7 +105,7 @@ class Packages(unittest.TestCase):
         for tid in SINGLES:
             t = K.load(REPO / "tasks" / tid)
             rc = t["routine_cfg"]
-            steps = [s["cfg"] for s in rc["chain"]["stages"]] if rc.get("chain") else rc["steps"]
+            steps = ([s["cfg"] for s in rc["chain"]["stages"]] if rc.get("chain") else rc.get("steps") or [rc])
             items = t["layout"]["items"]
             for s in steps:
                 self.assertIn(s["target"]["name"], items, tid)
