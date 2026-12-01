@@ -119,7 +119,7 @@ def asset_facts(device: str, lab: Path | None = None) -> dict:
         M = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default()) * RT
         return [[M[j][i] for j in range(4)] for i in range(4)]   # Gf is row-vector: transpose to column convention
 
-    links, joints, affs, limits, colliders = {}, {}, {}, [], []
+    links, joints, affs, limits, colliders, link_ops = {}, {}, {}, [], [], {}
     for p in Usd.PrimRange(root):
         rel = str(p.GetPath())[len(rp) + 1:]
         for a in p.GetAttributes():
@@ -132,6 +132,7 @@ def asset_facts(device: str, lab: Path | None = None) -> dict:
         if p.HasAPI(UsdPhysics.RigidBodyAPI):
             m = UsdPhysics.MassAPI(p).GetMassAttr().Get() if p.HasAPI(UsdPhysics.MassAPI) else None
             links[rel] = {"mass": float(m) if m else None, "T": local_T(p)}
+            link_ops[rel] = [str(n) for n in UsdGeom.Xformable(p).GetXformOpOrderAttr().Get() or []]
         if p.IsA(UsdPhysics.Joint):
             J = UsdPhysics.Joint(p)
             b0 = [str(t) for t in J.GetBody0Rel().GetTargets()]
@@ -148,7 +149,12 @@ def asset_facts(device: str, lab: Path | None = None) -> dict:
                 from pxr import Gf  # noqa: PLC0415
                 v = Gf.Rotation(q if q is not None else Gf.Quatf(1, 0, 0, 0)).TransformDir(Gf.Vec3d(*e))
                 ax = [sum(R0[i][k] * v[k] for k in range(3)) for i in range(3)]
-            joints[p.GetName()] = {"type": kind, "axis": ax,
+            anchor = None
+            if b0:
+                lp = J.GetLocalPos0Attr().Get() or (0, 0, 0)
+                R0a = local_T(st.GetPrimAtPath(b0[0]))
+                anchor = [sum(R0a[i][k] * float(lp[k]) for k in range(3)) + R0a[i][3] for i in range(3)]
+            joints[p.GetName()] = {"type": kind, "axis": ax, "anchor": anchor,
                                    "body0": b0[0][len(rp) + 1:] if b0 else None, "body1": b1[0][len(rp) + 1:] if b1 else None}
         if p.GetName().startswith("aff_"):
             T = local_T(p)
@@ -161,7 +167,7 @@ def asset_facts(device: str, lab: Path | None = None) -> dict:
     info = dict(root.GetCustomDataByKey("exowatt") or {})
     attrs = {a.GetName()[len("exowatt:"):]: str(a.GetTypeName()) for a in root.GetAttributes()
              if a.GetName().startswith("exowatt:")}
-    return {"device": device, "attrs": attrs, "root": rp, "file": str(f), "sha256": sha256(f), "customdata_id": info.get("id"),
+    return {"device": device, "attrs": attrs, "link_ops": link_ops, "root": rp, "file": str(f), "sha256": sha256(f), "customdata_id": info.get("id"),
             "state_api": sorted(json.loads(info["state_api"])) if info.get("state_api") else [],
             "geometry": dict(info.get("geometry") or {}), "links": links, "joints": joints, "affordances": affs,
             "limits": limits, "colliders": colliders}
@@ -225,24 +231,45 @@ def author(stage, task: dict, tdir: Path, lab: Path | None = None) -> list[str]:
 
 
 def start_pose(layer, rp: str, facts: dict, joint: str, q: float) -> None:
-    """A start opening: the moving link's pose moved by q along its prismatic joint's axis (asset frame)."""
-    from pxr import Gf, Sdf  # noqa: PLC0415
+    """A start opening as the moving link's pose (the lab assets are maximal-coordinate bodies: a joint-state attribute
+    would be ignored). Prismatic: moved by q (m) along the joint axis; revolute: turned by q (rad) about the joint axis
+    through its anchor (body0's localPos0). Asset frame; the link must be a direct child of the asset root."""
+    from pxr import Gf, Sdf, Usd, UsdGeom  # noqa: PLC0415
 
     j = facts["joints"].get(joint)
     if not j:
         raise ValueError(f"labdev start: no joint {joint!r} ({sorted(facts['joints'])})")
-    if j["type"] != "prismatic":
-        raise ValueError(f"labdev start: {joint!r} is {j['type']}: only prismatic start openings are authored")
+    if j["type"] not in ("prismatic", "revolute"):
+        raise ValueError(f"labdev start: {joint!r} is {j['type']}")
     link = j["body1"]
-    T = facts["links"][link]["T"]
-    # the link prim is a direct child of the root in these assets: its translate is in the root (asset) frame
     if "/" in link:
         raise ValueError(f"labdev start: {link!r} is not a direct child of the asset root")
-    p = [T[i][3] + q * j["axis"][i] for i in range(3)]
+    T = facts["links"][link]["T"]
     spec = Sdf.CreatePrimInLayer(layer, f"{rp}/{link}")
     spec.specifier = Sdf.SpecifierOver
+    if j["type"] == "prismatic":
+        p = [T[i][3] + q * j["axis"][i] for i in range(3)]
+        a = spec.attributes.get("xformOp:translate") or Sdf.AttributeSpec(spec, "xformOp:translate", Sdf.ValueTypeNames.Double3)
+        a.default = Gf.Vec3d(*p)
+        return
+    ops = facts["link_ops"][link]
+    if not set(ops) <= {"xformOp:translate", "xformOp:orient"}:
+        raise ValueError(f"labdev start: {link!r} has xform ops {ops}: only translate / orient links are turned")
+    ax = Gf.Vec3d(*j["axis"]).GetNormalized()
+    Rq = Gf.Rotation(ax, math.degrees(q))
+    anchor = Gf.Vec3d(*j["anchor"])
+    p_link = Gf.Vec3d(T[0][3], T[1][3], T[2][3])
+    p_new = anchor + Rq.TransformDir(p_link - anchor)
+    R_link = Gf.Matrix3d(*[T[r][c] for c in range(3) for r in range(3)])   # Gf row-vector: rows = transposed columns
+    rot_link = Gf.Matrix4d().SetRotate(R_link).ExtractRotation()
+    q_new = (rot_link * Rq).GetQuat()   # Gf composes left to right: the link's rotation, then the turn
     a = spec.attributes.get("xformOp:translate") or Sdf.AttributeSpec(spec, "xformOp:translate", Sdf.ValueTypeNames.Double3)
-    a.default = Gf.Vec3d(*p)
+    a.default = p_new
+    o = spec.attributes.get("xformOp:orient") or Sdf.AttributeSpec(spec, "xformOp:orient", Sdf.ValueTypeNames.Quatf)
+    o.default = Gf.Quatf(q_new.GetReal(), Gf.Vec3f(q_new.GetImaginary()))
+    order = spec.attributes.get("xformOpOrder") or Sdf.AttributeSpec(spec, "xformOpOrder", Sdf.ValueTypeNames.TokenArray,
+                                                                    Sdf.VariabilityUniform)
+    order.default = ["xformOp:translate", "xformOp:orient"]
 
 
 def set_state(layer, rp: str, name: str, value, type_name: str | None = None) -> None:
@@ -349,3 +376,40 @@ def gt_ok(bench, c: dict, cache: dict, pose=None):
         return state_ok(st, c), {"attr": c["attr"], "value": st.get(c["attr"])}
     dev = {"labdev_balance": "bench_scale_ne", "labdev_furnace_run": "furnace_carbolite", "labdev_caliper": "digital_caliper"}[kind]
     return module(dev).gt_ok(ms[c.get("machine", dev)], c, pose, cache)
+
+
+# ------------------------------------------------------------------------------------------------ chain-judge trace hooks
+# The chain judge (tasks.kit.chainjudge, lot L0) samples prop poses and machine JOINTS every 0.2 s; a device's readings
+# and controller state are machine STATE (machine.list "state"). These three functions are what it needs to latch a
+# goal on device state ({"kind": "labdev_state", "machine": m, "attr": a, eq | in | min/max} as a goal's `at` or a
+# `during` predicate) and to take a record's reading from state ({"state": "m/attr", "at_goal": g} beside "joint").
+def state_pairs(preds) -> set:
+    """{(machine, attr)} named by labdev_state predicates and by {"state": "m/attr"} record readings."""
+    out = set()
+    for p in preds or []:
+        if not isinstance(p, dict):
+            continue
+        if p.get("kind") == "labdev_state":
+            out.add((p["machine"], p["attr"]))
+        if "/" in str(p.get("state") or ""):
+            out.add(tuple(p["state"].split("/", 1)))
+    return out
+
+
+def sample_state(ms: dict, pairs) -> dict:
+    """{"m/attr": value} from one machine.list read ({id: entry}) for the trace sample's `state` block."""
+    out = {}
+    for m, a in sorted(pairs):
+        v = ((ms.get(m) or {}).get("state") or {}).get(a)
+        if v is not None:
+            out[f"{m}/{a}"] = round(float(v), 6) if isinstance(v, float) else v
+    return out
+
+
+def at_state_ok(sample: dict, at: dict) -> bool:
+    """A labdev_state predicate on one trace sample (sample["state"] from sample_state); unread = not reached."""
+    k = f"{at['machine']}/{at['attr']}"
+    st = sample.get("state") or {}
+    if k not in st:
+        return False
+    return state_ok({at["attr"]: st[k]}, at)

@@ -19,7 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]   # the repo
 LABDEV = [{"device": "bench_scale_ne", "at": [0.55, 0.80, 0.80], "yaw_deg": 180, "start": {"door_top_slide": -0.12}},
           {"device": "digital_caliper", "at": [0.40, -0.85, 0.80], "start": {"slide": 0.0500}},
-          {"device": "furnace_carbolite", "at": [1.60, 1.40, 0.0], "yaw_deg": 180, "state": {"time_scale": 600.0}}]
+          {"device": "furnace_carbolite", "at": [1.60, 1.40, 0.0], "yaw_deg": 180, "start": {"rocker_pivot": -0.435},
+           "state": {"time_scale": 600.0}}]   # switched on at t = 0 (the rocker's ON stop): the client starts a program
 CUBES = {"weight_cube": [1.365, 1.40, 0.3855], "gauge_cube": [0.42502, -0.885, 0.8255]}
 PART = '''
 # L3 probe loads (jh-l13-suite-l3): 50.0 mm cubes, 0.300 kg each (2400 kg/m3, dense refractory class).
@@ -33,7 +34,8 @@ part "{name}" {{
 CHECKS = [{"name": "l3_weighed", "kind": "labdev_balance", "objects": ["weight_cube"], "truth_g": 300.0, "tol_g": 0.05,
            "stable": True, "doors_closed": False},
           {"name": "l3_measured", "kind": "labdev_caliper", "object": "gauge_cube", "truth_mm": 50.0, "tol_mm": 0.2},
-          {"name": "l3_furnace_idle", "kind": "labdev_furnace_run", "program_state": ["off"], "door_closed": True, "power": False},
+          {"name": "l3_furnace_done", "kind": "labdev_furnace_run", "program_state": ["end"], "door_closed": True, "power": True,
+           "setpoint_c": 300.0, "min_chamber_c": 250.0},
           {"name": "l3_furnace_ts", "kind": "labdev_state", "machine": "furnace_carbolite", "attr": "time_scale", "eq": 600.0}]
 
 

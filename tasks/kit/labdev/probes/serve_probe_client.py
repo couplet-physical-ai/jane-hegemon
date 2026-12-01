@@ -59,6 +59,9 @@ for i in range(n):
     if i == int(1.0 / 0.2):   # at 1 s: the furnace's software inputs (time scale, setpoint shortcut)
         R("machine.set", id="furnace_carbolite", name="time_scale", value=600.0)
         R("machine.set", id="furnace_carbolite", name="setpoint_c", value=300.0)
+        R("machine.set", id="furnace_carbolite", name="timer_min", value=20.0)
+        R("machine.set", id="furnace_carbolite", name="command", value="timer_start")
+        rows[-1]["event"] = "furnace: SP 300, timer 20 min, timer_start (time scale 600)"
     if i == int(2.0 / 0.2):   # at 2 s: the 300 g cube handed from the hearth onto the pan (teleport, 2 mm above; v = 0)
         Sw = np.asarray(Pose.from_list(b.description.stage_from_world).matrix, float)
         p = np.linalg.inv(Sw) @ np.array([0.57825, 0.80, 0.893 + 0.025 + 0.002, 1.0])

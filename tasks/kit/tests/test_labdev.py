@@ -165,6 +165,23 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(set(LD.KINDS), {"labdev_state", "labdev_balance", "labdev_furnace_run", "labdev_caliper"})
 
 
+class TraceHooks(unittest.TestCase):
+    def test_pairs_sample_pred(self):
+        preds = [{"kind": "labdev_state", "machine": "furnace_carbolite", "attr": "program_state", "eq": "end"},
+                 {"kind": "joint", "machine": "furnace_carbolite", "joint": "door_lift", "max": 0.005},
+                 {"state": "bench_scale_ne/reading_g", "at_goal": "weighed"}]
+        pairs = C.state_pairs(preds)
+        self.assertEqual(pairs, {("furnace_carbolite", "program_state"), ("bench_scale_ne", "reading_g")})
+        ms = {"furnace_carbolite": {"state": {"program_state": "end", "door_open": False}},
+              "bench_scale_ne": {"state": {"reading_g": 300.0004}}}
+        smp = {"state": C.sample_state(ms, pairs)}
+        self.assertEqual(smp["state"], {"bench_scale_ne/reading_g": 300.0004, "furnace_carbolite/program_state": "end"})
+        self.assertTrue(C.at_state_ok(smp, preds[0]))
+        self.assertFalse(C.at_state_ok({"state": {}}, preds[0]))   # unread = not reached
+        self.assertTrue(C.at_state_ok(smp, {"kind": "labdev_state", "machine": "bench_scale_ne", "attr": "reading_g",
+                                            "min": 299.95, "max": 300.05}))
+
+
 @unittest.skipUnless(HAVE_PXR and HAVE_LAB, "needs pxr (the Orb venv) and the lab pin")
 class Build(unittest.TestCase):
     """Compose each device as tasks.kit.build would, from a temp package dir; open the written layer from disk."""
@@ -224,6 +241,26 @@ class Build(unittest.TestCase):
                 self.assertEqual(str(a.GetTypeName()), "float")
                 self.assertAlmostEqual(a.Get(), 0.0001, places=7)
                 self.assertTrue(st.GetPrimAtPath(f"/World/Devices/{dev}_at/stand_plate").HasAPI(UsdPhysics.CollisionAPI))
+
+    def test_revolute_start(self):
+        from pxr import Gf, Usd, UsdGeom
+        spec = {"device": "furnace_carbolite", "at": [0.9, 0.2, 0.30], "yaw_deg": 180, "start": {"rocker_pivot": -0.435}}
+        d, task, st = self.build(spec)
+        rp = C.root_path("furnace_carbolite")
+        f = C.asset_facts("furnace_carbolite")
+        jj = f["joints"]["rocker_pivot"]
+        body = UsdGeom.Xformable(st.GetPrimAtPath(f"{rp}/body")).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        rock = UsdGeom.Xformable(st.GetPrimAtPath(f"{rp}/rocker")).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        rel = rock * body.GetInverse()                     # the rocker in the body frame (Gf row vectors)
+        ang = Gf.Rotation(rel.ExtractRotation())
+        axis = Gf.Vec3d(*jj["axis"])
+        self.assertAlmostEqual(abs(ang.GetAngle()), math.degrees(0.435), places=3)
+        self.assertAlmostEqual(abs(Gf.Dot(ang.GetAxis(), axis)), 1.0, places=6)
+        signed = ang.GetAngle() * (1 if Gf.Dot(ang.GetAxis(), axis) > 0 else -1)
+        self.assertAlmostEqual(math.radians(signed), -0.435, places=5)   # the joint's own sign convention
+        # the pivot (anchor) did not move
+        anchor_w = body.Transform(Gf.Vec3d(*jj["anchor"]))
+        self.assertLess((rock.ExtractTranslation() - anchor_w).GetLength(), 1e-6)
 
     def test_overlap_refused(self):
         from pxr import Gf, Usd, UsdGeom, UsdPhysics
