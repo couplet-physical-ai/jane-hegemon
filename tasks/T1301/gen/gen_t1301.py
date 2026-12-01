@@ -259,7 +259,7 @@ def main(argv=None) -> int:
         "place": {"center": TRAY_C, "half": [0.004, 0.004], "surface_z": DECK + 0.004, "drop_clear": 0.008,
                   "item_yaw_deg": [0, 180]},
         "place_check": {"center": TRAY_C, "half": [0.075, 0.05], "surface_z": DECK + 0.004},
-        "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
+        "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.1, "look_height": 0.3}})
     st.append({"name": "close_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
         "pick": {"center": [HANDLE_CLOSED[0] - PULL + 0.03, HANDLE_CLOSED[1]], "half": [0.105, 0.07], "surface_z": DECK},
@@ -282,7 +282,7 @@ def main(argv=None) -> int:
         "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": RACK_TOP, "drop_clear": 0.006},
         "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
         "turn": {"end_rgb": [184, 50, 42], "end_yaw_deg": 90, "tol_deg": 40},
-        "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
+        "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.1, "look_height": 0.3}})
     for (n, g), h, mo in zip(probes.items(), HOLES, mouths):
         st.append({"name": f"seat_{n}", "routine": f"tasks.{TID}.routine:Insert", "cfg": {
             "target": {"name": n, "size": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "mass": round(g["mass"], 4),
@@ -369,7 +369,7 @@ def main(argv=None) -> int:
         "place": {"center": TESTED_C, "half": [0.003, 0.003], "surface_z": DECK + 0.004, "drop_clear": 0.008,
                   "item_yaw_deg": [0, 180]},
         "place_check": {"center": TESTED_C, "half": [0.06, 0.04], "surface_z": DECK + 0.004},
-        "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
+        "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.1, "look_height": 0.3}})
     movable = ["coupon", *probes, "push_stick", "furnace_rake"]
     for s in st:
         s["cfg"].setdefault("movable", [m for m in movable if m != (s["cfg"].get("target") or {}).get("name")])

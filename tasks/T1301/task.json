@@ -379,9 +379,9 @@
        ],
        "surface_z": 0.79
       },
-      "grip_depth": 0.022,
+      "grip_depth": 0.04,
       "retries": 2,
-      "wide_m": 0.03,
+      "wide_m": 0.05,
       "lift_m": 0.1,
       "look_height": 0.3,
       "movable": [
@@ -599,9 +599,9 @@
        "end_yaw_deg": 90,
        "tol_deg": 40
       },
-      "grip_depth": 0.022,
+      "grip_depth": 0.04,
       "retries": 2,
-      "wide_m": 0.03,
+      "wide_m": 0.05,
       "lift_m": 0.1,
       "look_height": 0.3,
       "movable": [
@@ -1889,9 +1889,9 @@
        ],
        "surface_z": 0.79
       },
-      "grip_depth": 0.022,
+      "grip_depth": 0.04,
       "retries": 2,
-      "wide_m": 0.03,
+      "wide_m": 0.05,
       "lift_m": 0.1,
       "look_height": 0.3,
       "movable": [
