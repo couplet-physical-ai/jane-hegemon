@@ -37,6 +37,10 @@ task.json (family 9's `gt_cfg.goals`, plus):
   once latched it stays latched. A required stage that never latches and `blocks` stops every later stage; one that
   `degrades` / is `indep` lets later stages latch from the last latched time. Credit-only stages (required false) never
   move the reference time.
+- **Minimum dwell** (lot L0b): `dwell_s` on a goal (or on its `at`) = the goal latches only when its predicate has
+  held on EVERY trace sample of one run that began at or after the reference time and lasted >= dwell_s; the latch
+  time is the dwell's end; one false sample restarts the run (chain 2's gauge seat: `"dwell_s": 1.0`). Plain `at`
+  goals only; a start predicate is still one settled sample.
 - **Goal reached** = latched + its end `checks` hold (read from the world after the settle, as family 9).
 - **Stage credit** c_k = the share of stage k's goals reached; a hot contact in stage k sets c_k = 0. **credit** =
   sum of w_k c_k over the stages the cell runs (weights renormalized to the window). **success** (the task's ordinary
@@ -44,12 +48,20 @@ task.json (family 9's `gt_cfg.goals`, plus):
 - **State model** (judge state; no heat transfer exists in the lab): the program starts when its `start` goal latches
   and runs `length_s` (a seed band: a fixed wait cannot be memorized); a listed body inside the furnace region with the
   furnace `closed` heats toward the setpoint while the program runs, keeps its heat inside after it, and cools toward
-  ambient outside (time constant from `cool_s`). `at` kinds added: `program` {is: running | done | not_started},
+  ambient outside (time constant from `cool_s`). **Furnace-cool phase** (lot L0b, opt-in: `program.furnace_cool:
+  true` + `program.furnace_cool_s` [lo, hi], compressed and labelled, `program.furnace_cool_label`): after the program
+  the SHUT furnace and its load cool toward ambient so that setpoint -> t_touch takes furnace_cool_s; a body below
+  t_touch is no longer hot (hand unload allowed); opened early, a body still in the open chamber keeps its
+  temperature (it stays hot until it is out on its support, where it air-cools with `cool_s`); `state.summary` adds
+  `furnace_cool {cool_s, tau_s, label}` and `cooled_at {body: t}`. Without it (chain 1A: rake out hot) nothing
+  changes. `at` kinds added: `program` {is: running | done | not_started},
   `temp` {body, below_c | above_c}.
 - **hot_contact**: the monitor also samples both hands (TCP pose + opening) at 10 Hz; a finger point within pad_m +
   margin_m (3 mm) of a body whose T > t_touch (its `hot_*` box when given: a probe's hub stays touchable) is a hot
   contact: it fails the stage in progress and chain success. Tools (rake head, tong tips), racks and setters touching a
   hot body are not hand contacts and are never counted. Nothing is stopped, slowed or limited: the judge only reads.
+  `hot_contact.axis_check` (report-only, where hands were sampled): which TCP axis really straddles a grasped state
+  body, against the configured `finger_axis` (`axis_check()`).
 - **Start check** (authored stage starts, `start:K<j>`): the start predicate = the end predicate of stage j-1 (its goals'
   `at` and pose checks) + the start's `extra`, evaluated on the first trace sample at or after settle_s (0.5 s). Not
   satisfied = the cell is INVALID (stage/lanes.py invalid_reason "stage start not satisfied"), never a loss. A start
@@ -77,6 +89,8 @@ SETTLE_S = 0.5
 AMBIENT_C = 20.0
 T_TOUCH_C = 60.0
 START_INVALID = "stage start not satisfied"
+FCOOL_LABEL = ("compressed furnace cool (judge state model, no heat transfer in the lab): the shut furnace and its "
+               "load fall from the setpoint to t_touch in furnace_cool_s sim seconds; a real furnace takes hours")
 
 
 # ------------------------------------------------------------------------------------------------ config (pure)
@@ -257,6 +271,14 @@ class State:
         span = max(1e-6, (self.setpoint - self.amb) / max(1e-6, self.t_touch - self.amb))
         self.cool_tau = cool / math.log(span) if span > 1.0 else cool
         self.cool_s = cool
+        # the furnace-cool phase (opt-in): after the program the SHUT furnace and its load cool toward ambient so that
+        # setpoint -> t_touch takes furnace_cool_s (a seed band; compressed, labelled in the card and the summary)
+        self.fcool = bool(p.get("furnace_cool") or p.get("furnace_cool_s") is not None)
+        self.fcool_s = (_band(p["furnace_cool_s"], _rng(kit, "furnace_cool")) if p.get("furnace_cool_s") is not None
+                        else None)
+        self.fcool_tau = ((self.fcool_s / math.log(span) if span > 1.0 else self.fcool_s)
+                          if self.fcool_s is not None else None)
+        self.fcool_label = str(p.get("furnace_cool_label") or FCOOL_LABEL)
         self.bodies = dict(s.get("bodies") or {})
         self.trace = trace
         self.kit = kit
@@ -283,7 +305,8 @@ class State:
             return "not_started"
         return "running" if t < self.end else "done"
 
-    def _inside(self, snap: dict, b: str) -> bool:
+    def _in_chamber(self, snap: dict, b: str) -> bool:
+        """The body is inside the furnace region (door open or shut)."""
         fur = self.cfg.get("furnace") or {}
         reg = fur.get("region")
         q = (snap.get("obj") or {}).get(b)
@@ -292,9 +315,15 @@ class State:
         fr = reg.get("frame")
         if fr and (snap.get("obj") or {}).get(fr) is None:
             return False
-        if not M._in_region(q[:3], reg, (snap.get("obj") or {}).get(fr) if fr else None):
-            return False
+        return bool(M._in_region(q[:3], reg, (snap.get("obj") or {}).get(fr) if fr else None))
+
+    def _closed(self, snap: dict) -> bool:
+        fur = self.cfg.get("furnace") or {}
         return all(bool(M.at_ok(p, snap, self.kit)) for p in fur.get("closed") or [])
+
+    def _inside(self, snap: dict, b: str) -> bool:
+        """Inside the furnace region with the furnace closed (every `closed` predicate true)."""
+        return self._in_chamber(snap, b) and self._closed(snap)
 
     def temps(self) -> dict:
         """{body: [(t, T)]} at every trace sample (computed once per program start)."""
@@ -306,13 +335,21 @@ class State:
         for snap in self.trace:
             t = float(snap.get("t", 0.0))
             dt = 0.0 if t_prev is None else max(0.0, t - t_prev)
+            running = self.start is not None and self.start <= t < self.end
+            done = self.start is not None and t >= self.end
+            closed = self._closed(snap) if self.bodies else False
             for b in self.bodies:
-                inside = self._inside(snap, b)
-                running = self.start is not None and self.start <= t < self.end
+                chamber = self._in_chamber(snap, b)
+                inside = chamber and closed
                 if inside and running:
                     target, tau = self.setpoint, self.heat_tau
+                elif inside and done and self.fcool_tau is not None:
+                    target, tau = self.amb, self.fcool_tau    # the furnace-cool phase: shut furnace and load cool
                 elif inside:
-                    target, tau = Tc[b], math.inf     # the closed furnace keeps its heat after the program
+                    target, tau = Tc[b], math.inf     # the closed furnace keeps its heat (before / after the program)
+                elif chamber and self.fcool:
+                    target, tau = Tc[b], math.inf     # furnace-cool chain, opened early: the open hot chamber keeps
+                    #                                   its load hot (no cooling until it is out on its support)
                 else:
                     target, tau = self.amb, self.cool_tau
                 if dt > 0 and tau != math.inf:
@@ -332,12 +369,29 @@ class State:
             v = Tv
         return v
 
+    def cooled_at(self) -> dict:
+        """{body: the first trace time its T fell to t_touch or below after being above it} (None = never)."""
+        out = {}
+        for b, ser in self.temps().items():
+            hot, at = self.T0.get(b, self.amb) > self.t_touch, None
+            for t, Tv in ser:
+                if Tv > self.t_touch:
+                    hot, at = True, None
+                elif hot and at is None:
+                    at = t
+            out[b] = _r(at)
+        return out
+
     def summary(self) -> dict:
-        return {"program": {"start": _r(self.start), "end": _r(self.end), "length_s": _r(self.length),
-                            "done_at_boot": self.done_at_boot},
-                "peak_c": {b: _r(max([v for _, v in ser] or [self.T0.get(b, self.amb)]))
-                           for b, ser in self.temps().items()},
-                "t_touch_c": self.t_touch, "cool_s": _r(self.cool_s)}
+        out = {"program": {"start": _r(self.start), "end": _r(self.end), "length_s": _r(self.length),
+                           "done_at_boot": self.done_at_boot},
+               "peak_c": {b: _r(max([v for _, v in ser] or [self.T0.get(b, self.amb)]))
+                          for b, ser in self.temps().items()},
+               "t_touch_c": self.t_touch, "cool_s": _r(self.cool_s)}
+        if self.fcool:   # present only on a furnace-cool chain (every other summary byte-identical)
+            out["furnace_cool"] = {"cool_s": _r(self.fcool_s), "tau_s": _r(self.fcool_tau), "label": self.fcool_label}
+            out["cooled_at"] = self.cooled_at()
+        return out
 
 
 def _r(x, n: int = 2):
@@ -364,6 +418,35 @@ def pred_ok(at: dict, snap: dict, kit: dict | None, state: State | None) -> bool
 
 
 # ------------------------------------------------------------------------------------------------ latching (pure)
+def dwell_of(g: dict) -> float:
+    """A goal's minimum dwell (s): `dwell_s` on the goal or on its `at` predicate (the goal's wins); 0 = none."""
+    v = g.get("dwell_s", (g.get("at") or {}).get("dwell_s"))
+    return float(v) if _num(v) and v > 0 else 0.0
+
+
+def first_held(tr: list[dict], pred_fn, t_from: float, dwell: float):
+    """The first trace time t >= t_from at which pred_fn has held on EVERY sample of a run that began at or after
+    t_from and has lasted >= dwell seconds (t - the run's first sample time); None = never. A false or unreadable
+    sample restarts the run (a seat that lifts for one sample has not dwelt). The latch time is the dwell's END."""
+    t0 = None
+    for s in tr:
+        t = float(s.get("t", 0.0))
+        if t < t_from - 1e-9:
+            continue
+        try:
+            ok = bool(pred_fn(s))
+        except Exception:  # noqa: BLE001 - an unreadable predicate is not held
+            ok = False
+        if not ok:
+            t0 = None
+            continue
+        if t0 is None:
+            t0 = t
+        if t - t0 >= dwell - 1e-9:
+            return t
+    return None
+
+
 def latch(meta: dict, trace: list[dict], kit: dict | None, st: dict | None, state: State, t0: float) -> dict:
     """{goal: latch time or None} over the window's stages (module doc, "Latching"); sets the program start when its
     `start` goal latches."""
@@ -412,6 +495,8 @@ def latch(meta: dict, trace: list[dict], kit: dict | None, st: dict | None, stat
                     hit = b if (held and at_ok_) else None
             elif g.get("record"):   # a judged record: the first sample at which the record matches reading and truth
                 hit = first(lambda s, g=g: record_at(g["record"], s, tr, times, kit)["ok"], t_in)
+            elif g.get("at") and dwell_of(g) > 0:   # a minimum dwell: held on every sample for >= dwell_s
+                hit = first_held(tr, lambda s, at=g["at"]: pred_ok(at, s, kit, state), t_in, dwell_of(g))
             elif g.get("at"):
                 hit = first(lambda s, at=g["at"]: pred_ok(at, s, kit, state), t_in)
             else:
@@ -490,6 +575,57 @@ def hot_contacts(meta: dict, hands: list[dict] | None, trace: list[dict], state:
                 elif hit is None:
                     on.discard(key)
     return out
+
+
+def _local(p, pose7, center) -> list[float]:
+    R = _quat_R(pose7[3:7])
+    c = [sum(R[i][k] * float(center[k]) for k in range(3)) + float(pose7[i]) for i in range(3)]
+    d = [float(p[i]) - c[i] for i in range(3)]
+    return [sum(R[k][i] * d[k] for k in range(3)) for i in range(3)]
+
+
+def axis_check(meta: dict, hands: list[dict] | None, trace: list[dict]) -> dict:
+    """Report-only check of `hot.finger_axis` from the cell's own hand samples (box run checklist item 2, made a row
+    field so no one has to look at a grasp by eye): at every hand sample whose TCP is within 20 mm of a state body's
+    box with the fingers part-open (3-150 mm), for each TCP-frame axis 0 / 1 / 2 the two finger points (TCP +- half
+    the opening) STRADDLE the body when, along one of the body's own axes, they sit on opposite sides at about its half
+    size (-6 / +15 mm) and within its face (+5 mm) along the other two (a cube grasped near a corner can straddle on
+    two axes: read the counts). -> {samples, straddle: [n0, n1, n2], axis: the configured axis, best: the axis with the most
+    straddles (None: no grasp seen, or a tie), agrees: best == axis (None: no verdict)}. Temperature plays no part."""
+    hc = chain_cfg(meta).get("hot") or {}
+    axis = int(hc.get("finger_axis", 1))
+    bodies = dict((chain_cfg(meta).get("state") or {}).get("bodies") or {})
+    tr = sorted(trace or [], key=lambda s: float(s.get("t", 0.0)))
+    n, cnt = 0, [0, 0, 0]
+    if tr and hands and bodies:
+        j = 0
+        for h in sorted(hands, key=lambda s: float(s.get("t", 0.0))):
+            t = float(h.get("t", 0.0))
+            while j + 1 < len(tr) and float(tr[j + 1].get("t", 0.0)) <= t + 1e-9:
+                j += 1
+            objs = tr[j].get("obj") or {}
+            for arm in ("left", "right"):
+                pose = h.get(arm)
+                if pose is None or len(pose) < 8 or not 0.003 <= float(pose[7]) <= 0.15:
+                    continue
+                for b, spec in bodies.items():
+                    q = objs.get(b)
+                    half = spec.get("half") or [0.0, 0.0, 0.0]
+                    if q is None or _box_dist(pose[:3], q, [0.0, 0.0, 0.0], half) > 0.020:
+                        continue
+                    n += 1
+                    for a in range(3):
+                        _, pa, pb = finger_points(pose, a)
+                        la, lb = _local(pa, q, [0.0, 0.0, 0.0]), _local(pb, q, [0.0, 0.0, 0.0])
+                        if any(la[i] * lb[i] < 0
+                               and all(float(half[i]) - 0.006 <= abs(v[i]) <= float(half[i]) + 0.015
+                                       and all(abs(v[k]) <= float(half[k]) + 0.005 for k in range(3) if k != i)
+                                       for v in (la, lb)) for i in range(3)):
+                            cnt[a] += 1
+                    break
+    top = max(cnt)
+    best = cnt.index(top) if top > 0 and cnt.count(top) == 1 else None   # a tie (a square section) decides nothing
+    return {"samples": n, "straddle": cnt, "axis": axis, "best": best, "agrees": None if best is None else best == axis}
 
 
 # ------------------------------------------------------------------------------------------------ start check (pure)
@@ -641,6 +777,8 @@ def judge(meta: dict, kit: dict | None, trace: list[dict] | None, hands: list[di
     out["subgoals"]["stages"] = report(meta, rows, times, st, t0 if st is not None else (float(tr[0]["t"]) if tr else 0.0),
                                        hot, success)
     out["hot_contact"] = {"n": len(hot), "events": hot[:40]}
+    if state.bodies and hands:   # the finger-axis self-check (report-only; only where hands were sampled)
+        out["hot_contact"]["axis_check"] = axis_check(meta, hands, tr)
     out["state"] = state.summary()
     out["end_states"] = end_states(stg, times, tr)
     if sc is not None:
@@ -928,6 +1066,21 @@ def check(task: dict) -> list[str]:
         errs.append(f"state.program.start {pg.get('start')!r} is not a goal")
     if pg and pg.get("length_s") is None:
         errs.append("state.program.length_s: a number or a [lo, hi] band (seconds of sim time)")
+    if pg.get("furnace_cool") and pg.get("furnace_cool_s") is None:
+        errs.append("state.program.furnace_cool: state the compressed cool time furnace_cool_s (a number or a [lo, hi] "
+                    "band: setpoint -> t_touch inside the shut furnace, sim seconds)")
+    fc = pg.get("furnace_cool_s")
+    if fc is not None and not ((_num(fc) and fc > 0) or (isinstance(fc, (list, tuple)) and len(fc) == 2
+                                                         and all(_num(v) and v > 0 for v in fc) and fc[0] <= fc[1])):
+        errs.append(f"state.program.furnace_cool_s {fc!r}: a positive number or a [lo, hi] band")
+    for g in gs:
+        for where, v in (("dwell_s", g.get("dwell_s")), ("at.dwell_s", (g.get("at") or {}).get("dwell_s"))):
+            if v is None:
+                continue
+            if not (_num(v) and v > 0):
+                errs.append(f"goal {g.get('name')}: {where} {v!r} must be a positive number of seconds")
+            elif not g.get("at") or g.get("during") or g.get("record"):
+                errs.append(f"goal {g.get('name')}: {where} needs a plain `at` goal (not during / record)")
     for b, spec in (stt.get("bodies") or {}).items():
         if not (isinstance(spec.get("half"), list) and len(spec["half"]) == 3):
             errs.append(f"state.bodies.{b}: half [x, y, z] (m) is needed for the hot rule")

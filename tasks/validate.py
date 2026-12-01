@@ -236,8 +236,11 @@ def results(d: Path) -> list[dict]:
     rows = []
     for f in sorted(d.rglob("result.json")):
         r = json.loads(f.read_text())
-        rows.append({"seed": r.get("seed"), "success": bool(r.get("success")), "valid": bool(r.get("valid", True)),
-                     "mode": r.get("failure_mode")})
+        ss = (r.get("gt") or {}).get("start_check") if isinstance(r.get("gt"), dict) else None
+        bad_start = isinstance(ss, dict) and ss.get("valid") is False   # L13 chain judge: a failed stage-start check
+        rows.append({"seed": r.get("seed"), "success": bool(r.get("success")),   # voids the cell (stage/lanes.py), and
+                     "valid": bool(r.get("valid", True)) and not bad_start,       # the teacher batch's result.json
+                     "mode": r.get("failure_mode") if not bad_start else str(ss.get("why") or "stage start not satisfied")})
     return rows
 
 
