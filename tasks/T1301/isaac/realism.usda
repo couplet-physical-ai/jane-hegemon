@@ -1773,48 +1773,6 @@ over "World"
                 }
             }
 
-            def Material "s_coated_00932_01090_01260_55_0"
-            {
-                token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Shader.outputs:out>
-                token outputs:mdl:surface.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Shader.outputs:out>
-                token outputs:mdl:volume.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Shader.outputs:out>
-                token outputs:surface.connect = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0/Preview.outputs:surface>
-
-                def Shader "Shader"
-                {
-                    uniform token info:implementationSource = "sourceAsset"
-                    uniform asset info:mdl:sourceAsset = @OmniPBR.mdl@
-                    uniform token info:mdl:sourceAsset:subIdentifier = "OmniPBR"
-                    float inputs:bump_factor = 1
-                    color3f inputs:diffuse_color_constant = (0.046665207, 0.054480467, 0.06300985)
-                    asset inputs:diffuse_texture = @../../kit/realism/textures/coated_detail.jpg@ (
-                        colorSpace = "sRGB"
-                    )
-                    color3f inputs:diffuse_tint = (0.0933, 0.109, 0.126)
-                    float inputs:metallic_constant = 0
-                    asset inputs:normalmap_texture = @../../kit/realism/textures/coated_normal.jpg@ (
-                        colorSpace = "raw"
-                    )
-                    bool inputs:project_uvw = 1
-                    float inputs:reflection_roughness_constant = 0.62500006
-                    float inputs:reflection_roughness_texture_influence = 0.6
-                    asset inputs:reflectionroughness_texture = @../../kit/realism/textures/coated_rough.jpg@ (
-                        colorSpace = "raw"
-                    )
-                    float2 inputs:texture_scale = (1, 1)
-                    bool inputs:world_or_object = 1
-                    token outputs:out
-                }
-
-                def Shader "Preview"
-                {
-                    uniform token info:id = "UsdPreviewSurface"
-                    color3f inputs:diffuseColor = (0.046665207, 0.054480467, 0.06300985)
-                    float inputs:roughness = 0.62500006
-                    token outputs:surface
-                }
-            }
-
             def Material "s_coated_16138_16138_15516_40_0"
             {
                 token outputs:mdl:displacement.connect = </World/Dressing/Looks/s_coated_16138_16138_15516_40_0/Shader.outputs:out>
@@ -7840,16 +7798,6 @@ over "World"
             over "visual_0"
             {
                 rel material:binding = </World/Dressing/Looks/s_coated_11681_09471_06463_55_0>
-            }
-
-            over "visual_2"
-            {
-                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0>
-            }
-
-            over "visual_4"
-            {
-                rel material:binding = </World/Dressing/Looks/s_coated_00932_01090_01260_55_0>
             }
         }
     }
