@@ -17,7 +17,51 @@ Routine = make_chain()
 
 
 class Insert(InsertFit):
-    pass
+    """T917's InsertFit, with the bore's mouth found on the coupon where it lies (routine_cfg `host`: the coupon's
+    region, size and this bore's offset along its long axis): the pole camera's blob of the coupon's size, its centre
+    and long axis (the end nearest `host.axis_deg`, the direction the stage before set the marked end) give the mouth;
+    the taught `fit.mouth` is only the fallback when no such blob is seen. Perception only, never the simulator's
+    truth."""
+
+    def run(self, ex) -> dict:
+        h = self.rc.get("host")
+        if h:
+            self.ex = ex
+            try:
+                self._find_mouth(h)
+            except Exception as e:   # noqa: BLE001 - the taught mouth stays
+                self.note("host_mouth", ok=False, why=repr(e)[:200])
+        return super().run(ex)
+
+    def _find_mouth(self, h: dict) -> None:
+        import math   # noqa: PLC0415
+        import numpy as np   # noqa: PLC0415
+        reg = {"c": self.to_world([h["center"][0], h["center"][1], h["surface_z"]])[:2],
+               "half": np.asarray(h["half"], float), "z": float(self.to_world([0.0, 0.0, h["surface_z"]])[2]), "key": "host"}
+        cs = self.cuboids(self.read_fresh("top"), reg, "top")
+        L, W = float(h["size"][0]), float(h["size"][1])
+        cand = [c for c in cs if abs(c.major - L) < 0.025 and abs(c.minor - W) < 0.02]
+        if not cand:
+            self.note("host_mouth", ok=False, why="no blob of the coupon's size", seen=[c.as_dict() for c in cs])
+            return
+        c = max(cand, key=lambda q: q.cells)
+        a = math.radians(float(c.as_dict()["yaw_deg"]))
+        want = math.radians(float(h.get("axis_deg", 90.0)))
+        if math.cos(a - want) < 0:
+            a += math.pi
+        u = np.array([math.cos(a), math.sin(a)])        # the long axis, toward the marked end
+        v = np.array([-u[1], u[0]])
+        cw = np.asarray(c.center[:2], float) + u * float(h["along"]) + v * float(h.get("across", 0.0))
+        fit = dict(self.rc["fit"])
+        m0 = list(fit["mouth"])
+        w0 = self.to_world(m0)
+        new = [m0[0] + float(cw[0] - w0[0]), m0[1] + float(cw[1] - w0[1]), m0[2]]
+        if math.hypot(new[0] - m0[0], new[1] - m0[1]) > float(h.get("max_shift_m", 0.012)):
+            self.note("host_mouth", ok=False, why="blob too far from the taught mouth", mouth=new)
+            return
+        fit["mouth"] = [round(v_, 5) for v_ in new]
+        self.rc = {**self.rc, "fit": fit}
+        self.note("host_mouth", ok=True, taught=m0, mouth=fit["mouth"], blob=c.as_dict())
 
 
 def _pp():

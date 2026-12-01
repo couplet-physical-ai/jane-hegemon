@@ -27,12 +27,12 @@ RACK_C = [0.505, -0.15]
 RACK_TOP = DECK + 0.014
 COUPON = [0.06, 0.11, 0.045]
 COUPON_KG_DENS = 800.0
-HOLES = [{"dy": -0.035, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.025, "ring": "yellow"},
-         {"dy": 0.035, "depth": 0.025, "ring": "blue"}]
-BAND = "#2f5fa8"                               # the marked end's band (blue) on the +y end
+HOLES = [{"dy": -0.03, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.025, "ring": "yellow"},
+         {"dy": 0.03, "depth": 0.025, "ring": "blue"}]
+BAND = "#b8322a"                               # the marked end's band (blue) on the +y end
 TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both arms
 STAND = [[0.30, -0.20], [0.30, -0.2325], [0.30, -0.265]]
-TESTED_C = [0.41, -0.265]                      # TESTED cell, coupon long axis along x
+TESTED_C = [0.40, -0.255]                      # TESTED cell, coupon long axis along x
 PUSH_REST = [0.40, -0.33]
 RAKE_REST = [0.40, -0.42]
 HEARTH_X = 0.64                                # coupon centre in the hearth pocket
@@ -117,7 +117,7 @@ def main(argv=None) -> int:
                      depth=FUR["depth"], hinge=FUR["hinge"], hearth_h=FUR["hearth_h"], sill_h=FUR["sill_h"],
                      pocket={"width": 0.12, "guide_h": 0.006}, lintel=False,
                      bolt_z=0.095, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
-    rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.004), top_h=0.014, stops="ends", solid=True,
+    rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.016), top_h=0.014, stops="ends", solid=True,
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
     stand = MP.probe_stand(STAND, deck_z=DECK, colors=[h["ring"] for h in HOLES])
     tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.006, COUPON[0] + 0.006), wall_h=0.02,
@@ -138,7 +138,7 @@ def main(argv=None) -> int:
     for n, g in lab["parts"].items():
         parts_txt.append(orb_part(n, g, mu=(0.4, 0.35), restitution=0.1, comment=f"{n} (tasks.kit.matlab_parts)"))
     parts_txt.append(orb_part("coupon", coupon, mu=(0.6, 0.5), comment="IFB test coupon 60 x 110 x 45 mm with three "
-                              "pre-made square bores (PROXY for drilled holes), red / yellow / blue depth rings, a blue "
+                              "pre-made square bores (PROXY for drilled holes), red / yellow / blue depth rings, a red "
                               "band on its marked (+y) end"))
     for n, g in probes.items():
         parts_txt.append(orb_part(n, g, mu=(0.5, 0.4), comment=f"{n}: rigid thermocouple PROXY (square ceramic "
@@ -195,7 +195,7 @@ def main(argv=None) -> int:
                    "left, a receiving tray, a probe stand with three thermocouple probes, a TESTED cell, a push stick "
                    "and a furnace rake on their rests.",
         "objects": ["test coupon: insulating firebrick (IFB), 60 x 110 x 45 mm, about 0.21 kg, three pre-made square "
-                    "bores in its top face with red / yellow / blue depth rings, a blue band on its marked end; lying in "
+                    "bores in its top face with red / yellow / blue depth rings, a red band on its marked end; lying in "
                     "the sample drawer",
                     "three thermocouple probes: rigid square ceramic insulators 20 x 20 x 37 mm with a red / yellow / "
                     "blue cold hub, standing in the probe stand",
@@ -203,14 +203,14 @@ def main(argv=None) -> int:
                     "the right, hearth pocket inside; the hearth is beyond the hand (push stick in, rake out)",
                     "push stick (180 mm reach) and furnace rake (260 mm reach) on their rests on the right"],
         "goal": "In this order: drawer open; coupon in the receiving tray; drawer closed; furnace door open; coupon on "
-                "the loading shelf with its marked (blue) end to the left; each probe seated in the bore of its colour; "
+                "the loading shelf with its marked (red-banded) end to the left; each probe seated in the bore of its colour; "
                 "coupon pushed into the hearth pocket, push stick home; door closed; bolt drawn (the program starts); "
                 "the program runs with the door shut and bolted; bolt back and door open after the program; coupon "
                 "raked out onto the cooling rack, rake home; the three probes back in the stand by their cold hubs; the "
                 "cool-down; the coupon in the TESTED cell if the run was valid, else back in the receiving tray.",
         "work_order": "Materials lab, furnace bench: thermal-cycle the IFB test coupon. Open the sample cabinet's drawer, "
                       "take the coupon out into the receiving tray and close the drawer. Open the furnace door. Set the "
-                      "coupon on the loading shelf in front of the furnace with its blue-banded end to the left. Seat "
+                      "coupon on the loading shelf in front of the furnace with its red-banded end to the left. Seat "
                       "the three thermocouple probes from the stand, each in the bore with the ring of its own colour. "
                       "Push the coupon into the hearth with the push stick and put the stick back. Close the door and "
                       "draw the bolt: that starts the program (it shows 1 s per 10 min; this program runs 15 to 25 s). "
@@ -257,7 +257,7 @@ def main(argv=None) -> int:
     st.append({"name": "coupon_to_tray", "routine": "tasks.kit.routine:PickPlace", "cfg": {
         "target": cyl, "pick": {"center": open_c, "half": [0.07, 0.05], "surface_z": DRAWER_C[2] - 0.031},
         "place": {"center": TRAY_C, "half": [0.004, 0.004], "surface_z": DECK + 0.004, "drop_clear": 0.008,
-                  "item_yaw_deg": [90]},
+                  "item_yaw_deg": [0, 180]},
         "place_check": {"center": TRAY_C, "half": [0.06, 0.04], "surface_z": DECK + 0.004},
         "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
     st.append({"name": "close_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
@@ -281,7 +281,7 @@ def main(argv=None) -> int:
         "target": cyl, "pick": {"center": TRAY_C, "half": [0.08, 0.06], "surface_z": DECK + 0.004},
         "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": RACK_TOP, "drop_clear": 0.006},
         "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
-        "turn": {"end_rgb": [47, 95, 168], "end_yaw_deg": 90, "tol_deg": 40},
+        "turn": {"end_rgb": [184, 50, 42], "end_yaw_deg": 90, "tol_deg": 40},
         "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
     for (n, g), h, mo in zip(probes.items(), HOLES, mouths):
         st.append({"name": f"seat_{n}", "routine": f"tasks.{TID}.routine:Insert", "cfg": {
@@ -296,6 +296,8 @@ def main(argv=None) -> int:
                     "mouth": mo, "mouth_yaw_deg": 0.0, "approach_m": 0.004, "enter_m": 0.0025, "press_over_m": 0.0005,
                     "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.010,
                     "grasp_correct": True},
+            "host": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.08], "surface_z": RACK_TOP,
+                     "size": [COUPON[1], COUPON[0]], "along": h["dy"], "axis_deg": 90.0, "max_shift_m": 0.012},
             "grip_depth": 0.008, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002,
             "top_band": 0.004}})
     near = RACK_X - COUPON[0] / 2
@@ -355,14 +357,17 @@ def main(argv=None) -> int:
             "pick": {"center": mo[:2], "half": [0.014, 0.014], "surface_z": mo[2] - h["depth"]},
             "place": {"center": xy, "half": [0.001, 0.001], "surface_z": sf, "drop_clear": 0.004, "item_yaw_deg": [0, 90]},
             "place_check": {"center": xy, "half": [0.012, 0.012], "surface_z": sf},
-            "grip_depth": 0.007, "retries": 2, "wide_m": 0.03, "lift_m": 0.06, "look_height": 0.3, "top_band": 0.004}})
+            "grip_depth": 0.007, "retries": 2, "wide_m": 0.03, "lift_m": 0.06, "look_height": 0.3, "top_band": 0.004,
+            # the hub stands 12 mm proud of the coupon's top: split tops at 8 mm steps (the kit default, 20 mm, merges
+            # the hub with the coupon into one blob that matches nothing)
+            "edge_m": 0.008}})
     st.append({"name": "cool_down", "routine": f"tasks.{TID}.routine:Wait", "cfg": {
         "target": cyl, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": RACK_TOP},
         "wait_s": COOL_S[1] + 1.0, "say": "the coupon cools on the rack (the work order: 8 to 12 s)"}})
     st.append({"name": "disposition", "routine": "tasks.kit.routine:PickPlace", "cfg": {
         "target": cyl, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": RACK_TOP},
         "place": {"center": TESTED_C, "half": [0.003, 0.003], "surface_z": DECK + 0.004, "drop_clear": 0.008,
-                  "item_yaw_deg": [90]},
+                  "item_yaw_deg": [0, 180]},
         "place_check": {"center": TESTED_C, "half": [0.06, 0.04], "surface_z": DECK + 0.004},
         "grip_depth": 0.022, "retries": 2, "wide_m": 0.03, "lift_m": 0.1, "look_height": 0.3}})
     movable = ["coupon", *probes, "push_stick", "furnace_rake"]

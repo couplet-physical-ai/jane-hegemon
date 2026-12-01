@@ -124,9 +124,6 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
         leaf.append(_box([handle_proud - door_t / 2 + 0.006, 0.010, 0.008],
                          [(hx + 0.014 - door_t / 2) / 2, bar_y + k * (bar_l / 2 - 0.005), 0.001], "#c8ccd0", STEEL * 0.3,
                          cm="handle post (low: under the bar's top)"))
-    # keeper for the bolt on the leaf's free edge (the bolt rod slides over it)
-    leaf.append(_box([0.010, 0.012, 0.020], [-door_t / 2 - 0.005, -s * (dw / 2 - 0.006), dh * 0.25], "#8a8f94",
-                     STEEL * 0.3, cm="bolt keeper"))
     door_geom = {"boxes": leaf}
     door_geom.update(mass_props(leaf))
     door_at = [front_x - door_t / 2 - 0.001, center_y, z0 + sill_h + 0.001 + dh / 2]
