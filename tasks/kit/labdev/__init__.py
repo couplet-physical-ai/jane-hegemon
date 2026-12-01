@@ -28,4 +28,4 @@ No limits of any kind: no joint, velocity or effort limit, no clamp, no bound fl
 """
 from __future__ import annotations
 
-from .common import DEVICES, KINDS, author, device_spec, gt_ok, static_report  # noqa: F401
+from .common import DEVICES, KINDS, author, device_spec, gt_ok, overlaps, static_report  # noqa: F401

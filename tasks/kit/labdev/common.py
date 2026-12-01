@@ -253,6 +253,37 @@ def set_state(layer, rp: str, name: str, value) -> None:
     a.default = value
 
 
+# ------------------------------------------------------------------------------------------------ overlap (pxr)
+def overlaps(stage, tol_m: float = 0.001) -> dict:
+    """{device: [(collider path, overlap x/y/z m)]}: every collider of the scene (not the device's own) whose world AABB
+    overlaps the device's world AABB by more than tol_m on all three axes. A device's links start inside another body's
+    collider -> the solver throws them out (probe 19:5xZ: a balance set 6 mm into a deck and a furnace inside a rack's
+    lower decks blew their doors and keys off at 480 x 64). Conservative (AABBs): a hit is a placement to look at."""
+    from pxr import Usd, UsdGeom, UsdPhysics  # noqa: PLC0415
+
+    bc = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "guide", "render", "proxy"])
+    dev = {}
+    root = stage.GetPrimAtPath("/World/Devices")
+    for p in (root.GetChildren() if root else []):
+        if p.GetName().endswith("_at"):
+            dev[p.GetName()[:-3]] = (str(p.GetPath()), bc.ComputeWorldBound(p).ComputeAlignedRange())
+    out = {d: [] for d in dev}
+    for p in stage.Traverse():
+        if not p.HasAPI(UsdPhysics.CollisionAPI):
+            continue
+        s = str(p.GetPath())
+        r = bc.ComputeWorldBound(p).ComputeAlignedRange()
+        if r.IsEmpty():
+            continue
+        for d, (dp, R) in dev.items():
+            if s.startswith(dp + "/"):
+                continue
+            ov = [min(R.GetMax()[k], r.GetMax()[k]) - max(R.GetMin()[k], r.GetMin()[k]) for k in range(3)]
+            if all(v > tol_m for v in ov):
+                out[d].append((s, [round(v, 4) for v in ov]))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ static report (pxr)
 def static_report(device: str, lab: Path | None = None, touching: dict | None = None) -> dict:
     """The CPU-side physics checks of lot L3 (families.md 5.2 gate 1, the static part): no limits authored; masses of

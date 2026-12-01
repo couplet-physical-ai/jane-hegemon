@@ -210,6 +210,19 @@ class Build(unittest.TestCase):
             if dev == "digital_caliper":
                 self.assertTrue(st.GetPrimAtPath(f"/World/Devices/{dev}_at/stand_plate").HasAPI(UsdPhysics.CollisionAPI))
 
+    def test_overlap_refused(self):
+        from pxr import Gf, Usd, UsdGeom, UsdPhysics
+        spec = {"device": "digital_caliper", "at": [0.40, -0.10, 0.80]}
+        d, task, st = self.build(spec)
+        self.assertEqual(C.overlaps(st), {"digital_caliper": []})   # alone: clear
+        cube = UsdGeom.Cube.Define(st, "/World/Setting/tray_wall")   # a static wall through the jaws
+        cube.CreateSizeAttr(1.0)
+        UsdGeom.Xformable(cube).AddTranslateOp().Set(Gf.Vec3d(0.45, -0.10, 0.81))
+        UsdGeom.Xformable(cube).AddScaleOp().Set(Gf.Vec3f(0.005, 0.3, 0.03))
+        UsdPhysics.CollisionAPI.Apply(cube.GetPrim())
+        hits = C.overlaps(st)["digital_caliper"]
+        self.assertEqual([h[0] for h in hits], ["/World/Setting/tray_wall"])
+
     def test_static_report(self):
         for dev in C.DEVICES:
             r = C.static_report(dev)

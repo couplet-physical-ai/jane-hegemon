@@ -212,6 +212,12 @@ def setting_layer(tdir: Path, ir: dict, out: Path) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     txt = dst.ExportToString()
     out.write_text(txt)
+    if tj.get("labdev"):   # the devices' placement, on the written layer (its relative asset references resolve there)
+        from . import labdev as LD   # noqa: PLC0415
+        hits = {d: h for d, h in LD.overlaps(Usd.Stage.Open(str(out))).items() if h}
+        print("labdev overlaps:", json.dumps(hits)[:800])
+        if hits and not tj.get("labdev_overlap_ok"):
+            raise SystemExit(f"labdev: a device starts inside another collider (move it; AABB, > 1 mm): {json.dumps(hits)[:1500]}")
     if tj.get("dressing_local"):
         write_dressing_manifest(tdir, urls)
 
