@@ -1,0 +1,37 @@
+[
+ {
+  "name": "room_only",
+  "deactivate": [
+   "/World/Devices/bench_scale_ne_at",
+   "/World/Devices/digital_caliper_at",
+   "/World/Devices/furnace_carbolite_at"
+  ]
+ },
+ {
+  "name": "balance_only",
+  "deactivate": [
+   "/World/Devices/digital_caliper_at",
+   "/World/Devices/furnace_carbolite_at"
+  ]
+ },
+ {
+  "name": "furnace_only",
+  "deactivate": [
+   "/World/Devices/bench_scale_ne_at",
+   "/World/Devices/digital_caliper_at"
+  ]
+ },
+ {
+  "name": "caliper_only",
+  "deactivate": [
+   "/World/Devices/bench_scale_ne_at",
+   "/World/Devices/furnace_carbolite_at"
+  ]
+ },
+ {
+  "name": "devices_no_robot",
+  "deactivate": [
+   "/World/Bench"
+  ]
+ }
+]
