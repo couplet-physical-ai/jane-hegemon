@@ -334,9 +334,15 @@ class Lineage12Untouched(unittest.TestCase):
     """No package of today's kit is chain-judged; family 9's referee and teacher are imported, never changed."""
 
     def test_no_existing_package_is_chain_judged(self):
+        """No package authored for lineage <= 12 is chain-judged; the L13 chain packages (T13xx, or authored_for >= 13)
+        are, once the lots merge (kit2: this test used to refuse every chain package, so lot L1's T1301 failed it)."""
+        from tasks import tid as TIDS
         n = 0
         for td in K.task_dirs(ROOT / "tasks"):
             t = json.loads((td / "task.json").read_text())
+            af = t.get("authored_for") if isinstance(t.get("authored_for"), int) else TIDS.lineage_of(td.name)
+            if af is not None and af >= 13:
+                continue
             self.assertFalse(C.judged(t), td.name)
             n += 1
         self.assertGreater(n, 100)
