@@ -6125,7 +6125,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.02, 0.006, 0.016)
-                double3 xformOp:translate = (0.561, -0.315, 0.861)
+                double3 xformOp:translate = (0.557, -0.315, 0.861)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -6140,7 +6140,7 @@ def Xform "World"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.02, 0.006, 0.016)
-                double3 xformOp:translate = (0.561, -0.315, 0.861)
+                double3 xformOp:translate = (0.557, -0.315, 0.861)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -6163,7 +6163,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.006, 0.03, 0.016)
-                double3 xformOp:translate = (0.571, -0.299, 0.861)
+                double3 xformOp:translate = (0.567, -0.299, 0.861)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -6178,7 +6178,7 @@ def Xform "World"
                 double size = 1
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.006, 0.03, 0.016)
-                double3 xformOp:translate = (0.571, -0.299, 0.861)
+                double3 xformOp:translate = (0.567, -0.299, 0.861)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -8575,7 +8575,7 @@ def Xform "World"
             float physics:mass = 0.1432
             quatf physics:principalAxes = (0.907953, -0.00894208, 0.176848, 0.379824)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.561, -0.281, 0.861)
+            double3 xformOp:translate = (0.557, -0.281, 0.861)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
@@ -8673,7 +8673,7 @@ def Xform "World"
                 uniform token drive:linear:physics:type = "force"
                 uniform token physics:axis = "X"
                 rel physics:body1 = </World/Props/furnace_bolt>
-                point3f physics:localPos0 = (0.561, -0.281, 0.861)
+                point3f physics:localPos0 = (0.557, -0.281, 0.861)
                 point3f physics:localPos1 = (0, 0, 0)
                 quatf physics:localRot0 = (0.70710677, 0, 0, 0.70710677)
                 quatf physics:localRot1 = (0.70710677, 0, 0, 0.70710677)

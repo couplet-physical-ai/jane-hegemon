@@ -139,7 +139,7 @@
    },
    "furnace_bolt": {
     "at": [
-     0.561,
+     0.557,
      -0.281,
      0.861
     ],
@@ -239,7 +239,7 @@
      },
      "furnace_bolt": {
       "at": [
-       0.561,
+       0.557,
        -0.251,
        0.861
       ],
@@ -1289,7 +1289,7 @@
       },
       "pick": {
        "center": [
-        0.536,
+        0.532,
         -0.275
        ],
        "half": [
@@ -1304,7 +1304,7 @@
         -1.0
        ],
        "closed_xy": [
-        0.536,
+        0.532,
         -0.275
        ],
        "goal_m": 0.029,
@@ -1564,7 +1564,7 @@
       },
       "pick": {
        "center": [
-        0.536,
+        0.532,
         -0.305
        ],
        "half": [
@@ -1579,7 +1579,7 @@
         1.0
        ],
        "closed_xy": [
-        0.536,
+        0.532,
         -0.305
        ],
        "goal_m": 0.03,
@@ -1663,7 +1663,7 @@
       },
       "pick": {
        "center": [
-        0.536,
+        0.532,
         -0.275
        ],
        "half": [
@@ -1678,7 +1678,7 @@
         -1.0
        ],
        "closed_xy": [
-        0.536,
+        0.532,
         -0.275
        ],
        "goal_m": 0.027999999999999997,
@@ -3164,7 +3164,7 @@
    "joint": "throw",
    "type": "prismatic",
    "anchor": [
-    0.561,
+    0.557,
     -0.281,
     0.861
    ],
@@ -3176,7 +3176,7 @@
    "damping": 15.0,
    "affordances": {
     "knob": [
-     0.536,
+     0.532,
      -0.305,
      0.895
     ]
@@ -3208,9 +3208,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "dedb8558c9f1a8aadbdb149909ee2a0d101df58b6ff2566bb3c3fee7b20e57b1",
-  "usd": "521a34ef77abefecf1c72a3734cc0e0b33cee9c30b07e7c8af47578f3a289e0a",
-  "isaac": "caf5ae7b1c4788f123f53a81ba4ee9ee0ecbfc818d0b06eb55eb886fa2391368",
+  "mjcf": "de9fe134efa51118edaec8455757398752a3cd34426d84567b6f7c71aac90887",
+  "usd": "920d7291eee8f7bc40b5533fdb7372713cba58b04f34df1dcfdcf1a3690f3347",
+  "isaac": "7e3a21bc8b08e5e606cc0b613ccf8393560f310fe222e6709bdfd9e4125b8f7c",
   "realism": "ff677aac07049e3c2897ed9ee333c7f06630c21764daa22c7c9cfdb4fb8ecf36",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

@@ -160,7 +160,13 @@ def main(argv=None) -> int:
     fur = MP.furnace(FUR["front_x"], FUR["center_y"], deck_z=DECK, width=FUR["width"], height=FUR["height"],
                      depth=FUR["depth"], hinge=FUR["hinge"], hearth_h=FUR["hearth_h"], sill_h=FUR["sill_h"],
                      pocket={"width": 0.13, "guide_h": 0.006}, lintel=False,
-                     bolt_z=0.075, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
+                     bolt_z=0.075, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105,
+                     # c1e (g10 full chain +17, S8): the two-hand close left the leaf 1.18 deg open (truth; the pole camera
+                     # read -1.7, its bias ~2 deg), inside the judge's 2 deg shut band, so its free-edge front corner stood
+                     # 4.0 mm toward the robot, past the rod's 2 mm gap: the rod's end met the leaf edge after 4 mm of its
+                     # 30 mm throw on all 6 tries (z1 from K6: leaf 0.47 deg, corner 1.6 mm, rod drawn). 6 mm gap: the rod
+                     # draws for any leaf up to 1.77 deg (inside the 2 deg shut band) and holds the leaf below 2 deg
+                     bolt_gap=0.006)
     rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.03), top_h=0.014, stops="none", solid=True,
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
     # side rails on the loading shelf in line with the hearth pocket's guides (inner faces 65 mm off the centre line, 6 mm

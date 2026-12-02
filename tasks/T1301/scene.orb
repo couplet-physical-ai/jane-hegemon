@@ -334,10 +334,10 @@ part "matlab_fixtures" {
   collision "box" { size = [0.0120, 0.0080, 0.0060] m at = [0.6010, -0.0770, 0.8030] m rpy = [0.0, 0.0, -45.0] deg }
   visual "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m color = "#3d4247" }   # furnace door sill (front, at the hearth's level; the door's bottom edge clears it)
   collision "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m }
-  visual "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.5610, -0.3150, 0.8610] m color = "#8a8f94" }   # bolt free stop
-  collision "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.5610, -0.3150, 0.8610] m }
-  visual "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.5710, -0.2990, 0.8610] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
-  collision "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.5710, -0.2990, 0.8610] m }
+  visual "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.5570, -0.3150, 0.8610] m color = "#8a8f94" }   # bolt free stop
+  collision "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.5570, -0.3150, 0.8610] m }
+  visual "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.5670, -0.2990, 0.8610] m color = "#8a8f94" }   # bolt back plate (on the carcass side's front)
+  collision "box" { size = [0.0060, 0.0300, 0.0160] m at = [0.5670, -0.2990, 0.8610] m }
   visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2150, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
   collision "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.2150, 0.7910] m }
   visual "box" { size = [0.0800, 0.0100, 0.0100] m at = [0.5050, -0.0850, 0.7910] m color = "#6b7075" }   # cooling rack cross rail
@@ -725,7 +725,7 @@ fn t1301_scene() -> scene {
     instance(part.matlab_fixtures, id = "matlab_fixtures", at = [0, 0, 0] m, body = "static"),
     instance(part.drawer, id = "drawer", at = [0.6330, 0.1300, 0.8330] m, body = "dynamic"),
     instance(part.furnace_door, id = "furnace_door", at = [0.5765, -0.1500, 0.8435] m, body = "dynamic"),
-    instance(part.furnace_bolt, id = "furnace_bolt", at = [0.5610, -0.2810, 0.8610] m, body = "dynamic"),
+    instance(part.furnace_bolt, id = "furnace_bolt", at = [0.5570, -0.2810, 0.8610] m, body = "dynamic"),
     instance(part.coupon, id = "coupon", at = [0.6000, 0.1300, 0.8250] m, body = "dynamic"),
     instance(part.probe_red, id = "probe_red", at = [0.3000, -0.1900, 0.8090] m, body = "dynamic"),
     instance(part.probe_yellow, id = "probe_yellow", at = [0.3000, -0.2320, 0.8090] m, body = "dynamic"),

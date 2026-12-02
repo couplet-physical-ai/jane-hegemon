@@ -49,6 +49,7 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
             pocket: dict | None = None, door_t: float = 0.015, handle_proud: float = 0.072, bolt: bool = True,
             bolt_throw: float = 0.03, door_damping: float = 0.4, bolt_damping: float = 15.0,
             sill_h: float = 0.0, lintel: bool = True, bolt_z: float = 0.094, bolt_len: float = 0.07, bolt_knob=(0.026, 0.014), handle_from_hinge: float | None = None,
+            bolt_gap: float = 0.002,
             prefix: str = "furnace") -> dict:
     """A bench box furnace built from kit parts: a steel carcass lined with IFB (static), its chamber open at the front
     (x = front_x), a hearth plate `hearth_h` above the deck with a pocket (two side guides + the back wall as the stop,
@@ -153,7 +154,10 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
         # free, its end is 4 mm clear of the leaf's edge. A knob stands toward the robot on the rod's outer end.
         rod_l, rod_s = float(bolt_len), 0.012
         bz = z0 + float(bolt_z)                           # rod height above the deck (reach band)
-        bx = door_at[0] - door_t / 2 - 0.002 - rod_s / 2   # just in front of the leaf
+        # just in front of the leaf, `bolt_gap` clear of its front face when shut. The leaf's free-edge front corner comes
+        # toward the rod line by width x sin(angle) when the leaf is not fully home, so the gap sets the largest leaf
+        # angle at which the rod can still be drawn (2 mm: 0.6 deg on a 194 mm leaf; make it match the task's shut band)
+        bx = door_at[0] - door_t / 2 - float(bolt_gap) - rod_s / 2
         edge = center_y - s * dw / 2                       # the leaf's free edge (y)
         cy_free = edge - s * (0.004 + rod_l / 2)           # rod centre, free
         knob_l, knob_h = float(bolt_knob[0]), float(bolt_knob[1])   # the knob stands up out of the rod (the pole
