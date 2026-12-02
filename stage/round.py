@@ -37,6 +37,7 @@ from pathlib import Path
 from stage import firsttime as FT
 from stage import gpukind as GK
 from stage import startlib as SL
+from stage import toplines as TL
 
 REPO = Path(__file__).resolve().parents[1]
 EXAM = json.loads(Path(os.environ.get("JH_EXAM", str(REPO / "pack" / "exam.json"))).read_text())
@@ -201,6 +202,8 @@ def dev_reps_of(scenario: str, exam: dict | None = None) -> int:
     "scenarios": [...]}}` (the saturated scenarios run r reps as a regression gate, the rest R). Absent (lineages 1-2):
     the exam's uniform `reps`. dev-on (dev_on_reps), guard and held-out never use it."""
     e = exam or EXAM
+    if TL.is_dyn(scenario, e):   # L13: a dynamics scenario (exam `dynamics`, stage/toplines.py); never without the key
+        return TL.dyn_reps(e, scenario)
     tid = FT.tid_of(scenario)
     if tid and tid not in FT.graduated_tids(e):   # a first-time-dev scenario (D44): the block's R
         return FT.reps(e)
@@ -2822,10 +2825,37 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
     timing_event(run, "stage-started", "eval", cand_id, split=split, tag=tag)
     rows = _do_eval(run, cand_id, cand_dir, split, tag, scen_file, fake, **({"lanes_first": True} if lanes_first else {}))
     timing_event(run, "stage-finished", "eval", cand_id, split=split, tag=tag, wall_s=round(time.time() - t0, 1))
+    if TL.on(EXAM):   # L13 (exam `dynamics`): the part from the run's suite; without the key the old path below, unchanged
+        return tag_suite_parts(run, cand_id, split, tag, rows)
     if FT.frozen(EXAM):
         rows = FT.tag_parts(EXAM, rows)
         if any(r.get("part") == "first_time" for r in rows):   # dev and held-out arms (the guard is known-only)
             ft_event(run, cand_id, split, tag, rows, era2_report(run, cand_id, split, tag, rows))
+    return rows
+
+
+def tag_suite_parts(run: Path, cand_id: str, split: str, tag: str, rows: list[dict]) -> list[dict]:
+    """L13 (Amendment 8; exam `dynamics` only): every run's part from its suite (stage/toplines.py tag_parts:
+    static_known / static_first_time / dyn_known, metrics.suite). The first-time event and the Era-2 report read the
+    static half in the old names (as before); the `top-lines` event and a lineage.log line carry OVERALL / STATIC /
+    DYNAMICS by category and task type (aggregates only; reporting, never read by the promotion rule)."""
+    rows = TL.tag_parts(EXAM, rows)
+    sv = TL.static_view(rows)
+    if any(r.get("part") == "first_time" for r in sv):
+        ft_event(run, cand_id, split, tag, sv, era2_report(run, cand_id, split, tag, sv))
+    try:
+        from stage import families as FAM  # noqa: PLC0415
+        s = TL.summary(rows, EXAM, FAM.released_families(run) if split == "heldout" else None)
+        gen = ctx().get("gen")
+        head = (f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} " + (f"gen {gen} " if gen is not None else "")
+                + f"{tag} ({split}, {cand_id}): ")
+        with open(run / "lineage.log", "a") as f:
+            f.write(TL.line(s, head) + "\n")
+        event(run, {"event": "top-lines", "candidate": cand_id, "split": split, "arm": tag, **s["top_lines"],
+                    "nodes": s["nodes"], "cells": {p: sum(1 for r in rows if r.get("part") == p)
+                                                   for p in TL.STATIC_PARTS + TL.DYN_PARTS}})
+    except Exception as e:  # noqa: BLE001 - reporting only
+        print(f"top-lines report of {tag}: {type(e).__name__}: {e}", file=sys.stderr)
     return rows
 
 
