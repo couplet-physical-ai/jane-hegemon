@@ -61,7 +61,15 @@ PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 # on a holder block (a dummy coupon: its top face size, 45 mm tall; the right arm reaches the plate there only from ~0.835 m) left of the
 # probe stand (right arm only; the front centre is the open drawer's, the strip between the tray and the TESTED cell is
 # the push stick's stroke: y3 K6 had the stick's head set down at the plate's end there); on before S5, off before S6
-GUIDE = True
+# RULED FALLBACK (Hegemon's ruling, Dec 2 c1d; overseer agreed): probe INSERTION at this clearance was not passed by
+# the scripted teacher after ~20 fix rounds (plain probe x1-x13, guide plate k2-k7 / f12: every probe wedged 10-13 mm
+# off, 18-22 mm proud), so the coupon ARRIVES INSTRUMENTED (a lab instruments its coupons at the bench): the three
+# probes are in their bores at boot (the apparatus), one of them, drawn per seed, left 6-10 mm proud; the guide plate
+# and S5b are gone; S5 is a check-and-press stage (each probe's seat read by the pole camera, a proud hub pressed home).
+# Insertion moves to its own single-stage tier-A package. GUIDE = True is the guide-plate design (kept for that work)
+INSTRUMENTED = True
+PROUD_DZ = [0.006, 0.010]
+GUIDE = not INSTRUMENTED
 GUIDE_REST = [0.235, -0.245]
 GUIDE_HOLDER_H = 0.045
 PROGRAM_S = [15.0, 25.0]
@@ -314,17 +322,37 @@ def main(argv=None) -> int:
         "hero": {"eye": [1.15, -0.85, 1.3], "target": [0.5, -0.12, 0.84], "hfov_deg": 52},
         "dressing_level": 2, "realism": {"site": "workshop", "iteration": 1},
     })
+    if INSTRUMENTED:   # the ruled fallback: the coupon arrives instrumented (see INSTRUMENTED)
+        t["objects"][0] = t["objects"][0].replace("a red band on its marked end; lying in the sample drawer",
+                                                  "a red band on its marked end; lying in the sample drawer, instrumented: "
+                                                  "a thermocouple probe in each bore")
+        t["objects"][1] = ("three thermocouple probes: rigid square ceramic insulators 20 x 20 x 37 mm with a red / yellow / "
+                           "blue cold hub, in the coupon's bores (one may stand proud); an empty probe stand")
+        t["setting"] = t["setting"].replace("a probe stand with three thermocouple probes", "an empty probe stand")
+        t["goal"] = t["goal"].replace("each probe seated in the bore of its colour",
+                                      "each probe checked and pressed home in its bore")
+        t["work_order"] = t["work_order"].replace(
+            "Seat the three thermocouple probes from the stand, each in the bore with the ring of its own colour. ",
+            "The coupon came instrumented: check that each of its three thermocouple probes is seated in its bore and "
+            "press home, by its cold hub, any probe that stands proud. ")
+        for k in ("goal", "work_order"):
+            assert "seated in the bore of its colour" not in t[k] and "from the stand, each" not in t[k], k
     t["layout"] = {"items": {
         "drawer": {"at": DRAWER_C, "yaw_deg": 0},
         "coupon": {"at": coupon_drawer, "yaw_deg": 90, "jitter_xy": [0.002, 0.006], "jitter_yaw_deg": 3},
-        **{n: {"at": [xy[0], xy[1], round(sf + PROBE["length"] / 2 + 0.0005, 4)], "yaw_deg": 0}
-           for n, xy in zip(probes, STAND)},
+        **({n: {"at": [xy[0], xy[1], round(sf + PROBE["length"] / 2 + 0.0005, 4)], "yaw_deg": 0}
+            for n, xy in zip(probes, STAND)} if not INSTRUMENTED else
+           {n: {"at": [round(m["dx"], 4), round(m["dy"], 4),
+                       round(coupon_drawer[2] - 0.0005 + COUPON[2] / 2 - 0.025 + PROBE["length"] / 2 + 0.0003, 4)],
+                "rel": "coupon", "yaw_deg": 0} for n, m in zip(probes, coupon["mouths"])}),
         "push_stick": {"at": [*PUSH_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
         "furnace_rake": {"at": [*RAKE_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
         **({"guide_plate": {"at": guide_at, "yaw_deg": 0, "jitter_xy": [0.0008, 0.0008], "jitter_yaw_deg": 0.5}}
            if GUIDE else {}),
         **{n: {"at": g["at"], "yaw_deg": 0} for n, g in lab["parts"].items()},
     }, "conditions": {}}
+    if INSTRUMENTED:   # one probe, drawn per seed, left 6-10 mm proud in its bore (S5 is never a no-op)
+        t["layout"]["one_of"] = [{"items": list(probes), "dz": PROUD_DZ}]
     drawer_art = copy.deepcopy(base["articulated"][0])
     drawer_art.update({"id": "sample_drawer", "anchor": DRAWER_C,
                        "affordances": {"handle": [HANDLE_CLOSED[0], HANDLE_CLOSED[1], 0.846]}})
@@ -337,6 +365,9 @@ def main(argv=None) -> int:
            "faces": [2]}
     # with the probes seated their hubs stand 12 mm proud: the tool stages see the coupon that tall
     cylp = {**cyl, "size": [COUPON[1], COUPON[0], round(COUPON[2] + PROBE["length"] - 0.025, 4)]}
+    # instrumented: the carried coupon has its probes in; the pole camera may see its top alone (45 mm) or merged with
+    # the hubs (57 mm): a 51 mm master matches either within the kit's height band (10 mm)
+    cylc = {**cyl, "size": [COUPON[1], COUPON[0], 0.051]} if INSTRUMENTED else cyl
     st = []
     st.append({"name": "open_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
@@ -346,7 +377,7 @@ def main(argv=None) -> int:
         "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     open_c = [coupon_drawer[0] - PULL, coupon_drawer[1]]
     st.append({"name": "coupon_to_tray", "routine": "tasks.kit.routine:PickPlace", "cfg": {
-        "target": cyl, "pick": {"center": open_c, "half": [0.07, 0.05], "surface_z": DRAWER_C[2] - 0.031},
+        "target": cylc, "pick": {"center": open_c, "half": [0.07, 0.05], "surface_z": DRAWER_C[2] - 0.031},
         "place": {"center": TRAY_C, "half": [0.004, 0.004], "surface_z": DECK + 0.004, "drop_clear": 0.008,
                   "item_yaw_deg": [0, 180]},
         "place_check": {"center": TRAY_C, "half": [0.075, 0.05], "surface_z": DECK + 0.004},
@@ -369,7 +400,7 @@ def main(argv=None) -> int:
         "target": door_t, "pick": dpick, "hinged": hinged, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "coupon_to_shelf", "routine": f"tasks.{TID}.routine:ShelfTurn", "cfg": {
-        "target": cyl, "pick": {"center": TRAY_C, "half": [0.08, 0.06], "surface_z": DECK + 0.004},
+        "target": cylc, "pick": {"center": TRAY_C, "half": [0.08, 0.06], "surface_z": DECK + 0.004},
         "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": RACK_TOP, "drop_clear": 0.006},
         "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
         "turn": {"end_rgb": [184, 50, 42], "end_yaw_deg": 90, "tol_deg": 40},
@@ -424,6 +455,16 @@ def main(argv=None) -> int:
             # slope and it toppled when the hand opened); 4 mm lets the slope centre it, the pads still keep it upright
             "grip_depth": 0.024, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002, "edge_m": 0.008,
             "top_band": 0.004}})
+    if INSTRUMENTED:
+        # check and press (the ruled fallback): the probe is in its bore already; the pole camera reads its hub's
+        # height over the bore (InsertFit.verify_place), and a hub standing proud is pressed home (Insert.press: the
+        # hand closed over the hub, straight down to the seated height), up to 3 presses, deeper each time
+        for x in st:
+            if x["name"].startswith("seat_"):
+                c = x["cfg"]
+                c["check_only"] = True
+                c["fit"].update({"presses": 3, "press_step_m": 0.001})
+                c["say"] = "check the probe's seat; press its hub home if it stands proud"
     if GUIDE:
         # through the plate: the probe comes down over the plate's top (16 mm over the coupon's), is held into the
         # plate's funnel to 1 mm over the coupon's top (its fingertips 4 mm over the plate), then the loose release
@@ -652,12 +693,13 @@ def main(argv=None) -> int:
     t["backend"] = {c: "isaac" for c in t["conditions"]}
     t["layout"]["conditions"] = {
         "start:K1": {"items": {}},
-        "start:K6": {"items": {"coupon": {"at": on_rack, "yaw_deg": 0, "rel": None, "jitter_xy": [0.001, 0.001],
+        "start:K6": {"one_of": [], "items": {"coupon": {"at": on_rack, "yaw_deg": 0, "rel": None, "jitter_xy": [0.001, 0.001],
                                           "jitter_yaw_deg": 1},
                                door_id: {"at": door_open_at, "yaw_deg": 82.0 * d["axis"][2]}, **probe_rel(on_rack[2])}},
         "start:K3": {"items": {"coupon": {"at": [TRAY_C[0], TRAY_C[1], round(DECK + 0.004 + COUPON[2] / 2 + 0.0005, 4)],
-                                          "yaw_deg": 90, "rel": None, "jitter_xy": [0.003, 0.003], "jitter_yaw_deg": 3}}},
-        "start:K10": {"items": {"coupon": {"at": in_hearth, "yaw_deg": 0, "rel": None, "jitter_xy": [0.002, 0.002],
+                                          "yaw_deg": 90, "rel": None, "jitter_xy": [0.003, 0.003], "jitter_yaw_deg": 3},
+                               **(probe_rel(round(DECK + 0.004 + COUPON[2] / 2 + 0.0005, 4)) if INSTRUMENTED else {})}},
+        "start:K10": {"one_of": [], "items": {"coupon": {"at": in_hearth, "yaw_deg": 0, "rel": None, "jitter_xy": [0.002, 0.002],
                                            "jitter_yaw_deg": 1},
                                 bolt_id: {"at": bolt_eng, "yaw_deg": 0}, **probe_rel(in_hearth[2])}}}
     t["gt_cfg"]["chain"]["starts"] = {

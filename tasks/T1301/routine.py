@@ -39,6 +39,33 @@ class Insert(InsertFit):
             v = {**v, "success": True, "reason": "", "degraded": v.get("reason")}
         return v
 
+    def run_step(self, action) -> dict:
+        """routine_cfg `check_only` (1A as built, the ruled fallback: the coupon arrives instrumented): no pick and no
+        insertion. The pole camera reads the probe's hub over its bore (InsertFit.verify_place); a hub standing proud
+        is pressed home (press(): the closed hand straight down on the hub where the camera sees it), deeper each
+        time, up to `fit.presses`. Perception only; the judge reads the world."""
+        if not self.rc.get("check_only"):
+            return super().run_step(action)
+        import math   # noqa: PLC0415
+        fc = self.fit_cfg()
+        ok, top = self.verify_place()
+        if ok:
+            self.note("seat_ok", top=None if top is None else top.as_dict())
+            return {"success": True, "reason": "", "arm": "right", "attempts": 1, "presses": 0}
+        if top is None:
+            return {"success": False, "reason": "no probe seen over its bore", "arm": "right", "attempts": 1}
+        side = str(self.rc.get("check_arm", "right"))
+        yaw = math.radians(float(fc.get("hand_yaw_deg", fc.get("mouth_yaw_deg", 0.0))))
+        self.fit_yaw = yaw
+        for k in range(int(fc.get("presses", 3))):
+            r = self.press(side, yaw, None, over=float(fc.get("press_over_m", 0.0005)) + k * float(fc.get("press_step_m", 0.001)))
+            self.park()
+            ok, top = self.verify_place()
+            self.note("check_press", k=k, ok=ok, step_ok=r.ok, reason=r.reason)
+            if ok:
+                return {"success": True, "reason": "", "arm": side, "attempts": 1, "presses": k + 1}
+        return {"success": False, "reason": "the probe still stands proud after pressing", "arm": side, "attempts": 1}
+
     def _find_mouth(self, h: dict) -> None:
         import math   # noqa: PLC0415
         import numpy as np   # noqa: PLC0415
