@@ -564,7 +564,9 @@ def main(argv=None) -> int:
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "rake_out", "routine": "tasks.kit.tooluse:make_tooluse", "cfg": {
         "target": cylp, "pick": {"center": [HEARTH_X, RACK_C[1]], "half": [0.07, 0.08], "surface_z": hearth_z},
-        "place": {"center": [RACK_X + 0.002, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
+        # the check region takes the whole coupon (y12 K10 +16/+17: raked to x 0.4835, judged on the rack, but the
+        # 60 x 100 mm region clipped its top to 36 mm across and the teacher's check failed, both seeds)
+        "place": {"center": [RACK_X + 0.002, RACK_C[1]], "half": [0.05, 0.07], "surface_z": RACK_TOP},
         "tool": {"name": "furnace_rake", "mode": "pull", "home": {"center": RAKE_REST, "half": [0.05, 0.05], "surface_z": DECK,
                                                                  "yaw_deg": 0},
                  "post": rk["post"], "reach": 0.26, "head_t": 0.006, "head_w": 0.10, "face_pull": rk["face_pull"],
