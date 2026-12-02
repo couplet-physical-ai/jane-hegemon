@@ -157,7 +157,14 @@ class PickPlace(Transfer):
         return (self.world_T_stage @ np.array([float(xyz[0]), float(xyz[1]), float(xyz[2]), 1.0]))[:3]
 
     def use_step(self, i: int) -> None:
-        """Make step i current: its item (size, mass, friction) and its pick / place / aside regions."""
+        """Make step i current: its item (size, mass, friction) and its pick / place / aside regions. Each step keeps
+        its own chosen place position (`spot`): a later step's done-before look must not read the earlier step's cell."""
+        mem = self.__dict__.setdefault("_step_spots", {})
+        cur = getattr(self, "cur", None)
+        k = next((j for j, s in enumerate(self.steps) if s is cur), None)
+        if k is not None:
+            mem[k] = getattr(self, "spot", None)
+        self.spot = mem.get(i)
         self.cur = self.steps[i]
         tg = self.cur["target"]
         self.size = np.asarray([float(v) for v in tg["size"]], float)
@@ -546,7 +553,8 @@ class PickPlace(Transfer):
 
     def items_only(self, cs: list[Cuboid]) -> list[Cuboid]:
         """Perceived blobs that can be items (the shelf posts, uprights and walls are in the collision map already)."""
-        return [c for c in cs if c.height <= self.MAX_ITEM_H and c.major <= 0.40 and c.minor >= 0.02
+        lo = float(self.rc.get("item_min_m", 0.02))   # opt-in: a task with thinner items (a 10 mm tag) lowers it
+        return [c for c in cs if c.height <= self.MAX_ITEM_H and c.major <= 0.40 and c.minor >= lo
                 and c.cells * self.HM_RES ** 2 >= 0.3 * c.major * c.minor]   # not a sparse ring (a bin's rim)
 
     # ------------------------------------------------------------------ clearing the way

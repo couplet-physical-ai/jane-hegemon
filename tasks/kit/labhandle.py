@@ -158,16 +158,6 @@ def _precise_class():
         """The kit's pick and place with a wrist look straight down over the item before the grasp (routine_cfg
         `precise`); everything else is PickPlace."""
 
-        def use_step(self, i: int) -> None:
-            """A new step starts without the last step's chosen position (PickPlace keeps `spot` across steps, so a
-            later step's done-before check looked at the earlier step's cell): each step keeps its own."""
-            mem = self.__dict__.setdefault("_step_spots", {})
-            cur = self.steps.index(self.cur) if self.cur in self.steps else None
-            if cur is not None:
-                mem[cur] = self.spot
-            self.spot = mem.get(i)
-            super().use_step(i)
-
         def place_occupant(self):
             """precise.cell (a sorting task): a tube of ANOTHER step's colour standing in this step's cell -> (it, that
             step), so PickPlace's relocate moves it to its own rack first (a look-again branch: withheld in the
