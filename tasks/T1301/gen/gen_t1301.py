@@ -369,10 +369,12 @@ def main(argv=None) -> int:
         # carried over the open door's top edge (905 mm): at 0.1 m the coupon met the leaf and swung it shut
         "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.16, "look_height": 0.3}})
     if GUIDE:
-        gt_ = {"name": "guide_plate", "size": [round(guide["size"][1], 4), round(guide["size"][0], 4), round(guide["size"][2], 4)],
+        # the pole camera sees the plate as its 10 mm slab over what shows through its holes (g1 K3: the holder's top
+        # read as the support, the plate 11 mm tall, "not found" as a 20 mm item): the kit item is the slab on its seat
+        gt_ = {"name": "guide_plate", "size": [round(guide["size"][1], 4), round(guide["size"][0], 4), 0.010],
                "mass": round(guide["mass"], 4), "mu": 0.5, "faces": [2]}
-        g_on = RACK_TOP + COUPON[2] - guide["skirt"]["h"]      # the skirt's bottom when the plate sits on the coupon
-        g_rest = DECK + GUIDE_HOLDER_H - guide["skirt"]["h"]   # ... on its holder
+        g_on = RACK_TOP + COUPON[2]                            # the slab's seat: the coupon's top
+        g_rest = DECK + GUIDE_HOLDER_H                         # ... the holder's top
         st.append({"name": "guide_on", "routine": f"tasks.{TID}.routine:GuidePlace", "cfg": {
             "target": gt_, "pick": {"center": GUIDE_REST, "half": [0.02, 0.02], "surface_z": g_rest},
             "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": g_on, "drop_clear": 0.003,
