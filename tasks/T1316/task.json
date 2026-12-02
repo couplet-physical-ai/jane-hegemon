@@ -791,8 +791,8 @@
    "note": "every condition runs on Isaac"
   },
   "kit_sha": "f01e9d91bed51c73",
-  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T1316/20261202T1421Z",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T1316/20261202T1445Z",
   "seeds": "validation offsets +16..+19 of each scenario block (D41)",
-  "at": "2026-12-02T14:28Z"
+  "at": "2026-12-02T14:52Z"
  }
 }
