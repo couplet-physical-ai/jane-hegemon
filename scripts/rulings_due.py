@@ -381,7 +381,7 @@ def probe(argv: list[str]) -> int:
         lanes = int((((plan.get("gpu") or {}).get("kinds") or {}).get("4500") or {}).get("lanes") or 96)
         meas = plan.get("fit_measured") if isinstance(plan.get("fit_measured"), dict) else None
         mc = cp.max_cells_of(REPO / "jane" / "skills" / "crystallizer" / "recipe.json")
-        ok, lines = cp.fit_lines(exam, k, lanes, mc, 120.0, measured=meas)
+        ok, lines = cp.fit_lines(exam, k, lanes, mc, None, measured=meas)   # the exam's cap (120 without night.cap_min)
         print(redact(f"nights_max {k}, {lanes} lanes, night model: {'the plan fit_measured' if meas else 'lineage 11 measured (capacity_plan.MEASURED)'}"))
         print(redact("\n".join(lines[-2:])))
         return 0 if ok else 1

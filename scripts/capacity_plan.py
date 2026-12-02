@@ -198,8 +198,17 @@ def wave_fit(model: dict, nights_at_once: int, lanes: int, cap_min: float = 120.
             "required_margin": margin}
 
 
-def fit_lines(exam: dict, nights_at_once: int, lanes: int, max_cells: int = DEFAULT_MAX_CELLS, cap_min: float = 120.0,
-              **kw) -> tuple[bool, list[str]]:
+def exam_cap_min(exam: dict, default: float = 120.0) -> float:
+    """The night cap the wave fit uses: the exam's night.cap_min (lineage 13+, Amendment 13; night/run.py night_cap_min)
+    when present, else `default` (the seed recipe's night_max_min, 120): every exam through lineage 12 as before."""
+    v = (exam.get("night") or {}).get("cap_min") if isinstance(exam.get("night"), dict) else None
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else float(default)
+
+
+def fit_lines(exam: dict, nights_at_once: int, lanes: int, max_cells: int = DEFAULT_MAX_CELLS,
+              cap_min: float | None = None, **kw) -> tuple[bool, list[str]]:
+    """`cap_min` None: the exam's cap (exam_cap_min)."""
+    cap_min = exam_cap_min(exam) if cap_min is None else float(cap_min)
     model = night_model(exam, max_cells, **kw)
     f = wave_fit(model, nights_at_once, lanes, cap_min)
     lines = [f"night model: {model['orders']} orders ({model['day_orders']} in the day, max {max_cells}), "
@@ -280,7 +289,8 @@ def main(argv=None) -> int:
     ap.add_argument("--fit", type=int, metavar="NIGHTS", help="only the wave-fit check: NIGHTS at once (exit 1: does not "
                     "fit the rehearsal lanes inside the night cap with 25 %% margin; prints the largest wave that does)")
     ap.add_argument("--lanes", type=int, default=96, help="with --fit: lanes of the rehearsal kind (default 96)")
-    ap.add_argument("--cap-min", type=float, default=120.0, help="with --fit: the night cap (recipe night_max_min)")
+    ap.add_argument("--cap-min", type=float, default=None, help="with --fit: the night cap (default: the exam's "
+                    "night.cap_min, else 120 = the seed recipe's night_max_min)")
     ap.add_argument("--send-min", type=float, default=None, help="with --fit: the first send (default: measured median 25)")
     a = ap.parse_args(argv)
     exam_p = REPO / "pack" / "exams" / f"lineage-{a.n}.json"

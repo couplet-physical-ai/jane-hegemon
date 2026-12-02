@@ -71,6 +71,13 @@ res = run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehear
   start, and one sentence says that bash commands sent together in one message run at the same time (lineage 11:
   parallel `sleep 295; date` calls read as lost time). Every new string passes `veil.logs.hits` (fail closed). Without
   the key the README, `bin/rehearse` and every line byte for byte as before. Tests: `tests/test_clock_lines.py`.
+- Exam cap. With `rule.cap_min = M` (lineage 13+, Amendment 13; L13: 150 with `resume_once.min_left_min` 60) the
+  night's wall cap is M minutes for every arm in place of the recipe's `night_max_min` (`night_cap_min`; integer
+  5-240; a `resume_once.min_left_min` >= M is refused). Everything sized from the cap follows it: the hard cap's
+  deadline, the README's end line, the resume rule's minutes left, the night box placement (`RemoteIsolation`
+  cap_min) and `stage/round.py` basefill's deadline; Jane's settings list shows `night_max_min: M`. Without the key
+  (every exam through lineage 12) the recipe's value, exactly as before. Tests: `tests/test_cap_key.py`,
+  `stage/tests/test_cap_key_basefill.py`.
 - `driver` (operator knobs): `floor_root` (default `/data/floor`), `runtime` (lab_repo, lab_commit, openyam_repo, venv,
   phi_dir, r18_weights), `wo_map` (default `<run>/veil/work-orders.json`), `train_min` (940100), `day`, `network`,
   `keep_night_dir`, `agent_cmd`/`test_cmd` (tests only).

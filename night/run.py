@@ -9,7 +9,8 @@
    the current library (runnable reading copy), API references, the `rehearse` client, a README.
 2. Run `phi -p` as Jane inside bubblewrap (night.sandbox): Opus 5.5 at effort high through the Exowatt gateway, the
    candidate's AGENT.md + crystallizer SKILL.md + recipe values as the system prompt, tools read/bash/edit/write,
-   wall cap = recipe night_max_min. The only network route is the gateway.
+   wall cap = recipe night_max_min (exam `night.cap_min`, lineage 13+, when present: night_cap_min). The only
+   network route is the gateway.
 3. Serve `rehearse` requests (night.spool) with the injected rehearse_fn(cells, library_pkg_dir, baseline_pkg_dir)
    -> {"new": rows, "old": rows}; Jane only ever sees the veiled per-order table.
 4. Ship rule, enforced here: library_out = the snapshot of Jane's library that the LAST completed rehearsal ran, only
@@ -415,19 +416,24 @@ def night_rule(rule: dict | None) -> dict | None:
     """The exam's `night` key (lineage 3+, D34): {"rerun_discordant": R, "ship_floor": F}, optionally "hard_cap": true
     (D42: the night's wall cap is hard and includes in-flight rehearsals) and "defer_gate": {"ratio": r, "slack": s}
     (D43: the deciding rehearsal's new library may not hand on more than old x r + s answers per shift). None or {}
-    (lineages 1-2): the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0, the soft cap)."""
+    (lineages 1-2): the old rule (one pass, wins - losses >= the recipe's floor, itself >= 0, the soft cap).
+    "cap_min": M (lineage 13+, Amendment 13): the night's wall cap for every arm in place of the recipe's night_max_min
+    (night_cap_min); absent: the recipe's, as before. With resume_once, its min_left_min must be < M."""
     if not rule:
         return None
     bad = sorted(set(rule) - {"rerun_discordant", "ship_floor", "hard_cap", "defer_gate", "tz", "gpu_train", "library",
                               "rehearsal_backend", "vlm_refresh", "frames_extra", "local_end", "ship_style",
-                              "resume_once", "clock_lines"})
+                              "resume_once", "clock_lines", "cap_min"})
     gpu = lib = vr = fx = ro = None
+    cap = check_cap_key(rule["cap_min"]) if "cap_min" in rule else None   # lineage 13+ (Amendment 13): night_cap_min
     if "resume_once" in rule:   # lineage 11+ (ruling Nov 24 23:15Z): the driver resumes an early night once (night.resume)
         from night import resume as RS
         try:
             ro = RS.check_key(rule["resume_once"])
         except ValueError as e:
             raise ValueError(f"exam {e}") from e
+        if cap is not None and ro["min_left_min"] >= cap:   # a resume could never fire inside the night
+            raise ValueError(f"exam night.resume_once.min_left_min {ro['min_left_min']}: want < night.cap_min {cap}")
     if "frames_extra" in rule:   # lineage 4+ (D68): frames from other lab stations in the workspace (night.framesextra)
         from night import framesextra as FX
         try:
@@ -501,7 +507,28 @@ def night_rule(rule: dict | None) -> dict | None:
             **({"library": lib} if lib is not None else {}), **({"vlm_refresh": vr} if vr is not None else {}),
             **({"frames_extra": fx} if fx is not None else {}), **({"local_end": True} if le else {}),
             **({"ship_style": "refuse"} if ss is not None else {}), **({"resume_once": ro} if ro is not None else {}),
-            **({"clock_lines": True} if cl is not None else {})}
+            **({"clock_lines": True} if cl is not None else {}), **({"cap_min": cap} if cap is not None else {})}
+
+
+CAP_KEY_RANGE = (5, 240)   # = the recipe clamp below (and night.remote PICK_CAP_MIN_MAX); a validation, never a limit
+
+
+def check_cap_key(v) -> int:
+    """The exam's night.cap_min (lineage 13+, Amendment 13): an integer number of minutes in 5-240; ValueError else."""
+    lo, hi = CAP_KEY_RANGE
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise ValueError(f"exam night.cap_min {v!r}: want an integer {lo}-{hi} (minutes)")
+    return int(v)
+
+
+def night_cap_min(recipe: dict | None, rule: dict | None = None) -> int:
+    """The night's wall cap in minutes. Exam `night.cap_min` (lineage 13+, Amendment 13: L13 = 150) when present: the
+    same cap for every arm, whatever the candidate's recipe says. Absent (every exam before lineage 13): the recipe's
+    night_max_min (the seed harness's 120), clamped 5-240, exactly as before. `rule` = the exam's raw `night` key or
+    night_rule's normalised one (both carry cap_min unchanged). stage/round.py's basefill sizes its deadline here too."""
+    if rule and rule.get("cap_min") is not None:
+        return check_cap_key(rule["cap_min"])
+    return int(min(240, max(5, float(recipe_value(recipe or {}, "night_max_min")))))
 
 
 def ship_style(rule: dict | None) -> bool:
@@ -963,7 +990,9 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     out_dir.mkdir(parents=True, exist_ok=True)
     library_out = Path(library_out) if library_out else out_dir / "library"
     k_in = (lib_versions(library_in) or [0])[-1]
-    cap_min = int(min(240, max(5, float(recipe_value(recipe, "night_max_min")))))
+    cap_min = night_cap_min(recipe, rule)
+    if (rule or {}).get("cap_min") is not None:   # lineage 13+: the exam's cap; Jane's settings list shows that one
+        recipe["night_max_min"] = cap_min
     if os.environ.get("JH_REHEARSE_NIGHT_MIN"):   # scripts/rehearse.py only (D106): refused on a lineage run (raises)
         from stage import rehearsecap as RC  # noqa: PLC0415
         cap_min = RC.night_min(cap_min, round_dir)
