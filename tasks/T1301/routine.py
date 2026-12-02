@@ -109,6 +109,11 @@ class Insert(InsertFit):
             self.plan_and_go(side, q, label="over the probe", ck=ck)
         return super().press(side, yaw, it, over)
 
+    def _correct_xy(self, side, target, label, ck, tol=0.0007):
+        off = super()._correct_xy(side, target, label, ck, tol)
+        self.note("host_at", at=label, host=self._host_seen())   # where the coupon is now (box-row diagnosis of S5)
+        return off
+
     def _host_seen(self):
         """The coupon's blob as the pole camera sees it (a note for the box rows: where the coupon is now)."""
         h = self.rc.get("host")
@@ -121,8 +126,7 @@ class Insert(InsertFit):
                    "key": "host"}
             cs = self.cuboids(self.read_fresh("top"), reg, "top")
             L = float(h["size"][0])
-            big = [c.as_dict() for c in cs if c.major > 0.6 * L]
-            return big[:2]
+            return [c.as_dict() for c in sorted(cs, key=lambda c: -c.cells)[:3]]
         except Exception as e:   # noqa: BLE001
             return repr(e)[:120]
 
@@ -183,3 +187,39 @@ class ShelfTurn(metaclass=_Lazy):
                     self.note("turn_after", ok=False, why=repr(e)[:160])
                 return v
         return _ShelfTurn
+
+
+class HearthPush(metaclass=_Lazy):
+    """The kit's tool use (tasks.kit.tooluse:make_tooluse) for the push into the hearth, its check widened to what the
+    pole camera can see in there: under the furnace's roof only the coupon's near end shows through the door opening
+    (x1 / x2 K6 rows: a 52 x 12 mm sliver at the coupon's height, the kit's whole-item match failed and the teacher
+    pushed again; the judge had the coupon in the hearth). Accepted as pushed in: no coupon left on the shelf and a
+    blob at the coupon's height with its centre inside the place region. Perception only; the judge reads the world."""
+    @staticmethod
+    def build():
+        from tasks.kit.tooluse import make_tooluse   # noqa: PLC0415
+        ToolUse = make_tooluse()
+
+        class _HearthPush(ToolUse):
+            def verify_place(self):
+                ok, got = super().verify_place()
+                if ok:
+                    return ok, got
+                try:
+                    cs, it = self.look("pick")
+                    if it is not None:
+                        return False, None
+                    fr = self.read_fresh("top")
+                    reg = self.region("place")
+                    cs = self.cuboids(fr, reg, "top")
+                    h0 = float(self.size[2])
+                    near = [c for c in cs if 0.040 <= c.height <= h0 + 0.006 and c.cells >= 12
+                            and abs(float(c.center[0]) - float(reg["c"][0])) <= float(reg["half"][0])
+                            and abs(float(c.center[1]) - float(reg["c"][1])) <= float(reg["half"][1])]
+                    self.note("hearth_check", ok=bool(near), seen=[c.as_dict() for c in near[:3]])
+                    if near:
+                        return True, max(near, key=lambda c: c.cells)
+                except Exception as e:   # noqa: BLE001
+                    self.note("hearth_check", ok=False, why=repr(e)[:160])
+                return False, None
+        return _HearthPush

@@ -93,7 +93,7 @@
    "push_stick": {
     "at": [
      0.4,
-     -0.33,
+     -0.32,
      0.786
     ],
     "yaw_deg": 0,
@@ -106,7 +106,7 @@
    "furnace_rake": {
     "at": [
      0.4,
-     -0.405,
+     -0.42,
      0.786
     ],
     "yaw_deg": 0,
@@ -164,7 +164,7 @@
      "probe_red": {
       "at": [
        0.0,
-       -0.03,
+       -0.032,
        0.8388
       ],
       "rel": "coupon",
@@ -182,7 +182,7 @@
      "probe_blue": {
       "at": [
        0.0,
-       0.03,
+       0.032,
        0.8388
       ],
       "rel": "coupon",
@@ -235,7 +235,7 @@
      "probe_red": {
       "at": [
        0.0,
-       -0.03,
+       -0.032,
        0.8388
       ],
       "rel": "coupon",
@@ -253,7 +253,7 @@
      "probe_blue": {
       "at": [
        0.0,
-       0.03,
+       0.032,
        0.8388
       ],
       "rel": "coupon",
@@ -335,7 +335,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2146,
+       "mass": 0.214,
        "mu": 0.6,
        "faces": [
         2
@@ -550,7 +550,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2146,
+       "mass": 0.214,
        "mu": 0.6,
        "faces": [
         2
@@ -644,7 +644,7 @@
       "place": {
        "center": [
         0.505,
-        -0.18
+        -0.182
        ],
        "half": [
         0.002,
@@ -660,7 +660,7 @@
       "place_check": {
        "center": [
         0.505,
-        -0.18
+        -0.182
        ],
        "half": [
         0.02,
@@ -675,15 +675,15 @@
         0.02,
         0.037
        ],
-       "clearance": 0.0005,
+       "clearance": 0.00075,
        "depth": 0.025,
-       "chamfer": 0.003,
+       "chamfer": 0.0035,
        "wall": 0.0145,
        "base": 0.02,
        "symmetry_deg": 90.0,
        "mouth": [
         0.505,
-        -0.18,
+        -0.182,
         0.8450000000000001
        ],
        "mouth_yaw_deg": 0.0,
@@ -711,7 +711,7 @@
         0.11,
         0.06
        ],
-       "along": -0.03,
+       "along": -0.032,
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
@@ -794,9 +794,9 @@
         0.02,
         0.037
        ],
-       "clearance": 0.0005,
+       "clearance": 0.00075,
        "depth": 0.025,
-       "chamfer": 0.003,
+       "chamfer": 0.0035,
        "wall": 0.0145,
        "base": 0.02,
        "symmetry_deg": 90.0,
@@ -882,7 +882,7 @@
       "place": {
        "center": [
         0.505,
-        -0.12
+        -0.118
        ],
        "half": [
         0.002,
@@ -898,7 +898,7 @@
       "place_check": {
        "center": [
         0.505,
-        -0.12
+        -0.118
        ],
        "half": [
         0.02,
@@ -913,15 +913,15 @@
         0.02,
         0.037
        ],
-       "clearance": 0.0005,
+       "clearance": 0.00075,
        "depth": 0.025,
-       "chamfer": 0.003,
+       "chamfer": 0.0035,
        "wall": 0.0145,
        "base": 0.02,
        "symmetry_deg": 90.0,
        "mouth": [
         0.505,
-        -0.12,
+        -0.118,
         0.8450000000000001
        ],
        "mouth_yaw_deg": 0.0,
@@ -949,7 +949,7 @@
         0.11,
         0.06
        ],
-       "along": 0.03,
+       "along": 0.032,
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
@@ -972,7 +972,7 @@
     },
     {
      "name": "push_in",
-     "routine": "tasks.kit.tooluse:make_tooluse",
+     "routine": "tasks.T1301.routine:HearthPush",
      "cfg": {
       "target": {
        "name": "coupon",
@@ -981,7 +981,7 @@
         0.06,
         0.057
        ],
-       "mass": 0.2146,
+       "mass": 0.214,
        "mu": 0.6,
        "faces": [
         2
@@ -1015,7 +1015,7 @@
        "home": {
         "center": [
          0.4,
-         -0.33
+         -0.32
         ],
         "half": [
          0.05,
@@ -1048,11 +1048,11 @@
        "search": {
         "center": [
          0.4,
-         -0.33
+         -0.32
         ],
         "half": [
          0.08,
-         0.08
+         0.06
         ],
         "surface_z": 0.786
        }
@@ -1312,7 +1312,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2146,
+       "mass": 0.214,
        "mu": 0.6,
        "faces": [
         2
@@ -1497,7 +1497,7 @@
         0.06,
         0.057
        ],
-       "mass": 0.2146,
+       "mass": 0.214,
        "mu": 0.6,
        "faces": [
         2
@@ -1531,7 +1531,7 @@
        "home": {
         "center": [
          0.4,
-         -0.405
+         -0.42
         ],
         "half": [
          0.05,
@@ -1564,7 +1564,7 @@
        "search": {
         "center": [
          0.4,
-         -0.405
+         -0.42
         ],
         "half": [
          0.08,
@@ -1605,7 +1605,7 @@
       "pick": {
        "center": [
         0.505,
-        -0.18
+        -0.182
        ],
        "half": [
         0.03,
@@ -1751,7 +1751,7 @@
       "pick": {
        "center": [
         0.505,
-        -0.12
+        -0.118
        ],
        "half": [
         0.03,
@@ -1815,7 +1815,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2146,
+       "mass": 0.214,
        "mu": 0.6,
        "faces": [
         2
@@ -1854,7 +1854,7 @@
         0.06,
         0.045
        ],
-       "mass": 0.2146,
+       "mass": 0.214,
        "mu": 0.6,
        "faces": [
         2
@@ -1874,7 +1874,7 @@
       "place": {
        "center": [
         0.395,
-        -0.255
+        -0.245
        ],
        "half": [
         0.003,
@@ -1890,7 +1890,7 @@
       "place_check": {
        "center": [
         0.395,
-        -0.255
+        -0.245
        ],
        "half": [
         0.06,
@@ -2023,7 +2023,7 @@
      "region": {
       "center": [
        0.0,
-       -0.03,
+       -0.032,
        0.016
       ],
       "half": [
@@ -2067,7 +2067,7 @@
      "region": {
       "center": [
        0.0,
-       0.03,
+       0.032,
        0.016
       ],
       "half": [
@@ -2164,7 +2164,7 @@
        "region": {
         "center": [
          0.0,
-         -0.03,
+         -0.032,
          0.016
         ],
         "half": [
@@ -2198,7 +2198,7 @@
        "region": {
         "center": [
          0.0,
-         0.03,
+         0.032,
          0.016
         ],
         "half": [
@@ -2262,7 +2262,7 @@
       "region": {
        "center": [
         0.4,
-        -0.405,
+        -0.42,
         0.786
        ],
        "half": [
@@ -2365,7 +2365,7 @@
      "region": {
       "center": [
        0.395,
-       -0.255,
+       -0.245,
        0.8125
       ],
       "half": [
@@ -2383,7 +2383,7 @@
       "region": {
        "center": [
         0.395,
-        -0.255,
+        -0.245,
         0.8125
        ],
        "half": [
@@ -2780,15 +2780,15 @@
   "contact_offset": 0.001,
   "rest_offset": 0.0,
   "fits": {
-   "probe_red": "0.5 mm clearance, 3 mm lead-in (T917's socket)",
-   "probe_yellow": "0.5 mm clearance, 3 mm lead-in (T917's socket)",
-   "probe_blue": "0.5 mm clearance, 3 mm lead-in (T917's socket)"
+   "probe_red": "0.75 mm clearance, 3.5 mm lead-in (T917's socket, opened up)",
+   "probe_yellow": "0.75 mm clearance, 3.5 mm lead-in (T917's socket, opened up)",
+   "probe_blue": "0.75 mm clearance, 3.5 mm lead-in (T917's socket, opened up)"
   }
  },
  "scene_sha256": {
-  "mjcf": "8e01e697c58683ae3bf2cfc1616a4740c44b8cfbb1974722aa7706df2c49a41c",
-  "usd": "4a22fdab9465c255b0c974c32c5c619380e6552d16712f94a005ff3fac687a32",
-  "isaac": "66d85d91807356e7ebbb1bce15bad569500d88ac2868d322f882da08e5b06f4e",
+  "mjcf": "d2c36267eef13f5d142ca008d7e9784e205e1f400a8ac4a056110a45b9c0e5cd",
+  "usd": "7032d25403c53dd91664d25ff8c770f946f6255eccee5dfb7fbb0832633632e9",
+  "isaac": "903b64a4d5bb59ea84910db52e7f096a80be9e735d77528c092879f7a8c9c986",
   "realism": "2e585172569de67eec351f7c3b795853c218fcd183257c97f3cc2fa0d81c5ecc",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

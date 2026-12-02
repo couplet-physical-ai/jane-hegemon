@@ -27,16 +27,22 @@ RACK_C = [0.505, -0.15]
 RACK_TOP = DECK + 0.014
 COUPON = [0.06, 0.11, 0.045]
 COUPON_KG_DENS = 800.0
-HOLES = [{"dy": -0.03, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.025, "ring": "yellow"},
-         {"dy": 0.03, "depth": 0.025, "ring": "blue"}]
+HOLES = [{"dy": -0.032, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.025, "ring": "yellow"},
+         {"dy": 0.032, "depth": 0.025, "ring": "blue"}]
 BAND = "#b8322a"                               # the marked end's band (blue) on the +y end
 TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both arms
 STAND = [[0.30, -0.19], [0.30, -0.232], [0.30, -0.274]]   # probe stand cells (red, yellow, blue), 42 mm pitch
-TESTED_C = [0.395, -0.255]                      # TESTED cell, coupon long axis along x
-PUSH_REST = [0.40, -0.33]
-RAKE_REST = [0.40, -0.405]
+TESTED_C = [0.395, -0.245]                      # TESTED cell, coupon long axis along x
+PUSH_REST = [0.40, -0.32]
+# the two tool rests 10 cm apart (they were 7.5): x1 rows showed the tools knocking each other (K10 rows: the push
+# stick, never used there, ended on the floor; K6: the rake moved onto the push stick's rest); reach12 clears both
+RAKE_REST = [0.40, -0.42]
 HEARTH_X = 0.65                                # coupon centre in the hearth pocket
 RACK_X = 0.505
+# probe bores: 0.75 mm clearance, 3.5 mm lead-in (was T917's 0.5 / 3: x1 + x2 K3, 4 rows, the probe stuck 13 mm proud
+# at the bore's edge every time); a drilled thermocouple bore is oversize, and 30 mm pitch still leaves 1.5 mm between
+# the lead-ins (bores on a 32 mm pitch: the kit socket wants a wall of lead-in + 1 mm)
+FIT_CLR, FIT_CH = 0.00075, 0.0035
 PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 PROGRAM_S = [15.0, 25.0]
 COOL_S = [8.0, 12.0]
@@ -127,7 +133,7 @@ def main(argv=None) -> int:
                      label_rgb="#e0b322", name="receiving / RETEST tray")
     lab = MP.merge(fur, rack, stand, tested, retest)
     coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1,
-                                lead_in=True)   # the kit pin-in-jig socket per bore (3 mm collision lead-in)
+                                lead_in=True, clearance=FIT_CLR, chamfer=FIT_CH)   # the kit pin-in-jig socket per bore
     probes = {f"probe_{h['ring']}": MP.probe(f"probe_{h['ring']}", hub_color=MP.RING[h["ring"]], **PROBE) for h in HOLES}
     push = rake(reach=0.18, head_w=0.11, head_h=0.07, head_t=0.006, tines=False, grip_color="#2f5f8a")
     # a flat hoe blade (tines landed on the coupon); its shaft 90 mm up: at 70 mm it cleared the seated probes' hubs (57 mm)
@@ -298,8 +304,8 @@ def main(argv=None) -> int:
             "place": {"center": mo[:2], "half": [0.002, 0.002], "surface_z": mo[2], "drop_clear": 0.004,
                       "item_yaw_deg": [0, 90]},
             "place_check": {"center": mo[:2], "half": [0.02, 0.02], "surface_z": mo[2]},
-            "fit": {"name": "bore", "part": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "clearance": 0.0005,
-                    "depth": h["depth"], "chamfer": 0.003, "wall": 0.0145, "base": 0.02, "symmetry_deg": 90.0,
+            "fit": {"name": "bore", "part": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "clearance": FIT_CLR,
+                    "depth": h["depth"], "chamfer": FIT_CH, "wall": 0.0145, "base": 0.02, "symmetry_deg": 90.0,
                     "mouth": mo, "mouth_yaw_deg": 0.0, "approach_m": 0.008, "enter_m": 0.0025, "press_over_m": 0.0005,
                     "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.012,
                     "grasp_correct": True},
@@ -311,7 +317,7 @@ def main(argv=None) -> int:
             "grip_depth": 0.015, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002, "edge_m": 0.008,
             "top_band": 0.004}})
     near = RACK_X - COUPON[0] / 2
-    st.append({"name": "push_in", "routine": "tasks.kit.tooluse:make_tooluse", "cfg": {
+    st.append({"name": "push_in", "routine": f"tasks.{TID}.routine:HearthPush", "cfg": {
         "target": cylp, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.06, 0.08], "surface_z": RACK_TOP},
         "place": {"center": [HEARTH_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": hearth_z},
         "tool": {"name": "push_stick", "mode": "push", "home": {"center": PUSH_REST, "half": [0.05, 0.05], "surface_z": DECK,
@@ -319,7 +325,7 @@ def main(argv=None) -> int:
                  "post": push["post"], "reach": 0.18, "head_t": 0.006, "head_w": 0.11, "face_pull": push["face_pull"],
                  "face_push": push["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
                  "lift_m": 0.06, "mass": round(push["mass"], 4), "mu": 0.6, "goal_xy": [HEARTH_X, RACK_C[1]],
-                 "search": {"center": [0.40, -0.33], "half": [0.08, 0.08], "surface_z": DECK}},
+                 "search": {"center": PUSH_REST, "half": [0.08, 0.06], "surface_z": DECK}},
         "retries": 2, "wide_m": 0.04, "look_height": 0.3}})
     # one stage from 82 deg, the right hand (at 90 deg only the left hand reaches the handle, and a door the left
     # hand left at 70 deg came back to 97 deg; at 82 the right hand has the handle over the whole turn)
@@ -501,7 +507,7 @@ def main(argv=None) -> int:
                       "harvested_from": [], "note": "AUTHORED (not yet harvested): program done, coupon hot in the "
                       "hearth with its probes, door shut and bolted"}}
     t["insertion"] = {"items": ["coupon", *probes], "contact_offset": 0.001, "rest_offset": 0.0,
-                      "fits": {n: "0.5 mm clearance, 3 mm lead-in (T917's socket)" for n in probes}}
+                      "fits": {n: "0.75 mm clearance, 3.5 mm lead-in (T917's socket, opened up)" for n in probes}}
     t.pop("articulated_note", None)
     (out / "task.json").write_text(json.dumps(t, indent=1) + "\n")
     (out / "__init__.py").write_text(f'"""{TID} chain 1A: storage-material coupon thermal cycle (tasks/{TID}/task.json)."""\n')
