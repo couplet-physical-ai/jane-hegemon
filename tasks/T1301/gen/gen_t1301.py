@@ -435,7 +435,10 @@ def main(argv=None) -> int:
                 # held only into the funnel's top (tip 8 mm over the coupon's top), then the loose release: held down
                 # to 1 mm over it the probe pivoted in the pinch on the funnel's slope and stood on the rim between two
                 # holes, 10-13 mm off along the axis (k3 K3 +16 / +17, dyn-7)
-                c["fit"].update({"approach_m": 0.016, "enter_m": -0.008})
+                # k4 (prop watch): held into the funnel's top the probe sat 4-6 mm off in the pads and caught on the slope
+                # where the x and y lead-ins meet; now let go 2 mm over the plate's top in a wide loose guide (6 mm), the
+                # hand following 6 mm down: the probe drops into the funnel and the plate's hole stands it up
+                c["fit"].update({"approach_m": 0.016, "enter_m": -0.012, "loose_m": 0.006, "follow_m": 0.006})
                 c["host"]["size"] = [gt_["size"][0], gt_["size"][1]]
                 c["host_across_from_wrist"] = True
         st.append({"name": "guide_off", "routine": "tasks.kit.routine:PickPlace", "cfg": {
