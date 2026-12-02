@@ -595,7 +595,12 @@ def main(argv=None) -> int:
             "wrist_refine": True,
             # the whole coupon on the rack is looked over; the hub's colour picks the probe
             "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.045, 0.075], "surface_z": mo[2] - h["depth"]},
-            "place": {"center": xy, "half": [0.001, 0.001], "surface_z": sf, "drop_clear": 0.004, "item_yaw_deg": [0, 90]},
+            # c1d y13 K10 +16 / +17: the blue probe (the far cell) came down 5.8 mm toward +x of its cell on both seeds
+            # (the arm's tracking there: red / yellow landed -1.5..-3.9 mm), met the cell's wall and was thrown 15 mm to
+            # -x when the hand opened (out of its cell): a taught 5 mm offset for that cell only (the teacher's aim; the
+            # judge's stand cell is unchanged)
+            "place": {"center": ([round(xy[0] - 0.005, 4), xy[1]] if n == "probe_blue" else xy), "half": [0.001, 0.001],
+                      "surface_z": sf, "drop_clear": 0.004, "item_yaw_deg": [0, 90]},
             "place_check": {"center": xy, "half": [0.03, 0.03], "surface_z": sf},
             "grip_depth": 0.007, "retries": 2, "wide_m": 0.03, "lift_m": 0.06, "look_height": 0.3, "top_band": 0.004,
             # the stand's top is 10 mm above the cell floor (the place's surface): within the kit's 12 mm support
