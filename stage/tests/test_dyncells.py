@@ -95,8 +95,11 @@ class Lanes(unittest.TestCase):
         self.assertIn("python -u -m tasks.kit.dynbatch --plan", s)
         s = L.launch_script(self.lane(wall_cap=1200))
         self.assertNotIn("wallbatch", s)
-        with self.assertRaises(Exception):
-            L.launch_script(self.lane(epsb=True))
+        s = L.launch_script(self.lane(epsb=True))   # the episode sandbox: floor.epsandbox runs the dynamics batch
+        self.assertIn("tasks.kit.dynbatch --plan", s)
+        self.assertNotIn("python -u -m tasks.kit.dynbatch", s)
+        with self.assertRaises(Exception):   # never help-on
+            L.launch_script(self.lane(epsb=True, l2_on=True))
 
     def test_row(self):
         sp = self.specs()[0]

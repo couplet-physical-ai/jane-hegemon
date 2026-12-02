@@ -455,5 +455,412 @@ class Live(Env):
             self.assertTrue(off[k].startswith("READ"), (k, off, p.stderr[-500:]))
 
 
+
+# ------------------------------------------------------------------------------------------------ L13 dynamics lanes
+BASE_COMMIT = "89914cce"   # origin/main before the dynamics sandbox (jh-l13-dynwire): the static path is pinned to it
+
+
+def base_epsandbox():
+    """floor/epsandbox.py as it was at BASE_COMMIT, loaded as its own module (skips when git cannot show it)."""
+    import importlib.util
+    r = subprocess.run(["git", "-C", str(REPO), "show", f"{BASE_COMMIT}:floor/epsandbox.py"], capture_output=True,
+                       text=True, timeout=30, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    if r.returncode != 0:
+        raise unittest.SkipTest(f"git show {BASE_COMMIT}: {r.stderr.strip()[:200]}")
+    d = Path(tempfile.mkdtemp(prefix="epsb-base-"))
+    f = d / "epsandbox_base.py"
+    f.write_text(r.stdout)
+    spec = importlib.util.spec_from_file_location("epsandbox_base", f)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    shutil.rmtree(d, ignore_errors=True)
+    return m
+
+
+def dyn_layout(root: Path, lane: str = LANE, source: str = "library") -> dict:
+    """layout() plus a dynamics episode of this lane: tasks.kit.dynbatch's runner command and spec."""
+    x = layout(root, lane)
+    H = x["H"]
+    (x["lab"] / "robots/tools").mkdir(parents=True, exist_ok=True)
+    (x["lab"] / "robots/tools/serve_lab.py").write_text("")
+    ep = H / "jh/runs/job" / lane / "T1350/nominal/scripted/s960000"
+    ep.mkdir(parents=True)
+    reflex = {"source": "library", "lib_prefix": "jhlib_deadbeef"} if source == "library" else {"source": source}
+    spec = {"task": "T1350", "policy": "scripted", "seed": 960000, "batch_module": "tasks.kit.dynbatch",
+            "kind": "dynamics", "episode_timeout_s": 1800,
+            "params": {"dyn": {"tid": "T1350", "lab_commit": "abc1234", "reflex": reflex, "condition": "nominal"}}}
+    (ep / "spec.json").write_text(json.dumps(spec))
+    argv = [sys.executable, "-u", "-m", "tasks.kit.dyn.runner", "--spec", str(ep / "spec.json"), "--out", str(ep)]
+    return {**x, "ep": ep, "spec": spec, "argv": argv}
+
+
+class DynArgv(Env):
+    def plan(self, x=None, cfg=None, uid=NONROOT, **kw):
+        x = x or dyn_layout(self.tmp)
+        with mock.patch.object(ES.os, "getuid", return_value=uid), mock.patch.object(ES.os, "getgid", return_value=uid):
+            p = ES.plan_dyn(cfg or {"lane": LANE, "l2": False}, x["argv"], x["spec"], home=str(x["H"]),
+                            env=kw.pop("env", x["env"]), lab=kw.pop("lab", str(x["lab"])), src=str(x["src"]),
+                            scratch=str(x["H"] / "jh/epsb/1-1"), launcher=str(x["src"] / "floor" / "epsandbox.py"), **kw)
+        return x, p
+
+    def test_dyn_argv(self):
+        a = ["/py", "-u", "-m", "tasks.kit.dyn.runner", "--spec", "/r/ep/spec.json", "--out", "/r/ep"]
+        self.assertEqual(ES.dyn_argv(a), ("/py", "/r/ep/spec.json", "/r/ep"))
+        for bad in (a[:-1], [*a[:3], "tasks.kit.dynbatch", *a[4:]], [*a[:5], "/r/other/spec.json", *a[6:]],
+                    [*a[:5], "/r/ep/s.json", *a[6:]], ["/py", "-m", "tasks.kit.dyn.runner", *a[4:], "x"],
+                    ["timeout", "60", "/py", "-m", "tasks.kit.episode", "--spec", "/x/spec.json"]):
+            self.assertIsNone(ES.dyn_argv(bad), bad)
+        self.assertIsNone(ES.episode_argv(a))   # the static run() patch never sees a runner command
+
+    def test_plan_binds_only_this_episodes_things(self):
+        x, p = self.plan()
+        H = str(x["H"])
+        self.assertEqual(p["kind"], "dyn")
+        self.assertEqual(p["lib"], f"{H}/jh/libs/jhlib_deadbeef")
+        self.assertEqual(p["cells"], f"{H}/jh/cells/{LANE}")
+        self.assertEqual((p["fwd"], p["hosts"], p["physx"], p["look"]), ({}, ["localhost"], None, []))
+        self.assertEqual(p["cmd"], x["argv"])
+        a = ES.sandbox_argv(p, ["timeout", "-k", "30", "1755"])
+        ES.check_argv(a, p)
+        srcs = [a[i + 1] for i, t in enumerate(a) if t in ("--ro-bind", "--ro-bind-try", "--bind", "--dev-bind")]
+        for never in (f"{H}/jh/libs", f"{H}/jh/libs/jhlib_0badc0de", f"{H}/jh/cells", f"{H}/jh/cells/other-lane", H,
+                      f"{H}/.ssh", f"{H}/jh/runs", f"{H}/jh/runs/job/other-lane", "/data", "/", "/tmp"):
+            self.assertNotIn(never, srcs)
+        self.assertFalse([s_ for s_ in srcs if s_.startswith("/tmp/labrobots_physx")])
+        self.assertEqual([a[i + 1] for i, t in enumerate(a) if t == "--bind"], [str(x["ep"])])
+        self.assertIn("/etc/vulkan", srcs)
+        self.assertEqual(a[:7], ["timeout", "-k", "30", "1755", "sudo", "-n", "--"])
+        t = a.index("inside")
+        self.assertEqual(a[t + 3], "")   # no forwarded port at all
+        self.assertEqual(a[t + 5:], x["argv"])
+        for flag in ("--unshare-net", "--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session"):
+            self.assertIn(flag, a)
+        self.assertEqual(a[a.index("--chdir") + 1], str(x["lab"]))
+
+    def test_frozen_references_and_hold_bind_no_library(self):
+        for src in ("frdyn", "oracle", "trap04", "hold"):
+            root = self.tmp / src
+            x, p = self.plan(dyn_layout(root, source=src))
+            self.assertIsNone(p["lib"], src)
+            ES.check_argv(ES.sandbox_argv(p, ["timeout", "1"]), p)
+
+    def test_plan_refuses(self):
+        x = dyn_layout(self.tmp)
+        H = x["H"]
+        bad = {
+            "help-on": dict(cfg={"lane": LANE, "l2": True}),
+            "object reflex": dict(spec={**x["spec"], "params": {"dyn": {**x["spec"]["params"]["dyn"],
+                                                                         "reflex": {"source": "object", "so": "/x.so"}}}}),
+            "not a jhlib": dict(spec={**x["spec"], "params": {"dyn": {**x["spec"]["params"]["dyn"],
+                                                                       "reflex": {"source": "library", "lib_prefix": "os"}}}}),
+            "library not installed": dict(spec={**x["spec"], "params": {"dyn": {
+                **x["spec"]["params"]["dyn"], "reflex": {"source": "library", "lib_prefix": "jhlib_aaaaaaaa"}}}}),
+            "not a dynamics spec": dict(spec={**x["spec"], "batch_module": "tasks.kit.batch"}),
+            "other lane's cell": dict(env={**x["env"], "JH_TASKS_DIRS": str(H / "jh/cells/other-lane/tasks")}),
+            "libs elsewhere": dict(env={**x["env"], "JH_DYN_LIBS": "/data/jane-hegemon/libs"}),
+            "lab elsewhere": dict(env={**x["env"], "JH_DYN_LAB": str(H / "jh/lab/other")}),
+            "lab outside ~/jh/lab": dict(lab=str(H / "jh/srcs")),
+            "another lane's episode": dict(cfg={"lane": "other-lane"}),
+        }
+        for why, kw in bad.items():
+            spec = kw.pop("spec", x["spec"])
+            cfg = kw.pop("cfg", {"lane": LANE})
+            with self.assertRaises(ES.SandboxError, msg=why):
+                ES.plan_dyn(cfg, x["argv"], spec, home=str(H), env=kw.pop("env", x["env"]),
+                            lab=kw.pop("lab", str(x["lab"])), src=str(x["src"]), scratch=str(H / "jh/epsb/1-1"),
+                            launcher=str(x["src"] / "floor" / "epsandbox.py"))
+        with self.assertRaises(ES.SandboxError):   # a static episode command is not a runner command
+            ES.plan_dyn({"lane": LANE}, layout(self.tmp / "s")["argv"], x["spec"], home=str(H), env=x["env"],
+                        lab=str(x["lab"]), src=str(x["src"]), scratch=str(H / "jh/epsb/1-1"))
+
+    def test_lab_defaults_to_the_lanes_cwd_lab_tree(self):
+        x = dyn_layout(self.tmp)
+        with mock.patch.object(ES.os, "getcwd", return_value=str(x["lab"])):
+            _, p = self.plan(x, lab=None)
+        self.assertEqual(p["lab"], str(x["lab"]))
+        with mock.patch.object(ES.os, "getcwd", return_value=str(self.tmp)):   # not a lab tree: ~/jh/lab/<lab_commit>
+            _, p = self.plan(x, lab=None)
+        self.assertEqual(p["lab"], str(x["lab"]))
+
+    def test_check_refuses_every_widening(self):
+        x, p = self.plan()
+        H = str(x["H"])
+        a = ES.sandbox_argv(p, ["timeout", "1"])
+        j = a.index("--clearenv")
+        t = a.index("inside")
+
+        def ins(*items):
+            return a[:j] + list(items) + a[j:]
+        bad = {
+            "other cell": ins("--ro-bind", f"{H}/jh/cells/other-lane", f"{H}/jh/cells/other-lane"),
+            "all libraries": ins("--ro-bind", f"{H}/jh/libs", f"{H}/jh/libs"),
+            "another library": ins("--ro-bind", f"{H}/jh/libs/jhlib_0badc0de", f"{H}/jh/libs/jhlib_0badc0de"),
+            "run dirs": ins("--ro-bind", f"{H}/jh/runs", f"{H}/jh/runs"),
+            "home caches": ins("--bind", f"{H}/.cache", f"{H}/.cache"),
+            "data": ins("--ro-bind", "/data", "/data"),
+            "write lab": ins("--bind", str(x["lab"]), str(x["lab"])),
+            "share net": ins("--share-net"),
+            "dri": ins("--dev-bind", "/dev/dri", "/dev/dri"),
+            "a forwarder": a[:t + 3] + ["8790"] + a[t + 4:],
+            "a static episode instead": a[:t + 5] + [sys.executable, "-m", "learning.eval.episode", "--spec",
+                                                     str(x["ep"] / "spec.json")],
+            "another episode's out": a[:-1] + [str(x["ep"].parent)],
+        }
+        for why, argv in bad.items():
+            with self.assertRaises(ES.SandboxError, msg=why):
+                ES.check_argv(argv, p)
+        with self.assertRaises(ES.SandboxError):
+            ES.check_argv(ES.sandbox_argv({**p, "fwd": {8790: ["127.0.0.1", 8790]}}, ["timeout", "1"]),
+                          {**p, "fwd": {8790: ["127.0.0.1", 8790]}})
+
+    def test_static_plan_and_argv_are_the_base_commits(self):
+        """The static episode's plan and bwrap argv, byte for byte what BASE_COMMIT built (no key, no bind, no check
+        changed for static lanes)."""
+        base = base_epsandbox()
+        x = layout(self.tmp)
+        for l2 in (False, True):
+            got, want = [], []
+            for mod, out in ((ES, got), (base, want)):
+                with mock.patch.object(mod.os, "getuid", return_value=NONROOT), \
+                        mock.patch.object(mod.os, "getgid", return_value=NONROOT):
+                    p = mod.plan_for({"lane": LANE, "l2": l2}, x["argv"], x["spec"], home=str(x["H"]), env=x["env"],
+                                     lab=str(x["lab"]), src=str(x["src"]), scratch=str(x["H"] / "jh/epsb/1-1"),
+                                     launcher=str(x["src"] / "floor" / "epsandbox.py"))
+                    a = mod.sandbox_argv(p, ["timeout", "2400"])
+                    mod.check_argv(a, p)
+                    out += [p, a]
+            self.assertEqual(got, want)
+            # every widening the base check refused, the new check refuses (and nothing it allowed is refused)
+            a, p = got[1], got[0]
+            j = a.index("--clearenv")
+            H = str(x["H"])
+            for extra in (["--ro-bind", f"{H}/jh/libs", f"{H}/jh/libs"], ["--bind", H, H], ["--share-net"],
+                          ["--ro-bind", "/etc/vulkan", "/etc/vulkan"]):
+                argv = a[:j] + extra + a[j:]
+                outs = []
+                for mod in (ES, base):
+                    try:
+                        mod.check_argv(argv, p)
+                        outs.append("ok")
+                    except (ES.SandboxError, base.SandboxError):
+                        outs.append("refused")
+                self.assertEqual(outs[0], outs[1], extra)
+
+
+class DynWrapper(Env):
+    def test_main_patches_popen_for_dynbatch_only(self):
+        ran = {}
+
+        def fake_run_module(name, run_name=None, alter_sys=False):
+            ran.update(name=name, popen=subprocess.Popen, run=subprocess.run, argv=list(sys.argv))
+        orig_popen, orig_run, orig_argv = subprocess.Popen, subprocess.run, list(sys.argv)
+        try:
+            with mock.patch("runpy.run_module", fake_run_module), mock.patch.dict(ES._STATE, {"dyn_timeout": None}):
+                ES.main(["tasks.kit.dynbatch", "--plan", "p", "--out", "o", "--episode-timeout", "900"])
+                self.assertEqual(ES._STATE["dyn_timeout"], 900.0)
+            self.assertIs(ran["popen"], ES.DynPopen)
+            self.assertIs(ran["run"], orig_run)
+            self.assertEqual(ran["argv"][0], "tasks.kit.dynbatch")
+        finally:
+            subprocess.Popen, subprocess.run, sys.argv = orig_popen, orig_run, orig_argv
+        try:
+            with mock.patch("runpy.run_module", fake_run_module):
+                ES.main(["tasks.kit.batch", "--plan", "p"])
+            self.assertIs(ran["popen"], orig_popen)
+            self.assertIs(ran["run"], ES.run)
+        finally:
+            subprocess.Popen, subprocess.run, sys.argv = orig_popen, orig_run, orig_argv
+
+    def test_other_popen_calls_pass_through(self):
+        p = ES.DynPopen([sys.executable, "-c", "print('hi')"], stdout=subprocess.PIPE, text=True)
+        self.assertEqual(p.communicate(timeout=60)[0].strip(), "hi")
+        self.assertIsNone(p._epsb)
+
+    def test_a_runner_that_cannot_be_sandboxed_runs_nothing(self):
+        x = dyn_layout(self.tmp)
+        for why, state in (("bwrap is not installed", {"ready": "bwrap is not installed", "n": 0}),
+                           ("lane", {"ready": "", "n": 0})):   # no JH_EPSB lane config: the plan is refused
+            (x["ep"] / "result.json").unlink(missing_ok=True)
+            seen: list = []
+            orig = ES._ORIG_POPEN.__init__
+
+            def spy(self_, args, *a, **k):
+                seen.append(list(args))
+                orig(self_, args, *a, **k)
+            with mock.patch.dict(ES._STATE, state), mock.patch.object(ES._ORIG_POPEN, "__init__", spy):
+                pr = ES.DynPopen(x["argv"], stdout=subprocess.DEVNULL)
+                self.assertEqual(pr.wait(timeout=60), 0)
+            self.assertEqual(seen, [["true"]], why)   # the runner never started
+            row = json.loads((x["ep"] / "result.json").read_text())
+            self.assertFalse(row["valid"])
+            self.assertTrue(row["invalid_reason"].startswith("infra: episode sandbox: "), row)
+            self.assertIn(why, row["invalid_reason"])
+
+    def test_a_sandbox_that_dies_or_times_out_leaves_an_invalid_row(self):
+        x = dyn_layout(self.tmp)
+        for rc, log, want in ((124, "", "episode timed out after"), (1, "bwrap: Can't mount proc\n", "could not start"),
+                              (3, "Traceback: the runner\n", None)):
+            (x["ep"] / "result.json").unlink(missing_ok=True)
+            (x["ep"] / "episode.log").write_text(log)
+            plan = {"scratch": str(self.tmp / "scr"), "ep": str(x["ep"])}
+            (self.tmp / "scr").mkdir(exist_ok=True)
+            with mock.patch.object(ES, "_dyn_build", lambda a, e: (([sys.executable, "-c", f"raise SystemExit({rc})"],
+                                                                    plan), x["spec"])):
+                pr = ES.DynPopen(x["argv"])
+                self.assertEqual(pr.wait(timeout=60), rc)
+            self.assertFalse((self.tmp / "scr").exists())   # the episode's scratch is gone with it
+            rp = x["ep"] / "result.json"
+            if want is None:   # the batch's own row (tasks.kit.dynbatch: rc without a result = apparatus)
+                self.assertFalse(rp.exists())
+                continue
+            row = json.loads(rp.read_text())
+            self.assertFalse(row["valid"])
+            self.assertIn(want, row["invalid_reason"])
+
+    def test_dynbatch_reads_the_sandbox_refusal_as_invalid(self):
+        """tasks.kit.dynbatch run_one through the wrapper (the batch's own code, unchanged): a refused sandbox is an
+        invalid row, never an unsandboxed episode."""
+        from tasks.kit import dynbatch as DB
+        x = dyn_layout(self.tmp)
+        out = x["H"] / "jh/runs/job" / LANE
+        spec = {**x["spec"], "chaos": None}
+        with mock.patch.dict(ES._STATE, {"ready": "sudo -n refused (rc 1)", "n": 0}), \
+                mock.patch.object(DB.subprocess, "Popen", ES.DynPopen):
+            res = DB.run_one(spec, out, 60)
+        self.assertFalse(res["valid"])
+        self.assertEqual(res["invalid_reason"], "infra: episode sandbox: sudo -n refused (rc 1)")
+        self.assertEqual(json.loads((out / DB.ep_rel(spec) / "result.json").read_text())["valid"], False)
+
+    def test_lane_script_runs_dynbatch_through_the_sandbox(self):
+        from stage import dyncells as DC
+        from tasks.kit.dyn import spec as DS
+        e = json.loads((REPO / "pack/exams/lineage-12.json").read_text())
+        e["dynamics"] = {"tasks": {"T1350": {"category": "roll-stop", "task_type": "trap"}}, "reps": 1}
+        specs = DC.specs(e, DS.reflex_library("jhlib_00ff00ff"))
+        s = L.launch_script(lane_dict(specs, epsb=True, lab_commit="9ddb6bf"))
+        lane_sh = s.split("JH_LANE_EOF")[1]
+        self.assertIn(f"python -u $HOME/jh/epsb-bin/{ES.source_sha()}.py tasks.kit.dynbatch --plan \"$L/plan.json\"",
+                      lane_sh)
+        self.assertIn(f"export {ES.CFG_ENV}='" + json.dumps({"l2": False, "lane": LANE, "v": 1}, sort_keys=True) + "'",
+                      lane_sh)
+        self.assertNotIn("wallbatch", lane_sh)
+        with self.assertRaises(ES.SandboxError):
+            L.launch_script(lane_dict(specs, epsb=True, l2_on=True))
+        self.assertNotIn("epsandbox", L.launch_script(lane_dict(specs)))   # no key: the dynamics lane as before
+
+
+DYN_PROBE = r"""
+import json, os, socket, sys
+a = sys.argv
+spec_p, out = a[a.index("--spec") + 1], a[a.index("--out") + 1]
+spec = json.load(open(spec_p))
+H = os.environ["HOME"]
+def tryread(p):
+    try:
+        if os.path.isdir(p):
+            return "READ dir of %d entries" % len(os.listdir(p))
+        with open(p, "rb") as f:
+            return "READ %d bytes" % len(f.read())
+    except Exception as e:
+        return "DENIED " + type(e).__name__
+def trywrite(p):
+    try:
+        with open(p, "w") as f:
+            f.write("x")
+        return "WROTE"
+    except Exception as e:
+        return "DENIED " + type(e).__name__
+def tryconn(host, port):
+    try:
+        socket.create_connection((host, port), timeout=3).close()
+        return "CONNECTED"
+    except Exception as e:
+        return "DENIED " + type(e).__name__
+lib = H + "/jh/libs/" + spec["params"]["dyn"]["reflex"]["lib_prefix"]
+probe = {
+    "own library": tryread(lib + "/library/r1.py"),
+    "own cell": tryread(os.environ["JH_TASKS_DIRS"] + "/T001/task.json"),
+    "other cell": tryread(H + "/jh/cells/other-lane/tasks/T002/task.json"),
+    "other lane results": tryread(H + "/jh/runs/job/other-lane/T002/nominal/scripted/s5/result.json"),
+    "other library": tryread(H + "/jh/libs/jhlib_0badc0de/library/r1.py"),
+    "other lane stage": tryread(spec["gen"] + "/other-lane/stage.usda"),
+    "ssh": tryread(H + "/.ssh/id_ed25519"),
+    "data": tryread("/data/jane-hegemon/fleet"),
+    "other process environ": tryread("/proc/%d/environ" % spec["probe_pid"]),
+    "write lab": trywrite(spec["lab"] + "/x.txt"),
+    "write library": trywrite(lib + "/library/x.py"),
+    "write cache": trywrite(H + "/cache.bin"),
+    "metadata": tryconn("169.254.169.254", 80),
+    "host server": tryconn("127.0.0.1", int(spec["host_port"])),
+    "uid": os.getuid(),
+    "cwd": os.getcwd(),
+}
+open(os.path.join(out, "result.json"), "w").write(json.dumps({"valid": True, "score": 0.5, "probe": probe}))
+"""
+
+
+@unittest.skipUnless(os.environ.get("JH_EPSB_LIVE") == "1", "live sandbox test: JH_EPSB_LIVE=1 (needs bwrap, sudo -n)")
+class DynLive(Env):
+    def test_runner_denied_inside_and_read_outside(self):
+        """A probe in place of tasks.kit.dyn.runner, started by tasks.kit.dynbatch run_one (the batch's own code)
+        through DynPopen: a real bubblewrap around the runner command."""
+        from tasks.kit import dynbatch as DB
+        root = Path(tempfile.mkdtemp(prefix="epsb-dynlive-", dir=os.environ.get("JH_EPSB_LIVE_DIR") or None))
+        self.addCleanup(shutil.rmtree, root, True)
+        x = dyn_layout(root)
+        os.chmod(root, 0o755)
+        (x["H"] / "jh/libs/jhlib_deadbeef/library/r1.py").write_text("MINE = 1\n")
+        (x["lab"] / "tasks/kit/dyn").mkdir(parents=True)
+        for q in ("tasks/__init__.py", "tasks/kit/__init__.py", "tasks/kit/dyn/__init__.py"):
+            (x["lab"] / q).write_text("")
+        (x["lab"] / "tasks/kit/dyn/runner.py").write_text(DYN_PROBE)
+        (x["H"] / "jh/epsb-bin").mkdir(parents=True)
+        launcher = x["H"] / "jh/epsb-bin" / (ES.source_sha() + ".py")
+        shutil.copy2(REPO / "floor" / "epsandbox.py", launcher)
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(4)
+        self.addCleanup(srv.close)
+        out = x["H"] / "jh/runs/job" / LANE
+        spec = {**x["spec"], "chaos": None, "gen": str(x["lab"] / "learning/eval/_gen"), "probe_pid": os.getpid(),
+                "host_port": srv.getsockname()[1], "lab": str(x["lab"])}
+        env = {**x["env"], "PYTHONPATH": f"{x['lab']}:{x['src']}"}
+        os.environ[ES.CFG_ENV] = json.dumps({"lane": LANE, "l2": False})
+        orig = ES.plan_dyn
+        with mock.patch.dict(os.environ, {"HOME": str(x["H"]), **env}), \
+                mock.patch.dict(ES._STATE, {"ready": None, "n": 0, "dyn_timeout": 600}), \
+                mock.patch.object(ES, "plan_dyn", lambda cfg, a, s, **k: orig(
+                    cfg, a, s, **{**k, "lab": str(x["lab"]), "src": str(x["src"]), "home": str(x["H"]),
+                                  "launcher": str(launcher)})), \
+                mock.patch.object(DB.subprocess, "Popen", ES.DynPopen):
+            res = DB.run_one(spec, out, 300, python="/usr/bin/python3")
+        ep = out / DB.ep_rel(spec)
+        log = (ep / "episode.log").read_text(errors="replace")[-2000:] if (ep / "episode.log").exists() else ""
+        self.assertTrue(res.get("valid"), (res, log))
+        pr = res["probe"]
+        for k in ("own library", "own cell"):
+            self.assertTrue(pr[k].startswith("READ"), (k, pr))
+        self.assertEqual(pr["write cache"], "WROTE", pr)   # the private $HOME tmpfs (Isaac's caches)
+        for k in ("other cell", "other lane results", "other library", "other lane stage", "ssh", "data",
+                  "other process environ", "write lab", "write library", "metadata", "host server"):
+            self.assertTrue(pr[k].startswith("DENIED"), (k, pr))
+        self.assertNotEqual(pr["uid"], 0)
+        self.assertEqual(pr["cwd"], str(x["lab"]))
+        self.assertFalse((x["H"] / "cache.bin").exists())   # nothing the runner wrote outside its episode dir stays
+        sb = json.loads((ep / "sandbox.json").read_text())
+        self.assertEqual((sb["sandbox"], sb["kind"], sb["lib"], sb["fwd"]), ("bwrap", "dynamics", "jhlib_deadbeef", []))
+        # the same probe without the sandbox reads them (so this test can fail)
+        (ep / "result.json").unlink()
+        here = os.getcwd()
+        os.chdir(x["lab"])   # the lane's cwd (stage/box.py env_prelude cds into the lab tree)
+        try:
+            with mock.patch.dict(os.environ, {"HOME": str(x["H"]), **env}):
+                off = DB.run_one(spec, out, 300, python="/usr/bin/python3")["probe"]
+        finally:
+            os.chdir(here)
+        for k in ("other cell", "other lane results", "other library", "ssh", "other process environ", "host server"):
+            self.assertTrue(off[k].startswith(("READ", "CONNECTED")), (k, off))
+
+
 if __name__ == "__main__":
     unittest.main()

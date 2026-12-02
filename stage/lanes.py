@@ -734,8 +734,10 @@ def launch_script(lane: dict) -> str:
     batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
     dyn_lane = not lane.get("batch") and batch_module(lane["specs"]) == DYN_BATCH
-    if dyn_lane and lane.get("epsb"):   # floor/epsandbox.py knows the static batch / episode modules only
-        raise ES.SandboxError(f"lane {name}: the episode sandbox is not built for dynamics episodes (tasks.kit.dynbatch)")
+    if dyn_lane and lane.get("epsb") and lane["l2_on"]:   # dynamics cells run L2 off only (floor/epsandbox.py refuses too)
+        raise ES.SandboxError(f"lane {name}: a dynamics lane is never help-on")
+    # under the sandbox key a dynamics lane runs floor.epsandbox tasks.kit.dynbatch: each episode's runner (the lab
+    # server with Jane's reflex in it) in bubblewrap (floor/epsandbox.py DynPopen), below like every Isaac lane
     if lane.get("wall_cap") and not dyn_lane:   # L12 boundary (exam episode_wall, stage/wallcap.py): a cut episode = a
         # TIMED-OUT result. A dynamics episode has a fixed simulated length and its own per-episode timeout
         # (tasks/kit/dynbatch.py: a timeout there is apparatus, INVALID), so the wrapper is not used on its lanes

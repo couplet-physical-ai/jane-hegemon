@@ -38,6 +38,28 @@ exam file's real path to {"episode_sandbox": "bwrap"}, read at every lane launch
 
 Fail closed: a sandbox that cannot start (no bwrap, sudo refused, a bind refused by check_argv, the launcher failing)
 makes that episode's result.json invalid with `infra: episode sandbox: <reason>`; nothing runs unsandboxed.
+
+L13 DYNAMICS lanes (tasks.kit.dynbatch, B3): Jane's compiled reflex is loaded INSIDE the lab server, which the runner
+starts in its own process (`python -u -m tasks.kit.dyn.runner --spec EP/spec.json --out EP`, one per episode: the
+PhysX world, the per-tick reflex hook, the kit judge), so the smallest process that runs her code is that whole runner,
+and that is what goes in the sandbox:
+
+    python -u -m floor.epsandbox tasks.kit.dynbatch --plan P --out L --lanes 1 --port0 N --episode-timeout T
+
+runs the batch with subprocess.Popen patched for ONE argv shape, the runner command above (DynPopen; every other call
+passes through), which becomes `[timeout, -k, 30, T', sudo, -n, --, bwrap ..., python, <launcher>, inside, UID, GID, "",
+--, python, -u, -m, tasks.kit.dyn.runner, --spec, S, --out, EP]` (T' = T - 45 s, so the sandbox ends before the batch's
+own kill). The same binds and the same check_argv as a static episode, with these differences only: no network at all
+(no forwarder: the runner drives its server in-process, so loopback inside is all it has; L2 on is refused: dynamics
+cells run L2 off), no physx file, the library is the one the spec's reflex names (`params.dyn.reflex.lib_prefix`, a
+jhlib_<sha> dir that must exist; the frozen references and the hold reflex need none; an explicit `object` reflex is
+refused), the lab tree is the runner's (JH_DYN_LAB, else the lane's cwd lab tree, else ~/jh/lab/<lab_commit>; always
+under ~/jh/lab), and /etc/vulkan + /etc/glvnd are bound read-only when present (the GPU's Vulkan / EGL ICD files Isaac
+Sim's renderer boots on; check_argv already admits any /etc/<name>). GPU device nodes as a static episode
+(/dev/nvidia* only). Isaac's caches (~/.cache/ov, ~/.local/share/ov, ~/.nvidia-omniverse) land in the private $HOME
+tmpfs, cold for every episode and gone after it: never a channel between episodes, at the cost of a cold shader cache
+per episode (the boot wall is measured per row: `boot_s`). A runner that dies or times out without a result.json gets
+an invalid one (the sandbox's reason, or tasks.kit.dynbatch's apparatus row): never a silent unsandboxed run.
 """
 from __future__ import annotations
 
@@ -71,6 +93,12 @@ ETC_DIRS = ("ssl", "alternatives", "ca-certificates")
 SYS_RO = ("/sys/devices", "/sys/bus", "/sys/module")
 LIB_RE = re.compile(r"^jhlib_[0-9a-f]{8,16}$")
 NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+DYN_BATCH = "tasks.kit.dynbatch"         # L13 dynamics lanes: the batch whose runner command is sandboxed
+DYN_RUNNER = "tasks.kit.dyn.runner"
+DYN_ETC_DIRS = ("vulkan", "glvnd")       # the GPU's Vulkan / EGL ICD files (Isaac Sim's renderer), when present
+DYN_REFS = ("frdyn", "oracle", "trap04", "hold")   # reflex sources with no library to bind (tasks.kit.dyn.spec)
+DYN_MARGIN_S = 45                        # the sandbox's own timeout ends before the batch's kill (tasks.kit.dynbatch)
+DYN_KILL_AFTER_S = 30
 DROP_ENV = ("SSH_AUTH_SOCK", "SSH_CLIENT", "SSH_CONNECTION", "SSH_TTY", CFG_ENV, "XDG_RUNTIME_DIR",
             "DBUS_SESSION_BUS_ADDRESS", "OLDPWD")
 
@@ -193,6 +221,19 @@ def episode_argv(argv) -> tuple[list[str], str, str, str] | None:
     if a[0] != "timeout" or not a[1].isdigit() or a[3] != "-m" or a[4] not in EPISODE_MODULES or a[5] != "--spec":
         return None
     return a[:2], a[2], a[4], a[6]
+
+
+def dyn_argv(argv) -> tuple[str, str, str] | None:
+    """(python, spec path, episode dir) when argv is tasks.kit.dynbatch's runner command
+    `[python, -u, -m, tasks.kit.dyn.runner, --spec, EP/spec.json, --out, EP]`, else None."""
+    if not isinstance(argv, (list, tuple)) or len(argv) != 8:
+        return None
+    a = [str(x) for x in argv]
+    if a[1:4] != ["-u", "-m", DYN_RUNNER] or a[4] != "--spec" or a[6] != "--out":
+        return None
+    if os.path.basename(a[5]) != "spec.json" or os.path.dirname(a[5]) != a[7].rstrip("/"):
+        return None
+    return a[0], a[5], a[7]
 
 
 def _real(p: str) -> str:
@@ -338,6 +379,84 @@ def plan_for(cfg: dict, argv: list[str], spec: dict, *, home: str | None = None,
             "env": {k: v for k, v in env.items() if k not in DROP_ENV}}
 
 
+def plan_dyn(cfg: dict, argv: list[str], spec: dict, *, home: str | None = None, env: dict | None = None,
+             lab: str | None = None, src: str | None = None, scratch: str, launcher: str | None = None) -> dict:
+    """A dynamics runner's sandbox plan (the module doc's L13 paragraph); the keys of plan_for, plus `kind` "dyn",
+    `cmd` (the runner command inside) and `etc_extra`. Raises SandboxError when a part is missing or not allowed."""
+    da = dyn_argv(argv)
+    if da is None:
+        raise SandboxError("not a dynamics runner command")
+    python, spec_path, out = da
+    home = _real(home or "~")
+    env = dict(os.environ if env is None else env)
+    lane = str(cfg.get("lane") or "")
+    if not NAME_RE.match(lane):
+        raise SandboxError(f"lane {lane!r}")
+    if cfg.get("l2"):
+        raise SandboxError("dynamics episodes run L2 off only: no help-on sandbox")
+    dyn = (spec.get("params") or {}).get("dyn") if isinstance(spec.get("params"), dict) else None
+    if spec.get("batch_module") != DYN_BATCH or not isinstance(dyn, dict):
+        raise SandboxError("the spec is not a dynamics episode")
+    ep = _real(out)
+    runs = os.path.join(home, "jh", "runs")
+    rel = ep[len(runs) + 1:].split("/") if _under(ep, runs) else []
+    if len(rel) < 3 or rel[1] != lane or _real(os.path.dirname(spec_path)) != ep:
+        raise SandboxError(f"episode dir {ep} is not in this lane's run dir")
+    if lab is None:   # the runner's own choice (tasks.kit.dyn.runner lab_dir)
+        if env.get("JH_DYN_LAB"):
+            lab = env["JH_DYN_LAB"]
+        elif os.path.isfile(os.path.join(os.getcwd(), "robots", "tools", "serve_lab.py")):
+            lab = os.getcwd()
+        else:
+            lab = os.path.join(home, "jh", "lab", str(dyn.get("lab_commit") or ""))
+    if src is None:
+        import importlib.util   # noqa: PLC0415
+        fs = importlib.util.find_spec("floor")
+        if fs is None or not fs.origin:
+            raise SandboxError("no box bundle (floor) on the batch's path")
+        src = str(Path(fs.origin).resolve().parents[1])
+    lab, src = _real(lab), _real(src)
+    if not (_under(lab, os.path.join(home, "jh", "lab")) and lab != os.path.join(home, "jh", "lab")
+            and _under(src, os.path.join(home, "jh")) and os.path.isdir(lab)):
+        raise SandboxError(f"lab {lab} / bundle {src} are not under ~/jh")
+    reflex = dyn.get("reflex") if isinstance(dyn.get("reflex"), dict) else {}
+    source = str(reflex.get("source") or "")
+    lib = None
+    if source == "library":
+        top = str(reflex.get("lib_prefix") or "")
+        if not LIB_RE.match(top):
+            raise SandboxError(f"reflex library {top!r} is not a jhlib package")
+        lib = os.path.join(home, "jh", "libs", top)
+        if not os.path.isdir(lib):
+            raise SandboxError(f"library dir ~/jh/libs/{top} missing")
+    elif source not in DYN_REFS:
+        raise SandboxError(f"reflex source {source!r}: not run in a lane sandbox")
+    cells = None
+    td = env.get("JH_TASKS_DIRS") or ""
+    if td:
+        c = os.path.dirname(_real(td))
+        if c != os.path.join(home, "jh", "cells", lane):
+            raise SandboxError(f"JH_TASKS_DIRS {td} is not this lane's cell")
+        if os.path.isdir(c):
+            cells = c
+    for k in ("JH_DYN_LIBS", "JH_DYN_LAB"):   # the runner reads these: only the paths bound here
+        v = env.get(k)
+        if v and _real(v) != (os.path.join(home, "jh", "libs") if k == "JH_DYN_LIBS" else lab):
+            raise SandboxError(f"{k} {v} is not the sandbox's")
+    gen = os.path.join(lab, "learning", "eval", "_gen")
+    pydeps = os.path.join(home, "jh", "pydeps")
+    launcher = _real(launcher or __file__)
+    return {"kind": "dyn", "home": home, "lane": lane, "launcher": launcher, "python": python, "module": DYN_RUNNER,
+            "spec": spec_path, "cmd": [python, "-u", "-m", DYN_RUNNER, "--spec", spec_path, "--out", out], "ep": ep,
+            "lab": lab, "gen": gen, "gen_own": os.path.join(gen, lane), "src": src, "lib": lib, "cells": cells,
+            "pydeps": pydeps if os.path.isdir(pydeps) else None,
+            "runtime": runtime_dirs(python, env, home), "extra": spec_extra(spec, home), "look": [],
+            "physx": None, "port": None, "fwd": {}, "hosts": ["localhost"], "etc_extra": list(DYN_ETC_DIRS),
+            "scratch": _real(scratch), "uid": os.getuid(), "gid": os.getgid(),
+            "gpus": sorted(glob.glob("/dev/nvidia*")),
+            "env": {k: v for k, v in env.items() if k not in DROP_ENV}}
+
+
 def stage_scratch(plan: dict) -> None:
     """The per-episode files bound into the sandbox: /etc/{passwd,group,hosts} and the relay socket dir."""
     s = Path(plan["scratch"])
@@ -396,7 +515,7 @@ def sandbox_argv(plan: dict, prefix: list[str]) -> list[str]:
                     "/etc", "/sys", "/proc", H})
     for d in SYS_RO:
         m.bind("--ro-bind-try", d, d)
-    for f in (*ETC_FILES, *ETC_DIRS):
+    for f in (*ETC_FILES, *ETC_DIRS, *plan.get("etc_extra", ())):   # etc_extra: a dynamics plan only
         m.bind("--ro-bind-try", f"/etc/{f}", f"/etc/{f}")
     for n in ("passwd", "group", "hosts"):
         m.bind("--ro-bind", f"{s}/etc/{n}", f"/etc/{n}")
@@ -414,7 +533,8 @@ def sandbox_argv(plan: dict, prefix: list[str]) -> list[str]:
         m.bind("--ro-bind", p, p)
     if not _under(plan["launcher"], plan["src"]):
         m.bind("--ro-bind", plan["launcher"], plan["launcher"])
-    m.bind("--ro-bind-try", plan["physx"], plan["physx"])
+    if plan["physx"]:   # None: a dynamics runner (its server is in-process)
+        m.bind("--ro-bind-try", plan["physx"], plan["physx"])
     m.bind("--ro-bind", f"{s}/net", NET_DIR)
     for g in plan["gpus"]:
         m.bind("--dev-bind", g, g)
@@ -424,8 +544,13 @@ def sandbox_argv(plan: dict, prefix: list[str]) -> list[str]:
         a += ["--setenv", k, str(v)]
     fwd = ",".join(f"{p}" for p in sorted(plan["fwd"]))
     a += ["--chdir", plan["lab"], "--", plan["python"], plan["launcher"], "inside",
-          str(plan["uid"]), str(plan["gid"]), fwd, "--", plan["python"], "-m", plan["module"], "--spec", plan["spec"]]
+          str(plan["uid"]), str(plan["gid"]), fwd, "--", *_inner(plan)]
     return a
+
+
+def _inner(plan: dict) -> list[str]:
+    """The command the sandbox runs: a dynamics plan's runner command, else the batch's episode command."""
+    return list(plan.get("cmd") or [plan["python"], "-m", plan["module"], "--spec", plan["spec"]])
 
 
 def check_argv(argv: list[str], plan: dict) -> None:
@@ -540,9 +665,14 @@ def check_argv(argv: list[str], plan: dict) -> None:
     uid = tail[t + 1]
     if not uid.isdigit() or int(uid) == 0 or not tail[t + 2].isdigit() or int(tail[t + 2]) == 0:
         raise SandboxError("the episode must drop root")
-    if tail[t - 1] != plan["launcher"] or tail[t + 4] != "--" or \
-            tail[t + 5:] != [plan["python"], "-m", plan["module"], "--spec", plan["spec"]]:
+    if tail[t - 1] != plan["launcher"] or tail[t + 4] != "--" or tail[t + 5:] != _inner(plan):
         raise SandboxError("the sandboxed command is not the batch's episode command")
+    if plan.get("kind") == "dyn":   # a dynamics runner: no forwarder, no help-on host, exactly the runner command
+        if tail[t + 3] != "" or plan["fwd"] or plan["hosts"] != ["localhost"]:
+            raise SandboxError("a dynamics sandbox has no network forwarder")
+        da = dyn_argv(_inner(plan))
+        if da is None or da[0] != plan["python"] or _real(da[2]) != plan["ep"]:
+            raise SandboxError("the sandboxed command is not the dynamics runner")
     names = [tail[q + 1] for q in range(1, t) if tail[q] == "--setenv"]
     for bad in ("LD_PRELOAD", "LD_AUDIT"):
         if bad in names:
@@ -756,19 +886,111 @@ def run(argv, *a, **k):
     return res
 
 
+_ORIG_POPEN = subprocess.Popen
+
+
+def _dyn_timeout(spec: dict) -> int:
+    """The batch's per-episode timeout (its --episode-timeout, else the spec's, else 1800), less the margin."""
+    t = float(_STATE.get("dyn_timeout") or spec.get("episode_timeout_s") or 1800)
+    return max(60, int(t) - DYN_MARGIN_S)
+
+
+def _dyn_build(argv: list[str], env: dict | None):
+    """-> (sandboxed argv, plan) for a runner command, or the reason it cannot be sandboxed (a str)."""
+    _, spec_path, _ = dyn_argv(argv)
+    try:
+        spec = json.loads(Path(spec_path).read_text())
+    except (OSError, ValueError) as e:
+        return f"spec unreadable ({e!r})", {}
+    why = preflight()
+    if why:
+        return why, spec
+    _STATE["n"] += 1
+    scratch = os.path.join(_real("~"), "jh", "epsb", f"{os.getpid()}-{_STATE['n']}")
+    try:
+        cfg = json.loads(os.environ.get(CFG_ENV) or "{}")
+        plan = plan_dyn(cfg, argv, spec, env=env, scratch=scratch)
+        stage_scratch(plan)
+        sb = sandbox_argv(plan, ["timeout", "-k", str(DYN_KILL_AFTER_S), str(_dyn_timeout(spec))])
+        check_argv(sb, plan)
+        Path(plan["ep"], "sandbox.json").write_text(json.dumps(
+            {"sandbox": BWRAP, "kind": "dynamics", "lib": plan["lib"] and os.path.basename(plan["lib"]), "fwd": [],
+             "runtime": plan["runtime"], "extra": plan["extra"], "gpus": len(plan["gpus"]),
+             "timeout_s": _dyn_timeout(spec)}, sort_keys=True))
+    except Exception as e:  # noqa: BLE001 - a sandbox that cannot be built runs nothing
+        shutil.rmtree(scratch, ignore_errors=True)
+        return f"{type(e).__name__}: {e}", spec
+    return (sb, plan), spec
+
+
+class DynPopen(_ORIG_POPEN):
+    """subprocess.Popen inside tasks.kit.dynbatch (L13): its runner command runs in bubblewrap; a runner that cannot be
+    sandboxed gets an invalid result.json and nothing runs (`true` stands in, so the batch's wait sees rc 0 and reads
+    that row); every other command passes through unchanged."""
+
+    def __init__(self, args, *a, **k):
+        self._epsb = None
+        if dyn_argv(args) is None:
+            super().__init__(args, *a, **k)
+            return
+        argv = [str(x) for x in args]
+        spec_path = dyn_argv(argv)[1]
+        built, spec = _dyn_build(argv, k.get("env"))
+        if isinstance(built, str):
+            _invalid(spec_path, spec, built)
+            super().__init__(["true"], *a, **k)
+            return
+        sb, plan = built
+        self._epsb = {"plan": plan, "spec_path": spec_path, "spec": spec}
+        super().__init__(sb, *a, **k)
+
+    def wait(self, timeout=None):
+        rc = super().wait(timeout)
+        self._epsb_done()
+        return rc
+
+    def _epsb_done(self) -> None:
+        st, self._epsb = self._epsb, None
+        if not st:
+            return
+        shutil.rmtree(st["plan"]["scratch"], ignore_errors=True)
+        sp = st["spec_path"]
+        if Path(os.path.dirname(sp), "result.json").exists():
+            return
+        tail = ""
+        try:
+            tail = Path(os.path.dirname(sp), "episode.log").read_text(errors="replace")[-4000:]
+        except OSError:
+            pass
+        bad = [x for x in tail.splitlines() if x.startswith(("bwrap:", "sudo:", "setpriv:", "epsandbox inside"))]
+        if bad:
+            _invalid(sp, st["spec"], f"could not start ({bad[-1][:200]})")
+        elif self.returncode == 124:
+            _invalid(sp, st["spec"], f"episode timed out after {_dyn_timeout(st['spec'])} s in the sandbox")
+
+
+def _arg(args: list[str], flag: str) -> str | None:
+    return args[args.index(flag) + 1] if flag in args and args.index(flag) + 1 < len(args) else None
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args and args[0] == "inside":
         return inside(args[1:])
     # tasks.kit.wallbatch (exam episode_wall, L12 boundary): one of the four, run inside it, its cut episodes TIMED-OUT
     if not args or args[0] not in ("learning.eval.batch", "tasks.kit.batch", "veil.dressing.batch", "veil.lighting.batch",
-                                   "tasks.kit.wallbatch"):
+                                   "tasks.kit.wallbatch", DYN_BATCH):
         print(f"floor.epsandbox: unknown batch module {args[:1]}", file=sys.stderr)
         return 2
     import runpy   # noqa: PLC0415
     if sys.path and os.path.realpath(sys.path[0] or ".") == os.path.dirname(_real(__file__)):
         sys.path[0] = os.getcwd()   # run as a file (the lane's copy): the inner batch sees sys.path as under -m
-    subprocess.run = run
+    if args[0] == DYN_BATCH:   # L13: the batch's runner command (subprocess.Popen) in the sandbox (DynPopen)
+        to = _arg(args, "--episode-timeout")
+        _STATE["dyn_timeout"] = float(to) if to not in (None, "", "None") else None
+        subprocess.Popen = DynPopen
+    else:
+        subprocess.run = run
     sys.argv = [args[0], *args[1:]]
     runpy.run_module(args[0], run_name="__main__", alter_sys=True)
     return 0
