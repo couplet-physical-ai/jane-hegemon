@@ -529,8 +529,13 @@ def main(argv=None) -> int:
             "place_check": {"center": GUIDE_REST, "half": [0.045, 0.072], "surface_z": g_rest},
             "grip_depth": 0.004, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3}})
     near = RACK_X - COUPON[0] / 2
+    # c1d g9 (full chain +16): S5 degraded (yellow left 17 mm proud, as the card allows) and the push's look then found no
+    # coupon (its top merged with the proud hub, 74 mm): the tool stages see the coupon with its probes as one top (30 mm
+    # edge split) and match 57-74 mm (a 62 mm master), so the job goes on past a degraded S5
+    cylt = {**cylp, "size": [COUPON[1], COUPON[0], 0.062]}
     st.append({"name": "push_in", "routine": f"tasks.{TID}.routine:HearthPush", "cfg": {
-        "target": cylp, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.06, 0.08], "surface_z": RACK_TOP},
+        "edge_m": 0.03,
+        "target": cylt, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.06, 0.08], "surface_z": RACK_TOP},
         "place": {"center": [HEARTH_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": hearth_z},
         "tool": {"name": "push_stick", "mode": "push", "home": {"center": PUSH_REST, "half": [0.05, 0.05], "surface_z": DECK,
                                                                "yaw_deg": 0},
@@ -581,7 +586,8 @@ def main(argv=None) -> int:
         "target": door_t, "pick": dpick, "hinged": hinged, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "rake_out", "routine": "tasks.kit.tooluse:make_tooluse", "cfg": {
-        "target": cylp, "pick": {"center": [HEARTH_X, RACK_C[1]], "half": [0.07, 0.08], "surface_z": hearth_z},
+        "edge_m": 0.03,
+        "target": cylt, "pick": {"center": [HEARTH_X, RACK_C[1]], "half": [0.07, 0.08], "surface_z": hearth_z},
         # the check region takes the whole coupon (y12 K10 +16/+17: raked to x 0.4835, judged on the rack, but the
         # 60 x 100 mm region clipped its top to 36 mm across and the teacher's check failed, both seeds)
         "place": {"center": [RACK_X + 0.002, RACK_C[1]], "half": [0.05, 0.07], "surface_z": RACK_TOP},

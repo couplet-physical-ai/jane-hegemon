@@ -1162,12 +1162,13 @@
      "name": "push_in",
      "routine": "tasks.T1301.routine:HearthPush",
      "cfg": {
+      "edge_m": 0.03,
       "target": {
        "name": "coupon",
        "size": [
         0.11,
         0.06,
-        0.057
+        0.062
        ],
        "mass": 0.22,
        "mu": 0.6,
@@ -1795,12 +1796,13 @@
      "name": "rake_out",
      "routine": "tasks.kit.tooluse:make_tooluse",
      "cfg": {
+      "edge_m": 0.03,
       "target": {
        "name": "coupon",
        "size": [
         0.11,
         0.06,
-        0.057
+        0.062
        ],
        "mass": 0.22,
        "mu": 0.6,
