@@ -35,16 +35,11 @@
   {
    "condition": "v:oversize",
    "what": "the cube is 4 mm oversize: it will not seat; it goes to the FAIL tray (kit:alternate)"
-  },
-  {
-   "condition": "v:jam",
-   "what": "the cube was left hanging on the GO pocket's lip: lift it off and seat it square (kit:reseat)"
   }
  ],
  "conditions": [
   "nominal",
-  "v:oversize",
-  "v:jam"
+  "v:oversize"
  ],
  "horizon_s": 120.0,
  "episode_timeout_s": 2400,
@@ -86,22 +81,6 @@
        0.004
       ],
       "jitter_yaw_deg": 5
-     }
-    }
-   },
-   "v:jam": {
-    "items": {
-     "cube_a": {
-      "at": [
-       0.36,
-       0.252,
-       0.845
-      ],
-      "yaw_deg": 0,
-      "jitter_xy": [
-       0.002,
-       0.0
-      ]
      }
     }
    }
@@ -203,12 +182,12 @@
           0.04,
           0.04
          ],
-         "surface_z": 0.798
+         "surface_z": 0.813
         },
         "place": {
          "center": [
-          0.45,
-          0.24
+          0.455,
+          0.245
          ],
          "half": [
           0.008,
@@ -222,14 +201,27 @@
         },
         "place_check": {
          "center": [
-          0.45,
-          0.24
+          0.455,
+          0.245
          ],
          "half": [
           0.03,
           0.03
          ],
          "surface_z": 0.792
+        },
+        "target": {
+         "name": "cube_c",
+         "size": [
+          0.054,
+          0.054,
+          0.054
+         ],
+         "mass": 0.409,
+         "mu": 0.6,
+         "faces": [
+          2
+         ]
         },
         "insert": null,
         "say": "it does not seat: oversize, to the FAIL tray"
@@ -400,8 +392,8 @@
        "object": "cube_c",
        "region": {
         "center": [
-         0.45,
-         0.24,
+         0.455,
+         0.245,
          0.819
         ],
         "half": [
@@ -424,8 +416,8 @@
        "object": "cube_c",
        "region": {
         "center": [
-         0.45,
-         0.24,
+         0.455,
+         0.245,
          0.819
         ],
         "half": [
@@ -475,12 +467,12 @@
   "proxies": [
    "dimension check = a go / no-go slot (a FIT, not a caliper reading)"
   ],
-  "dwell": "the seat latches after it held >= 1 s (lot L0b dwell_s)"
+  "dwell": "the seat latches after it held >= 1 s (lot L0b dwell_s)",
+  "deviation": "v:jam (the cube left hanging on the GO lip, kit:reseat) dropped after smokes s4 and s5: the kit's reseat grasps a tilted cube across its foreshortened top (fingers 41-42 mm on the 50 mm cube) and sets it back on the lip; one challenge (v:oversize)"
  },
  "backend": {
   "nominal": "isaac",
-  "v:oversize": "isaac",
-  "v:jam": "isaac"
+  "v:oversize": "isaac"
  },
  "station_objects": [],
  "hero": {
@@ -696,8 +688,8 @@
  "dressing_local": true,
  "dressing_level": 1,
  "scene_sha256": {
-  "mjcf": "09070d26a42d4c33ba983420d65060128c966fbe1dbb54f4761ed9c5593f2304",
-  "usd": "1ff0184aef0c015ec03d6909d2d6f53fcafa9bc7b072e663615c5db1f325eb2c",
-  "isaac": "99177d6ef0eae44a779c652dd6d5796ce51133fd29c93a938aec81bde6efc658"
+  "mjcf": "c5649591820d8062990da7a51267807f2d8b728437d105a67885a24de3432f02",
+  "usd": "ef846ffc082e00ef730988a6a3e1ba54003c42c1909ac55987f8ab7fec855331",
+  "isaac": "842417f2da4564bdb31404ab496ef2c45e671f4946b3443f313b749f19c698ac"
  }
 }

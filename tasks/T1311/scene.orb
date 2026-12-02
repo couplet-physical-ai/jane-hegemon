@@ -327,18 +327,18 @@ part "gauge" {
 # FAIL tray (red card): out of tolerance
 part "fail_tray" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.45000, 0.24000, 0.78900] m color = "#5b6167" }   # tray floor
-  collision "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.45000, 0.24000, 0.78900] m }
-  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40750, 0.24000, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40750, 0.24000, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45000, 0.19750, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45000, 0.19750, 0.80200] m }
-  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.49250, 0.24000, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.49250, 0.24000, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45000, 0.28250, 0.80200] m color = "#5b6167" }
-  collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45000, 0.28250, 0.80200] m }
-  visual "box" { size = [0.00060, 0.04500, 0.01600] m at = [0.40220, 0.24000, 0.80200] m color = "#f2f1ec" }   # label card
-  visual "box" { size = [0.00040, 0.03750, 0.00500] m at = [0.40180, 0.24000, 0.80400] m color = "#b8322a" }   # label band
+  visual "box" { size = [0.10500, 0.10500, 0.00600] m at = [0.45500, 0.24500, 0.78900] m color = "#5b6167" }   # tray floor
+  collision "box" { size = [0.10500, 0.10500, 0.00600] m at = [0.45500, 0.24500, 0.78900] m }
+  visual "box" { size = [0.01000, 0.10500, 0.02000] m at = [0.40750, 0.24500, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.10500, 0.02000] m at = [0.40750, 0.24500, 0.80200] m }
+  visual "box" { size = [0.08500, 0.01000, 0.02000] m at = [0.45500, 0.19750, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.08500, 0.01000, 0.02000] m at = [0.45500, 0.19750, 0.80200] m }
+  visual "box" { size = [0.01000, 0.10500, 0.02000] m at = [0.50250, 0.24500, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.01000, 0.10500, 0.02000] m at = [0.50250, 0.24500, 0.80200] m }
+  visual "box" { size = [0.08500, 0.01000, 0.02000] m at = [0.45500, 0.29250, 0.80200] m color = "#5b6167" }
+  collision "box" { size = [0.08500, 0.01000, 0.02000] m at = [0.45500, 0.29250, 0.80200] m }
+  visual "box" { size = [0.00060, 0.05100, 0.01600] m at = [0.40220, 0.24500, 0.80200] m color = "#f2f1ec" }   # label card
+  visual "box" { size = [0.00040, 0.04250, 0.00500] m at = [0.40180, 0.24500, 0.80400] m color = "#b8322a" }   # label band
 }
 
 # PASS square (green) on the shelf
