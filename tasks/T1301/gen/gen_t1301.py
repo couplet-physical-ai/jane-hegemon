@@ -369,6 +369,7 @@ def main(argv=None) -> int:
         # carried over the open door's top edge (905 mm): at 0.1 m the coupon met the leaf and swung it shut
         "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.16, "look_height": 0.3}})
     if GUIDE:
+        # regions take the whole plate (p1 K3: a 40 mm square region clipped the 119 mm plate to 40 mm: not matched)
         # the pole camera sees the plate as its 10 mm slab over what shows through its holes (g1 K3: the holder's top
         # read as the support, the plate 11 mm tall, "not found" as a 20 mm item): the kit item is the slab on its seat
         gt_ = {"name": "guide_plate", "size": [round(guide["size"][1], 4), round(guide["size"][0], 4), 0.010],
@@ -376,10 +377,10 @@ def main(argv=None) -> int:
         g_on = RACK_TOP + COUPON[2]                            # the slab's seat: the coupon's top
         g_rest = DECK + GUIDE_HOLDER_H                         # ... the holder's top
         st.append({"name": "guide_on", "routine": f"tasks.{TID}.routine:GuidePlace", "cfg": {
-            "target": gt_, "pick": {"center": GUIDE_REST, "half": [0.02, 0.02], "surface_z": g_rest},
+            "target": gt_, "pick": {"center": GUIDE_REST, "half": [0.045, 0.072], "surface_z": g_rest},
             "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": g_on, "drop_clear": 0.003,
                       "item_yaw_deg": [90]},
-            "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.02, 0.02], "surface_z": g_on},
+            "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.045, 0.072], "surface_z": g_on},
             "host": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.08], "surface_z": RACK_TOP,
                      "size": [COUPON[1], COUPON[0]], "max_shift_m": 0.03},
             "grip_depth": 0.004, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3}})
@@ -423,10 +424,10 @@ def main(argv=None) -> int:
                 c["fit"].update({"approach_m": 0.016, "enter_m": -0.001})
                 c["host"]["size"] = [gt_["size"][0], gt_["size"][1]]
         st.append({"name": "guide_off", "routine": "tasks.kit.routine:PickPlace", "cfg": {
-            "target": gt_, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.03], "surface_z": g_on},
+            "target": gt_, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.045, 0.072], "surface_z": g_on},
             "place": {"center": GUIDE_REST, "half": [0.002, 0.002], "surface_z": g_rest, "drop_clear": 0.003,
                       "item_yaw_deg": [90]},
-            "place_check": {"center": GUIDE_REST, "half": [0.02, 0.02], "surface_z": g_rest},
+            "place_check": {"center": GUIDE_REST, "half": [0.045, 0.072], "surface_z": g_rest},
             "grip_depth": 0.004, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3}})
     near = RACK_X - COUPON[0] / 2
     st.append({"name": "push_in", "routine": f"tasks.{TID}.routine:HearthPush", "cfg": {
