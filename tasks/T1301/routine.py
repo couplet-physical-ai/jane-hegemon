@@ -45,6 +45,10 @@ class Insert(InsertFit):
             self.note("host_mouth", ok=False, why="no blob of the coupon's size", seen=[c.as_dict() for c in cs])
             return
         c = max(cand, key=lambda q: q.cells)
+        cw_ = self._wrist_host(reg, c, L, W)
+        if cw_ is not None:
+            self.note("host_wrist", pole=c.as_dict(), wrist=cw_.as_dict())
+            c = cw_
         a = math.radians(float(c.as_dict()["yaw_deg"]))
         want = math.radians(float(h.get("axis_deg", 90.0)))
         if math.cos(a - want) < 0:
@@ -62,6 +66,35 @@ class Insert(InsertFit):
         fit["mouth"] = [round(v_, 5) for v_ in new]
         self.rc = {**self.rc, "fit": fit}
         self.note("host_mouth", ok=True, taught=m0, mouth=fit["mouth"], blob=c.as_dict())
+
+    def _wrist_host(self, reg, c, L, W):
+        """The coupon's top face from the wrist camera straight above it (the pole camera's oblique view adds its side
+        cells: x9 K3 put the mouth 4-6 mm off and the probe stood on the coupon's top beside its bore). None = not
+        seen whole; the pole camera's blob stays."""
+        import numpy as np   # noqa: PLC0415
+        try:
+            target = np.array([float(c.center[0]), float(c.center[1]), float(reg["z"])])
+            height = float(self.rc.get("host_look_height", 0.30))
+            for side in sorted(("left", "right"), key=lambda s_: abs(self.desc.arms[s_].base_pose[1] - target[1])):
+                q0 = getattr(self.bench.refresh(), side).q
+                poses = [self.tcp_for_cam_look(target, height, yaw) for yaw in np.radians([180, 150, 210, 120, 240, 90, 270, 0])]
+                q, _ = self.ik_any(side, poses, q0, **self._ck(side))
+                if q is None:
+                    continue
+                if not self.plan_and_go(side, q, label="look at the coupon").ok:
+                    continue
+                self.ex.settle(0.2)
+                fr = self.read_fresh(f"wrist_{side[0]}")
+                cs = self.cuboids(fr, reg, f"wrist_{side[0]}")
+                self.park()
+                cand = [x for x in cs if abs(x.major - L) < 0.012 and abs(x.minor - W) < 0.012]
+                if cand:
+                    return max(cand, key=lambda q_: q_.cells)
+                self.note("host_wrist", ok=False, seen=[x.as_dict() for x in cs[:4]])
+                return None
+        except Exception as e:   # noqa: BLE001
+            self.note("host_wrist", ok=False, why=repr(e)[:160])
+        return None
 
     def _shift_mouth(self, xy_world) -> list:
         """Move the taught mouth (stage frame) so its world x-y is `xy_world`; -> the new mouth."""
