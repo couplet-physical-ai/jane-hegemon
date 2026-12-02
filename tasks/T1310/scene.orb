@@ -295,9 +295,9 @@ part "upholstery_store" {
 # receiving shelf: a 20 mm riser block (no lip: a lip met the cubes' footprint)
 part "recv_shelf" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.12500, 0.14500, 0.02000] m at = [0.38000, 0.11750, 0.79600] m color = "#6f6a62" }   # riser
-  collision "box" { size = [0.12500, 0.14500, 0.02000] m at = [0.38000, 0.11750, 0.79600] m }
-  visual "box" { size = [0.00060, 0.05000, 0.00800] m at = [0.31720, 0.11750, 0.79600] m color = "#2f6fb0" }   # label band
+  visual "box" { size = [0.12500, 0.16000, 0.02000] m at = [0.38000, 0.11000, 0.79600] m color = "#6f6a62" }   # riser
+  collision "box" { size = [0.12500, 0.16000, 0.02000] m at = [0.38000, 0.11000, 0.79600] m }
+  visual "box" { size = [0.00060, 0.05000, 0.00800] m at = [0.31720, 0.11000, 0.79600] m color = "#2f6fb0" }   # label band
 }
 
 # staging row: three painted squares, numbered 1-3
@@ -310,11 +310,11 @@ part "staging_row" {
   visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3500, 0.3000, 0.7864] m color = "#1e1f21" }
   visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.2970, 0.7866] m color = "#e8c33a" }
   visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.3030, 0.7866] m color = "#e8c33a" }
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4150, 0.3150, 0.7863] m color = "#e8c33a" }
-  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4150, 0.3150, 0.7864] m color = "#1e1f21" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3890, 0.3090, 0.7866] m color = "#e8c33a" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3890, 0.3150, 0.7866] m color = "#e8c33a" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3890, 0.3210, 0.7866] m color = "#e8c33a" }
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4200, 0.3000, 0.7863] m color = "#e8c33a" }
+  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4200, 0.3000, 0.7864] m color = "#1e1f21" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3940, 0.2940, 0.7866] m color = "#e8c33a" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3940, 0.3000, 0.7866] m color = "#e8c33a" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3940, 0.3060, 0.7866] m color = "#e8c33a" }
 }
 
 # reject tray (red card): damaged specimens, not tested
@@ -406,7 +406,7 @@ fn t1310_scene() -> scene {
     instance(part.reject_tray, id = "reject_tray", at = [0, 0, 0] m, body = "static"),
     instance(part.cube_a, id = "cube_a", at = [0.3450, 0.1550, 0.8310] m, body = "dynamic"),
     instance(part.cube_b, id = "cube_b", at = [0.4150, 0.1550, 0.8310] m, body = "dynamic"),
-    instance(part.cube_e, id = "cube_e", at = [0.3450, 0.0800, 0.8310] m, body = "dynamic"),
+    instance(part.cube_e, id = "cube_e", at = [0.3450, 0.0650, 0.8310] m, body = "dynamic"),
     instance(part.cube_d, id = "cube_d", at = [0.4150, 0.0800, 0.8310] m, body = "dynamic"),
     instance(part.old_setter, id = "old_setter", at = [0.3600, 0.2350, 0.8010] m, body = "dynamic"),
     label = "materials test lab receiving bench",
