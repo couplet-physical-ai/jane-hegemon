@@ -1543,7 +1543,7 @@
        "post": [
         0.044,
         0.016,
-        0.128
+        0.14800000000000002
        ],
        "reach": 0.26,
        "head_t": 0.006,
@@ -1555,7 +1555,7 @@
        "behind_m": 0.025,
        "over_m": 0.0,
        "lift_m": 0.12,
-       "mass": 0.1296,
+       "mass": 0.1482,
        "mu": 0.6,
        "goal_xy": [
         0.507,
@@ -2277,7 +2277,7 @@
       "grip_at": [
        0.0,
        0.0,
-       0.108
+       0.128
       ]
      }
     ]
@@ -2786,9 +2786,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "ba396586463c5aa4ae3f6a9be105bfd36d1af7c6fb29931f0fbaefabb69ffcab",
-  "usd": "3ca9ea92d0b7f50cd98ef6fc168c41a630633068dd1dd4728ebd2821f46d9c49",
-  "isaac": "e4e2ba445ee97d444e66985b1daeed9af878645fc8206e76cd86cfc7a8718a20",
+  "mjcf": "8e01e697c58683ae3bf2cfc1616a4740c44b8cfbb1974722aa7706df2c49a41c",
+  "usd": "4a22fdab9465c255b0c974c32c5c619380e6552d16712f94a005ff3fac687a32",
+  "isaac": "66d85d91807356e7ebbb1bce15bad569500d88ac2868d322f882da08e5b06f4e",
   "realism": "2e585172569de67eec351f7c3b795853c218fcd183257c97f3cc2fa0d81c5ecc",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

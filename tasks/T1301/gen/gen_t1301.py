@@ -130,7 +130,9 @@ def main(argv=None) -> int:
                                 lead_in=True)   # the kit pin-in-jig socket per bore (3 mm collision lead-in)
     probes = {f"probe_{h['ring']}": MP.probe(f"probe_{h['ring']}", hub_color=MP.RING[h["ring"]], **PROBE) for h in HOLES}
     push = rake(reach=0.18, head_w=0.11, head_h=0.07, head_t=0.006, tines=False, grip_color="#2f5f8a")
-    rk = rake(reach=0.26, head_w=0.10, head_h=0.07, head_t=0.006, tines=False)   # a flat hoe blade: tines would land on the coupon
+    # a flat hoe blade (tines landed on the coupon); its shaft 90 mm up: at 70 mm it cleared the seated probes' hubs (57 mm)
+    # by 13 mm only and the probes were knocked off the coupon on the pull (x1 K10 seed 17, and 3 K10 rows before)
+    rk = rake(reach=0.26, head_w=0.10, head_h=0.09, head_t=0.006, tines=False)
 
     parts_txt = [stock, store, cab, drw,
                  MP.orb_static_part("matlab_fixtures", lab["static"], comment="Materials-lab fixtures (tasks.kit."
@@ -433,7 +435,7 @@ def main(argv=None) -> int:
               "at": {"kind": "in_region", "object": "coupon", "region": rack_reg},
               "checks": [{"name": "rake_home", "kind": "tool_home", "object": "furnace_rake",
                           "region": {"center": [*RAKE_REST, DECK], "half": [0.03, 0.03, 0.02]}, "yaw_deg": 0,
-                          "yaw_tol_deg": 12, "max_tilt_deg": 8, "grip_at": [0.0, 0.0, 0.108]}]})
+                          "yaw_tol_deg": 12, "max_tilt_deg": 8, "grip_at": [0.0, 0.0, round(rk["post"][2] - 0.02, 4)]}]})
     for n, xy in zip(probes, STAND):
         G.append({"name": f"{n}_in_stand", "stage": "S12", "weight": 0.03, "at": {"kind": "in_region", "object": n,
                                                                                   "region": stand_reg(xy)}})
