@@ -130,6 +130,14 @@ def main(argv=None) -> int:
                      bolt_z=0.075, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
     rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.03), top_h=0.014, stops="none", solid=True,
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
+    # the rack's top plate stood 0.5 mm below the loading plate and hearth (0.7995 vs 0.800): the pushed coupon's
+    # leading edge caught on that step (x6 K6: it stopped with its front face at x 0.546, the step at 0.545; x8: 0.565
+    # after a second stroke). One level: the plate's top at the hearth's 0.800
+    for bx in rack["static"]:
+        if str(bx.get("cm", "")).startswith("cooling rack top plate"):
+            z0 = bx["at"][2] - bx["size"][2] / 2
+            bx["size"] = [bx["size"][0], bx["size"][1], round(RACK_TOP - z0, 5)]
+            bx["at"] = [bx["at"][0], bx["at"][1], round((RACK_TOP + z0) / 2, 5)]
     stand = MP.probe_stand(STAND, deck_z=DECK, cell=0.030, depth=0.010, wall=0.006, colors=[h["ring"] for h in HOLES])
     tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.014, COUPON[0] + 0.014), wall_h=0.015,
                      label_rgb="#3a8a4a", name="TESTED cell")
