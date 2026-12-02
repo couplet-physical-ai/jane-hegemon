@@ -2809,7 +2809,7 @@
    "dimension check = go / no-go slot (replaces calipers)",
    "labels = rigid tags in slots",
    "lot L1's furnace (tasks.kit.matlab_parts.furnace: no roof, lintel off, short bolt)",
-   "hearth wall clearance 35 mm (scale proxy of the card's 50 mm; 20 mm between cubes kept)",
+   "hearth wall clearance 35 mm to each side wall, a scale proxy for the standard's 50 mm (the most the 190 mm chamber allows); 2 hearth spots 20 mm apart edge to edge (only the cubes that pass are fired; Hegemon ruling 00:13Z Dec 2)",
    "start condition (dried at 110 +/- 5 degC to constant mass, cooled in the desiccator) is on the traveler card, not a stage"
   ]
  },
