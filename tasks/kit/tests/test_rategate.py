@@ -1,10 +1,10 @@
-"""tasks/kit/rategate.py: gate 1's bundle-only rate and the deep-contact audit flag."""
+"""tasks/kit/gates/rategate.py: gate 1's bundle-only rate and the deep-contact audit flag."""
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from tasks.kit import rategate as RG
+from tasks.kit.gates import rategate as RG
 
 
 class RateGateTest(unittest.TestCase):

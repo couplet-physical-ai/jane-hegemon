@@ -8,13 +8,13 @@ gate batch needs on top is to set the rate in the BUNDLE's copy of the package o
 lab's 480 Hz) under a content key of its own (lot L2, Dec 2 04:22Z: a 960 Hz bundle under the 480 bundle's key
 overwrote its ~/jh/srcs dir on the box), and to export the audit flag in the batch's shell.
 
-    from tasks.kit import rategate as RG
+    from tasks.kit.gates import rategate as RG
     sdir, sver = B.build_src(src_dir=REPO)               # stage.box
     RG.set_bundle_rate(sdir, ["T1310"], 960)             # bundle copy only; refuses a rate the server cannot run
     content = RG.content_key(B.src_content(sver), 960)   # "<content>h960"
     cmd = RG.audit_export(True) + "python -m tasks.kit.batch ..."
 
-    python3 -m tasks.kit.rategate check T1310 960         offline: would the package's stage accept this rate?
+    python3 -m tasks.kit.gates.rategate check T1310 960         offline: would the package's stage accept this rate?
 
 Nothing here limits or clamps the simulation (D103): it only selects the solver rate the lab already supports.
 """
@@ -67,13 +67,13 @@ def audit_export(on: bool) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python3 -m tasks.kit.rategate", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="python3 -m tasks.kit.gates.rategate", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="offline: would the package's stage accept this physics rate?")
     c.add_argument("tid")
     c.add_argument("hz", type=int)
     a = ap.parse_args(argv)
-    repo = Path(__file__).resolve().parents[2]
+    repo = Path(__file__).resolve().parents[3]
     t = json.loads((repo / "tasks" / a.tid / "task.json").read_text())
     print(json.dumps({"task": a.tid, "physics_hz": check_rate(t, a.hz)}))
     return 0
