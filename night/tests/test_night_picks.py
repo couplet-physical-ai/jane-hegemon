@@ -289,7 +289,7 @@ class RunPassesTheCap(unittest.TestCase):
         src = (REPO / "night" / "run.py").read_text()
         i = src.index("isolation = RemoteIsolation(")
         self.assertIn("cap_min=cap_min", src[i:i + 200])
-        self.assertLess(src.index("cap_min = int(min(240"), i)
+        self.assertLess(src.index("cap_min = night_cap_min(recipe, rule)"), i)   # the exam's night.cap_min, else the recipe's
 
 
 if __name__ == "__main__":
