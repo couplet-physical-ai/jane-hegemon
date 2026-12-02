@@ -36,6 +36,15 @@ column (summed over the order's first run and repeats) and, under it, the 3 orde
 their share; a monitor / decide split only when the rows carry l1_kinds (today's stage row has l1_unsure alone). While
 a rehearsal's repeats run, status.json carries their estimate (repeat_estimate: the first pass's pace or the slowest
 discordant order's own run) and a warning when it ends after the night's deadline (`rehearse --status` prints it).
+
+L13 dynamics cells (scoring.md section 9, "night ship rule"; l13-build.md B4): a DYNAMICS row (stage/lanes.py dyn_row:
+valid, a `dyn` block, `score` = the run score in [0, 1]) has no done / not done; its state is "score <run score>" and
+an order is a WIN when new - current >= DYN_WIN (0.1: about one attempt of K = 5), a LOSS when new - current <= -0.1,
+else a tie (_wl). Repeated, a library's outcome is the median run score of its finished runs when a strict majority of
+its 1 + R runs finished (majority: the same "a run that did not finish does not vote" rule), else "not run"; a cut
+repeat is decided only when every completion of its open runs (any run score, or not finishing) gives the same win /
+tie / loss (_majorities on score states). Static rows never carry `dyn`: every static state, count and table is as
+before.
 """
 from __future__ import annotations
 
@@ -45,6 +54,7 @@ import json
 import os
 import shutil
 import re
+import statistics
 import subprocess
 import threading
 import time
@@ -143,9 +153,27 @@ WO = re.compile(r"^WO-\d{4}(-\d+)?$")
 SCAN_VOID_TEXT = "lab ops' code review refused this library; nothing more is rehearsed and nothing ships tonight"
 
 
+DYN_WIN = 0.1        # L13: a dynamics order's win / loss margin on the run score (scoring.md section 9)
+DYN_EPS = 1e-9
+DYN_PREFIX = "score "
+
+
+def _dyn_state(score: float) -> str:
+    return f"{DYN_PREFIX}{round(float(score), 4):g}"
+
+
+def _dyn_value(state) -> float | None:
+    """The run score of a dynamics state ("score 0.45"); None for every static state."""
+    if isinstance(state, str) and state.startswith(DYN_PREFIX):
+        return float(state[len(DYN_PREFIX):])
+    return None
+
+
 def _done(row: dict | None) -> str:
     if not row or not row.get("valid", True):
         return "not run"
+    if isinstance(row.get("dyn"), dict) and row.get("score") is not None:   # L13: a dynamics row (stage/lanes.py dyn_row)
+        return _dyn_state(row["score"])
     if not row.get("success"):
         return "not done"
     if row.get("strict") is False:
@@ -174,8 +202,8 @@ def score(cells: list[dict], res, wo_of: dict) -> dict:
     for c in cells:
         k = (str(c["scenario"]), int(c["seed"]))
         new, old = _done(idx["new"].get(k)), _done(idx["old"].get(k))
-        win = new == "done" and old in ("not done", "disturbed station")
-        loss = old == "done" and new in ("not done", "disturbed station")
+        w = _wl(new, old)   # static: done vs not done / disturbed station; dynamics: the run score margin (DYN_WIN)
+        win, loss = w == 1, w == -1
         if new != "not run" and old != "not run":
             paired += 1
         wins += win
@@ -193,6 +221,9 @@ def majority(states: list[str], runs: int) -> str:
     ("done", or not done: "not done" / "disturbed station", the more frequent of the two, "not done" on a tie).
     "not run" without such a majority: a run that did not finish (or never ran) does not vote."""
     need = int(runs) // 2 + 1
+    dv = [v for v in map(_dyn_value, states) if v is not None]
+    if dv:   # L13 dynamics: the median run score of the finished runs, given a strict majority finished
+        return _dyn_state(statistics.median(dv)) if len(dv) >= need else "not run"
     nd = [s for s in states if s in NOT_DONE]
     if sum(s == "done" for s in states) >= need:
         return "done"
@@ -227,7 +258,7 @@ def score_repeated(cells: list[dict], res, reruns: list, wo_of: dict, rerun: int
             so = [o["old"]] + [_done(r["old"].get(k)) for r in ridx]
             new, old = majority(sn, runs), majority(so, runs)
             o.update(discordant=True, repeated=bool(ridx), runs_new=sn, runs_old=so, new=new, old=old,
-                     win=new == "done" and old in NOT_DONE, loss=old == "done" and new in NOT_DONE)
+                     win=_wl(new, old) == 1, loss=_wl(new, old) == -1)
             reran += 1
         paired += o["new"] != "not run" and o["old"] != "not run"
         wins += o["win"]
@@ -252,9 +283,18 @@ def _unfinished(row: dict | None) -> bool:
 
 
 def _majorities(states: list, runs: int) -> set:
-    """Every majority() one library's runs of an order can still reach; None in `states` = an unfinished run."""
+    """Every majority() one library's runs of an order can still reach; None in `states` = an unfinished run. L13
+    dynamics states: the reachable median run scores are an interval (each open run ends anywhere in [0, 1] or does
+    not finish; the median is monotone in each run), returned as its two ends (+ "not run" when reachable): _wl of the
+    ends spans every win / tie / loss in between (the margins are monotone)."""
     known = [s for s in states if s is not None]
     k = len(states) - len(known)
+    if any(_dyn_value(x) is not None for x in known):
+        if not k:
+            return {majority(known, runs)}
+        out = {majority(known + [_dyn_state(v)] * k, runs) for v in (0.0, 1.0)}
+        out |= {majority(known + ["not run"] * k, runs)}
+        return out
     if not k:
         return {majority(known, runs)}
     out: set = set()
@@ -264,7 +304,23 @@ def _majorities(states: list, runs: int) -> set:
 
 
 def _wl(new: str, old: str) -> int:
+    a, b = _dyn_value(new), _dyn_value(old)
+    if a is not None or b is not None:   # L13 dynamics: win at new - current >= 0.1, loss at <= -0.1 (else a tie)
+        if a is None or b is None:
+            return 0
+        d = a - b
+        return int(d >= DYN_WIN - DYN_EPS) - int(d <= -DYN_WIN + DYN_EPS)
     return int(new == "done" and old in NOT_DONE) - int(old == "done" and new in NOT_DONE)
+
+
+def _wl_reach(news: set, olds: set) -> set:
+    """Every win - loss value an order can still end at, from each library's reachable majorities. Static: the pairs
+    themselves (as before). Dynamics: the scores are interval ends, and the margin is monotone in both, so every value
+    between the lowest and the highest reachable one is reachable too."""
+    vals = {_wl(a, b) for a in news for b in olds}
+    if any(_dyn_value(x) is not None for x in (*news, *olds)) and vals:
+        vals = set(range(min(vals), max(vals) + 1))
+    return vals
 
 
 def _defer_ok(nn: float, no: float, n: int, gate: dict) -> bool:
@@ -322,7 +378,7 @@ def decided_at_cap(cells: list[dict], first, reruns: list, rerun: int, *, floor:
         else:
             sn = [_done(fa["new"][k])] + [None if _unfinished(p["new"].get(k)) else _done(p["new"].get(k)) for p in passes]
             so = [_done(fa["old"][k])] + [None if _unfinished(p["old"].get(k)) else _done(p["old"].get(k)) for p in passes]
-            vals = {_wl(a, b) for a in _majorities(sn, runs) for b in _majorities(so, runs)}
+            vals = _wl_reach(_majorities(sn, runs), _majorities(so, runs))
         lo, hi = lo + min(vals), hi + max(vals)
         worst_w += min(vals) == 1
         worst_l += min(vals) == -1
@@ -625,8 +681,12 @@ def table_repeated(sc: dict, n: int, left: int, lib_name: str, bar: int) -> str:
     L = [f"rehearsal {n}: {lib_name} vs the robot's current library, fast layer alone, {len(sc['orders'])} orders",
          "", *_head(dor)]
     for o in sorted(sc["orders"], key=lambda o: o["work_order"]):
-        mark = "win" if o["win"] else "loss" if o["loss"] else ""
-        if o.get("repeated"):
+        mark = _dyn_mark(o) or ("win" if o["win"] else "loss" if o["loss"] else "")
+        if o.get("repeated") and any(_dyn_value(x) is not None for x in (o.get("runs_new") or [])):   # L13 dynamics: the run scores, the median
+            sv = lambda xs: ", ".join(f"{_dyn_value(x):g}" for x in xs if _dyn_value(x) is not None) or "none"  # noqa: E731
+            rep = f"repeated: new run scores {sv(o['runs_new'])}, current {sv(o['runs_old'])} (the median counts)"
+            mark = f"{mark}, {rep}" if mark else rep
+        elif o.get("repeated"):
             rn, ro = (sum(s != "not run" for s in o[x]) for x in ("runs_new", "runs_old"))
             dn, do = (sum(s == "done" for s in o[x]) for x in ("runs_new", "runs_old"))
             rep = f"repeated: new done {dn} of {rn}, current done {do} of {ro}"
@@ -657,6 +717,15 @@ def table_repeated(sc: dict, n: int, left: int, lib_name: str, bar: int) -> str:
     return "\n".join(L) + "\n"
 
 
+def _dyn_mark(o: dict) -> str:
+    """L13: a dynamics order's mark (its run score margin), "" for every static order (the old marks)."""
+    a, b = _dyn_value(o.get("new")), _dyn_value(o.get("old"))
+    if a is None or b is None:
+        return ""
+    head = "win" if o["win"] else "loss" if o["loss"] else "tie"
+    return f"{head} (run score {a - b:+.2f}; {DYN_WIN:g} or more decides)"
+
+
 def _head(do: dict | None) -> list[str]:
     """The table's header: with per-order not-sure counts (D93) a column between current and the marks."""
     if do is None:
@@ -675,7 +744,7 @@ def table(sc: dict, n: int, left: int, lib_name: str) -> str:
     L = [f"rehearsal {n}: {lib_name} vs the robot's current library, fast layer alone, {len(sc['orders'])} orders",
          "", *_head(dor)]
     for o in sorted(sc["orders"], key=lambda o: o["work_order"]):
-        mark = "win" if o["win"] else "loss" if o["loss"] else ""
+        mark = _dyn_mark(o) or ("win" if o["win"] else "loss" if o["loss"] else "")
         L.append(_line(o, mark, dor))
     nd = sum(o["new"] == "done" for o in sc["orders"])
     od = sum(o["old"] == "done" for o in sc["orders"])

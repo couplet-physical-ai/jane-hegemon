@@ -20,6 +20,10 @@
    Lineage 3+ (`rule` = the exam's `night` key, D34): every rehearsal repeats its discordant orders
    rule.rerun_discordant more times on both libraries and counts majorities (night.spool), and the bar is
    max(rule.ship_floor, the recipe's). rule None (lineages 1-2): the old rule, byte for byte.
+   L13 dynamics orders (a rehearsal row with `dyn` + `score`, night.spool _wl): a win at new - current run score
+   >= 0.1, a loss at <= -0.1, else a tie, repeated as the median run score of a majority; the same wins - losses
+   bar. A night's orders come from its day's shifts, and a day runs no dynamics cells (no train page, no shift log for
+   them): so today every rehearsal is static and the rule is ready for the day a dynamics order exists.
    rule.hard_cap (lineage 3+, D42): the night's wall cap is hard and includes in-flight rehearsals. One deadline
    D = start + night_max_min: Jane is stopped at D, every rehearsal job (first pass and repeats) is bounded by D, a
    rehearsal not finished by D ends "cutoff" and never counts, and the driver waits for its rehearsals only until
