@@ -33,9 +33,11 @@ from tasks import kit as KIT
 KIND = "dynamics"
 BATCH_MODULE = "tasks.kit.dynbatch"
 ATTEMPT_STRIDE = 8
-SOURCES = ("library", "frdyn", "oracle", "hold", "object")
+SOURCES = ("library", "frdyn", "oracle", "trap04", "hold", "object")
 PACKAGE_FILES = ("task.json", "ref/interface.json", "ref/trap04_knobs.json", "ref/frdyn.json", "ref/oracle.json",
-                 "ref/jldyn_rs.abi3.so", "__init__.py")
+                 "ref/trap04.json", "ref/jldyn_rs.abi3.so", "__init__.py")
+REFS = ("frdyn", "oracle", "trap04")
+GATE_BASE = 980000   # the gates' own (task, seed) page: outside every split, FORBIDDEN, parity and held-out block
 
 
 def is_dynamics(task: dict) -> bool:
@@ -147,8 +149,16 @@ def reflex_library(lib_prefix: str) -> dict:
     return {"source": "library", "lib_prefix": str(lib_prefix)}
 
 
+def gate_seed(task: dict, condition: str, profile: str, offset: int) -> int:
+    """A gate cell's seed: GATE_BASE + 20 x cell + offset (offset 0..19). The exam's compiler refuses these seeds
+    (stage/exam.py check_seed: not a split seed), so a gate run can never stand in for, or collide with, a scored cell."""
+    if not 0 <= int(offset) < 20:
+        raise ValueError(f"gate offset {offset}: 0..19")
+    return GATE_BASE + 20 * KIT.cell_index(task, condition, profile) + int(offset)
+
+
 def reflex_ref(name: str) -> dict:
-    if name not in ("frdyn", "oracle"):
+    if name not in REFS:
         raise ValueError(f"unknown reference {name!r}")
     return {"source": name}
 

@@ -85,7 +85,7 @@ def resolve_reflex(dyn: dict, task_dir: Path, probe_fn=probe) -> dict:
     r = dyn["reflex"]
     src = r["source"]
     cond = dyn["condition"]
-    if src in ("frdyn", "oracle"):
+    if src in DS.REFS:
         man = DS.ref_manifest(task_dir, src)
         so = task_dir / man["object"]
         if not so.is_file():

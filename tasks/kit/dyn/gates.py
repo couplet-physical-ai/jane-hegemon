@@ -44,7 +44,9 @@ def _offsets(s: str) -> list[int]:
 
 
 def plan(task: str, gate: str, conds: list[str] | None, offsets: list[int], lib_prefix: str | None = None,
-         repeat: int = 1, profile: str = "reg") -> dict:
+         repeat: int = 1, profile: str = "reg", page: str = "gate") -> dict:
+    """page "gate": the gates' own seeds (spec.gate_seed, 980000 + 20 x cell + offset); "exam": the kit's seeds
+    (960000 + ...; offsets 16..19 only: the D41 validation offsets, never a scored cell)."""
     td = REPO / "tasks" / task
     t = DS.load(td)
     if gate == "library":
@@ -58,7 +60,9 @@ def plan(task: str, gate: str, conds: list[str] | None, offsets: list[int], lib_
     eps = []
     for c in conds or t["conditions"]:
         for o in offsets:
-            s = DS.cell_seed(t, c, profile, o)
+            if page == "exam" and o not in range(16, 20):
+                raise SystemExit(f"exam-page offset {o}: only the validation offsets 16..19")
+            s = DS.cell_seed(t, c, profile, o) if page == "exam" else DS.gate_seed(t, c, profile, o)
             for r in range(repeat):
                 e = DS.episode_spec(td, c, profile, s, src, rep=o)
                 e["scenario"] = f"{task}/{c}/{profile}"
@@ -215,10 +219,12 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan")
-    p.add_argument("--gate", required=True, choices=("oracle", "frdyn", "hold", "library"))
+    p.add_argument("--gate", required=True, choices=("oracle", "frdyn", "trap04", "hold", "library"))
     p.add_argument("--task", default="T1350")
+    p.add_argument("--page", default="gate", choices=("gate", "exam"))
+    p.add_argument("--shards", type=int, default=1, help="write OUT.0.json .. OUT.<n-1>.json (round-robin)")
     p.add_argument("--conds", default=None)
-    p.add_argument("--offsets", default="16-19")
+    p.add_argument("--offsets", default="0-7")
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--lib-prefix", default=None)
     p.add_argument("--out", required=True)
@@ -226,7 +232,7 @@ def main(argv=None) -> int:
     j.add_argument("dir")
     j.add_argument("--json", default=None)
     v = sub.add_parser("verdict")
-    v.add_argument("--gate", required=True, choices=("oracle", "frdyn", "hold", "library"))
+    v.add_argument("--gate", required=True, choices=("oracle", "frdyn", "trap04", "hold", "library"))
     v.add_argument("dir")
     v.add_argument("--json", default=None)
     s = sub.add_parser("same")
@@ -244,9 +250,17 @@ def main(argv=None) -> int:
     c.add_argument("--no-scan", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "plan":
-        pl = plan(a.task, a.gate, a.conds.split(",") if a.conds else None, _offsets(a.offsets), a.lib_prefix, a.repeat)
-        Path(a.out).write_text(json.dumps(pl, indent=1))
-        print(f"{len(pl['episodes'])} episodes -> {a.out}")
+        pl = plan(a.task, a.gate, a.conds.split(",") if a.conds else None, _offsets(a.offsets), a.lib_prefix, a.repeat,
+                  page=a.page)
+        if a.shards <= 1:
+            Path(a.out).write_text(json.dumps(pl, indent=1))
+            print(f"{len(pl['episodes'])} episodes -> {a.out}")
+            return 0
+        stem = a.out[:-5] if a.out.endswith(".json") else a.out
+        for i in range(a.shards):
+            sh = {"episodes": pl["episodes"][i::a.shards]}
+            Path(f"{stem}.{i}.json").write_text(json.dumps(sh, indent=1))
+            print(f"{len(sh['episodes'])} episodes -> {stem}.{i}.json")
         return 0
     if a.cmd == "judge":
         r = rejudge(Path(a.dir))

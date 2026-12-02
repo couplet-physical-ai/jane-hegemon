@@ -44,7 +44,7 @@ from .spec import run_score
 RULES = ("task", "strike", "self", "range", "tipF", "ballF", "missed", "overrun")
 BLOWUP_SPEED = 10.0          # m/s: a 28 mm ball rolled at <= 1 m/s never gets near it
 SHORT_SHARE = 0.99           # a record holding fewer ticks than this share of the attempt's is short
-REF_SOURCES = ("frdyn", "oracle")
+REF_SOURCES = ("frdyn", "oracle", "trap04")
 
 
 def short_link(n: str) -> str:

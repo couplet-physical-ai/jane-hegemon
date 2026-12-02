@@ -9,18 +9,39 @@
  "task_type": "trap",
  "title": "Stop a rolling ball on the table",
  "setting": "the OpenYAM bench at a flat work table; a 28 mm stone ball is rolled across the table from the front or from either side",
- "objects": ["stone ball (28 mm, 26 g)"],
+ "objects": [
+  "stone ball (28 mm, 26 g)"
+ ],
  "goal": "the ball comes to rest on the table inside the stop band in front of the left arm and stays still for one second",
  "work_order": "A small stone ball will roll across the table toward the station. Bring the left hand into its path so the ball stops and stays still on the table inside the marked band in front of the arm.",
  "station_label": "rolling-stop bench",
  "challenges": [
-  {"condition": "v:lat0", "what": "no action latency (commands apply on the next physics step)"},
-  {"condition": "v:lat20", "what": "20 ms action latency"}
+  {
+   "condition": "v:lat0",
+   "what": "no action latency (commands apply on the next physics step)"
+  },
+  {
+   "condition": "v:lat20",
+   "what": "20 ms action latency"
+  }
  ],
- "conditions": ["nominal", "v:lat0", "v:lat20"],
- "profiles": ["reg", "hard"],
- "exam_profiles": ["reg"],
- "backend": {"nominal": "isaac", "v:lat0": "isaac", "v:lat20": "isaac"},
+ "conditions": [
+  "nominal",
+  "v:lat0",
+  "v:lat20"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "exam_profiles": [
+  "reg"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:lat0": "isaac",
+  "v:lat20": "isaac"
+ },
  "physics_hz": 960,
  "horizon_s": 30.0,
  "episode_timeout_s": 1800,
@@ -40,40 +61,127 @@
   "episode_reset": "recreate",
   "contact_trace": true,
   "world": {
-   "base_stage": [0.07974, 0.3055, 0.88201],
-   "frame_origin": [0.07974, 0.3055, -0.70999],
+   "base_stage": [
+    0.07974,
+    0.3055,
+    0.88201
+   ],
+   "frame_origin": [
+    0.07974,
+    0.3055,
+    -0.70999
+   ],
    "station_z": 0.75,
-   "table": {"x_from_base": [0.06, 1.15], "y_half": 0.75, "thick": 0.04, "mu": 0.5, "e": 0.55},
-   "ball": {"name": "stone_ball", "r": 0.014, "m": 0.026, "mu": 0.5, "e": 0.55, "ccd": true, "angular_damping": 0.0,
-            "c_rr": 0.005, "rr_k": 0.4},
+   "table": {
+    "x_from_base": [
+     0.06,
+     1.15
+    ],
+    "y_half": 0.75,
+    "thick": 0.04,
+    "mu": 0.5,
+    "e": 0.55
+   },
+   "ball": {
+    "name": "stone_ball",
+    "r": 0.014,
+    "m": 0.026,
+    "mu": 0.5,
+    "e": 0.55,
+    "ccd": true,
+    "angular_damping": 0.0,
+    "c_rr": 0.005,
+    "rr_k": 0.4
+   },
    "lift_height": "max"
   },
-  "tracker": {"rate_hz": 200.0, "latency_s": 0.020, "sigma_m": 0.002, "dropout": 0.01, "outlier": 0.002, "outlier_r_m": 0.05},
-  "latency_s": {"nominal": 0.010, "v:lat0": 0.0, "v:lat20": 0.020},
-  "pace": {"reg": [0.2, 0.5], "hard": [0.5, 1.0]},
+  "tracker": {
+   "rate_hz": 200.0,
+   "latency_s": 0.02,
+   "sigma_m": 0.002,
+   "dropout": 0.01,
+   "outlier": 0.002,
+   "outlier_r_m": 0.05
+  },
+  "latency_s": {
+   "nominal": 0.01,
+   "v:lat0": 0.0,
+   "v:lat20": 0.02
+  },
+  "pace": {
+   "reg": [
+    0.2,
+    0.5
+   ],
+   "hard": [
+    0.5,
+    1.0
+   ]
+  },
   "launcher": {
-   "sides": ["front", "left", "right"],
-   "front_x": 0.90, "front_y": [-0.20, 0.20],
-   "side_y": 0.60, "side_x": [0.30, 0.50],
+   "sides": [
+    "front",
+    "left",
+    "right"
+   ],
+   "front_x": 0.9,
+   "front_y": [
+    -0.2,
+    0.2
+   ],
+   "side_y": 0.6,
+   "side_x": [
+    0.3,
+    0.5
+   ],
    "heading_jitter_deg": 15.0,
-   "release_s": [0.0, 0.3],
+   "release_s": [
+    0.0,
+    0.3
+   ],
    "rolling": "without slip, w = v / r",
    "visual": "none: the release is an apparatus (the ball is held at its release point, then set rolling); no rig body exists in the world"
   },
   "judge": {
-   "band": [0.25, 0.50, 0.25],
+   "band": [
+    0.25,
+    0.5,
+    0.25
+   ],
    "on_table_mm": 2.0,
    "rest_speed": 0.02,
    "hold_s": 1.0,
    "attempt_limit_s": 4.0,
    "fell_below_mm": 4.0,
    "fell_for_s": 0.2,
-   "joint_ref_deg": {"lo": [-150.0, 0.0, 0.0, -95.0, -90.0, -135.0], "hi": [180.0, 210.0, 230.0, 95.0, 90.0, 105.0]},
+   "joint_ref_deg": {
+    "lo": [
+     -150.0,
+     0.0,
+     0.0,
+     -95.0,
+     -90.0,
+     -135.0
+    ],
+    "hi": [
+     180.0,
+     210.0,
+     230.0,
+     95.0,
+     90.0,
+     105.0
+    ]
+   },
    "joint_tol_deg": 0.5,
    "force_down_N": 69.0,
    "force_near_N": 131.0,
    "ball_window_s": 0.05,
-   "zero_pose_self": [["hand", "link5"]],
+   "zero_pose_self": [
+    [
+     "hand",
+     "link5"
+    ]
+   ],
    "zero_pose_self_max_N": 1.0,
    "overrun_max_share": 0.01
   },
@@ -85,7 +193,8 @@
   },
   "references": {
    "frdyn": "ref/frdyn.json",
-   "oracle": "ref/oracle.json"
+   "oracle": "ref/oracle.json",
+   "trap04": "ref/trap04.json"
   }
  },
  "sources": [

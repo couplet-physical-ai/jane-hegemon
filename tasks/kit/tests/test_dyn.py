@@ -97,6 +97,18 @@ class Package(unittest.TestCase):
         self.assertEqual(x["side"], "front")
         self.assertAlmostEqual(x["speed"], 0.43887783216239157, places=15)
 
+    def test_gate_page_is_never_an_exam_seed(self):
+        from stage import exam as X
+        t = task()
+        seeds = [DS.gate_seed(t, c, "reg", o) for c in t["conditions"] for o in range(20)]
+        self.assertEqual((min(seeds), max(seeds)), (980000, 980099))
+        for s in seeds:
+            for split in ("dev", "guard", "heldout", "train", "parity"):
+                with self.assertRaises(X.Refused):
+                    X.check_seed(s, split)
+        with self.assertRaises(ValueError):
+            DS.gate_seed(t, "nominal", "reg", 20)
+
     def test_episode_spec(self):
         e = DS.episode_spec(PKG, "v:lat20", "reg", 960080, DS.reflex_library("jhlib_0123abcd"))
         self.assertEqual(e["batch_module"], "tasks.kit.dynbatch")
@@ -129,6 +141,7 @@ class Package(unittest.TestCase):
             orc = DS.ref_config(PKG, "oracle", cond)
             self.assertEqual({**orc, "sigma_m": card["sigma_m"]}, card)
             self.assertEqual(orc["sigma_m"], 0.0005)
+            self.assertEqual(DS.ref_config(PKG, "trap04", cond), card)   # the carded reflex, exactly
 
     def test_frdyn_frozen_by_digest(self):
         m = DS.ref_manifest(PKG, "frdyn")
