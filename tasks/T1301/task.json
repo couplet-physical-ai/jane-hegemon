@@ -154,51 +154,127 @@
     "items": {
      "coupon": {
       "at": [
-       0.505,
-       -0.15,
-       0.824
+       0.49913,
+       -0.15577,
+       0.8235
       ],
-      "yaw_deg": 0,
+      "yaw_deg": 0.155,
       "rel": null,
       "jitter_xy": [
-       0.001,
-       0.001
-      ],
-      "jitter_yaw_deg": 1
-     },
-     "furnace_door": {
-      "at": [
-       0.47399,
-       -0.07393,
-       0.8435
-      ],
-      "yaw_deg": -82.0
-     },
-     "probe_red": {
-      "at": [
        0.0,
-       -0.036,
-       0.8398
+       0.0
       ],
-      "rel": "coupon",
-      "yaw_deg": 0
+      "jitter_yaw_deg": 0.0
      },
-     "probe_yellow": {
+     "guide_plate": {
       "at": [
-       0.0,
-       0.0,
-       0.8398
+       0.23339,
+       -0.24625,
+       0.83682
       ],
-      "rel": "coupon",
-      "yaw_deg": 0
+      "yaw_deg": -0.008,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
      },
      "probe_blue": {
       "at": [
-       0.0,
-       0.036,
-       0.8398
+       0.4994,
+       -0.11992,
+       0.8395
       ],
-      "rel": "coupon",
+      "yaw_deg": 0.156,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "probe_red": {
+      "at": [
+       0.49959,
+       -0.19185,
+       0.8395
+      ],
+      "yaw_deg": 0.155,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "probe_yellow": {
+      "at": [
+       0.49942,
+       -0.15542,
+       0.8395
+      ],
+      "yaw_deg": -89.845,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "drawer": {
+      "at": [
+       0.6296,
+       0.13,
+       0.833
+      ],
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "push_stick": {
+      "at": [
+       0.3971,
+       -0.3274,
+       0.786
+      ],
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "furnace_rake": {
+      "at": [
+       0.3995,
+       -0.4174,
+       0.786
+      ],
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "furnace_door": {
+      "at": [
+       0.47265,
+       -0.0665,
+       0.8435
+      ],
+      "yaw_deg": -86.443
+     },
+     "furnace_bolt": {
+      "at": [
+       0.557,
+       -0.281,
+       0.861
+      ],
       "yaw_deg": 0
      }
     }
@@ -207,17 +283,128 @@
     "items": {
      "coupon": {
       "at": [
-       0.31,
-       -0.06,
-       0.813
+       0.30025,
+       -0.05784,
+       0.8125
       ],
-      "yaw_deg": 90,
+      "yaw_deg": 91.649,
       "rel": null,
       "jitter_xy": [
-       0.003,
-       0.003
+       0.0,
+       0.0
       ],
-      "jitter_yaw_deg": 3
+      "jitter_yaw_deg": 0.0
+     },
+     "guide_plate": {
+      "at": [
+       0.23436,
+       -0.2455,
+       0.83682
+      ],
+      "yaw_deg": 0.28,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "probe_blue": {
+      "at": [
+       0.3,
+       -0.274,
+       0.8085
+      ],
+      "yaw_deg": -0.0,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "probe_red": {
+      "at": [
+       0.3,
+       -0.19,
+       0.8085
+      ],
+      "yaw_deg": -0.0,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "probe_yellow": {
+      "at": [
+       0.3,
+       -0.232,
+       0.8085
+      ],
+      "yaw_deg": -0.0,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "drawer": {
+      "at": [
+       0.621,
+       0.13,
+       0.833
+      ],
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "push_stick": {
+      "at": [
+       0.3971,
+       -0.3274,
+       0.786
+      ],
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "furnace_rake": {
+      "at": [
+       0.3995,
+       -0.4174,
+       0.786
+      ],
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "furnace_door": {
+      "at": [
+       0.5765,
+       -0.15,
+       0.8435
+      ],
+      "yaw_deg": -0.0
+     },
+     "furnace_bolt": {
+      "at": [
+       0.557,
+       -0.281,
+       0.861
+      ],
+      "yaw_deg": 0
      }
     }
    },
@@ -225,51 +412,127 @@
     "items": {
      "coupon": {
       "at": [
-       0.65,
-       -0.15,
-       0.824
+       0.64275,
+       -0.14459,
+       0.8235
       ],
-      "yaw_deg": 0,
+      "yaw_deg": 0.587,
       "rel": null,
       "jitter_xy": [
-       0.002,
-       0.002
+       0.0,
+       0.0
       ],
-      "jitter_yaw_deg": 1
+      "jitter_yaw_deg": 0.0
+     },
+     "guide_plate": {
+      "at": [
+       0.23339,
+       -0.24625,
+       0.83682
+      ],
+      "yaw_deg": -0.008,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "probe_blue": {
+      "at": [
+       0.64203,
+       -0.1084,
+       0.8395
+      ],
+      "yaw_deg": 0.513,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "probe_red": {
+      "at": [
+       0.64275,
+       -0.18092,
+       0.8395
+      ],
+      "yaw_deg": 0.581,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "probe_yellow": {
+      "at": [
+       0.64239,
+       -0.14496,
+       0.8395
+      ],
+      "yaw_deg": -89.412,
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "drawer": {
+      "at": [
+       0.6296,
+       0.13,
+       0.833
+      ],
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "push_stick": {
+      "at": [
+       0.3966,
+       -0.32,
+       0.786
+      ],
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "furnace_rake": {
+      "at": [
+       0.3995,
+       -0.4174,
+       0.786
+      ],
+      "rel": null,
+      "jitter_xy": [
+       0.0,
+       0.0
+      ],
+      "jitter_yaw_deg": 0.0
+     },
+     "furnace_door": {
+      "at": [
+       0.57457,
+       -0.15013,
+       0.8435
+      ],
+      "yaw_deg": -1.141
      },
      "furnace_bolt": {
       "at": [
        0.557,
-       -0.251,
+       -0.24921,
        0.861
       ],
-      "yaw_deg": 0
-     },
-     "probe_red": {
-      "at": [
-       0.0,
-       -0.036,
-       0.8398
-      ],
-      "rel": "coupon",
-      "yaw_deg": 0
-     },
-     "probe_yellow": {
-      "at": [
-       0.0,
-       0.0,
-       0.8398
-      ],
-      "rel": "coupon",
-      "yaw_deg": 0
-     },
-     "probe_blue": {
-      "at": [
-       0.0,
-       0.036,
-       0.8398
-      ],
-      "rel": "coupon",
       "yaw_deg": 0
      }
     }
@@ -3011,8 +3274,14 @@
      "routine_from": "open_door",
      "routine_to": "guide_off",
      "settle_s": 0.5,
-     "harvested_from": [],
-     "note": "AUTHORED (not yet harvested): coupon in the receiving tray, drawer closed"
+     "harvested_from": [
+      "suite-l13/c1/g12/s960017"
+     ],
+     "note": "HARVESTED from suite-l13/c1/g12/s960017 at its latch t 25.833 s: coupon in the receiving tray, drawer closed",
+     "joints_at": {
+      "furnace_bolt/throw": 0.0,
+      "furnace_door/hinge": 0.0
+     }
     },
     "start:K6": {
      "stage": "S6",
@@ -3020,8 +3289,14 @@
      "routine_from": "push_in",
      "routine_to": "program",
      "settle_s": 0.5,
-     "harvested_from": [],
-     "note": "AUTHORED (not yet harvested): coupon on the shelf marked end left, three probes seated, door open 90 deg; harvest from the first full-chain runs replaces it"
+     "harvested_from": [
+      "suite-l13/c1/g12/s960017"
+     ],
+     "note": "HARVESTED from suite-l13/c1/g12/s960017 at its latch t 176.233 s: coupon on the shelf marked end left, three probes seated, door open 90 deg",
+     "joints_at": {
+      "furnace_bolt/throw": 0.0,
+      "furnace_door/hinge": 1.50872
+     }
     },
     "start:K10": {
      "stage": "S10",
@@ -3037,8 +3312,14 @@
        "probe_blue": 700
       }
      },
-     "harvested_from": [],
-     "note": "AUTHORED (not yet harvested): program done, coupon hot in the hearth with its probes, door shut and bolted"
+     "harvested_from": [
+      "suite-l13/c1/g12/s960017"
+     ],
+     "note": "HARVESTED from suite-l13/c1/g12/s960017 at its latch t 297.433 s: program done, coupon hot in the hearth with its probes, door shut and bolted",
+     "joints_at": {
+      "furnace_bolt/throw": 0.03179,
+      "furnace_door/hinge": 0.01991
+     }
     }
    }
   }
