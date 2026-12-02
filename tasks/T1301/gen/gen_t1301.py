@@ -409,8 +409,12 @@ def main(argv=None) -> int:
     door_t = {"name": door_id, "size": [0.10, 0.014, round(d["closed_handle"][2] + 0.007 - DECK, 4)], "mass": round(fur["parts"][door_id]["mass"], 3), "mu": 0.4,
               "faces": [2]}
     dpick = {"center": [d["closed_handle"][0] - 0.03, d["closed_handle"][1] + 0.06], "half": [0.09, 0.14], "surface_z": DECK}
+    # instrumented: the coupon in the tray has its red hub 67 mm up at x 0.38, inside the door's look region (x from
+    # 0.377): f15 nominal +16 "handle not seen" twice; the region starts at x 0.397 (the closed handle is at 0.497)
+    dpick_o = ({"center": [round(dpick["center"][0] + 0.005, 4), dpick["center"][1]], "half": [0.075, dpick["half"][1]],
+                "surface_z": dpick["surface_z"]} if INSTRUMENTED else dpick)
     st.append({"name": "open_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
-        "target": door_t, "pick": dpick, "hinged": hinged, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
+        "target": door_t, "pick": dpick_o, "hinged": hinged, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "coupon_to_shelf", "routine": f"tasks.{TID}.routine:ShelfTurn", "cfg": {
         "target": cylc, "pick": {"center": TRAY_C, "half": [0.08, 0.06], "surface_z": DECK + 0.004},
