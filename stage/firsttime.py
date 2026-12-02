@@ -394,6 +394,9 @@ def bundle_tids(exam: dict | None, run: Path | None = None) -> dict[str, Path]:
     first-time-held-out task only after the Vault released it at the final (RUN/heldout/tasks/<TID>). Never the whole
     tasks/ dir (validation-only or sealed tasks stay off the boxes)."""
     out = {t: tasks_root() / t for t in dev_tids(exam) + graduated_tids(exam)}
+    # L13 DYNAMICS block (exam key `dynamics`, B3): its packages are public known tasks like the graduated ones
+    out.update({t: tasks_root() / t for t in sorted(((exam or {}).get("dynamics") or {}).get("tasks") or {})
+                if TID_RE.match(str(t))})
     if run is not None:
         rel = Path(run) / "heldout" / "tasks"
         if (Path(run) / "vault-ft-release.json").exists() and rel.is_dir():

@@ -20,7 +20,12 @@ FIXTURE = Path(__file__).resolve().parent / "fixture"     # T399: a test-only pa
 
 def tasks_with_package() -> list[Path]:
     """The repo's task packages plus the fixture (CI has the fixture even before any task is committed)."""
-    return K.task_dirs(ROOT) + K.task_dirs(FIXTURE)
+    return [d for d in K.task_dirs(ROOT) + K.task_dirs(FIXTURE) if not is_dyn(d)]
+
+
+def is_dyn(td: Path) -> bool:
+    """An L13 DYNAMICS package (kind dynamics): no setting layer, no routine; tasks/kit/tests/test_dyn.py covers it."""
+    return K.load(td).get("kind") == "dynamics"
 
 
 class BaseEpisode(unittest.TestCase):
@@ -59,6 +64,8 @@ class BaseEpisode(unittest.TestCase):
     def test_setting_layer_matches_its_hash(self):
         for td in K.task_dirs(ROOT):
             t = K.load(td)
+            if is_dyn(td):
+                continue
             self.assertEqual(K.file_sha(td / K.SETTING), t["scene_sha256"]["isaac"], f"{t['id']}: rebuild (tasks.kit.build)")
 
     def test_work_orders_name_no_id_and_pass_the_veil(self):

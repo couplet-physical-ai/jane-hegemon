@@ -147,6 +147,8 @@ def base_episode(task_dir: Path, condition: str, profile: str, seed: int) -> dic
         raise ValueError(f"{t['id']}: unknown condition {condition!r} (task.json conditions {t['conditions']})")
     if profile not in t["profiles"]:
         raise ValueError(f"{t['id']}: unknown profile {profile!r}")
+    if t.get("kind") == "dynamics":   # L13: a dynamics package is compiled by tasks.kit.dyn.spec episode_spec
+        raise ValueError(f"{t['id']}: a dynamics package (tasks.kit.dyn.spec.episode_spec compiles its cells)")
     backend = (t.get("backend") or {}).get(condition, "isaac")
     if backend != "isaac":
         raise ValueError(f"{t['id']}/{condition}: backend {backend!r} (the kit runs Isaac cells; MuJoCo routing is not built)")

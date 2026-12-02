@@ -167,7 +167,9 @@ def spec_tid(spec: dict) -> str | None:
     lab task (P4a, ...), which has no package."""
     t = str((spec or {}).get("task") or "")
     kit = ((spec or {}).get("params") or {}).get("kit") or {}
-    return t if TID_RE.match(t) and (kit.get("tid") == t or spec.get("batch_module") == "tasks.kit.batch") else None
+    dyn = ((spec or {}).get("params") or {}).get("dyn") or {}   # L13 dynamics cells (tasks.kit.dyn.spec episode_spec)
+    return t if TID_RE.match(t) and (kit.get("tid") == t or dyn.get("tid") == t
+                                    or spec.get("batch_module") in ("tasks.kit.batch", "tasks.kit.dynbatch")) else None
 
 
 def lane_tids(specs: list[dict]) -> list[str]:

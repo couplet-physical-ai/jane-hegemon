@@ -229,6 +229,9 @@ def ft_new(e: dict) -> dict[str, set[tuple[str, int]]]:
         tr = int((e.get("seeds") or {}).get("train_reps") or 0)
         if tr:
             out["graduated train"] = FT.keyed_seeds(FT.graduated_cells(e, "train", FT.graduated_scenarios(e), lambda _s: tr))
+    from stage import dyncells as DC  # noqa: PLC0415
+    if DC.on(e):   # L13 B12: the DYNAMICS dev cells, keyed by (task, seed) like every package task
+        out["dynamics dev"] = DC.keyed_seeds(e)
     return out
 
 
@@ -554,7 +557,7 @@ def ft_check(e: dict, n: int, root: Path, repo: Path, scans: dict[str, SourceSca
     tids = {t for t, _ in allnew}
     problems = []
     split_of = {"first-time dev-off": "dev", "first-time dev-on": "dev", "graduated dev": "dev",
-                "graduated guard": "guard", "graduated train": "train"}
+                "graduated guard": "guard", "graduated train": "train", "dynamics dev": "dev"}
     for kind, keys in new.items():
         bad = []
         for _t, s in sorted(keys):

@@ -455,6 +455,27 @@ export function validityFiles(exam: { blowup_check?: unknown; deep_contact_audit
     .map((p) => join(REPO, p));
 }
 
+/** L13 (build item B12): the DYNAMICS cells' measurement, with the exam's `dynamics` block (at least one task): the kit's
+ * dynamics code (package reader, launcher and seeds, judge, box runner, hold reflex, lane batch), every file of each
+ * dynamics package (task.json, the public interface, the frozen FR-dyn / oracle object and manifests: tasks.kit.dyn.spec
+ * PACKAGE_FILES) and the lab's per-tick hook, episode reset, contact report and rolling-resistance law in the exam's lab
+ * tree. Without the key: nothing (every earlier exam's digest is unchanged). */
+export const DYN_KIT_FILES = ["tasks/kit/dyn/__init__.py", "tasks/kit/dyn/spec.py", "tasks/kit/dyn/judge.py",
+  "tasks/kit/dyn/runner.py", "tasks/kit/dyn/hold.py", "tasks/kit/dynbatch.py"];
+export const DYN_PACKAGE_FILES = ["task.json", "ref/interface.json", "ref/trap04_knobs.json", "ref/frdyn.json", "ref/oracle.json",
+  "ref/jldyn_rs.abi3.so", "__init__.py"];
+export const DYN_LAB_FILES = ["robots/lab_autonomy/dyn_reflex.py", "robots/lab_autonomy/episode_reset.py",
+  "robots/lab_autonomy/contact_trace.py", "robots/lab_autonomy/rolling_resistance.py"];
+export function dynamicsFiles(exam: { dynamics?: { tasks?: Record<string, unknown> } }, labDir: string): string[] {
+  const tids = Object.keys(exam.dynamics?.tasks ?? {}).sort();
+  if (!tids.length) return [];
+  return [
+    ...DYN_KIT_FILES.map((p) => join(REPO, p)),
+    ...tids.flatMap((t) => DYN_PACKAGE_FILES.map((p) => join(REPO, "tasks", t, p))),
+    ...DYN_LAB_FILES.map((p) => join(labDir, p)),
+  ];
+}
+
 /** The drafter's objective: the lineage objective plus, only when the exam allows it, the repeat-family lever's text. */
 export function objectiveFor(exam: Pick<ExamFile, "escalation_triggers">): string {
   if (!repeatFamilyOn(exam)) return OBJECTIVE;
@@ -3909,6 +3930,8 @@ export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
     ...validityFiles(examFile as { blowup_check?: unknown; deep_contact_audit?: unknown }),
     // D134 item 5: the frozen required candidate (every file of its directory), with the exam key required_candidate
     ...requiredCandidateFiles(examFile as { required_candidate?: unknown }),
+    // L13 B12: the dynamics cells' kit code, packages and lab hook, with the exam's `dynamics` block
+    ...dynamicsFiles(examFile as { dynamics?: { tasks?: Record<string, unknown> } }, labDir),
   ];
   if (examFile.routing) {
     const parity = examFile.conditions

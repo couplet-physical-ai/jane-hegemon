@@ -368,6 +368,8 @@ def register(roots: list[Path] | None = None, only: list[str] | None = None, nar
             if want is not None and (td.name not in want or td.name in metas):
                 continue
             m = load(td)
+            if m.get("kind") == "dynamics":   # L13: a dynamics package runs under tasks.kit.dynbatch, never learning.eval
+                continue
             tid = m["id"]
             T.TASKS[tid] = KitTask(
                 name=tid, tier="FT", phase=f"ft_{tid}", title=m.get("title") or tid, config=str((td / "task.json").resolve()),

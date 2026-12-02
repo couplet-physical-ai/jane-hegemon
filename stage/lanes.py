@@ -691,7 +691,8 @@ def ep_rel(spec: dict) -> str:
     return f"{spec['task']}/{cond}/{who}/s{spec['seed']}"
 
 
-BATCH_MODULES = ("learning.eval.batch", "tasks.kit.batch")
+BATCH_MODULES = ("learning.eval.batch", "tasks.kit.batch", "tasks.kit.dynbatch")
+DYN_BATCH = "tasks.kit.dynbatch"   # L13 DYNAMICS cells (tasks/kit/dynbatch.py): a lane holds dynamics episodes only
 DRESSING_BATCH = "veil.dressing.batch"
 LIGHTING_BATCH = "veil.lighting.batch"   # D54: lit (and dressed) P4a cells, lineage 5+
 
@@ -706,6 +707,12 @@ def batch_module(specs: list[dict]) -> str:
     bad = mods - set(BATCH_MODULES)
     if bad:
         raise ValueError(f"unknown batch_module {sorted(bad)}")
+    if DYN_BATCH in mods:   # L13: dynamics episodes never share a lane with a static cell (own server per episode)
+        if len(mods) > 1:
+            raise ValueError(f"a lane mixes dynamics episodes with {sorted(mods - {DYN_BATCH})}")
+        if any(s.get("lab_lighting") or s.get("lab_dressing") for s in specs or []):
+            raise ValueError("a dynamics lane takes no lab_dressing / lab_lighting wrapper")
+        return DYN_BATCH
     if any(s.get("lab_lighting") for s in specs or []):
         return LIGHTING_BATCH
     if any(s.get("lab_dressing") for s in specs or []):
@@ -726,7 +733,12 @@ def launch_script(lane: dict) -> str:
     env = lane.get("env") or B.env_prelude(lane["lab_commit"])
     batch = lane.get("batch") or (f'python -u -m {batch_module(lane["specs"])} --plan "$L/plan.json" --out "$L" --lanes 1 '
                                    f'--port0 {port} --episode-timeout {lane["episode_timeout"]}')
-    if lane.get("wall_cap"):   # L12 boundary (exam episode_wall, stage/wallcap.py): a cut episode = a TIMED-OUT result
+    dyn_lane = not lane.get("batch") and batch_module(lane["specs"]) == DYN_BATCH
+    if dyn_lane and lane.get("epsb"):   # floor/epsandbox.py knows the static batch / episode modules only
+        raise ES.SandboxError(f"lane {name}: the episode sandbox is not built for dynamics episodes (tasks.kit.dynbatch)")
+    if lane.get("wall_cap") and not dyn_lane:   # L12 boundary (exam episode_wall, stage/wallcap.py): a cut episode = a
+        # TIMED-OUT result. A dynamics episode has a fixed simulated length and its own per-episode timeout
+        # (tasks/kit/dynbatch.py: a timeout there is apparatus, INVALID), so the wrapper is not used on its lanes
         if lane.get("batch"):
             raise ValueError(f"lane {name}: episode_wall covers Isaac lanes only, not {lane['batch'][:60]!r}")
         # with the episode sandbox (below) floor.epsandbox runs tasks.kit.wallbatch, which wraps the sandbox's run:
@@ -1408,6 +1420,10 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
         # the measures: PhysX invalid-transform lines, fastest body, robot freeze, ...); absent without the key
         **({"blowup_check": meta["blowup_scan"]} if meta.get("blowup_scan") else {}),
         **({"cap_turn_past_seat_deg": cap_turn} if cap_turn is not None else {}),
+        # L13 DYNAMICS cells (tasks/kit/dyn/judge.py): the run score (½ mean + ½ worst third over K attempts) is the
+        # row's `score`; `dyn` carries the K credits, the per-rule failures and the reflex the episode ran; absent on
+        # every other row
+        **(dyn_row(res) if valid and isinstance(res.get("dyn"), dict) else {}),
         # episode_wall (L12 boundary, stage/wallcap.py "TIMED-OUT split"): a cut episode's cause and its accounting;
         # absent on every episode that was not cut (no result before the key has timed_out)
         **({"timed_out_cause": WC.cause_of(res),
@@ -1415,6 +1431,17 @@ def build_row(spec: dict, res: dict | None, meta: dict, blowup: str | None = Non
                                                        "sim_reached_s", "allowance_s")}}
            if res.get("timed_out") else {}),
     }
+
+
+def dyn_row(res: dict) -> dict:
+    """The lane row's dynamics fields (a valid dynamics episode's result.json): score + a compact `dyn`."""
+    d = res["dyn"]
+    keep = ("run_score", "credits", "K", "worst_k", "successes", "task_successes", "fail_by_rule", "task_ok_but_rule",
+            "source")
+    return {"score": d.get("run_score"),
+            "dyn": {**{k: d.get(k) for k in keep}, "reflex": (res.get("reflex") or {}).get("name") or (res.get("reflex") or {}).get("kind"),
+                    "reflex_absent": (res.get("reflex") or {}).get("absent"), "engine": res.get("engine"),
+                    "package_sha256": res.get("package_sha256"), "traj_shas": res.get("traj_shas")}}
 
 
 def subgoals_row(res: dict | None) -> dict | None:
