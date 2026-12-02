@@ -34,6 +34,7 @@ import threading
 import time
 from pathlib import Path
 
+from stage import dyncells as DC
 from stage import firsttime as FT
 from stage import gpukind as GK
 from stage import startlib as SL
@@ -223,12 +224,39 @@ def dev_off_cells(scenarios: list[str], reps: int, exam: dict | None = None) -> 
     """The dev L2-off cells of an arm. Without the exam's `dev_reps` (lineages 1-2): every scenario x range(reps), exactly
     `cells_for` as before. With it (lineage 3+): every scenario x range(dev_reps_of(scenario)), scenario-major."""
     e = exam or EXAM
+    if TL.on(e) and any(TL.is_dyn(s, e) for s in scenarios):   # L13 (exam `dynamics`): the static scenarios as below,
+        st = [s for s in scenarios if not TL.is_dyn(s, e)]     # then the dynamics ones (stage/dyncells.py seeds)
+        return (dev_off_cells(st, reps, e) if st else []) + dyn_cells("dev", [s for s in scenarios if TL.is_dyn(s, e)], e)
     if any(FT.tid_of(s) for s in scenarios):   # lineage 3+ (D44): each scenario its own reps and blocks
         return [c for s in scenarios for c in cells_for("dev", [s], list(range(dev_reps_of(s, e) if e.get("dev_reps")
                                                                              or FT.tid_of(s) else reps)), e)]
     if not e.get("dev_reps"):
         return cells_for("dev", scenarios, list(range(reps)), exam)
     return [{"scenario": s, "rep": r, "seed": cell_seed("dev", s, r, e)} for s in scenarios for r in range(dev_reps_of(s, e))]
+
+
+def dyn_cells(split: str, scenarios: list[str], exam: dict | None = None, reps: list[int] | None = None) -> list[dict]:
+    """L13 (exam `dynamics`): the round cells of dynamics scenarios (stage/dyncells.py): dev at each scenario's dynamics
+    reps (stage/toplines.py dyn_reps), guard at `reps`. Never called without the key."""
+    e = exam or EXAM
+    if split == "dev" and reps is None:
+        return DC.split_cells(e, "dev", scenarios, lambda s: dev_reps_of(s, e))
+    return DC.split_cells(e, split, scenarios, list(reps or []))
+
+
+def static_only(scenarios: list[str], exam: dict | None = None) -> list[str]:
+    """The scenarios that are not dynamics ones (L13: dynamics cells have no help-on arm); without the exam key the
+    very list."""
+    e = exam or EXAM
+    if not TL.on(e):
+        return scenarios
+    return [s for s in scenarios if not TL.is_dyn(s, e)]
+
+
+def dyn_dev_cells(exam: dict | None = None) -> list[dict]:
+    """A round's dynamics dev L2-off cells (every dynamics scenario of the exam, stage/dyncells.py); [] without the key."""
+    e = exam or EXAM
+    return dyn_cells("dev", DC.scenarios(e), e) if TL.on(e) else []
 
 
 def mark_regression(runs: list[dict], real: dict | None = None, exam: dict | None = None) -> list[dict]:
@@ -287,6 +315,9 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
               tags: dict | None = None, skill: dict | None = None, look: dict | None = None,
               job_extra: dict | None = None) -> list[dict]:
     cold_exposure_guard(split, cells)
+    if TL.on(EXAM) and any(is_dyn_cell(c) for c in cells):   # L13: dynamics cells in their own lane job (below)
+        return run_cells_dyn(run, cand_id, phase, split, cells, lib_pkg, l2_on, cand_dir, fake, out_dir, timeout_s,
+                             tags, skill, look, job_extra)
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
         excl = set((job_extra or {}).get("exclude") or ())
@@ -353,6 +384,95 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
     return boot_check(job, lanes.run_job(job))
 
 
+def is_dyn_cell(c: dict, exam: dict | None = None) -> bool:
+    """A cell of an exam `dynamics` task (L13); False for every cell without the key."""
+    return TL.is_dyn(c.get("real_scenario") or c["scenario"], exam or EXAM)
+
+
+def _fake_dyn_rows(cells: list[dict], lib_sha: str, phase: str) -> list[dict]:
+    """--fake: a dynamics cell's lane row (stage/lanes.py dyn_row): K = 5 attempt credits, the run score (1/2 mean +
+    1/2 worst 2), paired across arms by the cell's draw, shifted by the library."""
+    from tasks.kit.dyn import spec as DS  # noqa: PLC0415
+    rows = []
+    u = (int(hashlib.sha256(lib_sha.encode()).hexdigest()[:4], 16) / 0xFFFF - 0.4) * 0.5
+    for c in cells:
+        cr = [float(random.Random(f"{c['scenario']}|{c['seed']}|{k}").random() < 0.45 + u) for k in range(5)]
+        sc = round(DS.run_score(cr, 2), 4)
+        rows.append({**c, "phase": phase, "valid": True, "success": sum(cr) >= 3, "strict": sum(cr) >= 3, "score": sc,
+                     "llm_calls": 0, "realtime_calls": 0, "l1_ms_p95": None, "usd": 0.0, "backend": "isaac",
+                     "dyn": {"run_score": sc, "credits": cr, "K": 5, "worst_k": 2, "successes": int(sum(cr)),
+                             "source": "library"}})
+    return rows
+
+
+def dyn_job(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, cand_dir: Path | None,
+            out_dir: Path, timeout_s: float | None = None, tags: dict | None = None,
+            job_extra: dict | None = None) -> dict:
+    """The lane job of an arm's dynamics cells (L13 B3): tasks.kit.dynbatch lanes only (stage/lanes.py batch_module:
+    never a static cell beside them), L2 off, the arm's library as the reflex source (the prefix the box installs it
+    under), the package's lab pin (= the exam's), its own lane state dir inside the arm's out dir. None of the static
+    job keys (lane boot, routing to MuJoCo, blow-up, wall cap, deep-contact audit, lane weights / GPU kinds, look / VLA
+    skills, rehearsal tail cut-off): the dynamics runner has its own server, judge and per-episode timeout."""
+    specs = DC.compile_cells(cells, split, phase, False, lib_pkg, candidate=cand_id)
+    labs = {str(s["params"]["dyn"]["lab_commit"]) for s in specs}
+    lab = str(EXAM.get("lab_commit") or "")
+    if len(labs) != 1 or (lab and not any(x.startswith(lab) or lab.startswith(x) for x in labs)):
+        raise ValueError(f"dynamics cells pin lab {sorted(labs)}, the exam {lab or '-'}: one lab pin for the exam")
+    job = {"id": job_id(run, cand_id, phase, cells, lib_pkg, out_dir), "run_dir": str(run), "phase": phase,
+           "l2_on": False, "cells": specs, "out_dir": str(out_dir), "events_path": str(run / "events.jsonl"),
+           "candidate": cand_id, "split": split, "max_attempts": 2, "library_pkg": str(lib_pkg),
+           "harness_dir": str(cand_dir) if cand_dir else None, "backend": "isaac", **ctx(),
+           "lab_commit": lab or next(iter(labs)),
+           "episode_timeout": max(int(s.get("episode_timeout_s") or 1800) for s in specs)}
+    if timeout_s:
+        job["timeout_s"] = float(timeout_s)
+    if tags:
+        job.update(tags)
+    if job_extra:   # scheduling keys only (exclude, lanes_first, speculative, gpu_kind, lanes_dir)
+        job.update(job_extra)
+    job["lanes_dir"] = f"{job.get('lanes_dir') or '_lanes'}-dyn"   # the static part of the arm keeps its own
+    return job
+
+
+def run_cells_dyn(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, l2_on: bool,
+                  cand_dir: Path | None, fake: bool, out_dir: Path, timeout_s: float | None = None,
+                  tags: dict | None = None, skill: dict | None = None, look: dict | None = None,
+                  job_extra: dict | None = None) -> list[dict]:
+    """L13 (exam `dynamics`): an arm with dynamics cells. The static cells run exactly as before (run_cells on them
+    alone); the dynamics cells run as their own lane job (dyn_job) at the same time; rows come back in cell order. A
+    dynamics cell never runs L2 on (refused: the round never asks)."""
+    if l2_on:
+        raise ValueError("dynamics cells run L2 off only: an L2-on arm was given dynamics cells")
+    dyn = [c for c in cells if is_dyn_cell(c)]
+    static = [c for c in cells if not is_dyn_cell(c)]
+    if fake:
+        lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
+        excl = set((job_extra or {}).get("exclude") or ())
+        ran = {lane_key(r): r for r in _fake_dyn_rows([c for c in dyn if lane_key(c) not in excl], lib_sha, phase)}
+        drows = [ran.get(lane_key(c)) or excluded_row(c) for c in dyn]
+        srows = run_cells(run, cand_id, phase, split, static, lib_pkg, l2_on, cand_dir, True, out_dir, timeout_s, tags,
+                          skill, look, job_extra) if static else []
+    else:
+        from stage import lanes  # noqa: PLC0415
+        job = dyn_job(run, cand_id, phase, split, dyn, lib_pkg, cand_dir, out_dir, timeout_s, tags, job_extra)
+        with cf.ThreadPoolExecutor(2) as ex:   # both parts run; a failure is raised after the other part finished
+            fd = ex.submit(lanes.run_job, job)
+            fs = ex.submit(run_cells, run, cand_id, phase, split, static, lib_pkg, l2_on, cand_dir, False, out_dir,
+                           timeout_s, tags, skill, look, job_extra) if static else None
+            errs = []
+            for f in (fd, fs):
+                if f is not None:
+                    try:
+                        f.result()
+                    except BaseException as e:  # noqa: BLE001 - re-raised below
+                        errs.append(e)
+            if errs:
+                raise errs[0]
+            drows, srows = fd.result(), (fs.result() if fs else [])
+    by = {lane_key(r): r for r in srows + drows}
+    return [by[lane_key(c)] for c in cells]
+
+
 def cold_exposure_guard(split: str, cells: list[dict], exam: dict | None = None) -> None:
     """D44: a first-time task's cell runs only as a scored dev cell (or a released held-out cell in the final): never in
     a day shift or a rehearsal (train), nor as guard. Graduated tasks are known and may. Refused, never run."""
@@ -360,7 +480,8 @@ def cold_exposure_guard(split: str, cells: list[dict], exam: dict | None = None)
     grad = set(FT.graduated_tids(e))
     if split in ("train", "guard"):
         bad = [c["scenario"] for c in cells if FT.is_ft_token(c["scenario"])
-               or ((t := FT.tid_of(c.get("real_scenario") or c["scenario"])) and t not in grad)]
+               or ((t := FT.tid_of(c.get("real_scenario") or c["scenario"])) and t not in grad
+                   and not TL.is_dyn(c.get("real_scenario") or c["scenario"], e))]   # L13: dynamics = known
         if bad:
             raise ValueError(f"first-time cells never run as {split} (cold exposure, D44): {len(bad)} refused")
 
@@ -1252,7 +1373,7 @@ def plan_round_arms(run: Path, rd: Path, cand_id: str, cand_dir: Path, fake: boo
     nn = len(outs)
     scen = known_scenarios("dev")
     ft_off, ft_on = (FT.dev_off_cells(EXAM), FT.dev_on_cells(EXAM)) if FT.frozen(EXAM) else ([], [])
-    cells_off = dev_off_cells(scen, EXAM["reps"]) + ft_off
+    cells_off = dev_off_cells(scen, EXAM["reps"]) + ft_off + dyn_dev_cells()   # L13: + dynamics, L2 off only
     cells_on = cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on
     lean = on_nights()
     todo = []
@@ -1343,7 +1464,8 @@ def arm_backends(cells: list[dict], l2_on: bool, phase: str | None = None) -> li
 
     groups: dict[str, list[dict]] = {}
     for c in cells:
-        b = routing.route_scenario(c.get("real_scenario") or c["scenario"], l2_on, rt)
+        b = "isaac" if TL.on(EXAM) and is_dyn_cell(c) else routing.route_scenario(c.get("real_scenario") or c["scenario"],
+                                                                                 l2_on, rt)   # L13: dynamics on Isaac
         groups.setdefault(b, []).append(c)
     return list(groups.items()) or [(EXAM.get("backend", "isaac"), [])]
 
@@ -2046,8 +2168,8 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     t0 = time.time()
     timing_event(run, "stage-started", "dev", cand_id, nights=nn)
     with cf.ThreadPoolExecutor(2 * nn) as ex:
-        offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", dev_off_cells(scen, EXAM["reps"]) + ft_off, lib, False,
-                          cand_dir, fake, None if k == 0 else f"dev-off-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
+        offs = [ex.submit(arm, run, cand_id, "dev-off", "dev", dev_off_cells(scen, EXAM["reps"]) + ft_off + dyn_dev_cells(),
+                          lib, False, cand_dir, fake, None if k == 0 else f"dev-off-n{k}", night=nightk(k, nn)) for k, lib in enumerate(libs)]
         lean = on_nights()   # D122 item 4 (exam lean_nights): help-on only on these nights; None: every night
         ons = [ex.submit(arm, run, cand_id, "dev-on", "dev", cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on, lib,
                          True, cand_dir, fake, None if k == 0 else f"dev-on-n{k}", night=nightk(k, nn))
@@ -2107,7 +2229,12 @@ def guard_prefetch(rd: Path, cand_id: str) -> dict | None:
 
 
 def guard_cells(scenarios: list[str], reps: int) -> list[dict]:
-    """The guard arm's cells for a request (scenarios x reps; graduated tasks at the exam's guard reps)."""
+    """The guard arm's cells for a request (scenarios x reps; graduated tasks at the exam's guard reps; L13 dynamics
+    scenarios on the kit's guard page, stage/dyncells.py)."""
+    if TL.on(EXAM) and any(TL.is_dyn(s, EXAM) for s in scenarios):
+        st = [s for s in scenarios if not TL.is_dyn(s, EXAM)]
+        return (guard_cells(st, reps) if st else []) + dyn_cells("guard", [s for s in scenarios if TL.is_dyn(s, EXAM)],
+                                                                 EXAM, list(range(reps)))
     cells = cells_for("guard", scenarios, list(range(reps)))
     if any(FT.tid_of(s) for s in scenarios):   # graduated tasks: the exam's guard reps
         cells = [c for s in scenarios for c in (FT.graduated_cells(EXAM, "guard", [s], lambda _s: reps) if FT.tid_of(s)
@@ -2429,7 +2556,7 @@ def _nights_and_dev(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, ca
     adopts it as its own dev pair, otherwise it is discarded unread."""
     scen = known_scenarios("dev")
     ft_off, ft_on = (FT.dev_off_cells(EXAM), FT.dev_on_cells(EXAM)) if FT.frozen(EXAM) else ([], [])
-    cells_off = dev_off_cells(scen, EXAM["reps"]) + ft_off
+    cells_off = dev_off_cells(scen, EXAM["reps"]) + ft_off + dyn_dev_cells()   # L13: + dynamics, L2 off only
     cells_on = cells_for("dev", scen, EXAM.get("dev_on_reps", [0])) + ft_on
     early = speed_on("JH_DEV_PER_NIGHT")
     greq = guard_prefetch(rd, cand_id)
@@ -2663,6 +2790,8 @@ def chain_run_score_on() -> bool:
 def cell_score(r: dict) -> float:
     """A valid lane row's RunScore.score: its 0/1 success; under the exam key `chain_run_score` a chain row's run score
     (its lane row's subgoals.stages.run_score)."""
+    if isinstance(r.get("dyn"), dict) and r.get("score") is not None:   # L13: a dynamics row's run score (lanes dyn_row)
+        return float(r["score"])
     if chain_run_score_on():
         st = (r.get("subgoals") or {}).get("stages") if isinstance(r.get("subgoals"), dict) else None
         if isinstance(st, dict) and st.get("run_score") is not None:
@@ -3016,7 +3145,7 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
                 raise SystemExit(f"{cand_id} {tag}: night_positions {pos} do not name distinct kept libraries of {len(libs)}")
             libs = [libs[p] for p in pos]
         off_cells = dev_off_cells(scenarios, reps)
-        on_cells = cells_for("dev", scenarios, EXAM.get("dev_on_reps", [0]))
+        on_cells = cells_for("dev", static_only(scenarios), EXAM.get("dev_on_reps", [0]))   # L13: no dynamics help-on
         rerun = spec.get("cells") is not None   # D113 rule 3: the champion repeat's one rerun runs only its missing cells
         if rerun:
             only = {str(x) for x in spec["cells"]}

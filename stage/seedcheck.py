@@ -232,6 +232,10 @@ def ft_new(e: dict) -> dict[str, set[tuple[str, int]]]:
     from stage import dyncells as DC  # noqa: PLC0415
     if DC.on(e):   # L13 B12: the DYNAMICS dev cells, keyed by (task, seed) like every package task
         out["dynamics dev"] = DC.keyed_seeds(e)
+        gs = DC.guard_scenarios(e)
+        if gs:   # B3 wiring: a task's guard_profiles give guard cells on the kit's guard page (stage/round.py guard_cells)
+            out["dynamics guard"] = {(sc.split("/", 1)[0], c["seed"]) for sc in gs
+                                     for c in DC.split_cells(e, "guard", [sc], list(range(int(e["reps"]))))}
     return out
 
 
@@ -557,7 +561,8 @@ def ft_check(e: dict, n: int, root: Path, repo: Path, scans: dict[str, SourceSca
     tids = {t for t, _ in allnew}
     problems = []
     split_of = {"first-time dev-off": "dev", "first-time dev-on": "dev", "graduated dev": "dev",
-                "graduated guard": "guard", "graduated train": "train", "dynamics dev": "dev"}
+                "graduated guard": "guard", "graduated train": "train", "dynamics dev": "dev",
+                "dynamics guard": "guard"}
     for kind, keys in new.items():
         bad = []
         for _t, s in sorted(keys):

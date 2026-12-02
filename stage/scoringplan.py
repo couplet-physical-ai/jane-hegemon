@@ -132,6 +132,11 @@ def full_cells(exam: dict) -> dict[str, list[dict]]:
     if any(FT.tid_of(s) for s in gs):
         guard = [c for s in gs for c in (FT.graduated_cells(exam, "guard", [s], lambda _s: exam["reps"]) if FT.tid_of(s)
                                          else R.cells_for("guard", [s], list(range(exam["reps"])), exam))]
+    from stage import toplines as TL  # noqa: PLC0415
+    if TL.on(exam):   # L13 (exam `dynamics`): the dynamics dev and guard cells (L2 off only); absent: as before
+        from stage import dyncells as DC  # noqa: PLC0415
+        dev = dev + R.dyn_dev_cells(exam)
+        guard = guard + R.dyn_cells("guard", DC.guard_scenarios(exam), exam, list(range(exam["reps"])))
     return {"dev": dev, "dev-on": on, "guard": guard}
 
 
