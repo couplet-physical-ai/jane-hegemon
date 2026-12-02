@@ -796,5 +796,39 @@
   "mjcf": "8b1817e4851159889e09d942d07500dd8b42a7c537b5b3acfbd2a0099c2fed5b",
   "usd": "cae312f1da05832a01aee8d27460b4d096bb6c59a5391cef5a98709446e5837f",
   "isaac": "f7c7fd81f2aa895551836963447502418beab22979c79cff788d273a4a5aef8e"
+ },
+ "validation": {
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T1310/nominal/reg": 1.0,
+    "T1310/nominal/hard": 1.0,
+    "T1310/v:taken/reg": 0.0,
+    "T1310/v:taken/hard": 0.0,
+    "T1310/v:stacked/reg": 0.0,
+    "T1310/v:stacked/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": false,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T1310/reference/20261202T1020Z",
+   "box": "jh-l13-dyn-6",
+   "lanes": 4,
+   "decision": "D83",
+   "at": "2026-12-02T11:07Z"
+  },
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-12-02T11:07Z"
  }
 }
