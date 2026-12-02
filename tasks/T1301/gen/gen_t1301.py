@@ -201,6 +201,13 @@ def main(argv=None) -> int:
     # a flat hoe blade (tines landed on the coupon); its shaft 90 mm up: at 70 mm it cleared the seated probes' hubs (57 mm)
     # by 13 mm only and the probes were knocked off the coupon on the pull (x1 K10 seed 17, and 3 K10 rows before)
     rk = rake(reach=0.26, head_w=0.10, head_h=0.09, head_t=0.006, tines=False)
+    # the rake's steel counterweight foot too (as the push stick's): y6 K10 +16 / +17 (08a4169d) raked the coupon onto
+    # the rack, then set the rake down ~6 cm off its rest toward -y and it fell off the bench (prop watch t 47-50 s): its
+    # centre of mass sat 133 mm ahead of the grip post and it turned in the pinch
+    for bx in rk["boxes"]:
+        if str(bx.get("cm", "")).startswith("foot"):
+            bx["density"], bx["cm"] = STEEL, "foot (steel counterweight, rubber-capped)"
+    rk.update(_mp(rk["boxes"]))
 
     parts_txt = [stock, store, cab, drw,
                  MP.orb_static_part("matlab_fixtures", lab["static"], comment="Materials-lab fixtures (tasks.kit."

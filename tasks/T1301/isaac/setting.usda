@@ -13048,11 +13048,11 @@ def Xform "World"
             custom string orb:item = "furnace_rake"
             custom string orb:location = "output.scene"
             custom string orb:of = "part.furnace_rake"
-            point3f physics:centerOfMass = (0.13284, 0, 0.07123)
-            float3 physics:diagonalInertia = (0.000233263, 0.002483, 0.00236614)
+            point3f physics:centerOfMass = (0.01393, 0, 0.05013)
+            float3 physics:diagonalInertia = (0.000792823, 0.005627, 0.00504198)
             bool physics:kinematicEnabled = 0
-            float physics:mass = 0.1482
-            quatf physics:principalAxes = (0.998185, 0, 0.0602303, 0)
+            float physics:mass = 0.7573
+            quatf physics:principalAxes = (0.9997, 0, -0.0244768, 0)
             quatf xformOp:orient = (1, 0, 0, 0)
             double3 xformOp:translate = (0.4, -0.42, 0.786)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]

@@ -1810,7 +1810,7 @@
        "behind_m": 0.025,
        "over_m": 0.0,
        "lift_m": 0.12,
-       "mass": 0.1482,
+       "mass": 0.7573,
        "mu": 0.6,
        "goal_xy": [
         0.507,
@@ -3128,9 +3128,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "3f191677fc22af13499a2bafc2689a38d48d01865bb6489311c4d2c99c268091",
-  "usd": "978aaeebc3084209c706baedaa1833107f39b23bc156b60c3135d527ef8fa4f7",
-  "isaac": "8347da432961d72856159c3e8dde622fae55195ef5c3193d0de6ee1dd538b971",
+  "mjcf": "dedb8558c9f1a8aadbdb149909ee2a0d101df58b6ff2566bb3c3fee7b20e57b1",
+  "usd": "521a34ef77abefecf1c72a3734cc0e0b33cee9c30b07e7c8af47578f3a289e0a",
+  "isaac": "caf5ae7b1c4788f123f53a81ba4ee9ee0ecbfc818d0b06eb55eb886fa2391368",
   "realism": "ff677aac07049e3c2897ed9ee333c7f06630c21764daa22c7c9cfdb4fb8ecf36",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }
