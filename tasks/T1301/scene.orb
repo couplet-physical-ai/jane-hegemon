@@ -357,8 +357,10 @@ part "matlab_fixtures" {
   collision "box" { size = [0.1370, 0.0080, 0.0040] m at = [0.5365, -0.0810, 0.8020] m }
   visual "box" { size = [0.3200, 0.1290, 0.0100] m at = [0.6250, -0.1500, 0.7960] m color = "#c9b79a" }   # loading runway (one setter slab, shelf to hearth: no seams under the push)
   collision "box" { size = [0.3200, 0.1290, 0.0100] m at = [0.6250, -0.1500, 0.7960] m }
-  visual "box" { size = [0.1100, 0.0600, 0.0160] m at = [0.3900, -0.1590, 0.7940] m color = "#5b6167" }   # guide plate holder (the coupon's top face size)
-  collision "box" { size = [0.1100, 0.0600, 0.0160] m at = [0.3900, -0.1590, 0.7940] m }
+  visual "box" { size = [0.0450, 0.1000, 0.0100] m at = [0.4425, -0.1500, 0.7960] m color = "#c9b79a" }   # loading runway tail
+  collision "box" { size = [0.0450, 0.1000, 0.0100] m at = [0.4425, -0.1500, 0.7960] m }
+  visual "box" { size = [0.0600, 0.1100, 0.0260] m at = [0.2350, -0.2450, 0.7990] m color = "#5b6167" }   # guide plate holder (the coupon's top face size)
+  collision "box" { size = [0.0600, 0.1100, 0.0260] m at = [0.2350, -0.2450, 0.7990] m }
   visual "box" { size = [0.0420, 0.0420, 0.0040] m at = [0.3000, -0.1900, 0.7880] m color = "#2b2d30" }   # probe stand base
   collision "box" { size = [0.0420, 0.0420, 0.0040] m at = [0.3000, -0.1900, 0.7880] m }
   visual "box" { size = [0.0060, 0.0420, 0.0100] m at = [0.3180, -0.1900, 0.7950] m color = "#3a3f44" }   # probe stand wall
@@ -728,7 +730,7 @@ fn t1301_scene() -> scene {
     instance(part.probe_red, id = "probe_red", at = [0.3000, -0.1900, 0.8090] m, body = "dynamic"),
     instance(part.probe_yellow, id = "probe_yellow", at = [0.3000, -0.2320, 0.8090] m, body = "dynamic"),
     instance(part.probe_blue, id = "probe_blue", at = [0.3000, -0.2740, 0.8090] m, body = "dynamic"),
-    instance(part.guide_plate, id = "guide_plate", at = [0.3900, -0.1590, 0.8075] m, body = "dynamic"),
+    instance(part.guide_plate, id = "guide_plate", at = [0.2350, -0.2450, 0.8175] m, body = "dynamic"),
     instance(part.push_stick, id = "push_stick", at = [0.4, -0.33, 0.786] m, body = "dynamic"),
     instance(part.furnace_rake, id = "furnace_rake", at = [0.4, -0.42, 0.786] m, body = "dynamic"),
     label = "materials-lab bench: furnace thermal cycle",

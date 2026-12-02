@@ -118,11 +118,11 @@
    },
    "guide_plate": {
     "at": [
-     0.39,
-     -0.159,
-     0.8075
+     0.235,
+     -0.245,
+     0.8175
     ],
-    "yaw_deg": 90,
+    "yaw_deg": 0,
     "jitter_xy": [
      0.0008,
      0.0008
@@ -650,14 +650,14 @@
       },
       "pick": {
        "center": [
-        0.39,
-        -0.159
+        0.235,
+        -0.245
        ],
        "half": [
         0.02,
         0.02
        ],
-       "surface_z": 0.792
+       "surface_z": 0.802
       },
       "place": {
        "center": [
@@ -1106,29 +1106,29 @@
       },
       "place": {
        "center": [
-        0.39,
-        -0.159
+        0.235,
+        -0.245
        ],
        "half": [
         0.002,
         0.002
        ],
-       "surface_z": 0.792,
+       "surface_z": 0.802,
        "drop_clear": 0.003,
        "item_yaw_deg": [
-        0
+        90
        ]
       },
       "place_check": {
        "center": [
-        0.39,
-        -0.159
+        0.235,
+        -0.245
        ],
        "half": [
         0.02,
         0.02
        ],
-       "surface_z": 0.792
+       "surface_z": 0.802
       },
       "grip_depth": 0.004,
       "retries": 2,
@@ -1210,7 +1210,7 @@
        "face_pull": 0.177,
        "face_push": 0.183,
        "grip_depth": 0.025,
-       "clear_m": 0.008,
+       "clear_m": 0.02,
        "behind_m": 0.025,
        "over_m": 0.0,
        "lift_m": 0.06,
@@ -2341,9 +2341,9 @@
      "object": "guide_plate",
      "region": {
       "center": [
-       0.39,
-       -0.159,
-       0.807
+       0.235,
+       -0.245,
+       0.817
       ],
       "half": [
        0.008,
@@ -3066,9 +3066,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "2f8116f75fe2f990d9919244a68b7d730f9b20849cbcd55b8e2035c62e711aa7",
-  "usd": "0211d4f3fd61a1ec890578c2d52bcbb7adc96ecd7efa9184200124cb0a7b10e8",
-  "isaac": "506d63db6bd6351b8f58be8d2048d321f48457b11b7e1dec3e5d07265fb8d499",
+  "mjcf": "604b5321579070732676d7ed463f3bf7a91b6a28954f7d2849630de4d1bd03e3",
+  "usd": "bbb637a05a679c32efd9aeb6c4b0f4dce35f2115083aedfdbbbd8fc610814447",
+  "isaac": "16122be962a26e271ec8d22c2b1671636d70111bee9cc766e621927ad3bf9429",
   "realism": "ff677aac07049e3c2897ed9ee333c7f06630c21764daa22c7c9cfdb4fb8ecf36",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

@@ -58,12 +58,12 @@ FIT_CLR, FIT_CH = 0.00075, 0.006
 PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 # probe-seating guide plate (card change Dec 2, Hegemon 03:40Z / 04:0xZ: S5 had not passed on any row with the plain
 # probe; a drilled ceramic jig with a funnel over each bore, as a technician uses on blind thermocouple bores): it rests
-# on a holder block (the coupon's top face size, 16 mm tall: no arm reaches fingertips below ~0.805 m) between the
-# receiving tray and the TESTED cell, its top 5 mm under the door leaf's bottom edge (the leaf sweeps over it; the open
-# drawer fills y > 0 at the front, so the front centre is not free); on before S5, off before S6
+# on a holder block (the coupon's top face size, 26 mm tall: no arm reaches fingertips below ~0.805 m) left of the
+# probe stand (right arm only; the front centre is the open drawer's, the strip between the tray and the TESTED cell is
+# the push stick's stroke: y3 K6 had the stick's head set down at the plate's end there); on before S5, off before S6
 GUIDE = True
-GUIDE_REST = [0.39, -0.159]
-GUIDE_HOLDER_H = 0.016
+GUIDE_REST = [0.235, -0.245]
+GUIDE_HOLDER_H = 0.026
 PROGRAM_S = [15.0, 25.0]
 COOL_S = [8.0, 12.0]
 
@@ -170,13 +170,18 @@ def main(argv=None) -> int:
                            "at": [round((rx0 + rx1) / 2, 4), FUR["center_y"], round(RACK_TOP - 0.005, 5)],
                            "color": "#c9b79a", "density": 0.0, "collide": True,
                            "cm": "loading runway (one setter slab, shelf to hearth: no seams under the push)"})
+    # its tail behind the shelf, under the push stick's head set-down (x 0.444): the head came down 10-16 mm lower than
+    # planned (the stick sits low in the pinch) and stopped on the shelf's back edge at x 0.465 (y3 K6, both seeds:
+    # 12 of 168 mm); it now lands on the runway and slides along it (TESTED cell's wall 3 mm clear)
+    rack["static"].append({"size": [0.045, 0.10, 0.010], "at": [round(rx0 - 0.0225, 4), FUR["center_y"], round(RACK_TOP - 0.005, 5)],
+                           "color": "#c9b79a", "density": 0.0, "collide": True, "cm": "loading runway tail"})
     stand = MP.probe_stand(STAND, deck_z=DECK, cell=0.030, depth=0.010, wall=0.006, colors=[h["ring"] for h in HOLES])
     tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.014, COUPON[0] + 0.014), wall_h=0.015,
                      label_rgb="#3a8a4a", name="TESTED cell")
     retest = MP.tray(TRAY_C, deck_z=DECK, inner=(COUPON[1] + 0.04, COUPON[0] + 0.04), wall_h=0.010,
                      label_rgb="#e0b322", name="receiving / RETEST tray")
     if GUIDE:
-        rack["static"].append({"size": [COUPON[1], COUPON[0], GUIDE_HOLDER_H], "at": [GUIDE_REST[0], GUIDE_REST[1],
+        rack["static"].append({"size": [COUPON[0], COUPON[1], GUIDE_HOLDER_H], "at": [GUIDE_REST[0], GUIDE_REST[1],
                                round(DECK + GUIDE_HOLDER_H / 2, 5)], "color": "#5b6167", "density": 0.0, "collide": True,
                                "cm": "guide plate holder (the coupon's top face size)"})
     lab = MP.merge(fur, rack, stand, tested, retest)
@@ -309,7 +314,7 @@ def main(argv=None) -> int:
            for n, xy in zip(probes, STAND)},
         "push_stick": {"at": [*PUSH_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
         "furnace_rake": {"at": [*RAKE_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
-        **({"guide_plate": {"at": guide_at, "yaw_deg": 90, "jitter_xy": [0.0008, 0.0008], "jitter_yaw_deg": 0.5}}
+        **({"guide_plate": {"at": guide_at, "yaw_deg": 0, "jitter_xy": [0.0008, 0.0008], "jitter_yaw_deg": 0.5}}
            if GUIDE else {}),
         **{n: {"at": g["at"], "yaw_deg": 0} for n, g in lab["parts"].items()},
     }, "conditions": {}}
@@ -418,7 +423,7 @@ def main(argv=None) -> int:
         st.append({"name": "guide_off", "routine": "tasks.kit.routine:PickPlace", "cfg": {
             "target": gt_, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.03], "surface_z": g_on},
             "place": {"center": GUIDE_REST, "half": [0.002, 0.002], "surface_z": g_rest, "drop_clear": 0.003,
-                      "item_yaw_deg": [0]},
+                      "item_yaw_deg": [90]},
             "place_check": {"center": GUIDE_REST, "half": [0.02, 0.02], "surface_z": g_rest},
             "grip_depth": 0.004, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3}})
     near = RACK_X - COUPON[0] / 2
@@ -428,7 +433,7 @@ def main(argv=None) -> int:
         "tool": {"name": "push_stick", "mode": "push", "home": {"center": PUSH_REST, "half": [0.05, 0.05], "surface_z": DECK,
                                                                "yaw_deg": 0},
                  "post": push["post"], "reach": 0.18, "head_t": 0.006, "head_w": 0.09, "face_pull": push["face_pull"],
-                 "face_push": push["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
+                 "face_push": push["face_push"], "grip_depth": 0.025, "clear_m": 0.020, "behind_m": 0.025, "over_m": 0.0,
                  "lift_m": 0.06, "mass": round(push["mass"], 4), "mu": 0.6, "goal_xy": [HEARTH_X, RACK_C[1]],
                  "search": {"center": PUSH_REST, "half": [0.08, 0.06], "surface_z": DECK},
                  # the teacher's check: nothing coupon-tall left in the door's plane (routine.HearthPush)
