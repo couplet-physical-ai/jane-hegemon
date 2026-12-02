@@ -339,7 +339,9 @@ def main(argv=None) -> int:
         "backend": {"nominal": "isaac"},
         "routine": f"tasks.{TID}.routine:Routine", "gt": f"tasks.{TID}.gt:score",
         "hero": {"eye": [1.15, -0.85, 1.3], "target": [0.5, -0.12, 0.84], "hfov_deg": 52},
-        "dressing_level": 2, "realism": {"site": "workshop", "iteration": 1},
+        # dressing level 4 on the admitted site workshop (overseer ruling 12:24Z Dec 2, before the first canary window):
+        # regen.sh runs tasks.kit.realism.level3 / level4, which write l3_key / l4_key / l4_parts into this block
+        "dressing_level": int(os.environ.get("T1301_LEVEL", "4")), "realism": {"site": "workshop", "iteration": 1},
     })
     if INSTRUMENTED:   # the ruled fallback: the coupon arrives instrumented (see INSTRUMENTED)
         t["objects"][0] = t["objects"][0].replace("a red band on its marked end; lying in the sample drawer",
