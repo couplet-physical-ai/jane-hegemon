@@ -694,7 +694,7 @@
        "presses": 2,
        "press_step_m": 0.001,
        "loose_m": 0.0015,
-       "follow_m": 0.01,
+       "follow_m": 0.012,
        "grasp_correct": true
       },
       "host": {
@@ -715,7 +715,7 @@
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
-      "grip_depth": 0.008,
+      "grip_depth": 0.015,
       "retries": 2,
       "wide_m": 0.03,
       "lift_m": 0.08,
@@ -813,7 +813,7 @@
        "presses": 2,
        "press_step_m": 0.001,
        "loose_m": 0.0015,
-       "follow_m": 0.01,
+       "follow_m": 0.012,
        "grasp_correct": true
       },
       "host": {
@@ -834,7 +834,7 @@
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
-      "grip_depth": 0.008,
+      "grip_depth": 0.015,
       "retries": 2,
       "wide_m": 0.03,
       "lift_m": 0.08,
@@ -932,7 +932,7 @@
        "presses": 2,
        "press_step_m": 0.001,
        "loose_m": 0.0015,
-       "follow_m": 0.01,
+       "follow_m": 0.012,
        "grasp_correct": true
       },
       "host": {
@@ -953,7 +953,7 @@
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
-      "grip_depth": 0.008,
+      "grip_depth": 0.015,
       "retries": 2,
       "wide_m": 0.03,
       "lift_m": 0.08,
@@ -1113,9 +1113,9 @@
         -0.158,
         0.8475
        ],
-       "goal_deg": 63.0,
+       "goal_deg": 56.0,
        "over_deg": 2.0,
-       "tol_deg": 5.0,
+       "tol_deg": 4.0,
        "step_deg": 6.0,
        "min_turn_deg": 8.0,
        "arms": [
@@ -1138,7 +1138,7 @@
          -1.0
         ]
        },
-       "tol_hi_deg": 5.0
+       "tol_hi_deg": 3.0
       },
       "lift_m": 0.06,
       "grip_depth": 0.011,
@@ -1212,7 +1212,7 @@
         -1.0,
         0.0
        ],
-       "side_margin_m": 0.05,
+       "side_margin_m": 0.03,
        "load_kg": 2.0,
        "retreat_m": 0.08,
        "door": {

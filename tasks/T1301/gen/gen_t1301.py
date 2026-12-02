@@ -299,11 +299,14 @@ def main(argv=None) -> int:
             "fit": {"name": "bore", "part": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "clearance": 0.0005,
                     "depth": h["depth"], "chamfer": 0.003, "wall": 0.0145, "base": 0.02, "symmetry_deg": 90.0,
                     "mouth": mo, "mouth_yaw_deg": 0.0, "approach_m": 0.008, "enter_m": 0.0025, "press_over_m": 0.0005,
-                    "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.010,
+                    "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.012,
                     "grasp_correct": True},
             "host": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.08], "surface_z": RACK_TOP,
                      "size": [COUPON[1], COUPON[0]], "along": h["dy"], "axis_deg": 90.0, "max_shift_m": 0.03},
-            "grip_depth": 0.008, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002, "edge_m": 0.008,
+            # T917's grip (15 mm down the part): held by its 8 mm hub top only the 23 g probe hung tilted and its foot
+            # met the bore's edge 6-10 mm off (x1 K3, both seeds: coupon dragged 15 mm, probe 14 mm proud). The probe
+            # is cold here: the hand may hold it below the hub
+            "grip_depth": 0.015, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002, "edge_m": 0.008,
             "top_band": 0.004}})
     near = RACK_X - COUPON[0] / 2
     st.append({"name": "push_in", "routine": "tasks.kit.tooluse:make_tooluse", "cfg": {
@@ -319,15 +322,15 @@ def main(argv=None) -> int:
     # one stage from 82 deg, the right hand (at 90 deg only the left hand reaches the handle, and a door the left
     # hand left at 70 deg came back to 97 deg; at 82 the right hand has the handle over the whole turn)
     # S7 in two hands (reach11, the 85 mm furnace: the right hand reaches the handle at 0-82 deg but its base is on
-    # the leaf's inner side above ~71 deg; the left reaches it at 60-82 deg): the left hand turns it 82 -> 63 deg (a
-    # tight band: with tol_hi 30 a door at 97 deg had counted as done, w12), then the right hand 63 -> 0
+    # the leaf's inner side above ~71 deg; the left reaches it at 60-82 deg): the left hand turns it 82 -> 56 deg (a
+    # tight band: with tol_hi 30 a door at 97 deg had counted as done, w12), then the right hand 56 -> 0 (x1 K6: at 63 deg the right base was 2.7 cm in front of the leaf's plane, under the 5 cm margin; with 3 cm it is outer below ~60 deg)
     st.append({"name": "close_door_left", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
         "target": door_t, "pick": {"center": [0.46, -0.06], "half": [0.08, 0.10], "surface_z": DECK},
-        "hinged": {**hinged, "goal_deg": 63.0, "over_deg": 2.0, "tol_deg": 5.0, "tol_hi_deg": 5.0, "arms": ["left"]},
+        "hinged": {**hinged, "goal_deg": 56.0, "over_deg": 2.0, "tol_deg": 4.0, "tol_hi_deg": 3.0, "arms": ["left"]},
         "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "close_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
         "target": door_t, "pick": {"center": [0.47, -0.10], "half": [0.08, 0.10], "surface_z": DECK},
-        "hinged": {**hinged, "goal_deg": 0.0, "over_deg": 3.0, "tol_hi_deg": 1.5, "arms": ["right"]}, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
+        "hinged": {**hinged, "goal_deg": 0.0, "over_deg": 3.0, "tol_hi_deg": 1.5, "arms": ["right"], "side_margin_m": 0.03}, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     bolt_t = {"name": bolt_id, "size": [b["knob"][0], 0.012, round(b["knob_free"][2] - DECK, 4)], "mass": round(fur["parts"][bolt_id]["mass"], 4), "mu": 0.4,
               "faces": [2]}
