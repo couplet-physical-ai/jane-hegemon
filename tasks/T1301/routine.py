@@ -109,6 +109,25 @@ class Insert(InsertFit):
             return
         fit["mouth"] = [round(v_, 5) for v_ in new]
         self.rc = {**self.rc, "fit": fit}
+        if self.rc.get("aim_place_at_mouth"):
+            # c1d S5 measurement (k8, sim truth, diagnosis only): the descent went to the TAUGHT place (the shelf's
+            # mouth), the 'over the hole' correction then servoed the hand onto that taught pose, and the held
+            # insertion started 3-6 mm off the bore along the row on all 6 probes (perceived mouth within 1.2 mm):
+            # the place regions move with the perceived mouth, so descent, correction and insertion all aim at it
+            dxy = [float(new[0] - m0[0]), float(new[1] - m0[1])]
+            rc = dict(self.rc)
+            for key in ("place", "place_check"):
+                if key in rc:
+                    r = dict(rc[key])
+                    r["center"] = [round(r["center"][0] + dxy[0], 5), round(r["center"][1] + dxy[1], 5)]
+                    rc[key] = r
+            self.rc = rc
+            for st in getattr(self, "steps", []) or []:
+                for key in ("place", "place_check"):
+                    if key in st:
+                        st[key] = rc[key]
+            if getattr(self, "steps", None):
+                self.cur = self.steps[0]
         self.note("host_mouth", ok=True, taught=m0, mouth=fit["mouth"], blob=c.as_dict())
 
     def _wrist_host(self, reg, c, L, W):

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -73,7 +74,7 @@ PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 # +.05 to S12, +.04 to S14). "One probe 6-10 mm proud at boot" was dropped: nothing in rigid PhysX holds a proud probe
 # at 0.75 mm clearance (q1 K3 +16: authored 7 mm proud, it slid to 1.9 mm proud and wedged during the paused boot).
 # Insertion moves to its own single-stage tier-A package. GUIDE = True is the guide-plate design (kept for that work)
-INSTRUMENTED = True
+INSTRUMENTED = os.environ.get("T1301_VARIANT", "instrumented") != "guide"
 GUIDE = not INSTRUMENTED
 GUIDE_REST = [0.235, -0.245]
 GUIDE_HOLDER_H = 0.045
@@ -510,6 +511,8 @@ def main(argv=None) -> int:
                 c["go_on"] = True      # S5 degrades on the card: an unseated probe is left, the job goes on
                 c["host"]["size"] = [gt_["size"][0], gt_["size"][1]]
                 c["host_across_from_wrist"] = True
+                # c1d measurement (k8): descent, correction and insertion aim at the perceived mouth (routine.Insert)
+                c["aim_place_at_mouth"] = True
         st.append({"name": "guide_off", "routine": "tasks.kit.routine:PickPlace", "cfg": {
             "target": gt_, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.045, 0.072], "surface_z": g_on},
             "place": {"center": GUIDE_REST, "half": [0.002, 0.002], "surface_z": g_rest, "drop_clear": 0.003,
