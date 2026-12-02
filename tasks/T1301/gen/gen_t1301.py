@@ -573,8 +573,12 @@ def main(argv=None) -> int:
               "at": {"kind": "face_up", "object": "coupon", "axis": [0, 1, 0], "toward": [0, 1, 0], "max_tilt_deg": 30}})
     for n, mo in zip(probes, mouths):
         G.append({"name": f"{n}_seated", "stage": "S5", "weight": 0.04, "at": seated(n, mo)})
-    if GUIDE:   # credit only (.01 from S14): the plate lifted off the coupon and back on its holder
-        G.append({"name": "guide_plate_back", "stage": "S5b", "weight": 0.01, "at": {"kind": "in_region",
+    if GUIDE:   # credit only (.01 from S14): the plate lifted off the coupon and back on its holder, in that order
+        # (p1 / p7 K3: with the plate never moved the 'back on its holder' goal held from the boot and paid S5b)
+        G.append({"name": "guide_plate_on_coupon", "stage": "S5b", "weight": 0.005, "at": {"kind": "in_region",
+                  "object": "guide_plate", "region": {"center": [0.0, 0.0, round(COUPON[2] / 2 + 0.005, 4)],
+                                                      "half": [0.004, 0.004, 0.004], "frame": "coupon"}}})
+        G.append({"name": "guide_plate_back", "stage": "S5b", "weight": 0.005, "at": {"kind": "in_region",
                   "object": "guide_plate", "region": fr([*GUIDE_REST, round(DECK + GUIDE_HOLDER_H + 0.005, 4)],
                                                         [0.008, 0.008, 0.004])}})
     G.append({"name": "coupon_in_hearth", "stage": "S6", "weight": 0.08, "at": {"kind": "in_region", "object": "coupon",
@@ -604,7 +608,7 @@ def main(argv=None) -> int:
     t["gt_cfg"] = {"goals": G, "trace_dt_s": 0.2, "chain": {
         "stages": {"S1": {"style": "X"}, "S2": {"style": "P"}, "S2b": {"style": "X", "required": False, "on_fail": "indep"},
                    "S3": {"style": "X"}, "S4": {"style": "P"}, "S5": {"style": "I", "on_fail": "degrades"},
-                   **({"S5b": {"style": "P", "required": False, "on_fail": "indep"}} if GUIDE else {}),
+                   **({"S5b": {"style": "P", "required": False, "on_fail": "indep", "ordered": True}} if GUIDE else {}),
                    "S6": {"style": "X"}, "S7": {"style": "X"}, "S8": {"style": "X"},
                    "S9": {"style": "X", "on_fail": "degrades"}, "S10": {"style": "X", "ordered": True},
                    "S11": {"style": "H"}, "S12": {"style": "I"}, "S13": {"style": "H", "on_fail": "indep"},
