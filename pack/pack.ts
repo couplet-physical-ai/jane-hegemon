@@ -24,6 +24,8 @@ import { assertDomainFiles, examDigest, examLeaks } from "../../hegemon/core/fai
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, PromotionRule, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { tidOf } from "./tid.ts";
+import { type DynamicsKey, dynOn, dynParts, dynReps, dynRuns, dynScenarios, isDynScenario, partVoid, plannedByPart, staticNodeOf, staticView,
+  topLineGate, topLineReport, topLineTagged, type TopLineTols, topLineTols } from "./toplines.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
 import { type Era2Exam, era2Dossier } from "./families.ts";
 import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
@@ -100,6 +102,10 @@ interface ExamFile {
    * `lanes: "first"` (lineage 10+): the repeat's dev arms go first among scored arms for lanes and L2-on slots
    * (stage/lanes.py `lanes_first`; a night's rehearsal stays ahead). Absent: the repeat competes as an ordinary arm. */
   champion_repeat?: { gate?: boolean; from_gen?: number; guard?: boolean; lanes?: "first" };
+  /** lineage 13+ (Amendment 8, scoring.md section 7; pack/toplines.ts has the schema): the DYNAMICS known tasks. With at
+   * least one task the rule's parts are static_known / static_first_time / dyn_known (1/4, 1/4, 1/2). Absent: exactly as
+   * before (known / first_time). */
+  dynamics?: DynamicsKey;
 }
 
 /** D78: exam `start_library` (stage/startlib.py check_key has the schema). library_sha "" = not yet built. */
@@ -183,8 +189,16 @@ export function gradScenarios(exam: Pick<ExamFile, "graduated">, split: "dev" | 
   });
 }
 
-/** The core's rule.parts for a frozen first-time block: O = 1/2 K + 1/2 F, the freeze's tolerances (D44). */
-export function partsFor(exam: Pick<ExamFile, "first_time">): Record<string, { weight: number; tol: number; heldoutTol: number; bar?: boolean; opaque?: boolean }> | undefined {
+/** The core's rule.parts for a frozen first-time block: O = 1/2 K + 1/2 F, the freeze's tolerances (D44). With exam
+ * `dynamics` tasks (L13, Amendment 8): static_known 1/4, static_first_time 1/4, dyn_known 1/2 (no first-time dynamics;
+ * without a frozen first-time block static_known 1/2, dyn_known 1/2), the dynamics tolerances from dynamics.plan (B8). */
+export function partsFor(exam: Pick<ExamFile, "first_time" | "dynamics">): Record<string, { weight: number; tol: number; heldoutTol: number; bar?: boolean; opaque?: boolean }> | undefined {
+  if (dynOn(exam)) {
+    if (!ftFrozen(exam)) return dynParts(exam, undefined);
+    const fp = exam.first_time?.plan;
+    if (!fp) throw new Error("exam first_time is drawn but has no plan (tolerances): re-run the freeze");
+    return dynParts(exam, fp);
+  }
   if (!ftFrozen(exam)) return undefined;
   const p = exam.first_time?.plan;
   if (!p) throw new Error("exam first_time is drawn but has no plan (tolerances): re-run the freeze");
@@ -451,7 +465,8 @@ export const scenarioId = (task: string, cond: string, profile: string) => `${ta
 
 /** Dev L2-off reps of one scenario: the exam's `dev_reps` (lineage 3+, D40), else the uniform `reps` (stage/round.py
  * dev_reps_of is the same rule on the python side). */
-export function devRepsOf(exam: Pick<ExamFile, "reps" | "dev_reps" | "first_time" | "graduated">, scenario: string): number {
+export function devRepsOf(exam: Pick<ExamFile, "reps" | "dev_reps" | "first_time" | "graduated" | "dynamics">, scenario: string): number {
+  if (isDynScenario(scenario, exam)) return dynReps(exam, scenario);   // L13 dynamics (toplines.ts); never without the key
   const tid = tidOf(scenario);
   if (tid && !(tid in (exam.graduated?.tasks ?? {}))) return exam.first_time?.reps ?? 0;   // first-time-dev (D44)
   const dr = exam.dev_reps;
@@ -465,7 +480,18 @@ const readTokens = (file: string | undefined): string[] => {
     ? (JSON.parse(readFileSync(tokensPath, "utf8")) as { tokens: string[] }).tokens : [];
 };
 
+/** The core's exam. With `dynamics` tasks (L13) the dynamics dev / guard scenarios join the static exam and the expected
+ * dev count; without the key it is buildStaticExam exactly (the very object). */
 export function buildExam(exam: ExamFile) {
+  const x = buildStaticExam(exam);
+  if (!dynOn(exam)) return x;
+  const dd = dynScenarios(exam, "dev"), dg = dynScenarios(exam, "guard");
+  const base = x.expected?.dev ?? x.dev.reduce((n, s) => n + devRepsOf(exam, s), 0);
+  return { ...x, dev: [...x.dev, ...dd], guard: [...x.guard, ...dg],
+    expected: { ...(x.expected ?? {}), dev: base + dd.reduce((n, s) => n + devRepsOf(exam, s), 0) } };
+}
+
+function buildStaticExam(exam: ExamFile) {
   const dev = exam.conditions.flatMap((c) => exam.profiles.map((p) => scenarioId(exam.task, c, p)));
   const guard = exam.conditions.flatMap((c) => exam.guard_profiles.map((p) => scenarioId(exam.task, c, p)));
   // Held-out ids are the Vault's opaque tokens (they name nothing); without a drawn Vault the lineage cannot start.
@@ -486,7 +512,7 @@ export function buildExam(exam: ExamFile) {
 
 /** The promotion rule: pack/promotion.json, plus (lineage 3+, exam `objective: "scenario-mean"`, D40) the core's
  * scenario-equal weighting. Without the exam key the rule is promotion.json exactly. */
-export function promotionFor(exam: Pick<ExamFile, "objective" | "first_time">, promotion: Record<string, unknown>): Record<string, unknown> {
+export function promotionFor(exam: Pick<ExamFile, "objective" | "first_time" | "dynamics">, promotion: Record<string, unknown>): Record<string, unknown> {
   const p = exam.objective === "scenario-mean" ? { ...promotion, weighting: "scenario" } : promotion;
   const parts = partsFor(exam);   // D44: O = 1/2 K + 1/2 F with the freeze's non-inferiority tolerances
   return parts ? { ...p, parts } : p;
@@ -548,6 +574,19 @@ export function regressionGateFor(exam: ExamFile): RegressionGate | undefined {
     maxLostPer28: exam.regression_gate.max_lost_per_28,
     planned: { dev: reg.scenarios.length * reg.reps * nights, heldout: reg.scenarios.length * exam.reps * nights },
   };
+}
+
+/** L13 (exam dynamics.regression): the DYNAMICS regression scenarios with their own allowance (scoring.md section 9:
+ * counted per top-line), the exam's max_lost_per_28 (D119's 3 per 28 when the exam has none) and the static gate's
+ * form (the mean form under night_gate: continuous run scores). Absent: undefined. */
+export function dynRegressionGateFor(exam: ExamFile): RegressionGate | undefined {
+  const reg = exam.dynamics?.regression;
+  if (!dynOn(exam) || !reg?.scenarios.length) return undefined;
+  const per28 = exam.regression_gate?.max_lost_per_28 ?? 3;
+  const unit = (exam as { night_gate?: unknown }).night_gate !== undefined ? 2 : undefined;
+  const k = unit ?? exam.nights ?? 1;
+  return { scenarios: reg.scenarios, maxLostPer28: per28, ...(unit !== undefined ? { unit } : {}),
+    planned: { dev: reg.scenarios.length * reg.reps * k, heldout: reg.scenarios.length * exam.reps * k } };
 }
 
 const nightScores = (r: RunScore): number[] => {
@@ -669,8 +708,31 @@ export function championDirOf(runDir: string, gen: number): string {
   return join(runDir, "gens", `gen-${k}`, "cands", id);
 }
 
+export interface TopLineGateOpts { rule: PromotionRule; tols: TopLineTols; dynRegression?: RegressionGate;
+  planned?: Record<string, string[]> }
+
 export function janeGate(cand: RunScore[], inc: RunScore[], context: Pick<GateContext, "split" | "phase">,
-  opts: { regression?: RegressionGate; ftL2On?: FtL2OnGate } = {}): string[] {
+  opts: { regression?: RegressionGate; ftL2On?: FtL2OnGate; topLines?: TopLineGateOpts } = {}): string[] {
+  // L13 (Amendment 8; toplines.ts): runs tagged static_known / static_first_time / dyn_known. The static half goes
+  // through every gate below unchanged (in the old part names); the dynamics half has its own regression allowance
+  // (per top-line) and no L2-on / LLM / latency gate (dynamics cells run L2 off only); then the per-top-line
+  // non-inferiority. Untagged or known / first_time rows never reach this branch.
+  if (topLineTagged(cand) || topLineTagged(inc)) {
+    const { topLines, ...rest } = opts;
+    if (!topLines) throw new Error("top-line parts on the runs but no top-line gate (exam dynamics): the gate does not judge");
+    const reasons = janeGate(staticView(cand), staticView(inc), context, rest);   // today's gates, today's words
+    const g = topLines.dynRegression;
+    const allowed = g ? regressionAllowed(g, context.split) : undefined;
+    if (g && allowed !== undefined) {
+      const n = regressionNet(dynRuns(cand), dynRuns(inc), g);
+      if (n.net > allowed) {
+        reasons.push(`DYNAMICS: regression: net ${n.net} lost (${n.lost} lost, ${n.won} won) of ${n.cellNights} paired cell-nights on the ${g.scenarios.length} regression scenarios > ${allowed} allowed (${g.maxLostPer28} per 28)`);
+      }
+    }
+    const rule = (context as Partial<GateContext>).rule ?? topLines.rule;   // the core's rule when it asks
+    reasons.push(...topLineGate(cand, inc, rule, topLines.tols, context.split));
+    return reasons;
+  }
   // D44: with parts, every existing secondary gate is on the known part; the first-time part has the L2-on drop and
   // the LLM-calls gates (prefixed "first-time:"), on dev. Without parts (no run carries `part`) nothing changes.
   if (cand.some((r) => r.part !== undefined) || inc.some((r) => r.part !== undefined)) {
@@ -3899,6 +3961,13 @@ export default function janePack(): Pack {
   const promotion = promotionFor(examFile, JSON.parse(readFileSync(join(PACK_DIR, "promotion.json"), "utf8")));
   const regression = regressionGateFor(examFile);
   const ftL2On = ftL2OnGateFor(examFile as { gates?: { first_time_l2on?: Partial<FtL2OnGate> } });   // D80, lineage 5+
+  // L13 (Amendment 8, P-14; toplines.ts): the per-top-line gates and the per-part void. Without exam dynamics: undefined
+  const topLines: TopLineGateOpts | undefined = dynOn(examFile) ? { rule: promotion as unknown as PromotionRule,
+    tols: topLineTols(examFile) as TopLineTols, dynRegression: dynRegressionGateFor(examFile),
+    // the P-14 denominator is the exam's dev list; under a rehearsal cap or a scoring plan's cuts it is not known here
+    ...(process.env.JH_REHEARSE_CAP || plan?.cuts ? {} : { planned: plannedByPart(exam.dev, examFile,
+      (s) => (tidOf(s) ? !((tidOf(s) as string) in (examFile.graduated?.tasks ?? {})) : isFtScenario(s))) }) } : undefined;
+  const partVoids = new Map<string, string>();   // runDir#gen -> the P-14 cause (voidGeneration records it)
   const labDir = process.env.JH_LAB_DIR ?? `/data/jane-hegemon/lab/${examFile.lab_commit}`;
   const frozen = frozenFiles(examFile, labDir);
   if (plan?.cuts) frozen.push(join(plan.run, "scoring-plan.json"), resolve(plan.kept_file as string));   // the amendment
@@ -4526,7 +4595,7 @@ export default function janePack(): Pack {
     }
     const gen = Number(m[1]);
     const id = m[2];
-    if (gen < (repeatGateFrom as number)) return janeGate(cand, inc, context, { regression, ftL2On });
+    if (gen < (repeatGateFrom as number)) return janeGate(cand, inc, context, { regression, ftL2On, topLines });
     const runDir = lastRunDir;
     if (!runDir) throw new Error(`D122/D113 rule 4: the night gate of generation ${gen} has no run directory: it does not judge`);
     const nullId = nullIdOf(runDir, gen);
@@ -4536,7 +4605,7 @@ export default function janePack(): Pack {
     }
     const lean = (examFile as { lean_nights?: { on_nights?: unknown } }).lean_nights?.on_nights;
     const d = nightGateDecision({ runDir, gen, id, nullId, cand, inc, exam, rule, g, onNights: Array.isArray(lean) ? lean.length : null,
-      secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On }), ...(invalidGate ? { invalidGate } : {}) });
+      secondary: (c, b) => janeGate(c, b, context, { regression, ftL2On, topLines }), ...(invalidGate ? { invalidGate } : {}) });
     const inv = d.record.invalid_tasks as InvalidTasks | undefined;
     const invKey = `${runDir}#${gen}#${id}#${JSON.stringify(inv?.dropped.map((x) => x.task) ?? [])}#${JSON.stringify(inv?.timed_out ?? {})}`;
     if (inv && (inv.dropped.length || inv.uncounted.length || Object.keys(inv.timed_out ?? {}).length) && !invalidLogged.has(invKey)) {
@@ -4553,6 +4622,15 @@ export default function janePack(): Pack {
     else if (!d.void && id !== nullId) nightJudged.add(`${runDir}#${gen}#${id}`);
     nightRecord(runDir, gen, id, d.record);
     return d.reasons.map((r) => (r.startsWith("generation ") || r.startsWith("null candidate") ? r : `vs the pooled baseline (D122): ${r}`));
+  };
+
+  const partVoidReasons = (cand: RunScore[], inc: RunScore[], context: GateContext): string[] => {
+    if (!topLines?.planned || context.split !== "dev") return [];
+    const pv = partVoid(topLines.planned, cand, inc);
+    if (!pv) return [];
+    const gen = /^g(\d+)-/.exec(cand[0]?.runId ?? "")?.[1];
+    if (context.phase === "selection" && lastRunDir && gen !== undefined) partVoids.set(`${lastRunDir}#${Number(gen)}`, pv);
+    return [pv];
   };
 
   const pack: Pack = {
@@ -4679,11 +4757,15 @@ export default function janePack(): Pack {
       // D78 + D92: the same required drafts requiredDrafts puts in next (the start library, then carries)
       const plan = context.domain?.name === "harness"
         ? requiredPlan(context.generation, context.champion.files, context.runDir, false, context.champion.id) : null;
-      const base = await dossier(context, regression, plan && context.runDir ? carriedRounds(context.runDir, context.generation,
+      // L13 (exam dynamics): the old sections read the static half in the old part names; the top-lines follow
+      const dctx = topLines ? { ...context, championRuns: staticView(context.championRuns) } : context;
+      const base = await dossier(dctx, regression, plan && context.runDir ? carriedRounds(context.runDir, context.generation,
         [...plan.carry.drafts.map((d) => d.round), ...(plan.carry.merges ?? []).map((m) => m.round)]) : undefined);
       const more = ""
         // D99 (exam `era: 2` only): per-family aggregates of the champion's dev runs
-        + era2Dossier(context.championRuns, examFile as Era2Exam).map((l) => `\n${l}`).join("")
+        + era2Dossier(dctx.championRuns, examFile as Era2Exam).map((l) => `\n${l}`).join("")
+        // L13 (Amendment 8, exam dynamics only): OVERALL / STATIC / DYNAMICS by category and task type
+        + (topLines ? topLineReport(context.championRuns, examFile, (s) => staticNodeOf(s, examFile as Era2Exam)).map((l) => `\n${l}`).join("") : "")
         // D105 (reporting only): the last generation per night, its repeat noise, shared bases, the same-generation champion
         + (context.runDir && context.generation >= 2 && context.domain?.name === "harness"
           ? pairingDossier(await pairingUpdate(context.runDir, context.generation - 1)).map((l) => `\n${l}`).join("") : "");
@@ -4849,11 +4931,15 @@ export default function janePack(): Pack {
     // D113 rule 4: under the gate key every dev selection call of a generation >= from_gen goes through janeRepeatGate, with
     // or without a run directory in this process (none: it throws), never skipped
     // D122 items 3-4 (exam night_gate): the dev selection gate is one comparison against the pooled baseline instead
-    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => (nightGate && context.phase === "selection" && context.split === "dev"
-      ? janeNightGate(cand, inc, context, nightGate)
-      : [...janeGate(cand, inc, context, { regression, ftL2On }),
-        ...(repeatGate && repeatGateFrom !== null && context.phase === "selection" && context.split === "dev"
-          ? janeRepeatGate(cand, lastRunDir, repeatGateFrom, rule, exam) : [])]),
+    // L13 P-14 (exam dynamics only): a part that lost > 10 % of its planned dev scenarios voids the generation (recorded
+    // for voidGeneration; without that hook, or in the final, the reason fails closed)
+    gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => [
+      ...partVoidReasons(cand, inc, context),
+      ...(nightGate && context.phase === "selection" && context.split === "dev"
+        ? janeNightGate(cand, inc, context, nightGate)
+        : [...janeGate(cand, inc, context, { regression, ftL2On, topLines }),
+          ...(repeatGate && repeatGateFrom !== null && context.phase === "selection" && context.split === "dev"
+            ? janeRepeatGate(cand, lastRunDir, repeatGateFrom, rule, exam) : [])])],
     scriptedDraft,
     // D113 rule 3 (gate key only; hegemon core Pack.voidGeneration): a void generation is no verdict
     ...(repeatGate && repeatGateFrom !== null ? {
@@ -4881,7 +4967,9 @@ export default function janePack(): Pack {
           // D122/D113 for n nights (exam night_gate): a baseline the gate found void (null short, pool short, too few
           // nights, a drift trip with drift_void) is recorded as the repeat's void is; so is a generation in which a
           // tested candidate got no verdict (too few nights, an arm below the 90 % bar: era2-l11-gate-fix, item 7a)
-          const nv = nightGate ? (nightVoids.get(`${c.runDir}#${c.generation}`) ?? unjudgedVoid(c.runDir, c.generation, c.candidates))
+          const pv = partVoids.get(`${c.runDir}#${c.generation}`);
+          const nv = pv ? { cause: pv, drift: false }
+            : nightGate ? (nightVoids.get(`${c.runDir}#${c.generation}`) ?? unjudgedVoid(c.runDir, c.generation, c.candidates))
             : undefined;
           if (!nv) return null;
           const now = Date.now();
