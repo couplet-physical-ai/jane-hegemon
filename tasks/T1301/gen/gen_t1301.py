@@ -634,8 +634,11 @@ def main(argv=None) -> int:
     st.append({"name": "cool_down", "routine": f"tasks.{TID}.routine:Wait", "cfg": {
         "target": cyl, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": RACK_TOP},
         "wait_s": COOL_S[1] + 1.0, "say": "the coupon cools on the rack (the work order: 8 to 12 s)"}})
+    # c1e g12 (full chain +17, S1-S13 passed): the rake left the coupon at x 0.470 (K10 rows: ~0.48), its near 15 mm
+    # outside the look region (x from 0.455): the pole camera saw a 48 mm slice centred 9 mm off, the fingers closed on
+    # its edge (24 mm, squeeze 1 N of 2.8 needed) and it never left the rack; the region now reaches x 0.425
     st.append({"name": "disposition", "routine": "tasks.kit.routine:PickPlace", "cfg": {
-        "target": cyl, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": RACK_TOP},
+        "target": cyl, "pick": {"center": [RACK_X - 0.015, RACK_C[1]], "half": [0.065, 0.07], "surface_z": RACK_TOP},
         "place": {"center": TESTED_C, "half": [0.003, 0.003], "surface_z": DECK + 0.004, "drop_clear": 0.008,
                   "item_yaw_deg": [0, 180]},
         "place_check": {"center": TESTED_C, "half": [0.06, 0.04], "surface_z": DECK + 0.004},
@@ -777,6 +780,26 @@ def main(argv=None) -> int:
                       "state": {"program": "done", "T": {"coupon": 700, **{n: 700 for n in probes}}},
                       "harvested_from": [], "note": "AUTHORED (not yet harvested): program done, coupon hot in the "
                       "hearth with its probes, door shut and bolted"}}
+    # HARVESTED stage starts (families.md 5.2 gate 4; c1e): harvest.json next to this generator (scratch/jh-l13-suite-c1/
+    # harvest.py over one full-chain teacher cell) replaces the authored layouts of K3 / K6 / K10: the tracked items from the
+    # judge's end state, the door and bolt from its joints (body poses below), the drawer and tools from the prop watch
+    hv = Path(__file__).with_name("harvest.json")
+    if hv.exists() and not INSTRUMENTED:
+        for cond, h in json.loads(hv.read_text()).items():
+            its = {k: dict(v) for k, v in h["items"].items()}
+            ja = h.get("joints_at") or {}
+            if f"{door_id}/hinge" in ja:
+                deg = _m.degrees(float(ja[f"{door_id}/hinge"]))
+                its[door_id] = {"at": rot(d["at"], d["axis_pt"], deg * d["axis"][2]), "yaw_deg": round(deg * d["axis"][2], 3)}
+            if f"{bolt_id}/throw" in ja:
+                th = float(ja[f"{bolt_id}/throw"])
+                its[bolt_id] = {"at": [b["free_at"][0], round(b["free_at"][1] + b["dir"][1] * th, 5), b["free_at"][2]], "yaw_deg": 0}
+            t["layout"]["conditions"][cond] = {"items": its}
+            s0 = t["gt_cfg"]["chain"]["starts"][cond]
+            s0["harvested_from"] = list(h["harvested_from"])
+            s0["joints_at"] = {k: v for k, v in ja.items() if not k.startswith("sample_drawer")}
+            s0["note"] = (f"HARVESTED from {h['harvested_from'][0]} at its latch t {h['t_latch']} s: "
+                          + s0.get("note", "").split("): ", 1)[-1].split("; harvest from")[0])
     t["insertion"] = {"items": ["coupon", *probes, *(["guide_plate"] if GUIDE else [])], "contact_offset": 0.001, "rest_offset": 0.0,
                       "fits": {n: "0.75 mm clearance, 3.5 mm lead-in (T917's socket, opened up)" for n in probes}}
     t.pop("articulated_note", None)
