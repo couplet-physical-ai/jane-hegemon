@@ -94,9 +94,14 @@ def plan_cells(cells: str, profile: str) -> list[dict]:
         t = K.load(td)
         cond, _, offs = c.rpartition(":")
         cell = [K.base_episode(td, cond, profile, K.seed_for(t, cond, profile, int(o))) for o in offs.split("+")]
-        # a dressing-level >= 3 package runs only under its own dressing key (tasks.validate.dressed, D66)
-        from tasks.validate import dressed   # noqa: PLC0415
-        specs.extend(dressed(json.loads((td / "task.json").read_text()), cell))
+        # a dressing-level >= 3 package runs only under its own dressing key (as tasks.validate.dressed, D66; inline:
+        # stage.round reads JH_EXAM at import, which bundle() points at the allowlist)
+        tj = json.loads((td / "task.json").read_text())
+        if int(tj.get("dressing_level") or 1) >= 3:
+            from tasks.kit.realism.level8 import task_key   # noqa: PLC0415
+            k = task_key(tj)
+            cell = [{**s, "params": {**s["params"], "kit": {**s["params"]["kit"], "dressing": k}}} for s in cell]
+        specs.extend(cell)
     return specs
 
 
