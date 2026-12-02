@@ -212,9 +212,19 @@ def main(argv=None) -> int:
     # the rake's steel counterweight foot too (as the push stick's): y6 K10 +16 / +17 (08a4169d) raked the coupon onto
     # the rack, then set the rake down ~6 cm off its rest toward -y and it fell off the bench (prop watch t 47-50 s): its
     # centre of mass sat 133 mm ahead of the grip post and it turned in the pinch
+    # c1d (y8 / y10 K10 +16, prop watch): the 0.76 kg steel-footed rake rolled in the pinch on the carry (its post 67 mm
+    # off the hand's line in y, so the head came down beside the coupon and the stroke missed it, both tries): the
+    # pinch holds that roll only by pad friction. Lighter and balanced instead: the shaft's tail 45 mm longer and the
+    # foot at its end, aluminium with a steel core (3500 kg/m3): 0.41 kg, centre of mass 7 mm ahead of the post
+    # (pitch moment a quarter of the steel foot's, roll inertia half)
+    RK_BACK = 0.045
     for bx in rk["boxes"]:
         if str(bx.get("cm", "")).startswith("foot"):
-            bx["density"], bx["cm"] = STEEL, "foot (steel counterweight, rubber-capped)"
+            bx["density"], bx["cm"] = 3500.0, "foot (counterweight: aluminium with a steel core, rubber-capped)"
+            bx["at"] = [round(bx["at"][0] - RK_BACK, 5), bx["at"][1], bx["at"][2]]
+        if str(bx.get("cm", "")).startswith("shaft"):
+            bx["size"] = [round(bx["size"][0] + RK_BACK, 5), bx["size"][1], bx["size"][2]]
+            bx["at"] = [round(bx["at"][0] - RK_BACK / 2, 5), bx["at"][1], bx["at"][2]]
     rk.update(_mp(rk["boxes"]))
 
     parts_txt = [stock, store, cab, drw,
@@ -560,6 +570,8 @@ def main(argv=None) -> int:
                        "mu": 0.5, "faces": [2], "colour": n.split("_", 1)[1]},
             "colours": {k: [int(MP.RING[k][i:i + 2], 16) for i in (1, 3, 5)] for k in ("red", "yellow", "blue")},
             "pick_row_first": True,
+            # c1d: the hub's centre from the wrist camera straight above it before the grasp (routine.HubPick.look)
+            "wrist_refine": True,
             # the whole coupon on the rack is looked over; the hub's colour picks the probe
             "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.045, 0.075], "surface_z": mo[2] - h["depth"]},
             "place": {"center": xy, "half": [0.001, 0.001], "surface_z": sf, "drop_clear": 0.004, "item_yaw_deg": [0, 90]},

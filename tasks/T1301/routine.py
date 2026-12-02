@@ -380,6 +380,26 @@ class HubPick(metaclass=_Lazy):
                 ids = {id(c) for c in cand}
                 rest = [c for c in cs if id(c) not in ids]
                 return super().pick_item(merged + rest)
+
+            def look(self, key: str, *, widen: float = 0.0):
+                """routine_cfg `wrist_refine`: the pick look, then the wrist camera straight above the found hub (the
+                pole camera sees the hub obliquely: y10 K10 +17, the blue hub's centre 3.4 mm off in x; the closing
+                fingers pushed the probe over in its 0.75 mm bore, it jammed and the whole coupon came up with it).
+                The pole camera's cuboids stay the obstacles; a wrist hub more than 15 mm from the pole's is not used."""
+                cs, it = super().look(key, widen=widen)
+                if key != "pick" or it is None or not self.rc.get("wrist_refine") or getattr(self, "_in_wrist", False):
+                    return cs, it
+                self._in_wrist, res0 = True, self.HM_RES
+                try:
+                    self.HM_RES = float(self.rc.get("wrist_hm_res", 0.001))
+                    _, it2 = self.wrist_look("pick", 0.0, near=it.center)
+                finally:
+                    self.HM_RES, self._in_wrist = res0, False
+                if it2 is not None and float(np.linalg.norm(it2.center[:2] - it.center[:2])) < 0.015:
+                    self.note("hub_wrist_refine", pole=it.as_dict(), wrist=it2.as_dict())
+                    return cs, it2
+                self.note("hub_wrist_refine", pole=it.as_dict(), wrist=None if it2 is None else it2.as_dict(), used=False)
+                return cs, it
         return _HubPick
 
 

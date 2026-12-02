@@ -1675,7 +1675,7 @@
        "behind_m": 0.025,
        "over_m": 0.0,
        "lift_m": 0.12,
-       "mass": 0.7573,
+       "mass": 0.4104,
        "mu": 0.6,
        "goal_xy": [
         0.507,
@@ -1741,6 +1741,7 @@
        ]
       },
       "pick_row_first": true,
+      "wrist_refine": true,
       "pick": {
        "center": [
         0.505,
@@ -1833,6 +1834,7 @@
        ]
       },
       "pick_row_first": true,
+      "wrist_refine": true,
       "pick": {
        "center": [
         0.505,
@@ -1925,6 +1927,7 @@
        ]
       },
       "pick_row_first": true,
+      "wrist_refine": true,
       "pick": {
        "center": [
         0.505,
@@ -2963,9 +2966,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "414a5f30cd327e658c3cd30e93269bd7933628e870aaa126efd759b6e1fcc4df",
-  "usd": "5514843ca9163943da6e2aa4712970c0856fde298ab51dff9fb71c80c71eabab",
-  "isaac": "cc5ce53c4d090e1f5a63a777c0a24045a664de9eae2b664b4b5e63ac1bf58964",
+  "mjcf": "73f88a7584770b490a640d91c6db178da40f49208937b3d3eeb98a7fa4296764",
+  "usd": "f57aec99f0499dcce667eeb0faee42cfc159aa5cb0c9167b77f070d387d969c1",
+  "isaac": "4b1b66e5c91dc84c65086b20296cd53ad92826742eaf0947faa31038d9565de0",
   "realism": "ff677aac07049e3c2897ed9ee333c7f06630c21764daa22c7c9cfdb4fb8ecf36",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }
