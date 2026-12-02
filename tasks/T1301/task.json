@@ -116,6 +116,19 @@
     ],
     "jitter_yaw_deg": 2
    },
+   "guide_plate": {
+    "at": [
+     0.39,
+     -0.159,
+     0.8075
+    ],
+    "yaw_deg": 90,
+    "jitter_xy": [
+     0.0008,
+     0.0008
+    ],
+    "jitter_yaw_deg": 0.5
+   },
    "furnace_door": {
     "at": [
      0.5765,
@@ -143,7 +156,7 @@
       "at": [
        0.505,
        -0.15,
-       0.823
+       0.824
       ],
       "yaw_deg": 0,
       "rel": null,
@@ -165,7 +178,7 @@
       "at": [
        0.0,
        -0.036,
-       0.8388
+       0.8398
       ],
       "rel": "coupon",
       "yaw_deg": 0
@@ -174,7 +187,7 @@
       "at": [
        0.0,
        0.0,
-       0.8388
+       0.8398
       ],
       "rel": "coupon",
       "yaw_deg": 0
@@ -183,7 +196,7 @@
       "at": [
        0.0,
        0.036,
-       0.8388
+       0.8398
       ],
       "rel": "coupon",
       "yaw_deg": 0
@@ -214,7 +227,7 @@
       "at": [
        0.65,
        -0.15,
-       0.823
+       0.824
       ],
       "yaw_deg": 0,
       "rel": null,
@@ -236,7 +249,7 @@
       "at": [
        0.0,
        -0.036,
-       0.8388
+       0.8398
       ],
       "rel": "coupon",
       "yaw_deg": 0
@@ -245,7 +258,7 @@
       "at": [
        0.0,
        0.0,
-       0.8388
+       0.8398
       ],
       "rel": "coupon",
       "yaw_deg": 0
@@ -254,7 +267,7 @@
       "at": [
        0.0,
        0.036,
-       0.8388
+       0.8398
       ],
       "rel": "coupon",
       "yaw_deg": 0
@@ -320,7 +333,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -389,7 +403,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -447,7 +462,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -535,7 +551,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -576,7 +593,7 @@
         0.002,
         0.002
        ],
-       "surface_z": 0.8,
+       "surface_z": 0.801,
        "drop_clear": 0.006
       },
       "place_check": {
@@ -588,7 +605,7 @@
         0.03,
         0.05
        ],
-       "surface_z": 0.8
+       "surface_z": 0.801
       },
       "turn": {
        "end_rgb": [
@@ -605,6 +622,92 @@
       "lift_m": 0.16,
       "look_height": 0.3,
       "movable": [
+       "probe_red",
+       "probe_yellow",
+       "probe_blue",
+       "push_stick",
+       "furnace_rake",
+       "guide_plate"
+      ]
+     }
+    },
+    {
+     "name": "guide_on",
+     "routine": "tasks.T1301.routine:GuidePlace",
+     "cfg": {
+      "target": {
+       "name": "guide_plate",
+       "size": [
+        0.119,
+        0.069,
+        0.02
+       ],
+       "mass": 0.1655,
+       "mu": 0.5,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.39,
+        -0.159
+       ],
+       "half": [
+        0.02,
+        0.02
+       ],
+       "surface_z": 0.792
+      },
+      "place": {
+       "center": [
+        0.505,
+        -0.15
+       ],
+       "half": [
+        0.002,
+        0.002
+       ],
+       "surface_z": 0.8360000000000001,
+       "drop_clear": 0.003,
+       "item_yaw_deg": [
+        90
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.505,
+        -0.15
+       ],
+       "half": [
+        0.02,
+        0.02
+       ],
+       "surface_z": 0.8360000000000001
+      },
+      "host": {
+       "center": [
+        0.505,
+        -0.15
+       ],
+       "half": [
+        0.05,
+        0.08
+       ],
+       "surface_z": 0.801,
+       "size": [
+        0.11,
+        0.06
+       ],
+       "max_shift_m": 0.03
+      },
+      "grip_depth": 0.004,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.08,
+      "look_height": 0.3,
+      "movable": [
+       "coupon",
        "probe_red",
        "probe_yellow",
        "probe_blue",
@@ -650,8 +753,8 @@
         0.002,
         0.002
        ],
-       "surface_z": 0.8450000000000001,
-       "drop_clear": 0.004,
+       "surface_z": 0.8460000000000001,
+       "drop_clear": 0.016,
        "item_yaw_deg": [
         0,
         90
@@ -666,7 +769,7 @@
         0.02,
         0.02
        ],
-       "surface_z": 0.8450000000000001
+       "surface_z": 0.8460000000000001
       },
       "fit": {
        "name": "bore",
@@ -684,16 +787,16 @@
        "mouth": [
         0.505,
         -0.186,
-        0.8450000000000001
+        0.8460000000000001
        ],
        "mouth_yaw_deg": 0.0,
-       "approach_m": 0.008,
-       "enter_m": 0.006,
+       "approach_m": 0.016,
+       "enter_m": -0.001,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
        "presses": 2,
        "press_step_m": 0.001,
-       "loose_m": 0.0015,
+       "loose_m": 0.004,
        "follow_m": 0.003,
        "grasp_correct": true
       },
@@ -706,10 +809,10 @@
         0.05,
         0.08
        ],
-       "surface_z": 0.8,
+       "surface_z": 0.801,
        "size": [
-        0.11,
-        0.06
+        0.119,
+        0.069
        ],
        "along": -0.036,
        "axis_deg": 90.0,
@@ -728,7 +831,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -769,8 +873,8 @@
         0.002,
         0.002
        ],
-       "surface_z": 0.8450000000000001,
-       "drop_clear": 0.004,
+       "surface_z": 0.8460000000000001,
+       "drop_clear": 0.016,
        "item_yaw_deg": [
         0,
         90
@@ -785,7 +889,7 @@
         0.02,
         0.02
        ],
-       "surface_z": 0.8450000000000001
+       "surface_z": 0.8460000000000001
       },
       "fit": {
        "name": "bore",
@@ -803,16 +907,16 @@
        "mouth": [
         0.505,
         -0.15,
-        0.8450000000000001
+        0.8460000000000001
        ],
        "mouth_yaw_deg": 0.0,
-       "approach_m": 0.008,
-       "enter_m": 0.006,
+       "approach_m": 0.016,
+       "enter_m": -0.001,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
        "presses": 2,
        "press_step_m": 0.001,
-       "loose_m": 0.0015,
+       "loose_m": 0.004,
        "follow_m": 0.003,
        "grasp_correct": true
       },
@@ -825,10 +929,10 @@
         0.05,
         0.08
        ],
-       "surface_z": 0.8,
+       "surface_z": 0.801,
        "size": [
-        0.11,
-        0.06
+        0.119,
+        0.069
        ],
        "along": 0.0,
        "axis_deg": 90.0,
@@ -847,7 +951,8 @@
        "probe_red",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -888,8 +993,8 @@
         0.002,
         0.002
        ],
-       "surface_z": 0.8450000000000001,
-       "drop_clear": 0.004,
+       "surface_z": 0.8460000000000001,
+       "drop_clear": 0.016,
        "item_yaw_deg": [
         0,
         90
@@ -904,7 +1009,7 @@
         0.02,
         0.02
        ],
-       "surface_z": 0.8450000000000001
+       "surface_z": 0.8460000000000001
       },
       "fit": {
        "name": "bore",
@@ -922,16 +1027,16 @@
        "mouth": [
         0.505,
         -0.11399999999999999,
-        0.8450000000000001
+        0.8460000000000001
        ],
        "mouth_yaw_deg": 0.0,
-       "approach_m": 0.008,
-       "enter_m": 0.006,
+       "approach_m": 0.016,
+       "enter_m": -0.001,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
        "presses": 2,
        "press_step_m": 0.001,
-       "loose_m": 0.0015,
+       "loose_m": 0.004,
        "follow_m": 0.003,
        "grasp_correct": true
       },
@@ -944,10 +1049,10 @@
         0.05,
         0.08
        ],
-       "surface_z": 0.8,
+       "surface_z": 0.801,
        "size": [
-        0.11,
-        0.06
+        0.119,
+        0.069
        ],
        "along": 0.036,
        "axis_deg": 90.0,
@@ -965,6 +1070,76 @@
        "coupon",
        "probe_red",
        "probe_yellow",
+       "push_stick",
+       "furnace_rake",
+       "guide_plate"
+      ]
+     }
+    },
+    {
+     "name": "guide_off",
+     "routine": "tasks.kit.routine:PickPlace",
+     "cfg": {
+      "target": {
+       "name": "guide_plate",
+       "size": [
+        0.119,
+        0.069,
+        0.02
+       ],
+       "mass": 0.1655,
+       "mu": 0.5,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.505,
+        -0.15
+       ],
+       "half": [
+        0.03,
+        0.03
+       ],
+       "surface_z": 0.8360000000000001
+      },
+      "place": {
+       "center": [
+        0.39,
+        -0.159
+       ],
+       "half": [
+        0.002,
+        0.002
+       ],
+       "surface_z": 0.792,
+       "drop_clear": 0.003,
+       "item_yaw_deg": [
+        0
+       ]
+      },
+      "place_check": {
+       "center": [
+        0.39,
+        -0.159
+       ],
+       "half": [
+        0.02,
+        0.02
+       ],
+       "surface_z": 0.792
+      },
+      "grip_depth": 0.004,
+      "retries": 2,
+      "wide_m": 0.03,
+      "lift_m": 0.08,
+      "look_height": 0.3,
+      "movable": [
+       "coupon",
+       "probe_red",
+       "probe_yellow",
+       "probe_blue",
        "push_stick",
        "furnace_rake"
       ]
@@ -996,7 +1171,7 @@
         0.06,
         0.08
        ],
-       "surface_z": 0.8
+       "surface_z": 0.801
       },
       "place": {
        "center": [
@@ -1007,7 +1182,7 @@
         0.05,
         0.07
        ],
-       "surface_z": 0.8
+       "surface_z": 0.801
       },
       "tool": {
        "name": "push_stick",
@@ -1031,7 +1206,7 @@
        ],
        "reach": 0.18,
        "head_t": 0.006,
-       "head_w": 0.11,
+       "head_w": 0.09,
        "face_pull": 0.177,
        "face_push": 0.183,
        "grip_depth": 0.025,
@@ -1039,7 +1214,7 @@
        "behind_m": 0.025,
        "over_m": 0.0,
        "lift_m": 0.06,
-       "mass": 0.11,
+       "mass": 0.4743,
        "mu": 0.6,
        "goal_xy": [
         0.65,
@@ -1055,6 +1230,17 @@
          0.06
         ],
         "surface_z": 0.786
+       },
+       "door_strip": {
+        "center": [
+         0.5675,
+         -0.15
+        ],
+        "half": [
+         0.02,
+         0.05
+        ],
+        "surface_z": 0.801
        }
       },
       "retries": 2,
@@ -1065,7 +1251,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1152,7 +1339,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1239,7 +1427,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1297,7 +1486,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1327,7 +1517,7 @@
         0.05,
         0.07
        ],
-       "surface_z": 0.8
+       "surface_z": 0.801
       },
       "wait_s": 26.0,
       "say": "the program runs (the work order: 15 to 25 s); the door stays shut",
@@ -1336,7 +1526,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1394,7 +1585,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1482,7 +1674,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1512,7 +1705,7 @@
         0.07,
         0.08
        ],
-       "surface_z": 0.8
+       "surface_z": 0.801
       },
       "place": {
        "center": [
@@ -1523,7 +1716,7 @@
         0.03,
         0.05
        ],
-       "surface_z": 0.8
+       "surface_z": 0.801
       },
       "tool": {
        "name": "furnace_rake",
@@ -1581,7 +1774,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1629,7 +1823,7 @@
         0.045,
         0.075
        ],
-       "surface_z": 0.8200000000000001
+       "surface_z": 0.8210000000000001
       },
       "place": {
        "center": [
@@ -1672,7 +1866,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1720,7 +1915,7 @@
         0.045,
         0.075
        ],
-       "surface_z": 0.8200000000000001
+       "surface_z": 0.8210000000000001
       },
       "place": {
        "center": [
@@ -1763,7 +1958,8 @@
        "probe_red",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1811,7 +2007,7 @@
         0.045,
         0.075
        ],
-       "surface_z": 0.8200000000000001
+       "surface_z": 0.8210000000000001
       },
       "place": {
        "center": [
@@ -1854,7 +2050,8 @@
        "probe_red",
        "probe_yellow",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1884,7 +2081,7 @@
         0.05,
         0.07
        ],
-       "surface_z": 0.8
+       "surface_z": 0.801
       },
       "wait_s": 13.0,
       "say": "the coupon cools on the rack (the work order: 8 to 12 s)",
@@ -1893,7 +2090,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     },
@@ -1923,7 +2121,7 @@
         0.05,
         0.07
        ],
-       "surface_z": 0.8
+       "surface_z": 0.801
       },
       "place": {
        "center": [
@@ -1962,7 +2160,8 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake"
+       "furnace_rake",
+       "guide_plate"
       ]
      }
     }
@@ -2037,7 +2236,7 @@
       "center": [
        0.505,
        -0.15,
-       0.8225
+       0.8235
       ],
       "half": [
        0.035,
@@ -2134,6 +2333,27 @@
     }
    },
    {
+    "name": "guide_plate_back",
+    "stage": "S5b",
+    "weight": 0.01,
+    "at": {
+     "kind": "in_region",
+     "object": "guide_plate",
+     "region": {
+      "center": [
+       0.39,
+       -0.159,
+       0.807
+      ],
+      "half": [
+       0.008,
+       0.008,
+       0.004
+      ]
+     }
+    }
+   },
+   {
     "name": "coupon_in_hearth",
     "stage": "S6",
     "weight": 0.08,
@@ -2144,7 +2364,7 @@
       "center": [
        0.6625,
        -0.15,
-       0.8225
+       0.8235
       ],
       "half": [
        0.0475,
@@ -2203,7 +2423,7 @@
         "center": [
          0.6625,
          -0.15,
-         0.8225
+         0.8235
         ],
         "half": [
          0.0475,
@@ -2299,7 +2519,7 @@
       "center": [
        0.505,
        -0.15,
-       0.8225
+       0.8235
       ],
       "half": [
        0.035,
@@ -2412,7 +2632,7 @@
    {
     "name": "coupon_dispositioned",
     "stage": "S14",
-    "weight": 0.13,
+    "weight": 0.12,
     "at": {
      "kind": "in_region",
      "object": "coupon",
@@ -2483,6 +2703,11 @@
     "S5": {
      "style": "I",
      "on_fail": "degrades"
+    },
+    "S5b": {
+     "style": "P",
+     "required": false,
+     "on_fail": "indep"
     },
     "S6": {
      "style": "X"
@@ -2632,17 +2857,17 @@
    "starts": {
     "start:K1": {
      "stage": "S1",
-     "to": "S5",
+     "to": "S5b",
      "routine_from": "open_drawer",
-     "routine_to": "seat_probe_blue",
+     "routine_to": "guide_off",
      "harvested_from": [],
      "note": "head segment: the episode start, stages S1-S5"
     },
     "start:K3": {
      "stage": "S3",
-     "to": "S5",
+     "to": "S5b",
      "routine_from": "open_door",
-     "routine_to": "seat_probe_blue",
+     "routine_to": "guide_off",
      "settle_s": 0.5,
      "harvested_from": [],
      "note": "AUTHORED (not yet harvested): coupon in the receiving tray, drawer closed"
@@ -2829,7 +3054,8 @@
    "coupon",
    "probe_red",
    "probe_yellow",
-   "probe_blue"
+   "probe_blue",
+   "guide_plate"
   ],
   "contact_offset": 0.001,
   "rest_offset": 0.0,
@@ -2840,10 +3066,10 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "9badbb2c1c020e53e9447a8bae187ec2d9c3157adbd0c2ce2b358ae68d3c9bd3",
-  "usd": "17687c9b5d0665b86673eb15e7b3b890b2e0469c7212f25af44a097d0ca99dc0",
-  "isaac": "3e29ac596226c40d700c7b1c85abf9c5af4241c8827f9d45c04cc00e5d23c9fa",
-  "realism": "2e585172569de67eec351f7c3b795853c218fcd183257c97f3cc2fa0d81c5ecc",
+  "mjcf": "2f8116f75fe2f990d9919244a68b7d730f9b20849cbcd55b8e2035c62e711aa7",
+  "usd": "0211d4f3fd61a1ec890578c2d52bcbb7adc96ecd7efa9184200124cb0a7b10e8",
+  "isaac": "506d63db6bd6351b8f58be8d2048d321f48457b11b7e1dec3e5d07265fb8d499",
+  "realism": "ff677aac07049e3c2897ed9ee333c7f06630c21764daa22c7c9cfdb4fb8ecf36",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }
 }

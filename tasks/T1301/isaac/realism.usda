@@ -7799,6 +7799,11 @@ over "World"
             {
                 rel material:binding = </World/Dressing/Looks/s_coated_11681_09471_06463_55_0>
             }
+
+            over "visual_44"
+            {
+                rel material:binding = </World/Dressing/Looks/s_coated_11681_09471_06463_55_0>
+            }
         }
     }
 }

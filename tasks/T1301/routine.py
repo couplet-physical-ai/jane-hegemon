@@ -245,10 +245,27 @@ class HearthPush(metaclass=_Lazy):
         ToolUse = make_tooluse()
 
         class _HearthPush(ToolUse):
+            def _door_strip_clear(self) -> bool:
+                """Nothing at the coupon's height in the door's plane (the loading plate and sill between the shelf and
+                the hearth): a coupon left there stops the door (x13 K6 seed 17: the near-end match took the probe hubs
+                at x 0.61 for the coupon, which lay tipped across the sill and held the door at 9 deg)."""
+                r = self.tc().get("door_strip") or self.cur.get("door_strip")
+                if not r:
+                    return True
+                try:
+                    fr = self.read_fresh("top")
+                    reg = self._region_of(r, "door_strip")
+                    cs = [c for c in self.cuboids(fr, reg, "top") if c.height >= 0.015 and c.cells >= 8]
+                except Exception as e:   # noqa: BLE001
+                    self.note("door_strip", ok=False, why=repr(e)[:160])
+                    return False
+                self.note("door_strip", ok=not cs, seen=[c.as_dict() for c in cs[:3]])
+                return not cs
+
             def verify_place(self):
                 ok, got = super().verify_place()
                 if ok:
-                    return ok, got
+                    return (ok, got) if self._door_strip_clear() else (False, None)
                 try:
                     cs, it = self.look("pick")
                     if it is not None:
@@ -261,7 +278,7 @@ class HearthPush(metaclass=_Lazy):
                             and abs(float(c.center[0]) - float(reg["c"][0])) <= float(reg["half"][0])
                             and abs(float(c.center[1]) - float(reg["c"][1])) <= float(reg["half"][1])]
                     self.note("hearth_check", ok=bool(near), seen=[c.as_dict() for c in near[:3]])
-                    if near:
+                    if near and self._door_strip_clear():
                         return True, max(near, key=lambda c: c.cells)
                 except Exception as e:   # noqa: BLE001
                     self.note("hearth_check", ok=False, why=repr(e)[:160])
@@ -310,3 +327,60 @@ class HubPick(metaclass=_Lazy):
                 rest = [c for c in cs if id(c) not in ids]
                 return super().pick_item(merged + rest)
         return _HubPick
+
+
+class GuidePlace(metaclass=_Lazy):
+    """The kit's pick and place for the probe-seating guide plate (card change, Dec 2: a drilled ceramic jig with a
+    funnel over each bore, laid on the coupon's top before S5): before the pick the pole camera finds the coupon on the
+    shelf (routine_cfg `host`: region, size; the blob of the coupon's size, its centre and long axis), and the plate goes
+    down there, its long axis along the coupon's (its skirt then locates it on the coupon). Perception only; the taught
+    place is the fallback when no coupon-sized blob is seen."""
+    @staticmethod
+    def build():
+        PickPlace = _pp()
+
+        class _GuidePlace(PickPlace):
+            def run(self, ex) -> dict:
+                h = self.rc.get("host")
+                if h:
+                    self.ex = ex
+                    try:
+                        self._aim(h)
+                    except Exception as e:   # noqa: BLE001 - the taught place stays
+                        self.note("guide_aim", ok=False, why=repr(e)[:200])
+                return super().run(ex)
+
+            def _aim(self, h: dict) -> None:
+                import numpy as np   # noqa: PLC0415
+                reg = {"c": self.to_world([h["center"][0], h["center"][1], h["surface_z"]])[:2],
+                       "half": np.asarray(h["half"], float), "z": float(self.to_world([0.0, 0.0, h["surface_z"]])[2]),
+                       "key": "host"}
+                cs = self.cuboids(self.read_fresh("top"), reg, "top")
+                L, W = float(h["size"][0]), float(h["size"][1])
+                cand = [c for c in cs if abs(c.major - L) < 0.02 and abs(c.minor - W) < 0.015]
+                if not cand:
+                    self.note("guide_aim", ok=False, why="no blob of the coupon's size", seen=[c.as_dict() for c in cs[:4]])
+                    return
+                c = max(cand, key=lambda q: q.cells)
+                yaw = float(c.as_dict()["yaw_deg"])
+                rc = dict(self.rc)
+                for key in ("place", "place_check"):
+                    r = dict(rc[key])
+                    w0 = self.to_world([r["center"][0], r["center"][1], r["surface_z"]])
+                    r["center"] = [round(r["center"][0] + float(c.center[0] - w0[0]), 5),
+                                   round(r["center"][1] + float(c.center[1] - w0[1]), 5)]
+                    if key == "place":
+                        r["item_yaw_deg"] = [round(yaw, 2)]
+                    rc[key] = r
+                if np.hypot(*(np.asarray(rc["place"]["center"]) - np.asarray(self.rc["place"]["center"]))) > float(
+                        h.get("max_shift_m", 0.03)):
+                    self.note("guide_aim", ok=False, why="coupon too far from the taught place", blob=c.as_dict())
+                    return
+                self.rc = rc
+                for st in self.steps:   # the step dicts carry their own copies of the regions (PickPlace.region reads them)
+                    for key in ("place", "place_check"):
+                        if key in st:
+                            st[key] = rc[key]
+                self.cur = self.steps[0]
+                self.note("guide_aim", ok=True, place=rc["place"]["center"], yaw_deg=yaw, blob=c.as_dict())
+        return _GuidePlace

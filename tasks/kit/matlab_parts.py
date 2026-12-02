@@ -112,7 +112,10 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
         st.append(_box([0.016, dw, hearth_h], [front_x - 0.008, center_y, z0 + hearth_h / 2], CARCASS,
                        cm=f"{prefix} door sill (front, at the hearth's level; the door's bottom edge clears it)"))
     leaf = [_box([door_t, dw, dh], [0, 0, 0], CARCASS, STEEL * 0.12, cm="door leaf (steel skin, IFB core)"),
-            _box([0.003, dw - 0.02, dh - 0.02], [door_t / 2 + 0.0015, 0, 0], LINING, IFB * 0.2, cm="door lining plug")]
+            # the plug sits in the opening when shut: 2 mm clear of each side wall (dw - 0.02 = width + 4 mm put the shut
+            # door 2 mm inside both walls at boot and stopped it at ~1 deg: T1301 offline geometry check, Dec 2)
+            _box([0.003, min(dw - 0.02, width - 0.004), dh - 0.02], [door_t / 2 + 0.0015, 0, 0], LINING, IFB * 0.2,
+                 cm="door lining plug")]
     hx = -(door_t / 2 + handle_proud)             # handle bar's x in the leaf frame (toward the robot)
     bar_l = 0.10
     # the bar's centre along the leaf: `handle_from_hinge` from the hinge edge (default: near the free edge, 24 mm
@@ -469,3 +472,69 @@ def hinge_handle(info: dict, angle_deg: float) -> list[float]:
     hx, hy = d["closed_handle"][0] - ax, d["closed_handle"][1] - ay
     a = math.radians(angle_deg) * d["axis"][2]
     return _r([ax + hx * math.cos(a) - hy * math.sin(a), ay + hx * math.sin(a) + hy * math.cos(a), d["closed_handle"][2]])
+
+
+def guide_plate(name: str = "guide_plate", *, host=(0.06, 0.11), hole_dy=(-0.036, 0.0, 0.036), sec: float = 0.020,
+                clr: float = 0.0015, skirt_clr: float = 0.0015, thick: float = 0.010, straight: float = 0.002,
+                lead_x: float = 0.008, lead_y: float = 0.005, skirt_h: float = 0.010, skirt_t: float = 0.003,
+                skirt_flare_deg: float = 25.0, density: float = 2300.0, color: str = "#d8d2c4") -> dict:
+    """A probe-seating guide plate (a drilled ceramic jig laid on a holed specimen's top for blind thermocouple bores;
+    the card's approved S5 aid, T1301): a `thick` slab with one square through-hole per bore (`sec + 2*clr` wide over
+    the bottom `straight`, then a funnel `lead_x` (x sides) / `lead_y` (y sides, limited by the bore pitch) wide over
+    the rest of the thickness), and a skirt round the specimen's top (`skirt_clr` clear each side, flared outward
+    `skirt_flare_deg` so a plate set down a few mm off slides onto it). Origin: the slab's centre; the slab's bottom
+    rests on the specimen's top. Rigid boxes only (rotated boxes for the slopes); >= 10 mm thick slab."""
+    hx, hy = host[0] / 2 + skirt_clr + skirt_t, host[1] / 2 + skirt_clr + skirt_t   # outer half sizes
+    b = []
+    zb, zt = -thick / 2, thick / 2
+    ho = sec / 2 + clr                     # the straight section's half opening
+    zs = zb + straight                     # the funnel starts here
+    fh = zt - zs                           # funnel height
+    # bottom layer (the straight section): strips round the three square holes
+    def strips(z0, z1, half_x, half_y, cm):
+        hs = sorted(float(v) for v in hole_dy)
+        h = z1 - z0
+        zc = (z0 + z1) / 2
+        y = -hy
+        for dy in hs:
+            if dy - half_y - y > 1e-6:
+                b.append(_box([2 * hx, dy - half_y - y, h], [0, (y + dy - half_y) / 2, zc], color, density, cm=cm))
+            w = hx - half_x
+            for k in (-1, 1):
+                b.append(_box([w, 2 * half_y, h], [k * (half_x + w / 2), dy, zc], color, density, cm=cm))
+            y = dy + half_y
+        if hy - y > 1e-6:
+            b.append(_box([2 * hx, hy - y, h], [0, (y + hy) / 2, zc], color, density, cm=cm))
+    strips(zb, zs, ho, ho, "guide plate body")
+    strips(zs, zt, ho + lead_x, ho + lead_y, "guide plate body")
+    # funnel slopes: one rotated box per side, its inner face from the straight opening's edge up to the funnel's rim
+    t = 0.004
+    for dy in hole_dy:
+        for k in (-1, 1):
+            # x sides (slope in x-z), lead_x over fh
+            ang = math.atan2(fh, lead_x)
+            L = math.hypot(lead_x, fh)
+            mx, mz = k * (ho + lead_x / 2), zs + fh / 2
+            nx, nz = k * math.sin(ang), -math.cos(ang)     # into the material (outward, down)
+            b.append({**_box([t, 2 * ho, L], [mx + nx * t / 2, dy, mz + nz * t / 2], color, density, cm="guide plate funnel"),
+                      "rpy_deg": [0.0, k * math.degrees(math.pi / 2 - ang), 0.0]})
+            # y sides (slope in y-z), lead_y over fh
+            ang = math.atan2(fh, lead_y)
+            L = math.hypot(lead_y, fh)
+            my = dy + k * (ho + lead_y / 2)
+            ny, nz = k * math.sin(ang), -math.cos(ang)
+            b.append({**_box([2 * ho, t, L], [0.0, my + ny * t / 2, mz + nz * t / 2], color, density, cm="guide plate funnel"),
+                      "rpy_deg": [-k * math.degrees(math.pi / 2 - ang), 0.0, 0.0]})
+    # skirt: four walls under the slab's rim, each tilted outward at its bottom (a flared lead-in onto the specimen)
+    fl = math.radians(skirt_flare_deg)
+    off = skirt_h / 2 * math.tan(fl)
+    for k in (-1, 1):
+        b.append({**_box([skirt_t, 2 * hy, skirt_h / math.cos(fl)], [k * (hx - skirt_t / 2 + off), 0.0, zb - skirt_h / 2],
+                         color, density, cm="guide plate skirt"), "rpy_deg": [0.0, -k * skirt_flare_deg, 0.0]})
+        b.append({**_box([2 * hx, skirt_t, skirt_h / math.cos(fl)], [0.0, k * (hy - skirt_t / 2 + off), zb - skirt_h / 2],
+                         color, density, cm="guide plate skirt"), "rpy_deg": [k * skirt_flare_deg, 0.0, 0.0]})
+    g = {"boxes": b, "size": [2 * hx, 2 * hy, thick + skirt_h],
+         "holes": [{"dx": 0.0, "dy": float(v), "top_z": zt, "open": 2 * ho} for v in hole_dy],
+         "skirt": {"h": skirt_h, "inner": [host[0] + 2 * skirt_clr, host[1] + 2 * skirt_clr]}}
+    g.update(mass_props(b))
+    return g

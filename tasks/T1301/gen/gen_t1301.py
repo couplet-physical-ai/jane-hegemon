@@ -24,7 +24,13 @@ PULL = 0.14
 FUR = dict(front_x=0.585, center_y=-0.15, width=0.17, height=0.085, depth=0.20, hinge="left", hearth_h=0.014,
            sill_h=0.030)
 RACK_C = [0.505, -0.15]
-RACK_TOP = DECK + 0.014
+PLATE_TOP = DECK + 0.014                       # rack top plate, loading plate, sill and hearth slab: one level
+# one runway slab (refractory setter) from the shelf's back edge to the pocket's back wall, 1 mm proud of that level:
+# the pushed coupon stopped with its front face at the hearth slab's front edge (x 0.585) on 6 K6 rows (x1-x13: centre
+# 0.553-0.557 after one stroke) and tipped over that edge once (x13 seed 17: lying on its front face at x 0.597, which
+# then stopped the door at 9 deg): the seams of coplanar static boxes catch a sliding box's leading edge in PhysX
+RUN = 0.001
+RACK_TOP = PLATE_TOP + RUN                     # the coupon's support on the shelf and in the hearth
 COUPON = [0.06, 0.11, 0.045]
 COUPON_KG_DENS = 800.0
 HOLES = [{"dy": -0.036, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.025, "ring": "yellow"},
@@ -50,6 +56,14 @@ RACK_X = 0.505
 # the cameras see it is that far off, either way by seed): a 6 mm lead-in (countersink) on a 36 mm pitch catches it
 FIT_CLR, FIT_CH = 0.00075, 0.006
 PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
+# probe-seating guide plate (card change Dec 2, Hegemon 03:40Z / 04:0xZ: S5 had not passed on any row with the plain
+# probe; a drilled ceramic jig with a funnel over each bore, as a technician uses on blind thermocouple bores): it rests
+# on a holder block (the coupon's top face size, 16 mm tall: no arm reaches fingertips below ~0.805 m) between the
+# receiving tray and the TESTED cell, its top 5 mm under the door leaf's bottom edge (the leaf sweeps over it; the open
+# drawer fills y > 0 at the front, so the front centre is not free); on before S5, off before S6
+GUIDE = True
+GUIDE_REST = [0.39, -0.159]
+GUIDE_HOLDER_H = 0.016
 PROGRAM_S = [15.0, 25.0]
 COOL_S = [8.0, 12.0]
 
@@ -138,9 +152,9 @@ def main(argv=None) -> int:
     # charging plate; the push stick's and rake's heads ride 8 mm up, over the rails
     pk = fur["info"]["pocket"]
     for sy in (-1.0, 1.0):
-        rack["static"].append({"size": [round(pk["x0"] - 0.468, 4), 0.008, 0.006],
+        rack["static"].append({"size": [round(pk["x0"] - 0.468, 4), 0.008, 0.004],
                                "at": [round((pk["x0"] + 0.468) / 2, 4), round(FUR["center_y"] + sy * (pk["width"] / 2 + 0.004), 4),
-                                      round(RACK_TOP + 0.003, 4)],
+                                      round(PLATE_TOP + 0.002, 4)],
                                "color": "#a8977a", "density": 0.0, "collide": True, "cm": "loading channel rail"})
     # the rack's top plate stood 0.5 mm below the loading plate and hearth (0.7995 vs 0.800): the pushed coupon's
     # leading edge caught on that step (x6 K6: it stopped with its front face at x 0.546, the step at 0.545; x8: 0.565
@@ -148,18 +162,37 @@ def main(argv=None) -> int:
     for bx in rack["static"]:
         if str(bx.get("cm", "")).startswith("cooling rack top plate"):
             z0 = bx["at"][2] - bx["size"][2] / 2
-            bx["size"] = [bx["size"][0], bx["size"][1], round(RACK_TOP - z0, 5)]
-            bx["at"] = [bx["at"][0], bx["at"][1], round((RACK_TOP + z0) / 2, 5)]
+            bx["size"] = [bx["size"][0], bx["size"][1], round(PLATE_TOP - z0, 5)]
+            bx["at"] = [bx["at"][0], bx["at"][1], round((PLATE_TOP + z0) / 2, 5)]
+    # the runway (see RUN): between the channel rails / pocket guides, from the rack plate's back edge to the back wall
+    rx0, rx1 = RACK_C[0] - 0.04, FUR["front_x"] + FUR["depth"]
+    rack["static"].append({"size": [round(rx1 - rx0, 4), round(pk["width"] - 0.001, 4), 0.010],
+                           "at": [round((rx0 + rx1) / 2, 4), FUR["center_y"], round(RACK_TOP - 0.005, 5)],
+                           "color": "#c9b79a", "density": 0.0, "collide": True,
+                           "cm": "loading runway (one setter slab, shelf to hearth: no seams under the push)"})
     stand = MP.probe_stand(STAND, deck_z=DECK, cell=0.030, depth=0.010, wall=0.006, colors=[h["ring"] for h in HOLES])
     tested = MP.tray(TESTED_C, deck_z=DECK, inner=(COUPON[1] + 0.014, COUPON[0] + 0.014), wall_h=0.015,
                      label_rgb="#3a8a4a", name="TESTED cell")
     retest = MP.tray(TRAY_C, deck_z=DECK, inner=(COUPON[1] + 0.04, COUPON[0] + 0.04), wall_h=0.010,
                      label_rgb="#e0b322", name="receiving / RETEST tray")
+    if GUIDE:
+        rack["static"].append({"size": [COUPON[1], COUPON[0], GUIDE_HOLDER_H], "at": [GUIDE_REST[0], GUIDE_REST[1],
+                               round(DECK + GUIDE_HOLDER_H / 2, 5)], "color": "#5b6167", "density": 0.0, "collide": True,
+                               "cm": "guide plate holder (the coupon's top face size)"})
     lab = MP.merge(fur, rack, stand, tested, retest)
     coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1,
                                 lead_in=True, clearance=FIT_CLR, chamfer=FIT_CH)   # the kit pin-in-jig socket per bore
     probes = {f"probe_{h['ring']}": MP.probe(f"probe_{h['ring']}", hub_color=MP.RING[h["ring"]], **PROBE) for h in HOLES}
-    push = rake(reach=0.18, head_w=0.11, head_h=0.055, head_t=0.006, tines=False, grip_color="#2f5f8a")
+    push = rake(reach=0.18, head_w=0.09, head_h=0.055, head_t=0.006, tines=False, grip_color="#2f5f8a")
+    # a steel counterweight foot (was hollow rubber): the stick's centre of mass sat 87 mm ahead of the grip post and
+    # the stick pitched ~20 deg head-down in the pinch at the lift (y1 K6 seed 17, prop watch: its origin moved 30 mm
+    # back as it rose); the drooping head swept the coupon on the carry and stopped on the channel rail's end at the
+    # stroke (it moved 27 of 168 mm). Head 90 mm wide (was 110): 20 mm clear of each rail with the stick off by 13 mm
+    from tasks.kit.tooluse import STEEL, mass_props as _mp   # noqa: PLC0415
+    for bx in push["boxes"]:
+        if str(bx.get("cm", "")).startswith("foot"):
+            bx["density"], bx["cm"] = STEEL, "foot (steel counterweight, rubber-capped)"
+    push.update(_mp(push["boxes"]))
     # a flat hoe blade (tines landed on the coupon); its shaft 90 mm up: at 70 mm it cleared the seated probes' hubs (57 mm)
     # by 13 mm only and the probes were knocked off the coupon on the pull (x1 K10 seed 17, and 3 K10 rows before)
     rk = rake(reach=0.26, head_w=0.10, head_h=0.09, head_t=0.006, tines=False)
@@ -177,6 +210,10 @@ def main(argv=None) -> int:
     for n, g in probes.items():
         parts_txt.append(orb_part(n, g, mu=(0.5, 0.4), comment=f"{n}: rigid thermocouple PROXY (square ceramic "
                                   "insulator, coloured cold hub; the lead is drawn only)"))
+    if GUIDE:
+        guide = MP.guide_plate("guide_plate", host=(COUPON[0], COUPON[1]), hole_dy=[h["dy"] for h in HOLES], sec=PROBE["sec"])
+        parts_txt.append(orb_part("guide_plate", guide, mu=(0.5, 0.4), comment="probe-seating guide plate (drilled ceramic "
+                                  "jig: a funnel over each bore, a flared skirt round the coupon's top; card change Dec 2)"))
     parts_txt.append(orb_part("push_stick", push, comment="push stick (tasks.kit.tooluse.rake, tines=False)"))
     parts_txt.append(orb_part("furnace_rake", rk, comment="furnace rake (tasks.kit.tooluse.rake)"))
 
@@ -196,6 +233,10 @@ def main(argv=None) -> int:
     for (n, g), xy in zip(probes.items(), STAND):
         inst.append(f'    instance(part.{n}, id = "{n}", at = [{xy[0]:.4f}, {xy[1]:.4f}, {sf + PROBE["length"] / 2 + 0.0005:.4f}] m, '
                     'body = "dynamic"),')
+    guide_at = [GUIDE_REST[0], GUIDE_REST[1], round(DECK + GUIDE_HOLDER_H + 0.005 + 0.0005, 4)]
+    if GUIDE:
+        inst.append(f'    instance(part.guide_plate, id = "guide_plate", at = [{guide_at[0]:.4f}, {guide_at[1]:.4f}, '
+                    f'{guide_at[2]:.4f}] m, body = "dynamic"),')
     inst.append(f'    instance(part.push_stick, id = "push_stick", at = [{PUSH_REST[0]}, {PUSH_REST[1]}, {DECK}] m, body = "dynamic"),')
     inst.append(f'    instance(part.furnace_rake, id = "furnace_rake", at = [{RAKE_REST[0]}, {RAKE_REST[1]}, {DECK}] m, body = "dynamic"),')
     orb_txt = (f"# {TID} (L13 chain 1A, jh-l13-suite-c1): storage-material coupon thermal cycle on a kit-built box furnace.\n"
@@ -219,7 +260,7 @@ def main(argv=None) -> int:
     d = fi["door"]
     b = fi["bolt"]
     mouths = [[RACK_X + m["dx"], RACK_C[1] + m["dy"], RACK_TOP + COUPON[2]] for m in coupon["mouths"]]
-    hearth_z = fi["hearth_z"]
+    hearth_z = fi["hearth_z"] + RUN              # on the runway
     t.update({
         "id": TID, "title": "Thermal-cycle a storage-material test coupon in the box furnace",
         "family": 9, "domain": "materials-lab", "origin": "l13-suite", "authored_for": 13, "pool": "draft",
@@ -268,6 +309,8 @@ def main(argv=None) -> int:
            for n, xy in zip(probes, STAND)},
         "push_stick": {"at": [*PUSH_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
         "furnace_rake": {"at": [*RAKE_REST, DECK], "yaw_deg": 0, "jitter_xy": [0.004, 0.004], "jitter_yaw_deg": 2},
+        **({"guide_plate": {"at": guide_at, "yaw_deg": 90, "jitter_xy": [0.0008, 0.0008], "jitter_yaw_deg": 0.5}}
+           if GUIDE else {}),
         **{n: {"at": g["at"], "yaw_deg": 0} for n, g in lab["parts"].items()},
     }, "conditions": {}}
     drawer_art = copy.deepcopy(base["articulated"][0])
@@ -320,6 +363,19 @@ def main(argv=None) -> int:
         "turn": {"end_rgb": [184, 50, 42], "end_yaw_deg": 90, "tol_deg": 40},
         # carried over the open door's top edge (905 mm): at 0.1 m the coupon met the leaf and swung it shut
         "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.16, "look_height": 0.3}})
+    if GUIDE:
+        gt_ = {"name": "guide_plate", "size": [round(guide["size"][1], 4), round(guide["size"][0], 4), round(guide["size"][2], 4)],
+               "mass": round(guide["mass"], 4), "mu": 0.5, "faces": [2]}
+        g_on = RACK_TOP + COUPON[2] - guide["skirt"]["h"]      # the skirt's bottom when the plate sits on the coupon
+        g_rest = DECK + GUIDE_HOLDER_H - guide["skirt"]["h"]   # ... on its holder
+        st.append({"name": "guide_on", "routine": f"tasks.{TID}.routine:GuidePlace", "cfg": {
+            "target": gt_, "pick": {"center": GUIDE_REST, "half": [0.02, 0.02], "surface_z": g_rest},
+            "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": g_on, "drop_clear": 0.003,
+                      "item_yaw_deg": [90]},
+            "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.02, 0.02], "surface_z": g_on},
+            "host": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.08], "surface_z": RACK_TOP,
+                     "size": [COUPON[1], COUPON[0]], "max_shift_m": 0.03},
+            "grip_depth": 0.004, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3}})
     for (n, g), h, mo in zip(probes.items(), HOLES, mouths):
         st.append({"name": f"seat_{n}", "routine": f"tasks.{TID}.routine:Insert", "cfg": {
             "target": {"name": n, "size": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "mass": round(g["mass"], 4),
@@ -331,7 +387,7 @@ def main(argv=None) -> int:
             "fit": {"name": "bore", "part": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "clearance": FIT_CLR,
                     "depth": h["depth"], "chamfer": FIT_CH, "wall": 0.0145, "base": 0.02, "symmetry_deg": 90.0,
                     "mouth": mo, "mouth_yaw_deg": 0.0, "approach_m": 0.008, "enter_m": 0.006, "press_over_m": 0.0005,
-                    "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.003,
+                    "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.004, "follow_m": 0.003,
                     "grasp_correct": True},
             "host": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.08], "surface_z": RACK_TOP,
                      "size": [COUPON[1], COUPON[0]], "along": h["dy"], "axis_deg": 90.0, "max_shift_m": 0.03},
@@ -344,18 +400,39 @@ def main(argv=None) -> int:
             # x5 (held 12 mm in): unchanged, so the probe never enters: held near its top, the 23 g probe pivots in the
             # pinch (the hand lags 2.8 mm on the lead-in, the probe topples over the coupon's end). Held by its middle
             # (24 mm down, fingertips 3 mm over the stand's top) it hangs straight; held 6 mm into the bore
+            # loose release 4 mm past the faces (was 1.5): after the held entry the probe's foot sits on the countersink
+            # 2-4 mm off the axis (x13 K3 seed 16: yellow 3.3 mm off in y, the 1.5 mm loose gap held it there on the
+            # slope and it toppled when the hand opened); 4 mm lets the slope centre it, the pads still keep it upright
             "grip_depth": 0.024, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002, "edge_m": 0.008,
             "top_band": 0.004}})
+    if GUIDE:
+        # through the plate: the probe comes down over the plate's top (16 mm over the coupon's), is held into the
+        # plate's funnel to 1 mm over the coupon's top (its fingertips 4 mm over the plate), then the loose release
+        # (the plate's hole and the coupon's countersink centre it); the coupon is found as the plate seen on it
+        for x in st:
+            if x["name"].startswith("seat_"):
+                c = x["cfg"]
+                c["place"]["drop_clear"] = 0.016
+                c["fit"].update({"approach_m": 0.016, "enter_m": -0.001})
+                c["host"]["size"] = [gt_["size"][0], gt_["size"][1]]
+        st.append({"name": "guide_off", "routine": "tasks.kit.routine:PickPlace", "cfg": {
+            "target": gt_, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.03], "surface_z": g_on},
+            "place": {"center": GUIDE_REST, "half": [0.002, 0.002], "surface_z": g_rest, "drop_clear": 0.003,
+                      "item_yaw_deg": [0]},
+            "place_check": {"center": GUIDE_REST, "half": [0.02, 0.02], "surface_z": g_rest},
+            "grip_depth": 0.004, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3}})
     near = RACK_X - COUPON[0] / 2
     st.append({"name": "push_in", "routine": f"tasks.{TID}.routine:HearthPush", "cfg": {
         "target": cylp, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.06, 0.08], "surface_z": RACK_TOP},
         "place": {"center": [HEARTH_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": hearth_z},
         "tool": {"name": "push_stick", "mode": "push", "home": {"center": PUSH_REST, "half": [0.05, 0.05], "surface_z": DECK,
                                                                "yaw_deg": 0},
-                 "post": push["post"], "reach": 0.18, "head_t": 0.006, "head_w": 0.11, "face_pull": push["face_pull"],
+                 "post": push["post"], "reach": 0.18, "head_t": 0.006, "head_w": 0.09, "face_pull": push["face_pull"],
                  "face_push": push["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
                  "lift_m": 0.06, "mass": round(push["mass"], 4), "mu": 0.6, "goal_xy": [HEARTH_X, RACK_C[1]],
-                 "search": {"center": PUSH_REST, "half": [0.08, 0.06], "surface_z": DECK}},
+                 "search": {"center": PUSH_REST, "half": [0.08, 0.06], "surface_z": DECK},
+                 # the teacher's check: nothing coupon-tall left in the door's plane (routine.HearthPush)
+                 "door_strip": {"center": [0.5675, RACK_C[1]], "half": [0.02, 0.05], "surface_z": RACK_TOP}},
         "retries": 2, "wide_m": 0.04, "look_height": 0.3}})
     # one stage from 82 deg, the right hand (at 90 deg only the left hand reaches the handle, and a door the left
     # hand left at 70 deg came back to 97 deg; at 82 the right hand has the handle over the whole turn)
@@ -427,7 +504,7 @@ def main(argv=None) -> int:
                   "item_yaw_deg": [0, 180]},
         "place_check": {"center": TESTED_C, "half": [0.06, 0.04], "surface_z": DECK + 0.004},
         "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.1, "look_height": 0.3}})
-    movable = ["coupon", *probes, "push_stick", "furnace_rake"]
+    movable = ["coupon", *probes, "push_stick", "furnace_rake", *(["guide_plate"] if GUIDE else [])]
     for s in st:
         s["cfg"].setdefault("movable", [m for m in movable if m != (s["cfg"].get("target") or {}).get("name")])
     t["routine_cfg"] = {"chain": {"stages": st, "retry": 1}}
@@ -459,6 +536,10 @@ def main(argv=None) -> int:
               "at": {"kind": "face_up", "object": "coupon", "axis": [0, 1, 0], "toward": [0, 1, 0], "max_tilt_deg": 30}})
     for n, mo in zip(probes, mouths):
         G.append({"name": f"{n}_seated", "stage": "S5", "weight": 0.04, "at": seated(n, mo)})
+    if GUIDE:   # credit only (.01 from S14): the plate lifted off the coupon and back on its holder
+        G.append({"name": "guide_plate_back", "stage": "S5b", "weight": 0.01, "at": {"kind": "in_region",
+                  "object": "guide_plate", "region": fr([*GUIDE_REST, round(DECK + GUIDE_HOLDER_H + 0.005, 4)],
+                                                        [0.008, 0.008, 0.004])}})
     G.append({"name": "coupon_in_hearth", "stage": "S6", "weight": 0.08, "at": {"kind": "in_region", "object": "coupon",
                                                                                "region": hearth_reg}})
     G.append({"name": "door_closed", "stage": "S7", "weight": 0.05, "at": door_shut})
@@ -478,7 +559,7 @@ def main(argv=None) -> int:
         G.append({"name": f"{n}_in_stand", "stage": "S12", "weight": 0.03, "at": {"kind": "in_region", "object": n,
                                                                                   "region": stand_reg(xy)}})
     G.append({"name": "cooled", "stage": "S13", "weight": 0.05, "at": {"kind": "temp", "body": "coupon", "below_c": 60}})
-    G.append({"name": "coupon_dispositioned", "stage": "S14", "weight": 0.13,
+    G.append({"name": "coupon_dispositioned", "stage": "S14", "weight": 0.12 if GUIDE else 0.13,
               "at": {"kind": "in_region", "object": "coupon", "region": tested_reg},
               "checks": [{"name": "in_tested_cell", "kind": "in_region", "object": "coupon", "region": tested_reg},
                          {"name": "at_rest", "kind": "at_rest", "object": "coupon"},
@@ -486,6 +567,7 @@ def main(argv=None) -> int:
     t["gt_cfg"] = {"goals": G, "trace_dt_s": 0.2, "chain": {
         "stages": {"S1": {"style": "X"}, "S2": {"style": "P"}, "S2b": {"style": "X", "required": False, "on_fail": "indep"},
                    "S3": {"style": "X"}, "S4": {"style": "P"}, "S5": {"style": "I", "on_fail": "degrades"},
+                   **({"S5b": {"style": "P", "required": False, "on_fail": "indep"}} if GUIDE else {}),
                    "S6": {"style": "X"}, "S7": {"style": "X"}, "S8": {"style": "X"},
                    "S9": {"style": "X", "on_fail": "degrades"}, "S10": {"style": "X", "ordered": True},
                    "S11": {"style": "H"}, "S12": {"style": "I"}, "S13": {"style": "H", "on_fail": "indep"},
@@ -526,9 +608,11 @@ def main(argv=None) -> int:
                                            "jitter_yaw_deg": 1},
                                 bolt_id: {"at": bolt_eng, "yaw_deg": 0}, **probe_rel(in_hearth[2])}}}
     t["gt_cfg"]["chain"]["starts"] = {
-        "start:K1": {"stage": "S1", "to": "S5", "routine_from": "open_drawer", "routine_to": f"seat_{list(probes)[-1]}", "harvested_from": [],
+        "start:K1": {"stage": "S1", "to": "S5b" if GUIDE else "S5", "routine_from": "open_drawer",
+                     "routine_to": "guide_off" if GUIDE else f"seat_{list(probes)[-1]}", "harvested_from": [],
                      "note": "head segment: the episode start, stages S1-S5"},
-        "start:K3": {"stage": "S3", "to": "S5", "routine_from": "open_door", "routine_to": f"seat_{list(probes)[-1]}",
+        "start:K3": {"stage": "S3", "to": "S5b" if GUIDE else "S5", "routine_from": "open_door",
+                     "routine_to": "guide_off" if GUIDE else f"seat_{list(probes)[-1]}",
                      "settle_s": 0.5, "harvested_from": [], "note": "AUTHORED (not yet harvested): coupon in the "
                      "receiving tray, drawer closed"},
         "start:K6": {"stage": "S6", "to": "S9", "routine_from": "push_in", "routine_to": "program", "settle_s": 0.5,
@@ -538,7 +622,7 @@ def main(argv=None) -> int:
                       "state": {"program": "done", "T": {"coupon": 700, **{n: 700 for n in probes}}},
                       "harvested_from": [], "note": "AUTHORED (not yet harvested): program done, coupon hot in the "
                       "hearth with its probes, door shut and bolted"}}
-    t["insertion"] = {"items": ["coupon", *probes], "contact_offset": 0.001, "rest_offset": 0.0,
+    t["insertion"] = {"items": ["coupon", *probes, *(["guide_plate"] if GUIDE else [])], "contact_offset": 0.001, "rest_offset": 0.0,
                       "fits": {n: "0.75 mm clearance, 3.5 mm lead-in (T917's socket, opened up)" for n in probes}}
     t.pop("articulated_note", None)
     (out / "task.json").write_text(json.dumps(t, indent=1) + "\n")
