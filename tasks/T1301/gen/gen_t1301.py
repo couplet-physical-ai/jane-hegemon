@@ -130,6 +130,19 @@ def main(argv=None) -> int:
                      bolt_z=0.075, bolt_len=0.06, bolt_knob=(0.05, 0.040), handle_from_hinge=0.105)
     rack = MP.cooling_rack(RACK_C, deck_z=DECK, size=(0.08, COUPON[1] + 0.03), top_h=0.014, stops="none", solid=True,
                            open_side="+x", bridge_to=FUR["front_x"] + 0.02)
+    # the hearth pocket's lead-ins as a 30 deg funnel 40 mm long (they were 12 mm at 45 deg): a pushed coupon turns a
+    # little under the push stick and drifts sideways (x10 K6 seed 17: 14 mm toward +y, its corner stopped on the +y
+    # guide's short lead-in at x 0.587); the funnel's mouth is +-85 mm at x 0.57
+    import math as _mm
+    pk = fur["info"]["pocket"]
+    for bx in fur["static"]:
+        if str(bx.get("cm", "")).startswith("pocket lead-in"):
+            sy = 1.0 if bx["at"][1] > FUR["center_y"] else -1.0
+            gy = FUR["center_y"] + sy * (pk["width"] / 2 + 0.004)            # the guide's centre line
+            L_, a_ = 0.040, _mm.radians(30.0)
+            bx["size"] = [L_, bx["size"][1], bx["size"][2]]
+            bx["at"] = [round(pk["x0"] - L_ / 2 * _mm.cos(a_), 5), round(gy + sy * L_ / 2 * _mm.sin(a_), 5), bx["at"][2]]
+            bx["rpy_deg"] = [0, 0, -sy * 30.0]
     # the rack's top plate stood 0.5 mm below the loading plate and hearth (0.7995 vs 0.800): the pushed coupon's
     # leading edge caught on that step (x6 K6: it stopped with its front face at x 0.546, the step at 0.545; x8: 0.565
     # after a second stroke). One level: the plate's top at the hearth's 0.800

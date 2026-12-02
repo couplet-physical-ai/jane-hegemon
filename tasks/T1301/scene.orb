@@ -326,12 +326,12 @@ part "matlab_fixtures" {
   visual "box" { size = [0.0120, 0.0008, 0.0080] m at = [0.6350, -0.2502, 0.8472] m color = "#d23b2a" }   # controller display (looks)
   visual "box" { size = [0.1800, 0.0080, 0.0060] m at = [0.6950, -0.2190, 0.8030] m color = "#a8977a" }   # hearth pocket guide
   collision "box" { size = [0.1800, 0.0080, 0.0060] m at = [0.6950, -0.2190, 0.8030] m }
-  visual "box" { size = [0.0120, 0.0080, 0.0060] m at = [0.6010, -0.2230, 0.8030] m rpy = [0.0, 0.0, 45.0] deg color = "#a8977a" }   # pocket lead-in
-  collision "box" { size = [0.0120, 0.0080, 0.0060] m at = [0.6010, -0.2230, 0.8030] m rpy = [0.0, 0.0, 45.0] deg }
+  visual "box" { size = [0.0400, 0.0080, 0.0060] m at = [0.5877, -0.2290, 0.8030] m rpy = [0.0, 0.0, 30.0] deg color = "#a8977a" }   # pocket lead-in
+  collision "box" { size = [0.0400, 0.0080, 0.0060] m at = [0.5877, -0.2290, 0.8030] m rpy = [0.0, 0.0, 30.0] deg }
   visual "box" { size = [0.1800, 0.0080, 0.0060] m at = [0.6950, -0.0810, 0.8030] m color = "#a8977a" }   # hearth pocket guide
   collision "box" { size = [0.1800, 0.0080, 0.0060] m at = [0.6950, -0.0810, 0.8030] m }
-  visual "box" { size = [0.0120, 0.0080, 0.0060] m at = [0.6010, -0.0770, 0.8030] m rpy = [0.0, 0.0, -45.0] deg color = "#a8977a" }   # pocket lead-in
-  collision "box" { size = [0.0120, 0.0080, 0.0060] m at = [0.6010, -0.0770, 0.8030] m rpy = [0.0, 0.0, -45.0] deg }
+  visual "box" { size = [0.0400, 0.0080, 0.0060] m at = [0.5877, -0.0710, 0.8030] m rpy = [0.0, 0.0, -30.0] deg color = "#a8977a" }   # pocket lead-in
+  collision "box" { size = [0.0400, 0.0080, 0.0060] m at = [0.5877, -0.0710, 0.8030] m rpy = [0.0, 0.0, -30.0] deg }
   visual "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m color = "#3d4247" }   # furnace door sill (front, at the hearth's level; the door's bottom edge clears it)
   collision "box" { size = [0.0160, 0.1940, 0.0140] m at = [0.5770, -0.1500, 0.7930] m }
   visual "box" { size = [0.0200, 0.0060, 0.0160] m at = [0.5610, -0.3150, 0.8610] m color = "#8a8f94" }   # bolt free stop
