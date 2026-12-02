@@ -826,6 +826,7 @@
       "hm_res": 0.002,
       "edge_m": 0.008,
       "top_band": 0.004,
+      "host_across_from_wrist": true,
       "movable": [
        "coupon",
        "probe_yellow",
@@ -946,6 +947,7 @@
       "hm_res": 0.002,
       "edge_m": 0.008,
       "top_band": 0.004,
+      "host_across_from_wrist": true,
       "movable": [
        "coupon",
        "probe_red",
@@ -1066,6 +1068,7 @@
       "hm_res": 0.002,
       "edge_m": 0.008,
       "top_band": 0.004,
+      "host_across_from_wrist": true,
       "movable": [
        "coupon",
        "probe_red",

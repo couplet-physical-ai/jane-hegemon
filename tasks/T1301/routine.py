@@ -46,6 +46,10 @@ class Insert(InsertFit):
             return
         c = max(cand, key=lambda q: q.cells)
         cw_ = self._wrist_host(reg, c, L, W)
+        across = None
+        if isinstance(cw_, tuple):   # the wrist saw the width whole but not the length: its across-axis position only
+            across = cw_[1]
+            cw_ = None
         if cw_ is not None:
             self.note("host_wrist", pole=c.as_dict(), wrist=cw_.as_dict())
             c = cw_
@@ -55,7 +59,14 @@ class Insert(InsertFit):
             a += math.pi
         u = np.array([math.cos(a), math.sin(a)])        # the long axis, toward the marked end
         v = np.array([-u[1], u[0]])
-        cw = np.asarray(c.center[:2], float) + u * float(h["along"]) + v * float(h.get("across", 0.0))
+        c0 = np.asarray(c.center[:2], float)
+        if across is not None:
+            # the guide plate's pole blob loses its near rim behind the funnels (k2 K3: minor 52 of 69 mm, centre 8 mm
+            # off across the axis; the probe stood on the funnel's rim): the across position from the wrist's whole width
+            d = float(np.dot(np.asarray(across.center[:2], float) - c0, v))
+            self.note("host_across", pole=c.as_dict(), wrist=across.as_dict(), shift_mm=round(1e3 * d, 1))
+            c0 = c0 + v * d
+        cw = c0 + u * float(h["along"]) + v * float(h.get("across", 0.0))
         fit = dict(self.rc["fit"])
         m0 = list(fit["mouth"])
         w0 = self.to_world(m0)
@@ -91,6 +102,9 @@ class Insert(InsertFit):
                 cand = [x for x in cs if abs(x.major - L) < 0.005 and abs(x.minor - W) < 0.005]
                 if cand:
                     return max(cand, key=lambda q_: q_.cells)
+                wide = [x for x in cs if abs(x.minor - W) < 0.005 and L - 0.03 < x.major < L + 0.005]
+                if wide and self.rc.get("host_across_from_wrist"):
+                    return ("across", max(wide, key=lambda q_: q_.cells))
                 self.note("host_wrist", ok=False, seen=[x.as_dict() for x in cs[:4]])
                 return None
         except Exception as e:   # noqa: BLE001

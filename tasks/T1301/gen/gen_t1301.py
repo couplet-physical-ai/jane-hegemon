@@ -427,6 +427,7 @@ def main(argv=None) -> int:
                 c["place"]["drop_clear"] = 0.016
                 c["fit"].update({"approach_m": 0.016, "enter_m": -0.001})
                 c["host"]["size"] = [gt_["size"][0], gt_["size"][1]]
+                c["host_across_from_wrist"] = True
         st.append({"name": "guide_off", "routine": "tasks.kit.routine:PickPlace", "cfg": {
             "target": gt_, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.045, 0.072], "surface_z": g_on},
             "place": {"center": GUIDE_REST, "half": [0.002, 0.002], "surface_z": g_rest, "drop_clear": 0.003,
