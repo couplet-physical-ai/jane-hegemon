@@ -6198,7 +6198,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.062, 0.062, 0.0006)
-                double3 xformOp:translate = (0.42, 0.3, 0.7863)
+                double3 xformOp:translate = (0.43, 0.3, 0.7863)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -6221,7 +6221,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.054, 0.054, 0.0007)
-                double3 xformOp:translate = (0.42, 0.3, 0.7864)
+                double3 xformOp:translate = (0.43, 0.3, 0.7864)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -6244,7 +6244,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.003, 0.008, 0.0008)
-                double3 xformOp:translate = (0.394, 0.294, 0.7866)
+                double3 xformOp:translate = (0.404, 0.294, 0.7866)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -6267,7 +6267,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.003, 0.008, 0.0008)
-                double3 xformOp:translate = (0.394, 0.3, 0.7866)
+                double3 xformOp:translate = (0.404, 0.3, 0.7866)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
 
@@ -6290,7 +6290,7 @@ def Xform "World"
                 uniform token subdivisionScheme = "none"
                 quatf xformOp:orient = (1, 0, 0, 0)
                 float3 xformOp:scale = (0.003, 0.008, 0.0008)
-                double3 xformOp:translate = (0.394, 0.306, 0.7866)
+                double3 xformOp:translate = (0.404, 0.306, 0.7866)
                 uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
             }
         }
