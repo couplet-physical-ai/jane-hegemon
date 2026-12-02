@@ -33,3 +33,9 @@ A family score measures Jane's decisions and recoveries on top of a scripted mot
 
 - **Era-1 line** (pick-and-place only, the 38 retained scenarios): K 0.908; lineage 11's champion on the same 38 scenarios: K 0.947.
 <!-- /lineages.py: first-time -->
+
+<!-- lineages.py: verdicts -->
+## Generations (updated every generation by the driver)
+
+- gen 1: champion retained (best ΔO +0.004)
+<!-- /lineages.py: verdicts -->
