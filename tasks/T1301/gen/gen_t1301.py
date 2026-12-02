@@ -74,7 +74,10 @@ PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 # +.05 to S12, +.04 to S14). "One probe 6-10 mm proud at boot" was dropped: nothing in rigid PhysX holds a proud probe
 # at 0.75 mm clearance (q1 K3 +16: authored 7 mm proud, it slid to 1.9 mm proud and wedged during the paused boot).
 # Insertion moves to its own single-stage tier-A package. GUIDE = True is the guide-plate design (kept for that work)
-INSTRUMENTED = os.environ.get("T1301_VARIANT", "instrumented") != "guide"
+# TIME BOX 10:03Z Dec 2: S5 AS DESIGNED KEPT (k10 K3 +16 / +17: 3 of 3 probes seated through the plate on both seeds,
+# after fix rounds 1 (aim at the perceived mouth) and 2 (held 16 mm in by the hub)): the default build is the guide
+# design; T1301_VARIANT=instrumented builds the (not taken) fallback
+INSTRUMENTED = os.environ.get("T1301_VARIANT", "guide") == "instrumented"
 GUIDE = not INSTRUMENTED
 GUIDE_REST = [0.235, -0.245]
 GUIDE_HOLDER_H = 0.045
