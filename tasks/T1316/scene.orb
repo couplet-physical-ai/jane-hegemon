@@ -436,7 +436,7 @@ part "tag_go" {
   mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
   visual "box" { size = [0.0300, 0.0220, 0.0450] m at = [0.0000, 0.0000, 0.0000] m color = "#f2f1ec" }   # tag (ABS)
   collision "box" { size = [0.0300, 0.0220, 0.0450] m at = [0.0000, 0.0000, 0.0000] m }
-  visual "box" { size = [0.0300, 0.0228, 0.0120] m at = [0.0000, 0.0000, 0.0165] m color = "#2f8a3e" }   # colour band
+  visual "box" { size = [0.0304, 0.0228, 0.0120] m at = [0.0000, 0.0000, 0.0167] m color = "#2f8a3e" }   # colour band (look skin: 0.2 mm proud of the carton faces so it reads over them)
 }
 
 # tag_nogo: value tag (NO-GO)
@@ -445,7 +445,7 @@ part "tag_nogo" {
   mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
   visual "box" { size = [0.0300, 0.0220, 0.0450] m at = [0.0000, 0.0000, 0.0000] m color = "#f2f1ec" }   # tag (ABS)
   collision "box" { size = [0.0300, 0.0220, 0.0450] m at = [0.0000, 0.0000, 0.0000] m }
-  visual "box" { size = [0.0300, 0.0228, 0.0120] m at = [0.0000, 0.0000, 0.0165] m color = "#b8322a" }   # colour band
+  visual "box" { size = [0.0304, 0.0228, 0.0120] m at = [0.0000, 0.0000, 0.0167] m color = "#b8322a" }   # colour band (look skin: 0.2 mm proud of the carton faces so it reads over them)
 }
 
 # old_tag: last job's record tag (55 mm)
@@ -454,7 +454,7 @@ part "old_tag" {
   mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
   visual "box" { size = [0.0300, 0.0220, 0.0550] m at = [0.0000, 0.0000, 0.0000] m color = "#f2f1ec" }   # tag (ABS)
   collision "box" { size = [0.0300, 0.0220, 0.0550] m at = [0.0000, 0.0000, 0.0000] m }
-  visual "box" { size = [0.0300, 0.0228, 0.0120] m at = [0.0000, 0.0000, 0.0215] m color = "#d9a21b" }   # colour band
+  visual "box" { size = [0.0304, 0.0228, 0.0120] m at = [0.0000, 0.0000, 0.0217] m color = "#d9a21b" }   # colour band (look skin: 0.2 mm proud of the carton faces so it reads over them)
 }
 
 fn t1316_scene() -> scene {

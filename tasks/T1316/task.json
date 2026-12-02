@@ -22,7 +22,7 @@
  "family": 8,
  "l13_family": "F30-A",
  "title": "Record and bin by value: the value tag of each cube's traveler card into its record slot, then the cube to PASS or FAIL",
- "setting": "Materials test lab, results bench: two gauged refractory cubes, each boxed in a printed kraft sample carton, on a numbered result pad with a printed traveler card behind each (green field = GO, red field = NO-GO), a kraft board record rack with printed slot numbers holding a GO and a NO-GO value tag (small printed board record cartons, green and red bands), and two kraft corrugated trays labelled PASS (green) and FAIL (red).",
+ "setting": "Materials test lab, results bench: two gauged refractory cubes, each boxed in a printed kraft sample carton, on a numbered result pad with a printed traveler card behind each (green field = GO, red field = NO-GO), a kraft board record rack with printed slot numbers holding a GO and a NO-GO value tag (small printed board record cartons, green and red bands), and two kraft board trays labelled PASS (green) and FAIL (red).",
  "objects": [
   "cube_1: 50 mm refractory test cube boxed in a printed kraft sample carton of the same 50 mm size, blue job tag 1 on its lid",
   "cube_2: 50 mm refractory test cube boxed in a printed kraft sample carton of the same 50 mm size, blue job tag 2 on its lid",
@@ -32,8 +32,8 @@
   "tag_nogo: NO-GO value tag, a small printed board record carton (30 x 22 x 45 mm) with a red band",
   "(v:stale) old_tag: the last job's record tag, a printed board record carton (30 x 22 x 55 mm) with an amber band",
   "record_board: kraft board record rack, 4 slots with printed slot numbers",
-  "pass_tray: PASS tray, kraft corrugated board with a green label",
-  "fail_tray: FAIL tray, kraft corrugated board with a red label"
+  "pass_tray: PASS tray, kraft board with a green label",
+  "fail_tray: FAIL tray, kraft board with a red label"
  ],
  "goal": "Each cube's record slot holds the value tag its card shows, and each cube is in the tray its value calls for.",
  "work_order": "Materials test lab, results bench: the traveler card behind each boxed cube on the result pad shows its gauge result (green field GO, red field NO-GO). Record it: put the value tag of that colour in the cube's record slot on the record rack (cube 1's record is slot 3, cube 2's is slot 4). Then put each GO cube in the PASS tray (green label) and each NO-GO cube in the FAIL tray (red label). Record cube 2 first; an old record still in a record slot goes back into the rack's slot 2, emptied by then.",
@@ -759,9 +759,9 @@
  "dressing_local": true,
  "dressing_level": 4,
  "scene_sha256": {
-  "mjcf": "d6ac1cc55ea4a64b88401f88c1af76adbf55c23d932c656493663cdb7676828f",
-  "usd": "164b6a2d70b38e09420bf814eb41239a89b92e0164ad59beb2d50f9119790867",
-  "isaac": "5039e84638340b3df4e0b2630f600da81922250585eda326d829727b20a78be1",
+  "mjcf": "bc350a0cc87e07ad44718d37f672378d8eb9e83921a30ea4c648ae4459b9faad",
+  "usd": "27cb29336f4aa4699f1437c5fbf11fa6579dc9acc6779e7249c5d3a1da88ac62",
+  "isaac": "a011acb15565caeb2f785bc52a51aad3472b691b2370ac53e56f3a9b888c1b2c",
   "realism": "b47b858c1886c0723df3111a6b344164fca39554d280f971f96e93ec0b6b8939",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "9a2f0fb988f7267dd6df8185c6e5354a300a29e6e2c7207e896ff697ccb06245",
@@ -776,5 +776,23 @@
    "light",
    "meshes"
   ]
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 40,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "kit_sha": "f01e9d91bed51c73",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T1316/20261202T1421Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-12-02T14:28Z"
  }
 }
