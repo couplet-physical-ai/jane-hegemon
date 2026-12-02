@@ -3581,12 +3581,13 @@ def Xform "World"
             }
 
             def Cube "collision_162" (
-                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI"]
+                prepend apiSchemas = ["MaterialBindingAPI", "PhysicsCollisionAPI", "PhysxCollisionAPI"]
             )
             {
                 rel material:binding:physics = </World/SettingLooks/phys_stock_rack> (
                     bindMaterialAs = "weakerThanDescendants"
                 )
+                custom float physxCollision:contactOffset = 0.0015
                 uniform token purpose = "guide"
                 double size = 1
                 quatf xformOp:orient = (0.999205, -0.0398702, 0, 0)
@@ -7122,7 +7123,7 @@ def Xform "World"
             float physics:mass = 0.0504
             quatf physics:principalAxes = (0.790711, -0.569912, 0.181356, -0.130714)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.425, -0.045, 0.801)
+            double3 xformOp:translate = (0.42, -0.045, 0.801)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
@@ -7253,7 +7254,7 @@ def Xform "World"
             float physics:mass = 0.0504
             quatf physics:principalAxes = (0.790711, -0.569912, 0.181356, -0.130714)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.46, -0.05, 0.801)
+            double3 xformOp:translate = (0.46, -0.045, 0.801)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
@@ -7384,7 +7385,7 @@ def Xform "World"
             float physics:mass = 0.0504
             quatf physics:principalAxes = (0.790711, -0.569912, 0.181356, -0.130714)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.495, -0.045, 0.801)
+            double3 xformOp:translate = (0.5, -0.045, 0.801)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
@@ -7515,7 +7516,7 @@ def Xform "World"
             float physics:mass = 0.0504
             quatf physics:principalAxes = (0.790711, -0.569912, 0.181356, -0.130714)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.43, -0.09, 0.801)
+            double3 xformOp:translate = (0.42, -0.093, 0.801)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
@@ -7646,7 +7647,7 @@ def Xform "World"
             float physics:mass = 0.0504
             quatf physics:principalAxes = (0.790711, -0.569912, 0.181356, -0.130714)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.465, -0.085, 0.801)
+            double3 xformOp:translate = (0.46, -0.093, 0.801)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
@@ -7777,7 +7778,7 @@ def Xform "World"
             float physics:mass = 0.0504
             quatf physics:principalAxes = (0.790711, -0.569912, 0.181356, -0.130714)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.5, -0.095, 0.801)
+            double3 xformOp:translate = (0.5, -0.093, 0.801)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
