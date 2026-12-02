@@ -40,6 +40,13 @@ class Cells(unittest.TestCase):
             DC.cells(exam(reps=17))
         self.assertFalse(DC.on(json.loads((REPO / "pack/exams/lineage-12.json").read_text())))
 
+    def test_reps_rule_is_toplines(self):
+        from stage import toplines as TL
+        for e in (exam(reps=6), exam(reps=4, regression={"scenarios": ["T1350/v:lat20/reg"], "reps": 8}), exam()):
+            for sc in DC.scenarios(e):
+                self.assertEqual(DC.reps(e, sc), TL.dyn_reps(e, sc), sc)
+                self.assertTrue(TL.is_dyn(sc, e))
+
     def test_specs(self):
         sp = DC.specs(exam(reps=2), DS.reflex_library("jhlib_00ff00ff"))
         self.assertEqual(len(sp), 6)
