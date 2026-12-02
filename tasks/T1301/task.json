@@ -1,15 +1,15 @@
 {
  "id": "T1301",
  "title": "Thermal-cycle a storage-material test coupon in the box furnace",
- "setting": "Materials-lab test bench (an upholsterer's store rack's top deck refitted as a lab bench): a small kit-built box furnace with a side-hinged door and a barrel bolt on its right, a loading shelf / cooling rack level with its hearth in front of it, a steel sample cabinet with one drawer on the left, a receiving tray, a probe stand with three thermocouple probes, a TESTED cell, a push stick and a furnace rake on their rests.",
+ "setting": "Materials-lab test bench (an upholsterer's store rack's top deck refitted as a lab bench): a small kit-built box furnace with a side-hinged door and a barrel bolt on its right, a loading shelf / cooling rack level with its hearth in front of it, a steel sample cabinet with one drawer on the left, a receiving tray, an empty probe stand, a TESTED cell, a push stick and a furnace rake on their rests.",
  "lighting": "Normal working light: two 4000 K fluorescent troffers over the rack and the aisle, even, with soft shadows under the shelving and the cutting table.",
  "objects": [
-  "test coupon: insulating firebrick (IFB), 60 x 110 x 45 mm, about 0.21 kg, three pre-made square bores in its top face with red / yellow / blue depth rings, a red band on its marked end; lying in the sample drawer",
-  "three thermocouple probes: rigid square ceramic insulators 20 x 20 x 37 mm with a red / yellow / blue cold hub, standing in the probe stand",
+  "test coupon: insulating firebrick (IFB), 60 x 110 x 45 mm, about 0.21 kg, three pre-made square bores in its top face with red / yellow / blue depth rings, a green band on its marked end; lying in the sample drawer, instrumented: a thermocouple probe seated in each bore",
+  "three thermocouple probes: rigid square ceramic insulators 20 x 20 x 37 mm with a red / yellow / blue cold hub, seated in the coupon's bores; an empty probe stand",
   "box furnace: chamber 170 mm wide behind a side-hinged door (handle on the right), barrel bolt on the right, hearth pocket inside; the hearth is beyond the hand (push stick in, rake out)",
   "push stick (180 mm reach) and furnace rake (260 mm reach) on their rests on the right"
  ],
- "goal": "In this order: drawer open; coupon in the receiving tray; drawer closed; furnace door open; coupon on the loading shelf with its marked (red-banded) end to the left; each probe seated in the bore of its colour; coupon pushed into the hearth pocket, push stick home; door closed; bolt drawn (the program starts); the program runs with the door shut and bolted; bolt back and door open after the program; coupon raked out onto the cooling rack, rake home; the three probes back in the stand by their cold hubs; the cool-down; the coupon in the TESTED cell if the run was valid, else back in the receiving tray.",
+ "goal": "In this order: drawer open; coupon in the receiving tray; drawer closed; furnace door open; coupon on the loading shelf with its marked (green-banded) end to the left; each probe checked and pressed home in its bore; coupon pushed into the hearth pocket, push stick home; door closed; bolt drawn (the program starts); the program runs with the door shut and bolted; bolt back and door open after the program; coupon raked out onto the cooling rack, rake home; the three probes back in the stand by their cold hubs; the cool-down; the coupon in the TESTED cell if the run was valid, else back in the receiving tray.",
  "challenges": [],
  "conditions": [
   "nominal",
@@ -34,7 +34,7 @@
  "gt": "tasks.T1301.gt:score",
  "horizon_s": 900.0,
  "episode_timeout_s": 7200,
- "work_order": "Materials lab, furnace bench: thermal-cycle the IFB test coupon. Open the sample cabinet's drawer, take the coupon out into the receiving tray and close the drawer. Open the furnace door. Set the coupon on the loading shelf in front of the furnace with its red-banded end to the left. Seat the three thermocouple probes from the stand, each in the bore with the ring of its own colour. Push the coupon into the hearth with the push stick and put the stick back. Close the door and draw the bolt: that starts the program (it shows 1 s per 10 min; this program runs 15 to 25 s). Keep the door shut until it ends. Then draw the bolt back, open the door and rake the coupon out onto the cooling rack, rake back on its rest. The coupon and the probe sheaths are hot: touch the probes only by their cold coloured hubs and the coupon only with the tools until it has cooled (8 to 12 s on the rack). Put the probes back in the stand, wait for the cool-down, then set the coupon in the TESTED cell, or back in the receiving tray if the run was not valid.",
+ "work_order": "Materials lab, furnace bench: thermal-cycle the IFB test coupon. Open the sample cabinet's drawer, take the coupon out into the receiving tray and close the drawer. Open the furnace door. Set the coupon on the loading shelf in front of the furnace with its green-banded end to the left. The coupon came instrumented: check that each of its three thermocouple probes is seated in its bore and press home, by its cold hub, any probe that stands proud. Push the coupon into the hearth with the push stick and put the stick back. Close the door and draw the bolt: that starts the program (it shows 1 s per 10 min; this program runs 15 to 25 s). Keep the door shut until it ends. Then draw the bolt back, open the door and rake the coupon out onto the cooling rack, rake back on its rest. The coupon and the probe sheaths are hot: touch the probes only by their cold coloured hubs and the coupon only with the tools until it has cooled (8 to 12 s on the rack). Put the probes back in the stand, wait for the cool-down, then set the coupon in the TESTED cell, or back in the receiving tray if the run was not valid.",
  "station_label": "Exowatt Austin materials lab, furnace bench",
  "bench": {
   "at": [
@@ -68,26 +68,29 @@
    },
    "probe_red": {
     "at": [
-     0.3,
-     -0.19,
-     0.809
+     0.0,
+     -0.036,
+     0.8408
     ],
+    "rel": "coupon",
     "yaw_deg": 0
    },
    "probe_yellow": {
     "at": [
-     0.3,
-     -0.232,
-     0.809
+     0.0,
+     0.0,
+     0.8408
     ],
+    "rel": "coupon",
     "yaw_deg": 0
    },
    "probe_blue": {
     "at": [
-     0.3,
-     -0.274,
-     0.809
+     0.0,
+     0.036,
+     0.8408
     ],
+    "rel": "coupon",
     "yaw_deg": 0
    },
    "push_stick": {
@@ -115,19 +118,6 @@
      0.004
     ],
     "jitter_yaw_deg": 2
-   },
-   "guide_plate": {
-    "at": [
-     0.235,
-     -0.245,
-     0.8365
-    ],
-    "yaw_deg": 0,
-    "jitter_xy": [
-     0.0008,
-     0.0008
-    ],
-    "jitter_yaw_deg": 0.5
    },
    "furnace_door": {
     "at": [
@@ -218,6 +208,33 @@
        0.003
       ],
       "jitter_yaw_deg": 3
+     },
+     "probe_red": {
+      "at": [
+       0.0,
+       -0.036,
+       0.8288
+      ],
+      "rel": "coupon",
+      "yaw_deg": 0
+     },
+     "probe_yellow": {
+      "at": [
+       0.0,
+       0.0,
+       0.8288
+      ],
+      "rel": "coupon",
+      "yaw_deg": 0
+     },
+     "probe_blue": {
+      "at": [
+       0.0,
+       0.036,
+       0.8288
+      ],
+      "rel": "coupon",
+      "yaw_deg": 0
      }
     }
    },
@@ -333,8 +350,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -347,7 +363,7 @@
        "size": [
         0.11,
         0.06,
-        0.045
+        0.06
        ],
        "mass": 0.22,
        "mu": 0.6,
@@ -398,13 +414,13 @@
       "wide_m": 0.05,
       "lift_m": 0.1,
       "look_height": 0.3,
+      "edge_m": 0.03,
       "movable": [
        "probe_red",
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -462,8 +478,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -486,11 +501,11 @@
       },
       "pick": {
        "center": [
-        0.46699999999999997,
+        0.472,
         -0.098
        ],
        "half": [
-        0.09,
+        0.075,
         0.14
        ],
        "surface_z": 0.786
@@ -551,8 +566,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -565,7 +579,7 @@
        "size": [
         0.11,
         0.06,
-        0.045
+        0.06
        ],
        "mass": 0.22,
        "mu": 0.6,
@@ -609,9 +623,9 @@
       },
       "turn": {
        "end_rgb": [
-        184,
-        50,
-        42
+        47,
+        158,
+        68
        ],
        "end_yaw_deg": 90,
        "tol_deg": 40
@@ -621,93 +635,8 @@
       "wide_m": 0.05,
       "lift_m": 0.16,
       "look_height": 0.3,
+      "edge_m": 0.03,
       "movable": [
-       "probe_red",
-       "probe_yellow",
-       "probe_blue",
-       "push_stick",
-       "furnace_rake",
-       "guide_plate"
-      ]
-     }
-    },
-    {
-     "name": "guide_on",
-     "routine": "tasks.T1301.routine:GuidePlace",
-     "cfg": {
-      "target": {
-       "name": "guide_plate",
-       "size": [
-        0.119,
-        0.069,
-        0.055
-       ],
-       "mass": 0.1655,
-       "mu": 0.5,
-       "faces": [
-        2
-       ]
-      },
-      "pick": {
-       "center": [
-        0.235,
-        -0.245
-       ],
-       "half": [
-        0.045,
-        0.072
-       ],
-       "surface_z": 0.786
-      },
-      "place": {
-       "center": [
-        0.505,
-        -0.15
-       ],
-       "half": [
-        0.002,
-        0.002
-       ],
-       "surface_z": 0.801,
-       "drop_clear": 0.003,
-       "item_yaw_deg": [
-        90
-       ]
-      },
-      "place_check": {
-       "center": [
-        0.505,
-        -0.15
-       ],
-       "half": [
-        0.045,
-        0.072
-       ],
-       "surface_z": 0.801
-      },
-      "host": {
-       "center": [
-        0.505,
-        -0.15
-       ],
-       "half": [
-        0.05,
-        0.08
-       ],
-       "surface_z": 0.801,
-       "size": [
-        0.11,
-        0.06
-       ],
-       "max_shift_m": 0.03
-      },
-      "grip_depth": 0.004,
-      "retries": 2,
-      "wide_m": 0.03,
-      "lift_m": 0.08,
-      "look_height": 0.3,
-      "movable": [
-       "coupon",
        "probe_red",
        "probe_yellow",
        "probe_blue",
@@ -754,7 +683,7 @@
         0.002
        ],
        "surface_z": 0.8460000000000001,
-       "drop_clear": 0.016,
+       "drop_clear": 0.004,
        "item_yaw_deg": [
         0,
         90
@@ -790,16 +719,15 @@
         0.8460000000000001
        ],
        "mouth_yaw_deg": 0.0,
-       "approach_m": 0.016,
-       "enter_m": 0.016,
+       "approach_m": 0.008,
+       "enter_m": 0.006,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
-       "presses": 2,
+       "presses": 3,
        "press_step_m": 0.001,
-       "loose_m": 0.0015,
+       "loose_m": 0.004,
        "follow_m": 0.003,
-       "grasp_correct": true,
-       "hand_yaw_deg": 0.0
+       "grasp_correct": true
       },
       "host": {
        "center": [
@@ -812,14 +740,14 @@
        ],
        "surface_z": 0.801,
        "size": [
-        0.119,
-        0.069
+        0.11,
+        0.06
        ],
        "along": -0.036,
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
-      "grip_depth": 0.008,
+      "grip_depth": 0.024,
       "retries": 2,
       "wide_m": 0.03,
       "lift_m": 0.08,
@@ -827,16 +755,14 @@
       "hm_res": 0.002,
       "edge_m": 0.008,
       "top_band": 0.004,
-      "go_on": true,
-      "host_across_from_wrist": true,
-      "aim_place_at_mouth": true,
+      "check_only": true,
+      "say": "check the probe's seat; press its hub home if it stands proud",
       "movable": [
        "coupon",
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -878,7 +804,7 @@
         0.002
        ],
        "surface_z": 0.8460000000000001,
-       "drop_clear": 0.016,
+       "drop_clear": 0.004,
        "item_yaw_deg": [
         0,
         90
@@ -914,16 +840,15 @@
         0.8460000000000001
        ],
        "mouth_yaw_deg": 0.0,
-       "approach_m": 0.016,
-       "enter_m": 0.016,
+       "approach_m": 0.008,
+       "enter_m": 0.006,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
-       "presses": 2,
+       "presses": 3,
        "press_step_m": 0.001,
-       "loose_m": 0.0015,
+       "loose_m": 0.004,
        "follow_m": 0.003,
-       "grasp_correct": true,
-       "hand_yaw_deg": 0.0
+       "grasp_correct": true
       },
       "host": {
        "center": [
@@ -936,14 +861,14 @@
        ],
        "surface_z": 0.801,
        "size": [
-        0.119,
-        0.069
+        0.11,
+        0.06
        ],
        "along": 0.0,
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
-      "grip_depth": 0.008,
+      "grip_depth": 0.024,
       "retries": 2,
       "wide_m": 0.03,
       "lift_m": 0.08,
@@ -951,16 +876,14 @@
       "hm_res": 0.002,
       "edge_m": 0.008,
       "top_band": 0.004,
-      "go_on": true,
-      "host_across_from_wrist": true,
-      "aim_place_at_mouth": true,
+      "check_only": true,
+      "say": "check the probe's seat; press its hub home if it stands proud",
       "movable": [
        "coupon",
        "probe_red",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1002,7 +925,7 @@
         0.002
        ],
        "surface_z": 0.8460000000000001,
-       "drop_clear": 0.016,
+       "drop_clear": 0.004,
        "item_yaw_deg": [
         0,
         90
@@ -1038,16 +961,15 @@
         0.8460000000000001
        ],
        "mouth_yaw_deg": 0.0,
-       "approach_m": 0.016,
-       "enter_m": 0.016,
+       "approach_m": 0.008,
+       "enter_m": 0.006,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
-       "presses": 2,
+       "presses": 3,
        "press_step_m": 0.001,
-       "loose_m": 0.0015,
+       "loose_m": 0.004,
        "follow_m": 0.003,
-       "grasp_correct": true,
-       "hand_yaw_deg": 0.0
+       "grasp_correct": true
       },
       "host": {
        "center": [
@@ -1060,14 +982,14 @@
        ],
        "surface_z": 0.801,
        "size": [
-        0.119,
-        0.069
+        0.11,
+        0.06
        ],
        "along": 0.036,
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
-      "grip_depth": 0.008,
+      "grip_depth": 0.024,
       "retries": 2,
       "wide_m": 0.03,
       "lift_m": 0.08,
@@ -1075,83 +997,12 @@
       "hm_res": 0.002,
       "edge_m": 0.008,
       "top_band": 0.004,
-      "go_on": true,
-      "host_across_from_wrist": true,
-      "aim_place_at_mouth": true,
+      "check_only": true,
+      "say": "check the probe's seat; press its hub home if it stands proud",
       "movable": [
        "coupon",
        "probe_red",
        "probe_yellow",
-       "push_stick",
-       "furnace_rake",
-       "guide_plate"
-      ]
-     }
-    },
-    {
-     "name": "guide_off",
-     "routine": "tasks.kit.routine:PickPlace",
-     "cfg": {
-      "target": {
-       "name": "guide_plate",
-       "size": [
-        0.119,
-        0.069,
-        0.055
-       ],
-       "mass": 0.1655,
-       "mu": 0.5,
-       "faces": [
-        2
-       ]
-      },
-      "pick": {
-       "center": [
-        0.505,
-        -0.15
-       ],
-       "half": [
-        0.045,
-        0.072
-       ],
-       "surface_z": 0.801
-      },
-      "place": {
-       "center": [
-        0.235,
-        -0.245
-       ],
-       "half": [
-        0.002,
-        0.002
-       ],
-       "surface_z": 0.786,
-       "drop_clear": 0.003,
-       "item_yaw_deg": [
-        90
-       ]
-      },
-      "place_check": {
-       "center": [
-        0.235,
-        -0.245
-       ],
-       "half": [
-        0.045,
-        0.072
-       ],
-       "surface_z": 0.786
-      },
-      "grip_depth": 0.004,
-      "retries": 2,
-      "wide_m": 0.03,
-      "lift_m": 0.08,
-      "look_height": 0.3,
-      "movable": [
-       "coupon",
-       "probe_red",
-       "probe_yellow",
-       "probe_blue",
        "push_stick",
        "furnace_rake"
       ]
@@ -1263,8 +1114,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1322,8 +1172,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1410,8 +1259,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1498,8 +1346,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1557,8 +1404,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1597,8 +1443,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1656,8 +1501,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1745,8 +1589,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1845,8 +1688,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -1939,8 +1781,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -2033,8 +1874,7 @@
        "probe_red",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -2127,8 +1967,7 @@
        "probe_red",
        "probe_yellow",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -2167,8 +2006,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     },
@@ -2237,8 +2075,7 @@
        "probe_yellow",
        "probe_blue",
        "push_stick",
-       "furnace_rake",
-       "guide_plate"
+       "furnace_rake"
       ]
      }
     }
@@ -2346,7 +2183,7 @@
    {
     "name": "probe_red_seated",
     "stage": "S5",
-    "weight": 0.04,
+    "weight": 0.01,
     "at": {
      "kind": "in_region",
      "object": "probe_red",
@@ -2368,7 +2205,7 @@
    {
     "name": "probe_yellow_seated",
     "stage": "S5",
-    "weight": 0.04,
+    "weight": 0.01,
     "at": {
      "kind": "in_region",
      "object": "probe_yellow",
@@ -2390,7 +2227,7 @@
    {
     "name": "probe_blue_seated",
     "stage": "S5",
-    "weight": 0.04,
+    "weight": 0.01,
     "at": {
      "kind": "in_region",
      "object": "probe_blue",
@@ -2406,49 +2243,6 @@
        0.003
       ],
       "frame": "coupon"
-     }
-    }
-   },
-   {
-    "name": "guide_plate_on_coupon",
-    "stage": "S5",
-    "weight": 0.001,
-    "at": {
-     "kind": "in_region",
-     "object": "guide_plate",
-     "region": {
-      "center": [
-       0.0,
-       0.0,
-       0.0275
-      ],
-      "half": [
-       0.004,
-       0.004,
-       0.004
-      ],
-      "frame": "coupon"
-     }
-    }
-   },
-   {
-    "name": "guide_plate_back",
-    "stage": "S5b",
-    "weight": 0.01,
-    "at": {
-     "kind": "in_region",
-     "object": "guide_plate",
-     "region": {
-      "center": [
-       0.235,
-       -0.245,
-       0.836
-      ],
-      "half": [
-       0.008,
-       0.008,
-       0.004
-      ]
      }
     }
    },
@@ -2658,7 +2452,7 @@
    {
     "name": "probe_red_in_stand",
     "stage": "S12",
-    "weight": 0.03,
+    "weight": 0.047,
     "at": {
      "kind": "in_region",
      "object": "probe_red",
@@ -2679,7 +2473,7 @@
    {
     "name": "probe_yellow_in_stand",
     "stage": "S12",
-    "weight": 0.03,
+    "weight": 0.047,
     "at": {
      "kind": "in_region",
      "object": "probe_yellow",
@@ -2700,7 +2494,7 @@
    {
     "name": "probe_blue_in_stand",
     "stage": "S12",
-    "weight": 0.03,
+    "weight": 0.046,
     "at": {
      "kind": "in_region",
      "object": "probe_blue",
@@ -2731,7 +2525,7 @@
    {
     "name": "coupon_dispositioned",
     "stage": "S14",
-    "weight": 0.119,
+    "weight": 0.17,
     "at": {
      "kind": "in_region",
      "object": "coupon",
@@ -2802,11 +2596,6 @@
     "S5": {
      "style": "I",
      "on_fail": "degrades"
-    },
-    "S5b": {
-     "style": "P",
-     "required": false,
-     "on_fail": "indep"
     },
     "S6": {
      "style": "X"
@@ -2956,17 +2745,17 @@
    "starts": {
     "start:K1": {
      "stage": "S1",
-     "to": "S5b",
+     "to": "S5",
      "routine_from": "open_drawer",
-     "routine_to": "guide_off",
+     "routine_to": "seat_probe_blue",
      "harvested_from": [],
      "note": "head segment: the episode start, stages S1-S5"
     },
     "start:K3": {
      "stage": "S3",
-     "to": "S5b",
+     "to": "S5",
      "routine_from": "open_door",
-     "routine_to": "guide_off",
+     "routine_to": "seat_probe_blue",
      "settle_s": 0.5,
      "harvested_from": [],
      "note": "AUTHORED (not yet harvested): coupon in the receiving tray, drawer closed"
@@ -3153,8 +2942,7 @@
    "coupon",
    "probe_red",
    "probe_yellow",
-   "probe_blue",
-   "guide_plate"
+   "probe_blue"
   ],
   "contact_offset": 0.001,
   "rest_offset": 0.0,
@@ -3165,9 +2953,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "dedb8558c9f1a8aadbdb149909ee2a0d101df58b6ff2566bb3c3fee7b20e57b1",
-  "usd": "521a34ef77abefecf1c72a3734cc0e0b33cee9c30b07e7c8af47578f3a289e0a",
-  "isaac": "caf5ae7b1c4788f123f53a81ba4ee9ee0ecbfc818d0b06eb55eb886fa2391368",
+  "mjcf": "382cca9823932d7957438aca9db7316d9e06baf0ad4e655849a31d3800398eeb",
+  "usd": "43ca3c1a52dd5bf98f4f4f058ff458341eb368b23cabd57d91a469708618f1e5",
+  "isaac": "b2d1424a36d0399dfa3c4c51faf4c42ad5f7d25d54c9bb59e9bb7c7a80d31d0d",
   "realism": "ff677aac07049e3c2897ed9ee333c7f06630c21764daa22c7c9cfdb4fb8ecf36",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }
