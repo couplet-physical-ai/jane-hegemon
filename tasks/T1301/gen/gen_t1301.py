@@ -33,10 +33,11 @@ BAND = "#b8322a"                               # the marked end's band (blue) on
 TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both arms
 STAND = [[0.30, -0.19], [0.30, -0.232], [0.30, -0.274]]   # probe stand cells (red, yellow, blue), 42 mm pitch
 TESTED_C = [0.395, -0.245]                      # TESTED cell, coupon long axis along x
-# the push stick: 140 mm reach, rest x 0.355 (its foot at x 0.325-0.355 on the deck, whose front edge is at x 0.32;
-# its head at x 0.495, clear of the bolt knob's x 0.511). With 180 mm from x 0.40 its head overlapped the bolt's back
-# plate within the layout jitter (x3 K6 seed 17 tipped at t 0.5 s); at x 0.31 its foot was off the deck's edge (x5)
-PUSH_REST = [0.355, -0.33]
+# the push stick (180 mm reach) rests at x 0.40 with its head 55 mm tall: at 70 mm its head (x 0.58) reached the bolt's
+# back plate and rod (from 69 mm up) within the layout jitter (x3 K6 seed 17 tipped at t 0.5 s; K10 rows: on the floor);
+# a shorter stick from x 0.355 moved the coupon only 9 mm (x6), and from x 0.31 its foot was off the deck (front edge
+# x 0.32, x5). 55 mm still pushes the 45 mm coupon square
+PUSH_REST = [0.40, -0.33]
 # the two tool rests 10 cm apart (they were 7.5): x1 rows showed the tools knocking each other (K10 rows: the push
 # stick, never used there, ended on the floor; K6: the rake moved onto the push stick's rest); reach12 clears both
 RAKE_REST = [0.40, -0.42]
@@ -138,7 +139,7 @@ def main(argv=None) -> int:
     coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1,
                                 lead_in=True, clearance=FIT_CLR, chamfer=FIT_CH)   # the kit pin-in-jig socket per bore
     probes = {f"probe_{h['ring']}": MP.probe(f"probe_{h['ring']}", hub_color=MP.RING[h["ring"]], **PROBE) for h in HOLES}
-    push = rake(reach=0.14, head_w=0.11, head_h=0.07, head_t=0.006, tines=False, grip_color="#2f5f8a")
+    push = rake(reach=0.18, head_w=0.11, head_h=0.055, head_t=0.006, tines=False, grip_color="#2f5f8a")
     # a flat hoe blade (tines landed on the coupon); its shaft 90 mm up: at 70 mm it cleared the seated probes' hubs (57 mm)
     # by 13 mm only and the probes were knocked off the coupon on the pull (x1 K10 seed 17, and 3 K10 rows before)
     rk = rake(reach=0.26, head_w=0.10, head_h=0.09, head_t=0.006, tines=False)
@@ -214,7 +215,7 @@ def main(argv=None) -> int:
                     "blue cold hub, standing in the probe stand",
                     "box furnace: chamber 170 mm wide behind a side-hinged door (handle on the right), barrel bolt on "
                     "the right, hearth pocket inside; the hearth is beyond the hand (push stick in, rake out)",
-                    "push stick (140 mm reach) and furnace rake (260 mm reach) on their rests on the right"],
+                    "push stick (180 mm reach) and furnace rake (260 mm reach) on their rests on the right"],
         "goal": "In this order: drawer open; coupon in the receiving tray; drawer closed; furnace door open; coupon on "
                 "the loading shelf with its marked (red-banded) end to the left; each probe seated in the bore of its colour; "
                 "coupon pushed into the hearth pocket, push stick home; door closed; bolt drawn (the program starts); "
@@ -331,7 +332,7 @@ def main(argv=None) -> int:
         "place": {"center": [HEARTH_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": hearth_z},
         "tool": {"name": "push_stick", "mode": "push", "home": {"center": PUSH_REST, "half": [0.05, 0.05], "surface_z": DECK,
                                                                "yaw_deg": 0},
-                 "post": push["post"], "reach": 0.14, "head_t": 0.006, "head_w": 0.11, "face_pull": push["face_pull"],
+                 "post": push["post"], "reach": 0.18, "head_t": 0.006, "head_w": 0.11, "face_pull": push["face_pull"],
                  "face_push": push["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
                  "lift_m": 0.06, "mass": round(push["mass"], 4), "mu": 0.6, "goal_xy": [HEARTH_X, RACK_C[1]],
                  "search": {"center": PUSH_REST, "half": [0.08, 0.06], "surface_z": DECK}},
