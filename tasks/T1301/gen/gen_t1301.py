@@ -33,7 +33,11 @@ BAND = "#b8322a"                               # the marked end's band (blue) on
 TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both arms
 STAND = [[0.30, -0.19], [0.30, -0.232], [0.30, -0.274]]   # probe stand cells (red, yellow, blue), 42 mm pitch
 TESTED_C = [0.395, -0.245]                      # TESTED cell, coupon long axis along x
-PUSH_REST = [0.40, -0.32]
+# the push stick's head lies 0.18 m along +x from its post: from x 0.40 it stood at x 0.58, within the layout jitter of
+# the bolt's back plate (x 0.568-0.574, y -0.314..-0.284, up to 83 mm): seed-dependent overlap at boot, the stick was
+# thrown (x3 K6 seed 17 tipped at t 0.5 s; K10 rows: on the floor). From x 0.31 its head is at x 0.49, 17 mm clear of
+# the knob (reach13: the post is reachable)
+PUSH_REST = [0.31, -0.33]
 # the two tool rests 10 cm apart (they were 7.5): x1 rows showed the tools knocking each other (K10 rows: the push
 # stick, never used there, ended on the floor; K6: the rake moved onto the push stick's rest); reach12 clears both
 RAKE_REST = [0.40, -0.42]

@@ -642,7 +642,7 @@ fn t1301_scene() -> scene {
     instance(part.probe_red, id = "probe_red", at = [0.3000, -0.1900, 0.8090] m, body = "dynamic"),
     instance(part.probe_yellow, id = "probe_yellow", at = [0.3000, -0.2320, 0.8090] m, body = "dynamic"),
     instance(part.probe_blue, id = "probe_blue", at = [0.3000, -0.2740, 0.8090] m, body = "dynamic"),
-    instance(part.push_stick, id = "push_stick", at = [0.4, -0.32, 0.786] m, body = "dynamic"),
+    instance(part.push_stick, id = "push_stick", at = [0.31, -0.33, 0.786] m, body = "dynamic"),
     instance(part.furnace_rake, id = "furnace_rake", at = [0.4, -0.42, 0.786] m, body = "dynamic"),
     label = "materials-lab bench: furnace thermal cycle",
   )

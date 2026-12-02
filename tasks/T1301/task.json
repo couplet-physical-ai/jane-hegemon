@@ -92,8 +92,8 @@
    },
    "push_stick": {
     "at": [
-     0.4,
-     -0.32,
+     0.31,
+     -0.33,
      0.786
     ],
     "yaw_deg": 0,
@@ -1014,8 +1014,8 @@
        "mode": "push",
        "home": {
         "center": [
-         0.4,
-         -0.32
+         0.31,
+         -0.33
         ],
         "half": [
          0.05,
@@ -1047,8 +1047,8 @@
        ],
        "search": {
         "center": [
-         0.4,
-         -0.32
+         0.31,
+         -0.33
         ],
         "half": [
          0.08,
@@ -2840,9 +2840,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "d2c36267eef13f5d142ca008d7e9784e205e1f400a8ac4a056110a45b9c0e5cd",
-  "usd": "7032d25403c53dd91664d25ff8c770f946f6255eccee5dfb7fbb0832633632e9",
-  "isaac": "903b64a4d5bb59ea84910db52e7f096a80be9e735d77528c092879f7a8c9c986",
+  "mjcf": "b9186108f1b6d2f676337d95171e92e3b60dd2d2974d520926e0130191bf6b16",
+  "usd": "0b0331ae023d133c63f74f18e0c19833c69750586d61b18259eb1de0850ad101",
+  "isaac": "b23e19f9613d6d1df31b77b9a656532d1e877ee71d6f9facc2dab1a789cb999b",
   "realism": "2e585172569de67eec351f7c3b795853c218fcd183257c97f3cc2fa0d81c5ecc",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

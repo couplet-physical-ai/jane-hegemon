@@ -10915,7 +10915,7 @@ def Xform "World"
             float physics:mass = 0.1249
             quatf physics:principalAxes = (0.996409, 0, 0.0846687, 0)
             quatf xformOp:orient = (1, 0, 0, 0)
-            double3 xformOp:translate = (0.4, -0.32, 0.786)
+            double3 xformOp:translate = (0.31, -0.33, 0.786)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
 
             def Mesh "visual_0" (
