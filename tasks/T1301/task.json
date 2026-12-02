@@ -2399,8 +2399,8 @@
    },
    {
     "name": "guide_plate_on_coupon",
-    "stage": "S5b",
-    "weight": 0.005,
+    "stage": "S5",
+    "weight": 0.001,
     "at": {
      "kind": "in_region",
      "object": "guide_plate",
@@ -2422,7 +2422,7 @@
    {
     "name": "guide_plate_back",
     "stage": "S5b",
-    "weight": 0.005,
+    "weight": 0.01,
     "at": {
      "kind": "in_region",
      "object": "guide_plate",
@@ -2719,7 +2719,7 @@
    {
     "name": "coupon_dispositioned",
     "stage": "S14",
-    "weight": 0.12,
+    "weight": 0.119,
     "at": {
      "kind": "in_region",
      "object": "coupon",
@@ -2794,8 +2794,7 @@
     "S5b": {
      "style": "P",
      "required": false,
-     "on_fail": "indep",
-     "ordered": true
+     "on_fail": "indep"
     },
     "S6": {
      "style": "X"

@@ -580,10 +580,12 @@ def main(argv=None) -> int:
         G.append({"name": f"{n}_seated", "stage": "S5", "weight": 0.04, "at": seated(n, mo)})
     if GUIDE:   # credit only (.01 from S14): the plate lifted off the coupon and back on its holder, in that order
         # (p1 / p7 K3: with the plate never moved the 'back on its holder' goal held from the boot and paid S5b)
-        G.append({"name": "guide_plate_on_coupon", "stage": "S5b", "weight": 0.005, "at": {"kind": "in_region",
+        # the 'on the coupon' goal is S5's own (weight .001 from S14; S5 latches only with the plate on), so a stage start after S5
+        # checks only the holder goal (y9 K6: with both goals in S5b the K6 start could never be satisfied)
+        G.append({"name": "guide_plate_on_coupon", "stage": "S5", "weight": 0.001, "at": {"kind": "in_region",
                   "object": "guide_plate", "region": {"center": [0.0, 0.0, round(COUPON[2] / 2 + 0.005, 4)],
                                                       "half": [0.004, 0.004, 0.004], "frame": "coupon"}}})
-        G.append({"name": "guide_plate_back", "stage": "S5b", "weight": 0.005, "at": {"kind": "in_region",
+        G.append({"name": "guide_plate_back", "stage": "S5b", "weight": 0.01, "at": {"kind": "in_region",
                   "object": "guide_plate", "region": fr([*GUIDE_REST, round(DECK + GUIDE_HOLDER_H + 0.005, 4)],
                                                         [0.008, 0.008, 0.004])}})
     G.append({"name": "coupon_in_hearth", "stage": "S6", "weight": 0.08, "at": {"kind": "in_region", "object": "coupon",
@@ -605,7 +607,7 @@ def main(argv=None) -> int:
         G.append({"name": f"{n}_in_stand", "stage": "S12", "weight": 0.03, "at": {"kind": "in_region", "object": n,
                                                                                   "region": stand_reg(xy)}})
     G.append({"name": "cooled", "stage": "S13", "weight": 0.05, "at": {"kind": "temp", "body": "coupon", "below_c": 60}})
-    G.append({"name": "coupon_dispositioned", "stage": "S14", "weight": 0.12 if GUIDE else 0.13,
+    G.append({"name": "coupon_dispositioned", "stage": "S14", "weight": 0.119 if GUIDE else 0.13,
               "at": {"kind": "in_region", "object": "coupon", "region": tested_reg},
               "checks": [{"name": "in_tested_cell", "kind": "in_region", "object": "coupon", "region": tested_reg},
                          {"name": "at_rest", "kind": "at_rest", "object": "coupon"},
@@ -613,7 +615,7 @@ def main(argv=None) -> int:
     t["gt_cfg"] = {"goals": G, "trace_dt_s": 0.2, "chain": {
         "stages": {"S1": {"style": "X"}, "S2": {"style": "P"}, "S2b": {"style": "X", "required": False, "on_fail": "indep"},
                    "S3": {"style": "X"}, "S4": {"style": "P"}, "S5": {"style": "I", "on_fail": "degrades"},
-                   **({"S5b": {"style": "P", "required": False, "on_fail": "indep", "ordered": True}} if GUIDE else {}),
+                   **({"S5b": {"style": "P", "required": False, "on_fail": "indep"}} if GUIDE else {}),
                    "S6": {"style": "X"}, "S7": {"style": "X"}, "S8": {"style": "X"},
                    "S9": {"style": "X", "on_fail": "degrades"}, "S10": {"style": "X", "ordered": True},
                    "S11": {"style": "H"}, "S12": {"style": "I"}, "S13": {"style": "H", "on_fail": "indep"},
