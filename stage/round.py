@@ -1830,9 +1830,9 @@ def _basefill_one(run: Path, cand_id: str, cand_dir: Path, lib_in: Path, day_dir
         if not missing:
             log(f"round {cand_id}: basefill: {key} already holds the nights' {len(cells)} orders")
             return {**rec, "filled": 0}
-        from night.run import recipe_value  # noqa: PLC0415
+        from night.run import night_cap_min  # noqa: PLC0415
         recipe = json.loads((cand_dir / "skills/crystallizer/recipe.json").read_text())
-        cap_min = int(min(240, max(5, float(recipe_value(recipe, "night_max_min")))))   # run_night's own clamp
+        cap_min = night_cap_min(recipe, exam_night_rule(EXAM))   # run_night's own cap (exam night.cap_min, lineage 13+)
         event(run, {"event": "basefill-started", **rec, "cap_min": cap_min})
         log(f"round {cand_id}: basefill: {len(missing)} of {len(cells)} orders' old leg into {key} before the nights")
         # bounded like a night's old leg: at most one night cap; a cut or missing row stays out of the cache
