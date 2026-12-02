@@ -1,4 +1,4 @@
-"""DYNAMICS task packages (L13 build item B1): the R1 roll / stop cell of `tasks/T1350` and any later `kind: dynamics`
+"""DYNAMICS task packages (L13 build item B1): the R1 roll / stop cell and any later `kind: dynamics`
 package. Pure stdlib: the devbox compiles plans and re-judges rows without numpy; the box runner (tasks.kit.dyn.runner)
 uses the same functions, so the launcher draw, the seeds and the configs are bit-identical on both sides.
 
@@ -8,15 +8,15 @@ lab tree's own stage (PhysicsScene, the OpenYAM cell) plus the package's table a
 clamp or bound (D103): the judge's ranges, figures and band are judged on saved states only (tasks.kit.dyn.judge).
 
     from tasks.kit.dyn import spec as DS
-    t = DS.load(Path("tasks/T1350"))
+    t = DS.load(Path("tasks/<TID>"))
     s = DS.cell_seed(t, "nominal", "reg", 0)                  # 960000 + 20 x cell + offset (the kit's scheme)
-    ep = DS.episode_spec(Path("tasks/T1350"), "nominal", "reg", s, DS.reflex_library("jhlib_ab12cd34"))
+    ep = DS.episode_spec(Path("tasks/<TID>"), "nominal", "reg", s, DS.reflex_library("jhlib_ab12cd34"))
     DS.attempts(t, ep["seed"], "reg")                         # the K attempts' launcher draws, in order
 
 Seeds. The cell seed is the kit's (tasks.kit.seed_for: 960000 + 20 x (condition index x 2 + profile index) + offset),
 keyed by (task, seed) like every first-time / graduated package (stage/seedcheck.py), so it never collides with a P4a
 layout. Validation offsets +16..+19 (D41). Attempt k of the episode with seed S uses the attempt seed S x 8 + k (the
-hook's tracker noise and the launcher both draw from it); the launcher's stream is `random.Random("T1350/<a>")`-style
+hook's tracker noise and the launcher both draw from it); the launcher's stream is `random.Random("<TID>/launch/<a>")`
 (string seeding: stable across CPython versions and machines), so no research seed (0-2059, 1000-1199) ever gave the
 same draw.
 """

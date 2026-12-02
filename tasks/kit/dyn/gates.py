@@ -2,7 +2,7 @@
 states, the gate verdicts, the xeng-layout view for the MuJoCo-replay contact audit and frame sheets, and the offline
 package checks (G-D1 lint + seed freshness). Stdlib only. The exact box commands: research/L13/dynamics/r1-exam.md.
 
-    python3 -m tasks.kit.dyn.gates plan  --gate oracle|frdyn|hold|library [--lib-prefix P] [--task T1350]
+    python3 -m tasks.kit.dyn.gates plan  --gate oracle|frdyn|hold|library [--lib-prefix P] --task TID
                                          [--conds nominal,v:lat0,v:lat20] [--offsets 16-19] [--repeat N] --out plan.json
     python3 -m tasks.kit.dyn.gates judge DIR [--json OUT]      re-judge every episode under DIR (G-D4): saved states
                                                                  vs the box's result.json; card lines; run scores
@@ -14,7 +14,7 @@ package checks (G-D1 lint + seed freshness). Stdlib only. The exact box commands
     python3 -m tasks.kit.dyn.gates xeng DIR OUT                 OUT/rows.jsonl + OUT/arm/seedNNNN.npz (symlinks) in the
                                                                  carded layout (scratch/jh-l13-dyn/xeng4 arm_audit.py,
                                                                  xeng5 sheet5.py); OUT/map.json names each pseudo seed
-    python3 -m tasks.kit.dyn.gates check T1350                  G-D1 offline: Veil lint of the work order / station
+    python3 -m tasks.kit.dyn.gates check TID                    G-D1 offline: Veil lint of the work order / station
                                                                  label, the seed check (task, seed) over /data
 """
 from __future__ import annotations
@@ -168,6 +168,11 @@ def noise(a: Path, b: Path) -> dict:
                 tol_2_56_se=None if se is None else 2.56 * se)
 
 
+def judge_of(ep: Path) -> dict:
+    tid = json.loads((Path(ep) / "spec.json").read_text())["params"]["dyn"]["tid"]
+    return DS.load(REPO / "tasks" / tid)["dyn"]["judge"]
+
+
 def xeng(d: Path, out: Path) -> dict:
     out = Path(out)
     (out / "arm").mkdir(parents=True, exist_ok=True)
@@ -186,7 +191,7 @@ def xeng(d: Path, out: Path) -> dict:
                 cs = [[c["link"], c["other"], c["f_max"], c["steps"], c["t_first"], c["t_last"], c["points_max"]]
                       for c in a.get("contacts") or []]
                 f.write(json.dumps(dict(kind="attempt", seed=pseudo, success=a["runner_success"],
-                                        fell_off=DJ.task_verdict(a, DS.load(REPO / "tasks" / "T1350")["dyn"]["judge"])["fell"],
+                                        fell_off=DJ.task_verdict(a, judge_of(ep))["fell"],
                                         traj_sha=a.get("traj_sha"), contacts=cs)) + "\n")
                 dst = out / "arm" / f"seed{pseudo:04d}.npz"
                 if dst.exists() or dst.is_symlink():
@@ -220,7 +225,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan")
     p.add_argument("--gate", required=True, choices=("oracle", "frdyn", "trap04", "hold", "library"))
-    p.add_argument("--task", default="T1350")
+    p.add_argument("--task", required=True)
     p.add_argument("--page", default="gate", choices=("gate", "exam"))
     p.add_argument("--shards", type=int, default=1, help="write OUT.0.json .. OUT.<n-1>.json (round-robin)")
     p.add_argument("--conds", default=None)
