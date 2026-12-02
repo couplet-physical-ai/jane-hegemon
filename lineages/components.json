@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-12-01T12:10:02Z",
+ "built_at": "2026-12-02T19:15:59Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -11,7 +11,7 @@
  "totals": {
   "candidates": 72,
   "components": 149,
-  "promising": 23,
+  "promising": 25,
   "untested": 9
  },
  "candidates": [
@@ -4333,8 +4333,77 @@
     "l12/g1/frozen-required-candidate/realtime-skill"
    ],
    "effect": {
-    "status": "pending",
-    "note": "no verdict yet"
+    "status": "measured",
+    "verdict": "not promoted",
+    "nights": [
+     false,
+     false,
+     true,
+     true,
+     false,
+     true,
+     false,
+     true,
+     false,
+     false,
+     true,
+     false,
+     false,
+     false
+    ],
+    "champion": "g0-jane-harness-seed",
+    "promoted": false,
+    "dO": 0.001,
+    "ciO": [
+     -0.002,
+     0.003
+    ],
+    "lowerO": -0.001,
+    "dK": -0.005,
+    "ciK": [
+     -0.008,
+     -0.002
+    ],
+    "lowerK": -0.008,
+    "dF": 0.006,
+    "ciF": [
+     0.004,
+     0.009
+    ],
+    "lowerF": 0.005,
+    "gates": [
+     "other"
+    ],
+    "regressionFailed": false,
+    "guardFailed": false,
+    "categories": {
+     "camera/light": {
+      "d": 0,
+      "n": 2
+     },
+     "moved/reach": {
+      "d": 0,
+      "n": 4
+     },
+     "nominal": {
+      "d": 0,
+      "n": 2
+     },
+     "nudge": {
+      "d": 0,
+      "n": 4
+     },
+     "object": {
+      "d": 0,
+      "n": 7
+     },
+     "other tasks": {
+      "d": -0.005,
+      "n": 340
+     }
+    },
+    "dCalls": 0.181,
+    "nCalls": 182
    },
    "kind": "new"
   },
@@ -4348,6 +4417,7 @@
    ],
    "effect": {
     "status": "screened",
+    "verdict": "screened out before evaluation",
     "note": "deferred untested (D122: one candidate per generation): carried into the next generation"
    },
    "kind": "combination",
@@ -4365,6 +4435,11 @@
    "components": [],
    "effect": {
     "status": "null candidate",
+    "verdict": "not promoted",
+    "nights": [
+     true,
+     true
+    ],
     "note": "the champion's files unchanged, re-run as the generation's control: credits no idea"
    },
    "kind": "new"
@@ -7832,7 +7907,7 @@
    "bundle": [
     "l12/g1/frozen-required-candidate/realtime-skill"
    ],
-   "promising": null,
+   "promising": "ΔF CI-positive",
    "changed": {
     "added": 31,
     "removed": 0
@@ -7855,7 +7930,7 @@
    "bundle": [
     "l12/g1/frozen-required-candidate/crystallizer-skill"
    ],
-   "promising": null,
+   "promising": "ΔF CI-positive",
    "changed": {
     "added": 7,
     "removed": 0
