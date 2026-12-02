@@ -78,7 +78,8 @@ class Patch9(unittest.TestCase):
                 now.check_seed(966000, "dev")
         for split, pages in now.SPLIT_PAGES.items():               # every old page is kept, the new ones appended
             self.assertEqual(self.X.SPLIT_PAGES[split][:len(pages)], pages)
-        self.assertEqual({k: tuple(p for p in v if p[0] >= 966000) for k, v in self.X.SPLIT_PAGES.items()}, NEW)
+        # lineage 9's pages (a later boundary patch appends after them: lineage 13's dev 969000)
+        self.assertEqual({k: tuple(p for p in v if 966000 <= p[0] <= 968000) for k, v in self.X.SPLIT_PAGES.items()}, NEW)
 
     def test_earlier_boundary_patches_still_read_as_applied(self):
         # the driver and D81's tests detect an applied patch by its reverse; lineage 9's must not disturb lineage 5's
@@ -93,9 +94,14 @@ class Patch9(unittest.TestCase):
             self.assertEqual(r.returncode, 0, f"lineage {k}: {r.stderr}")
 
     def test_its_pages_are_the_drivers_seed_pages(self):
+        # lineage 9's pages are the driver's list up to them; later boundary patches append theirs (lineage 13's dev
+        # 969000, tests/test_boundary_patch13.py), which main's compiler takes only once their patch is applied
         for split, starts in L.SEED_PAGES.items():
             self.assertEqual(starts[0], self.X.SPLITS[split][0])
-            self.assertEqual([lo for lo, _hi in self.X.SPLIT_PAGES[split]], list(starts[1:]))
+            pages = [lo for lo, _hi in self.X.SPLIT_PAGES[split]]
+            self.assertEqual(pages[:len(starts) - 1], list(starts[1:len(pages) + 1]))
+        self.assertEqual([p for p in L.SEED_PAGES["dev"] if p <= 967000][-2:], [966000, 967000])
+        self.assertEqual(L.SEED_PAGES["guard"][-1], 968000)
 
     def test_new_pages_are_disjoint_from_every_range(self):
         from stage import seedcheck as SC

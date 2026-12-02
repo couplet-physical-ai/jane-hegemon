@@ -594,7 +594,10 @@ RESERVED_OFFSETS = ((16, 19),)
 # 8 -> 9 boundary (pre-registered; until then the frozen compiler refuses them, so a lineage 9 exam written before the
 # boundary freezes only after the patch). Lineage 9 takes dev +0..+5 of 966000 and guard +12..+15 of 965000; lineage
 # 10 dev +6..+11 of 966000 and guard +0..+3 of 968000; dev runs out again at lineage 13, guard at 14.
-SEED_PAGES = {"dev": (960000, 963000, 964000, 966000, 967000), "guard": (961000, 965000, 968000)}
+# L12 -> L13 gap (diag/l12-l13-gap-procedure.md step 3e; written in the gap, not pre-registered): dev 969000, added by
+# lineages/lineage-13/boundary.patch at the 12 -> 13 boundary. Lineage 13 takes dev +0..+5 of 969000 and guard
+# +12..+15 of 968000; guard runs out at lineage 14, dev at 15.
+SEED_PAGES = {"dev": (960000, 963000, 964000, 966000, 967000, 969000), "guard": (961000, 965000, 968000)}
 PAGE_SIZE = 1000
 BOUNDARY_PATCH = "lineages/lineage-{n}/boundary.patch"   # D81: a pre-registered `git diff` of frozen files
 

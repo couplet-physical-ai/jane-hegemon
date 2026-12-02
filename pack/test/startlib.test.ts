@@ -60,16 +60,18 @@ test("D78: lineage 3's exam digest is unchanged (e25720155a3f6551)", { skip: !ex
   //   (a no-op without the exam key touch_record): a5730951e5aef9aa (1000fde6facd3673 verifies with main's floor/hook.py).
   // - L12 -> L13 gap (jh-l13-suite-ids-frozen): floor/escalation.py FT_TID_RE widened to 4-digit ids (T\d{3} -> T\d{3,4};
   //   that file alone moves lineage 3's value): ffc3a5659fae2a50 (jh-l13-gapfix, measured with core/cli.ts domains);
-  //   a5730951e5aef9aa verifies at c6d5e83e (the merge chain just before ids-frozen).
+  //   a5730951e5aef9aa verifies at c6d5e83e (the merge chain just before ids-frozen); then lineage 13's boundary patch
+  //   (stage/exam.py dev page 969000, applied at the 12 -> 13 boundary): 14f03f6d58effc10.
   const ex = readFileSync(join(REPO, "stage", "exam.py"), "utf8");
   const l12 = readFileSync(join(REPO, "floor", "hook.py"), "utf8").includes("def _touch_keys(");
   const idsf = readFileSync(join(REPO, "floor", "escalation.py"), "utf8").includes("T\\d{3,4}");
+  const p13 = ex.includes("969000");
   const touch = readFileSync(join(REPO, "stage", "round.py"), "utf8").includes("touchspec");
   const act = readFileSync(join(REPO, "sim", "mujoco", "model.py"), "utf8").includes("RECORDED_CEILING");
   const p9 = ex.includes("966000");
   const d110 = /^\\bpxr\\b$/m.test(readFileSync(join(REPO, "veil", "vocabulary.txt"), "utf8"));
   const want = !ex.includes("SPLIT_PAGES") ? "e25720155a3f6551" : !touch ? "8f1ca15166a49c09"
-    : act ? (p9 ? (d110 ? (l12 ? (idsf ? "ffc3a5659fae2a50" : "a5730951e5aef9aa") : "1000fde6facd3673") : "73ba584d042c6995") : "71894d58fe17e25e")
+    : act ? (p9 ? (d110 ? (l12 ? (idsf ? (p13 ? "14f03f6d58effc10" : "ffc3a5659fae2a50") : "a5730951e5aef9aa") : "1000fde6facd3673") : "73ba584d042c6995") : "71894d58fe17e25e")
       : p9 ? "7bb227ff3fccd5f0" : "e4b76ff7d4093b8b";
   assert.equal((/exam ([0-9a-f]{16})/.exec(out) ?? [])[1], want);
 });

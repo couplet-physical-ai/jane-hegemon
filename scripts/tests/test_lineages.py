@@ -1151,13 +1151,16 @@ class GeneratedExamSeeds(unittest.TestCase):
         e11 = L.generated_exam(10, 11, e10, 0.0)
         e12 = L.generated_exam(11, 12, e11, 0.0)
         self.assertEqual((e12["seeds"]["dev_base"], e12["seeds"]["guard_base"]), (967006, 968008))
-        with self.assertRaises(L.Blocked):     # dev: no page after 967000
-            L.generated_exam(12, 13, e12, 0.0)
+        e13 = L.generated_exam(12, 13, e12, 0.0)   # the L12 -> L13 gap's page (lineages/lineage-13/boundary.patch)
+        self.assertEqual((e13["seeds"]["dev_base"], e13["seeds"]["guard_base"]), (969000, 968012))
+        self.assertEqual(e13["seed_scheme"]["owned"], {"dev": [0, 5], "guard": [12, 15]})
+        with self.assertRaises(L.Blocked):     # guard: no page after 968000
+            L.generated_exam(13, 14, e13, 0.0)
         sys.path.insert(0, str(REPO))
         from stage.round import cells_for
         scen = [f"{e3['task']}/{c}/{p}" for c in e3["conditions"] for p in e3["profiles"]]
         seen: set[int] = set()
-        for e in (e3, e4, e5, e6, e7, e8, e9, e10, e11, e12):   # every lineage's dev layouts: fresh, in one page
+        for e in (e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13):   # every lineage's dev layouts: fresh, in one page
             s = {c["seed"] for c in cells_for("dev", scen, list(range(6)), e)}
             self.assertEqual(len(s), 42 * 6)
             self.assertFalse(s & seen)

@@ -221,8 +221,9 @@ class StartLibrarySmoke(unittest.TestCase):
         # L12 -> L13 gap (jh-l13-suite-ids-frozen): floor/escalation.py FT_TID_RE widened to 4-digit ids, which alone moves
         # lineage 3's value to ffc3a5659fae2a50 (measured, jh-l13-gapfix); a5730951e5aef9aa verifies at c6d5e83e
         idsf = r"T\d{3,4}" in (self.src / "floor/escalation.py").read_text()
+        l3_ids = "14f03f6d58effc10" if "969000" in ex else "ffc3a5659fae2a50"   # then lineage 13's boundary patch
         d3 = ("e25720155a3f6551" if "SPLIT_PAGES" not in ex else "8f1ca15166a49c09" if not touch
-              else (((("ffc3a5659fae2a50" if idsf else "a5730951e5aef9aa") if l12 else "1000fde6facd3673") if d110 else "73ba584d042c6995") if p9
+              else ((((l3_ids if idsf else "a5730951e5aef9aa") if l12 else "1000fde6facd3673") if d110 else "73ba584d042c6995") if p9
                     else "71894d58fe17e25e") if act
               else "7bb227ff3fccd5f0" if p9 else "e4b76ff7d4093b8b")
         for n, digest in ((2, None), (3, d3)):
