@@ -2738,7 +2738,7 @@
   }
  ],
  "dressing_local": true,
- "dressing_level": 1,
+ "dressing_level": 4,
  "articulated": [
   {
    "id": "furnace_door",
@@ -2816,6 +2816,20 @@
  "scene_sha256": {
   "mjcf": "4ccf1e4d417566e5a17f61cb34370e158a9205036d649d62346ebb7116beea2c",
   "usd": "bb6a86be2e823b3db59f328fa5f3306396961acae07a5c171e3a4a5d21ce3be1",
-  "isaac": "bccc12977391a1f2e1f650a142fde8880d0edd3deddc7cfcaa59c8b756e2389c"
+  "isaac": "bccc12977391a1f2e1f650a142fde8880d0edd3deddc7cfcaa59c8b756e2389c",
+  "realism": "663751fa94aeeb5dd7364aa20d33ac432f4f67f7b79b2a68e67dd0c1592cb294",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "8fd6cb00de6166685c7ca105a0a67fa6e050bec9d39dae19cb151badc67e4cc8",
+  "realism4": "076166734a48be0ff9957e0ef987e80b9bac82db4ec712e23cd6147aa1f41c99"
+ },
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
  }
 }
