@@ -523,6 +523,10 @@ def main(argv=None) -> int:
     _i = [x["name"] for x in st].index("close_door_left")
     _cb = copy.deepcopy(next(x for x in st if x["name"] == "draw_bolt_back"))
     _cb["name"] = "check_bolt"
+    # tight: y5 K6 +16 passed the check with the rod 4.6 mm off its free stop (inside draw_bolt_back's 5 mm band) and
+    # the door stopped at 6 deg on it; drawn to the free stop within 2 mm
+    _cb["cfg"]["articulated"] = {**_cb["cfg"]["articulated"], "goal_m": round(b["throw"] - 0.001, 4), "tol_m": 0.002,
+                                 "over_m": 0.003}
     st.insert(_i, _cb)
     movable = ["coupon", *probes, "push_stick", "furnace_rake", *(["guide_plate"] if GUIDE else [])]
     for s in st:
