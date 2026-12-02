@@ -31,7 +31,13 @@ class Insert(InsertFit):
                 self._find_mouth(h)
             except Exception as e:   # noqa: BLE001 - the taught mouth stays
                 self.note("host_mouth", ok=False, why=repr(e)[:200])
-        return super().run(ex)
+        v = super().run(ex)
+        if not v.get("success") and self.rc.get("go_on"):
+            # the card's S5 'degrades': a probe that will not seat is left and the job goes on (the judge reads the
+            # world: that probe's S5 goal is lost); the teacher says so and carries on with the next stage
+            self.note("go_on", reason=v.get("reason"))
+            v = {**v, "success": True, "reason": "", "degraded": v.get("reason")}
+        return v
 
     def _find_mouth(self, h: dict) -> None:
         import math   # noqa: PLC0415

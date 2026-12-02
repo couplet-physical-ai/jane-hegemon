@@ -438,7 +438,12 @@ def main(argv=None) -> int:
                 # k4 (prop watch): held into the funnel's top the probe sat 4-6 mm off in the pads and caught on the slope
                 # where the x and y lead-ins meet; now let go 2 mm over the plate's top in a wide loose guide (6 mm), the
                 # hand following 6 mm down: the probe drops into the funnel and the plate's hole stands it up
-                c["fit"].update({"approach_m": 0.016, "enter_m": -0.012, "loose_m": 0.006, "follow_m": 0.006})
+                # k5: let go over the plate the probe dropped tilted and wedged between the plate's hole and the coupon's
+                # countersink (top 18-20 mm proud, both seeds). Held by its top (10 mm down) the plate's hole now guides
+                # its foot while the hand pushes it 8 mm into the coupon's bore (fingertips 9 mm over the plate)
+                c["fit"].update({"approach_m": 0.016, "enter_m": 0.008, "loose_m": 0.004, "follow_m": 0.003})
+                c["grip_depth"] = 0.010
+                c["go_on"] = True      # S5 degrades on the card: an unseated probe is left, the job goes on
                 c["host"]["size"] = [gt_["size"][0], gt_["size"][1]]
                 c["host_across_from_wrist"] = True
         st.append({"name": "guide_off", "routine": "tasks.kit.routine:PickPlace", "cfg": {
