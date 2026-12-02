@@ -791,5 +791,10 @@
   }
  ],
  "dressing_local": true,
- "dressing_level": 1
+ "dressing_level": 1,
+ "scene_sha256": {
+  "mjcf": "8b1817e4851159889e09d942d07500dd8b42a7c537b5b3acfbd2a0099c2fed5b",
+  "usd": "cae312f1da05832a01aee8d27460b4d096bb6c59a5391cef5a98709446e5837f",
+  "isaac": "f7c7fd81f2aa895551836963447502418beab22979c79cff788d273a4a5aef8e"
+ }
 }
