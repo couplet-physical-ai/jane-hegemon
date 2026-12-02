@@ -223,3 +223,46 @@ class HearthPush(metaclass=_Lazy):
                     self.note("hearth_check", ok=False, why=repr(e)[:160])
                 return False, None
         return _HearthPush
+
+
+class HubPick(metaclass=_Lazy):
+    """The kit's pick and place for a probe standing in the coupon, picked by its hub's colour: the pole camera sees a
+    20 mm hub top obliquely and the kit's 8 mm edge split cuts it into two 20 x 8 mm slivers (x4 K10 seed 17: every hub
+    'partial', none matched), so blobs at the probe's height within its diagonal are one hub (InsertFit.pick_item's
+    rule), its colour their cells' mean; then the kit's colour pick (routine_cfg colours) chooses the probe. Perception
+    only."""
+    @staticmethod
+    def build():
+        import numpy as np   # noqa: PLC0415
+        from tasks.kit.routine import Cuboid   # noqa: PLC0415
+        PickPlace = _pp()
+
+        class _HubPick(PickPlace):
+            def pick_item(self, cs):
+                hgt = float(self.size[2])
+                tol = max(0.006, min(0.018, 0.2 * hgt))
+                cand = [c for c in cs if abs(c.height - hgt) <= tol and c.major <= max(self.size[:2]) + 0.01]
+                diag = float(np.hypot(self.size[0], self.size[1]))
+                used, merged = set(), []
+                for c in sorted(cand, key=lambda q: -q.cells):
+                    if id(c) in used:
+                        continue
+                    grp = [d for d in cand if id(d) not in used and np.linalg.norm(d.center[:2] - c.center[:2]) <= 0.7 * diag]
+                    for d in grp:
+                        used.add(id(d))
+                    w = np.asarray([d.cells for d in grp], float)
+                    cen = np.average(np.asarray([d.center for d in grp], float), axis=0, weights=w)
+                    rgbs = [(d.extra.get("rgb"), d.cells) for d in grp if d.extra.get("rgb") is not None]
+                    ex = {**c.extra, "merged": len(grp)}
+                    if rgbs:
+                        ex["rgb"] = [round(float(v), 1) for v in np.average(np.asarray([r for r, _ in rgbs], float), axis=0,
+                                                                              weights=[n for _, n in rgbs])]
+                    cen[2] = max(float(d.center[2]) for d in grp)
+                    merged.append(Cuboid(cen, float(max(self.size[:2])), float(min(self.size[:2])), max(d.height for d in grp),
+                                         c.yaw, int(w.sum()), region=c.region, extra=ex))
+                if merged:
+                    self.note("hub_merged", hubs=[m.as_dict() | {"rgb": m.extra.get("rgb")} for m in merged])
+                ids = {id(c) for c in cand}
+                rest = [c for c in cs if id(c) not in ids]
+                return super().pick_item(merged + rest)
+        return _HubPick

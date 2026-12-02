@@ -7,7 +7,7 @@
   "test coupon: insulating firebrick (IFB), 60 x 110 x 45 mm, about 0.21 kg, three pre-made square bores in its top face with red / yellow / blue depth rings, a red band on its marked end; lying in the sample drawer",
   "three thermocouple probes: rigid square ceramic insulators 20 x 20 x 37 mm with a red / yellow / blue cold hub, standing in the probe stand",
   "box furnace: chamber 170 mm wide behind a side-hinged door (handle on the right), barrel bolt on the right, hearth pocket inside; the hearth is beyond the hand (push stick in, rake out)",
-  "push stick (180 mm reach) and furnace rake (260 mm reach) on their rests on the right"
+  "push stick (140 mm reach) and furnace rake (260 mm reach) on their rests on the right"
  ],
  "goal": "In this order: drawer open; coupon in the receiving tray; drawer closed; furnace door open; coupon on the loading shelf with its marked (red-banded) end to the left; each probe seated in the bore of its colour; coupon pushed into the hearth pocket, push stick home; door closed; bolt drawn (the program starts); the program runs with the door shut and bolted; bolt back and door open after the program; coupon raked out onto the cooling rack, rake home; the three probes back in the stand by their cold hubs; the cool-down; the coupon in the TESTED cell if the run was valid, else back in the receiving tray.",
  "challenges": [],
@@ -92,7 +92,7 @@
    },
    "push_stick": {
     "at": [
-     0.31,
+     0.355,
      -0.33,
      0.786
     ],
@@ -1014,7 +1014,7 @@
        "mode": "push",
        "home": {
         "center": [
-         0.31,
+         0.355,
          -0.33
         ],
         "half": [
@@ -1029,17 +1029,17 @@
         0.016,
         0.128
        ],
-       "reach": 0.18,
+       "reach": 0.14,
        "head_t": 0.006,
        "head_w": 0.11,
-       "face_pull": 0.177,
-       "face_push": 0.183,
+       "face_pull": 0.137,
+       "face_push": 0.14300000000000002,
        "grip_depth": 0.025,
        "clear_m": 0.008,
        "behind_m": 0.025,
        "over_m": 0.0,
        "lift_m": 0.06,
-       "mass": 0.1249,
+       "mass": 0.12,
        "mu": 0.6,
        "goal_xy": [
         0.65,
@@ -1047,7 +1047,7 @@
        ],
        "search": {
         "center": [
-         0.31,
+         0.355,
          -0.33
         ],
         "half": [
@@ -1587,7 +1587,7 @@
     },
     {
      "name": "withdraw_probe_red",
-     "routine": "tasks.kit.routine:PickPlace",
+     "routine": "tasks.T1301.routine:HubPick",
      "cfg": {
       "target": {
        "name": "probe_red",
@@ -1678,7 +1678,7 @@
     },
     {
      "name": "withdraw_probe_yellow",
-     "routine": "tasks.kit.routine:PickPlace",
+     "routine": "tasks.T1301.routine:HubPick",
      "cfg": {
       "target": {
        "name": "probe_yellow",
@@ -1769,7 +1769,7 @@
     },
     {
      "name": "withdraw_probe_blue",
-     "routine": "tasks.kit.routine:PickPlace",
+     "routine": "tasks.T1301.routine:HubPick",
      "cfg": {
       "target": {
        "name": "probe_blue",
@@ -2840,9 +2840,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "b9186108f1b6d2f676337d95171e92e3b60dd2d2974d520926e0130191bf6b16",
-  "usd": "0b0331ae023d133c63f74f18e0c19833c69750586d61b18259eb1de0850ad101",
-  "isaac": "b23e19f9613d6d1df31b77b9a656532d1e877ee71d6f9facc2dab1a789cb999b",
+  "mjcf": "aaeb033bc5f3900432deab55aa92169ba3e06a3929ad233fe4be3c7741570205",
+  "usd": "9188b7bdc5b3ec6b0000304350d7cea480be05025cf0125ec2c3abf3af2b7de6",
+  "isaac": "5991c0306c4fac43238e5093e4545114225ab6604eee8cfa3b1e34d3e7b08f60",
   "realism": "2e585172569de67eec351f7c3b795853c218fcd183257c97f3cc2fa0d81c5ecc",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }
