@@ -7,7 +7,7 @@ rate is set in the BUNDLE's copy of the package only and the audit flag is expor
 tasks.kit.gates.rategate; the package in git is never edited. Every remote command is bounded; ssh BatchMode via
 stage.box. Nothing here limits or clamps the simulation (D103).
 
-    python3 -m tasks.kit.gates.batchrun start NAME --cells T1316/nominal:16+17,T1316/v:stale:16 [--profile reg]
+    python3 -m tasks.kit.gates.batchrun start NAME --cells TASK/nominal:16+17,TASK/v:stale:16 [--profile reg]
             --box dyn6 --lanes 2 --port0 8990 [--budget S] [--episode-timeout S] [--physics-hz 960] [--deep-audit]
     python3 -m tasks.kit.gates.batchrun status NAME
     python3 -m tasks.kit.gates.batchrun fetch NAME     (rsync results back; nothing removed on the box until 'clean')

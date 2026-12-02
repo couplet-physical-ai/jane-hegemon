@@ -14,6 +14,9 @@ from tasks.kit import chainjudge as C
 from tasks.kit.tests.test_chainjudge import job, run, task
 
 REAL = Path("/data/jane-hegemon/runs/suite-l13/c1")
+# pinned to the cells this test was written for (lot L1's first box rows, 19:45-20:24Z Dec 1): the run dir keeps
+# growing (later runners already mark a failed start invalid on the box), so the whole dir is not a fixed input
+REAL_CELLS = ("smoke1", "smoke2", "smoke4")
 REAL_TASK = Path("/data/jane-hegemon/wt/jh-l13-suite-c1/tasks/T1301/task.json")
 
 
@@ -147,7 +150,7 @@ class RealRows(unittest.TestCase):
     failed (smoke2 start:K10, the door not shut by the settle) is invalid; segment cells are grouped by their start."""
 
     def setUp(self):
-        self.rows = G.load([str(REAL)])
+        self.rows = G.load([str(REAL / c) for c in REAL_CELLS if (REAL / c).is_dir()])
         if not self.rows:
             self.skipTest("no result.json yet")
 

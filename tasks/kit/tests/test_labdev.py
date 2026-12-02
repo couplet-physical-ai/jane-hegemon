@@ -11,16 +11,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-try:
-    import numpy as np
-except ImportError:   # the devices' judges need numpy (the lab tree's python / Orb venv); the stdlib CI python skips
-    raise unittest.SkipTest("numpy not installed: needs the lab tree's python (Orb venv)") from None
-
 from tasks.kit import labdev as LD
-from tasks.kit.labdev import balance as BAL
-from tasks.kit.labdev import caliper as CAL
 from tasks.kit.labdev import common as C
 from tasks.kit.labdev import furnace as FUR
+
+try:
+    import numpy as np
+    from tasks.kit.labdev import balance as BAL
+    from tasks.kit.labdev import caliper as CAL
+    HAVE_NP = True
+except ImportError:   # the balance / caliper judges need numpy (the lab tree's python / Orb venv); the stdlib CI python
+    HAVE_NP = False   # runs the spec / furnace / dispatch / trace tests (pure python) and skips the rest
+NEED_NP = unittest.skipUnless(HAVE_NP, "numpy not installed: needs the lab tree's python (Orb venv)")
 
 try:
     import pxr  # noqa: F401
@@ -35,6 +37,7 @@ def T_at(x, y, z, yaw=0.0):
 
 
 class Spec(unittest.TestCase):
+    @NEED_NP   # device_spec imports the device modules (balance / caliper: numpy)
     def test_known_devices_and_keys(self):
         t = {"id": "TX", "labdev": [{"device": "bench_scale_ne", "at": [0.4, 0, 0.78]}]}
         self.assertEqual(len(C.device_spec(t)), 1)
@@ -45,6 +48,7 @@ class Spec(unittest.TestCase):
         with self.assertRaises(ValueError):   # one of each device
             C.device_spec({"labdev": [{"device": "bench_scale_ne", "at": [0, 0, 0]}] * 2})
 
+    @NEED_NP   # device_spec imports the device modules (balance / caliper: numpy)
     def test_no_limits_d103(self):
         for bad in ({"device": "digital_caliper", "at": [0, 0, 0], "start": {"slide": 0.05}, "stand": {"limit": 1}},
                     {"device": "furnace_carbolite", "at": [0, 0, 0], "state": {"max_force": 3}},
@@ -60,6 +64,7 @@ class Spec(unittest.TestCase):
             self.assertAlmostEqual(2 * math.degrees(math.atan2(z, w)) % 360, yaw % 360, places=6)
 
 
+@NEED_NP
 class Balance(unittest.TestCase):
     def m(self, **st):
         base = {"reading_g": 312.41, "stable": True, "doors_closed": True, "power": True, "tare_g": 0.0}
@@ -119,6 +124,7 @@ class Furnace(unittest.TestCase):
         self.assertEqual(set(FUR.TRACE_FIELDS) <= set(s), True)
 
 
+@NEED_NP
 class Caliper(unittest.TestCase):
     def m(self, q=0.0502, **st):
         base = {"reading_mm": 50.02, "zero_mm": 0.0, "power": True}
@@ -185,7 +191,7 @@ class TraceHooks(unittest.TestCase):
                                             "min": 299.95, "max": 300.05}))
 
 
-@unittest.skipUnless(HAVE_PXR and HAVE_LAB, "needs pxr (the Orb venv) and the lab pin")
+@unittest.skipUnless(HAVE_NP and HAVE_PXR and HAVE_LAB, "needs numpy + pxr (the Orb venv) and the lab pin")
 class Build(unittest.TestCase):
     """Compose each device as tasks.kit.build would, from a temp package dir; open the written layer from disk."""
 

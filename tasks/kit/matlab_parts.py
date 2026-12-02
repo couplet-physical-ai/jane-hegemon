@@ -114,7 +114,7 @@ def furnace(front_x: float, center_y: float, *, deck_z: float, width: float = 0.
                        cm=f"{prefix} door sill (front, at the hearth's level; the door's bottom edge clears it)"))
     leaf = [_box([door_t, dw, dh], [0, 0, 0], CARCASS, STEEL * 0.12, cm="door leaf (steel skin, IFB core)"),
             # the plug sits in the opening when shut: 2 mm clear of each side wall (dw - 0.02 = width + 4 mm put the shut
-            # door 2 mm inside both walls at boot and stopped it at ~1 deg: T1301 offline geometry check, Dec 2)
+            # door 2 mm inside both walls at boot and stopped it at ~1 deg: the heat-treat chain's offline geometry check, Dec 2)
             _box([0.003, min(dw - 0.02, width - 0.004), dh - 0.02], [door_t / 2 + 0.0015, 0, 0], LINING, IFB * 0.2,
                  cm="door lining plug")]
     hx = -(door_t / 2 + handle_proud)             # handle bar's x in the leaf frame (toward the robot)
@@ -504,7 +504,7 @@ def guide_plate(name: str = "guide_plate", *, host=(0.06, 0.11), hole_dy=(-0.036
                 lead_x: float = 0.008, lead_y: float = 0.005, skirt_h: float = 0.010, skirt_t: float = 0.003,
                 skirt_flare_deg: float = 25.0, density: float = 2300.0, color: str = "#d8d2c4") -> dict:
     """A probe-seating guide plate (a drilled ceramic jig laid on a holed specimen's top for blind thermocouple bores;
-    the card's approved S5 aid, T1301): a `thick` slab with one square through-hole per bore (`sec + 2*clr` wide over
+    the heat-treat chain card's approved S5 aid): a `thick` slab with one square through-hole per bore (`sec + 2*clr` wide over
     the bottom `straight`, then a funnel `lead_x` (x sides) / `lead_y` (y sides, limited by the bore pitch) wide over
     the rest of the thickness), and a skirt round the specimen's top (`skirt_clr` clear each side, flared outward
     `skirt_flare_deg` so a plate set down a few mm off slides onto it). Origin: the slab's centre; the slab's bottom

@@ -132,8 +132,10 @@ class OutcomePairs(unittest.TestCase):
             n += 1
             unknown |= {k for k, _, _, partners in s["checks"] if k not in DF.OUTCOME and k not in DF.DERIVED_KINDS}
         self.assertGreater(n, 100)
+        # program / temp (the heat-treat chain's goals: a machine program state, a body's temperature) name no contact
+        # part: they stay on the stated fallback (UNKNOWN_PARTNERS), as the deep-contact audit runs only on exam tasks
         self.assertLessEqual(unknown, {"cloth_in_region", "draped_off", "mass_in_vessel", "wiped", "spill_below",
-                                       "cable_seated"})
+                                       "cable_seated", "program", "temp"})
 
 
 # T785's real gt_cfg shape (SET, jh-set-container e6f238ce): end_state roles + robot_touch over the lid AND its flaps

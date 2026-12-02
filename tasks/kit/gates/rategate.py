@@ -10,11 +10,11 @@ overwrote its ~/jh/srcs dir on the box), and to export the audit flag in the bat
 
     from tasks.kit.gates import rategate as RG
     sdir, sver = B.build_src(src_dir=REPO)               # stage.box
-    RG.set_bundle_rate(sdir, ["T1310"], 960)             # bundle copy only; refuses a rate the server cannot run
+    RG.set_bundle_rate(sdir, ["TASK"], 960)              # bundle copy only; refuses a rate the server cannot run
     content = RG.content_key(B.src_content(sver), 960)   # "<content>h960"
     cmd = RG.audit_export(True) + "python -m tasks.kit.batch ..."
 
-    python3 -m tasks.kit.gates.rategate check T1310 960         offline: would the package's stage accept this rate?
+    python3 -m tasks.kit.gates.rategate check TASK 960         offline: would the package's stage accept this rate?
 
 Nothing here limits or clamps the simulation (D103): it only selects the solver rate the lab already supports.
 """

@@ -218,8 +218,11 @@ class StartLibrarySmoke(unittest.TestCase):
         act = "RECORDED_CEILING" in (self.src / "sim/mujoco/model.py").read_text()
         p9 = "966000" in ex
         l12 = "def _touch_keys(" in (self.src / "floor/hook.py").read_text()   # L12 boundary: the touch record's hook
+        # L12 -> L13 gap (jh-l13-suite-ids-frozen): floor/escalation.py FT_TID_RE widened to 4-digit ids, which alone moves
+        # lineage 3's value to ffc3a5659fae2a50 (measured, jh-l13-gapfix); a5730951e5aef9aa verifies at c6d5e83e
+        idsf = r"T\d{3,4}" in (self.src / "floor/escalation.py").read_text()
         d3 = ("e25720155a3f6551" if "SPLIT_PAGES" not in ex else "8f1ca15166a49c09" if not touch
-              else ((("a5730951e5aef9aa" if l12 else "1000fde6facd3673") if d110 else "73ba584d042c6995") if p9
+              else (((("ffc3a5659fae2a50" if idsf else "a5730951e5aef9aa") if l12 else "1000fde6facd3673") if d110 else "73ba584d042c6995") if p9
                     else "71894d58fe17e25e") if act
               else "7bb227ff3fccd5f0" if p9 else "e4b76ff7d4093b8b")
         for n, digest in ((2, None), (3, d3)):
