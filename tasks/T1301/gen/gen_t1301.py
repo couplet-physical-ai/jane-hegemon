@@ -309,8 +309,8 @@ def main(argv=None) -> int:
             "place_check": {"center": mo[:2], "half": [0.02, 0.02], "surface_z": mo[2]},
             "fit": {"name": "bore", "part": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "clearance": FIT_CLR,
                     "depth": h["depth"], "chamfer": FIT_CH, "wall": 0.0145, "base": 0.02, "symmetry_deg": 90.0,
-                    "mouth": mo, "mouth_yaw_deg": 0.0, "approach_m": 0.008, "enter_m": 0.012, "press_over_m": 0.0005,
-                    "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.006,
+                    "mouth": mo, "mouth_yaw_deg": 0.0, "approach_m": 0.008, "enter_m": 0.006, "press_over_m": 0.0005,
+                    "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.003,
                     "grasp_correct": True},
             "host": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.08], "surface_z": RACK_TOP,
                      "size": [COUPON[1], COUPON[0]], "along": h["dy"], "axis_deg": 90.0, "max_shift_m": 0.03},
@@ -320,7 +320,10 @@ def main(argv=None) -> int:
             # T917's grip (15 mm down the part): held by its 8 mm hub top only the 23 g probe hung tilted and its foot
             # met the bore's edge 6-10 mm off (x1 K3, both seeds: coupon dragged 15 mm, probe 14 mm proud). The probe
             # is cold here: the hand may hold it below the hub
-            "grip_depth": 0.015, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002, "edge_m": 0.008,
+            # x5 (held 12 mm in): unchanged, so the probe never enters: held near its top, the 23 g probe pivots in the
+            # pinch (the hand lags 2.8 mm on the lead-in, the probe topples over the coupon's end). Held by its middle
+            # (24 mm down, fingertips 3 mm over the stand's top) it hangs straight; held 6 mm into the bore
+            "grip_depth": 0.024, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3, "hm_res": 0.002, "edge_m": 0.008,
             "top_band": 0.004}})
     near = RACK_X - COUPON[0] / 2
     st.append({"name": "push_in", "routine": f"tasks.{TID}.routine:HearthPush", "cfg": {

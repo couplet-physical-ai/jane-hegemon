@@ -688,13 +688,13 @@
        ],
        "mouth_yaw_deg": 0.0,
        "approach_m": 0.008,
-       "enter_m": 0.012,
+       "enter_m": 0.006,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
        "presses": 2,
        "press_step_m": 0.001,
        "loose_m": 0.0015,
-       "follow_m": 0.006,
+       "follow_m": 0.003,
        "grasp_correct": true
       },
       "host": {
@@ -715,7 +715,7 @@
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
-      "grip_depth": 0.015,
+      "grip_depth": 0.024,
       "retries": 2,
       "wide_m": 0.03,
       "lift_m": 0.08,
@@ -807,13 +807,13 @@
        ],
        "mouth_yaw_deg": 0.0,
        "approach_m": 0.008,
-       "enter_m": 0.012,
+       "enter_m": 0.006,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
        "presses": 2,
        "press_step_m": 0.001,
        "loose_m": 0.0015,
-       "follow_m": 0.006,
+       "follow_m": 0.003,
        "grasp_correct": true
       },
       "host": {
@@ -834,7 +834,7 @@
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
-      "grip_depth": 0.015,
+      "grip_depth": 0.024,
       "retries": 2,
       "wide_m": 0.03,
       "lift_m": 0.08,
@@ -926,13 +926,13 @@
        ],
        "mouth_yaw_deg": 0.0,
        "approach_m": 0.008,
-       "enter_m": 0.012,
+       "enter_m": 0.006,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
        "presses": 2,
        "press_step_m": 0.001,
        "loose_m": 0.0015,
-       "follow_m": 0.006,
+       "follow_m": 0.003,
        "grasp_correct": true
       },
       "host": {
@@ -953,7 +953,7 @@
        "axis_deg": 90.0,
        "max_shift_m": 0.03
       },
-      "grip_depth": 0.015,
+      "grip_depth": 0.024,
       "retries": 2,
       "wide_m": 0.03,
       "lift_m": 0.08,
