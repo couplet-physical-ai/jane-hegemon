@@ -443,6 +443,10 @@ def main(argv=None) -> int:
                 # its foot while the hand pushes it 8 mm into the coupon's bore (fingertips 9 mm over the plate)
                 c["fit"].update({"approach_m": 0.016, "enter_m": 0.008, "loose_m": 0.004, "follow_m": 0.003})
                 c["grip_depth"] = 0.010
+                # the hand turned so its fingers close along the bore row (world y; the finger axis is the hand's y): the
+                # pads then fix the probe's y, the free axis in the pads is x, where the plate's lead-in is 8 mm (5 mm
+                # along y): k4-k6 the probe's foot met the y lead-in 1.5-6 mm off and wedged, every row
+                c["fit"]["hand_yaw_deg"] = 0.0
                 c["go_on"] = True      # S5 degrades on the card: an unseated probe is left, the job goes on
                 c["host"]["size"] = [gt_["size"][0], gt_["size"][1]]
                 c["host_across_from_wrist"] = True

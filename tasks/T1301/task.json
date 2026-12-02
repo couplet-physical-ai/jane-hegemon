@@ -798,7 +798,8 @@
        "press_step_m": 0.001,
        "loose_m": 0.004,
        "follow_m": 0.003,
-       "grasp_correct": true
+       "grasp_correct": true,
+       "hand_yaw_deg": 0.0
       },
       "host": {
        "center": [
@@ -920,7 +921,8 @@
        "press_step_m": 0.001,
        "loose_m": 0.004,
        "follow_m": 0.003,
-       "grasp_correct": true
+       "grasp_correct": true,
+       "hand_yaw_deg": 0.0
       },
       "host": {
        "center": [
@@ -1042,7 +1044,8 @@
        "press_step_m": 0.001,
        "loose_m": 0.004,
        "follow_m": 0.003,
-       "grasp_correct": true
+       "grasp_correct": true,
+       "hand_yaw_deg": 0.0
       },
       "host": {
        "center": [
