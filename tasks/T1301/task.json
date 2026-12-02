@@ -688,13 +688,13 @@
        ],
        "mouth_yaw_deg": 0.0,
        "approach_m": 0.008,
-       "enter_m": 0.0025,
+       "enter_m": 0.012,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
        "presses": 2,
        "press_step_m": 0.001,
        "loose_m": 0.0015,
-       "follow_m": 0.012,
+       "follow_m": 0.006,
        "grasp_correct": true
       },
       "host": {
@@ -807,13 +807,13 @@
        ],
        "mouth_yaw_deg": 0.0,
        "approach_m": 0.008,
-       "enter_m": 0.0025,
+       "enter_m": 0.012,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
        "presses": 2,
        "press_step_m": 0.001,
        "loose_m": 0.0015,
-       "follow_m": 0.012,
+       "follow_m": 0.006,
        "grasp_correct": true
       },
       "host": {
@@ -926,13 +926,13 @@
        ],
        "mouth_yaw_deg": 0.0,
        "approach_m": 0.008,
-       "enter_m": 0.0025,
+       "enter_m": 0.012,
        "press_over_m": 0.0005,
        "cam_tol_m": 0.004,
        "presses": 2,
        "press_step_m": 0.001,
        "loose_m": 0.0015,
-       "follow_m": 0.012,
+       "follow_m": 0.006,
        "grasp_correct": true
       },
       "host": {

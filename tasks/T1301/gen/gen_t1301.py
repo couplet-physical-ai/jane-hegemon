@@ -310,11 +310,14 @@ def main(argv=None) -> int:
             "place_check": {"center": mo[:2], "half": [0.02, 0.02], "surface_z": mo[2]},
             "fit": {"name": "bore", "part": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "clearance": FIT_CLR,
                     "depth": h["depth"], "chamfer": FIT_CH, "wall": 0.0145, "base": 0.02, "symmetry_deg": 90.0,
-                    "mouth": mo, "mouth_yaw_deg": 0.0, "approach_m": 0.008, "enter_m": 0.0025, "press_over_m": 0.0005,
-                    "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.012,
+                    "mouth": mo, "mouth_yaw_deg": 0.0, "approach_m": 0.008, "enter_m": 0.012, "press_over_m": 0.0005,
+                    "cam_tol_m": 0.004, "presses": 2, "press_step_m": 0.001, "loose_m": 0.0015, "follow_m": 0.006,
                     "grasp_correct": True},
             "host": {"center": [RACK_X, RACK_C[1]], "half": [0.05, 0.08], "surface_z": RACK_TOP,
                      "size": [COUPON[1], COUPON[0]], "along": h["dy"], "axis_deg": 90.0, "max_shift_m": 0.03},
+            # held 12 mm into the bore before the loose release (enter_m; T917's 2.5 mm): the fingers only guide the
+            # closing axis, and the 23 g probe let go 2.5 mm in tipped over the coupon's end every time (x1-x3 K3, 6
+            # rows: its top 14 mm toward -y and 13 mm proud, whatever the grip or the clearance)
             # T917's grip (15 mm down the part): held by its 8 mm hub top only the 23 g probe hung tilted and its foot
             # met the bore's edge 6-10 mm off (x1 K3, both seeds: coupon dragged 15 mm, probe 14 mm proud). The probe
             # is cold here: the hand may hold it below the hub
