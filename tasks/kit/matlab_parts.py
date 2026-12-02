@@ -231,13 +231,34 @@ def cooling_rack(center, *, deck_z: float, size=(0.10, 0.13), top_h: float = 0.0
 
 # ------------------------------------------------------------------------------------------------ probes and stand
 def probe(name: str, *, sec: float = 0.020, length: float = 0.037, hub_h: float = 0.010, hub_color: str = RING["red"],
-          density: float = ALUMINA * 0.4) -> dict:
+          density: float = ALUMINA * 0.4, tip_ch: float = 0.0) -> dict:
     """A rigid thermocouple probe PROXY: a square ceramic insulator body (`sec` square, `length` long, z = its axis,
     origin at its centre) with a coloured hub band on its top `hub_h` (the cold end the hand may hold) and a drawn lead
     stub (looks). Square so it seats in a pre-made square bore at the kit pin-in-jig's validated clearance."""
-    b = [_box([sec, sec, length - hub_h], [0, 0, -hub_h / 2], "#ece6d8", density, cm="ceramic insulator sheath"),
-         _box([sec, sec, hub_h], [0, 0, length / 2 - hub_h / 2], hub_color, density, cm="probe hub (cold end)"),
-         _box([0.004, 0.004, 0.003], [0, 0, length / 2 + 0.0015], "#c8a640", collide=False, cm="lead stub (drawn only)")]
+    if tip_ch > 0:
+        # a 45 degree chamfered tip (`tip_ch` deep, the ground end of a ceramic insulator): the sheath stops tip_ch over the
+        # foot; a core box (sec - 2 tip_ch square) and four 45 degree slabs (length sec - 2 tip_ch: mitred corners) fill
+        # the tip; every slab lies inside the bevel planes (as tasks.kit.insertion.socket_boxes' chamfer slab, mirrored)
+        z0 = -length / 2
+        b = [_box([sec, sec, length - hub_h - tip_ch], [0, 0, (z0 + tip_ch + length / 2 - hub_h) / 2], "#ece6d8", density,
+                  cm="ceramic insulator sheath"),
+             _box([sec - 2 * tip_ch, sec - 2 * tip_ch, tip_ch], [0, 0, z0 + tip_ch / 2], "#ece6d8", density,
+                  cm="ceramic insulator tip")]
+        t = tip_ch / math.sqrt(2)
+        Ls = tip_ch * math.sqrt(2)
+        e = sec - 2 * tip_ch
+        for k in (-1, 1):
+            # the bevel segment from (k (sec/2 - ch), z0) to (k sec/2, z0 + ch); into the material: (-k, +1) / sqrt 2
+            u = k * (sec / 2 - tip_ch / 2) - k * t / 2 / math.sqrt(2)
+            z = z0 + tip_ch / 2 + t / 2 / math.sqrt(2)
+            b.append({**_box([Ls, e, t], [u, 0, z], "#ece6d8", density, cm="ceramic insulator tip"), "rpy_deg": [0.0, -k * 45.0, 0.0]})
+            b.append({**_box([e, Ls, t], [0, u, z], "#ece6d8", density, cm="ceramic insulator tip"), "rpy_deg": [k * 45.0, 0.0, 0.0]})
+        b += [_box([sec, sec, hub_h], [0, 0, length / 2 - hub_h / 2], hub_color, density, cm="probe hub (cold end)")]
+    else:
+        b = [_box([sec, sec, length - hub_h], [0, 0, -hub_h / 2], "#ece6d8", density, cm="ceramic insulator sheath"),
+             _box([sec, sec, hub_h], [0, 0, length / 2 - hub_h / 2], hub_color, density, cm="probe hub (cold end)")]
+    b += [
+          _box([0.004, 0.004, 0.003], [0, 0, length / 2 + 0.0015], "#c8a640", collide=False, cm="lead stub (drawn only)")]
     g = {"boxes": b, "sec": sec, "length": length, "hub_h": hub_h}
     g.update(mass_props(b))
     return g

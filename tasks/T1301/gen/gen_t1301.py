@@ -59,7 +59,11 @@ RACK_X = 0.505
 # x9 / x11 (complying on the lead-in): the probe then stood upright on the coupon 5-7 mm from its bore (the mouth as
 # the cameras see it is that far off, either way by seed): a 6 mm lead-in (countersink) on a 36 mm pitch catches it
 FIT_CLR, FIT_CH = 0.00075, 0.006
-PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
+# c1f S5 contact fix (K3 +16, sim truth): the probe's square foot caught on the countersink's lower edge (h6: 6.1 mm in,
+# 0.4-0.5 mm off the axis) and the stiff hand, 2.0 mm mean / 3.9 mm max off the bore (48 insertions), wedged it 8-9 mm in,
+# tilted 7-24 deg. A 2 mm x 45 deg chamfered tip (a ground ceramic insulator end) passes the edge (i3: red 9 mm in) and,
+# with the concentric jig below, all three seat: j2 3 of 3 at 480 Hz, plate unmoved (tilt 0.0, 0.5 mm)
+PROBE = dict(sec=0.020, length=0.037, hub_h=0.010, tip_ch=0.002)
 # probe-seating guide plate (card change Dec 2, Hegemon 03:40Z / 04:0xZ: S5 had not passed on any row with the plain
 # probe; a drilled ceramic jig with a funnel over each bore, as a technician uses on blind thermocouple bores): it rests
 # on a holder block (a dummy coupon: its top face size, 45 mm tall; the right arm reaches the plate there only from ~0.835 m) left of the
@@ -250,7 +254,11 @@ def main(argv=None) -> int:
         parts_txt.append(orb_part(n, g, mu=(0.5, 0.4), comment=f"{n}: rigid thermocouple PROXY (square ceramic "
                                   "insulator, coloured cold hub; the lead is drawn only)"))
     if GUIDE:
-        guide = MP.guide_plate("guide_plate", host=(COUPON[0], COUPON[1]), hole_dy=[h["dy"] for h in HOLES], sec=PROBE["sec"])
+        guide = MP.guide_plate("guide_plate", host=(COUPON[0], COUPON[1]), hole_dy=[h["dy"] for h in HOLES], sec=PROBE["sec"],
+                             # c1f: a CONCENTRIC jig (a drill-jig style locating plate registered on the coupon's top edges:
+                             # skirt 0.3 mm a side; each hole a 5 mm funnel, 5 mm (x) / 4 mm (y) wide, over a 5 mm straight
+                             # guide bush 0.5 mm a side, concentric with its bore): was 1.5 mm skirt, 1.5 mm hole over 2 mm
+                             clr=0.0005, skirt_clr=0.0003, straight=0.005, lead_x=0.005, lead_y=0.004)
         parts_txt.append(orb_part("guide_plate", guide, mu=(0.5, 0.4), comment="probe-seating guide plate (drilled ceramic "
                                   "jig: a funnel over each bore, a flared skirt round the coupon's top; card change Dec 2)"))
     parts_txt.append(orb_part("push_stick", push, comment="push stick (tasks.kit.tooluse.rake, tines=False)"))
