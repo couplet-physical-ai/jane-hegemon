@@ -375,9 +375,11 @@ def main(argv=None) -> int:
            "faces": [2]}
     # with the probes seated their hubs stand 12 mm proud: the tool stages see the coupon that tall
     cylp = {**cyl, "size": [COUPON[1], COUPON[0], round(COUPON[2] + PROBE["length"] - 0.025, 4)]}
-    # instrumented: the carried coupon has its probes in; the pole camera may see its top alone (45 mm) or merged with
-    # the hubs (57 mm): a 51 mm master matches either within the kit's height band (10 mm)
-    cylc = {**cyl, "size": [COUPON[1], COUPON[0], 0.051]} if INSTRUMENTED else cyl
+    # instrumented: the carried coupon has its probes in. f13 (nominal +16): in the drawer the pole camera saw the top
+    # merged with the seated hubs (104 x 60, 57 mm), in the tray the proud hub (22 mm over the top, past the kit's 20 mm
+    # edge split) cut it to 84 x 60 at 62 mm and the place was not verified. With a 30 mm edge split (S2, S4) the whole
+    # top merges with every hub: 57-67 mm; a 60 mm master matches that within the kit's height band (12 mm)
+    cylc = {**cyl, "size": [COUPON[1], COUPON[0], 0.060]} if INSTRUMENTED else cyl
     st = []
     st.append({"name": "open_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
@@ -391,7 +393,8 @@ def main(argv=None) -> int:
         "place": {"center": TRAY_C, "half": [0.004, 0.004], "surface_z": DECK + 0.004, "drop_clear": 0.008,
                   "item_yaw_deg": [0, 180]},
         "place_check": {"center": TRAY_C, "half": [0.075, 0.05], "surface_z": DECK + 0.004},
-        "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.1, "look_height": 0.3}})
+        "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.1, "look_height": 0.3,
+        **({"edge_m": 0.03} if INSTRUMENTED else {})}})
     st.append({"name": "close_drawer", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": {"name": "drawer", "size": [0.11, 0.014, 0.067], "mass": 1.1, "mu": 0.4, "faces": [2]},
         "pick": {"center": [HANDLE_CLOSED[0] - PULL + 0.03, HANDLE_CLOSED[1]], "half": [0.105, 0.07], "surface_z": DECK},
@@ -415,7 +418,8 @@ def main(argv=None) -> int:
         "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
         "turn": {"end_rgb": [184, 50, 42], "end_yaw_deg": 90, "tol_deg": 40},
         # carried over the open door's top edge (905 mm): at 0.1 m the coupon met the leaf and swung it shut
-        "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.16, "look_height": 0.3}})
+        "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.16, "look_height": 0.3,
+        **({"edge_m": 0.03} if INSTRUMENTED else {})}})
     if GUIDE:
         # regions take the whole plate (p1 K3: a 40 mm square region clipped the 119 mm plate to 40 mm: not matched)
         # the pole camera sees the plate as its 10 mm slab over what shows through its holes (g1 K3: the holder's top

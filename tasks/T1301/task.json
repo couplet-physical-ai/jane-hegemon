@@ -378,7 +378,7 @@
        "size": [
         0.11,
         0.06,
-        0.051
+        0.06
        ],
        "mass": 0.22,
        "mu": 0.6,
@@ -429,6 +429,7 @@
       "wide_m": 0.05,
       "lift_m": 0.1,
       "look_height": 0.3,
+      "edge_m": 0.03,
       "movable": [
        "probe_red",
        "probe_yellow",
@@ -593,7 +594,7 @@
        "size": [
         0.11,
         0.06,
-        0.051
+        0.06
        ],
        "mass": 0.22,
        "mu": 0.6,
@@ -649,6 +650,7 @@
       "wide_m": 0.05,
       "lift_m": 0.16,
       "look_height": 0.3,
+      "edge_m": 0.03,
       "movable": [
        "probe_red",
        "probe_yellow",
