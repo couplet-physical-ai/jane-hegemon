@@ -20,7 +20,7 @@ Jane meets the unknown, not one task set.
 | 9 | 6 / 4 (R 4) | 0.715 | 0.738 (gen 1, `g1-1e6933dc7fcfa331`) | 0.328 (128/128 cells; F − F_ref +0.410 champion, +0.387 seed) | 0.955 (seed 0.966) |  | driver-written (scripts/lineages.py) |
 | 10 | 7 / 5 (R 6) | 0.976 | 0.976 (gen 1, `g0-jane-harness-seed`) | 0.346 (228/228 cells; F − F_ref +0.629 champion, +0.629 seed) |  |  | driver-written (scripts/lineages.py) |
 | 11 | 9 / 7 (R 2) | 0.501 | 0.928 (gen 2, `g2-77aae20fee97cc56`) | 0.391 (92/92 cells; F − F_ref +0.537 champion, +0.110 seed) | 0.972 (seed 0.694) |  | driver-written (scripts/lineages.py) |
-| 12 | 3 / 6 (R 6) | 0.934 | 0.934 (gen 0, `g0-jane-harness-seed`) | 0.405 (84/84 cells; F − F_ref +0.529 champion, +0.529 seed) |  |  | driver-written (scripts/lineages.py) |
+| 12 | 3 / 6 (R 6) | 0.934 | 0.934 (gen 1, `g0-jane-harness-seed`) | 0.405 (84/84 cells; F − F_ref +0.529 champion, +0.529 seed) |  |  | driver-written (scripts/lineages.py) |
 
 **F_ref (D83): the fixed yardstick.** F is scored on each lineage's own batch, so it moves with the batch. F_ref is
 the frozen reference library (`/data/jane-hegemon/reference/ref-r1rs-2c7c6cb5`: r1-rs `2c7c6cb5` + lineage 4's seed

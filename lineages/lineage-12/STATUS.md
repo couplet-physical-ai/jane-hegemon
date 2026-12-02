@@ -14,7 +14,7 @@ Started Nov 30, 02:30Z by the lineage driver (`scripts/lineages.py`) from checko
 <!-- lineages.py: first-time -->
 ## First-time score F (D44; updated every generation by the driver)
 
-- After gen 0: champion `g0-jane-harness-seed` F dev **0.934**; the seed's gen-0 F dev 0.934 (3 first-time-dev task(s) x R 6, 6 sealed for the final). Aggregate only: no task or scenario.
+- After gen 1: champion `g0-jane-harness-seed` F dev **0.934**; the seed's gen-0 F dev 0.934 (3 first-time-dev task(s) x R 6, 6 sealed for the final). Aggregate only: no task or scenario.
 - **F_ref 0.405** (D83: the frozen reference r1-rs 2c7c6cb5 + lineage 4's seed harness, L2 off, on the same first-time dev cells; 84/84 valid): F − F_ref +0.529 (champion), +0.529 (seed gen 0). The yardstick for cross-lineage claims; never read by the core, the gate, the dossier or the drafter.
 - **Era 2** (D99): O 0.936 (K 0.938, F 0.934); family mean O 0.914. Families are reporting, not gates.
 
