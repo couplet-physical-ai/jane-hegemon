@@ -436,106 +436,106 @@ part "furnace_bolt" {
 
 # IFB test coupon 60 x 110 x 45 mm with three pre-made square bores (PROXY for drilled holes), red / yellow / blue depth rings, a red band on its marked (+y) end
 part "coupon" {
-  mass = 0.2140 kg  com = [0.00000, 0.00000, -0.00085] m  inertia = [0.0002593, 0.0001071, 0.0002937, -0.0000000, 0.0000000, 0.0000000] kg*m2
+  mass = 0.2200 kg  com = [0.00000, 0.00000, -0.00058] m  inertia = [0.0002621, 0.0001089, 0.0002976, -0.0000000, -0.0000000, -0.0000000] kg*m2
   mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
-  visual "box" { size = [0.03125, 0.03125, 0.02000] m at = [0.00000, -0.03200, -0.01250] m color = "#e8dcc0" }   # specimen bore base
-  collision "box" { size = [0.03125, 0.03125, 0.02000] m at = [0.00000, -0.03200, -0.01250] m }
-  visual "box" { size = [0.00525, 0.03125, 0.02150] m at = [0.01300, -0.03200, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.00525, 0.03125, 0.02150] m at = [0.01300, -0.03200, 0.00825] m }
-  visual "box" { size = [0.00175, 0.03125, 0.00350] m at = [0.01475, -0.03200, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.00175, 0.03125, 0.00350] m at = [0.01475, -0.03200, 0.02075] m }
-  visual "box" { size = [0.00495, 0.03125, 0.00297] m at = [0.01318, -0.03200, 0.01970] m rpy = [0.000, -45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.00495, 0.03125, 0.00297] m at = [0.01318, -0.03200, 0.01970] m rpy = [0.000, -45.000, 0.000] deg }
-  visual "box" { size = [0.00525, 0.03125, 0.02150] m at = [-0.01300, -0.03200, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.00525, 0.03125, 0.02150] m at = [-0.01300, -0.03200, 0.00825] m }
-  visual "box" { size = [0.00175, 0.03125, 0.00350] m at = [-0.01475, -0.03200, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.00175, 0.03125, 0.00350] m at = [-0.01475, -0.03200, 0.02075] m }
-  visual "box" { size = [0.00495, 0.03125, 0.00297] m at = [-0.01318, -0.03200, 0.01970] m rpy = [0.000, 45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.00495, 0.03125, 0.00297] m at = [-0.01318, -0.03200, 0.01970] m rpy = [0.000, 45.000, 0.000] deg }
-  visual "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, -0.01900, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, -0.01900, 0.00825] m }
-  visual "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, -0.01725, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, -0.01725, 0.02075] m }
-  visual "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, -0.01882, 0.01970] m rpy = [45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, -0.01882, 0.01970] m rpy = [45.000, 0.000, 0.000] deg }
-  visual "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, -0.04500, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, -0.04500, 0.00825] m }
-  visual "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, -0.04675, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, -0.04675, 0.02075] m }
-  visual "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, -0.04518, 0.01970] m rpy = [-45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, -0.04518, 0.01970] m rpy = [-45.000, 0.000, 0.000] deg }
-  visual "box" { size = [0.03150, 0.00200, 0.00060] m at = [0.00000, -0.04675, 0.02280] m color = "#b8322a" }   # depth ring
-  visual "box" { size = [0.00200, 0.03150, 0.00060] m at = [-0.01475, -0.03200, 0.02280] m color = "#b8322a" }
-  visual "box" { size = [0.03150, 0.00200, 0.00060] m at = [0.00000, -0.01725, 0.02280] m color = "#b8322a" }   # depth ring
-  visual "box" { size = [0.00200, 0.03150, 0.00060] m at = [0.01475, -0.03200, 0.02280] m color = "#b8322a" }
-  visual "box" { size = [0.03125, 0.03125, 0.02000] m at = [0.00000, 0.00000, -0.01250] m color = "#e8dcc0" }   # specimen bore base
-  collision "box" { size = [0.03125, 0.03125, 0.02000] m at = [0.00000, 0.00000, -0.01250] m }
-  visual "box" { size = [0.00525, 0.03125, 0.02150] m at = [0.01300, 0.00000, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.00525, 0.03125, 0.02150] m at = [0.01300, 0.00000, 0.00825] m }
-  visual "box" { size = [0.00175, 0.03125, 0.00350] m at = [0.01475, 0.00000, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.00175, 0.03125, 0.00350] m at = [0.01475, 0.00000, 0.02075] m }
-  visual "box" { size = [0.00495, 0.03125, 0.00297] m at = [0.01318, 0.00000, 0.01970] m rpy = [0.000, -45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.00495, 0.03125, 0.00297] m at = [0.01318, 0.00000, 0.01970] m rpy = [0.000, -45.000, 0.000] deg }
-  visual "box" { size = [0.00525, 0.03125, 0.02150] m at = [-0.01300, 0.00000, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.00525, 0.03125, 0.02150] m at = [-0.01300, 0.00000, 0.00825] m }
-  visual "box" { size = [0.00175, 0.03125, 0.00350] m at = [-0.01475, 0.00000, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.00175, 0.03125, 0.00350] m at = [-0.01475, 0.00000, 0.02075] m }
-  visual "box" { size = [0.00495, 0.03125, 0.00297] m at = [-0.01318, 0.00000, 0.01970] m rpy = [0.000, 45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.00495, 0.03125, 0.00297] m at = [-0.01318, 0.00000, 0.01970] m rpy = [0.000, 45.000, 0.000] deg }
-  visual "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, 0.01300, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, 0.01300, 0.00825] m }
-  visual "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, 0.01475, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, 0.01475, 0.02075] m }
-  visual "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, 0.01318, 0.01970] m rpy = [45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, 0.01318, 0.01970] m rpy = [45.000, 0.000, 0.000] deg }
-  visual "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, -0.01300, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, -0.01300, 0.00825] m }
-  visual "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, -0.01475, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, -0.01475, 0.02075] m }
-  visual "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, -0.01318, 0.01970] m rpy = [-45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, -0.01318, 0.01970] m rpy = [-45.000, 0.000, 0.000] deg }
-  visual "box" { size = [0.03150, 0.00200, 0.00060] m at = [0.00000, -0.01475, 0.02280] m color = "#e0b322" }   # depth ring
-  visual "box" { size = [0.00200, 0.03150, 0.00060] m at = [-0.01475, 0.00000, 0.02280] m color = "#e0b322" }
-  visual "box" { size = [0.03150, 0.00200, 0.00060] m at = [0.00000, 0.01475, 0.02280] m color = "#e0b322" }   # depth ring
-  visual "box" { size = [0.00200, 0.03150, 0.00060] m at = [0.01475, 0.00000, 0.02280] m color = "#e0b322" }
-  visual "box" { size = [0.03125, 0.03125, 0.02000] m at = [0.00000, 0.03200, -0.01250] m color = "#e8dcc0" }   # specimen bore base
-  collision "box" { size = [0.03125, 0.03125, 0.02000] m at = [0.00000, 0.03200, -0.01250] m }
-  visual "box" { size = [0.00525, 0.03125, 0.02150] m at = [0.01300, 0.03200, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.00525, 0.03125, 0.02150] m at = [0.01300, 0.03200, 0.00825] m }
-  visual "box" { size = [0.00175, 0.03125, 0.00350] m at = [0.01475, 0.03200, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.00175, 0.03125, 0.00350] m at = [0.01475, 0.03200, 0.02075] m }
-  visual "box" { size = [0.00495, 0.03125, 0.00297] m at = [0.01318, 0.03200, 0.01970] m rpy = [0.000, -45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.00495, 0.03125, 0.00297] m at = [0.01318, 0.03200, 0.01970] m rpy = [0.000, -45.000, 0.000] deg }
-  visual "box" { size = [0.00525, 0.03125, 0.02150] m at = [-0.01300, 0.03200, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.00525, 0.03125, 0.02150] m at = [-0.01300, 0.03200, 0.00825] m }
-  visual "box" { size = [0.00175, 0.03125, 0.00350] m at = [-0.01475, 0.03200, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.00175, 0.03125, 0.00350] m at = [-0.01475, 0.03200, 0.02075] m }
-  visual "box" { size = [0.00495, 0.03125, 0.00297] m at = [-0.01318, 0.03200, 0.01970] m rpy = [0.000, 45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.00495, 0.03125, 0.00297] m at = [-0.01318, 0.03200, 0.01970] m rpy = [0.000, 45.000, 0.000] deg }
-  visual "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, 0.04500, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, 0.04500, 0.00825] m }
-  visual "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, 0.04675, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, 0.04675, 0.02075] m }
-  visual "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, 0.04518, 0.01970] m rpy = [45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, 0.04518, 0.01970] m rpy = [45.000, 0.000, 0.000] deg }
-  visual "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, 0.01900, 0.00825] m color = "#e8dcc0" }   # specimen bore wall
-  collision "box" { size = [0.03125, 0.00525, 0.02150] m at = [0.00000, 0.01900, 0.00825] m }
-  visual "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, 0.01725, 0.02075] m color = "#e8dcc0" }   # specimen bore wall_top
-  collision "box" { size = [0.03125, 0.00175, 0.00350] m at = [0.00000, 0.01725, 0.02075] m }
-  visual "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, 0.01882, 0.01970] m rpy = [-45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
-  collision "box" { size = [0.03125, 0.00495, 0.00297] m at = [0.00000, 0.01882, 0.01970] m rpy = [-45.000, 0.000, 0.000] deg }
-  visual "box" { size = [0.03150, 0.00200, 0.00060] m at = [0.00000, 0.01725, 0.02280] m color = "#2f5fa8" }   # depth ring
-  visual "box" { size = [0.00200, 0.03150, 0.00060] m at = [-0.01475, 0.03200, 0.02280] m color = "#2f5fa8" }
-  visual "box" { size = [0.03150, 0.00200, 0.00060] m at = [0.00000, 0.04675, 0.02280] m color = "#2f5fa8" }   # depth ring
-  visual "box" { size = [0.00200, 0.03150, 0.00060] m at = [0.01475, 0.03200, 0.02280] m color = "#2f5fa8" }
-  visual "box" { size = [0.01400, 0.09600, 0.04500] m at = [-0.02300, 0.00000, 0.00000] m color = "#e8dcc0" }   # specimen body
-  collision "box" { size = [0.01400, 0.09600, 0.04500] m at = [-0.02300, 0.00000, 0.00000] m }
-  visual "box" { size = [0.01400, 0.09600, 0.04500] m at = [0.02300, 0.00000, 0.00000] m color = "#e8dcc0" }   # specimen body
-  collision "box" { size = [0.01400, 0.09600, 0.04500] m at = [0.02300, 0.00000, 0.00000] m }
-  visual "box" { size = [0.06000, 0.00700, 0.04500] m at = [0.00000, -0.05150, 0.00000] m color = "#e8dcc0" }   # specimen body
-  collision "box" { size = [0.06000, 0.00700, 0.04500] m at = [0.00000, -0.05150, 0.00000] m }
-  visual "box" { size = [0.06000, 0.00700, 0.04500] m at = [0.00000, 0.05150, 0.00000] m color = "#e8dcc0" }   # specimen body
-  collision "box" { size = [0.06000, 0.00700, 0.04500] m at = [0.00000, 0.05150, 0.00000] m }
+  visual "box" { size = [0.03525, 0.03525, 0.02000] m at = [0.00000, -0.03600, -0.01250] m color = "#e8dcc0" }   # specimen bore base
+  collision "box" { size = [0.03525, 0.03525, 0.02000] m at = [0.00000, -0.03600, -0.01250] m }
+  visual "box" { size = [0.00725, 0.03525, 0.01900] m at = [0.01400, -0.03600, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.00725, 0.03525, 0.01900] m at = [0.01400, -0.03600, 0.00700] m }
+  visual "box" { size = [0.00125, 0.03525, 0.00600] m at = [0.01700, -0.03600, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.00125, 0.03525, 0.00600] m at = [0.01700, -0.03600, 0.01950] m }
+  visual "box" { size = [0.00849, 0.03525, 0.00474] m at = [0.01505, -0.03600, 0.01782] m rpy = [0.000, -45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.00849, 0.03525, 0.00474] m at = [0.01505, -0.03600, 0.01782] m rpy = [0.000, -45.000, 0.000] deg }
+  visual "box" { size = [0.00725, 0.03525, 0.01900] m at = [-0.01400, -0.03600, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.00725, 0.03525, 0.01900] m at = [-0.01400, -0.03600, 0.00700] m }
+  visual "box" { size = [0.00125, 0.03525, 0.00600] m at = [-0.01700, -0.03600, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.00125, 0.03525, 0.00600] m at = [-0.01700, -0.03600, 0.01950] m }
+  visual "box" { size = [0.00849, 0.03525, 0.00474] m at = [-0.01505, -0.03600, 0.01782] m rpy = [0.000, 45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.00849, 0.03525, 0.00474] m at = [-0.01505, -0.03600, 0.01782] m rpy = [0.000, 45.000, 0.000] deg }
+  visual "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, -0.02200, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, -0.02200, 0.00700] m }
+  visual "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, -0.01900, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, -0.01900, 0.01950] m }
+  visual "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, -0.02095, 0.01782] m rpy = [45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, -0.02095, 0.01782] m rpy = [45.000, 0.000, 0.000] deg }
+  visual "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, -0.05000, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, -0.05000, 0.00700] m }
+  visual "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, -0.05300, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, -0.05300, 0.01950] m }
+  visual "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, -0.05105, 0.01782] m rpy = [-45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, -0.05105, 0.01782] m rpy = [-45.000, 0.000, 0.000] deg }
+  visual "box" { size = [0.03650, 0.00200, 0.00060] m at = [0.00000, -0.05325, 0.02280] m color = "#b8322a" }   # depth ring
+  visual "box" { size = [0.00200, 0.03650, 0.00060] m at = [-0.01725, -0.03600, 0.02280] m color = "#b8322a" }
+  visual "box" { size = [0.03650, 0.00200, 0.00060] m at = [0.00000, -0.01875, 0.02280] m color = "#b8322a" }   # depth ring
+  visual "box" { size = [0.00200, 0.03650, 0.00060] m at = [0.01725, -0.03600, 0.02280] m color = "#b8322a" }
+  visual "box" { size = [0.03525, 0.03525, 0.02000] m at = [0.00000, 0.00000, -0.01250] m color = "#e8dcc0" }   # specimen bore base
+  collision "box" { size = [0.03525, 0.03525, 0.02000] m at = [0.00000, 0.00000, -0.01250] m }
+  visual "box" { size = [0.00725, 0.03525, 0.01900] m at = [0.01400, 0.00000, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.00725, 0.03525, 0.01900] m at = [0.01400, 0.00000, 0.00700] m }
+  visual "box" { size = [0.00125, 0.03525, 0.00600] m at = [0.01700, 0.00000, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.00125, 0.03525, 0.00600] m at = [0.01700, 0.00000, 0.01950] m }
+  visual "box" { size = [0.00849, 0.03525, 0.00474] m at = [0.01505, 0.00000, 0.01782] m rpy = [0.000, -45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.00849, 0.03525, 0.00474] m at = [0.01505, 0.00000, 0.01782] m rpy = [0.000, -45.000, 0.000] deg }
+  visual "box" { size = [0.00725, 0.03525, 0.01900] m at = [-0.01400, 0.00000, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.00725, 0.03525, 0.01900] m at = [-0.01400, 0.00000, 0.00700] m }
+  visual "box" { size = [0.00125, 0.03525, 0.00600] m at = [-0.01700, 0.00000, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.00125, 0.03525, 0.00600] m at = [-0.01700, 0.00000, 0.01950] m }
+  visual "box" { size = [0.00849, 0.03525, 0.00474] m at = [-0.01505, 0.00000, 0.01782] m rpy = [0.000, 45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.00849, 0.03525, 0.00474] m at = [-0.01505, 0.00000, 0.01782] m rpy = [0.000, 45.000, 0.000] deg }
+  visual "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, 0.01400, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, 0.01400, 0.00700] m }
+  visual "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, 0.01700, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, 0.01700, 0.01950] m }
+  visual "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, 0.01505, 0.01782] m rpy = [45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, 0.01505, 0.01782] m rpy = [45.000, 0.000, 0.000] deg }
+  visual "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, -0.01400, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, -0.01400, 0.00700] m }
+  visual "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, -0.01700, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, -0.01700, 0.01950] m }
+  visual "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, -0.01505, 0.01782] m rpy = [-45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, -0.01505, 0.01782] m rpy = [-45.000, 0.000, 0.000] deg }
+  visual "box" { size = [0.03650, 0.00200, 0.00060] m at = [0.00000, -0.01725, 0.02280] m color = "#e0b322" }   # depth ring
+  visual "box" { size = [0.00200, 0.03650, 0.00060] m at = [-0.01725, 0.00000, 0.02280] m color = "#e0b322" }
+  visual "box" { size = [0.03650, 0.00200, 0.00060] m at = [0.00000, 0.01725, 0.02280] m color = "#e0b322" }   # depth ring
+  visual "box" { size = [0.00200, 0.03650, 0.00060] m at = [0.01725, 0.00000, 0.02280] m color = "#e0b322" }
+  visual "box" { size = [0.03525, 0.03525, 0.02000] m at = [0.00000, 0.03600, -0.01250] m color = "#e8dcc0" }   # specimen bore base
+  collision "box" { size = [0.03525, 0.03525, 0.02000] m at = [0.00000, 0.03600, -0.01250] m }
+  visual "box" { size = [0.00725, 0.03525, 0.01900] m at = [0.01400, 0.03600, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.00725, 0.03525, 0.01900] m at = [0.01400, 0.03600, 0.00700] m }
+  visual "box" { size = [0.00125, 0.03525, 0.00600] m at = [0.01700, 0.03600, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.00125, 0.03525, 0.00600] m at = [0.01700, 0.03600, 0.01950] m }
+  visual "box" { size = [0.00849, 0.03525, 0.00474] m at = [0.01505, 0.03600, 0.01782] m rpy = [0.000, -45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.00849, 0.03525, 0.00474] m at = [0.01505, 0.03600, 0.01782] m rpy = [0.000, -45.000, 0.000] deg }
+  visual "box" { size = [0.00725, 0.03525, 0.01900] m at = [-0.01400, 0.03600, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.00725, 0.03525, 0.01900] m at = [-0.01400, 0.03600, 0.00700] m }
+  visual "box" { size = [0.00125, 0.03525, 0.00600] m at = [-0.01700, 0.03600, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.00125, 0.03525, 0.00600] m at = [-0.01700, 0.03600, 0.01950] m }
+  visual "box" { size = [0.00849, 0.03525, 0.00474] m at = [-0.01505, 0.03600, 0.01782] m rpy = [0.000, 45.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.00849, 0.03525, 0.00474] m at = [-0.01505, 0.03600, 0.01782] m rpy = [0.000, 45.000, 0.000] deg }
+  visual "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, 0.05000, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, 0.05000, 0.00700] m }
+  visual "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, 0.05300, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, 0.05300, 0.01950] m }
+  visual "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, 0.05105, 0.01782] m rpy = [45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, 0.05105, 0.01782] m rpy = [45.000, 0.000, 0.000] deg }
+  visual "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, 0.02200, 0.00700] m color = "#e8dcc0" }   # specimen bore wall
+  collision "box" { size = [0.03525, 0.00725, 0.01900] m at = [0.00000, 0.02200, 0.00700] m }
+  visual "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, 0.01900, 0.01950] m color = "#e8dcc0" }   # specimen bore wall_top
+  collision "box" { size = [0.03525, 0.00125, 0.00600] m at = [0.00000, 0.01900, 0.01950] m }
+  visual "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, 0.02095, 0.01782] m rpy = [-45.000, 0.000, 0.000] deg color = "#e8dcc0" }   # specimen bore chamfer
+  collision "box" { size = [0.03525, 0.00849, 0.00474] m at = [0.00000, 0.02095, 0.01782] m rpy = [-45.000, 0.000, 0.000] deg }
+  visual "box" { size = [0.03650, 0.00200, 0.00060] m at = [0.00000, 0.01875, 0.02280] m color = "#2f5fa8" }   # depth ring
+  visual "box" { size = [0.00200, 0.03650, 0.00060] m at = [-0.01725, 0.03600, 0.02280] m color = "#2f5fa8" }
+  visual "box" { size = [0.03650, 0.00200, 0.00060] m at = [0.00000, 0.05325, 0.02280] m color = "#2f5fa8" }   # depth ring
+  visual "box" { size = [0.00200, 0.03650, 0.00060] m at = [0.01725, 0.03600, 0.02280] m color = "#2f5fa8" }
+  visual "box" { size = [0.01200, 0.10800, 0.04500] m at = [-0.02400, 0.00000, 0.00000] m color = "#e8dcc0" }   # specimen body
+  collision "box" { size = [0.01200, 0.10800, 0.04500] m at = [-0.02400, 0.00000, 0.00000] m }
+  visual "box" { size = [0.01200, 0.10800, 0.04500] m at = [0.02400, 0.00000, 0.00000] m color = "#e8dcc0" }   # specimen body
+  collision "box" { size = [0.01200, 0.10800, 0.04500] m at = [0.02400, 0.00000, 0.00000] m }
+  visual "box" { size = [0.06000, 0.00100, 0.04500] m at = [0.00000, -0.05450, 0.00000] m color = "#e8dcc0" }   # specimen body
+  collision "box" { size = [0.06000, 0.00100, 0.04500] m at = [0.00000, -0.05450, 0.00000] m }
+  visual "box" { size = [0.06000, 0.00100, 0.04500] m at = [0.00000, 0.05450, 0.00000] m color = "#e8dcc0" }   # specimen body
+  collision "box" { size = [0.06000, 0.00100, 0.04500] m at = [0.00000, 0.05450, 0.00000] m }
   visual "box" { size = [0.06060, 0.01200, 0.04560] m at = [0.00000, 0.04900, 0.00000] m color = "#b8322a" }   # end marking band
 }
 

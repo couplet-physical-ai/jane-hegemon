@@ -87,7 +87,8 @@ class Insert(InsertFit):
                 fr = self.read_fresh(f"wrist_{side[0]}")
                 cs = self.cuboids(fr, reg, f"wrist_{side[0]}")
                 self.park()
-                cand = [x for x in cs if abs(x.major - L) < 0.012 and abs(x.minor - W) < 0.012]
+                # whole only: the wrist view clipped the 110 mm coupon to 100 mm (x11), which moves its centre
+                cand = [x for x in cs if abs(x.major - L) < 0.005 and abs(x.minor - W) < 0.005]
                 if cand:
                     return max(cand, key=lambda q_: q_.cells)
                 self.note("host_wrist", ok=False, seen=[x.as_dict() for x in cs[:4]])

@@ -27,8 +27,8 @@ RACK_C = [0.505, -0.15]
 RACK_TOP = DECK + 0.014
 COUPON = [0.06, 0.11, 0.045]
 COUPON_KG_DENS = 800.0
-HOLES = [{"dy": -0.032, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.025, "ring": "yellow"},
-         {"dy": 0.032, "depth": 0.025, "ring": "blue"}]
+HOLES = [{"dy": -0.036, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.025, "ring": "yellow"},
+         {"dy": 0.036, "depth": 0.025, "ring": "blue"}]
 BAND = "#b8322a"                               # the marked end's band (blue) on the +y end
 TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both arms
 STAND = [[0.30, -0.19], [0.30, -0.232], [0.30, -0.274]]   # probe stand cells (red, yellow, blue), 42 mm pitch
@@ -46,7 +46,9 @@ RACK_X = 0.505
 # probe bores: 0.75 mm clearance, 3.5 mm lead-in (was T917's 0.5 / 3: x1 + x2 K3, 4 rows, the probe stuck 13 mm proud
 # at the bore's edge every time); a drilled thermocouple bore is oversize, and 30 mm pitch still leaves 1.5 mm between
 # the lead-ins (bores on a 32 mm pitch: the kit socket wants a wall of lead-in + 1 mm)
-FIT_CLR, FIT_CH = 0.00075, 0.0035
+# x9 / x11 (complying on the lead-in): the probe then stood upright on the coupon 5-7 mm from its bore (the mouth as
+# the cameras see it is that far off, either way by seed): a 6 mm lead-in (countersink) on a 36 mm pitch catches it
+FIT_CLR, FIT_CH = 0.00075, 0.006
 PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 PROGRAM_S = [15.0, 25.0]
 COOL_S = [8.0, 12.0]
