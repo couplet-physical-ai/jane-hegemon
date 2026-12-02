@@ -1657,12 +1657,12 @@
        "head_w": 0.1,
        "face_pull": 0.257,
        "face_push": 0.263,
-       "grip_depth": 0.025,
+       "grip_depth": 0.04,
        "clear_m": 0.008,
        "behind_m": 0.025,
        "over_m": 0.0,
        "lift_m": 0.12,
-       "mass": 0.4104,
+       "mass": 0.7573,
        "mu": 0.6,
        "goal_xy": [
         0.507,
@@ -2953,9 +2953,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "acbcc04c698b3892e206ba536edcc401ea093f985db8a4302c00678eb5741315",
-  "usd": "b6a8001d185ab9cfc50046e050ce5e5edb9c74cf4585ddb11e400099a8518db1",
-  "isaac": "838754ae019aa62943911effcff37a81020b332acd3e55befccc4e2d195337d9",
+  "mjcf": "382cca9823932d7957438aca9db7316d9e06baf0ad4e655849a31d3800398eeb",
+  "usd": "43ca3c1a52dd5bf98f4f4f058ff458341eb368b23cabd57d91a469708618f1e5",
+  "isaac": "b2d1424a36d0399dfa3c4c51faf4c42ad5f7d25d54c9bb59e9bb7c7a80d31d0d",
   "realism": "ff677aac07049e3c2897ed9ee333c7f06630c21764daa22c7c9cfdb4fb8ecf36",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }

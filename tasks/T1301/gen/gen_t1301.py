@@ -218,19 +218,13 @@ def main(argv=None) -> int:
     # the rake's steel counterweight foot too (as the push stick's): y6 K10 +16 / +17 (08a4169d) raked the coupon onto
     # the rack, then set the rake down ~6 cm off its rest toward -y and it fell off the bench (prop watch t 47-50 s): its
     # centre of mass sat 133 mm ahead of the grip post and it turned in the pinch
-    # c1d (y8 / y10 K10 +16, prop watch): the 0.76 kg steel-footed rake rolled in the pinch on the carry (its post 67 mm
-    # off the hand's line in y, so the head came down beside the coupon and the stroke missed it, both tries): the
-    # pinch holds that roll only by pad friction. Lighter and balanced instead: the shaft's tail 45 mm longer and the
-    # foot at its end, aluminium with a steel core (3500 kg/m3): 0.41 kg, centre of mass 7 mm ahead of the post
-    # (pitch moment a quarter of the steel foot's, roll inertia half)
-    RK_BACK = 0.045
+    # c1d: y11 (K10 +16/+17) tried a lighter balanced rake (0.41 kg, centre of mass 7 mm ahead): no roll on the carry,
+    # but the head rode up over the coupon in the stroke on both seeds (the steel foot's head-down moment kept it on the
+    # hearth). Back to the steel foot; the roll on the carry (y8 / y10 +16: post 67 mm off the hand's line) is cut by a
+    # deeper grip on the post instead (tool grip_depth 40 mm, was 25: the pads nearer the rake's centre of mass)
     for bx in rk["boxes"]:
         if str(bx.get("cm", "")).startswith("foot"):
-            bx["density"], bx["cm"] = 3500.0, "foot (counterweight: aluminium with a steel core, rubber-capped)"
-            bx["at"] = [round(bx["at"][0] - RK_BACK, 5), bx["at"][1], bx["at"][2]]
-        if str(bx.get("cm", "")).startswith("shaft"):
-            bx["size"] = [round(bx["size"][0] + RK_BACK, 5), bx["size"][1], bx["size"][2]]
-            bx["at"] = [round(bx["at"][0] - RK_BACK / 2, 5), bx["at"][1], bx["at"][2]]
+            bx["density"], bx["cm"] = STEEL, "foot (steel counterweight, rubber-capped)"
     rk.update(_mp(rk["boxes"]))
 
     parts_txt = [stock, store, cab, drw,
@@ -570,7 +564,7 @@ def main(argv=None) -> int:
         "tool": {"name": "furnace_rake", "mode": "pull", "home": {"center": RAKE_REST, "half": [0.05, 0.05], "surface_z": DECK,
                                                                  "yaw_deg": 0},
                  "post": rk["post"], "reach": 0.26, "head_t": 0.006, "head_w": 0.10, "face_pull": rk["face_pull"],
-                 "face_push": rk["face_push"], "grip_depth": 0.025, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
+                 "face_push": rk["face_push"], "grip_depth": 0.040, "clear_m": 0.008, "behind_m": 0.025, "over_m": 0.0,
                  "lift_m": 0.12, "mass": round(rk["mass"], 4), "mu": 0.6, "goal_xy": [RACK_X + 0.002, RACK_C[1]],
                  "search": {"center": RAKE_REST, "half": [0.08, 0.06], "surface_z": DECK}},
         "retries": 2, "wide_m": 0.04, "look_height": 0.3}})
