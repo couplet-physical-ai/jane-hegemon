@@ -76,10 +76,12 @@ def episodes(d: Path) -> list[Path]:
     return sorted(p.parent for p in Path(d).rglob("spec.json") if (p.parent / "result.json").exists())
 
 
-def rejudge(d: Path) -> dict:
-    """Every episode under d: the box's result vs the saved states' re-judge; -> {rows, mismatches, card}."""
+def rejudge(d) -> dict:
+    """Every episode under d (a dir or a list of dirs): the box's result vs the saved states' re-judge; -> {rows,
+    mismatches, card}."""
     rows, mism, results = [], [], []
-    for ep in episodes(d):
+    roots = [Path(x) for x in d] if isinstance(d, (list, tuple)) else [Path(d)]
+    for ep, d in ((e, r) for r in roots for e in episodes(r)):
         spec = json.loads((ep / "spec.json").read_text())
         box = json.loads((ep / "result.json").read_text())
         dyn = spec["params"]["dyn"]
@@ -108,7 +110,7 @@ def _mean(xs):
     return sum(xs) / len(xs) if xs else None
 
 
-def verdict(gate: str, d: Path) -> dict:
+def verdict(gate: str, d) -> dict:
     j = rejudge(d)
     ok_rows = [r for r in j["rows"] if r["valid"]]
     by = {}
@@ -234,11 +236,11 @@ def main(argv=None) -> int:
     p.add_argument("--lib-prefix", default=None)
     p.add_argument("--out", required=True)
     j = sub.add_parser("judge")
-    j.add_argument("dir")
+    j.add_argument("dir", nargs="+")
     j.add_argument("--json", default=None)
     v = sub.add_parser("verdict")
     v.add_argument("--gate", required=True, choices=("oracle", "frdyn", "trap04", "hold", "library"))
-    v.add_argument("dir")
+    v.add_argument("dir", nargs="+")
     v.add_argument("--json", default=None)
     s = sub.add_parser("same")
     s.add_argument("a")
@@ -268,9 +270,9 @@ def main(argv=None) -> int:
             print(f"{len(sh['episodes'])} episodes -> {stem}.{i}.json")
         return 0
     if a.cmd == "judge":
-        r = rejudge(Path(a.dir))
+        r = rejudge(a.dir)
     elif a.cmd == "verdict":
-        r = verdict(a.gate, Path(a.dir))
+        r = verdict(a.gate, a.dir)
     elif a.cmd == "same":
         r = same(Path(a.a), Path(a.b))
     elif a.cmd == "noise":
