@@ -372,10 +372,14 @@ def main(argv=None) -> int:
         # regions take the whole plate (p1 K3: a 40 mm square region clipped the 119 mm plate to 40 mm: not matched)
         # the pole camera sees the plate as its 10 mm slab over what shows through its holes (g1 K3: the holder's top
         # read as the support, the plate 11 mm tall, "not found" as a 20 mm item): the kit item is the slab on its seat
-        gt_ = {"name": "guide_plate", "size": [round(guide["size"][1], 4), round(guide["size"][0], 4), 0.010],
+        # k1 K3: with the holder's top as the region's support the plate's own top (10 mm up, inside the 12 mm support
+        # band) became the support and the plate vanished: the kit item is the plate on its seat, 55 mm over the shelf
+        # (coupon 45 + slab 10) or over the deck (holder 45 + slab 10), the same either way
+        gt_ = {"name": "guide_plate", "size": [round(guide["size"][1], 4), round(guide["size"][0], 4),
+                                               round(COUPON[2] + 0.010, 4)],
                "mass": round(guide["mass"], 4), "mu": 0.5, "faces": [2]}
-        g_on = RACK_TOP + COUPON[2]                            # the slab's seat: the coupon's top
-        g_rest = DECK + GUIDE_HOLDER_H                         # ... the holder's top
+        g_on = RACK_TOP                                         # the coupon's support (the shelf)
+        g_rest = DECK                                           # the holder's (the deck level)
         st.append({"name": "guide_on", "routine": f"tasks.{TID}.routine:GuidePlace", "cfg": {
             "target": gt_, "pick": {"center": GUIDE_REST, "half": [0.045, 0.072], "surface_z": g_rest},
             "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": g_on, "drop_clear": 0.003,
