@@ -25,7 +25,7 @@ import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRe
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { tidOf } from "./tid.ts";
 import { type DynamicsKey, dynOn, dynParts, dynReps, dynRuns, dynScenarios, isDynScenario, partVoid, plannedByPart, staticNodeOf, staticView,
-  topLineGate, topLineReport, topLineTagged, type TopLineTols, topLineTols } from "./toplines.ts";
+  topLineGate, topLineGuard, topLineReport, topLineTagged, type TopLineTols, topLineTols } from "./toplines.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
 import { type Era2Exam, era2Dossier } from "./families.ts";
 import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
@@ -4624,6 +4624,24 @@ export default function janePack(): Pack {
     return d.reasons.map((r) => (r.startsWith("generation ") || r.startsWith("null candidate") ? r : `vs the pooled baseline (D122): ${r}`));
   };
 
+  // L13 (scoring.md section 9; exam dynamics only): the guard per top-line in the final (adoption), on the core's own
+  // guard arms (evals/final-champ-guard.json vs the seed's evals/g0-guard.json; tagged by round.py). The core's pooled
+  // guard stays as it is; at selection the core asks no pack hook after the guard arm, so the per-top-line guard is
+  // judged here, in the final's dev gate. A missing arm fails closed.
+  const finalGuardReasons = (context: GateContext): string[] => {
+    if (!topLines || context.phase !== "final" || context.split !== "dev") return [];
+    const rd = lastRunDir;
+    const read = (tag: string): RunScore[] | null => {
+      try {
+        return rd ? (JSON.parse(readFileSync(join(rd, "evals", `${tag}.json`), "utf8")) as RunScore[]).filter((r) => r.valid) : null;
+      } catch {
+        return null;
+      }
+    };
+    const c = read("final-champ-guard"), b = read("g0-guard");
+    if (!c || !b) return [`top-line guard: the final's guard arms are not readable (${rd ?? "no run dir"}): not judged`];
+    return topLineGuard(c, b, topLines.tols).reasons;
+  };
   const partVoidReasons = (cand: RunScore[], inc: RunScore[], context: GateContext): string[] => {
     if (!topLines?.planned || context.split !== "dev") return [];
     const pv = partVoid(topLines.planned, cand, inc);
@@ -4935,6 +4953,7 @@ export default function janePack(): Pack {
     // for voidGeneration; without that hook, or in the final, the reason fails closed)
     gate: (cand: RunScore[], inc: RunScore[], context: GateContext) => [
       ...partVoidReasons(cand, inc, context),
+      ...finalGuardReasons(context),
       ...(nightGate && context.phase === "selection" && context.split === "dev"
         ? janeNightGate(cand, inc, context, nightGate)
         : [...janeGate(cand, inc, context, { regression, ftL2On, topLines }),
