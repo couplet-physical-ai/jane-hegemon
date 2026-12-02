@@ -9,6 +9,7 @@ import { buildExam, devRepsOf, dynRegressionGateFor, janeGate, loadExamFile, par
 import { B8_INPUTS, dynOn, PART, partVoid, plannedByPart, staticNodeOf, staticView, topLineGate, topLineGuard, topLineReport,
   topLineRule, topLines, topLineTols } from "../toplines.ts";
 import { baseline } from "./toplines-baseline.ts";
+import { gateKind } from "../components.ts";
 
 const REPO = join(import.meta.dirname, "..", "..");
 const EXAMS = join(REPO, "pack", "exams");
@@ -218,4 +219,16 @@ test("report: OVERALL / STATIC / DYNAMICS, then each top-line by category and ta
   assert.ok(!/T1390|T1391|T901|P4a/.test(txt), "no task id or scenario id in the report");
   // the static node of the old suite is the family (D99)
   assert.deepEqual(staticNodeOf("P4a/nominal/reg", l12()), { category: "pick-and-place", taskType: "pick-and-place" });
+});
+
+test("the effect ledger names the new gate reasons (gateKind); today's names unchanged", () => {
+  assert.equal(gateKind("part dyn_known lower bound -0.2 <= -0.111 (delta -0.2)"), "K_D non-inferiority");
+  assert.equal(gateKind("part static_first_time lower bound -0.2 <= -0.12 (delta -0.2)"), "F_S non-inferiority");
+  assert.equal(gateKind("part known lower bound -0.2 <= -0.04 (delta -0.2)"), "K non-inferiority");
+  assert.equal(gateKind("top-line DYNAMICS lower bound -0.2 <= -0.111 (delta -0.2)"), "DYNAMICS non-inferiority");
+  assert.equal(gateKind("top-line STATIC: no paired runs"), "STATIC non-inferiority");
+  assert.equal(gateKind("DYNAMICS: regression: net 4 lost (4 lost, 0 won) of 4 paired cell-nights"), "DYNAMICS regression");
+  assert.equal(gateKind("regression: net 4 lost"), "regression");
+  assert.equal(gateKind("P-14 per-part void: part dyn_known lost 2 of 10 planned scenarios (> 10 %)"), "per-part void");
+  assert.equal(gateKind("guard DYNAMICS 0.4200 < incumbent 0.5000 - 0.07"), "top-line guard");
 });

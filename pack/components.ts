@@ -277,7 +277,12 @@ export function gateKind(reason: string): string | null {
   if (/^strict/.test(r)) return "strict";
   if (/fast layer p95/.test(r)) return "fast-layer latency";
   const p = /^part (\w+) lower bound/.exec(r);
-  if (p) return `${p[1] === "first_time" ? "F" : p[1] === "known" ? "K" : p[1]} non-inferiority`;
+  if (p) return `${({ first_time: "F", known: "K", static_known: "K_S", static_first_time: "F_S", dyn_known: "K_D" } as Record<string, string>)[p[1]] ?? p[1]} non-inferiority`;
+  const tl = /^top-line (STATIC|DYNAMICS)( lower bound|: no paired runs)/.exec(r);
+  if (tl) return `${tl[1]} non-inferiority`;
+  if (/^DYNAMICS: regression/.test(r)) return "DYNAMICS regression";
+  if (/^P-14 per-part void/.test(r)) return "per-part void";
+  if (/^guard (STATIC|DYNAMICS) /.test(r) || /^top-line guard/.test(r)) return "top-line guard";
   return "other";
 }
 
@@ -353,7 +358,8 @@ export function candidateEffect(runDir: string, gen: number, id: string, verdict
 
 /** Known scenarios only (a first-time run never contributes): category Δ and LLM calls Δ over cells valid in both. */
 export function pairedAggregates(cand: RunScore[], champ: RunScore[]): Pick<Effect, "categories" | "dCalls" | "nCalls"> {
-  const known = (rs: RunScore[]) => rs.filter((r) => r.valid && r.part !== "first_time");
+  // L13 (exam dynamics): static_first_time is first-time too; dyn_known is known
+  const known = (rs: RunScore[]) => rs.filter((r) => r.valid && r.part !== "first_time" && r.part !== "static_first_time");
   const other = new Map(known(champ).map((r) => [`${r.scenarioId}#${r.rep}`, r] as const));
   const byScen = new Map<string, { a: number[]; b: number[] }>();
   const ca: number[] = [], cb: number[] = [];

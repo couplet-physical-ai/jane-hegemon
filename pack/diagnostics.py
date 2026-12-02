@@ -72,7 +72,9 @@ def cold(rows: list[dict], grad: set[str]) -> list[dict]:
     def ft(r: dict) -> bool:
         s = str(r.get("scenarioId") or r.get("real_scenario") or r.get("scenario") or "")
         m = TID.match(s)
-        return r.get("part") == "first_time" or bool(FT_TOKEN.match(s)) or bool(m and m.group(1) not in grad)
+        if r.get("part") == "dyn_known":   # L13 (exam dynamics): a known dynamics task, never cold exposure
+            return False
+        return r.get("part") in ("first_time", "static_first_time") or bool(FT_TOKEN.match(s)) or bool(m and m.group(1) not in grad)
     return [r for r in rows if not ft(r)]
 
 
