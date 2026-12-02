@@ -310,11 +310,11 @@ part "staging_row" {
   visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.3500, 0.3000, 0.7864] m color = "#1e1f21" }
   visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.2970, 0.7866] m color = "#e8c33a" }
   visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3240, 0.3030, 0.7866] m color = "#e8c33a" }
-  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4300, 0.3000, 0.7863] m color = "#e8c33a" }
-  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4300, 0.3000, 0.7864] m color = "#1e1f21" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.4040, 0.2940, 0.7866] m color = "#e8c33a" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.4040, 0.3000, 0.7866] m color = "#e8c33a" }
-  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.4040, 0.3060, 0.7866] m color = "#e8c33a" }
+  visual "box" { size = [0.062, 0.062, 0.0006] m at = [0.4150, 0.3200, 0.7863] m color = "#e8c33a" }
+  visual "box" { size = [0.054, 0.054, 0.0007] m at = [0.4150, 0.3200, 0.7864] m color = "#1e1f21" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3890, 0.3140, 0.7866] m color = "#e8c33a" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3890, 0.3200, 0.7866] m color = "#e8c33a" }
+  visual "box" { size = [0.003, 0.008, 0.0008] m at = [0.3890, 0.3260, 0.7866] m color = "#e8c33a" }
 }
 
 # reject tray (red card): damaged specimens, not tested
