@@ -22,16 +22,21 @@
  "family": 8,
  "l13_family": "F30-A",
  "title": "Record and bin by value: the value tag of each cube's traveler card into its record slot, then the cube to PASS or FAIL",
- "setting": "Materials test lab, results bench: two gauged cubes on a numbered result pad with a traveler card behind each (green = GO, red = NO-GO), a record board with a green GO and a red NO-GO value tag, a green PASS tray and a red FAIL tray.",
+ "setting": "Materials test lab, results bench: two gauged refractory cubes, each boxed in a printed kraft sample carton, on a numbered result pad with a printed traveler card behind each (green field = GO, red field = NO-GO), a kraft board record rack with printed slot numbers holding a GO and a NO-GO value tag (small printed board record cartons, green and red bands), and two kraft corrugated trays labelled PASS (green) and FAIL (red).",
  "objects": [
-  "two 50 mm refractory cubes (blue tags 1, 2)",
-  "two traveler cards (flat plates: green GO, red NO-GO)",
-  "record board (4 slots) with a GO and a NO-GO value tag",
-  "green PASS tray",
-  "red FAIL tray"
+  "cube_1: 50 mm refractory test cube boxed in a printed kraft sample carton of the same 50 mm size, blue job tag 1 on its lid",
+  "cube_2: 50 mm refractory test cube boxed in a printed kraft sample carton of the same 50 mm size, blue job tag 2 on its lid",
+  "card_1: traveler card of cube 1, a printed card on a 10 mm backing with a green GO field",
+  "card_2: traveler card of cube 2, a printed card on a 10 mm backing with a red NO-GO field",
+  "tag_go: GO value tag, a small printed board record carton (30 x 22 x 45 mm) with a green band",
+  "tag_nogo: NO-GO value tag, a small printed board record carton (30 x 22 x 45 mm) with a red band",
+  "(v:stale) old_tag: the last job's record tag, a printed board record carton (30 x 22 x 55 mm) with an amber band",
+  "record_board: kraft board record rack, 4 slots with printed slot numbers",
+  "pass_tray: PASS tray, kraft corrugated board with a green label",
+  "fail_tray: FAIL tray, kraft corrugated board with a red label"
  ],
  "goal": "Each cube's record slot holds the value tag its card shows, and each cube is in the tray its value calls for.",
- "work_order": "Materials test lab, results bench: the traveler card behind each cube on the result pad shows its gauge result (green card GO, red card NO-GO). Record it: put the value tag of that colour in the cube's record slot on the record board (cube 1's record is slot 3, cube 2's is slot 4). Then put each GO cube in the green PASS tray and each NO-GO cube in the red FAIL tray. Record cube 2 first; an old record still in a record slot goes back into the board's slot 2, emptied by then.",
+ "work_order": "Materials test lab, results bench: the traveler card behind each boxed cube on the result pad shows its gauge result (green field GO, red field NO-GO). Record it: put the value tag of that colour in the cube's record slot on the record rack (cube 1's record is slot 3, cube 2's is slot 4). Then put each GO cube in the PASS tray (green label) and each NO-GO cube in the FAIL tray (red label). Record cube 2 first; an old record still in a record slot goes back into the rack's slot 2, emptied by then.",
  "challenges": [
   {
    "condition": "v:stale",
@@ -754,13 +759,13 @@
  "dressing_local": true,
  "dressing_level": 4,
  "scene_sha256": {
-  "mjcf": "8696dfa0b2141f29ed0b12a817241afb0c50d90e4a2e42fe696a0485eb29a064",
-  "usd": "a6d0e49ba5f061b3f3d947d23627ada49304b01adeb3d3610d3aa23252c8927c",
-  "isaac": "75b3269eef0907f04b313c0b1d87f14893699df571eb75ab1c4a5b2089b7b3a4",
+  "mjcf": "d6ac1cc55ea4a64b88401f88c1af76adbf55c23d932c656493663cdb7676828f",
+  "usd": "164b6a2d70b38e09420bf814eb41239a89b92e0164ad59beb2d50f9119790867",
+  "isaac": "5039e84638340b3df4e0b2630f600da81922250585eda326d829727b20a78be1",
   "realism": "b47b858c1886c0723df3111a6b344164fca39554d280f971f96e93ec0b6b8939",
   "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
   "realism3": "9a2f0fb988f7267dd6df8185c6e5354a300a29e6e2c7207e896ff697ccb06245",
-  "realism4": "f7a03e8f4ab7f7bbc8b20b0403a2e8e4177a5823eeca4eac2e7d0c8bdf833edc"
+  "realism4": "e473e17f3e352f31ede9260d1a510cb9e265e1a06f69951cebaf57906ebece22"
  },
  "realism": {
   "site": "workshop",

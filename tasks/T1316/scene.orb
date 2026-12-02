@@ -307,96 +307,104 @@ part "result_pad" {
 # traveler card of cube 1: gauge result GO (green)
 part "card_1" {
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
-  visual "box" { size = [0.0450, 0.0450, 0.0100] m at = [0.3500, 0.1500, 0.7910] m color = "#f2f1ec" }
+  visual "box" { size = [0.0450, 0.0450, 0.0100] m at = [0.3500, 0.1500, 0.7910] m color = "#f4f2ea" }
   collision "box" { size = [0.0450, 0.0450, 0.0100] m at = [0.3500, 0.1500, 0.7910] m }
   visual "box" { size = [0.0330, 0.0330, 0.0006] m at = [0.3500, 0.1500, 0.7963] m color = "#2f8a3e" }
+  visual "box" { size = [0.00120, 0.02600, 0.00030] m at = [0.32950, 0.15000, 0.79610] m color = "#2a2a2a" }   # look skin: printed traveler line
+  visual "box" { size = [0.00120, 0.01800, 0.00030] m at = [0.33150, 0.14600, 0.79610] m color = "#2a2a2a" }
+  visual "box" { size = [0.00120, 0.01200, 0.00030] m at = [0.36950, 0.15500, 0.79610] m color = "#2a2a2a" }
 }
 
 # traveler card of cube 2: gauge result NO-GO (red)
 part "card_2" {
   mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
-  visual "box" { size = [0.0450, 0.0450, 0.0100] m at = [0.4100, 0.1500, 0.7910] m color = "#f2f1ec" }
+  visual "box" { size = [0.0450, 0.0450, 0.0100] m at = [0.4100, 0.1500, 0.7910] m color = "#f4f2ea" }
   collision "box" { size = [0.0450, 0.0450, 0.0100] m at = [0.4100, 0.1500, 0.7910] m }
   visual "box" { size = [0.0330, 0.0330, 0.0006] m at = [0.4100, 0.1500, 0.7963] m color = "#b8322a" }
+  visual "box" { size = [0.00120, 0.02600, 0.00030] m at = [0.38950, 0.15000, 0.79610] m color = "#2a2a2a" }   # look skin: printed traveler line
+  visual "box" { size = [0.00120, 0.01800, 0.00030] m at = [0.39150, 0.14600, 0.79610] m color = "#2a2a2a" }
+  visual "box" { size = [0.00120, 0.01200, 0.00030] m at = [0.42950, 0.15500, 0.79610] m color = "#2a2a2a" }
 }
 
 # PASS tray (green card)
 part "pass_tray" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.35500, 0.23500, 0.78900] m color = "#5b6167" }   # tray floor
+  visual "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.35500, 0.23500, 0.78900] m color = "#a3845a" }   # tray floor
   collision "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.35500, 0.23500, 0.78900] m }
-  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.31250, 0.23500, 0.80200] m color = "#5b6167" }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.31250, 0.23500, 0.80200] m color = "#a3845a" }
   collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.31250, 0.23500, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.35500, 0.19250, 0.80200] m color = "#5b6167" }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.35500, 0.19250, 0.80200] m color = "#a3845a" }
   collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.35500, 0.19250, 0.80200] m }
-  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.39750, 0.23500, 0.80200] m color = "#5b6167" }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.39750, 0.23500, 0.80200] m color = "#a3845a" }
   collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.39750, 0.23500, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.35500, 0.27750, 0.80200] m color = "#5b6167" }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.35500, 0.27750, 0.80200] m color = "#a3845a" }
   collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.35500, 0.27750, 0.80200] m }
   visual "box" { size = [0.00060, 0.04500, 0.01600] m at = [0.30720, 0.23500, 0.80200] m color = "#f2f1ec" }   # label card
   visual "box" { size = [0.00040, 0.03750, 0.00500] m at = [0.30680, 0.23500, 0.80400] m color = "#2f8a3e" }   # label band
+  visual "box" { size = [0.00040, 0.03000, 0.00120] m at = [0.30680, 0.23500, 0.79900] m color = "#151515" }   # look skin: printed line on the label card
 }
 
 # FAIL tray (red card)
 part "fail_tray" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.45200, 0.23500, 0.78900] m color = "#5b6167" }   # tray floor
+  visual "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.45200, 0.23500, 0.78900] m color = "#9b7b4f" }   # tray floor
   collision "box" { size = [0.09500, 0.09500, 0.00600] m at = [0.45200, 0.23500, 0.78900] m }
-  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40950, 0.23500, 0.80200] m color = "#5b6167" }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40950, 0.23500, 0.80200] m color = "#9b7b4f" }
   collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.40950, 0.23500, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45200, 0.19250, 0.80200] m color = "#5b6167" }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45200, 0.19250, 0.80200] m color = "#9b7b4f" }
   collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45200, 0.19250, 0.80200] m }
-  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.49450, 0.23500, 0.80200] m color = "#5b6167" }
+  visual "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.49450, 0.23500, 0.80200] m color = "#9b7b4f" }
   collision "box" { size = [0.01000, 0.09500, 0.02000] m at = [0.49450, 0.23500, 0.80200] m }
-  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45200, 0.27750, 0.80200] m color = "#5b6167" }
+  visual "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45200, 0.27750, 0.80200] m color = "#9b7b4f" }
   collision "box" { size = [0.07500, 0.01000, 0.02000] m at = [0.45200, 0.27750, 0.80200] m }
   visual "box" { size = [0.00060, 0.04500, 0.01600] m at = [0.40420, 0.23500, 0.80200] m color = "#f2f1ec" }   # label card
   visual "box" { size = [0.00040, 0.03750, 0.00500] m at = [0.40380, 0.23500, 0.80400] m color = "#b8322a" }   # label band
+  visual "box" { size = [0.00040, 0.03000, 0.00120] m at = [0.40380, 0.23500, 0.79900] m color = "#151515" }   # look skin: printed line on the label card
 }
 
 # record board: slots 1-2 hold the value tags (GO green, NO-GO red), slots 3-4 are the records of cubes 1 and 2
 part "record_board" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.21800, 0.04800, 0.00800] m at = [0.42000, 0.30500, 0.79000] m color = "#3d4247" }   # rail base (anodised)
+  visual "box" { size = [0.21800, 0.04800, 0.00800] m at = [0.42000, 0.30500, 0.79000] m color = "#8a6c44" }   # rail base (kraft board rack, printed slot numbers)
   collision "box" { size = [0.21800, 0.04800, 0.00800] m at = [0.42000, 0.30500, 0.79000] m }
-  visual "box" { size = [0.21800, 0.01000, 0.01500] m at = [0.42000, 0.28600, 0.80150] m color = "#3d4247" }
+  visual "box" { size = [0.21800, 0.01000, 0.01500] m at = [0.42000, 0.28600, 0.80150] m color = "#8a6c44" }
   collision "box" { size = [0.21800, 0.01000, 0.01500] m at = [0.42000, 0.28600, 0.80150] m }
-  visual "box" { size = [0.21800, 0.00707, 0.00707] m at = [0.42000, 0.28600, 0.80900] m rpy = [45, 0, 0] deg color = "#3d4247" }
+  visual "box" { size = [0.21800, 0.00707, 0.00707] m at = [0.42000, 0.28600, 0.80900] m rpy = [45, 0, 0] deg color = "#8a6c44" }
   collision "box" { size = [0.21800, 0.00707, 0.00707] m at = [0.42000, 0.28600, 0.80900] m rpy = [45, 0, 0] deg }
-  visual "box" { size = [0.21800, 0.01000, 0.01500] m at = [0.42000, 0.32400, 0.80150] m color = "#3d4247" }
+  visual "box" { size = [0.21800, 0.01000, 0.01500] m at = [0.42000, 0.32400, 0.80150] m color = "#8a6c44" }
   collision "box" { size = [0.21800, 0.01000, 0.01500] m at = [0.42000, 0.32400, 0.80150] m }
-  visual "box" { size = [0.21800, 0.00707, 0.00707] m at = [0.42000, 0.32400, 0.80900] m rpy = [45, 0, 0] deg color = "#3d4247" }
+  visual "box" { size = [0.21800, 0.00707, 0.00707] m at = [0.42000, 0.32400, 0.80900] m rpy = [45, 0, 0] deg color = "#8a6c44" }
   collision "box" { size = [0.21800, 0.00707, 0.00707] m at = [0.42000, 0.32400, 0.80900] m rpy = [45, 0, 0] deg }
-  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.52400, 0.30500, 0.80150] m color = "#3d4247" }
+  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.52400, 0.30500, 0.80150] m color = "#8a6c44" }
   collision "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.52400, 0.30500, 0.80150] m }
-  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.52400, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#3d4247" }
+  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.52400, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#8a6c44" }
   collision "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.52400, 0.30500, 0.80900] m rpy = [0, 45, 0] deg }
-  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.47200, 0.30500, 0.80150] m color = "#3d4247" }
+  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.47200, 0.30500, 0.80150] m color = "#8a6c44" }
   collision "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.47200, 0.30500, 0.80150] m }
-  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.47200, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#3d4247" }
+  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.47200, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#8a6c44" }
   collision "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.47200, 0.30500, 0.80900] m rpy = [0, 45, 0] deg }
-  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.42000, 0.30500, 0.80150] m color = "#3d4247" }
+  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.42000, 0.30500, 0.80150] m color = "#8a6c44" }
   collision "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.42000, 0.30500, 0.80150] m }
-  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.42000, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#3d4247" }
+  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.42000, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#8a6c44" }
   collision "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.42000, 0.30500, 0.80900] m rpy = [0, 45, 0] deg }
-  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.36800, 0.30500, 0.80150] m color = "#3d4247" }
+  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.36800, 0.30500, 0.80150] m color = "#8a6c44" }
   collision "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.36800, 0.30500, 0.80150] m }
-  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.36800, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#3d4247" }
+  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.36800, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#8a6c44" }
   collision "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.36800, 0.30500, 0.80900] m rpy = [0, 45, 0] deg }
-  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.31600, 0.30500, 0.80150] m color = "#3d4247" }
+  visual "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.31600, 0.30500, 0.80150] m color = "#8a6c44" }
   collision "box" { size = [0.01000, 0.02800, 0.01500] m at = [0.31600, 0.30500, 0.80150] m }
-  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.31600, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#3d4247" }
+  visual "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.31600, 0.30500, 0.80900] m rpy = [0, 45, 0] deg color = "#8a6c44" }
   collision "box" { size = [0.00707, 0.02800, 0.00707] m at = [0.31600, 0.30500, 0.80900] m rpy = [0, 45, 0] deg }
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.34200, 0.28080, 0.80150] m color = "#f2f1ec" }   # slot number
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.39600, 0.28080, 0.80150] m color = "#f2f1ec" }   # slot number
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.39200, 0.28080, 0.80150] m color = "#f2f1ec" }
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.45000, 0.28080, 0.80150] m color = "#f2f1ec" }   # slot number
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.44600, 0.28080, 0.80150] m color = "#f2f1ec" }
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.44200, 0.28080, 0.80150] m color = "#f2f1ec" }
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.50400, 0.28080, 0.80150] m color = "#f2f1ec" }   # slot number
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.50000, 0.28080, 0.80150] m color = "#f2f1ec" }
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.49600, 0.28080, 0.80150] m color = "#f2f1ec" }
-  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.49200, 0.28080, 0.80150] m color = "#f2f1ec" }
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.34200, 0.28080, 0.80150] m color = "#151515" }   # slot number
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.39600, 0.28080, 0.80150] m color = "#151515" }   # slot number
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.39200, 0.28080, 0.80150] m color = "#151515" }
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.45000, 0.28080, 0.80150] m color = "#151515" }   # slot number
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.44600, 0.28080, 0.80150] m color = "#151515" }
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.44200, 0.28080, 0.80150] m color = "#151515" }
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.50400, 0.28080, 0.80150] m color = "#151515" }   # slot number
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.50000, 0.28080, 0.80150] m color = "#151515" }
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.49600, 0.28080, 0.80150] m color = "#151515" }
+  visual "box" { size = [0.00200, 0.00040, 0.00600] m at = [0.49200, 0.28080, 0.80150] m color = "#151515" }
 }
 
 # cube_1: 50 mm refractory cube after its gauge check
@@ -414,7 +422,7 @@ part "cube_1" {
 part "cube_2" {
   mass = 0.3250 kg  com = [0.00000, 0.00000, 0.00000] m  inertia = [0.0001354, 0.0001354, 0.0001354, 0.0000000, 0.0000000, 0.0000000] kg*m2
   mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
-  visual "box" { size = [0.0500, 0.0500, 0.0500] m at = [0.0000, 0.0000, 0.0000] m color = "#b9a48a" }   # dense refractory cube
+  visual "box" { size = [0.0500, 0.0500, 0.0500] m at = [0.0000, 0.0000, 0.0000] m color = "#a98a62" }   # dense refractory cube
   collision "box" { size = [0.0500, 0.0500, 0.0500] m at = [0.0000, 0.0000, 0.0000] m }
   visual "box" { size = [0.0260, 0.0161, 0.0006] m at = [0.0000, 0.0000, 0.0253] m color = "#2f6fb0" }   # job tag
   visual "box" { size = [0.0025, 0.0080, 0.0004] m at = [-0.0120, -0.0040, 0.0258] m color = "#151515" }   # tag number
