@@ -380,8 +380,8 @@ part "jack_strip" {
 # 8-channel thermocouple data logger (a named proxy: leads are not simulated)
 part "logger" {
   mu_static = 0.45  mu_dynamic = 0.4  restitution = 0.05
-  visual "box" { size = [0.06000, 0.12000, 0.04500] m at = [0.52000, 0.23500, 0.80850] m color = "#2b2e33" }   # data logger body (leads drawn only)
-  collision "box" { size = [0.06000, 0.12000, 0.04500] m at = [0.52000, 0.23500, 0.80850] m }
+  visual "box" { size = [0.06000, 0.09000, 0.04500] m at = [0.52000, 0.23500, 0.80850] m color = "#2b2e33" }   # data logger body (leads drawn only)
+  collision "box" { size = [0.06000, 0.09000, 0.04500] m at = [0.52000, 0.23500, 0.80850] m }
   visual "box" { size = [0.00060, 0.05000, 0.02000] m at = [0.48970, 0.23500, 0.81600] m color = "#8fd18a" }   # logger display
 }
 

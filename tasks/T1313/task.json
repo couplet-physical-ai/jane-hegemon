@@ -675,8 +675,8 @@
  "dressing_local": true,
  "dressing_level": 1,
  "scene_sha256": {
-  "mjcf": "2d5af4b0eb9c1049f75b3e86fcb462ad48fa5e5d29b3a7f871475ec41cf4b647",
-  "usd": "a8490356764bd0dc563836d4c2a9294ba202201ce6233be61d317516d2327b1c",
-  "isaac": "df904bda66f0daf890b34c6ddcdb9909a5bda56965a4fee6cddfe5cd7f82b302"
+  "mjcf": "513af27b45e9a50cffc7259a592df71f2eb884ae979a8550f1a431b13a708a47",
+  "usd": "5771533150af3dfb626efc667b768e2f7f8ab1ae8211bc5c746703e8465794d0",
+  "isaac": "68c38521aa686f33ccaa7bdb5dd41f3e370d7c028129212a18cc851802b65276"
  }
 }
