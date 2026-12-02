@@ -544,7 +544,7 @@ part "coupon" {
   collision "box" { size = [0.06000, 0.00100, 0.04500] m at = [0.00000, -0.05450, 0.00000] m }
   visual "box" { size = [0.06000, 0.00100, 0.04500] m at = [0.00000, 0.05450, 0.00000] m color = "#e8dcc0" }   # specimen body
   collision "box" { size = [0.06000, 0.00100, 0.04500] m at = [0.00000, 0.05450, 0.00000] m }
-  visual "box" { size = [0.06060, 0.01200, 0.04560] m at = [0.00000, 0.04900, 0.00000] m color = "#b8322a" }   # end marking band
+  visual "box" { size = [0.06060, 0.01200, 0.04560] m at = [0.00000, 0.04900, 0.00000] m color = "#2f9e44" }   # end marking band
 }
 
 # probe_red: rigid thermocouple PROXY (square ceramic insulator, coloured cold hub; the lead is drawn only)

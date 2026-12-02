@@ -107,15 +107,6 @@ def layout(task: dict, condition: str, seed: int) -> dict:
         if it.get("rpy_deg"):                    # a fixed tilt (e.g. a part lying on its side), then the yaw
             q = _quat_mul(q, _rpy_quat(*it["rpy_deg"]))
         out[name] = {"at": at, "yaw_deg": yaw, "orient": [round(v, 6) for v in q]}
-    # opt-in (L13 T1301 1A as built): "one_of" = [{"items": [names], "dz": [lo, hi]}]: one item of the group, drawn
-    # per seed, raised by a uniform dz (a probe left proud in its bore). Drawn after every item, so a layout without
-    # the key draws exactly as before; a condition's own "one_of" (also []) replaces the task's
-    for grp in (cond["one_of"] if "one_of" in cond else (lay.get("one_of") or [])):
-        names = [n for n in grp["items"] if n in out and not out[n].get("absent")]
-        if not names:
-            continue
-        n = names[rng.randrange(len(names))]
-        out[n]["at"][2] = round(out[n]["at"][2] + rng.uniform(float(grp["dz"][0]), float(grp["dz"][1])), 5)
     lights = _merge(lay.get("lights") or {}, cond.get("lights") or {})
     return {"items": out, "lights": lights, "joints": _merge(lay.get("joints") or {}, cond.get("joints") or {})}
 

@@ -35,7 +35,10 @@ COUPON = [0.06, 0.11, 0.045]
 COUPON_KG_DENS = 800.0
 HOLES = [{"dy": -0.036, "depth": 0.025, "ring": "red"}, {"dy": 0.0, "depth": 0.025, "ring": "yellow"},
          {"dy": 0.036, "depth": 0.025, "ring": "blue"}]
-BAND = "#b8322a"                               # the marked end's band (blue) on the +y end
+BAND = "#b8322a"                               # the marked end's band (red) on the +y end
+# instrumented: the red probe's hub stands in the coupon's top, and the turn's end reader took it for the red band
+# (q1 K3 +16 / +17: the marked end ended to the right on both seeds): a green band, a colour no probe has
+BAND_INSTR, BAND_INSTR_RGB = "#2f9e44", [47, 158, 68]
 TRAY_C = [0.31, -0.06]                         # receiving tray (= RETEST), both arms
 STAND = [[0.30, -0.19], [0.30, -0.232], [0.30, -0.274]]   # probe stand cells (red, yellow, blue), 42 mm pitch
 TESTED_C = [0.395, -0.245]                      # TESTED cell, coupon long axis along x
@@ -64,11 +67,13 @@ PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 # RULED FALLBACK (Hegemon's ruling, Dec 2 c1d; overseer agreed): probe INSERTION at this clearance was not passed by
 # the scripted teacher after ~20 fix rounds (plain probe x1-x13, guide plate k2-k7 / f12: every probe wedged 10-13 mm
 # off, 18-22 mm proud), so the coupon ARRIVES INSTRUMENTED (a lab instruments its coupons at the bench): the three
-# probes are in their bores at boot (the apparatus), one of them, drawn per seed, left 6-10 mm proud; the guide plate
-# and S5b are gone; S5 is a check-and-press stage (each probe's seat read by the pole camera, a proud hub pressed home).
+# probes are seated in their bores at boot (the apparatus); the guide plate and S5b are gone; S5 is the instrumentation
+# check (Hegemon's ruling (A), 08:5xZ): the teacher reads each probe's seat before the push and presses home any probe
+# the S2-S4 carries left proud; the judge's S5 = all three seated after S4, before the push (.01 each; the freed .09:
+# +.05 to S12, +.04 to S14). "One probe 6-10 mm proud at boot" was dropped: nothing in rigid PhysX holds a proud probe
+# at 0.75 mm clearance (q1 K3 +16: authored 7 mm proud, it slid to 1.9 mm proud and wedged during the paused boot).
 # Insertion moves to its own single-stage tier-A package. GUIDE = True is the guide-plate design (kept for that work)
 INSTRUMENTED = True
-PROUD_DZ = [0.006, 0.010]
 GUIDE = not INSTRUMENTED
 GUIDE_REST = [0.235, -0.245]
 GUIDE_HOLDER_H = 0.045
@@ -193,7 +198,7 @@ def main(argv=None) -> int:
                                round(DECK + GUIDE_HOLDER_H / 2, 5)], "color": "#5b6167", "density": 0.0, "collide": True,
                                "cm": "guide plate holder (the coupon's top face size)"})
     lab = MP.merge(fur, rack, stand, tested, retest)
-    coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=BAND, band_end=1,
+    coupon = MP.holed_specimen("coupon", size=COUPON, density=COUPON_KG_DENS, holes=HOLES, band_rgb=(BAND_INSTR if INSTRUMENTED else BAND), band_end=1,
                                 lead_in=True, clearance=FIT_CLR, chamfer=FIT_CH)   # the kit pin-in-jig socket per bore
     probes = {f"probe_{h['ring']}": MP.probe(f"probe_{h['ring']}", hub_color=MP.RING[h["ring"]], **PROBE) for h in HOLES}
     push = rake(reach=0.18, head_w=0.09, head_h=0.055, head_t=0.006, tines=False, grip_color="#2f5f8a")
@@ -334,10 +339,10 @@ def main(argv=None) -> int:
     })
     if INSTRUMENTED:   # the ruled fallback: the coupon arrives instrumented (see INSTRUMENTED)
         t["objects"][0] = t["objects"][0].replace("a red band on its marked end; lying in the sample drawer",
-                                                  "a red band on its marked end; lying in the sample drawer, instrumented: "
-                                                  "a thermocouple probe in each bore")
+                                                  "a green band on its marked end; lying in the sample drawer, instrumented: "
+                                                  "a thermocouple probe seated in each bore")
         t["objects"][1] = ("three thermocouple probes: rigid square ceramic insulators 20 x 20 x 37 mm with a red / yellow / "
-                           "blue cold hub, in the coupon's bores (one may stand proud); an empty probe stand")
+                           "blue cold hub, seated in the coupon's bores; an empty probe stand")
         t["setting"] = t["setting"].replace("a probe stand with three thermocouple probes", "an empty probe stand")
         t["goal"] = t["goal"].replace("each probe seated in the bore of its colour",
                                       "each probe checked and pressed home in its bore")
@@ -345,6 +350,8 @@ def main(argv=None) -> int:
             "Seat the three thermocouple probes from the stand, each in the bore with the ring of its own colour. ",
             "The coupon came instrumented: check that each of its three thermocouple probes is seated in its bore and "
             "press home, by its cold hub, any probe that stands proud. ")
+        for k in ("goal", "work_order", "setting"):
+            t[k] = t[k].replace("red-banded", "green-banded")
         for k in ("goal", "work_order"):
             assert "seated in the bore of its colour" not in t[k] and "from the stand, each" not in t[k], k
     t["layout"] = {"items": {
@@ -361,8 +368,6 @@ def main(argv=None) -> int:
            if GUIDE else {}),
         **{n: {"at": g["at"], "yaw_deg": 0} for n, g in lab["parts"].items()},
     }, "conditions": {}}
-    if INSTRUMENTED:   # one probe, drawn per seed, left 6-10 mm proud in its bore (S5 is never a no-op)
-        t["layout"]["one_of"] = [{"items": list(probes), "dz": PROUD_DZ}]
     drawer_art = copy.deepcopy(base["articulated"][0])
     drawer_art.update({"id": "sample_drawer", "anchor": DRAWER_C,
                        "affordances": {"handle": [HANDLE_CLOSED[0], HANDLE_CLOSED[1], 0.846]}})
@@ -416,7 +421,7 @@ def main(argv=None) -> int:
         "target": cylc, "pick": {"center": TRAY_C, "half": [0.08, 0.06], "surface_z": DECK + 0.004},
         "place": {"center": [RACK_X, RACK_C[1]], "half": [0.002, 0.002], "surface_z": RACK_TOP, "drop_clear": 0.006},
         "place_check": {"center": [RACK_X, RACK_C[1]], "half": [0.03, 0.05], "surface_z": RACK_TOP},
-        "turn": {"end_rgb": [184, 50, 42], "end_yaw_deg": 90, "tol_deg": 40},
+        "turn": {"end_rgb": (BAND_INSTR_RGB if INSTRUMENTED else [184, 50, 42]), "end_yaw_deg": 90, "tol_deg": 40},
         # carried over the open door's top edge (905 mm): at 0.1 m the coupon met the leaf and swung it shut
         "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.16, "look_height": 0.3,
         **({"edge_m": 0.03} if INSTRUMENTED else {})}})
@@ -638,8 +643,8 @@ def main(argv=None) -> int:
               "at": {"kind": "in_region", "object": "coupon", "region": rack_reg}})
     G.append({"name": "coupon_marked_end_left", "stage": "S4", "weight": 0.01,
               "at": {"kind": "face_up", "object": "coupon", "axis": [0, 1, 0], "toward": [0, 1, 0], "max_tilt_deg": 30}})
-    for n, mo in zip(probes, mouths):
-        G.append({"name": f"{n}_seated", "stage": "S5", "weight": 0.04, "at": seated(n, mo)})
+    for n, mo in zip(probes, mouths):   # instrumented (ruling A): the check after the carries, .01 each (was .04)
+        G.append({"name": f"{n}_seated", "stage": "S5", "weight": 0.01 if INSTRUMENTED else 0.04, "at": seated(n, mo)})
     if GUIDE:   # credit only (.01 from S14): the plate lifted off the coupon and back on its holder, in that order
         # (p1 / p7 K3: with the plate never moved the 'back on its holder' goal held from the boot and paid S5b)
         # the 'on the coupon' goal is S5's own (weight .001 from S14; S5 latches only with the plate on), so a stage start after S5
@@ -666,10 +671,11 @@ def main(argv=None) -> int:
                           "region": {"center": [*RAKE_REST, DECK], "half": [0.03, 0.03, 0.02]}, "yaw_deg": 0,
                           "yaw_tol_deg": 12, "max_tilt_deg": 8, "grip_at": [0.0, 0.0, round(rk["post"][2] - 0.02, 4)]}]})
     for n, xy in zip(probes, STAND):
-        G.append({"name": f"{n}_in_stand", "stage": "S12", "weight": 0.03, "at": {"kind": "in_region", "object": n,
+        G.append({"name": f"{n}_in_stand", "stage": "S12", "weight": {"probe_red": 0.047, "probe_yellow": 0.047,
+                                                                      "probe_blue": 0.046}[n] if INSTRUMENTED else 0.03, "at": {"kind": "in_region", "object": n,
                                                                                   "region": stand_reg(xy)}})
     G.append({"name": "cooled", "stage": "S13", "weight": 0.05, "at": {"kind": "temp", "body": "coupon", "below_c": 60}})
-    G.append({"name": "coupon_dispositioned", "stage": "S14", "weight": 0.119 if GUIDE else 0.13,
+    G.append({"name": "coupon_dispositioned", "stage": "S14", "weight": 0.119 if GUIDE else (0.17 if INSTRUMENTED else 0.13),
               "at": {"kind": "in_region", "object": "coupon", "region": tested_reg},
               "checks": [{"name": "in_tested_cell", "kind": "in_region", "object": "coupon", "region": tested_reg},
                          {"name": "at_rest", "kind": "at_rest", "object": "coupon"},
@@ -709,13 +715,13 @@ def main(argv=None) -> int:
     t["backend"] = {c: "isaac" for c in t["conditions"]}
     t["layout"]["conditions"] = {
         "start:K1": {"items": {}},
-        "start:K6": {"one_of": [], "items": {"coupon": {"at": on_rack, "yaw_deg": 0, "rel": None, "jitter_xy": [0.001, 0.001],
+        "start:K6": {"items": {"coupon": {"at": on_rack, "yaw_deg": 0, "rel": None, "jitter_xy": [0.001, 0.001],
                                           "jitter_yaw_deg": 1},
                                door_id: {"at": door_open_at, "yaw_deg": 82.0 * d["axis"][2]}, **probe_rel(on_rack[2])}},
         "start:K3": {"items": {"coupon": {"at": [TRAY_C[0], TRAY_C[1], round(DECK + 0.004 + COUPON[2] / 2 + 0.0005, 4)],
                                           "yaw_deg": 90, "rel": None, "jitter_xy": [0.003, 0.003], "jitter_yaw_deg": 3},
                                **(probe_rel(round(DECK + 0.004 + COUPON[2] / 2 + 0.0005, 4)) if INSTRUMENTED else {})}},
-        "start:K10": {"one_of": [], "items": {"coupon": {"at": in_hearth, "yaw_deg": 0, "rel": None, "jitter_xy": [0.002, 0.002],
+        "start:K10": {"items": {"coupon": {"at": in_hearth, "yaw_deg": 0, "rel": None, "jitter_xy": [0.002, 0.002],
                                            "jitter_yaw_deg": 1},
                                 bolt_id: {"at": bolt_eng, "yaw_deg": 0}, **probe_rel(in_hearth[2])}}}
     t["gt_cfg"]["chain"]["starts"] = {
