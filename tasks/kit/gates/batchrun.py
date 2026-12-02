@@ -93,8 +93,10 @@ def plan_cells(cells: str, profile: str) -> list[dict]:
         td = REPO / "tasks" / tid
         t = K.load(td)
         cond, _, offs = c.rpartition(":")
-        for o in offs.split("+"):
-            specs.append(K.base_episode(td, cond, profile, K.seed_for(t, cond, profile, int(o))))
+        cell = [K.base_episode(td, cond, profile, K.seed_for(t, cond, profile, int(o))) for o in offs.split("+")]
+        # a dressing-level >= 3 package runs only under its own dressing key (tasks.validate.dressed, D66)
+        from tasks.validate import dressed   # noqa: PLC0415
+        specs.extend(dressed(json.loads((td / "task.json").read_text()), cell))
     return specs
 
 
