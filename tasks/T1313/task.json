@@ -692,5 +692,23 @@
    "light",
    "meshes"
   ]
+ },
+ "validation": {
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "kit_sha": "659838175b7c79c8",
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T1313/20261202T1420Z",
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-12-02T14:28Z"
  }
 }
