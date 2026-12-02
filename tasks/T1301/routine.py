@@ -110,6 +110,16 @@ class Insert(InsertFit):
         return super().press(side, yaw, it, over)
 
     def _correct_xy(self, side, target, label, ck, tol=0.0007):
+        if label == "held insertion":
+            # the probe's foot is on the lead-in: the hand's offset from its command is the lead-in centring the probe
+            # (x1-x7 K3: 2-3 mm toward +x +y every row); commanding it back pushed the probe off the bore and it toppled
+            # over the coupon's end. Comply instead: the hand stays where the lead-in put it, then the loose release.
+            import numpy as np   # noqa: PLC0415
+            q = np.asarray(getattr(self.bench.refresh(), side).q, float)
+            act = np.asarray(self.models[side].tcp_pose(q).position, float)
+            err = np.asarray(target.position, float) - act
+            self.note("xy_error", at=label, k=0, err_mm=[round(1e3 * float(v), 2) for v in err[:2]], comply=True)
+            return -np.array([float(err[0]), float(err[1]), 0.0])
         off = super()._correct_xy(side, target, label, ck, tol)
         self.note("host_at", at=label, host=self._host_seen())   # where the coupon is now (box-row diagnosis of S5)
         return off
