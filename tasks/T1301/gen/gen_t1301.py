@@ -330,15 +330,15 @@ def main(argv=None) -> int:
     # one stage from 82 deg, the right hand (at 90 deg only the left hand reaches the handle, and a door the left
     # hand left at 70 deg came back to 97 deg; at 82 the right hand has the handle over the whole turn)
     # S7 in two hands (reach11, the 85 mm furnace: the right hand reaches the handle at 0-82 deg but its base is on
-    # the leaf's inner side above ~71 deg; the left reaches it at 60-82 deg): the left hand turns it 82 -> 56 deg (a
-    # tight band: with tol_hi 30 a door at 97 deg had counted as done, w12), then the right hand 56 -> 0 (x1 K6: at 63 deg the right base was 2.7 cm in front of the leaf's plane, under the 5 cm margin; with 3 cm it is outer below ~60 deg)
+    # the leaf's inner side above ~71 deg; the left reaches it at 60-82 deg): the left hand turns it 82 -> 60 deg (x2 K6: it reaches ~59-61 deg, no lower) (a
+    # tight band: with tol_hi 30 a door at 97 deg had counted as done, w12), then the right hand 56 -> 0 (x1 K6: at 63 deg the right base was 2.7 cm in front of the leaf's plane, under the 5 cm margin; the right arm's base stays 5 mm in front of the leaf's plane up to ~63 deg)
     st.append({"name": "close_door_left", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
         "target": door_t, "pick": {"center": [0.46, -0.06], "half": [0.08, 0.10], "surface_z": DECK},
-        "hinged": {**hinged, "goal_deg": 56.0, "over_deg": 2.0, "tol_deg": 4.0, "tol_hi_deg": 3.0, "arms": ["left"]},
+        "hinged": {**hinged, "goal_deg": 60.0, "over_deg": 2.0, "tol_deg": 3.0, "tol_hi_deg": 3.0, "arms": ["left"]},
         "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004, "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     st.append({"name": "close_door", "routine": "tasks.kit.articulated:make_hinged", "cfg": {
         "target": door_t, "pick": {"center": [0.47, -0.10], "half": [0.08, 0.10], "surface_z": DECK},
-        "hinged": {**hinged, "goal_deg": 0.0, "over_deg": 3.0, "tol_hi_deg": 1.5, "arms": ["right"], "side_margin_m": 0.03}, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
+        "hinged": {**hinged, "goal_deg": 0.0, "over_deg": 3.0, "tol_hi_deg": 1.5, "arms": ["right"], "side_margin_m": 0.005}, "lift_m": 0.06, "grip_depth": 0.011, "top_band": 0.004,
         "retries": 3, "wide_m": 0.03, "look_height": 0.3}})
     bolt_t = {"name": bolt_id, "size": [b["knob"][0], 0.012, round(b["knob_free"][2] - DECK, 4)], "mass": round(fur["parts"][bolt_id]["mass"], 4), "mu": 0.4,
               "faces": [2]}
@@ -371,11 +371,13 @@ def main(argv=None) -> int:
         "retries": 2, "wide_m": 0.04, "look_height": 0.3}})
     for (n, g), mo, xy in zip(probes.items(), mouths, STAND):
         st.append({"name": f"withdraw_{n}", "routine": "tasks.kit.routine:PickPlace", "cfg": {
+            # by the hub's colour (x2 K10 seed 18: the rake left the coupon a bore's pitch off, the red stage took the
+            # yellow probe from the red bore's spot and the two ended in each other's cells)
             "target": {"name": n, "size": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "mass": round(g["mass"], 4),
-                       "mu": 0.5, "faces": [2]},
-            # the rake leaves the coupon within the rack's 30 mm along x (its pull): look that far along x for the hub,
-            # never across (the next probe stands 30 mm away in y)
-            "pick": {"center": mo[:2], "half": [0.03, 0.014], "surface_z": mo[2] - h["depth"]},
+                       "mu": 0.5, "faces": [2], "colour": n.split("_", 1)[1]},
+            "colours": {k: [int(MP.RING[k][i:i + 2], 16) for i in (1, 3, 5)] for k in ("red", "yellow", "blue")},
+            # the whole coupon on the rack is looked over; the hub's colour picks the probe
+            "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.045, 0.075], "surface_z": mo[2] - h["depth"]},
             "place": {"center": xy, "half": [0.001, 0.001], "surface_z": sf, "drop_clear": 0.004, "item_yaw_deg": [0, 90]},
             "place_check": {"center": xy, "half": [0.03, 0.03], "surface_z": sf},
             "grip_depth": 0.007, "retries": 2, "wide_m": 0.03, "lift_m": 0.06, "look_height": 0.3, "top_band": 0.004,
