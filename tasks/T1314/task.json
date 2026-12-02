@@ -724,10 +724,24 @@
   }
  ],
  "dressing_local": true,
- "dressing_level": 1,
+ "dressing_level": 4,
  "scene_sha256": {
   "mjcf": "ccfd7767cb73a42f35dfd33d85a89e604d8488ce9669d2a30706fc525f2c7134",
   "usd": "28b3a02d56221597928c20cd4970a9f30c4469acc7dfee11fb3a66c86e41d86d",
-  "isaac": "f67437e1b97e21d8b22027e355386c5c68f10bbe90397c0d239e324293df822f"
+  "isaac": "f67437e1b97e21d8b22027e355386c5c68f10bbe90397c0d239e324293df822f",
+  "realism": "ed5d3e0991bc388390e18f82e8370fff37a4134cf64cedc3cd9d3be6b683c9f0",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "c29ea2c0876cec07bc3113f5d841d92ccdf5ce288a0d93fe4449211333b4adf6",
+  "realism4": "9debd3de8f3728d7df50b1ff45f611a32c5037c87222683a009c4080b99e56d7"
+ },
+ "realism": {
+  "site": "workshop",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
  }
 }
