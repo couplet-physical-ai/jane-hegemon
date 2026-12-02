@@ -58,12 +58,12 @@ FIT_CLR, FIT_CH = 0.00075, 0.006
 PROBE = dict(sec=0.020, length=0.037, hub_h=0.010)
 # probe-seating guide plate (card change Dec 2, Hegemon 03:40Z / 04:0xZ: S5 had not passed on any row with the plain
 # probe; a drilled ceramic jig with a funnel over each bore, as a technician uses on blind thermocouple bores): it rests
-# on a holder block (the coupon's top face size, 26 mm tall: no arm reaches fingertips below ~0.805 m) left of the
+# on a holder block (a dummy coupon: its top face size, 45 mm tall; the right arm reaches the plate there only from ~0.835 m) left of the
 # probe stand (right arm only; the front centre is the open drawer's, the strip between the tray and the TESTED cell is
 # the push stick's stroke: y3 K6 had the stick's head set down at the plate's end there); on before S5, off before S6
 GUIDE = True
 GUIDE_REST = [0.235, -0.245]
-GUIDE_HOLDER_H = 0.026
+GUIDE_HOLDER_H = 0.045
 PROGRAM_S = [15.0, 25.0]
 COOL_S = [8.0, 12.0]
 

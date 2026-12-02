@@ -120,7 +120,7 @@
     "at": [
      0.235,
      -0.245,
-     0.8175
+     0.8365
     ],
     "yaw_deg": 0,
     "jitter_xy": [
@@ -657,7 +657,7 @@
         0.02,
         0.02
        ],
-       "surface_z": 0.802
+       "surface_z": 0.8210000000000001
       },
       "place": {
        "center": [
@@ -1113,7 +1113,7 @@
         0.002,
         0.002
        ],
-       "surface_z": 0.802,
+       "surface_z": 0.8210000000000001,
        "drop_clear": 0.003,
        "item_yaw_deg": [
         90
@@ -1128,7 +1128,7 @@
         0.02,
         0.02
        ],
-       "surface_z": 0.802
+       "surface_z": 0.8210000000000001
       },
       "grip_depth": 0.004,
       "retries": 2,
@@ -2343,7 +2343,7 @@
       "center": [
        0.235,
        -0.245,
-       0.817
+       0.836
       ],
       "half": [
        0.008,
@@ -3066,9 +3066,9 @@
   }
  },
  "scene_sha256": {
-  "mjcf": "604b5321579070732676d7ed463f3bf7a91b6a28954f7d2849630de4d1bd03e3",
-  "usd": "bbb637a05a679c32efd9aeb6c4b0f4dce35f2115083aedfdbbbd8fc610814447",
-  "isaac": "16122be962a26e271ec8d22c2b1671636d70111bee9cc766e621927ad3bf9429",
+  "mjcf": "3f191677fc22af13499a2bafc2689a38d48d01865bb6489311c4d2c99c268091",
+  "usd": "978aaeebc3084209c706baedaa1833107f39b23bc156b60c3135d527ef8fa4f7",
+  "isaac": "8347da432961d72856159c3e8dde622fae55195ef5c3193d0de6ee1dd538b971",
   "realism": "ff677aac07049e3c2897ed9ee333c7f06630c21764daa22c7c9cfdb4fb8ecf36",
   "realism_maps": "5835d8da401907fe127d878c17771524709087fb167ead4eebbf428e1cabfe60"
  }
