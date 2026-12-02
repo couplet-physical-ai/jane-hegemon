@@ -44,7 +44,7 @@
   "v:stacked"
  ],
  "horizon_s": 150.0,
- "episode_timeout_s": 2400,
+ "episode_timeout_s": 1935,
  "layout": {
   "items": {
    "cube_a": {
