@@ -557,6 +557,13 @@ def main(argv=None) -> int:
     bolt_t = {"name": bolt_id, "size": [b["knob"][0], 0.012, round(b["knob_free"][2] - DECK, 4)], "mass": round(fur["parts"][bolt_id]["mass"], 4), "mu": 0.4,
               "faces": [2]}
     kn = b["knob_free"]
+    # c1d g2 (full chain +16 / +17, 6a137f34): S1-S7 passed in the judge on both seeds, then the bolt's pre-grasp failed the
+    # lab's motor capacity check (right J1 thermal state 1.01 of its continuous rating after ~250 s of work, thermal
+    # time constant 60 s; from a K6 start the same move passes): the right arm rests 45 s at its park first (a real
+    # robot spec, not a limit of ours; the program has not started, nothing is judged in the wait)
+    st.append({"name": "rest_arm", "routine": f"tasks.{TID}.routine:Wait", "cfg": {
+        "target": cyl, "pick": {"center": [HEARTH_X, RACK_C[1]], "half": [0.05, 0.07], "surface_z": hearth_z},
+        "wait_s": 45.0, "say": "the right arm rests before drawing the bolt (its motors' thermal state)"}})
     st.append({"name": "draw_bolt", "routine": "tasks.kit.articulated:make_articulated", "cfg": {
         "target": bolt_t, "pick": {"center": kn[:2], "half": [0.04, 0.04], "surface_z": DECK},
         "articulated": {"dir": b["dir"][:2], "closed_xy": kn[:2], "goal_m": b["throw"], "over_m": 0.003, "tol_m": 0.005,
