@@ -425,7 +425,10 @@ def main(argv=None) -> int:
             if x["name"].startswith("seat_"):
                 c = x["cfg"]
                 c["place"]["drop_clear"] = 0.016
-                c["fit"].update({"approach_m": 0.016, "enter_m": -0.001})
+                # held only into the funnel's top (tip 8 mm over the coupon's top), then the loose release: held down
+                # to 1 mm over it the probe pivoted in the pinch on the funnel's slope and stood on the rim between two
+                # holes, 10-13 mm off along the axis (k3 K3 +16 / +17, dyn-7)
+                c["fit"].update({"approach_m": 0.016, "enter_m": -0.008})
                 c["host"]["size"] = [gt_["size"][0], gt_["size"][1]]
                 c["host_across_from_wrist"] = True
         st.append({"name": "guide_off", "routine": "tasks.kit.routine:PickPlace", "cfg": {
