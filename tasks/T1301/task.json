@@ -1257,6 +1257,65 @@
      }
     },
     {
+     "name": "check_bolt",
+     "routine": "tasks.kit.articulated:make_articulated",
+     "cfg": {
+      "target": {
+       "name": "furnace_bolt",
+       "size": [
+        0.05,
+        0.012,
+        0.109
+       ],
+       "mass": 0.1432,
+       "mu": 0.4,
+       "faces": [
+        2
+       ]
+      },
+      "pick": {
+       "center": [
+        0.536,
+        -0.275
+       ],
+       "half": [
+        0.04,
+        0.04
+       ],
+       "surface_z": 0.786
+      },
+      "articulated": {
+       "dir": [
+        -0.0,
+        -1.0
+       ],
+       "closed_xy": [
+        0.536,
+        -0.275
+       ],
+       "goal_m": 0.027999999999999997,
+       "over_m": 0.003,
+       "tol_m": 0.005,
+       "load_kg": 1.0,
+       "retreat_m": 0.08
+      },
+      "grip_depth": 0.009,
+      "top_band": 0.004,
+      "retries": 3,
+      "wide_m": 0.03,
+      "look_height": 0.3,
+      "movable": [
+       "coupon",
+       "probe_red",
+       "probe_yellow",
+       "probe_blue",
+       "push_stick",
+       "furnace_rake",
+       "guide_plate"
+      ]
+     }
+    },
+    {
      "name": "close_door_left",
      "routine": "tasks.kit.articulated:make_hinged",
      "cfg": {

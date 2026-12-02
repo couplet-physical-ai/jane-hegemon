@@ -516,6 +516,13 @@ def main(argv=None) -> int:
                   "item_yaw_deg": [0, 180]},
         "place_check": {"center": TESTED_C, "half": [0.06, 0.04], "surface_z": DECK + 0.004},
         "grip_depth": 0.04, "retries": 2, "wide_m": 0.05, "lift_m": 0.1, "look_height": 0.3}})
+    # a bolt check before the door is closed (as in chain 2): the push stick's head brushed the bolt's knob on its way
+    # to the stroke and pushed the rod 8 mm toward the door (y4 K6 +17, prop watch: t 5.3-6.0 s), whose free edge then
+    # stopped on the rod's end at 6-9 deg, both seeds; the teacher draws the bolt back to its free stop first
+    _i = [x["name"] for x in st].index("close_door_left")
+    _cb = copy.deepcopy(next(x for x in st if x["name"] == "draw_bolt_back"))
+    _cb["name"] = "check_bolt"
+    st.insert(_i, _cb)
     movable = ["coupon", *probes, "push_stick", "furnace_rake", *(["guide_plate"] if GUIDE else [])]
     for s in st:
         s["cfg"].setdefault("movable", [m for m in movable if m != (s["cfg"].get("target") or {}).get("name")])
