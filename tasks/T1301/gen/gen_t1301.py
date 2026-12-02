@@ -522,8 +522,10 @@ def main(argv=None) -> int:
                 c["aim_place_at_mouth"] = True
         st.append({"name": "guide_off", "routine": "tasks.kit.routine:PickPlace", "cfg": {
             "target": gt_, "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.045, 0.072], "surface_z": g_on},
-            "place": {"center": GUIDE_REST, "half": [0.002, 0.002], "surface_z": g_rest, "drop_clear": 0.003,
-                      "item_yaw_deg": [90]},
+            # c1d (k10 +16, g2 both seeds): 'no straight-line path (descend to release)' to 3 mm over the holder (the right
+            # arm reaches the plate there only from ~0.835 m); let go 12 mm over it: the flared skirt seats the plate
+            "place": {"center": GUIDE_REST, "half": [0.002, 0.002], "surface_z": g_rest, "drop_clear": 0.012,
+                      "item_yaw_deg": [90, 270]},
             "place_check": {"center": GUIDE_REST, "half": [0.045, 0.072], "surface_z": g_rest},
             "grip_depth": 0.004, "retries": 2, "wide_m": 0.03, "lift_m": 0.08, "look_height": 0.3}})
     near = RACK_X - COUPON[0] / 2

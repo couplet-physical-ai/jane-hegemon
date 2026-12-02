@@ -1126,9 +1126,10 @@
         0.002
        ],
        "surface_z": 0.786,
-       "drop_clear": 0.003,
+       "drop_clear": 0.012,
        "item_yaw_deg": [
-        90
+        90,
+        270
        ]
       },
       "place_check": {
