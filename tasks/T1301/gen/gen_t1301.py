@@ -502,6 +502,12 @@ def main(argv=None) -> int:
                 # its foot while the hand pushes it 8 mm into the coupon's bore (fingertips 9 mm over the plate)
                 c["fit"].update({"approach_m": 0.016, "enter_m": 0.008, "loose_m": 0.004, "follow_m": 0.003})
                 c["grip_depth"] = 0.010
+                # c1d fix round 2 (k9 +16, sim truth: aimed at the perceived mouth all three feet entered within 0.7 mm;
+                # red seated; yellow / blue let go 7-8 mm into the bore tipped 9-22 deg (a 20 mm probe 8 mm into a 21.5 mm
+                # bore can tip ~10 deg) and jammed there): held 16 mm into the bore (tip <= 5 deg) by its hub (8 mm down:
+                # the fingertips then end 3 mm over the plate) and a tight loose guide (1.5 mm) on the way down
+                c["fit"].update({"enter_m": 0.016, "loose_m": 0.0015})
+                c["grip_depth"] = 0.008
                 # the hand turned so its fingers close along the bore row (world y; the finger axis is the hand's y): the
                 # pads then fix the probe's y, the free axis in the pads is x, where the plate's lead-in is 8 mm (5 mm
                 # along y): k4-k6 the probe's foot met the y lead-in 1.5-6 mm off and wedged, every row
