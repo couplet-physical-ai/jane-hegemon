@@ -518,6 +518,7 @@ def main(argv=None) -> int:
             "target": {"name": n, "size": [PROBE["sec"], PROBE["sec"], PROBE["length"]], "mass": round(g["mass"], 4),
                        "mu": 0.5, "faces": [2], "colour": n.split("_", 1)[1]},
             "colours": {k: [int(MP.RING[k][i:i + 2], 16) for i in (1, 3, 5)] for k in ("red", "yellow", "blue")},
+            "pick_row_first": True,
             # the whole coupon on the rack is looked over; the hub's colour picks the probe
             "pick": {"center": [RACK_X, RACK_C[1]], "half": [0.045, 0.075], "surface_z": mo[2] - h["depth"]},
             "place": {"center": xy, "half": [0.001, 0.001], "surface_z": sf, "drop_clear": 0.004, "item_yaw_deg": [0, 90]},

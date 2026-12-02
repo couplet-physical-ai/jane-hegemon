@@ -343,6 +343,13 @@ class HubPick(metaclass=_Lazy):
                                          c.yaw, int(w.sum()), region=c.region, extra=ex))
                 if merged:
                     self.note("hub_merged", hubs=[m.as_dict() | {"rgb": m.extra.get("rgb")} for m in merged])
+                if merged and self.rc.get("pick_row_first"):
+                    # the probes come out in row order (red, yellow, blue: -y to +y along the coupon, marked end +y):
+                    # the hub nearest -y is always the next one (y8 K10 +17: the red hub read rgb 241/161/124 and was
+                    # classed yellow, so the red stage found no red probe; the colour stays in the note as a check)
+                    pick = min(merged, key=lambda m: float(m.center[1]))
+                    self.note("hub_row_pick", c=[round(float(v), 4) for v in pick.center[:2]], rgb=pick.extra.get("rgb"))
+                    return pick
                 ids = {id(c) for c in cand}
                 rest = [c for c in cs if id(c) not in ids]
                 return super().pick_item(merged + rest)
