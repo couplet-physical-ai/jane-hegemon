@@ -2,7 +2,7 @@
 
 Canonical machine-readable registry: `REGISTRY.json` (schema `factory-registry/2`, `registry.schema.json`). One row per net; every net has its own model card under `cards/nets/`. Built 2026-12-03T12:30Z by `tools/build_nets.py` from the audited factory registry (`tools/build_registry.py`). Every cited file with its sha256: [SOURCES.md](SOURCES.md). Pipeline: [PIPELINE.md](PIPELINE.md). Release numbers: [FACT-SHEET.md](FACT-SHEET.md).
 
-**34 entries over 6 skills: 30 learned nets and 4 compiled lab-arm reflexes (reference / baseline rows, kept apart so comparisons stay apples-to-apples). 21 entries are debug-only stand-in nets.** Learned nets with a PhysX 960 Hz card: 0.
+**35 entries over 6 skills: 31 learned nets and 4 compiled lab-arm reflexes (reference / baseline rows, kept apart so comparisons stay apples-to-apples). 21 entries are debug-only stand-in nets.** Learned nets with a PhysX 960 Hz card: 1 (`mlp-bc-oracle-s0-a5`, preliminary — below compiled `rust:trap@0.4` overall).
 
 ## Evidence classes (never mixed in one sentence, caption or chart)
 
@@ -37,7 +37,11 @@ Hand-written compiled Rust, ABI v1, no learned weights. `rust:oracle@1` is privi
 
 ## B. Learned nets, lab arm in PhysX 960 Hz
 
-No entry yet. **Pending:** the A5 learned arm-stop MLP (PhysX 960 Hz, lab-l13 9ddb6bf), see `pending_hooks` in REGISTRY.json and the hook line in FACT-SHEET.md. Register it with `python3 -m nets.train_skill --register <spec.json> --result <result.json>`.
+First learned net carded, contact-audited, bit-exact reproduced, and filmed on the real lab arm in PhysX 960 Hz (`lab-l13` `9ddb6bf`, T1350). **Honest note:** it scores below compiled `rust:trap@0.4` overall (`0.3688` worse-of-two headline / `0.3833` clean vs `0.4875`), and is not production-eligible (`carded_physx_below_reference`). Handoff test vs `rust:trap@0.4`: [HANDOFF-TEST-A5.md](HANDOFF-TEST-A5.md). HD plates + primary real activations: [PLATES-MLP-A5-MANIFEST.md](PLATES-MLP-A5-MANIFEST.md).
+
+| net (card) | skill | evidence class | claim status | params | nominal / 0 ms / 20 ms (overall) | audit / frames / clean re-run | weights sha256 |
+|---|---|---|---|---:|---|---|---|
+| [`mlp-bc-oracle-s0-a5`](cards/nets/mlp-bc-oracle-s0-a5.md) | `r1-arm-stop` | `LAB_ARM_PHYSX_960HZ` | preliminary (`carded_physx_below_reference`) | 287,762 | 0.3187 / 0.4375 / 0.3500 (**0.3688** worse-of-two; 0.3833 clean) | pass / pass / pass | `e1f209e5043bb3fa…` |
 
 ## C. Learned nets, lab arm model in MuJoCo (not PhysX)
 
@@ -81,7 +85,7 @@ No entry yet. **Pending:** the A5 learned arm-stop MLP (PhysX 960 Hz, lab-l13 9d
 
 ## E. Skill overviews
 
-- [cards/r1-arm-stop-learned.md](cards/r1-arm-stop-learned.md) (`r1-arm-stop`): [`r1l13-s0`](cards/nets/r1l13-s0.md), [`r1l13-s1`](cards/nets/r1l13-s1.md), [`r1l13-s2`](cards/nets/r1l13-s2.md)
+- [cards/r1-arm-stop-learned.md](cards/r1-arm-stop-learned.md) (`r1-arm-stop`): [`mlp-bc-oracle-s0-a5`](cards/nets/mlp-bc-oracle-s0-a5.md) (PhysX 960 Hz), [`r1l13-s0`](cards/nets/r1l13-s0.md), [`r1l13-s1`](cards/nets/r1l13-s1.md), [`r1l13-s2`](cards/nets/r1l13-s2.md) (MuJoCo)
 - [cards/r1-arm-stop-physx-reflexes.md](cards/r1-arm-stop-physx-reflexes.md) (`r1-arm-stop`): [`rust-oracle-1`](cards/nets/rust-oracle-1.md), [`fr-dyn-r1`](cards/nets/fr-dyn-r1.md), [`rust-trap-0.4`](cards/nets/rust-trap-0.4.md)
 - [cards/r2-arm-cup-catch.md](cards/r2-arm-cup-catch.md) (`r2-arm-cup-catch`): [`rust-cupcatch-0.5`](cards/nets/rust-cupcatch-0.5.md), [`r2arm2-catch-s0`](cards/nets/r2arm2-catch-s0.md), [`r2arm-catch-s1`](cards/nets/r2arm-catch-s1.md), [`r2arm-catch-s2`](cards/nets/r2arm-catch-s2.md), [`r2a17-s0`](cards/nets/r2a17-s0.md), [`r2a17-s1`](cards/nets/r2a17-s1.md), [`r2a17-s2`](cards/nets/r2a17-s2.md)
 - [cards/r2-standin-cup-catch.md](cards/r2-standin-cup-catch.md) (`r2-standin-cup-catch`): [`r2cpu-catch-s0`](cards/nets/r2cpu-catch-s0.md), [`r2cpu-catch-s1`](cards/nets/r2cpu-catch-s1.md), [`r2cpu-catch-s2`](cards/nets/r2cpu-catch-s2.md)

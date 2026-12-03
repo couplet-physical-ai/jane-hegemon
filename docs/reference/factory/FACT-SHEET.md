@@ -31,24 +31,24 @@ the A5 net first with `python3 -m nets.train_skill --register <spec.json> --resu
 registry row exist (REGISTRY.json `pending_hooks` names both streams).
 
 <!-- HOOK:A5 begin -->
-- **A5, learned arm-stop MLP, lab arm PhysX 960 Hz:** PENDING. `net_id=<...>` · run score nominal / 0 ms / 20 ms
-  `<...> / <...> / <...>` vs `rust:trap@0.4` 0.5625 / 0.3187 / 0.5813 on the same 24 T1350 episodes · audit `<...>` ·
-  frames `<...>` · clean re-run `<...>` · card `cards/nets/<net_id>.md` · status `<accepted | preliminary>`
+- **A5, learned arm-stop MLP, lab arm PhysX 960 Hz:** LANDED (`net_id=mlp-bc-oracle-s0-a5`, `mlp-bcA@a5`, MLP `30 -> 512 -> 512 -> 18`, 287,762 params, weights sha256 `e1f209e5043bb3fa092257e4ff7eaccc039da36ccf3ef5e1bd79ed9dc2c11809`). **First learned net on the lab arm in PhysX 960 Hz — and it scores below compiled `rust:trap@0.4` overall:** worse-of-two headline **0.3688** (`71/120`: nominal `0.3187`, 0 ms `0.4375`, 20 ms `0.3500`; clean 6-lane run `0.3833`, `72/120`, nominal `0.3625`) vs `rust:trap@0.4` `0.4875` (`0.5625 / 0.3187 / 0.5813`), `FR-dyn/R1` `0.4000`, `rust:oracle@1` `0.7083` on the same 24 T1350 episodes; ahead of `trap@0.4` only at 0 ms (`0.4375` vs `0.3187`). Unseen gen (8 eps): `0.3937` (`24/40`) headline / `0.4375` (`25/40`) clean. Contact audit **pass** (MuJoCo replay, 0 strikes/self/force; 9 gate + 2 gen J4/J6 joint-range excess attempts all already failed with credit 0); frames **pass** (16 HD plates + primary real-activations split-screen in `PLATES-MLP-A5-MANIFEST.md`); clean re-run **pass** (`s980000` 5/5 bit-exact `traj_sha`); PhysX handoff test (`HANDOFF-TEST-A5.md`): `MLP -> trap@0.4` `7/10` (`0.475`), `trap@0.4 -> MLP` `4/10` (`0.200`), 0 safety fails; card `cards/nets/mlp-bc-oracle-s0-a5.md`; status **preliminary** (`carded_physx_below_reference`, not eligible).
 <!-- HOOK:A5 end -->
 <!-- HOOK:PLATES begin -->
-- **HD lab-arm plates, cup catch and arm activations (factory stream):** PENDING. manifest `<path>` · plates
-  `<count>` · controller(s) `<...>` · source runs `<...>` · status `<accepted | preliminary>`
+- **HD lab-arm plates (factory complete — 45 plates across 3 manifests, all 1920x1080 60fps H.264, visually QA'd):**
+  1. `PLATES-MANIFEST.md` (`/data/jane-film/dynamics/plates/lab_arm_factory/`, **18 plates**, **"lab arm, PhysX 960 Hz"**): compiled `rust:oracle@1`, `FR-dyn/R1`, and `rust:trap@0.4` (including `trap04_s980000_k0_left_stop_{wide_rt,close_slow025}.mp4`, held 1.83 s, `traj_sha` `f0556f155393`).
+  2. `PLATES-MLP-A5-MANIFEST.md` (`/data/jane-film/dynamics/plates/lab_arm_factory_mlp/`, **16 plates**, **"lab arm, PhysX 960 Hz"**): learned `mlp-bcA@a5` clean stops + honest miss + paired `s980000 k3` + **primary real-activations split-screen** (`mlp_a5_activations_split_rt.mp4`, `mlp_a5_activations_stop_split_slow025.mp4`, real `30 -> 512 -> 512 -> 18` forward pass on audited `s980000 k0`).
+  3. `PLATES-CUP-ACT-MANIFEST.md` (`/data/jane-film/dynamics/plates/factory_cup_act/`, **11 plates**, labeled **"lab arm model in MuJoCo"** — NOT PhysX): learned `r2a17-s0` cup catch (3 audited successes + 1 honest rim bounce-out failure, honest A6 context `0.216` vs `0.168`) + secondary cup-catch real-activations split-screen.
 <!-- HOOK:PLATES end -->
 
 ## 1. Factory aggregates
 
 | # | claim | number | source | status |
 |---|---|---|---|---|
-| F1 | Registered implementations, one card each | **34 over 6 skills: 30 learned nets, 4 compiled lab-arm reflexes** (3 `LAB_ARM_PHYSX_960HZ`, 10 `LAB_ARM_MUJOCO`, 21 `STANDIN_3AXIS_STAGE`) | `REGISTRY.json` `aggregate`; 34 files in `cards/nets/` | accepted (inventory) |
-| F2 | Debug-only stand-in nets | **21 of 30 learned nets** | `REGISTRY.json` entries with `debug_only: true` | debug-only |
-| F3 | Learned nets with a PhysX 960 Hz card | **0** (A5 in flight, hook above) | `REGISTRY.json` `aggregate.learned_on_lab_arm_physx` | awaiting PhysX |
-| F4 | Learned policy size: MLPs with two hidden layers of 256 tanh units, linear outputs | **86,277 to 106,501 parameters each; 3,026,811 in all 30** | `REGISTRY.json` `entries[*].arch.params` (layer shapes from each `policy.pt` / `warm_start.pt`, sha256 in each card) | accepted |
-| F5 | Recorded training wall clock, all learned runs | **31,497.2 s (8.75 h) recorded on 19 of 30 runs**; 11 runs (midv3, fastv3, wallta-s1/s2, wallbadw) have no wall-clock record on disk, and 15 more record ES time only (their DAgger time is not on disk). A lower bound | `REGISTRY.json` `entries[*].data.train_wall_s` (manifest.json `es_wall_s`, `es_curve.csv`, eval.json `dagger[*].wall_s`) | accepted (as a lower bound) |
+| F1 | Registered implementations, one card each | **35 over 6 skills: 31 learned nets, 4 compiled lab-arm reflexes** (4 `LAB_ARM_PHYSX_960HZ`, 10 `LAB_ARM_MUJOCO`, 21 `STANDIN_3AXIS_STAGE`) | `REGISTRY.json` `aggregate`; 35 files in `cards/nets/` | accepted (inventory) |
+| F2 | Debug-only stand-in nets | **21 of 31 learned nets** | `REGISTRY.json` entries with `debug_only: true` | debug-only |
+| F3 | Learned nets with a PhysX 960 Hz card | **1** (`mlp-bc-oracle-s0-a5`, A5 — preliminary, below compiled `rust:trap@0.4` overall) | `REGISTRY.json` `aggregate.learned_on_lab_arm_physx` | preliminary (first learned net in PhysX 960 Hz) |
+| F4 | Learned policy size: MLPs with two hidden layers of tanh units (256 or 512 wide), linear outputs | **86,277 to 287,762 parameters each; 3,314,573 in all 31** (30 MuJoCo/stand-in MLPs at 86k-107k; A5 PhysX MLP at 287,762) | `REGISTRY.json` `entries[*].arch.params` (layer shapes from each `policy.pt` / `mlp_weights.npz`, sha256 in each card) | accepted |
+| F5 | Recorded training wall clock, all learned runs | **31,564.2 s (8.77 h) recorded on 20 of 31 runs**; 11 runs (midv3, fastv3, wallta-s1/s2, wallbadw) have no wall-clock record on disk, and 15 more record ES time only (their DAgger time is not on disk). A lower bound | `REGISTRY.json` `entries[*].data.train_wall_s` (manifest.json `es_wall_s`, `es_curve.csv`, eval.json `dagger[*].wall_s`, A5 `train.py` 67 s) | accepted (as a lower bound) |
 | F6 | Learned inference, factory bench (normalization + forward, batch 1, 1 thread, aarch64 devbox) | numpy float64: **p50 27.6 us median (24.8-28.7), p99 39.45 us median, 88.1 us worst**; PyTorch float32: p50 61.95 us, p99 76.75 us median, 165.3 us worst | `REGISTRY.json` `entries[*].net.bench` | accepted (bench, not in-loop) |
 | F7 | Learned inference, in loop | wall rally `wallta-s0`: 70.2 us median, 85.9 us p99 (PyTorch, 825 real ticks) | `/data/jane-film/dynamics/plates/MANIFEST.md` `## net` | debug-only (stand-in rally) |
 | F8 | Compiled reflexes inside the PhysX lab hook at 240 Hz | p50 8.4-12.7 us, p99 287.3-377.3 us (median over 120 attempts) against a 2,083 us budget | `REGISTRY.json` `entries[*].timing` (from `scratch/jh-l13-dynexam/box/*/**/rows.jsonl`) | accepted |

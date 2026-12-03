@@ -1,13 +1,14 @@
-# Model card: R1 rolling-ball stop, learned MLP on the lab arm (MuJoCo)
+# Model card: R1 rolling-ball stop, learned MLPs on the lab arm (MuJoCo + PhysX 960 Hz)
 
-**Evidence class: LAB_ARM_MUJOCO.** This is the lab arm's MJCF in MuJoCo, the second engine. It is **not a PhysX
-result. No learned net has a PhysX 960 Hz card yet.** The status is awaiting PhysX transfer and evaluation.
-Registry ids: `r1-arm-stop/learned-r1l13-s0`, `-s1`, `-s2`.
+**Two evidence classes — never mixed:**
+- **`LAB_ARM_PHYSX_960HZ`:** [`mlp-bc-oracle-s0-a5`](nets/mlp-bc-oracle-s0-a5.md) (`mlp-bcA@a5`, Action A5) — first learned net carded, audited, reproduced, and filmed on the real lab arm in PhysX 960 Hz (`lab-l13` `9ddb6bf`, T1350). **It scores below compiled `rust:trap@0.4` overall** (`0.3688` worse-of-two headline / `0.3833` clean vs `0.4875`) and is `preliminary` / not eligible.
+- **`LAB_ARM_MUJOCO`:** `r1-arm-stop/learned-r1l13-s0`, `-s1`, `-s2` — lab arm MJCF in MuJoCo (second engine), awaiting PhysX transfer and evaluation.
 <!-- nets:per-net-cards begin (tools/build_nets.py) -->
 ## Per-net model cards
 
 Each net on this skill has its own card (architecture, exact train command, weights sha256, judge numbers, audit / frames / clean re-run status, handoff metadata):
 
+- [`mlp-bc-oracle-s0-a5`](nets/mlp-bc-oracle-s0-a5.md): `LAB_ARM_PHYSX_960HZ`, preliminary (first learned net in PhysX 960 Hz; below `rust:trap@0.4` overall)
 - [`r1l13-s0`](nets/r1l13-s0.md): `LAB_ARM_MUJOCO`, awaiting-physx
 - [`r1l13-s1`](nets/r1l13-s1.md): `LAB_ARM_MUJOCO`, awaiting-physx
 - [`r1l13-s2`](nets/r1l13-s2.md): `LAB_ARM_MUJOCO`, awaiting-physx

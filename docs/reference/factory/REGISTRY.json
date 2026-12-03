@@ -39,7 +39,8 @@
   "carded_mujoco_weak": "learned, carded on the lab arm in MuJoCo; too weak to deploy",
   "carded_standin": "learned, carded on the stand-in stage",
   "carded_standin_saturated": "stand-in tier saturated (learned = expert at cap)",
-  "carded_standin_level": "stand-in, learned level with the expert (not a learned win)"
+  "carded_standin_level": "stand-in, learned level with the expert (not a learned win)",
+  "carded_physx_below_reference": "learned, carded and contact-audited in the PhysX 960 Hz lab world; below the compiled reference; not eligible"
  },
  "selection_keys": [
   "skill_id",
@@ -124,37 +125,40 @@
    "stream": "A5",
    "skill_id": "r1-arm-stop",
    "evidence_class": "LAB_ARM_PHYSX_960HZ",
-   "what": "learned arm-stop MLP (an r1l13 seed exported through ABI v1 into the lab-server hook), carded in PhysX 960 Hz on lab-l13 9ddb6bf with audit, frames and a clean re-run",
-   "status": "in flight",
-   "register_with": "python3 -m nets.train_skill --register <spec.json> --result <result.json>"
+   "status": "landed",
+   "net_id": "mlp-bc-oracle-s0-a5",
+   "card": "cards/nets/mlp-bc-oracle-s0-a5.md",
+   "handoff_test": "HANDOFF-TEST-A5.md",
+   "plates_manifest": "PLATES-MLP-A5-MANIFEST.md",
+   "what": "First learned net on the lab arm in PhysX 960 Hz (mlp-bcA@a5, 287,762 params): gate worse-of-two headline 0.3688 (71/120), clean 0.3833 (72/120) — below compiled rust:trap@0.4 (0.4875) overall; audited, bit-exact repro, handoff tested, 16 HD plates + real activations."
   },
   {
    "id": "factory-hd-lab-arm-plates-cup-and-activations",
    "stream": "factory plates",
    "skill_id": "r2-arm-cup-catch",
-   "evidence_class": "LAB_ARM_PHYSX_960HZ",
-   "what": "HD lab-arm plates for cup catch and arm activations",
-   "status": "in flight",
-   "register_with": "splice paths into FACT-SHEET.md hook lines"
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "status": "landed",
+   "plates_manifest": "PLATES-CUP-ACT-MANIFEST.md",
+   "what": "11 HD plates (r2a17-s0 labeled 'lab arm model in MuJoCo' + secondary real activations) + trap@0.4 PhysX success pair (PLATES-MANIFEST.md, 18 plates) + 16 A5 PhysX MLP + primary activations plates (PLATES-MLP-A5-MANIFEST.md)."
   }
  ],
  "aggregate": {
-  "total_entries": 34,
-  "learned_nets": 30,
+  "total_entries": 35,
+  "learned_nets": 31,
   "compiled_reflexes": 4,
   "skills": 6,
   "by_evidence_class": {
-   "LAB_ARM_PHYSX_960HZ": 3,
    "LAB_ARM_MUJOCO": 10,
+   "LAB_ARM_PHYSX_960HZ": 4,
    "STANDIN_3AXIS_STAGE": 21
   },
   "debug_only": 21,
-  "learned_on_lab_arm_physx": 0,
+  "learned_on_lab_arm_physx": 1,
   "learned_params_min": 86277,
-  "learned_params_max": 106501,
-  "learned_params_total": 3026811,
-  "train_wall_s_recorded_total": 31497.2,
-  "train_wall_runs_with_record": 19,
+  "learned_params_max": 287762,
+  "learned_params_total": 3314573,
+  "train_wall_s_recorded_total": 31564.2,
+  "train_wall_runs_with_record": 20,
   "train_wall_runs_without_record": 11,
   "bench_numpy_f64_us": {
    "p50_median": 27.6,
@@ -9739,6 +9743,549 @@
     "Built by `docs/reference/factory/tools/build_nets.py` from `/data/jane-hegemon/factory/REGISTRY.json` (entry `r6a-standin-wall-rally/learned-wallbadw-s2`, written by `tools/build_registry.py`).",
     "Recipe doc: `/data/jane-hegemon/research/L13/dynamics/training-loop.md 7.15.2`."
    ]
+  },
+  {
+   "id": "r1-arm-stop/mlp-bc-oracle-s0@a5",
+   "net_id": "mlp-bc-oracle-s0-a5",
+   "skill_id": "r1-arm-stop",
+   "kind": "learned_mlp",
+   "row_class": "learned_net",
+   "name": "mlp-bcA@a5 (learned arm stop in PhysX 960 Hz; BC of rust:oracle@1 through the public nominal tracker; A5)",
+   "evidence_class": "LAB_ARM_PHYSX_960HZ",
+   "debug_only": false,
+   "claim_status": "preliminary",
+   "claim_note": "carded, contact-audited, bit-exact clean re-run and filmed in PhysX 960 Hz; first learned net on the lab arm in PhysX 960 Hz, and it scores below the compiled rust:trap@0.4 overall (0.3688 worse-of-two headline, 0.3833 clean run, vs 0.4875)",
+   "status": "carded_physx_below_reference",
+   "status_note": "new status value for status_values: learned, carded and audited in the PhysX 960 Hz lab world; below the compiled reference; not eligible",
+   "eligible": false,
+   "production_selectable": false,
+   "in_jane_library": false,
+   "why_not_eligible": "below rust:trap@0.4 overall (0.3688 vs 0.4875) and at nominal (0.3187 vs 0.5625) and 20 ms (0.3500 vs 0.5813); 9 of 120 gate attempts left the J4 / J6 reference range",
+   "embodiment_id": "lab-arm-6dof-gripper",
+   "embodiment": "lab-arm-6dof (left arm, closed gripper, H1 finger faces)",
+   "engine": "physx-960",
+   "target_engine": "physx",
+   "physics_hz": 960,
+   "decision_hz": 240,
+   "card": "cards/nets/mlp-bc-oracle-s0-a5.md",
+   "skill_card": "cards/r1-arm-stop-learned.md",
+   "card_source": "/data/jane-hegemon/scratch/jh-l13-a5/CARD-r1-arm-stop-learned-physx.md (written in the cards/nets section layout; copy to cards/nets/mlp-bc-oracle-s0-a5.md)",
+   "stage": "lab server PhysX world at 960 Hz, lab-l13 @ 9ddb6bf, task package T1350 (sha256 29569164d3b0cd510120f538de90e58740a6c8fc2bbb77ed019f92717415ba83), left arm with the closed gripper, 28 mm 26 g stone ball, reset tier recreate, self-collision on; public nominal tracker 200 Hz / 20 ms / 2 mm / 1 % dropout / 0.2 % outliers",
+   "skill_summary": "Bring the closed fingers into a rolling ball's path and hold the ball at rest inside the band for 1 s within the 4 s attempt.",
+   "evidence_note": "Official judgment surface (lab arm, PhysX 960 Hz). Headline is the worse of two PhysX runs attempt by attempt (void16 first launch and the clean 6-lane run).",
+   "arch": {
+    "summary": "MLP 30 -> 512 -> 512 -> 18, fully connected, tanh hidden, linear out; fixed constant-velocity tracker front end (not learned)",
+    "layers": [
+     30,
+     512,
+     512,
+     18
+    ],
+    "params": 287762,
+    "param_breakdown": "(30 x 512 + 512) + (512 x 512 + 512) + (512 x 18 + 18) = 15,872 + 262,656 + 9,234",
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "dtype": "float32"
+   },
+   "net": {
+    "file": "/data/jane-hegemon/scratch/jh-l13-a5/box/pkg_bcA_s0/mlp_weights.npz",
+    "sha256": "e1f209e5043bb3fa092257e4ff7eaccc039da36ccf3ef5e1bd79ed9dc2c11809",
+    "layers": [
+     30,
+     512,
+     512,
+     18
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 287762,
+    "torch_twin": {
+     "file": "/data/jane-hegemon/scratch/jh-l13-a5/box/pkg_bcA_s0/policy.pt",
+     "sha256": "6309334ef8b042ab54b13e594daffce4b64f60dab799293dbf7466d812ee0107"
+    }
+   },
+   "artifact": {
+    "object": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/pkg_bcA_s0/mlp_reflex.py",
+     "sha256": "b3098fde3d5fcd22d97d2f0d6a2cc7d03feab6487be6c7f541f07e020270ccf2"
+    },
+    "abi": 1,
+    "module": "jl_dyn_mlp",
+    "kind": "roll_stop"
+   },
+   "io": {
+    "inputs": "public nominal tracker samples from the ABI v1 obs + the public config's q_park only (30 front-end features); no arm state, no exact tracker, no launcher truth, no rolling-resistance coefficient",
+    "outputs": "18 = joint target q - q_park (6), dq (6), tau_ff (6), de-normalized; gripper command constant 0",
+    "action_interface": "direct joint targets into the unchanged MIT servo law; no IK / FK / clearance at run time; joint ranges and forces are judged, never enforced (D103)"
+   },
+   "teacher": "rust:oracle@1 (oracle_rs.abi3.so 5870984c, ref_config(oracle, nominal), exact tracker) on the MuJoCo H1 twin (xeng2 mj_twin_x + rolling-resistance law); privileged, never eligible",
+   "recipe": {
+    "algo": "behavioural cloning on twin rollouts executed by the teacher, rows from teacher-stopped attempts only; AdamW + OneCycle max lr 2e-3, batch 4096, 60 epochs, seed 0; DAgger tried and excluded",
+    "command_provenance": "verbatim from scratch/jh-l13-a5/SUMMARY.md reproduction block (set-1, after source ~/jh-l13-a5/src/env.sh)",
+    "train_command": "A5_EPOCHS=60 python src/train.py ckpt/bcA_s0.npz 0 mlp-bcA@a5 data/r0 data/bc2"
+   },
+   "data": {
+    "samples": null,
+    "samples_source": "about 4.7 M tick rows from 4,778 teacher-stopped attempts of 6,000 (episodes 981000-981599 + 983000-983599); exact row count printed by train.py, not kept on disk",
+    "train_wall_s": 67.0,
+    "wall_clock_source": "train.py on the L40S, 67 s (jh-l13-a5 HANDOFF.md section 1); collection not timed"
+   },
+   "checkpoint": {
+    "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/pkg_bcA_s0/mlp_weights.npz",
+    "sha256": "e1f209e5043bb3fa092257e4ff7eaccc039da36ccf3ef5e1bd79ed9dc2c11809"
+   },
+   "seeds": {
+    "train": "981000-981599, 983000-983599",
+    "selection": "981900-981915 (twin dev, 60/80)",
+    "gate": "980000-980007, 980040-980047, 980080-980087",
+    "gen": "982000-982003, 982040-982041, 982080-982081",
+    "gate_or_gen_seeds_used_in_training": false
+   },
+   "judge": {
+    "headline": "T1350 run score (1/2 mean + 1/2 worst 2 of 5), 24 gate episodes = 120 attempts, worse of two PhysX runs: nominal 10 ms **0.3187**, 0 ms **0.4375**, 20 ms **0.3500**, overall **0.3688** (71/120 credited). Clean 6-lane run alone: 0.3625 / 0.4375 / 0.3500, overall 0.3833 (72/120). Below rust:trap@0.4 (0.5625 / 0.3187 / 0.5813, 0.4875) except at 0 ms.",
+    "cards": [
+     {
+      "name": "T1350_gate_24 headline (worse of two runs)",
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/gate_judge.json",
+      "sha256": "0f6d65ca9aac38d77b6d748da262b911a6f6169b0094dc63621b37638f7d0491",
+      "rows": [
+       [
+        "run_score_overall",
+        0.3688
+       ],
+       [
+        "run_score_by_condition / nominal",
+        0.3187
+       ],
+       [
+        "run_score_by_condition / v:lat0",
+        0.4375
+       ],
+       [
+        "run_score_by_condition / v:lat20",
+        0.35
+       ],
+       [
+        "credited",
+        71
+       ],
+       [
+        "attempts",
+        120
+       ],
+       [
+        "worse_of_two_substitution",
+        "gate 980000 k1 (seed 7840001) overrun fail in the void16 launch (15/989 ticks)"
+       ]
+      ]
+     },
+     {
+      "name": "T1350_gate_24 clean 6-lane run (strict: range = fail)",
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/gate_card.txt",
+      "sha256": "107d59f64f0f5e22f111434cef5adfb423f49c89bd0f02d409f895f8c55df418",
+      "rows": [
+       [
+        "run_score_overall",
+        0.3833
+       ],
+       [
+        "run_score_by_condition / nominal",
+        0.3625
+       ],
+       [
+        "run_score_by_condition / v:lat0",
+        0.4375
+       ],
+       [
+        "run_score_by_condition / v:lat20",
+        0.35
+       ],
+       [
+        "attempts",
+        120
+       ],
+       [
+        "successes",
+        72
+       ],
+       [
+        "raw_ball_stops",
+        72
+       ],
+       [
+        "successes_by_condition",
+        "24/40, 25/40, 23/40"
+       ],
+       [
+        "fail_by_rule / task",
+        48
+       ],
+       [
+        "fail_by_rule / strike",
+        0
+       ],
+       [
+        "fail_by_rule / self",
+        0
+       ],
+       [
+        "fail_by_rule / range",
+        9
+       ],
+       [
+        "fail_by_rule / tipF",
+        0
+       ],
+       [
+        "fail_by_rule / ballF",
+        0
+       ],
+       [
+        "fail_by_rule / missed",
+        0
+       ],
+       [
+        "fail_by_rule / overrun",
+        0
+       ],
+       [
+        "range_excess_attempts",
+        "9 (J6 x7 up to 25.643 deg, J4 x2 up to 1.591 deg); all 9 were ball misses"
+       ],
+       [
+        "joint_range_inside",
+        "111/120"
+       ],
+       [
+        "tip_peak_N_max",
+        38.773
+       ],
+       [
+        "ball_sustained50ms_N_max",
+        14.027
+       ],
+       [
+        "ball_peak_N_max",
+        57.214
+       ],
+       [
+        "ticks",
+        119971
+       ],
+       [
+        "missed_ticks",
+        0
+       ],
+       [
+        "overruns",
+        0
+       ],
+       [
+        "episodes",
+        24
+       ],
+       [
+        "valid",
+        24
+       ]
+      ]
+     },
+     {
+      "name": "T1350_gen_8 (report only)",
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/gen_card.txt",
+      "sha256": "37ff254a515701f4b26095c684ccb92f9786b803e249202cca3d0d8884735c3e",
+      "rows": [
+       [
+        "worse_of_two run_score_overall",
+        0.3937
+       ],
+       [
+        "worse_of_two credited",
+        "24/40"
+       ],
+       [
+        "clean run_score_overall",
+        0.4375
+       ],
+       [
+        "clean nominal / v:lat0 / v:lat20",
+        "0.5125 / 0.3 / 0.425"
+       ],
+       [
+        "clean successes",
+        "25/40"
+       ],
+       [
+        "fail_by_rule / range",
+        2
+       ],
+       [
+        "range_excess_attempts",
+        "2 (J6 0.719, 64.001 deg); both ball misses"
+       ],
+       [
+        "missed_ticks",
+        0
+       ],
+       [
+        "overruns",
+        0
+       ]
+      ]
+     },
+     {
+      "name": "handoff (rust:trap@0.4 <-> mlp-bcA@a5, 980000-980001)",
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/hand_judge.json",
+      "sha256": "9e95f6f7aaa3715f67b6941ce03186ebf6684e8446a9329fec496fd8867144e5",
+      "rows": [
+       [
+        "m2t credited",
+        "7/10"
+       ],
+       [
+        "m2t run score",
+        0.475
+       ],
+       [
+        "t2m credited",
+        "4/10"
+       ],
+       [
+        "t2m run score",
+        0.2
+       ],
+       [
+        "rule fails other than task",
+        0
+       ]
+      ]
+     }
+    ],
+    "audit": {
+     "status": "pass",
+     "detail": "MuJoCo-replay contact audit (twin/arm_audit.py = xeng4 audit), 34 pairs, gate/gen/handoff/repro: arm/hand/fingers vs table, floor or arm 0.0 mm except one gate fingers-tabletop 0.38 mm; ball-fingers up to 3.25 mm (intended contact); ball-floor / ball-tabletop only on attempts where the ball rolled off (all failed); finger-finger hull pair 6.12 mm excluded by ruling; joint range judged as a strict fail rule (11 range-excess attempts, all failed)"
+    },
+    "frames": {
+     "status": "pass",
+     "detail": "Isaac Sim RTX 1920x1080 60 fps plates of audited PhysX states + 2 split-screen plates with the real recorded activations (30 -> 512 -> 512 -> 18), all contact sheets looked at; no range-excess attempt on a plate; /data/jane-film/dynamics/plates/lab_arm_factory_mlp/MANIFEST.md"
+    },
+    "clean_repro": {
+     "status": "pass",
+     "detail": "gate episode 980000 re-run alone in a fresh server: gates same -> 0 trajectory or credit differences, pass_ true; 5/5 traj_sha equal (e9c289319b65f00acdab, 4fa1adf8174b734d3ebd, c59da507eff30f986791, 33b09edcc0593f9a86a9, 5ee4fdc184b4ae197009)"
+    },
+    "two_runs": "void16 (16 lanes, 12:01Z): 0 valid episodes (runner 1800 s timeouts and rc -11 crashes), 70 partial attempt records, 69 bit-identical to the clean run; partial outcomes were read at 12:46Z before the 12:54:11Z relaunch, so the headline is the worse of the two attempt by attempt"
+   },
+   "limits": [
+    "First learned net on the lab arm in PhysX 960 Hz, and below the compiled rust:trap@0.4 overall (0.3688 vs 0.4875), at nominal and at 20 ms; ahead only at 0 ms (0.4375 vs 0.3187).",
+    "Joint-range excursions: 9/120 gate attempts (6 at 0 ms) and 2/40 gen left the J6 / J4 reference range (up to 25.6 deg gate, 64.0 deg gen); all were failed attempts. Nothing checks ranges at run time.",
+    "Trained only at the nominal 10 ms latency; 0 ms and 20 ms are untrained conditions.",
+    "Hook p50 about 334 us (numpy), 25-40 x the compiled reflexes; contention on the box pushed one attempt over the overrun rule in the void16 launch.",
+    "trap@0.4 -> MLP handoff loses stops (4/10 vs 6/10 and 7/10 alone)."
+   ],
+   "handoff": {
+    "library_skill": "r1-stop",
+    "preconditions": "ball on the table (z about r_ball), horizontal motion toward the band",
+    "exit_conditions": "ball stopped (|v| < 0.02 m/s for 1 s) or exited the workspace",
+    "warm_start_supported": false,
+    "blend_ms_default": 40,
+    "verified_handoff_pairs": [
+     "mlp-bcA@a5 -> rust:trap@0.4"
+    ],
+    "handoff_tests": "PhysX 960 Hz T-H3 functional chain on gate 980000-980001: MLP -> trap@0.4 7/10 (0.475, equals trap@0.4 alone), trap@0.4 -> MLP 4/10 (0.200, below either alone); 0 rule fails other than task, 0 overruns. T-H1 / T-H2 / T-H4 not run.",
+    "abi_v1_export": true,
+    "jane_selector_compatible": true,
+    "selector_note": "selectable by metadata; not eligible (below rust:trap@0.4)"
+   },
+   "latency": {
+    "p50_us": 334.1,
+    "p99_us": 454.4,
+    "p99_us_worst_attempt": 520.9,
+    "max_us": 1366.9,
+    "budget_us": 2083.3,
+    "source": "in-loop hook timing, PhysX gate run (px/gate_card.txt)"
+   },
+   "plates": "/data/jane-film/dynamics/plates/lab_arm_factory_mlp/",
+   "splice_notes": "nets/tests/test_factory.py needs two updates when this row is spliced: test_no_learned_net_claims_physx_yet_unless_registered expects registered_by == 'nets.train_skill' for learned PhysX rows (this row was built by the A5 worker scripts, not nets.train_skill, so registered_by is deliberately absent), and test_allow_debug_and_ranking pins the PhysX candidate set to the 3 compiled rows. Also add cards/nets/mlp-bc-oracle-s0-a5.md, a link in cards/r1-arm-stop-learned.md and REGISTRY.md, the status value carded_physx_below_reference, and the aggregate counts (+1 learned net, +287,762 params, +67 s train wall).",
+   "select": {
+    "net_id": "mlp-bc-oracle-s0-a5",
+    "skill_id": "r1-arm-stop",
+    "embodiment": "lab-arm-6dof (left arm, closed gripper, H1 finger faces)",
+    "embodiment_id": "lab-arm-6dof-gripper",
+    "evidence_class": "LAB_ARM_PHYSX_960HZ",
+    "engine": "physx-960",
+    "target_engine": "physx",
+    "status": "carded_physx_below_reference",
+    "claim_status": "preliminary",
+    "eligible": false,
+    "production_selectable": false,
+    "debug_only": false,
+    "kind": "learned_mlp",
+    "row_class": "learned_net",
+    "rate_hz": 240,
+    "latency_ms": {
+     "p50": 0.3341,
+     "p99": 0.4544,
+     "source": "in-loop hook, PhysX gate run"
+    },
+    "score_0ms": 0.4375,
+    "score_nominal_10ms": 0.3187,
+    "score_20ms": 0.35,
+    "params": 287762,
+    "in_jane_library": false
+   },
+   "cards": {
+    "gate_24": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/gate_card.txt",
+      "exists": true,
+      "sha256": "107d59f64f0f5e22f111434cef5adfb423f49c89bd0f02d409f895f8c55df418",
+      "md5": "217fac922be548c0e8fc836e977fb8a1"
+     },
+     "judge": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/gate_judge.json",
+      "exists": true,
+      "sha256": "0f6d65ca9aac38d77b6d748da262b911a6f6169b0094dc63621b37638f7d0491",
+      "md5": "790e2a3d19a1ea15f0a5e8555b5ca255"
+     },
+     "audit": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/audit_gate.json",
+      "exists": true,
+      "sha256": "a8c0e38423103ea83ca3bc921a49750343ce2fb82fc72bc53ad86741a5e6460b",
+      "md5": "10a8ba059ccc948ff1f256eb52bc66c8"
+     },
+     "headline_worse_of_two": {
+      "nominal": 0.3187,
+      "0ms": 0.4375,
+      "20ms": 0.35,
+      "overall": 0.3688,
+      "credited": "71/120"
+     },
+     "clean_run": {
+      "nominal": 0.3625,
+      "0ms": 0.4375,
+      "20ms": 0.35,
+      "overall": 0.3833,
+      "credited": "72/120",
+      "raw_ball_stops": "72/120",
+      "range_fails": 9
+     },
+     "references_same_episodes": {
+      "rust:oracle@1": {
+       "nominal": 0.7812,
+       "0ms": 0.65,
+       "20ms": 0.6937,
+       "overall": 0.7083,
+       "successes": "100/120"
+      },
+      "rust:trap@0.4": {
+       "nominal": 0.5625,
+       "0ms": 0.3187,
+       "20ms": 0.5813,
+       "overall": 0.4875,
+       "successes": "82/120"
+      },
+      "FR-dyn/R1": {
+       "nominal": 0.4062,
+       "0ms": 0.3688,
+       "20ms": 0.425,
+       "overall": 0.4,
+       "successes": "71/120"
+      }
+     },
+     "attempts_per_row": 120
+    },
+    "gen_8": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/gen_card.txt",
+      "exists": true,
+      "sha256": "37ff254a515701f4b26095c684ccb92f9786b803e249202cca3d0d8884735c3e",
+      "md5": "e25a813a6dcdbd6364362cf80055089b"
+     },
+     "judge": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/gen_judge.json",
+      "exists": true,
+      "sha256": "94742a59327787f34a68a2a7c9bd8ff88df7f8d451f8266f0fbb00c941ab025e",
+      "md5": "91b2bf4a3fa28f9ff8da7a59706f16a7"
+     },
+     "audit": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/audit_gen.json",
+      "exists": true,
+      "sha256": "5df371b38d979a434e92eb7e327a8f6103c62eb7714d077177d8fb39f976426d",
+      "md5": "afd66f0b519647cc283351ddaece4be3"
+     },
+     "headline_worse_of_two": {
+      "nominal": 0.425,
+      "0ms": 0.3,
+      "20ms": 0.425,
+      "overall": 0.3937,
+      "credited": "24/40"
+     },
+     "clean_run": {
+      "nominal": 0.5125,
+      "0ms": 0.3,
+      "20ms": 0.425,
+      "overall": 0.4375,
+      "credited": "25/40",
+      "range_fails": 2
+     }
+    },
+    "handoff": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/hand_judge.json",
+      "exists": true,
+      "sha256": "9e95f6f7aaa3715f67b6941ce03186ebf6684e8446a9329fec496fd8867144e5",
+      "md5": "4626ed552da33354e894ccc7f338b6a9"
+     },
+     "t2m_card": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/hand_t2m_card.txt",
+      "exists": true,
+      "sha256": "538532439e58a6fc8d5f1470551a202f168545b50dbedd40123d416ba63a0f63",
+      "md5": "11bfd01e2c1082626d6f5bf322b9a1cd"
+     },
+     "m2t_card": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/hand_m2t_card.txt",
+      "exists": true,
+      "sha256": "f94c106554b543ec5b72f148d91b6bfca0b431464b6bef8d5469fb11ed7e23b3",
+      "md5": "85a070b402ba17965b3ccfe7daf1812f"
+     },
+     "audit": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/audit_hand.json",
+      "exists": true,
+      "sha256": "aaa4187b7a1b47bd93b626c6096b4b0cdeb8e2082b599b01a60d90c2befd0a6f",
+      "md5": "bf4086b34215ac3763347cd00db50e1e"
+     },
+     "m2t": {
+      "credited": "7/10",
+      "run_score": 0.475
+     },
+     "t2m": {
+      "credited": "4/10",
+      "run_score": 0.2
+     }
+    },
+    "clean_repro": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/repro_same.json",
+      "exists": true,
+      "sha256": "32a262ce6a7634d3c7f89adc9e95f9949023cb8aabc74fcef476f0a224ea9fb5",
+      "md5": "76e32d084adb1ef4763ae41241d33a3b"
+     },
+     "judge": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/repro_judge.json",
+      "exists": true,
+      "sha256": "625f60f19439436286f2525ba4f0e51742800d216b3d3b7f77062fd202c4617f",
+      "md5": "cb37b18ab5e445eaaf0ae27aededbcd1"
+     },
+     "audit": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-a5/box/px/audit_repro.json",
+      "exists": true,
+      "sha256": "fac73eab92315da5314023c1701bfca8e6e4ecdcdab3705251c19cbe3da81840",
+      "md5": "ee359899f57107cab39f8c8e2015a02d"
+     },
+     "pass": true,
+     "traj_sha_equal": "5/5"
+    }
+   }
   }
  ],
  "uncarded_inventory": [

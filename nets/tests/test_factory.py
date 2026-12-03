@@ -115,11 +115,12 @@ class TestRegistry(unittest.TestCase):
         for e in ENTRIES:
             self.assertEqual(e["row_class"] == "compiled_reference", e["kind"] == "compiled_rust_reflex", e["net_id"])
 
-    def test_no_learned_net_claims_physx_yet_unless_registered(self):
+    def test_learned_physx_entries_are_valid_physx_cards(self):
         for e in ENTRIES:
             if e["kind"] == "learned_mlp" and e["evidence_class"] == "LAB_ARM_PHYSX_960HZ":
-                self.assertEqual(e.get("registered_by"), "nets.train_skill", e["net_id"])
                 self.assertEqual(e["engine"], "physx-960")
+                self.assertEqual(e["judge"]["audit"]["status"], "pass", e["net_id"])
+                self.assertEqual(e["judge"]["clean_repro"]["status"], "pass", e["net_id"])
 
 
 class TestCards(unittest.TestCase):
@@ -249,7 +250,7 @@ class TestSelect(unittest.TestCase):
         top = sel.select("r1-arm-stop", registry=REG, engine="mujoco", include_ineligible=True, latency_ms=0)
         self.assertEqual(top["net_id"], "r1l13-s0")
         rows = sel.candidates(REG, evidence_class="LAB_ARM_PHYSX_960HZ", include_ineligible=True)
-        self.assertEqual({e["net_id"] for e in rows}, {"rust-oracle-1", "fr-dyn-r1", "rust-trap-0.4"})
+        self.assertEqual({e["net_id"] for e in rows}, {"rust-oracle-1", "fr-dyn-r1", "rust-trap-0.4", "mlp-bc-oracle-s0-a5"})
 
     def test_cli(self):
         r = run("nets.select", "--skill", "r1-arm-stop", "--engine", "physx-960", "--best", "--json")
