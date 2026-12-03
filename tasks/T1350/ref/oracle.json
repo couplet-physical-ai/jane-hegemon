@@ -1,15 +1,16 @@
 {
  "name": "oracle/R1",
- "frozen": "2026-12-03 jh-l13-dyn-oracle-c1 (Amendment 25, option c1)",
- "what": "the 'possible' line (ladder.md 4): a PRIVILEGED-STATE straight-line intercept / stop oracle, rust:oracle@1. It gets the exact tracker (every reflex tick, no delay, no noise, no drops) and the exact rolling deceleration a_rr = c_rr g / (1 + k) = 0.005 x 9.81 / 1.4 (the task's ball, lab rolling_resistance), which no candidate is given; from the first moving samples it knows the ball's straight path, picks the SHALLOWEST rest point inside the band (margin 12 mm; depths past the first in-band point, bounded by the natural rest point) whose approach is on time, torque-checked, clear of the table and self and inside the joint reference ranges (planner constraints only, D103), meets the ball with the finger face square to (or beside) the path and gives way with a velocity-matched minimum-jerk stroke scaled with the meeting speed. trap@0.4's machinery (FK / IK / clearance / range / inverse dynamics) unchanged. Reference only: never exposed to Jane (not in public_config, docs/concepts/dynamics.md or night/dyndoc.py). The cell's own latency.",
+ "frozen": "2026-12-03 jh-l13-dyn-oracle-c1b (Amendment 25, option c1; knobs tuned on non-gate dev episodes 981000-981015 / 981040-981055 / 981080-981095 only, gate checked once after freezing)",
+ "what": "the 'possible' line (ladder.md 4): a PRIVILEGED-STATE straight-line intercept / stop oracle, rust:oracle@1. It gets the exact tracker (every reflex tick, no delay, no noise, no drops) and the exact rolling deceleration a_rr = c_rr g / (1 + k) = 0.005 x 9.81 / 1.4 (the task's ball, lab rolling_resistance), which no candidate is given; from the first moving samples it knows the ball's straight path, picks the SHALLOWEST rest point inside the band (margin 4 mm; depths from 4 mm past the first in-band point, bounded by the natural rest point) whose approach is on time, torque-checked, clear of the table and self and inside the joint reference ranges (planner constraints only, D103), meets the ball with the finger face square to (or beside, contact 18 mm along the side face) the path and gives way with a velocity-matched minimum-jerk stroke scaled with the meeting speed. trap@0.4's machinery (FK / IK / clearance / range / inverse dynamics) unchanged. Reference only: never exposed to Jane (not in public_config, docs/concepts/dynamics.md or night/dyndoc.py). The cell's own latency.",
  "tracker": "exact",
  "override": {
   "sigma_m": 0.0005,
   "a_rr": 0.03503571428571429,
   "min_moving": 3,
   "move_thresh_m": 0.0005,
-  "margin": 0.012,
+  "margin": 0.004,
   "depths": [
+   0.004,
    0.012,
    0.025,
    0.045,
@@ -20,7 +21,8 @@
   "nat_back": 0.004,
   "replan_every": 6,
   "dc_k": 0.15,
-  "dc_min": 0.01
+  "dc_min": 0.01,
+  "side_dx": 0.018
  },
  "object": "ref/oracle_rs.abi3.so",
  "object_sha256": "5870984cbd27cd62c27dd50db1911d1dfa35065472138826d0b816b1bab8ff37",
