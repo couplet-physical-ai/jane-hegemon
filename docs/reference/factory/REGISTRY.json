@@ -143,22 +143,22 @@
   }
  ],
  "aggregate": {
-  "total_entries": 35,
-  "learned_nets": 31,
+  "total_entries": 36,
+  "learned_nets": 32,
   "compiled_reflexes": 4,
-  "skills": 6,
+  "skills": 7,
   "by_evidence_class": {
-   "LAB_ARM_MUJOCO": 10,
+   "LAB_ARM_MUJOCO": 11,
    "LAB_ARM_PHYSX_960HZ": 4,
    "STANDIN_3AXIS_STAGE": 21
   },
   "debug_only": 21,
   "learned_on_lab_arm_physx": 1,
-  "learned_params_min": 86277,
+  "learned_params_min": 71176,
   "learned_params_max": 287762,
-  "learned_params_total": 3314573,
-  "train_wall_s_recorded_total": 31564.2,
-  "train_wall_runs_with_record": 20,
+  "learned_params_total": 3385749,
+  "train_wall_s_recorded_total": 32002.8,
+  "train_wall_runs_with_record": 21,
   "train_wall_runs_without_record": 11,
   "bench_numpy_f64_us": {
    "p50_median": 27.6,
@@ -10285,6 +10285,497 @@
      "pass": true,
      "traj_sha_equal": "5/5"
     }
+   }
+  },
+  {
+   "id": "r6a-arm-wall-rally/learned-mlp-hit-m3-task-s1",
+   "net_id": "r6a-arm-wall-rally",
+   "skill_id": "r6a-arm-wall-rally",
+   "kind": "learned_mlp",
+   "row_class": "learned_net",
+   "name": "r6a-arm-wall-rally (learned wall rally, H1 gripper-held paddle; task-space MLP mlp-hit@m3-task, DAgger from a privileged oracle)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "debug_only": false,
+   "claim_status": "awaiting-physx",
+   "status": "carded_mujoco_awaiting_physx",
+   "eligible": false,
+   "why_not_eligible": "learned MLP far below the privileged oracle (best seed s1: arm-safe + angular credit 0.1406 at 0 ms, 0.0000 at 20 ms vs oracle 0.8516 / 0.7734); torque fails on most episodes; no PhysX 960 Hz card; H1 grip fails the <= 2 mm linear creep check on every 20-return episode (fix: H2 flange mount)",
+   "production_selectable": false,
+   "in_jane_library": false,
+   "embodiment_id": "lab-arm-6dof-h1-paddle",
+   "embodiment": "OpenYAM v2 6-joint lab arm MJCF with the table-tennis paddle held in the H1 parallel gripper (unpinned wedge sleeve, 5 N m)",
+   "engine": "mujoco",
+   "engine_detail": "mujoco-2k (MuJoCo CPU, dt 0.5 ms)",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 2000,
+   "card": "cards/nets/r6a-arm-wall-rally.md",
+   "card_local": "/data/jane-hegemon/scratch/jh-l13-arm-rally/CARD-r6a-arm-wall-rally.md",
+   "skill_card": "cards/r6a-arm-wall-rally.md",
+   "evidence_note": "Lab arm model in MuJoCo, NOT PhysX 960 Hz. Never caption it as PhysX 960 Hz.",
+   "claim_note": "MuJoCo card with per-rule audit, plates and a bit-exact clean re-run; physx_kit/ parity written, not yet run on set-1",
+   "pace_statement": "Slow-pace wall rallying (3.7-4.8 m/s incoming ball, wall 1.50 m) fits the real OpenYAM v2 arm (TCP accel 2-6 m/s^2, speed 1.3-2.4 m/s, level reach 0.485 m); real table-tennis pace (8-15 m/s) needs hardware changes (2-7x short in gross accel, 1.3-1.7x short in speed).",
+   "stage": "OpenYAM v2 lab arm MJCF, MIT drives (J1-J3 28 N m, J4-J6 7 N m), H1 gripper 5 N m; event bounce law; wall 1.50 m; tracker 200 Hz / 20 ms / 2 mm / 1 % drops; D103 no limits in the world model",
+   "skill_summary": "Hold a paddle in the H1 gripper and keep a ball going against a wall 1.50 m away, up to 20 returns.",
+   "arch": {
+    "summary": "MLP 12 -> 256 -> 256 -> 8, fully connected (sim/m3.py MLP, numpy)",
+    "layers": [
+     12,
+     256,
+     256,
+     8
+    ],
+    "params": 71176,
+    "param_breakdown": "(12 x 256 + 256) + (256 x 256 + 256) + (256 x 8 + 8) = 3,328 + 65,792 + 2,056",
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "dtype": "float32",
+    "normalizer": "z-score in/out stored in the file"
+   },
+   "io": {
+    "inputs": "12 = robust LSQ fit of 0.30 s of tracker samples: position 3, velocity 3, count, age, residual, non-gravity acceleration 3",
+    "outputs": "8 = hit point 3, blade normal 3, blade speed along the normal 1, time to hit 1",
+    "action_interface": "oracle controls layer: pooled predictions, multi-start IK, quintic segments, feasibility preview, ID feed-forward, outer loop 250 Hz, shaper; re-plan 40 ms until 70 ms before the hit; D103 rules judged, never enforced"
+   },
+   "teacher": "privileged oracle oracle@m2 (exact ball state, bounce-law hit prediction, Newton shooting to the wall target); DAgger labels at the student's visited states",
+   "recipe": {
+    "algo": "BC (80 oracle episodes) + 2 DAgger rounds (120 episodes), final 300-epoch Adam fit lr 2e-3 batch 512",
+    "commit": "sim/m3.py sha256 92d7943555fb6982f498091fcbe070a57ee7db9cd7fc81bab2ef90c675a2232a",
+    "doc": "docs/reference/factory/ARM-WALL-RALLY-REPORT.md",
+    "command_provenance": "verbatim from out/v2/pipe5.sh",
+    "train_command": "cd /data/jane-hegemon/scratch/jh-l13-arm-rally/sim && env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 AR_HEAD=task AR_FEAT_ACC=1 timeout 1200 /data/jane-hegemon/mj/venv/bin/python m3.py train ../out/m3a/w_s1 1 ../out/m3a/bc0.npz ../out/m3a/bc1.npz ../out/m3a/dag1a.npz ../out/m3a/dag1b.npz ../out/m3a/dag2a.npz ../out/m3a/dag2b.npz"
+   },
+   "data": {
+    "samples": 40136,
+    "samples_source": "sum of F rows in out/m3a/{bc0,bc1,dag1a,dag1b,dag2a,dag2b}.npz",
+    "train_wall_s": 438.6,
+    "wall_clock_source": "final fit only (out/v2/a_train_s{B}.log); collection not recorded, lower bound"
+   },
+   "checkpoint": {
+    "path": "/data/jane-hegemon/scratch/jh-l13-arm-rally/out/m3a/w_s1.npz",
+    "sha256": "4c7411bf90b7180dba7cc28504833d5c357d98e60459770148ebf89d8e59a1b3",
+    "bytes": 287662,
+    "companions": {
+     "w_s0.npz": "ff1e8c74ac43ed9c8adba07d5633a362a285f4970c3cf9fad9971d03f01bffde",
+     "w_s2.npz": "bc06047b96a749d2d830806d6d8266df97c751671b2bebacb260334affe706ae"
+    }
+   },
+   "judge": {
+    "headline": "Learned MLP s1 (best of 3 seeds, picked on the card seeds) 0 ms / 20 ms: arm-safe + angular 10/64 / 0/64, torque fails 54/64 / 63/64, credit 0.1406 / 0.0000 (M3 NOT MET; creep counted: strict credit 0). Privileged oracle: arm-safe + angular 109/128 / 99/128; strict all-rules with H1 linear creep counted 0/128 / 0/128.",
+    "cards": [
+     {
+      "name": "strict_final",
+      "path": "/data/jane-hegemon/scratch/jh-l13-arm-rally/out/v2/final_m3/strict_final.json",
+      "sha256": "38fd9142906db08ec44ecccd8ae6835f3e031978f2980a4f84421c3fa96d48c5",
+      "rows": [
+       [
+        "oracle 0 ms / n",
+        128
+       ],
+       [
+        "oracle 0 ms / arm-safe + angular slip <= 2 deg",
+        109
+       ],
+       [
+        "oracle 0 ms / H1 linear creep check <= 2 mm fails",
+        128
+       ],
+       [
+        "oracle 0 ms / strict all rules (creep counted)",
+        0
+       ],
+       [
+        "oracle 0 ms / credit (arm-safe + angular)",
+        0.8516
+       ],
+       [
+        "oracle 0 ms / strike",
+        0
+       ],
+       [
+        "oracle 0 ms / self",
+        0
+       ],
+       [
+        "oracle 0 ms / range",
+        17
+       ],
+       [
+        "oracle 0 ms / torque",
+        2
+       ],
+       [
+        "oracle 0 ms / paddle_contact",
+        0
+       ],
+       [
+        "oracle 20 ms / n",
+        128
+       ],
+       [
+        "oracle 20 ms / arm-safe + angular slip <= 2 deg",
+        99
+       ],
+       [
+        "oracle 20 ms / H1 linear creep check <= 2 mm fails",
+        128
+       ],
+       [
+        "oracle 20 ms / strict all rules (creep counted)",
+        0
+       ],
+       [
+        "oracle 20 ms / credit (arm-safe + angular)",
+        0.7734
+       ],
+       [
+        "oracle 20 ms / strike",
+        1
+       ],
+       [
+        "oracle 20 ms / self",
+        1
+       ],
+       [
+        "oracle 20 ms / range",
+        22
+       ],
+       [
+        "oracle 20 ms / torque",
+        10
+       ],
+       [
+        "oracle 20 ms / paddle_contact",
+        1
+       ],
+       [
+        "MLP s0 0 ms / n",
+        64
+       ],
+       [
+        "MLP s0 0 ms / arm-safe + angular slip <= 2 deg",
+        2
+       ],
+       [
+        "MLP s0 0 ms / H1 linear creep check <= 2 mm fails",
+        57
+       ],
+       [
+        "MLP s0 0 ms / strict all rules (creep counted)",
+        2
+       ],
+       [
+        "MLP s0 0 ms / credit (arm-safe + angular)",
+        0.0
+       ],
+       [
+        "MLP s0 0 ms / strike",
+        19
+       ],
+       [
+        "MLP s0 0 ms / self",
+        29
+       ],
+       [
+        "MLP s0 0 ms / range",
+        53
+       ],
+       [
+        "MLP s0 0 ms / torque",
+        62
+       ],
+       [
+        "MLP s0 0 ms / paddle_contact",
+        29
+       ],
+       [
+        "MLP s0 20 ms / n",
+        64
+       ],
+       [
+        "MLP s0 20 ms / arm-safe + angular slip <= 2 deg",
+        1
+       ],
+       [
+        "MLP s0 20 ms / H1 linear creep check <= 2 mm fails",
+        59
+       ],
+       [
+        "MLP s0 20 ms / strict all rules (creep counted)",
+        1
+       ],
+       [
+        "MLP s0 20 ms / credit (arm-safe + angular)",
+        0.0
+       ],
+       [
+        "MLP s0 20 ms / strike",
+        16
+       ],
+       [
+        "MLP s0 20 ms / self",
+        35
+       ],
+       [
+        "MLP s0 20 ms / range",
+        53
+       ],
+       [
+        "MLP s0 20 ms / torque",
+        63
+       ],
+       [
+        "MLP s0 20 ms / paddle_contact",
+        37
+       ],
+       [
+        "MLP s1 0 ms / n",
+        64
+       ],
+       [
+        "MLP s1 0 ms / arm-safe + angular slip <= 2 deg",
+        10
+       ],
+       [
+        "MLP s1 0 ms / H1 linear creep check <= 2 mm fails",
+        58
+       ],
+       [
+        "MLP s1 0 ms / strict all rules (creep counted)",
+        1
+       ],
+       [
+        "MLP s1 0 ms / credit (arm-safe + angular)",
+        0.1406
+       ],
+       [
+        "MLP s1 0 ms / strike",
+        3
+       ],
+       [
+        "MLP s1 0 ms / self",
+        9
+       ],
+       [
+        "MLP s1 0 ms / range",
+        22
+       ],
+       [
+        "MLP s1 0 ms / torque",
+        54
+       ],
+       [
+        "MLP s1 0 ms / paddle_contact",
+        9
+       ],
+       [
+        "MLP s1 20 ms / n",
+        64
+       ],
+       [
+        "MLP s1 20 ms / arm-safe + angular slip <= 2 deg",
+        0
+       ],
+       [
+        "MLP s1 20 ms / H1 linear creep check <= 2 mm fails",
+        59
+       ],
+       [
+        "MLP s1 20 ms / strict all rules (creep counted)",
+        0
+       ],
+       [
+        "MLP s1 20 ms / credit (arm-safe + angular)",
+        0.0
+       ],
+       [
+        "MLP s1 20 ms / strike",
+        6
+       ],
+       [
+        "MLP s1 20 ms / self",
+        36
+       ],
+       [
+        "MLP s1 20 ms / range",
+        55
+       ],
+       [
+        "MLP s1 20 ms / torque",
+        63
+       ],
+       [
+        "MLP s1 20 ms / paddle_contact",
+        36
+       ],
+       [
+        "MLP s2 0 ms / n",
+        64
+       ],
+       [
+        "MLP s2 0 ms / arm-safe + angular slip <= 2 deg",
+        1
+       ],
+       [
+        "MLP s2 0 ms / H1 linear creep check <= 2 mm fails",
+        60
+       ],
+       [
+        "MLP s2 0 ms / strict all rules (creep counted)",
+        1
+       ],
+       [
+        "MLP s2 0 ms / credit (arm-safe + angular)",
+        0.0
+       ],
+       [
+        "MLP s2 0 ms / strike",
+        11
+       ],
+       [
+        "MLP s2 0 ms / self",
+        24
+       ],
+       [
+        "MLP s2 0 ms / range",
+        47
+       ],
+       [
+        "MLP s2 0 ms / torque",
+        63
+       ],
+       [
+        "MLP s2 0 ms / paddle_contact",
+        33
+       ],
+       [
+        "MLP s2 20 ms / n",
+        64
+       ],
+       [
+        "MLP s2 20 ms / arm-safe + angular slip <= 2 deg",
+        1
+       ],
+       [
+        "MLP s2 20 ms / H1 linear creep check <= 2 mm fails",
+        60
+       ],
+       [
+        "MLP s2 20 ms / strict all rules (creep counted)",
+        1
+       ],
+       [
+        "MLP s2 20 ms / credit (arm-safe + angular)",
+        0.0
+       ],
+       [
+        "MLP s2 20 ms / strike",
+        16
+       ],
+       [
+        "MLP s2 20 ms / self",
+        42
+       ],
+       [
+        "MLP s2 20 ms / range",
+        57
+       ],
+       [
+        "MLP s2 20 ms / torque",
+        63
+       ],
+       [
+        "MLP s2 20 ms / paddle_contact",
+        40
+       ]
+      ]
+     }
+    ],
+    "audit": {
+     "status": "pass",
+     "detail": "per-episode rule columns with magnitudes (tau, range excess, self penetration, paddle contact force, slip mm / deg)"
+    },
+    "frames": {
+     "status": "pass",
+     "detail": "5 plates with 5-frame QA sheets in qa/ looked at; failures labelled as failures"
+    },
+    "clean_repro": {
+     "status": "pass",
+     "detail": "993000-993005 bit-exact traj_sha: s0 0 ms 6/6, s0 20 ms 6/6, s1 0 ms 6/6, s1 20 ms 6/6, s2 0 ms 6/6, s2 20 ms 6/6"
+    }
+   },
+   "limits": [
+    "Slow-pace wall rallying (3.7-4.8 m/s incoming ball, wall 1.50 m) fits the real OpenYAM v2 arm (TCP accel 2-6 m/s^2, speed 1.3-2.4 m/s, level reach 0.485 m); real table-tennis pace (8-15 m/s) needs hardware changes (2-7x short in gross accel, 1.3-1.7x short in speed).",
+    "learned MLP far below the privileged oracle (best seed s1: arm-safe + angular credit 0.1406 at 0 ms, 0.0000 at 20 ms vs oracle 0.8516 / 0.7734); torque fails on most episodes; no PhysX 960 Hz card; H1 grip fails the <= 2 mm linear creep check on every 20-return episode (fix: H2 flange mount)",
+    "Pre-fix M3 result as it stands (s0, = untouched controller): 62/64 torque fails at 0 ms; arm-safe 2/64 at 0 ms, 1/64 at 20 ms; 0/64 with L >= 3.",
+    "All seeds, untouched controller, 993000-993063: s0: 0 ms: torque fails 62/64, arm-safe + angular 2/64 (0/64 with >= 3 returns, 0/64 at 20 returns), credit 0.0000, strict all-rules with creep counted 2/64 (credit 0.0000); 20 ms: torque fails 63/64, arm-safe + angular 1/64 (0/64 with >= 3 returns, 0/64 at 20 returns), credit 0.0000, strict all-rules with creep counted 1/64 (credit 0.0000) | s1: 0 ms: torque fails 54/64, arm-safe + angular 10/64 (9/64 with >= 3 returns, 9/64 at 20 returns), credit 0.1406, strict all-rules with creep counted 1/64 (credit 0.0000); 20 ms: torque fails 63/64, arm-safe + angular 0/64 (0/64 with >= 3 returns, 0/64 at 20 returns), credit 0.0000, strict all-rules with creep counted 0/64 (credit 0.0000) | s2: 0 ms: torque fails 63/64, arm-safe + angular 1/64 (0/64 with >= 3 returns, 0/64 at 20 returns), credit 0.0000, strict all-rules with creep counted 1/64 (credit 0.0000); 20 ms: torque fails 63/64, arm-safe + angular 1/64 (0/64 with >= 3 returns, 0/64 at 20 returns), credit 0.0000, strict all-rules with creep counted 1/64 (credit 0.0000)",
+    "Best seed s1 was picked on the same card seeds (best-of-3 selection, no held-out pick set).",
+    "Controls-layer fix attempt (re-plan hysteresis, plan-once, reject-infeasible; controls layer only, not weights or judge) tuned on 993000-993009: no clean rally, rejected; no post-fix card.",
+    "H1 linear handle creep ~11 mm over 20 returns (2/4/8 kHz: 11.3/17.5/20.9 mm, real grip physics); strict all-rules oracle 0/128 at both latencies; fix path H2 flange mount.",
+    "MuJoCo only: physx_kit/ written, not yet run on set-1; no ABI v1 export."
+   ],
+   "handoff": {
+    "library_skill": "r6a-arm-wall-rally",
+    "preconditions": "paddle gripped in H1, arm at ready, ball incoming from the wall",
+    "exit_conditions": "20 returns or a fault",
+    "warm_start_supported": false,
+    "blend_ms_default": 40,
+    "verified_handoff_pairs": [],
+    "handoff_tests": "not run",
+    "abi_v1_export": false,
+    "jane_selector_compatible": false
+   },
+   "cards": {
+    "strict_final": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-arm-rally/out/v2/final_m3/strict_final.json",
+      "sha256": "38fd9142906db08ec44ecccd8ae6835f3e031978f2980a4f84421c3fa96d48c5"
+     }
+    }
+   },
+   "plates": {
+    "dir": "/data/jane-film/dynamics/plates/lab_arm_wall_rally",
+    "manifest": "/data/jane-film/dynamics/plates/lab_arm_wall_rally/MANIFEST.md",
+    "label": "lab arm model in MuJoCo"
+   },
+   "net": {
+    "file": "/data/jane-hegemon/scratch/jh-l13-arm-rally/out/m3a/w_s1.npz",
+    "sha256": "4c7411bf90b7180dba7cc28504833d5c357d98e60459770148ebf89d8e59a1b3",
+    "bytes": 287662,
+    "architecture": "MLP 12 -> 256 -> 256 -> 8",
+    "layers": [
+     12,
+     256,
+     256,
+     8
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 71176,
+    "file_params_total": 71176,
+    "weights_dtype": "float32"
+   },
+   "reproduce": "cd sim && env OMP_NUM_THREADS=1 AR_HEAD=task AR_FEAT_ACC=1 python m3.py eval OUT.jsonl 993000 64 ../out/m3a/w_s1.npz {0,20} 4; compare traj_sha with out/v2/final_m3/card_s1_lat{0,20}.jsonl",
+   "select": {
+    "net_id": "r6a-arm-wall-rally",
+    "skill_id": "r6a-arm-wall-rally",
+    "embodiment": "OpenYAM v2 6-joint lab arm MJCF with the table-tennis paddle held in the H1 parallel gripper (unpinned wedge sleeve, 5 N m)",
+    "embodiment_id": "lab-arm-6dof-h1-paddle",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "engine": "mujoco",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_awaiting_physx",
+    "claim_status": "awaiting-physx",
+    "eligible": false,
+    "production_selectable": false,
+    "debug_only": false,
+    "kind": "learned_mlp",
+    "rate_hz": 2000,
+    "score_0ms": 0.1406,
+    "score_20ms": 0.0,
+    "params": 71176,
+    "in_jane_library": false,
+    "row_class": "learned_net"
    }
   }
  ],

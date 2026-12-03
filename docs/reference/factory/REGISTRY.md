@@ -2,7 +2,7 @@
 
 Canonical machine-readable registry: `REGISTRY.json` (schema `factory-registry/2`, `registry.schema.json`). One row per net; every net has its own model card under `cards/nets/`. Built 2026-12-03T12:30Z by `tools/build_nets.py` from the audited factory registry (`tools/build_registry.py`). Every cited file with its sha256: [SOURCES.md](SOURCES.md). Pipeline: [PIPELINE.md](PIPELINE.md). Release numbers: [FACT-SHEET.md](FACT-SHEET.md).
 
-**35 entries over 6 skills: 31 learned nets and 4 compiled lab-arm reflexes (reference / baseline rows, kept apart so comparisons stay apples-to-apples). 21 entries are debug-only stand-in nets.** Learned nets with a PhysX 960 Hz card: 1 (`mlp-bc-oracle-s0-a5`, preliminary — below compiled `rust:trap@0.4` overall).
+**36 entries over 7 skills: 32 learned nets and 4 compiled lab-arm reflexes (reference / baseline rows, kept apart so comparisons stay apples-to-apples). 21 entries are debug-only stand-in nets.** Learned nets with a PhysX 960 Hz card: 1 (`mlp-bc-oracle-s0-a5`, preliminary — below compiled `rust:trap@0.4` overall).
 
 ## Evidence classes (never mixed in one sentence, caption or chart)
 
@@ -56,6 +56,7 @@ First learned net carded, contact-audited, bit-exact reproduced, and filmed on t
 | [`r2a17-s0`](cards/nets/r2a17-s0.md) | `r2-arm-cup-catch` | `LAB_ARM_MUJOCO` | preliminary | 101,891 | 0.2344 / 0.2266 | 0.2018 / 0.1628 | not on disk / not on disk / not on disk | `c9f33f502f9d6820…` |
 | [`r2a17-s1`](cards/nets/r2a17-s1.md) | `r2-arm-cup-catch` | `LAB_ARM_MUJOCO` | preliminary | 101,891 | 0.2891 / 0.2591 | 0.1914 / 0.1875 | pass / pass / partial | `1c79b0a80ff4246a…` |
 | [`r2a17-s2`](cards/nets/r2a17-s2.md) | `r2-arm-cup-catch` | `LAB_ARM_MUJOCO` | preliminary | 101,891 | 0.2279 / 0.2409 | 0.1836 / 0.1576 | not on disk / not on disk / not on disk | `096bd835a50a338e…` |
+| [`r6a-arm-wall-rally`](cards/nets/r6a-arm-wall-rally.md) | `r6a-arm-wall-rally` | `LAB_ARM_MUJOCO` | awaiting-physx (`M3 NOT MET`) | 71,176 | 0.1406 / 0.0000 (arm-safe+ang; 0/64 w/ H1 creep) | 0.8516 / 0.7734 (0/128 w/ H1 creep) | pass / pass / pass (6/6) | `4c7411bf90b7180d…` |
 
 ## D. Learned nets, stand-in 3-axis stage (STANDIN_3AXIS_STAGE — INTERNAL DEBUG ONLY, RETIRED AS REPORTED/FILMED SURFACE per Dec 3 ruling)
 
@@ -91,6 +92,7 @@ First learned net carded, contact-audited, bit-exact reproduced, and filmed on t
 - [cards/r2-standin-cup-catch.md](cards/r2-standin-cup-catch.md) (`r2-standin-cup-catch`): [`r2cpu-catch-s0`](cards/nets/r2cpu-catch-s0.md), [`r2cpu-catch-s1`](cards/nets/r2cpu-catch-s1.md), [`r2cpu-catch-s2`](cards/nets/r2cpu-catch-s2.md)
 - [cards/r4-paddle-target-standin.md](cards/r4-paddle-target-standin.md) (`r4-standin-paddle-target`): [`paddle2-slow-s0`](cards/nets/paddle2-slow-s0.md), [`paddle2-slow-s1`](cards/nets/paddle2-slow-s1.md), [`paddle2-slow-s2`](cards/nets/paddle2-slow-s2.md), [`midv3-s0`](cards/nets/midv3-s0.md), [`midv3-s1`](cards/nets/midv3-s1.md), [`midv3-s2`](cards/nets/midv3-s2.md), [`fastv3-s0`](cards/nets/fastv3-s0.md), [`fastv3-s1`](cards/nets/fastv3-s1.md), [`fastv3-s2`](cards/nets/fastv3-s2.md)
 - [cards/r5-keepup-standin.md](cards/r5-keepup-standin.md) (`r5-standin-keepup`): [`keepup-s0`](cards/nets/keepup-s0.md), [`keepup-s1`](cards/nets/keepup-s1.md), [`keepup-s2`](cards/nets/keepup-s2.md)
+- [cards/r6a-arm-wall-rally.md](cards/r6a-arm-wall-rally.md) (`r6a-arm-wall-rally`, lab arm model in MuJoCo, slow pace — real table-tennis pace needs hardware changes): [`r6a-arm-wall-rally`](cards/nets/r6a-arm-wall-rally.md)
 - [cards/r6a-wall-rally-standin.md](cards/r6a-wall-rally-standin.md) (`r6a-standin-wall-rally`): [`wallta-s0`](cards/nets/wallta-s0.md), [`wallta-s1`](cards/nets/wallta-s1.md), [`wallta-s2`](cards/nets/wallta-s2.md), [`wallbadw-s0`](cards/nets/wallbadw-s0.md), [`wallbadw-s1`](cards/nets/wallbadw-s1.md), [`wallbadw-s2`](cards/nets/wallbadw-s2.md)
 
 ## F. Every other checkpoint on disk (not carded, not selectable)
