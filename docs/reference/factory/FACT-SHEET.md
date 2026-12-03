@@ -1,133 +1,163 @@
-# Neural Net Factory: release fact sheet
+# Neural Net Factory: release fact sheet (FACTORY v1)
 
-For the Jane release video (pitch v6, OCL `877c926f`) and the `introducing-jane` paper (PR #84). Built 2026-12-03
-from files on disk. Every claim below carries its source file and an audit status. Full hashes are in `SOURCES.md`;
-the per-skill details are in `REGISTRY.md`, `REGISTRY.json` and `cards/`.
+For the Jane release video and the `introducing-jane` paper. Synced 2026-12-03 from the factory fact sheet
+(`/data/jane-hegemon/factory/FACT-SHEET.md`) and `SOURCES.md`, against the canonical registry in this directory
+(`REGISTRY.json`, schema `factory-registry/2`). Every number carries its exact source file and one status:
+
+| status | meaning |
+|---|---|
+| **accepted** | carded, audited, and accepted or passed on the surface it names |
+| **preliminary** | on disk and audited where stated, but weak, thin or without an acceptance line: do not feature |
+| **debug-only** | stand-in 3-axis stage: internal debug only, retired as a reported / filmed surface (Dec 3 ruling) |
+| **awaiting PhysX** | carded on the lab arm's model in MuJoCo; the PhysX 960 Hz card is not done yet |
+
+Per-net details: `cards/nets/<net-id>.md` (one card per net). Full hashes: `SOURCES.md`. How a net gets here:
+`PIPELINE.md`.
 
 **Three evidence classes. Never mix them in one sentence, one caption or one chart:**
 
-| class | caption label to use | what it is |
+| class | caption label | what it is |
 |---|---|---|
-| Lab arm, PhysX 960 Hz | "lab arm, PhysX 960 Hz" | the lab's 6-joint arm in the lab server's PhysX world, lab line `lab-l13` `9ddb6bf`, package T1350. **The official judgment** |
-| Lab arm, MuJoCo | "lab arm model in MuJoCo (second engine)" | the same arm's model in the other engine. Not a PhysX result |
-| Stand-in stage | "stand-in 3-axis stage, internal development benchmark" | a 3-axis Cartesian stage in MuJoCo. **Stand-in, internal debug only** (Felipe, 04:45Z Dec 3). Never the lab arm |
+| `LAB_ARM_PHYSX_960HZ` | "lab arm, PhysX 960 Hz" | the lab's 6-joint arm in the lab server's PhysX world, lab line `lab-l13` `9ddb6bf`, package T1350. **The reported and filmed truth** |
+| `LAB_ARM_MUJOCO` | "lab arm model in MuJoCo (second engine)" | the same arm's model in the other engine. Not a PhysX result |
+| `STANDIN_3AXIS_STAGE` | "stand-in 3-axis stage, internal debug only" | **STANDIN_3AXIS_STAGE — INTERNAL DEBUG ONLY, RETIRED AS REPORTED/FILMED SURFACE per Dec 3 ruling.** Never the lab arm |
 
 ---
 
-## 1. What the factory is
+## 0. Final-splice hooks (two streams finishing now)
 
-| # | claim (ready to use) | number | source | status |
-|---|---|---|---|---|
-| F1 | Each dynamic skill has its own small controller. Some are compiled Rust reflexes called on every control tick; the others are compact learned neural policies. | 34 registered implementations over 6 skills: 4 compiled, 30 learned | `factory/REGISTRY.json` (built by `factory/tools/build_registry.py`) | factory inventory, every entry traced to a card file |
-| F2 | The learned policies are small MLPs: two hidden layers of 256 tanh units and linear outputs, with about 86,000-107,000 parameters each. | 86,277 (R4 slow) to 106,501 (R4 mid / fast); wall rally 103,941 | weights read from each `policy.pt` / `warm_start.pt` (sha256 in `REGISTRY.json`); layout from `dyn/train/dyntrain/ppo.py` | measured from the checkpoints |
-| F3 | One forward pass takes tens of microseconds on one CPU core. | wall rally, in loop: 70.2 us median, 85.9 us p99 (PyTorch, 825 real ticks). Factory bench, numpy: 25-29 us p50, ≤ 43 us p99 for the stand-in nets; one R2-arm net reached 88 us p99 | MANIFEST `/data/jane-film/dynamics/plates/MANIFEST.md` `## net`; `REGISTRY.json` `net.bench` | in-loop figure audited by jh-l13-film-net; bench measured by the factory on the shared devbox |
-| F4 | Compiled reflexes run inside the lab server's control tick, well under budget. | PhysX hook at 240 Hz: p50 8.4-12.7 us; p99 287-377 us (median over attempts) against a 2,083 us budget | `scratch/jh-l13-dynexam/box/*/{oracle_c1,frdyn,trap}*/**/rows.jsonl` (`hook.p50_us`, `hook.p99_us`) | read from the PhysX runs |
-| F5 | Learned policies decide at 50 Hz, compiled reflexes tick at 240-480 Hz, and physics runs at 960 Hz (PhysX) or 2-4.8 kHz (MuJoCo). Typical per-tick cost is well under 1 ms. | the median attempt's p99 is ≤ 0.38 ms in PhysX. The worst attempt's p99 was 1.42 ms (oracle) and the worst single tick 3.0 ms; there were 1-3 overruns per 120k ticks, all under the 1 % rule | `REGISTRY.json` `timing` (from `rows.jsonl`) | read from the PhysX runs |
-| F6 | A harness can pick one implementation per skill by skill, embodiment, engine, latency and status. | `select` block on every entry; `factory/tools/select.py` | `factory/registry.schema.json` | **built, not wired.** No entry is in Jane's library today (`in_jane_library: false`). Jane's harness loads reflexes from her own library (`reflex_library(jhlib_<sha>)`, tasks BOARD.md 22:48Z Dec 2) |
+Hegemon: replace the two `PENDING` lines below with the final numbers and paths, then push `FACTORY READY`. Register
+the A5 net first with `python3 -m nets.train_skill --register <spec.json> --result <result.json>` so its card and
+registry row exist (REGISTRY.json `pending_hooks` names both streams).
 
-## 2. Lab arm, PhysX 960 Hz (lab-l13 `9ddb6bf`, T1350, rolling-ball stop)
+<!-- HOOK:A5 begin -->
+- **A5, learned arm-stop MLP, lab arm PhysX 960 Hz:** PENDING. `net_id=<...>` · run score nominal / 0 ms / 20 ms
+  `<...> / <...> / <...>` vs `rust:trap@0.4` 0.5625 / 0.3187 / 0.5813 on the same 24 T1350 episodes · audit `<...>` ·
+  frames `<...>` · clean re-run `<...>` · card `cards/nets/<net_id>.md` · status `<accepted | preliminary>`
+<!-- HOOK:A5 end -->
+<!-- HOOK:PLATES begin -->
+- **HD lab-arm plates, cup catch and arm activations (factory stream):** PENDING. manifest `<path>` · plates
+  `<count>` · controller(s) `<...>` · source runs `<...>` · status `<accepted | preliminary>`
+<!-- HOOK:PLATES end -->
 
-The cell: physics runs at 960 Hz and the reflex at 240 Hz. The tracker is 200 Hz with 20 ms delay. Action latency is
-10 ms nominal, or 0 ms / 20 ms in the `v:lat0` / `v:lat20` conditions. Each card is 24 episodes (120 attempts), and
-the run score is ½ mean + ½ worst 2 of 5 attempts. All 24 / 24 episodes were valid. Package sha256
-`29569164…ba83`.
-
-| # | claim | number | source (sha256 prefix) | status |
-|---|---|---|---|---|
-| L1 | The privileged reference stop (`rust:oracle@1`) scores 0.78 nominal on the 24 registered gate episodes. | nominal **0.7812**, 0 ms 0.6500, 20 ms 0.6937; 100 / 120 attempts | `box/oracle_c1_24.json` (`93530b42`), object `oracle_rs.abi3.so` (`5870984c`), config `oracle.json` (`8f45d07a`), main `b2a9e632` tree | gate numbers meet the G-D5 bar (≥ 0.60 and ≥ 0.5562). **No acceptance line found on disk** |
-| L2 | On 24 fresh episodes it never saw, it scores 0.87 nominal. | nominal **0.8688**, 0 ms 0.4938, 20 ms 0.8125; 99 / 120 | `box/oracle_gen_24.json` (`22cc6fbf`) | report-only generalization set (prereg Amendment 26) |
-| L3 | 0.7812 is the most any straight-line stop can score on this task: 5 of 40 nominal ball paths never enter the band. | 0.7812 cap | `research/L13/prereg.md` Amendment 25 | recorded geometric property |
-| L4 | The carded compiled stop `rust:trap@0.4` (not privileged: tracker only) stops 70 of 100 balls in PhysX, and the MuJoCo twin agrees. | PhysX **70 / 100**, MuJoCo 69 / 100, agree 93, McNemar p 1.0; 100 / 100 in range; 0 missed ticks in 99,880 | `scratch/jh-l13-dyn/xeng5/out/judge_T04.json`, `research/L13/dynamics/xeng.md` 10.1 | PASS (xeng5 verdict, 13:46Z Dec 2) |
-| L5 | On the T1350 gate episodes `rust:trap@0.4` scores 0.49 overall, against 0.40 for the frozen classical baseline. | trap@0.4 nominal 0.5625, 0 ms 0.3187, 20 ms 0.5813, overall 0.4875. FR-dyn nominal 0.4062, overall 0.4000 | `box/trap04_24.postfix.json` (`779be24e`), `box/frdyn_24.postfix.json` (`5b263102`) | trap: report only. FR-dyn: G-D6 PASS |
-| L6 | **Safety rules, all four PhysX cards (480 attempts):** 0 arm strikes, 0 self-contact failures, 0 joint-range failures (max excess 0.0 deg), 0 fingertip-table force failures, 0 sustained ball-force failures, 0 missed ticks. | overruns 7 in 479,824 ticks (0.0015 %) against a 1 % limit. Sustained ball force max 14.5 N against 69 N | the four box JSONs above | judged from saved states (`tasks/kit/dyn/judge.py`) |
-| L7 | The contact audit found no arm, hand or finger contact with the table, the floor or the arm itself. | 0.0 mm on every such pair; 35 pairs checked per card | `box/audit_{oracle_c1,oracle_gen,frdyn,trap04}.json` | **Read the "0 clean" line correctly.** It is caused by the gripper's own finger-finger hull pair, which overlaps 6 mm by design (excluded by ruling), and a listed zero-pose hull overlap. It is not a strike |
-
-**Say "0 self-contact failures", not "0 self-penetrations".** The gripper's finger hulls overlap 6.12 mm at rest by
-design, and the audit lists it.
-
-## 3. Lab arm, learned MLP: progress and honest gaps
+## 1. Factory aggregates
 
 | # | claim | number | source | status |
 |---|---|---|---|---|
-| A1 | A learned 101,378-parameter stop policy runs on the lab arm's model in MuJoCo, on 3 seeds. | `r1l13` s0 / s1 / s2: **0.568 / 0.487 / 0.516** at 0 ms (0.570 / 0.500 / 0.570 at 20 ms) | `dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s*/card_exact_384.json`; weights `ae46f634` / `8693bf17` / `61519ff1`; dyn `ec386e8` | carded with contact audit, frames and a clean re-run (`arm-stop-L13.md` 4) |
-| A2 | It is **below** the privileged scripted expert on all 3 seeds. | expert 0.586 / 0.573 / 0.555 | same card | stated in the doc |
-| A3 | It presses on the table less than the expert does. | > 69 N presses: 4.2 / 4.2 / 11.4 % of attempts against 12-14 % | same | as A1 |
-| A4 | **Gap: there is no learned net with a PhysX 960 Hz card yet.** | none | the registry has no learned entry with class LAB_ARM_PHYSX_960 | open |
-| A5 | Next step: export one `r1l13` seed through runtime ABI v1 into the lab-server hook, card it in PhysX on `lab-l13` `9ddb6bf` with the gripper, and run handoff tests against `rust:trap@0.4` on the same seeds. | none | `cards/r1-arm-stop-learned.md` section 8 | planned, not started |
-| A6 | The learned cup catch on the lab arm's model is weak. | credit 0.23-0.30 against a weak expert at 0.15-0.20 | `dyn/ckpt/actuator-1/a17-r2arm*/eval_a17.json` | carded. Do not feature |
+| F1 | Registered implementations, one card each | **34 over 6 skills: 30 learned nets, 4 compiled lab-arm reflexes** (3 `LAB_ARM_PHYSX_960HZ`, 10 `LAB_ARM_MUJOCO`, 21 `STANDIN_3AXIS_STAGE`) | `REGISTRY.json` `aggregate`; 34 files in `cards/nets/` | accepted (inventory) |
+| F2 | Debug-only stand-in nets | **21 of 30 learned nets** | `REGISTRY.json` entries with `debug_only: true` | debug-only |
+| F3 | Learned nets with a PhysX 960 Hz card | **0** (A5 in flight, hook above) | `REGISTRY.json` `aggregate.learned_on_lab_arm_physx` | awaiting PhysX |
+| F4 | Learned policy size: MLPs with two hidden layers of 256 tanh units, linear outputs | **86,277 to 106,501 parameters each; 3,026,811 in all 30** | `REGISTRY.json` `entries[*].arch.params` (layer shapes from each `policy.pt` / `warm_start.pt`, sha256 in each card) | accepted |
+| F5 | Recorded training wall clock, all learned runs | **31,497.2 s (8.75 h) recorded on 19 of 30 runs**; 11 runs (midv3, fastv3, wallta-s1/s2, wallbadw) have no wall-clock record on disk, and 15 more record ES time only (their DAgger time is not on disk). A lower bound | `REGISTRY.json` `entries[*].data.train_wall_s` (manifest.json `es_wall_s`, `es_curve.csv`, eval.json `dagger[*].wall_s`) | accepted (as a lower bound) |
+| F6 | Learned inference, factory bench (normalization + forward, batch 1, 1 thread, aarch64 devbox) | numpy float64: **p50 27.6 us median (24.8-28.7), p99 39.45 us median, 88.1 us worst**; PyTorch float32: p50 61.95 us, p99 76.75 us median, 165.3 us worst | `REGISTRY.json` `entries[*].net.bench` | accepted (bench, not in-loop) |
+| F7 | Learned inference, in loop | wall rally `wallta-s0`: 70.2 us median, 85.9 us p99 (PyTorch, 825 real ticks) | `/data/jane-film/dynamics/plates/MANIFEST.md` `## net` | debug-only (stand-in rally) |
+| F8 | Compiled reflexes inside the PhysX lab hook at 240 Hz | p50 8.4-12.7 us, p99 287.3-377.3 us (median over 120 attempts) against a 2,083 us budget | `REGISTRY.json` `entries[*].timing` (from `scratch/jh-l13-dynexam/box/*/**/rows.jsonl`) | accepted |
+| F9 | Rates | PhysX steps at 960 Hz, compiled reflexes tick at 240 Hz (T1350) or 480 Hz (MuJoCo test bed), learned policies decide at 50 Hz | card section 2 of every net | accepted |
+| F10 | Checkpoints on disk that are NOT carded (smoke tests, VOID / superseded cards, warm starts, byte copies) | 250 `.pt` files in 202 run dirs, each listed with sha256 and a reason; never quotable | `REGISTRY.json` `uncarded_inventory` | not a result |
+| F11 | A harness can pick one implementation per skill | `nets/select.py` (refuses debug-only nets without `--allow-debug`); production picks today: `rust:trap@0.4` (r1-arm-stop) and `rust:cupcatch@0.5` (r2-arm-cup-catch) | `REGISTRY.json` `select` blocks | **built, not wired**: `in_jane_library` is false for every entry |
 
-## 4. Stand-in progression (internal development benchmarks, not lab-arm claims)
+## 2. Lab arm, PhysX 960 Hz (lab-l13 `9ddb6bf`, T1350, rolling-ball stop): compiled reflexes
 
-Every row is a **stand-in 3-axis stage in MuJoCo**. Ball-paddle impacts use a calibrated event bounce law (a rule,
-not a contact simulation; G3 open for the paddle), and the wall bounce is uncalibrated. On screen, every caption must
-say "stand-in stage, not the lab arm".
+Physics 960 Hz, reflex 240 Hz, tracker 200 Hz with 20 ms delay, action latency 10 ms nominal or 0 / 20 ms. Each card
+is 24 episodes (120 attempts); run score = ½ mean + ½ worst 2 of 5. Package sha256 `29569164…ba83`.
 
-| step | skill | learned | privileged scripted expert | source | honest reading |
+| # | claim | number | source | status |
+|---|---|---|---|---|
+| L1 | The privileged reference stop `rust:oracle@1` on the 24 gate episodes | nominal **0.7812**, 0 ms 0.6500, 20 ms 0.6937; 100 / 120 | `scratch/jh-l13-dynexam/box/oracle_c1_24.json` (`93530b42`); card `cards/nets/rust-oracle-1.md` | preliminary: meets the G-D5 bar, no acceptance line on disk; reference only, never Jane's result |
+| L2 | The same oracle on 24 fresh episodes | nominal **0.8688**, 0 ms 0.4938, 20 ms 0.8125; 99 / 120 | `box/oracle_gen_24.json` (`22cc6fbf`) | preliminary (report-only generalization stream, Amendment 26) |
+| L3 | 0.7812 is the cap for any straight-line stop (5 of 40 nominal paths never enter the band) | 0.7812 | `research/L13/prereg.md` Amendment 25 | accepted |
+| L4 | `rust:trap@0.4` (tracker only) stops 70 of 100 balls in PhysX; the MuJoCo twin agrees | PhysX **70 / 100**, MuJoCo 69 / 100, agree 93, McNemar p 1.0; 0 missed ticks in 99,880 | `scratch/jh-l13-dyn/xeng5/out/judge_T04.json`, `research/L13/dynamics/xeng.md` 10.1 | accepted (xeng5 PASS) |
+| L5 | `rust:trap@0.4` on the T1350 gate episodes vs the frozen baseline FR-dyn/R1 | trap nominal 0.5625, 0 ms 0.3187, 20 ms 0.5813, overall 0.4875; FR-dyn nominal 0.4062, overall 0.4000 | `box/trap04_24.postfix.json` (`779be24e`), `box/frdyn_24.postfix.json` (`5b263102`) | trap: preliminary (report only); FR-dyn: accepted (G-D6 PASS) |
+| L6 | Safety rules, all four PhysX cards (480 attempts) | 0 arm strikes, 0 self-contact failures, 0 joint-range failures, 0 fingertip-table and 0 sustained ball-force failures, 0 missed ticks; overruns 7 in 479,824 ticks | the four box JSONs above | accepted |
+| L7 | Contact audit: no arm, hand or finger contact with table, floor or the arm itself | 0.0 mm on every such pair, 35 pairs per card | `box/audit_{oracle_c1,oracle_gen,frdyn,trap04}.json` | accepted. Read "0 clean" correctly: it comes from the by-design 6.12 mm finger-finger hull pair and a listed zero-pose overlap |
+
+## 3. Honest comparison lines: learned vs hand-written
+
+Each line compares on one surface only. Learned and compiled rows are kept apart in `REGISTRY.md` sections A-D.
+
+| # | line | learned | hand-written | source | status |
 |---|---|---|---|---|---|
-| 1 | cup catch (`r2cpu-catch-s0`) | 84 / 81 / 77 of 100 at 0 / 10 / 20 ms (runtime, deadline 480 Hz) | 63 / 64 / 64 | `dyn/train/runs/r2cpu-catch-s0/runtime_*_480hz_deadline_lat*.json` | above on s0 and s1. **Below on s2** (0.647 vs 0.684) |
-| 2 | paddle to a floor ring, slow / mid / fast | slow 0.966-0.977; mid 0.851-0.973; fast 0.767-0.878 (0 ms) | 0.983-0.986 / 0.974-0.979 / 0.998-1.000 | `paddle2-slow-s*/eval.json`, `{mid,fast}v3-s*/recard_warm_start_off0_1280.json` | at or below the expert. The fast tier is event-law physics only (the second engine disagrees by more than 1 deg on about half of the impacts) |
-| 3 | keep-up, 20-bounce cap | 1.000 / 1.000 / 0.991 | 1.000 | `keepup-s*/eval.json` | **saturated**: learned equals the expert at the cap |
-| 4 | wall rally, 20-return cap, stage travel respected | **0.948 / 0.917 / 0.929** at 0 ms (0.837 / 0.857 / 0.815 at 20 ms) | **0.841 / 0.856 / 0.884** (0.795 / 0.780 / 0.767) | `wallta-s*/recard_exact_384.json`; expert `t8/exp/wallta-s*/recard_exact_ex_384.json` | **learned beats the hand-written expert on 3 of 3 seeds at both latencies** (+0.04 to +0.11). Accepted by Hegemon 14:49Z and 16:16Z Dec 2; expert in exact mode, corrected 18:56Z |
-| 4b | wall rally with perturbed rebounds (RECOVER) | 0.780 / 0.719 / 0.784 | 0.723 / 0.745 / 0.754 | `t9/cards/wallbadw-s*/recard_exact_384.json` | **level**, not a learned win |
-| net | inside the wall-rally network | 143 → 256 → 256 → 5, **103,941** parameters, 103,424 multiply-adds, **about 70 us** per decision on one CPU core (median 70.2 us, p99 85.9 us) | none | MANIFEST `## net`; weights `679ff83a` | measured on 825 real ticks of a recorded rally |
+| C1 | **Learned beats the scripted expert on the lab arm model (cup catch, MuJoCo)** | `r2arm2-catch-s0` **0.227** | scripted expert 0.175 | `dyn/ckpt/jh-l13-dyn-5/r2arm2-catch-s0/eval.json` (1,280 attempts, latency U[0, 20] ms); Amendment 17 re-card 0.233 / 0.234 vs 0.159 / 0.178 (`actuator-1/a17-r2arm2-catch-s0/eval_a17.json`) | preliminary: the expert is weak on this arm, the catch is not usable |
+| C2 | Same, retrained with self-collision on | `r2a17-s0` **0.216** | scripted expert 0.168 | `dyn/ckpt/actuator-1/t5/4e1a457/train/runs/r2a17-s0/eval.json` (768 attempts, U[0, 20] ms); fixed-latency card 0.234 / 0.227 vs 0.202 / 0.163 (`eval_latency.json`) | preliminary |
+| C3 | **But the compiled cup catch is far ahead** | every learned arm catch 0.22-0.30 | compiled `rust:cupcatch@0.5` **75 / 100** lob at 10 ms on the demo cup (79 / 71 at 0 / 20 ms) | `scratch/jh-l13-dyn/reflex3/cards/lob_lat10_r3_s0_sc1.json`, `research/L13/dynamics/reflexes.md` 0a | accepted (MuJoCo only; different cup mount, so read it as a level, not a paired test) |
+| C4 | **Where learned does not win yet: the lab-arm stop** | `r1l13` s0 / s1 / s2: **0.568 / 0.487 / 0.516** at 0 ms, 0.570 / 0.500 / 0.570 at 20 ms (range 0.487-0.570) | privileged scripted expert 0.586 / 0.573 / 0.555 and 0.583 / 0.570 / 0.596 (range 0.555-0.596) | `dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s*/card_exact_384.json` | awaiting PhysX: below the expert on 3 of 3 seeds |
+| C5 | Learned arm stop in PhysX 960 Hz | in flight (A5) | `rust:trap@0.4` 0.5625 nominal on the gate episodes | hook line in section 0 | awaiting PhysX |
+| C6 | Wall rally | `wallta` **0.917-0.948** at 0 ms | hand-written expert 0.841-0.884 | `wallta-s*/recard_exact_384.json`, `dyn/ckpt/actuator-1/t8/exp/wallta-s*/recard_exact_ex_384.json` | **debug-only: stand-in 3-axis stage, internal debug only, never a lab-arm claim** |
 
-Caption-ready (stand-in), adapted from MANIFEST `## net`: "This is the whole controller: a small neural network of
-about 104,000 numbers. Fifty times a second it reads 143 numbers and outputs 5. One decision takes about 70
-microseconds on one CPU core. Simulated, on a stand-in three-axis stage, not the lab's arm."
+## 4. Lab arm model in MuJoCo, learned nets
 
-## 5. Do Not Overclaim (checklist for the video editor and the paper author)
+| # | claim | number | source | status |
+|---|---|---|---|---|
+| A1 | A 101,378-parameter learned stop runs on the lab arm's model, 3 seeds | see C4 | `cards/nets/r1l13-s{0,1,2}.md`; weights `ae46f634` / `8693bf17` / `61519ff1` | awaiting PhysX (contact audit, frames and a clean re-run done in MuJoCo) |
+| A2 | It presses on the table less than the expert | > 69 N presses 4.2 / 4.2 / 11.4 % of attempts vs 12-14 % | same cards | awaiting PhysX |
+| A3 | Next step: export one `r1l13` seed through runtime ABI v1 into the lab-server hook, card it in PhysX 960 Hz with the gripper, then T-H1..T-H4 against `rust:trap@0.4` | in flight (A5) | `PIPELINE.md` stage 4 | awaiting PhysX |
+| A4 | Learned cup catch on the lab arm's model is weak | credit 0.22-0.30 against a weak expert at 0.15-0.20 | `cards/nets/r2arm*-catch-s*.md`, `cards/nets/r2a17-s*.md` | preliminary. Do not feature |
 
-- [ ] **No stand-in result is called "the robot", "the arm" or "the lab arm".** Wall rally, keep-up, paddle and the
-      stage cup catch are a stand-in 3-axis stage, and every frame says so.
-- [ ] **No learned net is described as running on the lab arm in PhysX.** No learned net has a PhysX card. The lab-arm
-      learned stop exists only in MuJoCo, and it trails the scripted expert.
-- [ ] **The PhysX lab-arm numbers are compiled reflexes** (`rust:oracle@1`, `rust:trap@0.4`, FR-dyn), not neural nets.
-- [ ] **The 0.78 / 0.87 figures are a privileged oracle.** It gets the exact ball state that Jane's code never gets.
-      Do not present it as Jane's result or as a deployable skill. 0.7812 is also the task's geometric cap.
-- [ ] **The deployable stop is `rust:trap@0.4`:** 70 / 100 in PhysX (xeng5), or 0.49 run score on the T1350 gate
-      episodes.
-- [ ] **Not "0 self-penetrations".** Say "0 self-contact failures". The finger hulls overlap by design.
-- [ ] **Not "inference at 960 Hz".** PhysX steps at 960 Hz, reflexes tick at 240 Hz in T1350, and learned policies
-      decide at 50 Hz.
-- [ ] **Not "selected by Jane".** The registry and selector exist, but no factory entry is in Jane's library or wired
-      into her harness today.
-- [ ] **The G-D5 oracle gate has not been ratified on disk.** Say "meets the gate bar", not "passed the gate", until
-      the Hegemon line exists.
-- [ ] **Quote the exact-mode expert figures for the wall rally:** 0.841 / 0.856 / 0.884, not the superseded 0.868.
-      Do not quote the old 0.96-0.97 wall-rally card at all; it broke the travel rule.
-- [ ] **Do not claim learned beats expert for keep-up** (saturated), **RECOVER** (level), **paddle** (at or below),
-      **cup catch s2** (below) or **the arm stop** (below).
-- [ ] **No real-pace table-tennis claim.** The wall rally slow tier serves at 3.6-4.5 m/s, and the wall bounce is
-      uncalibrated.
-- [ ] **The "7 us p50 / 261 us p99" oracle figure is from the MuJoCo twin on the aarch64 devbox, not PhysX.** The
-      PhysX hook gives 8.4 us p50 and 287 us p99.
-- [ ] No cost talk. No colored-border callouts in any graphic.
+## 5. Stand-in stage (debug-only; never a lab-arm claim)
 
-## HD Lab-Arm Plates
+**STANDIN_3AXIS_STAGE — INTERNAL DEBUG ONLY, RETIRED AS REPORTED/FILMED SURFACE per Dec 3 ruling.** Every row below
+is a stand-in 3-axis stage in MuJoCo with event-law ball-paddle impacts (G3 open) and an uncalibrated wall bounce.
 
-**READY (2026-12-03, audited and visually verified).** Full manifest at
-`/data/jane-film/dynamics/plates/lab_arm_factory/MANIFEST.md` (16 clean text-free 1920x1080 60 fps H.264
-`yuv420p` `+faststart` Isaac Sim RTX plates replayed from exact audited **lab-l13 PhysX 960 Hz** `9ddb6bf`
-`att*.json.gz` trajectories on `stage.usda`, 18/18 `traj_sha` verified exact match against devbox `result.json`,
-0 re-simulation drift, 5-frame QA contact sheets inspected at `/data/jane-hegemon/scratch/jh-l13-factory/qa/`):
+| skill | learned | privileged / hand-written expert | source | reading | status |
+|---|---|---|---|---|---|
+| cup catch `r2cpu-catch-s*` | 0.847 / 0.781 / 0.647 at 0 ms; s0 runtime 84 / 81 / 77 of 100 at 0 / 10 / 20 ms | 0.638 / 0.634 / 0.684; runtime 63 / 64 / 64 | `dyn/ckpt/jh-l13-dyn-*/r2cpu-catch-s*/eval_latency.json`, `dyn/train/runs/r2cpu-catch-s0/runtime_*_480hz_deadline_lat*.json` | above on s0, s1; below on s2 | debug-only |
+| paddle to target, slow / mid / fast | 0.966-0.977 / 0.851-0.973 / 0.767-0.878 (0 ms) | 0.983-0.986 / 0.974-0.979 / 0.998-1.000 | `paddle2-slow-s*/eval.json`, `{mid,fast}v3-s*/recard_warm_start_off0_1280.json` | at or below the expert | debug-only |
+| keep-up, 20-bounce cap | 1.000 / 1.000 / 0.991 | 1.000 | `keepup-s*/eval.json` | saturated | debug-only |
+| wall rally, travel respected | 0.948 / 0.917 / 0.929 (0 ms); 0.837 / 0.857 / 0.815 (20 ms) | 0.841 / 0.856 / 0.884; 0.795 / 0.780 / 0.767 | `wallta-s*/recard_exact_384.json`, `t8/exp/wallta-s*/recard_exact_ex_384.json` | learned ahead on 3 of 3 seeds, stand-in only | debug-only |
+| wall rally RECOVER | 0.780 / 0.719 / 0.784 | 0.723 / 0.745 / 0.754 | `t9/cards/wallbadw-s*/recard_exact_384.json` | level | debug-only |
 
-- **Oracle c1b (`rust:oracle@1`, privileged reference — never label as Jane's learned result):**
-  - 3 clean stops across roll angles (front `s980000_k2`, left `s980002_k3`, right `s980086_k0`), each in wide 3/4 real time (`_wide_rt.mp4`) and close-up 0.25x slow-mo (`_close_slow025.mp4`).
-  - 1 unseen generalization seed right-roll stop (`oracle_gen_s982002_k0`), wide real time + close-up 0.25x slow-mo.
-  - 1 continuous real-time montage (`oracle_c1_continuous_wide_rt.mp4`, 20.88 s, 5 consecutive clean stops `s980000` k0..k4).
-  - 1 honest failure / miss (`oracle_c1_s980080_k4_right_miss`), wide real time + close-up 0.25x slow-mo.
-- **Paired same-seed comparison (`s980000_k3`, seed `7840003`, identical camera poses for side-by-side splits):**
-  - `pair_s980000_k3_front_oracle_c1_stop_{wide_rt,close_slow025}.mp4` (`rust:oracle@1` clean stop).
-  - `pair_s980000_k3_front_frdyn_miss_{wide_rt,close_slow025}.mp4` (`FR-dyn/R1` classical baseline misses).
-  - `pair_s980000_k3_front_trap04_short_hold_wide_rt.mp4` (`rust:trap@0.4` tracker-only compiled reflex stops ball, short hold).
-- Label every plate in this set **"lab arm, PhysX 960 Hz"** and name its controller (`rust:oracle@1` reference, `rust:trap@0.4`, or `FR-dyn/R1`).
+## 6. Corrections found while syncing (check before quoting)
 
-## 7. Provenance index
+- **`PLATES-MANIFEST.md` outcome column is wrong on the oracle stop plates.** It reads "MISS/FAIL (not_held)" on 15 of
+  16 rows. The saved results say otherwise: `oracle_c1_0/s980000` attempts 2 and 3, `s980002` attempt 3, `s980086`
+  attempt 0 and `oracle_gen_0/s982002` attempt 0 are **successes** (held 1.18-2.48 s, no rule failed). The real
+  failures are `s980080` attempt 4 (oracle miss), the FR-dyn pair plate (`frdyn0/s980000` attempt 3) and the
+  `rust:trap@0.4` "short hold" pair plate (`trap0/s980000` attempt 3, held 0.68 s of the required 1.0 s). Source:
+  `scratch/jh-l13-dynexam/box/<ip>/<run>/T1350/nominal/<reflex>/<seed>/result.json` → `dyn.attempts[k]`. Quote
+  outcomes from `result.json`, never from that column.
+- The comparison figures 0.227 / 0.175 (`r2arm2-catch-s0`) and 0.216 / 0.168 (`r2a17-s0`) are the training
+  `eval.json` cards (latency drawn U[0, 20] ms). The fixed-latency cards for the same weights are in C1 / C2; quote
+  one card per sentence.
+- The registry's first evidence class is now spelled `LAB_ARM_PHYSX_960HZ` (previously `LAB_ARM_PHYSX_960`;
+  `evidence_class_legacy` maps it).
+
+## 7. HD lab-arm plates (lab arm, PhysX 960 Hz)
+
+**READY (2026-12-03).** `PLATES-MANIFEST.md` (copy of `/data/jane-film/dynamics/plates/lab_arm_factory/MANIFEST.md`):
+16 text-free 1920x1080 60 fps H.264 Isaac Sim RTX plates replayed from audited **lab-l13 PhysX 960 Hz** `9ddb6bf`
+`att*.json.gz` trajectories, `traj_sha` verified against `result.json`, no re-simulation drift.
+
+- `rust:oracle@1` (privileged reference, never Jane's learned result): stops at three roll angles, one fresh-seed stop,
+  one 5-stop real-time montage, one honest miss (`s980080_k4`).
+- Paired same-seed comparison `s980000_k3` (identical camera poses): `rust:oracle@1` stop, FR-dyn/R1 miss,
+  `rust:trap@0.4` short hold (a failed attempt: 0.68 s of 1.0 s).
+- Label every plate "lab arm, PhysX 960 Hz" and name its controller. **These plates show compiled reflexes, not
+  learned nets.** The cup-catch and arm-activation plates are the PLATES hook in section 0.
+
+## 8. Do not overclaim
+
+- [ ] No stand-in result is called "the robot", "the arm" or "the lab arm". Every stand-in frame says stand-in.
+- [ ] No learned net is described as running on the lab arm in PhysX until the A5 hook line is filled with an
+      accepted card.
+- [ ] The PhysX lab-arm numbers today are compiled reflexes (`rust:oracle@1`, `rust:trap@0.4`, FR-dyn).
+- [ ] 0.78 / 0.87 are a privileged oracle, not Jane's result. 0.7812 is also the task's geometric cap.
+- [ ] Say "0 self-contact failures", not "0 self-penetrations" (finger hulls overlap by design).
+- [ ] Not "inference at 960 Hz": PhysX steps at 960 Hz, reflexes tick at 240 Hz, learned nets decide at 50 Hz.
+- [ ] Not "selected by Jane": the selector exists, no entry is in her library.
+- [ ] "Meets the gate bar", not "passed the gate", for G-D5 until a Hegemon line exists.
+- [ ] Wall rally expert figures are exact mode: 0.841 / 0.856 / 0.884 (not 0.868; not the old 0.96-0.97 card).
+- [ ] No learned-beats-expert claim for keep-up, RECOVER, paddle, stand-in cup catch s2 or the arm stop.
+- [ ] Learned-beats-expert on the arm cup catch (C1, C2) always comes with C3: the compiled reflex is far ahead.
+- [ ] The "7 us p50 / 261 us p99" oracle figure is the MuJoCo twin; the PhysX hook gives 8.4 us p50, 287 us p99.
+- [ ] No colored-border callouts in any graphic.
+
+## 9. Provenance
 
 | what | where |
 |---|---|
-| registry, schema, selector | `factory/REGISTRY.json`, `factory/registry.schema.json`, `factory/tools/select.py` |
-| every cited file with its sha256 | `factory/SOURCES.md` |
-| model cards | `factory/cards/r1-arm-stop-physx-reflexes.md`, `r1-arm-stop-learned.md`, `r2-arm-cup-catch.md`, `r2-standin-cup-catch.md`, `r4-paddle-target-standin.md`, `r5-keepup-standin.md`, `r6a-wall-rally-standin.md` |
-| code commits | jane-hegemon main `b2a9e632` (T1350 package copy), lab `lab-l13` `9ddb6bf`, dyn-reflex `3231bb0`, dyn `ec386e8` / `6ee4709` / `503e1e1` / `e491474` / `d238564` / `5ae909b` |
-| rulings and records | `research/L13/prereg.md` (Amendments 22-26), `research/L13/dynamics/{BOARD,RULINGS,xeng,reflexes,arm-stop-L13,training-loop}.md` |
+| registry, schema, per-net cards | `REGISTRY.json`, `registry.schema.json`, `cards/nets/*.md` (built by `tools/build_nets.py` from `/data/jane-hegemon/factory/REGISTRY.json`, itself built by `tools/build_registry.py`) |
+| skill overviews | `cards/r1-arm-stop-physx-reflexes.md`, `r1-arm-stop-learned.md`, `r2-arm-cup-catch.md`, `r2-standin-cup-catch.md`, `r4-paddle-target-standin.md`, `r5-keepup-standin.md`, `r6a-wall-rally-standin.md` |
+| every cited file with its sha256 | `SOURCES.md` |
+| selector, train entry point, tests | `nets/select.py`, `nets/train_skill.py`, `nets/tests/test_factory.py` |
+| code commits | jane-hegemon main `b2a9e632` (T1350 package copy), lab `lab-l13` `9ddb6bf`, dyn-reflex `3231bb0`, dyn `ec386e8` / `4e1a457` / `d238564` / `e491474` / `6ee4709` / `503e1e1` |
+| rulings and records | `research/L13/prereg.md` (Amendments 22-26), `research/L13/dynamics/{BOARD,RULINGS,xeng,reflexes,arm-stop-L13,training-loop,arm-paddle-and-library-plan}.md` |

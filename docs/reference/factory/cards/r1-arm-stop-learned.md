@@ -3,6 +3,17 @@
 **Evidence class: LAB_ARM_MUJOCO.** This is the lab arm's MJCF in MuJoCo, the second engine. It is **not a PhysX
 result. No learned net has a PhysX 960 Hz card yet.** The status is awaiting PhysX transfer and evaluation.
 Registry ids: `r1-arm-stop/learned-r1l13-s0`, `-s1`, `-s2`.
+<!-- nets:per-net-cards begin (tools/build_nets.py) -->
+## Per-net model cards
+
+Each net on this skill has its own card (architecture, exact train command, weights sha256, judge numbers, audit / frames / clean re-run status, handoff metadata):
+
+- [`r1l13-s0`](nets/r1l13-s0.md): `LAB_ARM_MUJOCO`, awaiting-physx
+- [`r1l13-s1`](nets/r1l13-s1.md): `LAB_ARM_MUJOCO`, awaiting-physx
+- [`r1l13-s2`](nets/r1l13-s2.md): `LAB_ARM_MUJOCO`, awaiting-physx
+
+Registry: [REGISTRY.md](../REGISTRY.md) · pipeline: [PIPELINE.md](../PIPELINE.md)
+<!-- nets:per-net-cards end -->
 
 ## 1. Purpose and skill
 This is the same skill as the compiled stop: bring a mounted blocker into a rolling ball's path and hold the ball at

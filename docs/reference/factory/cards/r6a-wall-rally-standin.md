@@ -1,10 +1,26 @@
 # Model card: R6a wall rally, learned MLP on the 3-axis stage (stand-in / internal debug only)
 
+> **STANDIN_3AXIS_STAGE — INTERNAL DEBUG ONLY, RETIRED AS REPORTED/FILMED SURFACE per Dec 3 ruling.**
+
 **Evidence class: STANDIN_3AXIS_STAGE: stand-in / internal debug only (Felipe, 04:45Z Dec 3).** This is a stand-in
 3-axis Cartesian stage with a mounted paddle in MuJoCo. It is **not the lab arm**, and nothing on this card is a
 lab-arm claim.
 Registry ids: `r6a-standin-wall-rally/learned-wallta-s{0,1,2}` (slow tier, stage travel respected) and
 `…/learned-wallbadw-s{0,1,2}` (RECOVER tier).
+<!-- nets:per-net-cards begin (tools/build_nets.py) -->
+## Per-net model cards
+
+Each net on this skill has its own card (architecture, exact train command, weights sha256, judge numbers, audit / frames / clean re-run status, handoff metadata):
+
+- [`wallta-s0`](nets/wallta-s0.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`wallta-s1`](nets/wallta-s1.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`wallta-s2`](nets/wallta-s2.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`wallbadw-s0`](nets/wallbadw-s0.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`wallbadw-s1`](nets/wallbadw-s1.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`wallbadw-s2`](nets/wallbadw-s2.md): `STANDIN_3AXIS_STAGE`, debug-only
+
+Registry: [REGISTRY.md](../REGISTRY.md) · pipeline: [PIPELINE.md](../PIPELINE.md)
+<!-- nets:per-net-cards end -->
 
 ## 1. Purpose and skill
 The paddle returns a table-tennis ball against a wall, again and again, up to a cap of N = 20 legal returns. A

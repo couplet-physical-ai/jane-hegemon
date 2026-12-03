@@ -1,8 +1,21 @@
 # Model card: R5 keep-up, learned MLP on the 3-axis stage (stand-in / internal debug only)
 
+> **STANDIN_3AXIS_STAGE — INTERNAL DEBUG ONLY, RETIRED AS REPORTED/FILMED SURFACE per Dec 3 ruling.**
+
 **Evidence class: STANDIN_3AXIS_STAGE: stand-in / internal debug only (Felipe, 04:45Z Dec 3).** This is a stand-in
 3-axis stage with a mounted paddle in MuJoCo. It is not the lab arm.
 Registry ids: `r5-standin-keepup/learned-keepup-s{0,1,2}`.
+<!-- nets:per-net-cards begin (tools/build_nets.py) -->
+## Per-net model cards
+
+Each net on this skill has its own card (architecture, exact train command, weights sha256, judge numbers, audit / frames / clean re-run status, handoff metadata):
+
+- [`keepup-s0`](nets/keepup-s0.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`keepup-s1`](nets/keepup-s1.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`keepup-s2`](nets/keepup-s2.md): `STANDIN_3AXIS_STAGE`, debug-only
+
+Registry: [REGISTRY.md](../REGISTRY.md) · pipeline: [PIPELINE.md](../PIPELINE.md)
+<!-- nets:per-net-cards end -->
 
 ## 1. Purpose and skill
 Bounce a table-tennis ball on the paddle again and again, up to a cap of 20 bounces.

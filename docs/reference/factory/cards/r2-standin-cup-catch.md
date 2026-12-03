@@ -1,10 +1,23 @@
 # Model card: R2 cup catch, learned MLP on the 3-axis stage (stand-in / internal debug only)
 
+> **STANDIN_3AXIS_STAGE — INTERNAL DEBUG ONLY, RETIRED AS REPORTED/FILMED SURFACE per Dec 3 ruling.**
+
 **Evidence class: STANDIN_3AXIS_STAGE: stand-in / internal debug only (Felipe, 04:45Z Dec 3).** This is the
 trainer's stand-in 3-axis stage carrying a cup, in MuJoCo. It is **not the lab's 6-joint arm** (for that, see
 `r2-arm-cup-catch.md`).
 Registry ids: `r2-standin-cup-catch/learned-r2cpu-catch-s{0,1,2}`. The plates are `learned_cup_*` (`py:learned-r2cup@1`
 = `r2cpu-catch-s0`).
+<!-- nets:per-net-cards begin (tools/build_nets.py) -->
+## Per-net model cards
+
+Each net on this skill has its own card (architecture, exact train command, weights sha256, judge numbers, audit / frames / clean re-run status, handoff metadata):
+
+- [`r2cpu-catch-s0`](nets/r2cpu-catch-s0.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`r2cpu-catch-s1`](nets/r2cpu-catch-s1.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`r2cpu-catch-s2`](nets/r2cpu-catch-s2.md): `STANDIN_3AXIS_STAGE`, debug-only
+
+Registry: [REGISTRY.md](../REGISTRY.md) · pipeline: [PIPELINE.md](../PIPELINE.md)
+<!-- nets:per-net-cards end -->
 
 ## 1. Purpose and skill
 A foam ball is tossed from about 2 m. The stage moves the cup under it, and the ball must stay in the cup until it is

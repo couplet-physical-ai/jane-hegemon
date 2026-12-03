@@ -5,6 +5,21 @@ any cup-catch implementation.** Ball-in-cup is judged by MuJoCo (decision P-1), 
 PhysX yet" (BOARD.md 13:46Z Dec 2).
 Registry ids: `r2-arm-cup-catch/rust-cupcatch@0.5`, `…/learned-r2arm2-catch-s0`, `…/learned-r2arm-catch-s1`,
 `…/learned-r2arm-catch-s2`, `…/learned-r2a17-s{0,1,2}`.
+<!-- nets:per-net-cards begin (tools/build_nets.py) -->
+## Per-net model cards
+
+Each net on this skill has its own card (architecture, exact train command, weights sha256, judge numbers, audit / frames / clean re-run status, handoff metadata):
+
+- [`rust-cupcatch-0.5`](nets/rust-cupcatch-0.5.md): `LAB_ARM_MUJOCO`, accepted
+- [`r2arm2-catch-s0`](nets/r2arm2-catch-s0.md): `LAB_ARM_MUJOCO`, preliminary
+- [`r2arm-catch-s1`](nets/r2arm-catch-s1.md): `LAB_ARM_MUJOCO`, preliminary
+- [`r2arm-catch-s2`](nets/r2arm-catch-s2.md): `LAB_ARM_MUJOCO`, preliminary
+- [`r2a17-s0`](nets/r2a17-s0.md): `LAB_ARM_MUJOCO`, preliminary
+- [`r2a17-s1`](nets/r2a17-s1.md): `LAB_ARM_MUJOCO`, preliminary
+- [`r2a17-s2`](nets/r2a17-s2.md): `LAB_ARM_MUJOCO`, preliminary
+
+Registry: [REGISTRY.md](../REGISTRY.md) · pipeline: [PIPELINE.md](../PIPELINE.md)
+<!-- nets:per-net-cards end -->
 
 ## 1. Purpose and skill
 A ball is tossed toward the arm, which holds a cup. The arm moves the cup under the ball, gives way on impact, and

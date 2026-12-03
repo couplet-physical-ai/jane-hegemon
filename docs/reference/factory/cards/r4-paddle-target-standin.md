@@ -1,9 +1,28 @@
 # Model card: R4 paddle to a floor target, learned MLP on the 3-axis stage (stand-in / internal debug only)
 
+> **STANDIN_3AXIS_STAGE — INTERNAL DEBUG ONLY, RETIRED AS REPORTED/FILMED SURFACE per Dec 3 ruling.**
+
 **Evidence class: STANDIN_3AXIS_STAGE: stand-in / internal debug only (Felipe, 04:45Z Dec 3).** This is a stand-in
 3-axis stage with a mounted paddle in MuJoCo. It is not the lab arm.
 Registry ids: `r4-standin-paddle-target/learned-paddle2-slow-s{0,1,2}`, `…/learned-midv3-s{0,1,2}`,
 `…/learned-fastv3-s{0,1,2}`.
+<!-- nets:per-net-cards begin (tools/build_nets.py) -->
+## Per-net model cards
+
+Each net on this skill has its own card (architecture, exact train command, weights sha256, judge numbers, audit / frames / clean re-run status, handoff metadata):
+
+- [`paddle2-slow-s0`](nets/paddle2-slow-s0.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`paddle2-slow-s1`](nets/paddle2-slow-s1.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`paddle2-slow-s2`](nets/paddle2-slow-s2.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`midv3-s0`](nets/midv3-s0.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`midv3-s1`](nets/midv3-s1.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`midv3-s2`](nets/midv3-s2.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`fastv3-s0`](nets/fastv3-s0.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`fastv3-s1`](nets/fastv3-s1.md): `STANDIN_3AXIS_STAGE`, debug-only
+- [`fastv3-s2`](nets/fastv3-s2.md): `STANDIN_3AXIS_STAGE`, debug-only
+
+Registry: [REGISTRY.md](../REGISTRY.md) · pipeline: [PIPELINE.md](../PIPELINE.md)
+<!-- nets:per-net-cards end -->
 
 ## 1. Purpose and skill
 One bat of a tossed table-tennis ball onto a goal-conditioned floor target ring. Credit is 1 inside 0.15 m of the

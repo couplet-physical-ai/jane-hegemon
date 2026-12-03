@@ -1,64 +1,136 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "factory-registry/1",
- "title": "Neural Net Factory: skill and neural-net registry",
- "description": "One entry per verified skill implementation (learned MLP or compiled Rust reflex). A harness filters on the flat `select` block; every other field is provenance.",
+ "$id": "factory-registry/2",
+ "title": "Neural Net Factory (FACTORY v1): skill and neural-net registry",
+ "description": "One entry per net: a learned MLP or a compiled Rust reflex (reference / baseline rows). Every entry points to its own model card (cards/nets/<net_id>.md). Stand-in stage nets are debug_only and carry the stand-in banner. Selectors filter on the flat `select` block (nets/select.py); every other field is provenance. Validated by nets/tests/test_factory.py.",
  "type": "object",
- "required": ["schema_version", "evidence_classes", "selection_keys", "status_values", "entries"],
+ "required": ["schema_version", "built_utc", "evidence_classes", "claim_status_values", "selection_keys", "pick_rule", "aggregate", "pending_hooks", "entries", "uncarded_inventory"],
  "properties": {
-  "schema_version": {"const": "factory-registry/1"},
-  "built_utc": {"type": "string"},
-  "evidence_classes": {"type": "object", "additionalProperties": {"type": "string"}},
-  "selection_keys": {"type": "array", "items": {"type": "string"}},
+  "schema_version": {"const": "factory-registry/2"},
+  "built_utc": {"type": "string", "minLength": 1},
+  "builder": {"type": "object"},
+  "evidence_classes": {
+   "type": "object",
+   "required": ["LAB_ARM_PHYSX_960HZ", "LAB_ARM_MUJOCO", "STANDIN_3AXIS_STAGE"],
+   "additionalProperties": {"type": "string"}
+  },
+  "evidence_class_legacy": {"type": "object", "additionalProperties": {"type": "string"}},
+  "claim_status_values": {
+   "type": "object",
+   "required": ["accepted", "preliminary", "debug-only", "awaiting-physx", "reference-only"],
+   "additionalProperties": {"type": "string"}
+  },
   "status_values": {"type": "object", "additionalProperties": {"type": "string"}},
-  "pick_rule": {"type": "string"},
-  "entries": {
+  "selection_keys": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+  "pick_rule": {"type": "string", "minLength": 1},
+  "selector": {"type": "string"},
+  "train_entry_point": {"type": "string"},
+  "schema": {"type": "string"},
+  "docs": {"type": "object"},
+  "aggregate": {
+   "type": "object",
+   "required": ["total_entries", "learned_nets", "compiled_reflexes", "skills", "debug_only", "learned_params_total", "train_wall_s_recorded_total"],
+   "properties": {
+    "total_entries": {"type": "integer", "minimum": 1},
+    "learned_nets": {"type": "integer", "minimum": 0},
+    "compiled_reflexes": {"type": "integer", "minimum": 0},
+    "skills": {"type": "integer", "minimum": 1},
+    "debug_only": {"type": "integer", "minimum": 0},
+    "learned_params_total": {"type": "integer", "minimum": 0},
+    "train_wall_s_recorded_total": {"type": "number", "minimum": 0}
+   }
+  },
+  "pending_hooks": {
+   "type": "array",
+   "items": {"type": "object", "required": ["id", "skill_id", "evidence_class", "what", "status"]}
+  },
+  "uncarded_inventory": {
    "type": "array",
    "items": {
     "type": "object",
-    "required": ["id", "skill_id", "kind", "evidence_class", "embodiment", "target_engine", "status", "eligible", "in_jane_library", "select", "cards"],
+    "required": ["path", "sha256", "status"],
+    "properties": {"path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "status": {"type": "string", "minLength": 1}}
+   }
+  },
+  "entries": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": ["id", "net_id", "skill_id", "kind", "row_class", "name", "evidence_class", "debug_only", "claim_status", "status", "eligible", "production_selectable", "in_jane_library", "embodiment_id", "embodiment", "engine", "target_engine", "card", "skill_card", "arch", "io", "teacher", "recipe", "data", "checkpoint", "judge", "limits", "handoff", "select", "cards"],
     "properties": {
-     "id": {"type": "string", "description": "<skill_id>/<implementation>"},
-     "skill_id": {"type": "string", "enum": ["r1-arm-stop", "r2-arm-cup-catch", "r2-standin-cup-catch", "r4-standin-paddle-target", "r5-standin-keepup", "r6a-standin-wall-rally"]},
+     "id": {"type": "string", "pattern": "^[a-z0-9-]+/[A-Za-z0-9@._-]+$", "description": "<skill_id>/<implementation> (stable id from the factory builder)"},
+     "net_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$", "description": "file-safe id; the card is cards/nets/<net_id>.md"},
+     "skill_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
      "kind": {"enum": ["learned_mlp", "compiled_rust_reflex"]},
-     "evidence_class": {"enum": ["LAB_ARM_PHYSX_960", "LAB_ARM_MUJOCO", "STANDIN_3AXIS_STAGE"]},
-     "standin_label": {"type": "string", "description": "present on every STANDIN_3AXIS_STAGE entry"},
+     "row_class": {"enum": ["learned_net", "compiled_reference"]},
+     "name": {"type": "string", "minLength": 1},
+     "evidence_class": {"enum": ["LAB_ARM_PHYSX_960HZ", "LAB_ARM_MUJOCO", "STANDIN_3AXIS_STAGE"]},
+     "debug_only": {"type": "boolean"},
+     "banner": {"type": "string"},
+     "standin_label": {"type": "string"},
+     "claim_status": {"enum": ["accepted", "preliminary", "debug-only", "awaiting-physx", "reference-only"]},
+     "status": {"type": "string", "minLength": 1},
+     "eligible": {"type": "boolean", "description": "meets the registry's evidence bar; NOT the same as deployed"},
+     "production_selectable": {"type": "boolean", "description": "eligible and not debug_only"},
+     "in_jane_library": {"type": "boolean"},
+     "embodiment_id": {"type": "string", "pattern": "^(lab-arm|standin)-[a-z0-9-]+$"},
      "embodiment": {"type": "string"},
+     "engine": {"enum": ["physx-960", "mujoco"]},
      "target_engine": {"enum": ["physx", "mujoco"]},
      "physics_hz": {"type": "number"},
-     "tick_hz": {"type": "number", "description": "compiled reflex call rate"},
-     "decision_hz": {"type": "number", "description": "learned policy forward-pass rate"},
-     "status": {"type": "string"},
-     "eligible": {"type": "boolean", "description": "meets the registry's evidence bar; NOT the same as deployed"},
-     "in_jane_library": {"type": "boolean"},
+     "card": {"type": "string", "pattern": "^cards/nets/[a-z0-9._-]+\\.md$"},
+     "skill_card": {"type": "string", "pattern": "^cards/[a-z0-9._-]+\\.md$"},
+     "arch": {"type": "object", "required": ["summary", "params"], "properties": {"params": {"type": "integer", "minimum": 0}}},
+     "io": {"type": "object", "required": ["inputs", "outputs", "action_interface"]},
+     "teacher": {"type": "string", "minLength": 1},
+     "recipe": {"type": "object", "required": ["algo", "train_command", "command_provenance"], "properties": {"train_command": {"type": "string", "minLength": 1}}},
+     "data": {"type": "object", "required": ["samples", "samples_source", "train_wall_s", "wall_clock_source"], "properties": {"samples": {"type": ["integer", "null"]}, "train_wall_s": {"type": ["number", "null"]}}},
+     "checkpoint": {"type": "object", "required": ["path", "sha256"], "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}},
      "net": {
       "type": "object",
-      "description": "learned_mlp only",
       "required": ["file", "sha256", "layers", "hidden_activation", "output_activation", "policy_params"],
+      "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "layers": {"type": "array", "items": {"type": "integer"}}, "policy_params": {"type": "integer"}}
+     },
+     "artifact": {"type": "object"},
+     "judge": {
+      "type": "object",
+      "required": ["headline", "cards", "audit", "frames", "clean_repro"],
       "properties": {
-       "file": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-       "layers": {"type": "array", "items": {"type": "integer"}},
-       "hidden_activation": {"const": "tanh"}, "output_activation": {"const": "linear"},
-       "policy_params": {"type": "integer"},
-       "value_head_params_unused_at_runtime": {"type": "integer"},
-       "bench": {"type": "object"}
+       "cards": {"type": "array", "items": {"type": "object", "required": ["name", "path", "sha256", "rows"]}},
+       "audit": {"type": "object", "required": ["status", "detail"]},
+       "frames": {"type": "object", "required": ["status", "detail"]},
+       "clean_repro": {"type": "object", "required": ["status", "detail"]}
       }
      },
-     "artifact": {"type": "object", "description": "compiled_rust_reflex only: object + config files with sha256"},
-     "cards": {"type": "object", "description": "name -> {file: {path, sha256, md5}, numbers...}"},
+     "limits": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+     "handoff": {
+      "type": "object",
+      "required": ["library_skill", "preconditions", "exit_conditions", "warm_start_supported", "blend_ms_default", "verified_handoff_pairs", "handoff_tests", "abi_v1_export", "jane_selector_compatible"],
+      "properties": {"verified_handoff_pairs": {"type": "array", "items": {"type": "string"}}, "jane_selector_compatible": {"type": "boolean"}}
+     },
+     "cards": {"type": "object", "description": "name -> {file: {path, sha256, md5}, numbers...} as read by the factory builder"},
      "select": {
       "type": "object",
-      "required": ["skill_id", "embodiment", "target_engine", "status", "eligible", "kind", "rate_hz"],
+      "required": ["net_id", "skill_id", "embodiment", "embodiment_id", "evidence_class", "engine", "target_engine", "status", "claim_status", "eligible", "production_selectable", "debug_only", "kind", "rate_hz"],
       "properties": {
-       "skill_id": {"type": "string"}, "embodiment": {"type": "string"}, "evidence_class": {"type": "string"},
-       "target_engine": {"type": "string"}, "status": {"type": "string"}, "eligible": {"type": "boolean"},
-       "in_jane_library": {"type": "boolean"}, "kind": {"type": "string"}, "rate_hz": {"type": "number"},
+       "rate_hz": {"type": "number"},
        "latency_ms": {"type": "object", "properties": {"p50": {"type": "number"}, "p99": {"type": "number"}, "source": {"type": "string"}}},
-       "score_0ms": {"type": ["number", "null"]}, "score_20ms": {"type": ["number", "null"]},
-       "score_nominal_10ms": {"type": "number"}, "score_kind": {"type": "string"}, "params": {"type": "integer"}
+       "score_0ms": {"type": ["number", "null"]}, "score_20ms": {"type": ["number", "null"]}, "score_nominal_10ms": {"type": ["number", "null"]},
+       "params": {"type": "integer"}
       }
      }
-    }
+    },
+    "allOf": [
+     {"if": {"properties": {"evidence_class": {"const": "STANDIN_3AXIS_STAGE"}}},
+      "then": {"required": ["banner", "standin_label"], "properties": {"debug_only": {"const": true}, "production_selectable": {"const": false}, "claim_status": {"const": "debug-only"}, "embodiment_id": {"pattern": "^standin-"}}},
+      "else": {"properties": {"debug_only": {"const": false}, "embodiment_id": {"pattern": "^lab-arm-"}}}},
+     {"if": {"properties": {"evidence_class": {"const": "LAB_ARM_PHYSX_960HZ"}}},
+      "then": {"properties": {"engine": {"const": "physx-960"}, "target_engine": {"const": "physx"}}}},
+     {"if": {"properties": {"kind": {"const": "learned_mlp"}}},
+      "then": {"required": ["net"], "properties": {"row_class": {"const": "learned_net"}}},
+      "else": {"required": ["artifact"], "properties": {"row_class": {"const": "compiled_reference"}}}}
+    ]
    }
   }
  }

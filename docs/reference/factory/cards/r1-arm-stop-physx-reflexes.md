@@ -1,7 +1,18 @@
 # Model card: R1 rolling-ball stop, compiled reflexes on the lab arm in PhysX 960 Hz
 
-**Evidence class: LAB_ARM_PHYSX_960** (official judgment: lab line `lab-l13` @ `9ddb6bf`, task package T1350).
+**Evidence class: LAB_ARM_PHYSX_960HZ** (official judgment: lab line `lab-l13` @ `9ddb6bf`, task package T1350).
 Registry ids: `r1-arm-stop/rust-oracle@1`, `r1-arm-stop/fr-dyn-r1`, `r1-arm-stop/rust-trap@0.4`.
+<!-- nets:per-net-cards begin (tools/build_nets.py) -->
+## Per-net model cards
+
+Each net on this skill has its own card (architecture, exact train command, weights sha256, judge numbers, audit / frames / clean re-run status, handoff metadata):
+
+- [`rust-oracle-1`](nets/rust-oracle-1.md): `LAB_ARM_PHYSX_960HZ`, reference-only
+- [`fr-dyn-r1`](nets/fr-dyn-r1.md): `LAB_ARM_PHYSX_960HZ`, accepted
+- [`rust-trap-0.4`](nets/rust-trap-0.4.md): `LAB_ARM_PHYSX_960HZ`, accepted
+
+Registry: [REGISTRY.md](../REGISTRY.md) · pipeline: [PIPELINE.md](../PIPELINE.md)
+<!-- nets:per-net-cards end -->
 
 ## 1. Purpose and skill
 A ball rolls across the table toward the arm. The arm brings its closed fingers into the ball's path and gives way on
