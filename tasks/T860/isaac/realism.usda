@@ -1,6 +1,6 @@
 #usda 1.0
 (
-    doc = "T966 kit realism level 2 (tasks.kit.realism, D55): visual-only overs (render material bindings) and render-only room dressing under /World/Dressing; site workshop"
+    doc = "T860 kit realism level 2 (tasks.kit.realism, D55): visual-only overs (render material bindings) and render-only room dressing under /World/Dressing; site workshop"
 )
 
 over "World"

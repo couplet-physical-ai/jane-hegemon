@@ -1,6 +1,6 @@
 #usda 1.0
 (
-    doc = "T966 kit realism level 3 (tasks.kit.realism.level3, D66, key kit3-e1305e8b): rounded edges on the kit's box meshes (render geometry only), edge wear and grime subsets on the setting, printed labels under /World/Dressing/Labels3"
+    doc = "T860 kit realism level 3 (tasks.kit.realism.level3, D66, key kit3-e1305e8b): rounded edges on the kit's box meshes (render geometry only), edge wear and grime subsets on the setting, printed labels under /World/Dressing/Labels3"
 )
 
 over "World"

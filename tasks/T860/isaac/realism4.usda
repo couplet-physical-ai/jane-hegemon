@@ -1,6 +1,6 @@
 #usda 1.0
 (
-    doc = "T966 kit realism level 4 (tasks.kit.realism.level4, key kit4-ea4ba871, parts light+meshes): the room's image-based light, library carton meshes on cartons; render only"
+    doc = "T860 kit realism level 4 (tasks.kit.realism.level4, key kit4-ea4ba871, parts light+meshes): the room's image-based light, library carton meshes on cartons; render only"
 )
 
 over "World"

@@ -360,7 +360,7 @@ fn t966_scene() -> scene {
 
 output "scene" {
   prefix = ""
-  label  = "T966 wool merchant's store"
+  label  = "T860 wool merchant's store"
   value  = t966_scene()
 }
 
