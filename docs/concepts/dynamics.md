@@ -1,0 +1,140 @@
+# Dynamics: Jane's public interface to the roll-stop reflex (L13, B9)
+
+Prereg Amendment 20 fixes lineage 13's seed (g0-jane-harness-seed + library `c7270ff6`, unchanged) and choice C8 (i)
+(Amendment 21) puts P-6's seed parts for Jane (the reflex interface, the tracker reader, the equations) into **public
+interface text and harness**, never into the library. This page is that text. Its jane-marked section is what
+Jane reads at night: `night/dyndoc.py` fills its `{...}` fields from the dynamics task package (`tasks/T1350/task.json`
+`dyn` and `ref/interface.json`) and writes it to `reference/roll-stop.md` in the night workspace, with one README
+paragraph, for an exam whose `dynamics` block names a task with a `roll_stop` reflex. Any other exam (every exam
+through lineage 12): nothing, the night byte-identical. The text passes the Veil (`night/tests/test_dyndoc.py`); the
+seed harness (`jane/`) is not touched, so the seed stays exactly D99's.
+
+Sources of every figure (no figure is typed twice): the reflex hook on lab-l13 9ddb6bf
+(`robots/lab_autonomy/dyn_reflex.py`: obs / cmd layout, status rule, measure mode, latency queue, tracker model),
+`research/L13/dynamics/runtime.md` sections 2-4 (ABI v1, timing contract, tracker stream model), the kit judge
+`tasks/kit/dyn/judge.py` (Amendments 16-18 as attempt failures, figures in `task.json dyn.judge`), the lane runner
+`tasks/kit/dyn/runner.py` (`resolve_reflex`: the library's `build.json` artifact probed for `abi_version() == 1` and
+`Reflex("roll_stop", config_json)`, else the hold reflex), `tasks/kit/dyn/spec.py public_config` (the config Jane's
+reflex gets). What Jane is NOT given: FR-dyn's planner (P-7; `ref/frdyn.json`), the oracle, trap@0.4's knobs, the
+crates of `dyn/runtime` (P-6's code stays out of the library, C8 (i)). No limits anywhere (D103): every figure below is
+judged on saved states, never enforced in the robot model or the server.
+
+What is not wired: no night rehearsal runs a dynamics cell today (night orders come from the day's shifts and the day
+runs no dynamics cells; jh-l13-dynwire 22:48Z), so Jane can test a reflex only with her own unit tests and the code
+gate (`lab-check`). The doc says so.
+
+<!-- jane -->
+## The roll-stop reflex
+
+At the roll-stop station a small stone ball ({ball_mm} mm across, {ball_g} g) is set rolling across the table toward
+the {side} arm: from the front or from either side, at {pace_lo}-{pace_hi} m/s, aimed somewhere inside the stop band.
+The arm has to stop it: the ball must come to rest **on the table inside the stop band** ({band_x_lo}-{band_x_hi} m in
+front of the arm base, at most {band_y} m to either side) and stay there for {hold_s} s without a break, all
+within {limit_s} s of being set rolling. A visit is {K} balls, one after another, the station reset between them; the station's figure for a
+visit is half the mean of the {K} results plus half the mean of the worst {worst_k}. The gripper stays closed: the
+finger faces are the stopping surface.
+
+This is far too fast for the routine, for Jev or for you: it is a **reflex in your library**, called {rate_hz:g} times
+a second by the robot's fast loop, in the same process, with no network. If your library has no roll-stop reflex the
+arm holds its park pose at this station (the do-nothing result, never an error).
+
+### What the library exports
+
+The compiled module named by `library/build.json` (the one the rehearsal rig builds from your `lib/rust/` sources)
+must export, at module level:
+
+| item | what it is |
+|---|---|
+| `abi_version() -> int` | must return `{abi}`; any other value and the module is not used |
+| `Reflex(kind: str, config_json: str)` | a class; the robot constructs it once with `kind = "{kind}"` and the station's settings as a JSON string (below). It may allocate here |
+| `Reflex.name() -> str` | your reflex's name and version, for the record (e.g. `"stop@3"`) |
+| `Reflex.reset(n: int)` | before every ball: clear every piece of state; `n` is an integer that names the ball. Any randomness comes only from a generator you start from `n` (or from the constructor) |
+| `Reflex.tick(obs, cmd) -> int` | once per tick: read `obs`, write `cmd`, return the status. `obs` and `cmd` are one-dimensional float64 arrays the robot owns and reuses every tick (numpy arrays: read `obs`, write `cmd` in place) |
+
+Inside `tick`: no allocation, no file or network access, no clock, no global random generator. Given the same
+module, settings, `n` and observation stream, the commands must be the same bit for bit; a recorded stream fed to two
+fresh instances is the check.
+
+### `obs`: {obs_len} floats, filled before every tick
+
+| index | field |
+|---|---|
+| 0 | the interface version ({abi}.0) |
+| 1 | tick number since `reset` (0 first) |
+| 2 | `t`, the time of this tick (s); the command you write now is applied from `t` + the action delay |
+| 3 | the tick period (s): 1/{rate_hz:g} |
+| 4 | 1 if your previous tick's command was applied, 0 if it was missed (held) |
+| 5 | how many ball sightings arrived at this tick (0 to {max_samples}) |
+| 6-11 | the six arm joint positions (rad), read at `t` |
+| 12-17 | the six joint velocities (rad/s) |
+| 18-23 | the six measured joint torques (N m); NaN where no reading |
+| 24, 25 | not used at this station (0) |
+| 26-31 | wrist force/torque: NaN at this station |
+| 32-39 | not used at this station (0) |
+| 40 + 6 i ... 45 + 6 i | sighting i (i < obs[5]): time captured, time arrived (s), x, y, z (m), the sighting's stated one-sigma (m) |
+
+### `cmd`: {cmd_len} floats, written by the reflex
+
+| index | field |
+|---|---|
+| 0-5 | joint position targets (rad) |
+| 6-11 | joint velocity targets (rad/s) |
+| 12-17 | feed-forward joint torques (N m), added on top of the arm's own gravity compensation |
+| 18 | gripper position target (the park command writes 0) |
+| 19 | gripper torque (0 at this station) |
+
+Each joint's drive then applies tau = kp (q_target - q) + kv (dq_target - dq) + tau_ff, with the arm's own gains,
+every control step. Nothing clamps, bounds or rate-limits your command: what you write is what the arm is asked to do.
+The arm's recorded torque ceilings are in the settings as reference data.
+
+**Status.** Return `0` with a new command in `cmd`. Anything else counts as a **missed tick**: a return of `1` (no
+new command), a negative return, an exception, or a non-finite number anywhere in `cmd`. On a missed tick the last
+applied command is held in full and the next `obs[4]` is 0. Before your first applied command the routine's own
+command stands. At this station more than {missed_pct:g} % missed ticks in a ball fails that ball, so return `0`
+every tick (write the hold command yourself when you want to hold).
+
+**Time.** Each `tick` call has {budget_ms} ms ({budget_pct:g} % of a tick). Calls are timed; more than
+{overrun_pct:g} % of the ticks in a ball over that time fails the ball. The robot's time does not run on while your
+code computes.
+
+**Action delay.** A command written at tick time `t` takes effect at `t` + the action delay, rounded up to the
+control step: {latencies}. The settings give that day's value (`action_latency_s`). A missed tick puts nothing in
+flight; the command in force stays.
+
+### The ball sightings
+
+The ball is seen by an overhead tracker: {trk_rate:g} sightings a second, each delivered {trk_lat_ms:g} ms after it was
+taken, {trk_sigma_mm:g} mm of noise (one sigma, each axis), about {trk_drop_pct:g} % of sightings lost, about
+{trk_out_pct:g} % far off (up to {trk_out_cm:g} cm away). Sightings arrive in arrival order, at most {max_samples} in
+one tick. Each is a position of the ball's centre in the **station frame** (metres): x forward from the arm base, y
+sideways, z up; the arm base is at (0, 0, {base_z:g}); the table top is at z = `table_z` ({table_z:g}), so a ball
+resting on the table has its centre at `table_z` + `ball_r` ({ball_r:g} m). No velocity is reported: estimate it from
+the sightings. The ball rolls without slipping and slows a little as it rolls.
+
+### The settings (`config_json`)
+
+| key | what it is |
+|---|---|
+{config_rows}
+
+### What fails a ball
+
+Each of these fails the ball it happens in, even if the ball ends up stopped in the band:
+
+- **Not stopped:** the ball is not at rest (under {rest_speed:g} m/s, its centre within {on_table_mm:g} mm of its
+  resting height) inside the band for {hold_s} s without a break, finished by {limit_s} s after it was set rolling. A
+  ball that drops more than {fell_mm:g} mm under its resting height for more than {fell_s:g} s (off the table) fails,
+  wherever it ends.
+- **Strike:** any arm link or finger touches anything fixed except the table top (the arm's base on its own bracket
+  excepted).
+- **Self-contact:** the arm touches itself (the two fingers of the jaw touching each other excepted; the hand
+  against link 5 at no more than {zp_n:g} N excepted).
+- **Joint range:** any joint more than {joint_tol:g} deg past its reference range ({joint_rows}; `joint_ref_rad` in
+  the settings gives the same ranges in radians).
+- **Fingertip force:** a fingertip pressing on the table harder than {force_down:g} N at any moment.
+- **Ball force:** the push between the ball and the arm, averaged over any {ball_win_ms:g} ms, over {force_down:g} N.
+- **Missed ticks** over {missed_pct:g} % of the ball's ticks, or **slow ticks** over {overrun_pct:g} % (above).
+
+The station checks these afterwards from what happened; nothing in the arm or the controller enforces them. Your
+reflex stays inside them by what it commands.
+<!-- /jane -->

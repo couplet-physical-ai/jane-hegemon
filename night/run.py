@@ -612,6 +612,18 @@ def touch_doc() -> dict | None:
     return TD.for_exam(exam)
 
 
+def dyn_doc() -> dict | None:
+    """L13 B9 (Amendment 20 + C8 (i)): night/dyndoc.py's README paragraph and reference/roll-stop.md (the roll-stop
+    reflex's public interface) for an exam with a roll-stop dynamics task; None for every other exam (the night
+    exactly as before)."""
+    try:
+        exam = exam_file()
+    except (OSError, ValueError):
+        return None
+    from night import dyndoc as DD
+    return DD.for_exam(exam)
+
+
 def hard_cap(rule: dict | None) -> bool:
     """D42: is the night's wall cap hard (exam `night.hard_cap`)? Lineages 1-2 (no rule) and a rule without it: no."""
     return bool((rule or {}).get("hard_cap"))
@@ -1076,6 +1088,11 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if tdoc:   # D99 note 4 (exam era >= 2): the wrist force reading's API (reference/touch.md) and its README paragraph
         brief += tdoc["readme"]
         for rel, text in tdoc["reference"].items():
+            w.text(rel, text)
+    ddoc = dyn_doc()
+    if ddoc:   # L13 B9 (exam dynamics block with a roll-stop task): the reflex interface and its README paragraph
+        brief += ddoc["readme"]
+        for rel, text in ddoc["reference"].items():
             w.text(rel, text)
     w.text("README.md", brief)
     if clock:   # night.clock_lines: the night's deadline (the hard cap's) and zone written into the client

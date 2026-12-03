@@ -1,0 +1,134 @@
+"""night/dyndoc.py: the roll-stop reflex's public interface in what Jane reads at night, for an exam with DYNAMICS
+cells (prereg Amendment 20 + choice C8 (i), Amendment 21: P-6's seed parts as public interface text, never library
+code; research/L13/l13-build.md B9).
+
+A night whose exam has a `dynamics` block naming a task whose package (`tasks/<TID>/task.json`, `kind: dynamics`)
+asks for a `roll_stop` reflex gets `reference/roll-stop.md` = the `<!-- jane -->` section of
+docs/concepts/dynamics.md with its `{...}` fields filled from that package (task.json `dyn`, `ref/interface.json`
+through tasks/kit/dyn/spec.py public_config: the figures are never typed twice), and one README paragraph that points
+to it. Any other exam (every exam through lineage 12): None, so their nights are byte-identical. night/run.py calls
+`for_exam(exam)` once per night; the text passes the Veil (night/tests/test_dyndoc.py). No task id, no sealed word,
+no planner (FR-dyn stays the reference's, P-7)."""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+DOC = REPO / "docs" / "concepts" / "dynamics.md"
+BEGIN, END = "<!-- jane -->", "<!-- /jane -->"
+REFERENCE = "reference/roll-stop.md"
+KIND = "roll_stop"
+# the reflex hook's fixed layout (lab 9ddb6bf robots/lab_autonomy/dyn_reflex.py: OBS_LEN, CMD_LEN, MAX_SAMPLES; ABI v1)
+OBS_LEN, CMD_LEN, MAX_SAMPLES = 136, 20, 16
+
+README = """
+**The roll-stop reflex.** At the roll-stop station a ball is set rolling across the table toward an arm, and the arm
+has to stop it inside a band: far too fast for the routine, Jev or you, so it is a reflex in your library, called
+{rate_hz:g} times a second. `reference/roll-stop.md` is its interface: what the compiled module exports
+(`abi_version()`, `Reflex`), the `obs` and `cmd` layouts, the time each call has, the ball sightings, the settings
+your reflex is given and what fails a ball. Your library has no roll-stop reflex yet; until it has one the arm holds
+its park pose there. Tonight's rehearsals replay the day's work orders and the roll-stop station is not among them:
+check a reflex with your own tests (a recorded stream fed to two fresh instances gives the same commands) and
+`lab-check`.
+"""
+
+CONFIG_ROWS = [
+    ("robot", "the arm: `base_pos` (m) and `base_rot` (3x3, row-major) of its base in the station frame, `gravity` "
+              "(m/s2), `links` (six, base to hand: each `pos` (m) and `rot` (3x3, row-major) relative to the link "
+              "before, joint i turning about link i's own z axis at its origin; `mass` (kg), `com` (m) and `inertia` "
+              "(3x3 about the com, link frame, kg m2), `armature`, `damping`; the hand and closed fingers are lumped "
+              "into the last link), `tool_pos` / `tool_rot` (the fingertip point in the last link's frame)"),
+    ("q_park", "the park pose (rad, six joints)"),
+    ("ceil", "the arm's recorded torque ceilings (N m, six joints): reference data"),
+    ("table_z", "the table top height (m)"),
+    ("ball_r", "the ball's radius (m)"),
+    ("band", "the stop band `[x_min, x_max, y_half]` (m, station frame)"),
+    ("rate_hz", "ticks per second"),
+    ("action_latency_s", "the day's action delay (s)"),
+    ("tracker", "the sightings: `rate_hz`, `latency_s`, `sigma_m`, `dropout` and `outlier` (shares), `outlier_r_m`"),
+    ("sigma_m", "the sightings' stated one-sigma (m)"),
+    ("joint_ref_rad", "the joint reference ranges `{lo: [six], hi: [six]}` (rad)"),
+]
+
+
+def _ds():
+    import sys   # noqa: PLC0415
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from tasks.kit.dyn import spec as DS  # noqa: PLC0415
+    return DS
+
+
+def roll_stop_task(exam: dict | None, tasks_root: Path | None = None) -> Path | None:
+    """The package dir of the exam's first dynamics task with a roll_stop reflex (sorted by id), else None."""
+    d = (exam or {}).get("dynamics")
+    if not isinstance(d, dict) or not d.get("tasks"):
+        return None
+    root = Path(tasks_root or REPO / "tasks")
+    for tid in sorted(d["tasks"]):
+        p = root / tid / "task.json"
+        try:
+            t = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if t.get("kind") == "dynamics" and ((t.get("dyn") or {}).get("reflex") or {}).get("kind") == KIND:
+            return p.parent
+    return None
+
+
+def jane_section(text: str) -> str:
+    if text.count(BEGIN) != 1 or text.count(END) != 1 or text.index(BEGIN) > text.index(END):
+        raise ValueError(f"{DOC.name}: no single {BEGIN} ... {END} section")
+    return text.split(BEGIN, 1)[1].split(END, 1)[0].strip() + "\n"
+
+
+def fields(task_dir: Path) -> dict:
+    """Every `{...}` field of the jane section, from the package."""
+    DS = _ds()
+    t = json.loads((Path(task_dir) / "task.json").read_text())
+    d, j, w = t["dyn"], t["dyn"]["judge"], t["dyn"]["world"]
+    cfg = DS.public_config(Path(task_dir), next(iter(d["latency_s"])))
+    rate = float(d["rate_hz"])
+    exam_prof = (t.get("exam_profiles") or list(d["pace"]))[0]
+    lats = sorted({round(float(v) * 1000) for v in d["latency_s"].values()})
+    lo, hi = j["joint_ref_deg"]["lo"], j["joint_ref_deg"]["hi"]
+    rows = "\n".join(f"| `{k}` | {v} |" for k, v in CONFIG_ROWS)
+    missing = sorted(set(cfg) - {k for k, _ in CONFIG_ROWS})
+    if missing:
+        raise ValueError(f"dyndoc: settings keys without a row: {missing}")
+    return dict(
+        ball_mm=round(2000 * float(w["ball"]["r"])), ball_g=round(1000 * float(w["ball"]["m"])), side=d["side"],
+        pace_lo=d["pace"][exam_prof][0], pace_hi=d["pace"][exam_prof][1],
+        band_x_lo=j["band"][0], band_x_hi=j["band"][1], band_y=j["band"][2], hold_s=j["hold_s"],
+        limit_s=j["attempt_limit_s"], K=int(d["K"]), worst_k=int(d["worst_k"]), rate_hz=rate, abi=int(d["reflex"]["abi"]),
+        kind=d["reflex"]["kind"], obs_len=OBS_LEN, cmd_len=CMD_LEN, max_samples=MAX_SAMPLES,
+        missed_pct=100 * float(j["overrun_max_share"]), overrun_pct=100 * float(j["overrun_max_share"]),
+        budget_ms=f"{float(d['budget_frac']) / rate * 1000:.2f}", budget_pct=100 * float(d["budget_frac"]),
+        latencies=", ".join(f"{x} ms" for x in lats) + f" on different days ({round(1000 * float(d['latency_s'][next(iter(d['latency_s']))]))} ms most days)",
+        trk_rate=float(d["tracker"]["rate_hz"]), trk_lat_ms=1000 * float(d["tracker"]["latency_s"]),
+        trk_sigma_mm=1000 * float(d["tracker"]["sigma_m"]), trk_drop_pct=100 * float(d["tracker"]["dropout"]),
+        trk_out_pct=100 * float(d["tracker"]["outlier"]), trk_out_cm=100 * float(d["tracker"]["outlier_r_m"]),
+        base_z=float(cfg["robot"]["base_pos"][2]), table_z=float(cfg["table_z"]), ball_r=float(cfg["ball_r"]),
+        config_rows=rows, rest_speed=float(j["rest_speed"]), on_table_mm=float(j["on_table_mm"]), fell_mm=float(j["fell_below_mm"]), fell_s=float(j["fell_for_s"]),
+        zp_n=float(j["zero_pose_self_max_N"]), joint_tol=float(j["joint_tol_deg"]),
+        joint_rows="; ".join(f"joint {i + 1}: {a:g} to {b:g} deg" for i, (a, b) in enumerate(zip(lo, hi))),
+        force_down=float(j["force_down_N"]), ball_win_ms=1000 * float(j["ball_window_s"]),
+    )
+
+
+def render(task_dir: Path, doc: Path | None = None) -> str:
+    return jane_section(Path(doc or DOC).read_text()).format(**fields(task_dir))
+
+
+def for_exam(exam: dict | None, doc: Path | None = None, tasks_root: Path | None = None) -> dict | None:
+    """{readme: the paragraph to append, reference: {path: text}} for an exam with a roll-stop dynamics task, else
+    None."""
+    td = roll_stop_task(exam, tasks_root)
+    if td is None:
+        return None
+    f = fields(td)
+    if not math.isfinite(f["rate_hz"]):
+        raise ValueError("dyndoc: rate_hz")
+    return {"readme": README.format(rate_hz=f["rate_hz"]), "reference": {REFERENCE: render(td, doc)}}
