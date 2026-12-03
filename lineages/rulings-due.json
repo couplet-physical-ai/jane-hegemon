@@ -3226,15 +3226,15 @@
    "what": "the exam's lab_commit is the named tree physical-ai-lab world-l12-named cd693aa (ftfix + p4fix + peak + flagrule)",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json lab_commit --eq '\"83bd936\"'",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json lab_commit --eq '\"83bd936\"'",
     "expect": {
      "rc": 0
     }
    },
    "status": {
     "as_of": 12,
-    "state": "met (candidate)",
-    "evidence": "scratch/jh-l12-exam/lineage-12.candidate.json lab_commit cd693aa; conformance lab rows OK (exam.md s3c)"
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: met (candidate); scratch/jh-l12-exam/lineage-12.candidate.json lab_commit cd693aa; conformance lab rows OK (exam.md s3c)"
    },
    "signed": null,
    "added": {
@@ -3246,6 +3246,11 @@
      "by": "Hegemon",
      "at": "2026-11-29",
      "why": "overseer ruling ~18:05Z Nov 29 (live wrist guard): the named tree cd693aa plus the read-out-only wrist guard = physical-ai-lab world-l12-guarded 83bd936 (descendant of cd693aa, physics bit-identical in 9 A/B pairs; l12-world/wristguard.md); world labs cd693aa,83bd936"
+    },
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
     }
    ]
   },
@@ -3441,21 +3446,28 @@
    "what": "the exam's _doc says P4a's strict / station metric stays in the secondary gate but is inert while it reads false in both arms, printed beside the no-robot baseline",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 10 grep -q 'is inert while it reads false in both arms' pack/exams/lineage-$N.json",
+    "cmd": "timeout 10 grep -q 'is inert while it reads false in both arms' pack/exams/lineage-12.json",
     "expect": {
      "rc": 0
     }
    },
    "status": {
     "as_of": 12,
-    "state": "met (l12_keys.py 10:40Z wording)",
-    "evidence": "scratch/gap/l12_keys.py (10:40Z) writes the inert sentence; the 10:38Z candidate still says report-only"
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: met (l12_keys.py 10:40Z wording); scratch/gap/l12_keys.py (10:40Z) writes the inert sentence; the 10:38Z candidate still says report-only"
    },
    "signed": null,
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
-   }
+   },
+   "amended": [
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
+   ]
   },
   {
    "id": "L12N-propwatch",
@@ -3782,21 +3794,28 @@
    "what": "the exam's night.resume_once.min_last_wins 7",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json night.resume_once.min_last_wins --eq 7",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json night.resume_once.min_last_wins --eq 7",
     "expect": {
      "rc": 0
     }
    },
    "status": {
     "as_of": 12,
-    "state": "ruled; exam not written",
-    "evidence": "keys-ruled.l12.json resume_min_last_wins 7; candidate 5; recorded in D134 (604ed92a)"
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: ruled; exam not written; keys-ruled.l12.json resume_min_last_wins 7; candidate 5; recorded in D134 (604ed92a)"
    },
    "signed": null,
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
-   }
+   },
+   "amended": [
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
+   ]
   },
   {
    "id": "O1040-4",
@@ -3815,15 +3834,15 @@
    "what": "the exam keeps era2_step {n 4, end_after_gen 1}: lineage 12 = generation 0 + generation 1 (the force bet against the null), the sealed final if generation 1 promotes (D119 addendum (c))",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json era2_step --eq '{\"n\": 4, \"end_after_gen\": 1}'",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json era2_step --eq '{\"n\": 4, \"end_after_gen\": 1}'",
     "expect": {
      "rc": 0
     }
    },
    "status": {
     "as_of": 12,
-    "state": "ruled (D134 item 4); exam not written",
-    "evidence": "keys-ruled.l12.json era2_step {n 4, end_after_gen 1}; l12_keys.py keeps it on the plan-only exam (jh-l12-signprep simulated exam)"
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: ruled (D134 item 4); exam not written; keys-ruled.l12.json era2_step {n 4, end_after_gen 1}; l12_keys.py keeps it on the plan-only exam (jh-l12-signprep simulated exam)"
    },
    "signed": null,
    "added": {
@@ -3832,6 +3851,13 @@
    },
    "also_quotes": [
     "The first ruling (~10:40Z) dropped the key so lineage 12 would run to a plateau of 3 (D99: \"from lineage 11 on, lineages run normally\")."
+   ],
+   "amended": [
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
    ]
   },
   {
@@ -3882,21 +3908,28 @@
    "what": "the exam's gpu_kinds.salt \"lineage-12\"",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json gpu_kinds.salt --eq '\"lineage-12\"'",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json gpu_kinds.salt --eq '\"lineage-12\"'",
     "expect": {
      "rc": 0
     }
    },
    "status": {
     "as_of": 12,
-    "state": "ruled; exam not written",
-    "evidence": "keys-ruled.l12.json gpu_salt lineage-12; candidate lineage-11; recorded in D134 (604ed92a)"
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: ruled; exam not written; keys-ruled.l12.json gpu_salt lineage-12; candidate lineage-11; recorded in D134 (604ed92a)"
    },
    "signed": null,
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
-   }
+   },
+   "amended": [
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
+   ]
   },
   {
    "id": "O1040-7",
@@ -3914,7 +3947,7 @@
    "what": "no saturated known task is sent to the reserve: every known (graduated) task of lineage 11's exam is a graduated task of lineage 12's exam and none is in era2.reserve",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 30 python3 -c \"import json,sys; a=json.load(open('pack/exams/lineage-11.json'))['graduated']['tasks']; b=json.load(open('pack/exams/lineage-$N.json')); g=b['graduated']['tasks']; r=(b.get('era2') or {}).get('reserve') or {}; bad=[t for t in a if t not in g or t in r]; print('lineage 11 known tasks kept:', len(a)-len(bad), 'of', len(a)); sys.exit(1 if bad else 0)\"",
+    "cmd": "timeout 30 python3 -c \"import json,sys; a=json.load(open('pack/exams/lineage-11.json'))['graduated']['tasks']; b=json.load(open('pack/exams/lineage-12.json')); g=b['graduated']['tasks']; r=(b.get('era2') or {}).get('reserve') or {}; bad=[t for t in a if t not in g or t in r]; print('lineage 11 known tasks kept:', len(a)-len(bad), 'of', len(a)); sys.exit(1 if bad else 0)\"",
     "expect": {
      "rc": 0
     }
@@ -3922,7 +3955,7 @@
    "status": {
     "as_of": 12,
     "state": "met",
-    "evidence": "post-boundary exam: all lineage 11 known tasks kept as graduated, none in era2.reserve (the reserve's one new entry is a D99 known-cap rotation of a lineage-11 first-time graduate)"
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: met; post-boundary exam: all lineage 11 known tasks kept as graduated, none in era2.reserve (the reserve's one new entry is a D99 known-cap rotation of a lineage-11 first-time graduate)"
    },
    "signed": null,
    "added": {
@@ -3935,6 +3968,11 @@
      "by": "Hegemon",
      "at": "2026-11-30",
      "why": "proof re-targeted to the ruling (post-boundary reserve merge); see proof_note"
+    },
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
     }
    ]
   },
