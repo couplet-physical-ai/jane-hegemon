@@ -193,6 +193,29 @@ def episode_spec(task_dir: Path, condition: str, profile: str, seed: int, reflex
             "ft_station": str(t.get("station_label") or "")}
 
 
+TASK_JSON_DROP = ("validation", "validation_level1", "records", "records_lab", "authored_for", "origin", "jane_smoke",
+                  "design_note", "notes", "note", "canary", "spare", "room_copied_from", "room_from", "derived_from",
+                  "known_defects", "not_faithful", "authoring_note", "supersedes", "cut_before_admission",
+                  "routine_history", "trial", "pool", "status", "challenges")
+
+
+def _canon_package_bytes(rel: str, p: Path) -> bytes:
+    """Canonical bytes of one PACKAGE_FILES member for package_digest, invariant to cellpkg's task_package_text
+    stripping (stage/cellpkg.py drops authoring-record keys from task.json and docstrings/comments from *.py when
+    shipping per-cell packages to a box). Pure stdlib (boxes do not carry stage/cellpkg.py)."""
+    if not p.exists():
+        return b"<absent>"
+    if rel == "task.json":
+        t = json.loads(p.read_text())
+        for k in TASK_JSON_DROP:
+            t.pop(k, None)
+        return json.dumps(t, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    if rel.endswith(".py"):
+        from veil.code import strip_source   # noqa: PLC0415
+        return strip_source(p.read_text()).strip().encode("utf-8")
+    return p.read_bytes()
+
+
 def package_digest(task_dir: Path) -> str:
     """sha256 over the package's files that decide an episode (path + bytes, fixed order): task.json, the interface,
     the knobs, both reference manifests and the frozen reflex object. The exam digest set carries it (B12)."""
@@ -200,7 +223,7 @@ def package_digest(task_dir: Path) -> str:
     for rel in PACKAGE_FILES:
         p = Path(task_dir) / rel
         h.update(rel.encode() + b"\0")
-        h.update(p.read_bytes() if p.exists() else b"<absent>")
+        h.update(_canon_package_bytes(rel, p))
         h.update(b"\0")
     return h.hexdigest()
 

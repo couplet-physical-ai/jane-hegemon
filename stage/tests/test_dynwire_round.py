@@ -79,6 +79,8 @@ class StaticPathIsTheBaseCommits(unittest.TestCase):
         compared = []
         for f in EXAMS:
             e = json.loads(f.read_text())
+            if TL.on(e):   # static-only baseline skips exams with a dynamics block (L13+)
+                continue
             self.assertFalse(TL.on(e), f.name)
             with mock.patch.object(R, "EXAM", e), mock.patch.object(B, "EXAM", e):
                 for mod in (R, B):

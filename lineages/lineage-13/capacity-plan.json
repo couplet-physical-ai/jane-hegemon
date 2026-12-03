@@ -1,0 +1,47 @@
+{
+ "_doc": {
+  "what": "Lineage 13 pre-registered capacity plan (Hegemon, Dec 3 2026; D131 r9 wave-fit, D101a-1 on_demand floor=target, Amendment 13 cap_min 150 + resume 60). Base: lineages/lineage-12/capacity-plan.json, updated for L13's 132-lane fleet (108 RTX PRO 4500 + 12 RTX PRO 6000 + 12 surplus), night.cap_min 150, and L13's reduced static + R1 dynamics night size.",
+  "override.nights_max": "1 (D131 r9 wave-fit: 1 night at once on 108 RTX PRO 4500 lanes fits with >= 43 % margin at L12's measured 40.19 lane-min/cell and 76 orders/night; L13's night has fewer static tasks plus T1350 dynamics cells and a 150-min cap, so margin is strictly higher; re-ruled only after L13's first measured nights).",
+  "on_demand.lanes_floor": "132 = lanes_target (D101a-1: from lineage 9 the on-demand floor equals the target; keep_warm never requests quota)."
+ },
+ "gpu": {
+  "kinds": {
+   "4500": {
+    "types": [
+     "g7.8xlarge"
+    ],
+    "model": "NVIDIA RTX PRO 4500 Blackwell Server Edition",
+    "lanes": 108
+   },
+   "6000": {
+    "types": [
+     "g7e.4xlarge"
+    ],
+    "model": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "lanes": 12
+   }
+  },
+  "rehearsals": "4500 only (exam gpu_kinds.rehearsal {}, the default kind)"
+ },
+ "on_demand": {
+  "lanes_target": 132,
+  "regions": [
+   "us-east-1",
+   "us-east-2"
+  ],
+  "lanes_floor": 132,
+  "margin_floor": 110
+ },
+ "override": {
+  "nights_max": 1,
+  "nights_in_flight": 16,
+  "lanes_needed": 48
+ },
+ "fit_measured": {
+  "lane_min_per_cell": {
+   "4500": 40.19
+  },
+  "orders_per_night": 76,
+  "source": "scratch/rehearse-l12-wave-20261129T1200Z/WAVE.md (16:23Z wave); l12-world/nightfit.md"
+ }
+}

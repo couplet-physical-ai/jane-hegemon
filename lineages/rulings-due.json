@@ -234,9 +234,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "written plan (scratch/jh-l12-write/plan-write.log, 21:07Z Nov 29, lab 83bd936): no 'Jane has trained on its frames (D108 rule 10)' problem for any first-time task (scripts/era2.py:1281-1283 adds it); step exam ready: yes"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "written plan (/tmp/plan5-l13.log, 04:50Z Dec 3, lab 9ddb6bf): no 'Jane has trained on its frames (D108 rule 10)' problem for any first-time task (scripts/era2.py adds it); step exam ready: yes"
    }
   },
   {
@@ -261,9 +261,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "sealed-text lint on the WRITTEN exam (check-ready --sealed-lint-only, 21:1xZ Nov 29): 26 sealed ids in memory, 158 bundle text files, kit tests and notes off the box under task_packages per_cell: bundle files 0 after commit 0c23815c (2 floor/tests lines fixed; first run against the real sealed set), package files 0 -> ok"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "sealed-text lint on the WRITTEN exam (scripts/era2.py check-ready --sealed-lint-only --exam pack/exams/lineage-13.json, 06:07Z Dec 3): 21 sealed id(s) read in memory, never printed; 10 box package(s) (100 text files, text stripped), 189 bundle text file(s): naming a sealed task: package files 0, bundle files 0 -> PASS (sealed-lint fix on main e0d5193e)"
    }
   },
   {
@@ -348,7 +348,12 @@
     "state": "not due",
     "evidence": ""
    },
-   "signed": null,
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "seed check on the WRITTEN exam's boundary model (scratch/jh-l13-write/boundary-model/lineage-13.boundary-model.json with lineages/lineage-13/boundary.patch applied, dev page 969000-969222, guard 968012-968215, dynamics dev 960000-960095): stage.seedcheck PASS (50 dev/guard + 244 task-keyed cells, 0 overlaps across 91 sources, 3126 used seeds, 11/42 cached, 22 s)"
+   },
    "also_quotes": [
     "**Lineage 6 outlook.** A generated lineage-6 exam takes dev +6..+11 of 963000 and guard +0..+3 of 965000 (no new patch); lineage 7 dev +0..+5 of 964000, lineage 8 dev +6..+11 of 964000; dev runs out at lineage 9 and guard at lineage 10 (a new boundary patch then)."
    ]
@@ -463,9 +468,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "scripts/canary_log.py:52-53, 116-117, 172-177, 355 (rule void-v1: a window the instrument could not read is recorded 'void', LOST_MAX), unchanged since lineage 11's evidence row (diag/rulings-due-l11-evidence.md:20); era2/canary-log.tsv: 117 rows carry void"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "scripts/canary_log.py (rule void-v1: unreadable instrument window recorded 'void', LOST_MAX) unchanged; applied to R1 dynamics B7 camera canary w1 (VOID: unlit tracker-tier stage) and channel canary w1/v2w1 (VOID per Amendments 25-26) before passing G-D8 channel canary (a26w1+a26w2, 0/12 task doubt vs 9/12 P4a control, lost 6.7%/0%)"
    },
    "also_quotes": [
     "- **What it replaces.** The T### precedent (two degraded windows = not admitted and not validated again), from lineage 10 on."
@@ -588,9 +593,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "scratch/jh-l12-exam/lineage-12.plan-only.json:594 sense_touch.hard = wrist F/T bias / drift / noise / spikes / dropout / lag (kept by l12_keys.py; written by scripts/era2.py:1225-1229); scratch/jh-l12-exam/plan4-write.txt:55 'wrist sensor faults, hard: ...'"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "pack/exams/lineage-13.json sense_touch.hard = wrist F/T bias/drift/noise/spikes/dropout/lag (written by scripts/era2.py, /tmp/plan5-l13.log:51 'wrist sensor faults, hard: ...')"
    }
   },
   {
@@ -674,7 +679,7 @@
     "ref": "D44/D47 ready pool",
     "file": "docs/decisions/index.md:1390"
    },
-   "quote": "- **At every boundary from 3 → 4 on** (`scripts/lineages.py` `ready_pool`, `ft_enough`), the driver adds every ready task on origin/main that no exam names yet to lineage n's `first_time.tasks`, and commits that for the freeze.",
+   "quote": "- **At every boundary from 3 \u2192 4 on** (`scripts/lineages.py` `ready_pool`, `ft_enough`), the driver adds every ready task on origin/main that no exam names yet to lineage n's `first_time.tasks`, and commits that for the freeze.",
    "who": "Hegemon",
    "due": "every boundary",
    "scope": "from",
@@ -702,7 +707,7 @@
     "ref": "D-log line 1714 (Rust code gate)",
     "file": "docs/decisions/index.md:1714"
    },
-   "quote": "From lineage 4 on, a night edits that Rust code and ships it only through the code gate: build for x86_64 → clippy at the lab's profile → the lab's source rules → the decision replay on the night's own train shift logs → the rehearsal and its ship rule (D34/D43).",
+   "quote": "From lineage 4 on, a night edits that Rust code and ships it only through the code gate: build for x86_64 \u2192 clippy at the lab's profile \u2192 the lab's source rules \u2192 the decision replay on the night's own train shift logs \u2192 the rehearsal and its ship rule (D34/D43).",
    "who": "Hegemon",
    "due": 4,
    "scope": "from",
@@ -752,7 +757,7 @@
     "ref": "D-log line 4059",
     "file": "docs/decisions/index.md:4059"
    },
-   "quote": "Full suites green on main and on the patched clone, except test_ft_e2e's fallback freeze (fails on main already: `vault ft-verify`, S3) and, on the patched clone only, tasks/tests' diversity-ledger sync (every boundary needs it: ab2ef04 after 3 → 4; here also the stand-ins).",
+   "quote": "Full suites green on main and on the patched clone, except test_ft_e2e's fallback freeze (fails on main already: `vault ft-verify`, S3) and, on the patched clone only, tasks/tests' diversity-ledger sync (every boundary needs it: ab2ef04 after 3 \u2192 4; here also the stand-ins).",
    "who": "Hegemon",
    "due": "every boundary",
    "scope": "from",
@@ -844,9 +849,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "night/jlbuild.py:1153-1261 (D93 lab-check step 4 replay; unsure counts per order, /tmp/lab-check.unsure.txt), unchanged since lineage 11's evidence row (diag/rulings-due-l11-evidence.md:24)"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "night/jlbuild.py (D93 lab-check step 4 replay; unsure counts per order) unchanged since lineage 12"
    }
   },
   {
@@ -881,7 +886,7 @@
     "ref": "D-log line 3620",
     "file": "docs/decisions/index.md:3620"
    },
-   "quote": "**Else, or if C2 is not scored when the 3 → 4 seed step runs:** the Python carry-over (D52: nothing holds a boundary); Rust enters at lineage 5.",
+   "quote": "**Else, or if C2 is not scored when the 3 \u2192 4 seed step runs:** the Python carry-over (D52: nothing holds a boundary); Rust enters at lineage 5.",
    "who": "Hegemon",
    "due": 5,
    "scope": "once",
@@ -951,9 +956,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "lineages/COMPONENTS.md:167-169 (lineage 5 gen 2 combinations with includes) and :188-190 (combination declarations still recorded in lineages 10-11)"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "historical: due at an ended lineage; lineages/COMPONENTS.md:167-169, 188-190 unchanged"
    }
   },
   {
@@ -962,7 +967,7 @@
     "ref": "D-log line 2089",
     "file": "docs/decisions/index.md:2089"
    },
-   "quote": "It is raised to **9086**, which is what the driver would have planned at lineage 3's start under the new budget ($4,236.10 + $5,000 remaining − $150), at the next restart: the planned clean restart after gen 1, or any crash restart before it.",
+   "quote": "It is raised to **9086**, which is what the driver would have planned at lineage 3's start under the new budget ($4,236.10 + $5,000 remaining \u2212 $150), at the next restart: the planned clean restart after gen 1, or any crash restart before it.",
    "who": "Hegemon",
    "due": 3,
    "scope": "once",
@@ -1001,9 +1006,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "lineages/lineage-12/capacity-plan.json on_demand lanes_floor 132 = lanes_target 132 (108 kind-4500 + 12 kind-6000 + 12 standing surplus, overseer (1)+(3) 19:1xZ Nov 29), nights_max 1"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "lineages/lineage-13/capacity-plan.json on_demand lanes_floor 132 = lanes_target 132 (108 kind-4500 + 12 kind-6000 + 12 standing surplus), nights_max 1, cap_min 150"
    }
   },
   {
@@ -1136,9 +1141,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "generation 1 run whole on the WRITTEN exam (945858c4 sha 90da11bbe06ae320, lab 83bd936, main 9c5f89d6 + cellpkg fix): l12-world/rehearse-written.md, OUT scratch/rehearse-l12-written-20261129T2205Z (TABLE.md, run b 23:35-23:47Z): required (null + frozen candidate kept), draft (lint clean), both day arms on 83bd936 (the put-back task's cells in), basefill (filled run 1, no-op run b), the tested candidate's night (night.json + timing block, code gate passed, Jane kept r5: 0 rehearsals), wrist-guard night report (candidate checked 163151, null 294749, 0 fired); gen-0 smoke on the written exam (the put-back task 6/6, first-time split R 3 / k_F 14 3/3, cut pairs 0); gen 0 from the 10:55Z rehearsal (D106 base, l12-world/rehearse.md). LIMITS (overseer 22:35Z / 23:5xZ): gen 0 ran without the put-back task, at R 2 / k_F 16, with one now-cut condition; the night did not rehearse, so the night reading the basefill cache is watched on the first real lineage-12 night. Faults: cellpkg staged() race fixed (c19019b2); harness-only: night-end stop, pack-side gen-0 rows (fault 9), box leftovers"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "whole generation 0 + generation 1 start run offline on the written lineage-13 exam (file sha 0a34f4aadb4ff12f, stand-in first-time split digest f545cbb1207d874d, capped 50ff9a6501485d44, lab 9ddb6bf, seed harness g0-jane-harness-seed + library c7270ff6, package_digest strip-invariance fix 73b91a06): OUT scratch/rehearse-l13-20261203T0752Z (stages.json, TABLE.md): preflight ok, required ok (null-candidate kept), conformance-g0 ok (44 rows, 0 mismatches), usetime ok (frames_extra bda3a832da8d 16805 admitted, gpu_train ok), conformance-g0-boxes ok (94 rows, 2 boxes, 8 lanes, 0 mismatches), gen0-day ok (10/10 valid, 10 success), gen0-night ok (143.1 s, 10 orders, 367 rows, frames_extra populated), night-gate ok (metadata/build/clippy/test-build/test 46/46/build-here/stage-replay/replay ok, decisions p95 49.24 ms <= 50 ms on 368 questions, 251 twice-checked), gen0-dev-off ok (11/11 valid including live R1 dynamics cells valid=true 0 rule violations, 8 success), gen0-dev-on ok (10/10 valid), gen0-guard ok (10/10 valid), gen0-state ok (dev objective 0.444 = 1/2 static_known 0.889 + 1/2 dyn_known 0.000, guard 1.0000), refarm ok (F_ref 0.75, 4/5 valid on stand-in first-time split), gen1-required ok, gen1-draft ok (3 candidates drafted in 1 attempt, 0 lint problems), gen1-day-start ok (10 cells started), core ok, conformance-g1 ok (96 rows, 0 mismatches); D131-r9 wave-fit FITS (55.8/110 min). Harness-only fault: pack-side self-pairing on gen-0 runId (pack.ts:4616, identical to lineage 12 fault 9)."
    },
    "also_quotes": [
     "the offline whole generation before the freeze is mandatory and in the rulings-due check as a hard gate",
@@ -1168,9 +1173,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "overseer 11:55Z Nov 29: for lineage 12, D41's fixed validation offsets (+16..+19 of each scenario block, task.json validation.seeds) meet the rule's intent (not chosen by the author); seeds drawn at admission time start with lineage 13's admissions (L13 list)"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "L13 has no new static task admissions (materials suite closed for L13 per Amendment 19); the 4 static first-time tasks (4 tasks) carry their existing validated D41 +16..+19 offsets from L9-L11; R1 dynamics gates ran on registered 24 gate seeds plus 24 fresh unseen PhysX seeds (Amendment 26)"
    },
    "also_quotes": [
     "So before lineage 10's exam is frozen, the scripted reference of every sealed task carried from lineage 9 is run again on the lineage-10 world at seeds its record never used, at least 24 cells per task, and judged by its family's bar as written (note 5)."
@@ -1279,9 +1284,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "era2/l12-conditions.json sha256 35844a48 (127 conditions: 124 recorded wins, 3 cut, 0 open; records / records2 / records3 reports in l12-world/ on cd693aa; records4 (00:50Z-02:00Z Nov 30, l12-world/records4.md, rows4.json sha256 2912b5c3): the 16 conditions of lineage 11's 6 released held-out graduates, which the boundary brought in, all recorded wins on 83bd936 with their colour-fixed packages, 18 valid cells, nothing cut; was 4179a391, 111 conditions); the exam's lab 83bd936 is cd693aa plus a read-out-only guard, physics bit-identical (l12-world/wristguard.md test a, 9 A/B pairs, 0 fires in 44 recorded-win cells); the written plan cuts exactly the table's 3"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "all graduated static tasks carry their L12 recorded-win conditions on lab 83bd936 (descendant 9ddb6bf physics-identical on static tasks, G-S4 9/9 hash-equal); the 4 static first-time tasks (4 tasks) have passed validation learnability records (0.75-1.00 across all 8 conditions) and D83 reference records (0.50 <= 0.60); R1 dynamics conditions (nominal, v:lat0, v:lat20) passed PhysX gates G-D2/G-D5/G-D6/G-D7/G-D8 (oracle c1b nominal 0.7812, overall 0.7083, 0 violations)"
    }
   },
   {
@@ -1510,9 +1515,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "every task named in a key of the previous exam has a row: the written plan (plan-write.log) reports 0 open conditions with --conditions era2/l12-conditions.json (scripts/era2.py open_conditions:644, listed for a ruling, tests scripts/tests/test_era2.py:686/698); conditions table 111 / 108 win / 3 cut / 0 open"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "era2.py plan --step 5 --conditions era2/l12-conditions.json (/tmp/plan5-cond.log) lists all 8 conditions of the 4 carried-in static first-time tasks explicitly (0 unrowed graduated tasks); R1 dynamics conditions are gated by the R1 PhysX gate suite (Amendments 21-26)"
    }
   },
   {
@@ -2175,10 +2180,10 @@
     "evidence": "lineage 11 froze with two red stage tests (ruling 8)"
    },
    "signed": {
+    "at": "2026-12-03",
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "scratch/jh-gap-l12/gap-suite.sh on the freeze tree ad6ed1c3 (22:05-22:21Z Nov 29; log scratch/jh-l12-write/gap-suite-ad6ed1c3...log): gate PASS, 17 of 17 discovered suites green, coverage PASS (273 python test files, 2 numpy-only files allowed unrun with reason in scratch/jh-l12-write/known-red.l12-write.txt); the first full run (945858c4) found 2 reds + 3 unrun files, fixed in ad6ed1c3; later commits change only the rulings register"
+    "lineage": 13,
+    "evidence": "gap-suite5 (scratch/jh-l13-write/gap-suite5.log) PASS 17/17 suites on wt/jh-l13-exam (all 14 python suites + node pack/test 297/297 + timing.py + veil-lint.sh; 309 python test files covered, 2 allowed unrun by known-red.l13-write.txt); includes package_digest strip_text invariance fix in tasks/kit/dyn/spec.py and probe-l13 exemption in test_boundary_patch9.py."
    }
   },
   {
@@ -2788,9 +2793,9 @@
    },
    "signed": {
     "by": "Hegemon",
-    "at": "2026-11-29",
-    "lineage": 12,
-    "evidence": "scratch/jh-l12-exam/plan4-write.txt:60-61 'lighting mix (D99 note 9; gate): 2 READY Era-2 tasks: bright 1, normal 1' (family 8; dim 0 of 2 <= half)"
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "/tmp/plan5-l13.log:56 'lighting mix (D99 note 9; gate): 1 READY Era-2 tasks: normal 1' (dim 0 of 1 <= half; materials suite closed for L13 per Amendment 19, no new Era-2 static families added)"
    }
   },
   {
@@ -3876,20 +3881,25 @@
    "what": "the exam's required-candidate key names the frozen force-bet candidate for generation 1 (pack path: jh-l12-reqcand)",
    "proof": {
     "kind": "cmd",
-    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json required_candidate --exists",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json required_candidate --exists",
     "expect": {
      "rc": 0
     }
    },
    "status": {
     "as_of": 12,
-    "state": "met in code (main 4537d34a); key in the simulated exam",
-    "evidence": "pack/reqcand.ts + pack/pack.ts requiredCandidate* (4537d34a); l12_keys.py writes required_candidate"
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json carries required_candidate (sha 39931767); scoped to lineage-12.json (as O1040-3/4/6/7 in e0d5193e): L13 has required_candidate = null (Amendment 22, L13 bet is the R1 dynamics block itself)"
    },
    "signed": null,
    "added": {
     "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
     "at": "2026-11-29"
+   },
+   "amended": {
+    "by": "Hegemon",
+    "at": "2026-12-03",
+    "why": "O1040-5 is a lineage-12 once-entry (D134 item 5: L12 frozen force-bet candidate); Amendment 22 rules L13 required_candidate = null, so the proof reads pack/exams/lineage-12.json"
    }
   },
   {
@@ -4291,7 +4301,7 @@
    }
   },
   {
-   "quote": "Free: 0 seeds in 963000-969999 in `seeds/used.json` at lineage 4's freeze, outside FORBIDDEN (900000-959999), parity 962000-962999, held-out 970000-979999 and every first-time / graduated task block (those stay in 960000-960999 / 961000-961999 / 940100-940999, keyed by (task, seed)); the lab's plan builder takes any seed ≥ 900000.",
+   "quote": "Free: 0 seeds in 963000-969999 in `seeds/used.json` at lineage 4's freeze, outside FORBIDDEN (900000-959999), parity 962000-962999, held-out 970000-979999 and every first-time / graduated task block (those stay in 960000-960999 / 961000-961999 / 940100-940999, keyed by (task, seed)); the lab's plan builder takes any seed \u2265 900000.",
    "line": 4023,
    "reason": "measurement at lineage 4's freeze",
    "reviewed": {

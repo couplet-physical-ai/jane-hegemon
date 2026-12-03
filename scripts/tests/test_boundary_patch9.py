@@ -153,6 +153,12 @@ class Patch9(unittest.TestCase):
                 for n in range(9, int(u["for_lineage"])):
                     ex = json.loads((REPO / f"pack/exams/lineage-{n}.json").read_text())
                     own |= {int(s) for v in SC.exam_seeds(ex).values() for s in v if inside(s)}
+                # Also allow recorded offline probe runs (e.g. runs/probe-l13) that drew their own disjoint seeds
+                # inside the L12 dev page and were already recorded in used.json so no future exam reuses them.
+                for k, v in (u.get("sources") or {}).items():
+                    if str(k).startswith("runs/probe-"):
+                        ss = v.get("seeds") if isinstance(v, dict) else (v if isinstance(v, list) else [])
+                        own |= {int(s) for s in ss if inside(s)}
                 stray = [s for s in hit if s not in own]      # a count in the message, never the seeds
                 self.assertEqual(len(stray), 0, f"used seed(s) in lineage 9's pages that no exam from lineage 9 to "
                                                 f"{int(u['for_lineage']) - 1} drew")

@@ -28,13 +28,19 @@ SEED_RECIPE = json.loads((REPO / "jane" / "skills" / "crystallizer" / "recipe.js
 L13_KEY = {"cap_min": 150, "resume_once": {"min_last_wins": 8, "min_left_min": 60}}
 
 
-def exams() -> dict[str, dict]:
-    return {p.name: json.loads(p.read_text()) for p in sorted((REPO / "pack" / "exams").glob("lineage-*.json"))}
+def pre_l13_exams() -> dict[str, dict]:
+    out = {}
+    for p in sorted((REPO / "pack" / "exams").glob("lineage-*.json")):
+        stem = p.stem.removeprefix("lineage-")
+        if stem.isdigit() and int(stem) >= 13:
+            continue
+        out[p.name] = json.loads(p.read_text())
+    return out
 
 
 class DefaultPath(unittest.TestCase):
     def test_no_frozen_exam_carries_the_key(self):
-        for name, e in exams().items():
+        for name, e in pre_l13_exams().items():
             n = e.get("night")
             self.assertNotIn("cap_min", n or {}, name)
             if n:
@@ -43,7 +49,7 @@ class DefaultPath(unittest.TestCase):
     def test_cap_is_the_recipes_without_the_key(self):
         self.assertEqual(SEED_RECIPE["night_max_min"], 120)
         self.assertEqual(RECIPE_DEFAULTS["night_max_min"], 120)
-        for name, e in exams().items():
+        for name, e in pre_l13_exams().items():
             n = e.get("night")
             for rule in (n, night_rule(n) if n else None):
                 self.assertEqual(night_cap_min(SEED_RECIPE, rule), 120, name)

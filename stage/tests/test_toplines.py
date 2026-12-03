@@ -37,6 +37,9 @@ class StaticPathUnchanged(unittest.TestCase):
 
     def test_no_dynamics_key_or_an_empty_one_is_off(self):
         for f in sorted((REPO / "pack" / "exams").glob("lineage-*.json")):
+            stem = f.stem.removeprefix("lineage-")
+            if stem.isdigit() and int(stem) >= 13:
+                continue
             self.assertFalse(TL.on(json.loads(f.read_text())), f.name)
         e = {**L12, "dynamics": {"tasks": {}}}
         self.assertFalse(TL.on(e))

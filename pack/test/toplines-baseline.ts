@@ -32,6 +32,7 @@ export async function baseline(root: string): Promise<Record<string, unknown>> {
   };
   for (const f of readdirSync(join(root, "pack", "exams")).filter((n) => n.endsWith(".json")).sort()) {
     const e = P.loadExamFile(join(root, "pack", "exams", f));
+    if ((e as any).dynamics && Object.keys((e as any).dynamics.tasks ?? {}).length > 0) continue; // static-only baseline skips dynamics exams (L13+)
     const x = P.buildExam(e);
     const rec: Record<string, unknown> = { exam: x };
     try {

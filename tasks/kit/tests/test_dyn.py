@@ -511,6 +511,23 @@ class Stage(unittest.TestCase):
             with self.assertRaises(DR.Apparatus):
                 DR.resolve_reflex(d, dst)
 
+    def test_package_digest_invariant_to_cellpkg_strip(self):
+        from stage import cellpkg as CP
+        self.assertEqual(DS.TASK_JSON_DROP, CP.TASK_JSON_DROP)
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = Path(tmp) / "T1350"
+            subprocess.run(["cp", "-r", str(PKG), str(dst)], check=True, timeout=60)
+            raw_d = DS.package_digest(dst)
+            for rel in DS.PACKAGE_FILES:
+                p = dst / rel
+                if p.exists() and rel.endswith((".json", ".py")):
+                    p.write_bytes(CP.strip_text(rel, p.read_bytes()))
+            self.assertEqual(DS.package_digest(dst), raw_d)
+            tj = json.loads((dst / "task.json").read_text())
+            tj["horizon_s"] = float(tj.get("horizon_s", 30.0)) + 1.0
+            (dst / "task.json").write_text(json.dumps(tj))
+            self.assertNotEqual(DS.package_digest(dst), raw_d)
+
 
 if __name__ == "__main__":
     unittest.main()
