@@ -463,7 +463,7 @@ export function validityFiles(exam: { blowup_check?: unknown; deep_contact_audit
 export const DYN_KIT_FILES = ["tasks/kit/dyn/__init__.py", "tasks/kit/dyn/spec.py", "tasks/kit/dyn/judge.py",
   "tasks/kit/dyn/runner.py", "tasks/kit/dyn/hold.py", "tasks/kit/dynbatch.py"];
 export const DYN_PACKAGE_FILES = ["task.json", "ref/interface.json", "ref/trap04_knobs.json", "ref/frdyn.json", "ref/oracle.json",
-  "ref/trap04.json", "ref/jldyn_rs.abi3.so", "__init__.py"];
+  "ref/trap04.json", "ref/jldyn_rs.abi3.so", "ref/oracle_rs.abi3.so", "__init__.py"];
 export const DYN_LAB_FILES = ["robots/lab_autonomy/dyn_reflex.py", "robots/lab_autonomy/episode_reset.py",
   "robots/lab_autonomy/contact_trace.py", "robots/lab_autonomy/rolling_resistance.py"];
 export function dynamicsFiles(exam: { dynamics?: { tasks?: Record<string, unknown> } }, labDir: string): string[] {

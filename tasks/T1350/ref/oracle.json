@@ -1,16 +1,32 @@
 {
  "name": "oracle/R1",
- "frozen": "2026-12-02 jh-l13-dynexam",
- "what": "the 'possible' line (ladder.md 4): the carded stop reflex rust:trap@0.4 with an EXACT tracker (every reflex tick, no delay, no noise, no drops) and its fit sigma 0.5 mm; the cell's own latency. It is not a privileged-state planner: none exists for R1 in PhysX (devbox twin estimate 41 / 60 per attempt, research/L13/dynamics/r1-exam.md).",
+ "frozen": "2026-12-03 jh-l13-dyn-oracle-c1 (Amendment 25, option c1)",
+ "what": "the 'possible' line (ladder.md 4): a PRIVILEGED-STATE straight-line intercept / stop oracle, rust:oracle@1. It gets the exact tracker (every reflex tick, no delay, no noise, no drops) and the exact rolling deceleration a_rr = c_rr g / (1 + k) = 0.005 x 9.81 / 1.4 (the task's ball, lab rolling_resistance), which no candidate is given; from the first moving samples it knows the ball's straight path, picks the SHALLOWEST rest point inside the band (margin 12 mm; depths past the first in-band point, bounded by the natural rest point) whose approach is on time, torque-checked, clear of the table and self and inside the joint reference ranges (planner constraints only, D103), meets the ball with the finger face square to (or beside) the path and gives way with a velocity-matched minimum-jerk stroke scaled with the meeting speed. trap@0.4's machinery (FK / IK / clearance / range / inverse dynamics) unchanged. Reference only: never exposed to Jane (not in public_config, docs/concepts/dynamics.md or night/dyndoc.py). The cell's own latency.",
  "tracker": "exact",
  "override": {
-  "sigma_m": 0.0005
+  "sigma_m": 0.0005,
+  "a_rr": 0.03503571428571429,
+  "min_moving": 3,
+  "move_thresh_m": 0.0005,
+  "margin": 0.012,
+  "depths": [
+   0.012,
+   0.025,
+   0.045,
+   0.07,
+   0.1,
+   0.14
+  ],
+  "nat_back": 0.004,
+  "replan_every": 6,
+  "dc_k": 0.15,
+  "dc_min": 0.01
  },
- "object": "ref/jldyn_rs.abi3.so",
- "object_sha256": "852455026ba047526ef533c4830740e43ca00013fc00ff4bbb582b102d54626a",
- "module": "jldyn_rs",
- "kind": "trap",
- "reports": "rust:trap@0.4",
- "built_from": "dyn-reflex 3231bb0 (jl-dyn-py; cargo zigbuild --release --offline, x86_64-unknown-linux-gnu.2.28, the floor's staged toolchain rust-989d3b5662b6: scratch/jh-l13-dyn/xeng5/build_x86.sh; rebuilt bit-identical from the clean worktree reflex3/wt-repro, build_x86_repro.sh)",
+ "object": "ref/oracle_rs.abi3.so",
+ "object_sha256": "5870984cbd27cd62c27dd50db1911d1dfa35065472138826d0b816b1bab8ff37",
+ "module": "jldyn_oracle",
+ "kind": "oracle",
+ "reports": "rust:oracle@1",
+ "built_from": "dyn-reflex 3231bb0 (reflex3/wt-repro runtime crates) + the oracle kind (jl-dyn-reflexes trap.rs / lib.rs: OracleCfg, plan_meet_oracle, replan_oracle, speed-scaled stroke; jl-dyn-py lib renamed jldyn_oracle): source scratch/jh-l13-dyn-oracle/src/runtime, cargo zigbuild --release --offline x86_64-unknown-linux-gnu.2.28 with the floor's staged toolchain rust-989d3b5662b6 (scratch/jh-l13-dyn-oracle/build_x86.sh); oracle patch vs reflex3/wt-repro: scratch/jh-l13-dyn-oracle/oracle.patch (recapture and timing-lag knobs exist in the object, off by default and off here)",
  "knobs": "ref/trap04_knobs.json"
 }

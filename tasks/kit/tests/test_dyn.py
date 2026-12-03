@@ -139,8 +139,10 @@ class Package(unittest.TestCase):
             card = json.loads((XENG5 / f).read_text())
             cond = {0.0: "v:lat0", 0.010: "nominal", 0.020: "v:lat20"}[lat]
             orc = DS.ref_config(PKG, "oracle", cond)
-            self.assertEqual({**orc, "sigma_m": card["sigma_m"]}, card)
+            ovr = DS.ref_manifest(PKG, "oracle")["override"]
+            self.assertEqual(orc, {**card, **ovr})   # the oracle (rust:oracle@1): trap@0.4's card + its privileged knobs
             self.assertEqual(orc["sigma_m"], 0.0005)
+            self.assertAlmostEqual(orc["a_rr"], 0.005 * 9.81 / 1.4, places=12)
             self.assertEqual(DS.ref_config(PKG, "trap04", cond), card)   # the carded reflex, exactly
 
     def test_frdyn_frozen_by_digest(self):

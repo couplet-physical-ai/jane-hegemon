@@ -35,7 +35,7 @@ BATCH_MODULE = "tasks.kit.dynbatch"
 ATTEMPT_STRIDE = 8
 SOURCES = ("library", "frdyn", "oracle", "trap04", "hold", "object")
 PACKAGE_FILES = ("task.json", "ref/interface.json", "ref/trap04_knobs.json", "ref/frdyn.json", "ref/oracle.json",
-                 "ref/trap04.json", "ref/jldyn_rs.abi3.so", "__init__.py")
+                 "ref/trap04.json", "ref/jldyn_rs.abi3.so", "ref/oracle_rs.abi3.so", "__init__.py")
 REFS = ("frdyn", "oracle", "trap04")
 GATE_BASE = 980000   # the gates' own (task, seed) page: outside every split, FORBIDDEN, parity and held-out block
 
