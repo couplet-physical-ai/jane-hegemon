@@ -150,7 +150,21 @@ def verdicts(tids, n: int, repo: Path = REPO, runs: Path | None = None) -> dict[
                 hits.append(f"{why}: {rec}")
                 continue
             if later:
-                hits.append(f"{why}, and first-time again in lineage {later[0]}")
+                # Multi-hop D44 carry: k ran no final, carried into k+1 (first_time or first_time_carry),
+                # and every intermediate lineage j in (k+1..later[0]-1) only carried it in first_time_carry
+                # (never dev, never scored), before later[0] drew it as first_time and also ran no final
+                # (checked on later[0]'s own loop iteration). Any gap in the carry chain stays a HIT.
+                next_k = later[0]
+                c_hop = next(((h2, s2) for h2, s2, e2 in hist.get(k + 1, ())
+                              if (m2 := D44_CARRY.search(s2)) and int(m2.group(1)) > 0
+                              and t in (_ids((e2.get("first_time") or {}).get("tasks"))
+                                        | _ids((e2.get("first_time_carry") or {}).get("tasks")))), None)
+                chain_ok = bool(c_hop) and all(j in carried and j not in dev_in for j in range(k + 1, next_k))
+                if not chain_ok:
+                    hits.append(f"{why}, and first-time again in lineage {next_k}")
+                    continue
+                notes.append(f"{why}; {rec}; carried as never-scored at {c_hop[0]} (lineage {k + 1}: "
+                             f"\"{D44_CARRY.search(c_hop[1]).group(0)}\") -> lineage {next_k}")
                 continue
             if k == n - 1:
                 carry = f"carried by the {k} -> {n} boundary (D44: the driver carries a never-scored sealed task)"

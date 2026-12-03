@@ -193,6 +193,38 @@ class RealGitHistory(unittest.TestCase):
             self.assertIsNone(ID_RE.search(r.stdout + r.stderr), r.stdout + r.stderr)
             self.assertIn("never held 1, carried, never scored 0, HELD 1", r.stdout)
 
+    def test_multihop_d44_carry_never_scored_passes_and_gap_fails(self):
+        NH.exam_history.cache_clear()
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1", "HOME": str(d)}
+            ex = d / "repo" / "pack" / "exams"
+            ex.mkdir(parents=True)
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+            subprocess.run(["git", "init", "-q"], cwd=d / "repo", check=True, timeout=60, env=env)
+            # L10: IDS[0] & IDS[1] listed first_time (no final).
+            (ex / "lineage-10.json").write_text(json.dumps({"first_time": {"tasks": {IDS[0]: {}, IDS[1]: {}}}}))
+            subprocess.run(git + ["add", "-A"], cwd=d / "repo", check=True, timeout=60, env=env)
+            subprocess.run(git + ["commit", "-qm", "L10 exam"], cwd=d / "repo", check=True, timeout=60, env=env)
+            # L11: D44 carries IDS[0] in first_time_carry (IDS[1] NOT carried -> gap!).
+            (ex / "lineage-11.json").write_text(json.dumps({"first_time_carry": {"tasks": {IDS[0]: {}}}}))
+            subprocess.run(git + ["add", "-A"], cwd=d / "repo", check=True, timeout=60, env=env)
+            subprocess.run(git + ["commit", "-qm", "1 never-scored held-out task(s) carried as first-time (D44)"],
+                           cwd=d / "repo", check=True, timeout=60, env=env)
+            # L12: both IDS[0] and IDS[1] listed first_time (no final).
+            (ex / "lineage-12.json").write_text(json.dumps({"first_time": {"tasks": {IDS[0]: {}, IDS[1]: {}}}}))
+            subprocess.run(git + ["add", "-A"], cwd=d / "repo", check=True, timeout=60, env=env)
+            subprocess.run(git + ["commit", "-qm", "L12 exam"], cwd=d / "repo", check=True, timeout=60, env=env)
+            for k in (10, 12):
+                rd = d / "root" / "runs" / f"lineage-{k}"
+                rd.mkdir(parents=True)
+                (rd / "ended.json").write_text(json.dumps({"first_time": {"f_heldout": None}}))
+            v = NH.verdicts([IDS[0], IDS[1]], 13, d / "repo", d / "root" / "runs")
+            self.assertFalse(v[IDS[0]]["held"], v[IDS[0]])
+            self.assertEqual(v[IDS[0]]["verdict"], "carried, never scored")
+            self.assertTrue(v[IDS[1]]["held"], v[IDS[1]])
+            self.assertEqual(v[IDS[1]]["verdict"], "HELD")
+
 
 if __name__ == "__main__":
     unittest.main()
