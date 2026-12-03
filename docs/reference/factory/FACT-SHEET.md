@@ -118,9 +118,9 @@ microseconds on one CPU core. Simulated, on a stand-in three-axis stage, not the
   - 1 honest failure / miss (`oracle_c1_s980080_k4_right_miss`), wide real time + close-up 0.25x slow-mo.
 - **Paired same-seed comparison (`s980000_k3`, seed `7840003`, identical camera poses for side-by-side splits):**
   - `pair_s980000_k3_front_oracle_c1_stop_{wide_rt,close_slow025}.mp4` (`rust:oracle@1` clean stop).
-  - `pair_s980000_k3_front_frdyn_miss_{wide_rt,close_slow025}.mp4` (`rust:frdyn@0.1` classical baseline misses).
+  - `pair_s980000_k3_front_frdyn_miss_{wide_rt,close_slow025}.mp4` (`FR-dyn/R1` classical baseline misses).
   - `pair_s980000_k3_front_trap04_short_hold_wide_rt.mp4` (`rust:trap@0.4` tracker-only compiled reflex stops ball, short hold).
-- Label every plate in this set **"lab arm, PhysX 960 Hz"** and name its controller (`rust:oracle@1` reference, `rust:trap@0.4`, or `rust:frdyn@0.1`).
+- Label every plate in this set **"lab arm, PhysX 960 Hz"** and name its controller (`rust:oracle@1` reference, `rust:trap@0.4`, or `FR-dyn/R1`).
 
 ## 7. Provenance index
 
