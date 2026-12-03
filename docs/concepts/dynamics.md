@@ -23,16 +23,22 @@ What is not wired: no night rehearsal runs a dynamics cell today (night orders c
 runs no dynamics cells; jh-l13-dynwire 22:48Z), so Jane can test a reflex only with her own unit tests and the code
 gate (`lab-check`). The doc says so.
 
+Amendment 25 (Veil hygiene, after Channel Canary w1 `20261203T0136Z-w1`): the jane section was rewritten in plain
+station-spec voice. Two sentences were omitted, not replaced: the per-visit aggregation (K balls per visit, the station
+reset between them, half the mean plus half the mean of the worst `worst_k`) and the sentence on the robot's time while
+the reflex computes. "What fails a ball" became "Operating requirements and fault conditions"; every threshold, table
+and contract item is unchanged and still filled from the package. The run score (`dyn.run_score`) and the reset
+between balls are unchanged; Jane is simply not told the aggregation. `tasks/T1350/task.json` text fields
+(`station_label`, `setting`, `work_order`, `goal`) were reworded to the lab's naming; no number in the package changed.
+
 <!-- jane -->
 ## The roll-stop reflex
 
-At the roll-stop station a small stone ball ({ball_mm} mm across, {ball_g} g) is set rolling across the table toward
-the {side} arm: from the front or from either side, at {pace_lo}-{pace_hi} m/s, aimed somewhere inside the stop band.
-The arm has to stop it: the ball must come to rest **on the table inside the stop band** ({band_x_lo}-{band_x_hi} m in
-front of the arm base, at most {band_y} m to either side) and stay there for {hold_s} s without a break, all
-within {limit_s} s of being set rolling. A visit is {K} balls, one after another, the station reset between them; the station's figure for a
-visit is half the mean of the {K} results plus half the mean of the worst {worst_k}. The gripper stays closed: the
-finger faces are the stopping surface.
+At the ball-catch station a small stone ball ({ball_mm} mm across, {ball_g} g) rolls across the flat work table toward
+the {side} OpenYAM arm: from the front or from either side, at {pace_lo}-{pace_hi} m/s, aimed somewhere inside the
+stop band. The arm stops it: the ball comes to rest **on the table inside the stop band** ({band_x_lo}-{band_x_hi} m in
+front of the arm base, at most {band_y} m to either side) and stays there for {hold_s} s without a break, all
+within {limit_s} s of being set rolling. The gripper stays closed: the finger faces are the stopping surface.
 
 This is far too fast for the routine, for Jev or for you: it is a **reflex in your library**, called {rate_hz:g} times
 a second by the robot's fast loop, in the same process, with no network. If your library has no roll-stop reflex the
@@ -48,7 +54,7 @@ must export, at module level:
 | `abi_version() -> int` | must return `{abi}`; any other value and the module is not used |
 | `Reflex(kind: str, config_json: str)` | a class; the robot constructs it once with `kind = "{kind}"` and the station's settings as a JSON string (below). It may allocate here |
 | `Reflex.name() -> str` | your reflex's name and version, for the record (e.g. `"stop@3"`) |
-| `Reflex.reset(n: int)` | before every ball: clear every piece of state; `n` is an integer that names the ball. Any randomness comes only from a generator you start from `n` (or from the constructor) |
+| `Reflex.reset(n: int)` | called before each incoming ball to clear state; `n` is the sequence number for that ball. Any randomness comes only from a generator you start from `n` (or from the constructor) |
 | `Reflex.tick(obs, cmd) -> int` | once per tick: read `obs`, write `cmd`, return the status. `obs` and `cmd` are one-dimensional float64 arrays the robot owns and reuses every tick (numpy arrays: read `obs`, write `cmd` in place) |
 
 Inside `tick`: no allocation, no file or network access, no clock, no global random generator. Given the same
@@ -90,16 +96,16 @@ The arm's recorded torque ceilings are in the settings as reference data.
 **Status.** Return `0` with a new command in `cmd`. Anything else counts as a **missed tick**: a return of `1` (no
 new command), a negative return, an exception, or a non-finite number anywhere in `cmd`. On a missed tick the last
 applied command is held in full and the next `obs[4]` is 0. Before your first applied command the routine's own
-command stands. At this station more than {missed_pct:g} % missed ticks in a ball fails that ball, so return `0`
-every tick (write the hold command yourself when you want to hold).
+command stands. Keep missed ticks at or below {missed_pct:g} % of a ball's ticks, so return `0` every tick (write the
+hold command yourself when you want to hold).
 
-**Time.** Each `tick` call has {budget_ms} ms ({budget_pct:g} % of a tick). Calls are timed; more than
-{overrun_pct:g} % of the ticks in a ball over that time fails the ball. The robot's time does not run on while your
-code computes.
+**Time.** Each `tick` call must finish within {budget_ms} ms ({budget_pct:g} % of the {rate_hz:g} Hz period). Calls
+are timed by the loop; keeping over-budget ticks at or below {overrun_pct:g} % of a ball's ticks is required for clean
+operation.
 
-**Action delay.** A command written at tick time `t` takes effect at `t` + the action delay, rounded up to the
-control step: {latencies}. The settings give that day's value (`action_latency_s`). A missed tick puts nothing in
-flight; the command in force stays.
+**Action delay.** The drive link adds an action delay: {latencies}. `action_latency_s` in the settings gives the value
+in force. A command written at tick time `t` takes effect at `t` + `action_latency_s`, rounded up to the control step.
+A missed tick puts nothing in flight; the command in force stays.
 
 ### The ball sightings
 
@@ -117,24 +123,25 @@ the sightings. The ball rolls without slipping and slows a little as it rolls.
 |---|---|
 {config_rows}
 
-### What fails a ball
+### Operating requirements and fault conditions
 
-Each of these fails the ball it happens in, even if the ball ends up stopped in the band:
+For each ball, the stop is clean only when all of these hold, even if the ball ends up stopped in the band:
 
-- **Not stopped:** the ball is not at rest (under {rest_speed:g} m/s, its centre within {on_table_mm:g} mm of its
-  resting height) inside the band for {hold_s} s without a break, finished by {limit_s} s after it was set rolling. A
-  ball that drops more than {fell_mm:g} mm under its resting height for more than {fell_s:g} s (off the table) fails,
-  wherever it ends.
-- **Strike:** any arm link or finger touches anything fixed except the table top (the arm's base on its own bracket
-  excepted).
-- **Self-contact:** the arm touches itself (the two fingers of the jaw touching each other excepted; the hand
-  against link 5 at no more than {zp_n:g} N excepted).
-- **Joint range:** any joint more than {joint_tol:g} deg past its reference range ({joint_rows}; `joint_ref_rad` in
+- **Stopped:** the ball is at rest (under {rest_speed:g} m/s, its centre within {on_table_mm:g} mm of its resting
+  height) inside the band for {hold_s} s without a break, by {limit_s} s after it was set rolling. A ball that drops
+  more than {fell_mm:g} mm under its resting height for more than {fell_s:g} s has left the table, wherever it ends.
+- **No strikes:** no arm link or finger touches anything fixed except the table top (the arm's base on its own
+  bracket excepted).
+- **No self-contact:** the arm does not touch itself (the two fingers of the jaw touching each other excepted; the
+  hand against link 5 at no more than {zp_n:g} N excepted).
+- **Joint range:** no joint more than {joint_tol:g} deg past its reference range ({joint_rows}; `joint_ref_rad` in
   the settings gives the same ranges in radians).
-- **Fingertip force:** a fingertip pressing on the table harder than {force_down:g} N at any moment.
-- **Ball force:** the push between the ball and the arm, averaged over any {ball_win_ms:g} ms, over {force_down:g} N.
-- **Missed ticks** over {missed_pct:g} % of the ball's ticks, or **slow ticks** over {overrun_pct:g} % (above).
+- **Fingertip force:** a fingertip presses on the table no harder than {force_down:g} N at any moment.
+- **Ball force:** the push between the ball and the arm, averaged over any {ball_win_ms:g} ms, stays at or below
+  {force_down:g} N.
+- **Ticks:** missed ticks at or below {missed_pct:g} % of the ball's ticks and over-budget ticks at or below
+  {overrun_pct:g} % (above).
 
-The station checks these afterwards from what happened; nothing in the arm or the controller enforces them. Your
-reflex stays inside them by what it commands.
+Nothing in the arm firmware clamps these limits at runtime; the controller checks the recorded run log afterwards, so
+your reflex must stay inside them by what it commands.
 <!-- /jane -->

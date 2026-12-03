@@ -77,12 +77,33 @@ class Doc(unittest.TestCase):
         for i, (a, b) in enumerate(zip(j["joint_ref_deg"]["lo"], j["joint_ref_deg"]["hi"])):
             self.assertIn(f"joint {i + 1}: {a:g} to {b:g} deg", ref)
         self.assertIn(f'{j["joint_tol_deg"]:g} deg past', ref)
-        self.assertIn(f'harder than {j["force_down_N"]:g} N', ref)
-        self.assertIn(f'averaged over any {1000 * j["ball_window_s"]:g} ms, over {j["force_down_N"]:g} N', ref)
-        self.assertIn(f'more than {100 * j["overrun_max_share"]:g} % missed ticks', ref)
+        self.assertIn(f'no harder than {j["force_down_N"]:g} N', ref)
+        self.assertIn(f'averaged over any {1000 * j["ball_window_s"]:g} ms, stays at or below\n  {j["force_down_N"]:g} N', ref)
+        self.assertIn(f'Keep missed ticks at or below {100 * j["overrun_max_share"]:g} % of a ball\'s ticks', ref)
+        self.assertIn(f'over-budget ticks at or below {100 * j["overrun_max_share"]:g} %', ref)
+        self.assertIn(f'({100 * d["budget_frac"]:g} % of the {d["rate_hz"]:g} Hz period)', ref)
         for v in d["latency_s"].values():
             self.assertIn(f"{round(1000 * v)} ms", ref)
-        self.assertIn(f'half the mean of the worst {d["worst_k"]}', ref)
+        self.assertIn("### Operating requirements and fault conditions", ref)
+        self.assertIn("called before each incoming ball to clear state; `n` is the sequence number for that ball", ref)
+        self.assertIn("the controller checks the recorded run log afterwards", ref)
+        w = t["dyn"]["world"]["ball"]
+        self.assertIn(f'({round(2000 * w["r"])} mm across, {round(1000 * w["m"])} g)', ref)
+        self.assertIn(f'for {j["hold_s"]} s without a break', ref)
+
+    def test_amendment_25_no_bench_voice(self):
+        """Amendment 25 (Channel Canary w1): the robot-time sentence, the per-visit aggregation and the
+        "fails a ball" rubric voice are gone from what Jane reads (omitted, never replaced)."""
+        d = DD.for_exam(dyn_exam())
+        t = json.loads((PKG / "task.json").read_text())
+        texts = {"reference": d["reference"][DD.REFERENCE], "readme": d["readme"],
+                 **{k: t[k] for k in ("station_label", "setting", "work_order", "goal")}}
+        for where, text in texts.items():
+            low = text.lower()
+            for phrase in ("does not run on", "half the mean", "worst", "fails a ball", "fails the ball",
+                           "what fails", "a visit", "visit is", "station reset", "on different days", "bench test"):
+                self.assertNotIn(phrase, low, (where, phrase))
+            self.assertEqual(core.lint(text), [], where)
 
     def test_every_setting_has_a_row(self):
         from tasks.kit.dyn import spec as DS

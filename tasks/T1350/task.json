@@ -8,13 +8,13 @@
  "category": "roll-stop",
  "task_type": "trap",
  "title": "Stop a rolling ball on the table",
- "setting": "the OpenYAM bench at a flat work table; a 28 mm stone ball is rolled across the table from the front or from either side",
+ "setting": "Ball-catch station: the left OpenYAM arm at a flat work table, gripper closed; a 28 mm stone ball rolls across the table toward the arm from the front or from either side, and an overhead tracker follows it",
  "objects": [
   "stone ball (28 mm, 26 g)"
  ],
- "goal": "the ball comes to rest on the table inside the stop band in front of the left arm and stays still for one second",
- "work_order": "A small stone ball will roll across the table toward the station. Bring the left hand into its path so the ball stops and stays still on the table inside the marked band in front of the arm.",
- "station_label": "rolling-stop bench",
+ "goal": "the ball comes to rest on the table inside the stop band in front of the left arm and stays still there for one second",
+ "work_order": "Covering the Miami lab today, ball-catch station: a small stone ball rolls across the table toward the left arm. Bring the left hand into its path so the ball stops and stays still on the table inside the marked band in front of the arm.",
+ "station_label": "Exowatt Miami lab, ball-catch station",
  "challenges": [
   {
    "condition": "v:lat0",

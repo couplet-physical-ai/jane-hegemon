@@ -8,7 +8,9 @@ docs/concepts/dynamics.md with its `{...}` fields filled from that package (task
 through tasks/kit/dyn/spec.py public_config: the figures are never typed twice), and one README paragraph that points
 to it. Any other exam (every exam through lineage 12): None, so their nights are byte-identical. night/run.py calls
 `for_exam(exam)` once per night; the text passes the Veil (night/tests/test_dyndoc.py). No task id, no sealed word,
-no planner (FR-dyn stays the reference's, P-7)."""
+no planner (FR-dyn stays the reference's, P-7). Amendment 25: station-spec voice, no per-visit aggregation, no
+sentence on the robot's time while the reflex computes (omitted, never replaced); `K` / `worst_k` stay in `fields()`
+unused by the text."""
 from __future__ import annotations
 
 import json
@@ -24,14 +26,14 @@ KIND = "roll_stop"
 OBS_LEN, CMD_LEN, MAX_SAMPLES = 136, 20, 16
 
 README = """
-**The roll-stop reflex.** At the roll-stop station a ball is set rolling across the table toward an arm, and the arm
-has to stop it inside a band: far too fast for the routine, Jev or you, so it is a reflex in your library, called
+**The roll-stop reflex.** At the ball-catch station a small ball rolls across the table toward an arm, and the arm
+stops it inside a marked band: far too fast for the routine, Jev or you, so it is a reflex in your library, called
 {rate_hz:g} times a second. `reference/roll-stop.md` is its interface: what the compiled module exports
 (`abi_version()`, `Reflex`), the `obs` and `cmd` layouts, the time each call has, the ball sightings, the settings
-your reflex is given and what fails a ball. Your library has no roll-stop reflex yet; until it has one the arm holds
-its park pose there. Tonight's rehearsals replay the day's work orders and the roll-stop station is not among them:
-check a reflex with your own tests (a recorded stream fed to two fresh instances gives the same commands) and
-`lab-check`.
+your reflex is given and the station's operating requirements. Your library has no roll-stop reflex yet; until it has
+one the arm holds its park pose there. Tonight's rehearsals replay the day's work orders and the ball-catch station is
+not among them: check a reflex with your own unit and replay tests (a recorded stream fed to two fresh instances gives
+the same commands) and `lab-check`.
 """
 
 CONFIG_ROWS = [
@@ -46,7 +48,7 @@ CONFIG_ROWS = [
     ("ball_r", "the ball's radius (m)"),
     ("band", "the stop band `[x_min, x_max, y_half]` (m, station frame)"),
     ("rate_hz", "ticks per second"),
-    ("action_latency_s", "the day's action delay (s)"),
+    ("action_latency_s", "the action delay in force (s)"),
     ("tracker", "the sightings: `rate_hz`, `latency_s`, `sigma_m`, `dropout` and `outlier` (shares), `outlier_r_m`"),
     ("sigma_m", "the sightings' stated one-sigma (m)"),
     ("joint_ref_rad", "the joint reference ranges `{lo: [six], hi: [six]}` (rad)"),
@@ -106,7 +108,8 @@ def fields(task_dir: Path) -> dict:
         kind=d["reflex"]["kind"], obs_len=OBS_LEN, cmd_len=CMD_LEN, max_samples=MAX_SAMPLES,
         missed_pct=100 * float(j["overrun_max_share"]), overrun_pct=100 * float(j["overrun_max_share"]),
         budget_ms=f"{float(d['budget_frac']) / rate * 1000:.2f}", budget_pct=100 * float(d["budget_frac"]),
-        latencies=", ".join(f"{x} ms" for x in lats) + f" on different days ({round(1000 * float(d['latency_s'][next(iter(d['latency_s']))]))} ms most days)",
+        latencies=", ".join(f"{x} ms" for x in lats[:-1]) + f" or {lats[-1]} ms"
+        + f" ({round(1000 * float(d['latency_s'][next(iter(d['latency_s']))]))} ms most often)",
         trk_rate=float(d["tracker"]["rate_hz"]), trk_lat_ms=1000 * float(d["tracker"]["latency_s"]),
         trk_sigma_mm=1000 * float(d["tracker"]["sigma_m"]), trk_drop_pct=100 * float(d["tracker"]["dropout"]),
         trk_out_pct=100 * float(d["tracker"]["outlier"]), trk_out_cm=100 * float(d["tracker"]["outlier_r_m"]),
