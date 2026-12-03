@@ -1,0 +1,65 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "factory-registry/1",
+ "title": "Neural Net Factory: skill and neural-net registry",
+ "description": "One entry per verified skill implementation (learned MLP or compiled Rust reflex). A harness filters on the flat `select` block; every other field is provenance.",
+ "type": "object",
+ "required": ["schema_version", "evidence_classes", "selection_keys", "status_values", "entries"],
+ "properties": {
+  "schema_version": {"const": "factory-registry/1"},
+  "built_utc": {"type": "string"},
+  "evidence_classes": {"type": "object", "additionalProperties": {"type": "string"}},
+  "selection_keys": {"type": "array", "items": {"type": "string"}},
+  "status_values": {"type": "object", "additionalProperties": {"type": "string"}},
+  "pick_rule": {"type": "string"},
+  "entries": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["id", "skill_id", "kind", "evidence_class", "embodiment", "target_engine", "status", "eligible", "in_jane_library", "select", "cards"],
+    "properties": {
+     "id": {"type": "string", "description": "<skill_id>/<implementation>"},
+     "skill_id": {"type": "string", "enum": ["r1-arm-stop", "r2-arm-cup-catch", "r2-standin-cup-catch", "r4-standin-paddle-target", "r5-standin-keepup", "r6a-standin-wall-rally"]},
+     "kind": {"enum": ["learned_mlp", "compiled_rust_reflex"]},
+     "evidence_class": {"enum": ["LAB_ARM_PHYSX_960", "LAB_ARM_MUJOCO", "STANDIN_3AXIS_STAGE"]},
+     "standin_label": {"type": "string", "description": "present on every STANDIN_3AXIS_STAGE entry"},
+     "embodiment": {"type": "string"},
+     "target_engine": {"enum": ["physx", "mujoco"]},
+     "physics_hz": {"type": "number"},
+     "tick_hz": {"type": "number", "description": "compiled reflex call rate"},
+     "decision_hz": {"type": "number", "description": "learned policy forward-pass rate"},
+     "status": {"type": "string"},
+     "eligible": {"type": "boolean", "description": "meets the registry's evidence bar; NOT the same as deployed"},
+     "in_jane_library": {"type": "boolean"},
+     "net": {
+      "type": "object",
+      "description": "learned_mlp only",
+      "required": ["file", "sha256", "layers", "hidden_activation", "output_activation", "policy_params"],
+      "properties": {
+       "file": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+       "layers": {"type": "array", "items": {"type": "integer"}},
+       "hidden_activation": {"const": "tanh"}, "output_activation": {"const": "linear"},
+       "policy_params": {"type": "integer"},
+       "value_head_params_unused_at_runtime": {"type": "integer"},
+       "bench": {"type": "object"}
+      }
+     },
+     "artifact": {"type": "object", "description": "compiled_rust_reflex only: object + config files with sha256"},
+     "cards": {"type": "object", "description": "name -> {file: {path, sha256, md5}, numbers...}"},
+     "select": {
+      "type": "object",
+      "required": ["skill_id", "embodiment", "target_engine", "status", "eligible", "kind", "rate_hz"],
+      "properties": {
+       "skill_id": {"type": "string"}, "embodiment": {"type": "string"}, "evidence_class": {"type": "string"},
+       "target_engine": {"type": "string"}, "status": {"type": "string"}, "eligible": {"type": "boolean"},
+       "in_jane_library": {"type": "boolean"}, "kind": {"type": "string"}, "rate_hz": {"type": "number"},
+       "latency_ms": {"type": "object", "properties": {"p50": {"type": "number"}, "p99": {"type": "number"}, "source": {"type": "string"}}},
+       "score_0ms": {"type": ["number", "null"]}, "score_20ms": {"type": ["number", "null"]},
+       "score_nominal_10ms": {"type": "number"}, "score_kind": {"type": "string"}, "params": {"type": "integer"}
+      }
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,3939 @@
+{
+ "schema_version": "factory-registry/1",
+ "built_utc": "2026-12-03T09:58Z",
+ "builder": {
+  "path": "/data/jane-hegemon/factory/tools/build_registry.py",
+  "exists": true,
+  "sha256": "7abe7dd15a3a0e5f4ce7811656fbd9267ce60742cbcd4d88ec84868d9681df97",
+  "md5": "53def9be735391cf14c2b7329094b19e"
+ },
+ "evidence_classes": {
+  "LAB_ARM_PHYSX_960": "the lab's 6-joint arm in the lab server's PhysX world at 960 Hz (lab-l13 9ddb6bf); the official judgment",
+  "LAB_ARM_MUJOCO": "the lab arm's MJCF in MuJoCo (stand-in engine for the lab arm); not a PhysX result",
+  "STANDIN_3AXIS_STAGE": "stand-in 3-axis Cartesian stage in MuJoCo; stand-in / internal debug only (Felipe ruling 04:45Z Dec 3); never a lab-arm claim"
+ },
+ "selection_keys": [
+  "skill_id",
+  "embodiment",
+  "target_engine",
+  "latency_ms",
+  "status"
+ ],
+ "status_values": {
+  "verified_physx": "carded and contact-audited in the PhysX 960 Hz lab world; eligible",
+  "verified_mujoco_only": "carded and audited on the lab arm in MuJoCo; no PhysX card",
+  "reference_only": "privileged reference; never eligible",
+  "frozen_reference": "frozen baseline for gates; never eligible",
+  "carded_mujoco_awaiting_physx": "learned, carded on the lab arm in MuJoCo; PhysX transfer not done",
+  "carded_mujoco_weak": "learned, carded on the lab arm in MuJoCo; too weak to deploy",
+  "carded_standin": "learned, carded on the stand-in stage",
+  "carded_standin_saturated": "stand-in tier saturated (learned = expert at cap)",
+  "carded_standin_level": "stand-in, learned level with the expert (not a learned win)"
+ },
+ "pick_rule": "filter entries on select.skill_id, select.target_engine, select.status in an allowed set and select.eligible == true; among those, prefer the best score at the cell's latency with select.latency_ms.p99 under half the tick period. Today only rust:trap@0.4 (r1-arm-stop, physx) and rust:cupcatch@0.5 (r2-arm-cup-catch, mujoco only) are eligible. 'eligible' means the entry meets this registry's evidence bar; it does NOT mean the entry is in Jane's library or wired into her harness: in_jane_library is false for every entry (Jane's harness loads reflexes from her own library, reflex_library(jhlib_<sha>), tasks BOARD.md 22:48Z Dec 2; trap04.json calls rust:trap@0.4 'a candidate STAND-IN for the gates only ... never scored')",
+ "selector_tool": "factory/tools/select.py",
+ "schema": "factory/registry.schema.json",
+ "entries": [
+  {
+   "id": "r1-arm-stop/rust-oracle@1",
+   "skill_id": "r1-arm-stop",
+   "kind": "compiled_rust_reflex",
+   "name": "rust:oracle@1 (privileged-state straight-line intercept / stop oracle, config c1b)",
+   "evidence_class": "LAB_ARM_PHYSX_960",
+   "embodiment": "lab-arm-6dof (left arm, closed gripper)",
+   "target_engine": "physx",
+   "physics_hz": 960,
+   "tick_hz": 240,
+   "per_tick_budget_us": 2083.3,
+   "status": "reference_only",
+   "eligible": false,
+   "why_not_eligible": "privileged: exact ball state and exact rolling deceleration, which no candidate gets; reference line for gate G-D5, never exposed to Jane (oracle.json 'what')",
+   "artifact": {
+    "object": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/src-b2a9e632/tasks/T1350/ref/oracle_rs.abi3.so",
+     "exists": true,
+     "sha256": "5870984cbd27cd62c27dd50db1911d1dfa35065472138826d0b816b1bab8ff37",
+     "md5": "37285145ad84c2ed15f27a4e9d06615d"
+    },
+    "config": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/src-b2a9e632/tasks/T1350/ref/oracle.json",
+     "exists": true,
+     "sha256": "8f45d07aac0e58ddb0a567c09248689c6eaac8a527ae4a4e9393a2cc9361c6a1",
+     "md5": "6eed4528a5583c3ffc5d49a44ca533ac"
+    },
+    "built_from": "dyn-reflex 3231bb0 + oracle patch (scratch/jh-l13-dyn-oracle/oracle.patch); jane-hegemon main b2a9e632 tree (scratch/jh-l13-dynexam/src-b2a9e632)"
+   },
+   "lab": {
+    "lab_commit": "9ddb6bf",
+    "task": "T1350",
+    "package_sha256": "29569164d3b0cd510120f538de90e58740a6c8fc2bbb77ed019f92717415ba83"
+   },
+   "cards": {
+    "gate_24": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/oracle_c1_24.json",
+      "exists": true,
+      "sha256": "93530b42770b63d328968f3aef3c8cb49b6e49444cd91d7ac7a7210f93316af7",
+      "md5": "4cfb4d2f33588f095c5fbae1cabb4a9a"
+     },
+     "seeds": [
+      980000,
+      980087
+     ],
+     "episodes": 24,
+     "valid": 24,
+     "attempts": 120,
+     "successes": 100,
+     "run_score_by_condition": {
+      "nominal": 0.7812,
+      "v:lat0": 0.65,
+      "v:lat20": 0.6937
+     },
+     "run_score_overall": 0.7083,
+     "fail_by_rule": {
+      "task": 20,
+      "strike": 0,
+      "self": 0,
+      "range": 0,
+      "tipF": 0,
+      "ballF": 0,
+      "missed": 0,
+      "overrun": 0
+     },
+     "missed_ticks": 0,
+     "overruns": 2,
+     "ticks": 119971,
+     "joint_range_max_excess_deg": 0.0,
+     "ball_peak_N_max_reported": 27.143,
+     "ball_sustained50ms_N_max": 14.477,
+     "engine": [
+      "physx-960"
+     ],
+     "lab_commit": [
+      "9ddb6bf"
+     ],
+     "reflex_reports": [
+      "rust:oracle@1"
+     ],
+     "package_sha256": [
+      "29569164d3b0cd510120f538de90e58740a6c8fc2bbb77ed019f92717415ba83"
+     ],
+     "reset_tier": [
+      "recreate"
+     ],
+     "per_attempt_reflex_p99_us": {
+      "median": 287.3,
+      "max": 1424.1
+     }
+    },
+    "generalization_24": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/oracle_gen_24.json",
+      "exists": true,
+      "sha256": "22cc6fbf1547c8f8ea936977469792526a055c5d43c8b964d6ef903d9633a7a4",
+      "md5": "66e1d16a770f6db84483ff777efae341"
+     },
+     "seeds": [
+      982000,
+      982087
+     ],
+     "episodes": 24,
+     "valid": 24,
+     "attempts": 120,
+     "successes": 99,
+     "run_score_by_condition": {
+      "nominal": 0.8688,
+      "v:lat0": 0.4938,
+      "v:lat20": 0.8125
+     },
+     "run_score_overall": 0.725,
+     "fail_by_rule": {
+      "task": 21,
+      "strike": 0,
+      "self": 0,
+      "range": 0,
+      "tipF": 0,
+      "ballF": 0,
+      "missed": 0,
+      "overrun": 0
+     },
+     "missed_ticks": 0,
+     "overruns": 1,
+     "ticks": 119911,
+     "joint_range_max_excess_deg": 0.0,
+     "ball_peak_N_max_reported": 6.884,
+     "ball_sustained50ms_N_max": 2.242,
+     "engine": [
+      "physx-960"
+     ],
+     "lab_commit": [
+      "9ddb6bf"
+     ],
+     "reflex_reports": [
+      "rust:oracle@1"
+     ],
+     "package_sha256": [
+      "29569164d3b0cd510120f538de90e58740a6c8fc2bbb77ed019f92717415ba83"
+     ],
+     "reset_tier": [
+      "recreate"
+     ],
+     "per_attempt_reflex_p99_us": {
+      "median": 301.3,
+      "max": 1264.5
+     }
+    },
+    "twin_precheck_c1b": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-dyn-oracle/REPORT_c1b.md",
+      "exists": true,
+      "sha256": "82def55d08a0dbbc05790c38902d026eb549d876e221bc64123d90b84c94bf80",
+      "md5": "6994f100f1539ace37ac347ea1b32178"
+     },
+     "values": "nominal 34/40 attempts 0.7375, v:lat0 0.5938, v:lat20 0.5938 (MuJoCo twin, aarch64 devbox)"
+    }
+   },
+   "gate_G_D5": {
+    "rule": "nominal mean >= 0.60 AND >= FR-dyn nominal 0.4062 + 0.15 (= 0.5562); 0 rule violations; <= 1% missed ticks (prereg Amendments 22/25/26)",
+    "value": 0.7812,
+    "meets_bar_by_file_numbers": true,
+    "ratification": "no Hegemon/overseer acceptance line for this run found on disk at build time (prereg.md ends at Amendment 26, 02:56Z Dec 3)"
+   },
+   "geometric_cap_note": "prereg Amendment 25: every straight-line stop policy on unchanged T1350 is capped at 0.7812 nominal (5 of 40 nominal paths never enter the band); the oracle's nominal 0.7812 equals that cap",
+   "timing": {
+    "what": "lab-server hook timing per attempt (rows.jsonl hook.p50_us / p99_us / max_us), PhysX lab box",
+    "attempts": 120,
+    "p50_us_median": 8.4,
+    "p50_us_min": 7.8,
+    "p99_us_median": 287.3,
+    "p99_us_max": 1424.1,
+    "max_us_max": 3033.0,
+    "budget_us": 2083.3,
+    "twin_note": "the '7 us p50 / 261 us p99' figure is the aarch64 MuJoCo TWIN (REPORT_c1.md), not PhysX"
+   },
+   "contact_audit": {
+    "file": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/audit_oracle_c1.json",
+     "exists": true,
+     "sha256": "60fcbdfdcd2750c646f42c2ff9acdca118ade8eda9d5bf05ffab53578256a188",
+     "md5": "f6c31293135b15248cd8502ebefe203f"
+    },
+    "card_line": "contact audit: 34 body pairs, 12 with contact on; no-contact pairs crossed > 1 mm: fingers - fingers [no contact] 6 mm in 120; deepest enabled-pair penetration 9588.3 mm (ball - floor); 120 attempts, successes 100 -> 0 clean",
+    "pairs_checked": 35,
+    "zero_pose_overlaps": {
+     "link5-hand": [
+      165,
+      11.9
+     ]
+    },
+    "fingers_fingers_no_contact": {
+     "status": "OFF",
+     "max_pen_mm": 6.12,
+     "attempts_over_1mm": 120,
+     "successes_over_1mm": 100
+    },
+    "ball_fingers": {
+     "status": "ON",
+     "max_pen_mm": 3.66,
+     "attempts_over_1mm": 54,
+     "successes_over_1mm": 51
+    },
+    "ball_floor": {
+     "status": "ON",
+     "max_pen_mm": 9588.33,
+     "attempts_over_1mm": 5,
+     "successes_over_1mm": 0
+    },
+    "arm_hand_finger_vs_table_floor_self_max_pen_mm": 0.0,
+    "reading": "the only no-contact pair crossed is the gripper's own finger-finger hull pair (excluded by ruling: closed hulls overlap ~6 mm at rest by design), which is why the script prints '0 clean'; every arm/hand/finger vs table/floor/self pair 0.0 mm; ball-floor depth = balls that rolled off the table and fell (no ground under the cell), all failed attempts"
+   },
+   "contact_audit_gen": {
+    "file": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/audit_oracle_gen.json",
+     "exists": true,
+     "sha256": "67bdac5b8daed7378f3f8b704c0ed27de9ef411fd6420de3fe7a0a2349240639",
+     "md5": "23d911b0dec99a9be6e1fd28f8fda1a9"
+    },
+    "card_line": "contact audit: 34 body pairs, 12 with contact on; no-contact pairs crossed > 1 mm: fingers - fingers [no contact] 6 mm in 120; deepest enabled-pair penetration 6134.9 mm (ball - floor); 120 attempts, successes 99 -> 0 clean",
+    "pairs_checked": 35,
+    "zero_pose_overlaps": {
+     "link5-hand": [
+      165,
+      11.9
+     ]
+    },
+    "fingers_fingers_no_contact": {
+     "status": "OFF",
+     "max_pen_mm": 6.12,
+     "attempts_over_1mm": 120,
+     "successes_over_1mm": 99
+    },
+    "ball_fingers": {
+     "status": "ON",
+     "max_pen_mm": 3.83,
+     "attempts_over_1mm": 65,
+     "successes_over_1mm": 58
+    },
+    "ball_floor": {
+     "status": "ON",
+     "max_pen_mm": 6134.91,
+     "attempts_over_1mm": 3,
+     "successes_over_1mm": 0
+    },
+    "arm_hand_finger_vs_table_floor_self_max_pen_mm": 0.0,
+    "reading": "the only no-contact pair crossed is the gripper's own finger-finger hull pair (excluded by ruling: closed hulls overlap ~6 mm at rest by design), which is why the script prints '0 clean'; every arm/hand/finger vs table/floor/self pair 0.0 mm; ball-floor depth = balls that rolled off the table and fell (no ground under the cell), all failed attempts"
+   },
+   "frames": "no frame sheet on disk for the oracle_c1 / oracle_gen runs (per-tick arm states saved: box/x_oracle_c1_*/arm/*.npz)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r1-arm-stop",
+    "embodiment": "lab-arm-6dof (left arm, closed gripper)",
+    "evidence_class": "LAB_ARM_PHYSX_960",
+    "target_engine": "physx",
+    "status": "reference_only",
+    "eligible": false,
+    "kind": "compiled_rust_reflex",
+    "latency_ms": {
+     "p50": 0.0084,
+     "p99": 0.2873,
+     "source": "PhysX lab-server hook, per-attempt median"
+    },
+    "rate_hz": 240,
+    "score_nominal_10ms": 0.7812,
+    "score_0ms": 0.65,
+    "score_20ms": 0.6937,
+    "score_kind": "T1350 run score (1/2 mean + 1/2 worst-2 of 5 attempts), 24 episodes",
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r1-arm-stop/fr-dyn-r1",
+   "skill_id": "r1-arm-stop",
+   "kind": "compiled_rust_reflex",
+   "name": "FR-dyn/R1 (frozen classical reference: rust:trap@0.4 object with modest settings, tracker only)",
+   "label_note": "the order brief calls this 'rust:frdyn@0.1'; on disk the reference is named 'FR-dyn/R1' and its object reports 'rust:trap@0.4' (frdyn.json)",
+   "evidence_class": "LAB_ARM_PHYSX_960",
+   "embodiment": "lab-arm-6dof (left arm, closed gripper)",
+   "target_engine": "physx",
+   "physics_hz": 960,
+   "tick_hz": 240,
+   "per_tick_budget_us": 2083.3,
+   "status": "frozen_reference",
+   "eligible": false,
+   "why_not_eligible": "frozen K_D,ref baseline for the dynamics gates; 'not Jane's code and never in her library (P-6)'",
+   "artifact": {
+    "object": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/src-b2a9e632/tasks/T1350/ref/jldyn_rs.abi3.so",
+     "exists": true,
+     "sha256": "852455026ba047526ef533c4830740e43ca00013fc00ff4bbb582b102d54626a",
+     "md5": "17b6bd84ee1fc7046be52d17057455fb"
+    },
+    "config": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/src-b2a9e632/tasks/T1350/ref/frdyn.json",
+     "exists": true,
+     "sha256": "10bd11ee30320209ee75875f4123681a01a3ae5f7246e4fa27dcb405f297aed2",
+     "md5": "c32c0b504cae049271ad2b81fc26e66a"
+    },
+    "built_from": "dyn-reflex 3231bb0 (x86_64 cross build, floor toolchain rust-989d3b5662b6)"
+   },
+   "lab": {
+    "lab_commit": "9ddb6bf",
+    "task": "T1350"
+   },
+   "cards": {
+    "gate_24": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/frdyn_24.postfix.json",
+      "exists": true,
+      "sha256": "5b2631021c7db4d2a5db01e4fed32734cf0a5e45fe51f0863fd11275760fd219",
+      "md5": "b6a03ae517900c77166f875cb644ecb8"
+     },
+     "gate": "frdyn",
+     "rule": "FR-dyn mean run score over every dynamics cell <= 0.6 (K_D,ref)",
+     "run_score_overall": 0.4,
+     "pass": true,
+     "run_score_by_condition": {
+      "nominal": 0.4062,
+      "v:lat0": 0.3688,
+      "v:lat20": 0.425
+     },
+     "attempts": 120,
+     "successes": 71,
+     "fail_by_rule": {
+      "task": 49,
+      "strike": 0,
+      "self": 0,
+      "range": 0,
+      "tipF": 0,
+      "ballF": 0,
+      "missed": 0,
+      "overrun": 0
+     },
+     "joint_range_inside": "120/120",
+     "strikes": 0,
+     "self": 0,
+     "missed_ticks": 0,
+     "overruns": 3,
+     "ticks": 119971,
+     "ball_sustained50ms_N_max": 1.092,
+     "ball_peak_N_max_reported": 12.144,
+     "episodes": 24,
+     "valid": 24
+    }
+   },
+   "timing": {
+    "what": "lab-server hook timing per attempt (rows.jsonl hook.p50_us / p99_us / max_us), PhysX lab box",
+    "attempts": 120,
+    "p50_us_median": 12.7,
+    "p50_us_min": 8.3,
+    "p99_us_median": 377.3,
+    "p99_us_max": 454.8,
+    "max_us_max": 2389.6,
+    "budget_us": 2083.3
+   },
+   "contact_audit": {
+    "file": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/audit_frdyn.json",
+     "exists": true,
+     "sha256": "38623ddb945324a7bb01e2e3edc1e171aa3c073b655624a136bafb3109ce733f",
+     "md5": "98fe88f2937a2d3677a59583469dca61"
+    },
+    "card_line": "contact audit: 34 body pairs, 12 with contact on; no-contact pairs crossed > 1 mm: fingers - fingers [no contact] 6 mm in 120; deepest enabled-pair penetration 9588.3 mm (ball - floor); 120 attempts, successes 71 -> 0 clean",
+    "pairs_checked": 35,
+    "zero_pose_overlaps": {
+     "link5-hand": [
+      165,
+      11.9
+     ]
+    },
+    "fingers_fingers_no_contact": {
+     "status": "OFF",
+     "max_pen_mm": 6.12,
+     "attempts_over_1mm": 120,
+     "successes_over_1mm": 71
+    },
+    "ball_fingers": {
+     "status": "ON",
+     "max_pen_mm": 1.32,
+     "attempts_over_1mm": 12,
+     "successes_over_1mm": 11
+    },
+    "ball_floor": {
+     "status": "ON",
+     "max_pen_mm": 9588.33,
+     "attempts_over_1mm": 2,
+     "successes_over_1mm": 0
+    },
+    "arm_hand_finger_vs_table_floor_self_max_pen_mm": 0.0,
+    "reading": "the only no-contact pair crossed is the gripper's own finger-finger hull pair (excluded by ruling: closed hulls overlap ~6 mm at rest by design), which is why the script prints '0 clean'; every arm/hand/finger vs table/floor/self pair 0.0 mm; ball-floor depth = balls that rolled off the table and fell (no ground under the cell), all failed attempts"
+   },
+   "frames": {
+    "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/frames_frdyn0.png",
+    "exists": true,
+    "sha256": "8f0d458986a55d79c0b5d81b1577e4b5a9b433849d065bb006597cad361d9a5b",
+    "md5": "46afe6d6c7b41790a784b99027c580cf"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r1-arm-stop",
+    "embodiment": "lab-arm-6dof (left arm, closed gripper)",
+    "evidence_class": "LAB_ARM_PHYSX_960",
+    "target_engine": "physx",
+    "status": "frozen_reference",
+    "eligible": false,
+    "kind": "compiled_rust_reflex",
+    "latency_ms": {
+     "p50": 0.0127,
+     "p99": 0.3773,
+     "source": "PhysX lab-server hook, per-attempt median"
+    },
+    "rate_hz": 240,
+    "score_nominal_10ms": 0.4062,
+    "score_0ms": 0.3688,
+    "score_20ms": 0.425,
+    "score_kind": "T1350 run score (1/2 mean + 1/2 worst-2 of 5 attempts), 24 episodes",
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r1-arm-stop/rust-trap@0.4",
+   "skill_id": "r1-arm-stop",
+   "kind": "compiled_rust_reflex",
+   "name": "rust:trap@0.4 (compiled rolling-ball stop reflex, re-planned inside the joint reference ranges)",
+   "evidence_class": "LAB_ARM_PHYSX_960",
+   "also_evidence": [
+    "LAB_ARM_MUJOCO"
+   ],
+   "embodiment": "lab-arm-6dof (left arm, closed gripper)",
+   "target_engine": "physx",
+   "physics_hz": 960,
+   "tick_hz": 240,
+   "per_tick_budget_us": 2083.3,
+   "status": "verified_physx",
+   "eligible": true,
+   "artifact": {
+    "object": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/src-b2a9e632/tasks/T1350/ref/jldyn_rs.abi3.so",
+     "exists": true,
+     "sha256": "852455026ba047526ef533c4830740e43ca00013fc00ff4bbb582b102d54626a",
+     "md5": "17b6bd84ee1fc7046be52d17057455fb"
+    },
+    "config": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/src-b2a9e632/tasks/T1350/ref/trap04.json",
+     "exists": true,
+     "sha256": "525ae0a6938f51b90d3f005d22079feed17f9107549f796b526a14d99b2f60e0",
+     "md5": "5453e85575e8692966e25ae06485e97d"
+    },
+    "knobs": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/src-b2a9e632/tasks/T1350/ref/trap04_knobs.json",
+     "exists": true,
+     "sha256": "1d1cb54170060b3c40c6110260af6dce75817b313e4a3da76b827fc1a01d767d",
+     "md5": "b5284cdf76ce5b2ce707d08ad3df8763"
+    },
+    "built_from": "dyn-reflex branch jh-l13-dyn-reflex @ 3231bb0 (worktree /data/jane-hegemon/wt/dyn-reflex), crate runtime/crates/jl-dyn-reflexes; x86_64 object sha256 85245502, bit-identical rebuild from the clean worktree reflex3/wt-repro"
+   },
+   "lab": {
+    "lab_commit": "9ddb6bf",
+    "task": "T1350"
+   },
+   "cards": {
+    "T1350_gate_24 (report only)": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/trap04_24.postfix.json",
+      "exists": true,
+      "sha256": "779be24e7df926b47666daa761312240cf7bd0c936bfe8465f03167ba6dbfb4c",
+      "md5": "396aca2225596644dd1677f66c8833bb"
+     },
+     "gate": "trap04",
+     "rule": "report only",
+     "run_score_overall": 0.4875,
+     "pass": null,
+     "run_score_by_condition": {
+      "nominal": 0.5625,
+      "v:lat0": 0.3187,
+      "v:lat20": 0.5813
+     },
+     "attempts": 120,
+     "successes": 82,
+     "fail_by_rule": {
+      "task": 38,
+      "strike": 0,
+      "self": 0,
+      "range": 0,
+      "tipF": 0,
+      "ballF": 0,
+      "missed": 0,
+      "overrun": 0
+     },
+     "joint_range_inside": "120/120",
+     "strikes": 0,
+     "self": 0,
+     "missed_ticks": 0,
+     "overruns": 1,
+     "ticks": 119971,
+     "ball_sustained50ms_N_max": 3.095,
+     "ball_peak_N_max_reported": 8.025,
+     "episodes": 24,
+     "valid": 24
+    },
+    "xeng5_physx960_vs_mujoco_seeds1100-1199_10ms": {
+     "file": {
+      "path": "/data/jane-hegemon/scratch/jh-l13-dyn/xeng5/out/judge_T04.json",
+      "exists": true,
+      "sha256": "1a02eb57808be8a4e66efb8ea6779b4e79dfaa779ea984ca17dfb0b475dacc59",
+      "md5": "c98d415d2502ddcc2cbd385b6d02e81c"
+     },
+     "doc": {
+      "path": "/data/jane-hegemon/research/L13/dynamics/xeng.md",
+      "exists": true,
+      "sha256": "baf089215b243290068e5526ade6cde357098d4992360edd4eb493198c3a83de",
+      "md5": "009526a054352515a127911fae7dde16",
+      "note": "section 10.1 XENG5 VERDICT"
+     },
+     "physx_successes": 70,
+     "physx_n": 100,
+     "physx_in_range": 100,
+     "physx_fail_by_rule": {
+      "task": 30,
+      "strike": 0,
+      "self": 0,
+      "range": 0,
+      "tipF": 0,
+      "ballF": 0
+     },
+     "mujoco_successes": 69,
+     "verdict": "PASS (xeng.md 10.1: +0.01, agree 93/100, McNemar p 1.0)",
+     "missed_ticks_physx": "0 of 99,880 (xeng.md 10.1)"
+    },
+    "mujoco_testbed_reflex3_480Hz": {
+     "doc": {
+      "path": "/data/jane-hegemon/research/L13/dynamics/reflexes.md",
+      "exists": true,
+      "sha256": "a8a55e792921dd2a3a308d510adefad9b7d7878272a08b272efed70342b7f47b",
+      "md5": "c8ffeb816a581d788d1d207e4c89210b",
+      "note": "section 0a; accepted by Hegemon 12:03Z Dec 2 (BOARD.md)"
+     },
+     "trap@0ms": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/trap_lat0_r3_s0_sc1.json",
+       "exists": true,
+       "sha256": "4813c5878d7eea5df7f82d43d7a20e7608cc32e85ff0897c78052b32a339835b",
+       "md5": "9cc198227afab9675c1d449ec8ec2fb5"
+      },
+      "successes": 71,
+      "attempts": 100,
+      "missed": 248,
+      "joint_range_inside": 100,
+      "tick_us": {
+       "n": 198511,
+       "p50": 8.73,
+       "p99": 316.93,
+       "max": 70008.9
+      }
+     },
+     "trap@10ms": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/trap_lat10_r3_s0_sc1.json",
+       "exists": true,
+       "sha256": "0d0691f6b08c46a8186eb2d05f52e2e51b6de10f397ced287e0561f16833555d",
+       "md5": "8fc8047df5a6e5069fbc3dace4abf333"
+      },
+      "successes": 70,
+      "attempts": 100,
+      "missed": 288,
+      "joint_range_inside": 100,
+      "tick_us": {
+       "n": 198511,
+       "p50": 9.46,
+       "p99": 320.85,
+       "max": 77355.5
+      }
+     },
+     "trap@20ms": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/trap_lat20_r3_s0_sc1.json",
+       "exists": true,
+       "sha256": "b26e57c08b0e8278d6587cc8013a377c3ac5a70e9c04a56418bf5d762fb4a736",
+       "md5": "9d033d97e2b7d1ebfd14b5e6210e3ec3"
+      },
+      "successes": 68,
+      "attempts": 100,
+      "missed": 280,
+      "joint_range_inside": 100,
+      "tick_us": {
+       "n": 198511,
+       "p50": 9.52,
+       "p99": 323.0,
+       "max": 110819.9
+      }
+     },
+     "trap@10ms_heldout1000": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/trap_lat10_r3_s1000_sc1.json",
+       "exists": true,
+       "sha256": "b79ebec2fed45feec7b7d1c8b1a2aa5386f7ee5023265792a453394c8776a0c6",
+       "md5": "0e32ce3f93654582b23b4c847097acec"
+      },
+      "successes": 74,
+      "attempts": 100
+     }
+    }
+   },
+   "timing": {
+    "what": "lab-server hook timing per attempt (rows.jsonl hook.p50_us / p99_us / max_us), PhysX lab box",
+    "attempts": 120,
+    "p50_us_median": 12.3,
+    "p50_us_min": 6.9,
+    "p99_us_median": 356.8,
+    "p99_us_max": 436.1,
+    "max_us_max": 2669.5,
+    "budget_us": 2083.3,
+    "mujoco_testbed_tick_us_p50_p99": "8.7-9.5 / 317-323 (reflexes.md 0a, 480 Hz, budget 1042 us)"
+   },
+   "contact_audit": {
+    "file": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/audit_trap04.json",
+     "exists": true,
+     "sha256": "0ac684e4bb0a36a3eda29fdb9f2404781b675261143382daba83e7957056d316",
+     "md5": "2589b0b0064068d301fb465a34db3b68"
+    },
+    "card_line": "contact audit: 34 body pairs, 12 with contact on; no-contact pairs crossed > 1 mm: fingers - fingers [no contact] 6 mm in 120; deepest enabled-pair penetration 9588.3 mm (ball - floor); 120 attempts, successes 82 -> 0 clean",
+    "pairs_checked": 35,
+    "zero_pose_overlaps": {
+     "link5-hand": [
+      165,
+      11.9
+     ]
+    },
+    "fingers_fingers_no_contact": {
+     "status": "OFF",
+     "max_pen_mm": 6.12,
+     "attempts_over_1mm": 120,
+     "successes_over_1mm": 82
+    },
+    "ball_fingers": {
+     "status": "ON",
+     "max_pen_mm": 3.1,
+     "attempts_over_1mm": 56,
+     "successes_over_1mm": 47
+    },
+    "ball_floor": {
+     "status": "ON",
+     "max_pen_mm": 9588.33,
+     "attempts_over_1mm": 2,
+     "successes_over_1mm": 0
+    },
+    "arm_hand_finger_vs_table_floor_self_max_pen_mm": 0.0,
+    "reading": "the only no-contact pair crossed is the gripper's own finger-finger hull pair (excluded by ruling: closed hulls overlap ~6 mm at rest by design), which is why the script prints '0 clean'; every arm/hand/finger vs table/floor/self pair 0.0 mm; ball-floor depth = balls that rolled off the table and fell (no ground under the cell), all failed attempts"
+   },
+   "frames": [
+    {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dynexam/box/frames_trap0.png",
+     "exists": true,
+     "sha256": "d2d76fde9c664f435d432e9c7bf1a73611d7c40ad19f9135a29046cde35b1a30",
+     "md5": "65a3fa7425e8c37f88866327f28ca669"
+    },
+    {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dyn/xeng5/frames/physx960_trap04.png",
+     "exists": true,
+     "sha256": "73d2d238048d856eab7060294184215f3630b6fb8e6f1f407e96171f79600e20",
+     "md5": "195ed09bc013f79e8866ed9ba12da44a"
+    },
+    {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/frames/trap_lat10_r3.png",
+     "exists": true,
+     "sha256": "0f77190f7af0226f18781a0bc66ce118683d49a682dfa13964eb8211f437671d",
+     "md5": "1096422c9a8e7ff692a9de6c9c070877"
+    }
+   ],
+   "reproduce": "PhysX: research/L13/dynamics/xeng.md 10.3 'reproduce'; MuJoCo test bed: reflexes.md 0a 'reproduce' (clean worktree of dyn 3231bb0: RECARD_OUT=<dir> JLDYN_SO=<wt-repro>/runtime/lib/jldyn_rs.abi3.so python tools/recard.py --task trap --ver r3 --lat 0.01 --first 0 --n 100 --procs 3)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r1-arm-stop",
+    "embodiment": "lab-arm-6dof (left arm, closed gripper)",
+    "evidence_class": "LAB_ARM_PHYSX_960",
+    "target_engine": "physx",
+    "status": "verified_physx",
+    "eligible": true,
+    "kind": "compiled_rust_reflex",
+    "latency_ms": {
+     "p50": 0.0123,
+     "p99": 0.3568,
+     "source": "PhysX lab-server hook, per-attempt median"
+    },
+    "rate_hz": 240,
+    "score_nominal_10ms": 0.5625,
+    "score_0ms": 0.3187,
+    "score_20ms": 0.5813,
+    "score_kind": "T1350 run score (1/2 mean + 1/2 worst-2 of 5 attempts), 24 episodes",
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-arm-cup-catch/rust-cupcatch@0.5",
+   "skill_id": "r2-arm-cup-catch",
+   "kind": "compiled_rust_reflex",
+   "name": "rust:cupcatch@0.5 (compiled cup catch of tossed balls, lob and hard tosses)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof with cup tool",
+   "target_engine": "mujoco",
+   "physics_hz": 4800,
+   "tick_hz": 480,
+   "per_tick_budget_us": 1041.7,
+   "status": "verified_mujoco_only",
+   "eligible": true,
+   "physx_status": "no PhysX card: ball-in-cup is judged by MuJoCo (P-1); 'Cup pair not possible in PhysX yet' (BOARD.md 13:46Z Dec 2)",
+   "artifact": {
+    "built_from": "dyn-reflex branch jh-l13-dyn-reflex @ 3231bb0, lib jldyn_rs.abi3.so (reflex3 build)",
+    "object": {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/lib/jldyn_rs.abi3.so",
+     "exists": true,
+     "sha256": "d9661bba643c7d5b10eae8562e3c054b30a1400871e2853596a8c870416d3fc4",
+     "md5": "d91e328fa2e0a8c061faf1af36aecc30"
+    }
+   },
+   "cards": {
+    "mujoco_testbed_reflex3_480Hz": {
+     "doc": {
+      "path": "/data/jane-hegemon/research/L13/dynamics/reflexes.md",
+      "exists": true,
+      "sha256": "a8a55e792921dd2a3a308d510adefad9b7d7878272a08b272efed70342b7f47b",
+      "md5": "c8ffeb816a581d788d1d207e4c89210b",
+      "note": "section 0a; accepted by Hegemon 12:03Z Dec 2"
+     },
+     "lob@0ms": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/lob_lat0_r3_s0_sc1.json",
+       "exists": true,
+       "sha256": "44800c04306b21e2e8617dd14c16c9714deda10ca3f8b66db8387b56706f6ea4",
+       "md5": "148c20212cdd6caa319a4650615de15d"
+      },
+      "successes": 79,
+      "attempts": 100,
+      "missed": 140,
+      "joint_range_inside": 100,
+      "tick_us": {
+       "n": 199755,
+       "p50": 6.76,
+       "p99": 127.75,
+       "max": 82615.8
+      }
+     },
+     "lob@10ms": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/lob_lat10_r3_s0_sc1.json",
+       "exists": true,
+       "sha256": "5f1869857beb391d0c575203d3ffa448c74ba5509d9e5a037eb06bcc603dd95e",
+       "md5": "25697c11e3240c670d05221b01103356"
+      },
+      "successes": 75,
+      "attempts": 100,
+      "missed": 176,
+      "joint_range_inside": 100,
+      "tick_us": {
+       "n": 199755,
+       "p50": 6.42,
+       "p99": 127.04,
+       "max": 74098.0
+      }
+     },
+     "lob@20ms": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/lob_lat20_r3_s0_sc1.json",
+       "exists": true,
+       "sha256": "3bac0879cb76361bd8d813b1af7e3f936789c1b6cd08fc9db36f0e8fd8f617c3",
+       "md5": "1a2e94354e72482ea7b7dcb764607bf0"
+      },
+      "successes": 71,
+      "attempts": 100,
+      "missed": 137,
+      "joint_range_inside": 100,
+      "tick_us": {
+       "n": 199755,
+       "p50": 6.2,
+       "p99": 125.27,
+       "max": 61277.2
+      }
+     },
+     "lob@10ms_heldout1000": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/lob_lat10_r3_s1000_sc1.json",
+       "exists": true,
+       "sha256": "1266e51b7b47259aede03c4398302725aad92b5085be0ab65e2e9e7345a4ce02",
+       "md5": "bb622eefd9716579a28a4d571138ba47"
+      },
+      "successes": 76,
+      "attempts": 100
+     },
+     "hard@0ms": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/hard_lat0_r3_s0_sc1.json",
+       "exists": true,
+       "sha256": "5fee61c213d3e121c1fb5572dacb8dfe3b40464a1aeb5d7b9e5f4546825cf6bc",
+       "md5": "18fc1a3cc0a8ea79153500d431a4a931"
+      },
+      "successes": 16,
+      "attempts": 100,
+      "missed": 117,
+      "joint_range_inside": 100,
+      "tick_us": {
+       "n": 136776,
+       "p50": 9.94,
+       "p99": 124.19,
+       "max": 75031.5
+      }
+     },
+     "hard@10ms": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/hard_lat10_r3_s0_sc1.json",
+       "exists": true,
+       "sha256": "8fee4d6e3176c8f20c8ff0f88e267f0e721cf21dc5554675a916a25e7173d015",
+       "md5": "5853dcde068e6cf82ac4338feee74175"
+      },
+      "successes": 15,
+      "attempts": 100,
+      "missed": 99,
+      "joint_range_inside": 100,
+      "tick_us": {
+       "n": 136776,
+       "p50": 9.55,
+       "p99": 123.05,
+       "max": 95046.5
+      }
+     },
+     "hard@20ms": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/hard_lat20_r3_s0_sc1.json",
+       "exists": true,
+       "sha256": "9e8924e0022acf43e505263442714c92abf5d0d11d596347548f66dc79afb259",
+       "md5": "5c4c2004a1f9a643afac963f9fd1bc15"
+      },
+      "successes": 16,
+      "attempts": 100,
+      "missed": 88,
+      "joint_range_inside": 100,
+      "tick_us": {
+       "n": 136776,
+       "p50": 8.9,
+       "p99": 120.64,
+       "max": 60475.6
+      }
+     },
+     "hard@10ms_heldout1000": {
+      "file": {
+       "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/cards/hard_lat10_r3_s1000_sc1.json",
+       "exists": true,
+       "sha256": "bf0f3da3f67fdfb00bf2189d3f8d047e58794e52a64f2e75cdcb270b985a4380",
+       "md5": "c78ed3b90835a4c323d29d6acfb600e6"
+      },
+      "successes": 17,
+      "attempts": 100
+     }
+    }
+   },
+   "contact_audit": "reflexes.md 0a: no no-contact arm pair crossed > 1 mm except the excluded finger-finger hull pair; arm links / hand / cup vs table 0 attempts within 1 mm; 1,200 of 1,200 attempts inside the joint ranges",
+   "frames": [
+    {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/frames/lob_lat10_r3.png",
+     "exists": true,
+     "sha256": "e54bdd36dd6ddad5eb4941addbdba7e3e1a07fd53d8656afeb1fa03255569d40",
+     "md5": "9818cf934241b9452c289a108714641b"
+    },
+    {
+     "path": "/data/jane-hegemon/scratch/jh-l13-dyn/reflex3/frames/hard_lat10_r3.png",
+     "exists": true,
+     "sha256": "08937a71269e235ec64c6c05a8658cbf27048e1af4e99e6de5ce97018889293b",
+     "md5": "ba41324c904d995fba67fe124cc99e64"
+    }
+   ],
+   "reproduce": "reflexes.md 0a: clean worktree of dyn 3231bb0, python tools/recard.py --task lob|hard --ver r3 --lat 0.01 --first 0 --n 100 --procs 3",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-arm-cup-catch",
+    "embodiment": "lab-arm-6dof with cup tool",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "verified_mujoco_only",
+    "eligible": true,
+    "kind": "compiled_rust_reflex",
+    "rate_hz": 480,
+    "score_0ms": 0.79,
+    "score_20ms": 0.71,
+    "latency_ms": {
+     "p50": 0.0064,
+     "p99": 0.127,
+     "source": "MuJoCo test bed tick, lob 10 ms"
+    },
+    "score_kind": "lob success rate, 100 attempts",
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r1-arm-stop/learned-r1l13-s0",
+   "skill_id": "r1-arm-stop",
+   "kind": "learned_mlp",
+   "name": "r1l13-s0 (learned arm stop, L13 band; DAgger warm start + 20 min ES)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof MJCF with the foam blocker mounted on the hand (H2)",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_mujoco_awaiting_physx",
+   "eligible": false,
+   "why_not_eligible": "no PhysX 960 Hz card and no lab-hook export for this checkpoint yet; below the scripted expert on 3 of 3 seeds",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s0/policy.pt",
+    "sha256": "ae46f63438c12993d6a9e649ce0cfa017d14773ad133043c032e11fdbd4a620f",
+    "bytes": 817897,
+    "architecture": "MLP 136 -> 256 -> 256 -> 2",
+    "layers": [
+     136,
+     256,
+     256,
+     2
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101378,
+    "value_head_params_unused_at_runtime": 101121,
+    "file_params_total": 202501,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (136-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 61.2,
+      "p99": 74.9
+     },
+     "numpy_float64_us": {
+      "p50": 27.5,
+      "p99": 38.4
+     }
+    }
+   },
+   "io": {
+    "inputs": "136 = tracker history 24 x (x, y, z, age, delivered) + tool position 3 + tool velocity 3 + previous action 2 + 1 + least-squares ball estimate 7 (dyntrain/task.py obs_dim)",
+    "outputs": "2 = blocker target offset from home in the table plane (low-pass, ACT_SCALE), turned into joint targets by LM IK (DYN_ARM_IK=lm) for the recorded position servos"
+   },
+   "train": {
+    "commit": "dyn ec386e8",
+    "manifest": {
+     "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s0/manifest.json",
+     "exists": true,
+     "sha256": "fe63be98c67e2adef130d266458e80d1ddfd3fb8e7d58bff96d2175ae9063d06",
+     "md5": "35aea0764b0f3a4d561b6185109ae270"
+    },
+    "algo": "DAgger (6 rounds) from the scripted expert, then ES 20 min (antithetic, rank-normalized, Adam)"
+   },
+   "cards": {
+    "exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s0/card_exact_384.json",
+      "exists": true,
+      "sha256": "f7ba011ab6fd1e4537c3b5806afbf85a15b9b6319dc8b0f1c16d9d7cc47166e0",
+      "md5": "b40eb077ae041e9cc937efbb769a9a30"
+     },
+     "0ms": {
+      "trained": 0.5677,
+      "expert": 0.5859,
+      "zero": 0.0
+     },
+     "20ms": {
+      "trained": 0.5703,
+      "expert": 0.5833,
+      "zero": 0.0026
+     },
+     "attempts_per_row": 384
+    }
+   },
+   "contact_audit": "arm-stop-L13.md 4: every body pair, 128 attempts; no no-contact pair crossed > 1 mm; deepest 0.3 mm; arm links on table/floor 0.0 mm",
+   "frames": {
+    "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s0/aud_trained/frames_trained.png",
+    "exists": true,
+    "sha256": "b48b293e28e1d8f48bbf7b349ff858601083d3a9faffaba95696acfc1bc7454a",
+    "md5": "e2d4029205cf7e138dda72ce5c4e6a70"
+   },
+   "doc": {
+    "path": "/data/jane-hegemon/research/L13/dynamics/arm-stop-L13.md",
+    "exists": true,
+    "sha256": "3b6f6d006e4e46a919ddabd62a54e677fbccfcc7d6496d8a4d6bca1acfc5b410",
+    "md5": "56337bc39c6a3e0e84328a940233a5c6",
+    "note": "section 4"
+   },
+   "reproduce": "arm-stop-L13.md 4 'reproduce' (git worktree of dyn ec386e8, DYN_EXPERT_EXACT=1 DYN_POLICY_EXACT=1 python tools/eval_policy.py <copy of runs/r1l13-sS> --backend arm --labels trained --latencies 0,0.02 --n 128 --attempts 384 with the listed DYN_* switches)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r1-arm-stop",
+    "embodiment": "lab-arm-6dof MJCF with the foam blocker mounted on the hand (H2)",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_awaiting_physx",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0275,
+     "p99": 0.0384,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.5677,
+    "score_20ms": 0.5703,
+    "params": 101378,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r1-arm-stop/learned-r1l13-s1",
+   "skill_id": "r1-arm-stop",
+   "kind": "learned_mlp",
+   "name": "r1l13-s1 (learned arm stop, L13 band; DAgger warm start + 20 min ES)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof MJCF with the foam blocker mounted on the hand (H2)",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_mujoco_awaiting_physx",
+   "eligible": false,
+   "why_not_eligible": "no PhysX 960 Hz card and no lab-hook export for this checkpoint yet; below the scripted expert on 3 of 3 seeds",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s1/policy.pt",
+    "sha256": "8693bf1725dfdddc6e26853ca479e9fa47881ef251300178c520949a5ecba111",
+    "bytes": 817961,
+    "architecture": "MLP 136 -> 256 -> 256 -> 2",
+    "layers": [
+     136,
+     256,
+     256,
+     2
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101378,
+    "value_head_params_unused_at_runtime": 101121,
+    "file_params_total": 202501,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (136-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 61.5,
+      "p99": 83.7
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 40.1
+     }
+    }
+   },
+   "io": {
+    "inputs": "136 = tracker history 24 x (x, y, z, age, delivered) + tool position 3 + tool velocity 3 + previous action 2 + 1 + least-squares ball estimate 7 (dyntrain/task.py obs_dim)",
+    "outputs": "2 = blocker target offset from home in the table plane (low-pass, ACT_SCALE), turned into joint targets by LM IK (DYN_ARM_IK=lm) for the recorded position servos"
+   },
+   "train": {
+    "commit": "dyn ec386e8",
+    "manifest": {
+     "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s1/manifest.json",
+     "exists": true,
+     "sha256": "df2c6752a7584af5b9c9d214fb4cfea70d742a9cf96e985cad7e708bbe9d3cf8",
+     "md5": "c37fa70acc3b1d503e57d6319343c2d6"
+    },
+    "algo": "DAgger (6 rounds) from the scripted expert, then ES 20 min (antithetic, rank-normalized, Adam)"
+   },
+   "cards": {
+    "exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s1/card_exact_384.json",
+      "exists": true,
+      "sha256": "7c300545ac2b37782d5cc4225b55a8021e4c66d05f0346ba53fa07f38d9fb989",
+      "md5": "f804cd4651b0aecd8e4bfc040203c97f"
+     },
+     "0ms": {
+      "trained": 0.487,
+      "expert": 0.5729,
+      "zero": 0.0
+     },
+     "20ms": {
+      "trained": 0.5,
+      "expert": 0.5703,
+      "zero": 0.0026
+     },
+     "attempts_per_row": 384
+    }
+   },
+   "contact_audit": "arm-stop-L13.md 4: every body pair, 128 attempts; no no-contact pair crossed > 1 mm; deepest 0.3 mm; arm links on table/floor 0.0 mm; ONE self-contact (blocker into base link, 4.2 mm) in ~400 attempts per latency, a failed attempt",
+   "frames": {
+    "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s1/aud_trained/frames_trained.png",
+    "exists": true,
+    "sha256": "9b22ba521de27469c0b54ef78bba57b391dbd070a4bceacfba2269d4ecbe6aaf",
+    "md5": "7788a18cf13b84120bebb9d5e767ab2a"
+   },
+   "doc": {
+    "path": "/data/jane-hegemon/research/L13/dynamics/arm-stop-L13.md",
+    "exists": true,
+    "sha256": "3b6f6d006e4e46a919ddabd62a54e677fbccfcc7d6496d8a4d6bca1acfc5b410",
+    "md5": "56337bc39c6a3e0e84328a940233a5c6",
+    "note": "section 4"
+   },
+   "reproduce": "arm-stop-L13.md 4 'reproduce' (git worktree of dyn ec386e8, DYN_EXPERT_EXACT=1 DYN_POLICY_EXACT=1 python tools/eval_policy.py <copy of runs/r1l13-sS> --backend arm --labels trained --latencies 0,0.02 --n 128 --attempts 384 with the listed DYN_* switches)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r1-arm-stop",
+    "embodiment": "lab-arm-6dof MJCF with the foam blocker mounted on the hand (H2)",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_awaiting_physx",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0401,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.487,
+    "score_20ms": 0.5,
+    "params": 101378,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r1-arm-stop/learned-r1l13-s2",
+   "skill_id": "r1-arm-stop",
+   "kind": "learned_mlp",
+   "name": "r1l13-s2 (learned arm stop, L13 band; DAgger warm start + 20 min ES)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof MJCF with the foam blocker mounted on the hand (H2)",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_mujoco_awaiting_physx",
+   "eligible": false,
+   "why_not_eligible": "no PhysX 960 Hz card and no lab-hook export for this checkpoint yet; below the scripted expert on 3 of 3 seeds",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s2/policy.pt",
+    "sha256": "61519ff1eb322a98b1646e7db78f984a437758a29e7fa1f8f1ed9e898cd9d664",
+    "bytes": 817897,
+    "architecture": "MLP 136 -> 256 -> 256 -> 2",
+    "layers": [
+     136,
+     256,
+     256,
+     2
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101378,
+    "value_head_params_unused_at_runtime": 101121,
+    "file_params_total": 202501,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (136-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 61.0,
+      "p99": 79.0
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 39.2
+     }
+    }
+   },
+   "io": {
+    "inputs": "136 = tracker history 24 x (x, y, z, age, delivered) + tool position 3 + tool velocity 3 + previous action 2 + 1 + least-squares ball estimate 7 (dyntrain/task.py obs_dim)",
+    "outputs": "2 = blocker target offset from home in the table plane (low-pass, ACT_SCALE), turned into joint targets by LM IK (DYN_ARM_IK=lm) for the recorded position servos"
+   },
+   "train": {
+    "commit": "dyn ec386e8",
+    "manifest": {
+     "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s2/manifest.json",
+     "exists": true,
+     "sha256": "103d52b78638814c2ef6161b72bf7568bdc368bbc358049ece11519565ae1f88",
+     "md5": "9cda5abcab82f749a6bc3eaeb77b392a"
+    },
+    "algo": "DAgger (6 rounds) from the scripted expert, then ES 20 min (antithetic, rank-normalized, Adam)"
+   },
+   "cards": {
+    "exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s2/card_exact_384.json",
+      "exists": true,
+      "sha256": "e5b1e5a1a96333db39d8cce9b682de1bf0b885ab031248b8de7ee0bf69bf5989",
+      "md5": "4a50ff82e79353d487460f8846fbe361"
+     },
+     "0ms": {
+      "trained": 0.5156,
+      "expert": 0.5547,
+      "zero": 0.0
+     },
+     "20ms": {
+      "trained": 0.5703,
+      "expert": 0.5964,
+      "zero": 0.0
+     },
+     "attempts_per_row": 384
+    }
+   },
+   "contact_audit": "arm-stop-L13.md 4: every body pair, 128 attempts; no no-contact pair crossed > 1 mm; deepest 0.3 mm; arm links on table/floor 0.0 mm",
+   "frames": {
+    "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/ec386e8/train/runs/r1l13-s2/aud_trained/frames_trained.png",
+    "exists": true,
+    "sha256": "a397cba34c554d2ecc8d610cac5f72bec443eed262d4a36bc0248d885ac5138c",
+    "md5": "d12c841673c7dc3940cb00a3465a8d97"
+   },
+   "doc": {
+    "path": "/data/jane-hegemon/research/L13/dynamics/arm-stop-L13.md",
+    "exists": true,
+    "sha256": "3b6f6d006e4e46a919ddabd62a54e677fbccfcc7d6496d8a4d6bca1acfc5b410",
+    "md5": "56337bc39c6a3e0e84328a940233a5c6",
+    "note": "section 4"
+   },
+   "reproduce": "arm-stop-L13.md 4 'reproduce' (git worktree of dyn ec386e8, DYN_EXPERT_EXACT=1 DYN_POLICY_EXACT=1 python tools/eval_policy.py <copy of runs/r1l13-sS> --backend arm --labels trained --latencies 0,0.02 --n 128 --attempts 384 with the listed DYN_* switches)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r1-arm-stop",
+    "embodiment": "lab-arm-6dof MJCF with the foam blocker mounted on the hand (H2)",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_awaiting_physx",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0392,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.5156,
+    "score_20ms": 0.5703,
+    "params": 101378,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-arm-cup-catch/learned-r2arm2-catch-s0",
+   "skill_id": "r2-arm-cup-catch",
+   "kind": "learned_mlp",
+   "name": "r2arm2-catch-s0 (learned cup catch on the lab arm, seed 0)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup on a 90 deg hand bracket",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_mujoco_weak",
+   "eligible": false,
+   "why_not_eligible": "credit 0.23-0.30: above the (weak) scripted expert, far from a usable catch; trained under the old excludes, re-carded (not retrained) with self-collision on; no PhysX card",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/r2arm2-catch-s0/policy.pt",
+    "sha256": "31555c869c2cf9c533afc9ae4db1a25e077a5105b4e38468730672ad28700256",
+    "bytes": 820969,
+    "architecture": "MLP 137 -> 256 -> 256 -> 3",
+    "layers": [
+     137,
+     256,
+     256,
+     3
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101891,
+    "value_head_params_unused_at_runtime": 101377,
+    "file_params_total": 203271,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (137-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.0,
+      "p99": 76.9
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 40.3
+     }
+    }
+   },
+   "io": {
+    "inputs": "137 = tracker history 24 x 5 + cup position 3 + cup velocity 3 + previous action 3 + 1 + LS ball estimate 7 (dyntrain/task.py obs_dim)",
+    "outputs": "3 = cup target offset from home in x / y / z (low-pass), LM IK to the recorded position servos"
+   },
+   "cards": {
+    "amendment17_selfcol_640": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/a17-r2arm2-catch-s0/eval_a17.json",
+      "exists": true,
+      "sha256": "7ccb1644a17c1a79392da5afd5f792dec824ec2c1173b5761af51c020e8f8709",
+      "md5": "3b907c5bbb8b7ae45770475e957699de"
+     },
+     "0ms": {
+      "trained": 0.2328,
+      "expert": 0.1594,
+      "zero": 0.0078
+     },
+     "20ms": {
+      "trained": 0.2344,
+      "expert": 0.1781,
+      "zero": 0.0047
+     },
+     "attempts_per_row": 640
+    },
+    "original_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/r2arm2-catch-s0/eval.json",
+      "exists": true,
+      "sha256": "e1e9ba1ce1b5fd7f24b196e6fc3fa5e1ba4dc27a994e722232927f3b15b7db68",
+      "md5": "503f8b81a869b8f2fda69af5f11400cd"
+     },
+     "trained": 0.2273,
+     "zero": 0.007,
+     "expert": 0.175,
+     "warm_start": 0.1852
+    }
+   },
+   "contact_audit": "BOARD.md 07:19Z / 07:39Z Dec 2 (contact-audit.md): cup-table and cup-floor 0.0 mm, arm links vs table/floor 0.0 mm, arm self contact 0; R2 recorded arm STANDS",
+   "frames": {
+    "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/audit-r2arm2-catch-s0/frames_trained.png",
+    "exists": true,
+    "sha256": "544b3d6597a43f65d9012f6f4bd767bb19d37bc15f0661629f449a4a13e7a4b9",
+    "md5": "b6615d55aff162c29ad0f7fd0e4ed426"
+   },
+   "doc": {
+    "path": "/data/jane-hegemon/research/L13/dynamics/training-loop.md",
+    "exists": true,
+    "sha256": "52023eec2760cb46a983b7b059d62d9874a46c39a62b752ae34de0aefcda1ee5",
+    "md5": "69e2c70db4e9a6072a71ac1de68825c5",
+    "note": "7.10.2 / 7.10.2b"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-arm-cup-catch",
+    "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup on a 90 deg hand bracket",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_weak",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0403,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.2328,
+    "score_20ms": 0.2344,
+    "params": 101891,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-arm-cup-catch/learned-r2arm-catch-s1",
+   "skill_id": "r2-arm-cup-catch",
+   "kind": "learned_mlp",
+   "name": "r2arm-catch-s1 (learned cup catch on the lab arm, seed 1)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup on a 90 deg hand bracket",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_mujoco_weak",
+   "eligible": false,
+   "why_not_eligible": "credit 0.23-0.30: above the (weak) scripted expert, far from a usable catch; trained under the old excludes, re-carded (not retrained) with self-collision on; no PhysX card",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/r2arm-catch-s1/policy.pt",
+    "sha256": "9f9722983b1978806f975ef12099b6bd6226eda5ea29171fafbbe2c8bcc3d82d",
+    "bytes": 820905,
+    "architecture": "MLP 137 -> 256 -> 256 -> 3",
+    "layers": [
+     137,
+     256,
+     256,
+     3
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101891,
+    "value_head_params_unused_at_runtime": 101377,
+    "file_params_total": 203271,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (137-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 61.6,
+      "p99": 77.4
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 40.3
+     }
+    }
+   },
+   "io": {
+    "inputs": "137 = tracker history 24 x 5 + cup position 3 + cup velocity 3 + previous action 3 + 1 + LS ball estimate 7 (dyntrain/task.py obs_dim)",
+    "outputs": "3 = cup target offset from home in x / y / z (low-pass), LM IK to the recorded position servos"
+   },
+   "cards": {
+    "amendment17_selfcol_640": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/a17-r2arm-catch-s1/eval_a17.json",
+      "exists": true,
+      "sha256": "770a46d4c803d17ee8e341777a1b1997b2e244fba7d71492e1ea8fce7b93805a",
+      "md5": "f56cdff3313d9a696ab1eb058ada123b"
+     },
+     "0ms": {
+      "trained": 0.2984,
+      "expert": 0.175,
+      "zero": 0.0
+     },
+     "20ms": {
+      "trained": 0.2562,
+      "expert": 0.1766,
+      "zero": 0.0031
+     },
+     "attempts_per_row": 640
+    },
+    "original_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/r2arm-catch-s1/eval.json",
+      "exists": true,
+      "sha256": "6912b080dc9041a8e58c96f10db31178327263550529ec2df0a15802885af96e",
+      "md5": "d225751e9c5ad6e4484a397b9c3a134e"
+     },
+     "trained": 0.2641,
+     "zero": 0.0031,
+     "expert": 0.1734,
+     "warm_start": 0.2523
+    }
+   },
+   "contact_audit": "BOARD.md 07:19Z / 07:39Z Dec 2 (contact-audit.md): cup-table and cup-floor 0.0 mm, arm links vs table/floor 0.0 mm, arm self contact 0; R2 recorded arm STANDS",
+   "frames": "frames for s0 only (audit-r2arm2-catch-s0/frames_trained.png)",
+   "doc": {
+    "path": "/data/jane-hegemon/research/L13/dynamics/training-loop.md",
+    "exists": true,
+    "sha256": "52023eec2760cb46a983b7b059d62d9874a46c39a62b752ae34de0aefcda1ee5",
+    "md5": "69e2c70db4e9a6072a71ac1de68825c5",
+    "note": "7.10.2 / 7.10.2b"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-arm-cup-catch",
+    "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup on a 90 deg hand bracket",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_weak",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0403,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.2984,
+    "score_20ms": 0.2562,
+    "params": 101891,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-arm-cup-catch/learned-r2arm-catch-s2",
+   "skill_id": "r2-arm-cup-catch",
+   "kind": "learned_mlp",
+   "name": "r2arm-catch-s2 (learned cup catch on the lab arm, seed 2)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup on a 90 deg hand bracket",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_mujoco_weak",
+   "eligible": false,
+   "why_not_eligible": "credit 0.23-0.30: above the (weak) scripted expert, far from a usable catch; trained under the old excludes, re-carded (not retrained) with self-collision on; no PhysX card",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/r2arm-catch-s2/policy.pt",
+    "sha256": "926b087cfd36aa8c5e1653f1bd04d64ed647b7bfab14802b3ff7bab99617553d",
+    "bytes": 820969,
+    "architecture": "MLP 137 -> 256 -> 256 -> 3",
+    "layers": [
+     137,
+     256,
+     256,
+     3
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101891,
+    "value_head_params_unused_at_runtime": 101377,
+    "file_params_total": 203271,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (137-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.1,
+      "p99": 85.0
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 40.4
+     }
+    }
+   },
+   "io": {
+    "inputs": "137 = tracker history 24 x 5 + cup position 3 + cup velocity 3 + previous action 3 + 1 + LS ball estimate 7 (dyntrain/task.py obs_dim)",
+    "outputs": "3 = cup target offset from home in x / y / z (low-pass), LM IK to the recorded position servos"
+   },
+   "cards": {
+    "amendment17_selfcol_640": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/a17-r2arm-catch-s2/eval_a17.json",
+      "exists": true,
+      "sha256": "04e758dd3434110bbbd36e7e13ef4ae0046b5bc42ea0213425d718a2dfbf26cc",
+      "md5": "1b478a17fd77845397c6aad549e5b406"
+     },
+     "0ms": {
+      "trained": 0.3016,
+      "expert": 0.1891,
+      "zero": 0.0063
+     },
+     "20ms": {
+      "trained": 0.2672,
+      "expert": 0.1516,
+      "zero": 0.0047
+     },
+     "attempts_per_row": 640
+    },
+    "original_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/r2arm-catch-s2/eval.json",
+      "exists": true,
+      "sha256": "64cdebb42760c57e0bfa69f2993633c1516b3c09b3d157db83a95b6d4a96917e",
+      "md5": "e1abddee39306d8e6be3b45c930703eb"
+     },
+     "trained": 0.3,
+     "zero": 0.0023,
+     "expert": 0.1719,
+     "warm_start": 0.2461
+    }
+   },
+   "contact_audit": "BOARD.md 07:19Z / 07:39Z Dec 2 (contact-audit.md): cup-table and cup-floor 0.0 mm, arm links vs table/floor 0.0 mm, arm self contact 0; R2 recorded arm STANDS",
+   "frames": "frames for s0 only (audit-r2arm2-catch-s0/frames_trained.png)",
+   "doc": {
+    "path": "/data/jane-hegemon/research/L13/dynamics/training-loop.md",
+    "exists": true,
+    "sha256": "52023eec2760cb46a983b7b059d62d9874a46c39a62b752ae34de0aefcda1ee5",
+    "md5": "69e2c70db4e9a6072a71ac1de68825c5",
+    "note": "7.10.2 / 7.10.2b"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-arm-cup-catch",
+    "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup on a 90 deg hand bracket",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_weak",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0404,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.3016,
+    "score_20ms": 0.2672,
+    "params": 101891,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-arm-cup-catch/learned-r2a17-s0",
+   "skill_id": "r2-arm-cup-catch",
+   "kind": "learned_mlp",
+   "name": "r2a17-s0 (cup catch on the lab arm, RETRAINED with self-collision on)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_mujoco_weak",
+   "eligible": false,
+   "why_not_eligible": "credit 0.23-0.29; no PhysX card",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/4e1a457/train/runs/r2a17-s0/policy.pt",
+    "sha256": "c9f33f502f9d6820e9896903b6f7d70dbbef575bfa8bbd3cbe2e0c56e0e08a99",
+    "bytes": 820969,
+    "architecture": "MLP 137 -> 256 -> 256 -> 3",
+    "layers": [
+     137,
+     256,
+     256,
+     3
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101891,
+    "value_head_params_unused_at_runtime": 101377,
+    "file_params_total": 203271,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (137-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 63.1,
+      "p99": 165.3
+     },
+     "numpy_float64_us": {
+      "p50": 27.5,
+      "p99": 49.8
+     }
+    }
+   },
+   "cards": {
+    "eval_latency_768": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/4e1a457/train/runs/r2a17-s0/eval_latency.json",
+      "exists": true,
+      "sha256": "34ac32ef97a8654415946e7d052042fbf96d1d52a6e41e78a953121c512f1bf8",
+      "md5": "b246ac26e669fd542711b3f6cd97f54e"
+     },
+     "0ms": {
+      "trained": 0.2344,
+      "expert": 0.2018,
+      "zero": 0.0052
+     },
+     "20ms": {
+      "trained": 0.2266,
+      "expert": 0.1628,
+      "zero": 0.0065
+     },
+     "attempts_per_row": 768
+    }
+   },
+   "doc": {
+    "path": "/data/jane-hegemon/research/L13/dynamics/training-loop.md",
+    "exists": true,
+    "sha256": "52023eec2760cb46a983b7b059d62d9874a46c39a62b752ae34de0aefcda1ee5",
+    "md5": "69e2c70db4e9a6072a71ac1de68825c5",
+    "note": "7.11.3"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-arm-cup-catch",
+    "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_weak",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0275,
+     "p99": 0.0498,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.2344,
+    "score_20ms": 0.2266,
+    "params": 101891,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-arm-cup-catch/learned-r2a17-s1",
+   "skill_id": "r2-arm-cup-catch",
+   "kind": "learned_mlp",
+   "name": "r2a17-s1 (cup catch on the lab arm, RETRAINED with self-collision on)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_mujoco_weak",
+   "eligible": false,
+   "why_not_eligible": "credit 0.23-0.29; no PhysX card",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/4e1a457/train/runs/r2a17-s1/policy.pt",
+    "sha256": "1c79b0a80ff4246a752629399f4142fb9ebdadb1e9a1c197195db9f7f68937d0",
+    "bytes": 820905,
+    "architecture": "MLP 137 -> 256 -> 256 -> 3",
+    "layers": [
+     137,
+     256,
+     256,
+     3
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101891,
+    "value_head_params_unused_at_runtime": 101377,
+    "file_params_total": 203271,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (137-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.2,
+      "p99": 106.1
+     },
+     "numpy_float64_us": {
+      "p50": 27.7,
+      "p99": 88.1
+     }
+    }
+   },
+   "cards": {
+    "eval_latency_768": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/4e1a457/train/runs/r2a17-s1/eval_latency.json",
+      "exists": true,
+      "sha256": "6c1f9c29996e19be456be6bf544f42bd129a709c8070af671b1ea6c144604306",
+      "md5": "10b43184d3103c635697479e6de603cb"
+     },
+     "0ms": {
+      "trained": 0.2891,
+      "expert": 0.1914,
+      "zero": 0.0052
+     },
+     "20ms": {
+      "trained": 0.2591,
+      "expert": 0.1875,
+      "zero": 0.0026
+     },
+     "attempts_per_row": 768
+    }
+   },
+   "doc": {
+    "path": "/data/jane-hegemon/research/L13/dynamics/training-loop.md",
+    "exists": true,
+    "sha256": "52023eec2760cb46a983b7b059d62d9874a46c39a62b752ae34de0aefcda1ee5",
+    "md5": "69e2c70db4e9a6072a71ac1de68825c5",
+    "note": "7.11.3"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-arm-cup-catch",
+    "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_weak",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0277,
+     "p99": 0.0881,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.2891,
+    "score_20ms": 0.2591,
+    "params": 101891,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-arm-cup-catch/learned-r2a17-s2",
+   "skill_id": "r2-arm-cup-catch",
+   "kind": "learned_mlp",
+   "name": "r2a17-s2 (cup catch on the lab arm, RETRAINED with self-collision on)",
+   "evidence_class": "LAB_ARM_MUJOCO",
+   "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup",
+   "target_engine": "mujoco",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_mujoco_weak",
+   "eligible": false,
+   "why_not_eligible": "credit 0.23-0.29; no PhysX card",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/4e1a457/train/runs/r2a17-s2/policy.pt",
+    "sha256": "096bd835a50a338eebdde07dc311fc65f26801a0de2b2e7e4db3460f18e3b7b5",
+    "bytes": 820969,
+    "architecture": "MLP 137 -> 256 -> 256 -> 3",
+    "layers": [
+     137,
+     256,
+     256,
+     3
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101891,
+    "value_head_params_unused_at_runtime": 101377,
+    "file_params_total": 203271,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (137-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.7,
+      "p99": 125.9
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 73.6
+     }
+    }
+   },
+   "cards": {
+    "eval_latency_768": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/4e1a457/train/runs/r2a17-s2/eval_latency.json",
+      "exists": true,
+      "sha256": "78e5b4e73c4670fdcb18e86db7d3ffc2342b58eedd355cb83a5ef2b8006d5c8a",
+      "md5": "3d10ddd97c8125107162e61e7145b3c4"
+     },
+     "0ms": {
+      "trained": 0.2279,
+      "expert": 0.1836,
+      "zero": 0.0052
+     },
+     "20ms": {
+      "trained": 0.2409,
+      "expert": 0.1576,
+      "zero": 0.0026
+     },
+     "attempts_per_row": 768
+    }
+   },
+   "doc": {
+    "path": "/data/jane-hegemon/research/L13/dynamics/training-loop.md",
+    "exists": true,
+    "sha256": "52023eec2760cb46a983b7b059d62d9874a46c39a62b752ae34de0aefcda1ee5",
+    "md5": "69e2c70db4e9a6072a71ac1de68825c5",
+    "note": "7.11.3"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-arm-cup-catch",
+    "embodiment": "lab-arm-6dof MJCF with the trainer's R2 cup",
+    "evidence_class": "LAB_ARM_MUJOCO",
+    "target_engine": "mujoco",
+    "status": "carded_mujoco_weak",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0736,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.2279,
+    "score_20ms": 0.2409,
+    "params": 101891,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-standin-cup-catch/learned-r2cpu-catch-s0",
+   "skill_id": "r2-standin-cup-catch",
+   "kind": "learned_mlp",
+   "name": "r2cpu-catch-s0 (learned_cup; stage carries a cup)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis Cartesian stage (not the lab arm)",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-1/r2cpu-catch-s0/policy.pt",
+    "sha256": "7f22ccf643768a7a040ffbe7d9acb49082d0b9f28dce1f3e5338b14d1cb5f5f9",
+    "bytes": 820969,
+    "architecture": "MLP 137 -> 256 -> 256 -> 3",
+    "layers": [
+     137,
+     256,
+     256,
+     3
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101891,
+    "value_head_params_unused_at_runtime": 101377,
+    "file_params_total": 203271,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (137-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 61.9,
+      "p99": 80.9
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 43.0
+     }
+    }
+   },
+   "cards": {
+    "cpu_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-1/r2cpu-catch-s0/eval_latency.json",
+      "exists": true,
+      "sha256": "612e6caed2a44d790602cdf23e368eb87e8941b5ef3c94d1c4911f858a8a7b4f",
+      "md5": "8b4ecec9febd1d275e0e1bdcf07e3518"
+     },
+     "0ms": {
+      "trained": 0.8469,
+      "expert": 0.6375,
+      "zero": 0.0039
+     },
+     "20ms": {
+      "trained": 0.825,
+      "expert": 0.6516,
+      "zero": 0.0055
+     },
+     "attempts_per_row": 1280
+    },
+    "runtime_480Hz_deadline_seeds0-99": {
+     "0ms": {
+      "file": {
+       "path": "/data/jane-hegemon/dyn/train/runs/r2cpu-catch-s0/runtime_trained_480hz_deadline_lat0.json",
+       "exists": true,
+       "sha256": "f45c6d07fdaad423977ae92aa072452ef9612c1d0d8348a9dce0b976456c6529",
+       "md5": "d6e5e33714af6894782cb0fc8785861e"
+      },
+      "successes": 84,
+      "episodes": 100,
+      "tick_p50_us": 3.0,
+      "tick_p99_us": 159.6,
+      "missed": 32,
+      "ticks": 141770,
+      "expert_successes": 63
+     },
+     "10ms": {
+      "file": {
+       "path": "/data/jane-hegemon/dyn/train/runs/r2cpu-catch-s0/runtime_trained_480hz_deadline_lat10.json",
+       "exists": true,
+       "sha256": "ea7ea8a1a9f4d4f3b2ed659b7a31ca95fa53af5ad49d922d2725bd62a65998d8",
+       "md5": "a13c83ac5ab263ec24d519f969731bc2"
+      },
+      "successes": 81,
+      "episodes": 100,
+      "tick_p50_us": 2.9,
+      "tick_p99_us": 165.1,
+      "missed": 43,
+      "ticks": 141770,
+      "expert_successes": 64
+     },
+     "20ms": {
+      "file": {
+       "path": "/data/jane-hegemon/dyn/train/runs/r2cpu-catch-s0/runtime_trained_480hz_deadline_lat20.json",
+       "exists": true,
+       "sha256": "3bfa25748a3ee9d3301c89b1c47371ba43e15590b3023b82c8ddddc9bf711f29",
+       "md5": "cf6d84affedeb216c9972af02a8e3128"
+      },
+      "successes": 77,
+      "episodes": 100,
+      "tick_p50_us": 3.1,
+      "tick_p99_us": 166.7,
+      "missed": 32,
+      "ticks": 141770,
+      "expert_successes": 64
+     }
+    }
+   },
+   "physics_hz_runtime": 4800,
+   "tick_hz_runtime": 480,
+   "contact_audit": "BOARD.md 07:39Z Dec 2 / contact-audit.md: stand-in R2 cup 84 / 81 / 77 STANDS (cup never within 191 mm of the table)",
+   "plates": {
+    "path": "/data/jane-film/dynamics/plates/MANIFEST.md",
+    "exists": true,
+    "sha256": "a9017663069ea47afdff921883300dde051b69d048c704b9e963b035637ee486",
+    "md5": "e92dbf9ead39d3fc23a27ad3b7c9ace5",
+    "note": "## learned_cup"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-standin-cup-catch",
+    "embodiment": "stand-in 3-axis Cartesian stage (not the lab arm)",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.043,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.8469,
+    "score_20ms": 0.825,
+    "params": 101891,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-standin-cup-catch/learned-r2cpu-catch-s1",
+   "skill_id": "r2-standin-cup-catch",
+   "kind": "learned_mlp",
+   "name": "r2cpu-catch-s1 (learned_cup; stage carries a cup)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis Cartesian stage (not the lab arm)",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/r2cpu-catch-s1/policy.pt",
+    "sha256": "2324ed2f9be93ddad545ca064ec177c953007225f1aa5b10c3b73afaa269cae4",
+    "bytes": 820969,
+    "architecture": "MLP 137 -> 256 -> 256 -> 3",
+    "layers": [
+     137,
+     256,
+     256,
+     3
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101891,
+    "value_head_params_unused_at_runtime": 101377,
+    "file_params_total": 203271,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (137-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 61.7,
+      "p99": 78.8
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 39.4
+     }
+    }
+   },
+   "cards": {
+    "cpu_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/r2cpu-catch-s1/eval_latency.json",
+      "exists": true,
+      "sha256": "cd0f76c6ba4299d58cac28024cb8af4243877c81b5d6f2870a31c0494f2b3723",
+      "md5": "b2fcac3a0fd596246545a910e063d0ab"
+     },
+     "0ms": {
+      "trained": 0.7812,
+      "expert": 0.6344,
+      "zero": 0.0063
+     },
+     "20ms": {
+      "trained": 0.7562,
+      "expert": 0.6547,
+      "zero": 0.0078
+     },
+     "attempts_per_row": 1280
+    }
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-standin-cup-catch",
+    "embodiment": "stand-in 3-axis Cartesian stage (not the lab arm)",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0394,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.7812,
+    "score_20ms": 0.7562,
+    "params": 101891,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r2-standin-cup-catch/learned-r2cpu-catch-s2",
+   "skill_id": "r2-standin-cup-catch",
+   "kind": "learned_mlp",
+   "name": "r2cpu-catch-s2 (learned_cup; stage carries a cup)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis Cartesian stage (not the lab arm)",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-1/r2cpu-catch-s2/policy.pt",
+    "sha256": "7334c486aabfe0c9c8462d2018c25eb3b747e69a42268a40c465c41130ff6918",
+    "bytes": 820969,
+    "architecture": "MLP 137 -> 256 -> 256 -> 3",
+    "layers": [
+     137,
+     256,
+     256,
+     3
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 101891,
+    "value_head_params_unused_at_runtime": 101377,
+    "file_params_total": 203271,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (137-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 61.9,
+      "p99": 89.1
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 42.5
+     }
+    }
+   },
+   "cards": {
+    "cpu_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-1/r2cpu-catch-s2/eval_latency.json",
+      "exists": true,
+      "sha256": "bdb5368e930ddd126b51c4b91a85b23cc47bbd7709f5e597413e6268891b1a50",
+      "md5": "4caaea9bb8101899659f132c765e6820"
+     },
+     "0ms": {
+      "trained": 0.6469,
+      "expert": 0.6844,
+      "zero": 0.0047
+     },
+     "20ms": {
+      "trained": 0.6445,
+      "expert": 0.6523,
+      "zero": 0.007
+     },
+     "attempts_per_row": 1280
+    }
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r2-standin-cup-catch",
+    "embodiment": "stand-in 3-axis Cartesian stage (not the lab arm)",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0425,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.6469,
+    "score_20ms": 0.6445,
+    "params": 101891,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r4-standin-paddle-target/learned-paddle2-slow-s0",
+   "skill_id": "r4-standin-paddle-target",
+   "kind": "learned_mlp",
+   "name": "paddle2-slow-s0 (one bat onto a floor ring, SLOW pace)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "pace": "slow",
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/paddle2-slow-s0/policy.pt",
+    "sha256": "b653b9ed809d8a7107cfe33f69e728882ec76443b06f0a9136a8956beb0b3d26",
+    "bytes": 692521,
+    "architecture": "MLP 74 -> 256 -> 256 -> 5",
+    "layers": [
+     74,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 86277,
+    "value_head_params_unused_at_runtime": 85249,
+    "file_params_total": 171531,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (74-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 59.4,
+      "p99": 79.6
+     },
+     "numpy_float64_us": {
+      "p50": 24.8,
+      "p99": 35.4
+     }
+    }
+   },
+   "cards": {
+    "eval_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/paddle2-slow-s0/eval.json",
+      "exists": true,
+      "sha256": "95d6882cba72296a68094507005ae499bf408883aeeb7a7c47e4318629aeeef2",
+      "md5": "1f6198feb5daf0d46f889ad108972910"
+     },
+     "0ms": {
+      "trained": 0.9656,
+      "warm_start": 0.9367,
+      "expert": 0.9828,
+      "zero": 0.0
+     },
+     "attempts_per_row": 1280,
+     "20ms": {
+      "trained": 0.9555,
+      "warm_start": 0.9367,
+      "expert": 0.9832,
+      "zero": 0.0
+     }
+    }
+   },
+   "contact_model": "ball-paddle impacts by the calibrated event law (G3 open for the paddle)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r4-standin-paddle-target",
+    "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0248,
+     "p99": 0.0354,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.9656,
+    "score_20ms": 0.9555,
+    "params": 86277,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r4-standin-paddle-target/learned-paddle2-slow-s1",
+   "skill_id": "r4-standin-paddle-target",
+   "kind": "learned_mlp",
+   "name": "paddle2-slow-s1 (one bat onto a floor ring, SLOW pace)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "pace": "slow",
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/paddle2-slow-s1/policy.pt",
+    "sha256": "0e6985b2f857047db262870d9225bb0a997a7fe0ee15d86dd285ec6575033b27",
+    "bytes": 692521,
+    "architecture": "MLP 74 -> 256 -> 256 -> 5",
+    "layers": [
+     74,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 86277,
+    "value_head_params_unused_at_runtime": 85249,
+    "file_params_total": 171531,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (74-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 59.4,
+      "p99": 72.7
+     },
+     "numpy_float64_us": {
+      "p50": 24.8,
+      "p99": 35.3
+     }
+    }
+   },
+   "cards": {
+    "eval_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/paddle2-slow-s1/eval.json",
+      "exists": true,
+      "sha256": "57fc4170850730942110676fb1db3b18ca17608830c0dff7ee388f609fc24833",
+      "md5": "5f6eacac20f66bb54c440abe654ff588"
+     },
+     "0ms": {
+      "trained": 0.9766,
+      "warm_start": 0.9336,
+      "expert": 0.9863,
+      "zero": 0.0
+     },
+     "attempts_per_row": 1280,
+     "20ms": {
+      "trained": 0.9742,
+      "warm_start": 0.8992,
+      "expert": 0.9824,
+      "zero": 0.0
+     }
+    }
+   },
+   "contact_model": "ball-paddle impacts by the calibrated event law (G3 open for the paddle)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r4-standin-paddle-target",
+    "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0248,
+     "p99": 0.0353,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.9766,
+    "score_20ms": 0.9742,
+    "params": 86277,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r4-standin-paddle-target/learned-paddle2-slow-s2",
+   "skill_id": "r4-standin-paddle-target",
+   "kind": "learned_mlp",
+   "name": "paddle2-slow-s2 (one bat onto a floor ring, SLOW pace)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "pace": "slow",
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/paddle2-slow-s2/policy.pt",
+    "sha256": "dd2ee894494a5346826d2e49c1f6fada4fa151634dec031699c3031bba0e69ef",
+    "bytes": 692457,
+    "architecture": "MLP 74 -> 256 -> 256 -> 5",
+    "layers": [
+     74,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 86277,
+    "value_head_params_unused_at_runtime": 85249,
+    "file_params_total": 171531,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (74-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 59.6,
+      "p99": 73.4
+     },
+     "numpy_float64_us": {
+      "p50": 24.9,
+      "p99": 34.5
+     }
+    }
+   },
+   "cards": {
+    "eval_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/paddle2-slow-s2/eval.json",
+      "exists": true,
+      "sha256": "c1ba985ca2d952ed10cdc3eaa38cc08e5ce2e5d64ab91c2722c5d12903827467",
+      "md5": "cb3dc88a0924b6f67eef504e230f36fd"
+     },
+     "0ms": {
+      "trained": 0.9742,
+      "warm_start": 0.9473,
+      "expert": 0.9836,
+      "zero": 0.0
+     },
+     "attempts_per_row": 1280,
+     "20ms": {
+      "trained": 0.9809,
+      "warm_start": 0.9215,
+      "expert": 0.9828,
+      "zero": 0.0
+     }
+    }
+   },
+   "contact_model": "ball-paddle impacts by the calibrated event law (G3 open for the paddle)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r4-standin-paddle-target",
+    "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0249,
+     "p99": 0.0345,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.9742,
+    "score_20ms": 0.9809,
+    "params": 86277,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r4-standin-paddle-target/learned-midv3-s0",
+   "skill_id": "r4-standin-paddle-target",
+   "kind": "learned_mlp",
+   "name": "midv3-s0 (paddle3, MID pace; carded weights = warm_start.pt)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "pace": "mid",
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/midv3-s0/warm_start.pt",
+    "sha256": "274566d0b130608b541446333f111e78fca1969e0a366645fffe2b3043da63f1",
+    "bytes": 856629,
+    "architecture": "MLP 153 -> 256 -> 256 -> 5",
+    "layers": [
+     153,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 106501,
+    "value_head_params_unused_at_runtime": 105473,
+    "file_params_total": 211979,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (153-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 63.0,
+      "p99": 76.7
+     },
+     "numpy_float64_us": {
+      "p50": 27.7,
+      "p99": 39.7
+     }
+    }
+   },
+   "cards": {
+    "recard_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/midv3-s0/recard_warm_start_off0_1280.json",
+      "exists": true,
+      "sha256": "8d724e9bf7a372062ef3af008958af0d1169888981795c49eebcad9a5a6c012f",
+      "md5": "2af738f5c4d3a613eac64b6dd08470d3"
+     },
+     "0ms": {
+      "trained": 0.8512
+     },
+     "attempts_per_row": 1280,
+     "20ms": {
+      "trained": 0.8004
+     }
+    }
+   },
+   "expert_note": "privileged scripted expert 0.974-0.979 (MANIFEST.md ## learned_paddle3, training-loop.md 7.11.2)",
+   "contact_model": "event law",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r4-standin-paddle-target",
+    "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0277,
+     "p99": 0.0397,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.8512,
+    "score_20ms": 0.8004,
+    "params": 106501,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r4-standin-paddle-target/learned-midv3-s1",
+   "skill_id": "r4-standin-paddle-target",
+   "kind": "learned_mlp",
+   "name": "midv3-s1 (paddle3, MID pace; carded weights = warm_start.pt)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "pace": "mid",
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/midv3-s1/warm_start.pt",
+    "sha256": "46411731ff72df76a8aaa914efaf85cf45b4f4db3243f75e7036614f1122a82f",
+    "bytes": 856629,
+    "architecture": "MLP 153 -> 256 -> 256 -> 5",
+    "layers": [
+     153,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 106501,
+    "value_head_params_unused_at_runtime": 105473,
+    "file_params_total": 211979,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (153-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 63.2,
+      "p99": 78.9
+     },
+     "numpy_float64_us": {
+      "p50": 28.2,
+      "p99": 38.9
+     }
+    }
+   },
+   "cards": {
+    "recard_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/midv3-s1/recard_warm_start_off0_1280.json",
+      "exists": true,
+      "sha256": "5c1ae53b0aad236c152100c5c9c515d9190e98a8a73f226c6cc269f6e54bbd9d",
+      "md5": "3aacb1d1c7631ea390576839f1e28c99"
+     },
+     "0ms": {
+      "trained": 0.9105
+     },
+     "attempts_per_row": 1280,
+     "20ms": {
+      "trained": 0.8867
+     }
+    }
+   },
+   "expert_note": "privileged scripted expert 0.974-0.979 (MANIFEST.md ## learned_paddle3, training-loop.md 7.11.2)",
+   "contact_model": "event law",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r4-standin-paddle-target",
+    "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0282,
+     "p99": 0.0389,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.9105,
+    "score_20ms": 0.8867,
+    "params": 106501,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r4-standin-paddle-target/learned-midv3-s2",
+   "skill_id": "r4-standin-paddle-target",
+   "kind": "learned_mlp",
+   "name": "midv3-s2 (paddle3, MID pace; carded weights = warm_start.pt)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "pace": "mid",
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/midv3-s2/warm_start.pt",
+    "sha256": "71a6db3049c98bbe3bb3d9b37f03e6c1824f1abe3101d1f55550799ed0574e10",
+    "bytes": 856629,
+    "architecture": "MLP 153 -> 256 -> 256 -> 5",
+    "layers": [
+     153,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 106501,
+    "value_head_params_unused_at_runtime": 105473,
+    "file_params_total": 211979,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (153-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.7,
+      "p99": 77.0
+     },
+     "numpy_float64_us": {
+      "p50": 28.6,
+      "p99": 38.7
+     }
+    }
+   },
+   "cards": {
+    "recard_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/midv3-s2/recard_warm_start_off0_1280.json",
+      "exists": true,
+      "sha256": "ca64db3714c0d3ad38bf1c6f9516ceca72bfdf4b93693f68aa66354ef8122d11",
+      "md5": "a79c10752f528bf39ffc017cbefe6f77"
+     },
+     "0ms": {
+      "trained": 0.973
+     },
+     "attempts_per_row": 1280,
+     "20ms": {
+      "trained": 0.9535
+     }
+    }
+   },
+   "expert_note": "privileged scripted expert 0.974-0.979 (MANIFEST.md ## learned_paddle3, training-loop.md 7.11.2)",
+   "contact_model": "event law",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r4-standin-paddle-target",
+    "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0286,
+     "p99": 0.0387,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.973,
+    "score_20ms": 0.9535,
+    "params": 106501,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r4-standin-paddle-target/learned-fastv3-s0",
+   "skill_id": "r4-standin-paddle-target",
+   "kind": "learned_mlp",
+   "name": "fastv3-s0 (paddle3, FAST pace; carded weights = warm_start.pt)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "pace": "fast",
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/fastv3-s0/warm_start.pt",
+    "sha256": "d9a3dbad9ca5bc30ffc259b036e309978bb8bee75f3701ef01415f7910c4fb00",
+    "bytes": 856629,
+    "architecture": "MLP 153 -> 256 -> 256 -> 5",
+    "layers": [
+     153,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 106501,
+    "value_head_params_unused_at_runtime": 105473,
+    "file_params_total": 211979,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (153-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 63.1,
+      "p99": 76.4
+     },
+     "numpy_float64_us": {
+      "p50": 28.4,
+      "p99": 40.0
+     }
+    }
+   },
+   "cards": {
+    "recard_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/fastv3-s0/recard_warm_start_off0_1280.json",
+      "exists": true,
+      "sha256": "0a8e92812f5a820ce33dd721c494ab09e0b9b482ddc619c1e035895a17eac995",
+      "md5": "d59222196496422863dbc3519faf6b4b"
+     },
+     "0ms": {
+      "trained": 0.7668
+     },
+     "attempts_per_row": 1280,
+     "20ms": {
+      "trained": 0.7738
+     }
+    }
+   },
+   "expert_note": "privileged scripted expert 0.998-1.000 (MANIFEST.md ## learned_paddle3, training-loop.md 7.11.2)",
+   "contact_model": "event law; fast tier: the 3-D second-engine check disagrees by > 1 deg on about half the fast impacts (max 3.2 deg)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r4-standin-paddle-target",
+    "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0284,
+     "p99": 0.04,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.7668,
+    "score_20ms": 0.7738,
+    "params": 106501,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r4-standin-paddle-target/learned-fastv3-s1",
+   "skill_id": "r4-standin-paddle-target",
+   "kind": "learned_mlp",
+   "name": "fastv3-s1 (paddle3, FAST pace; carded weights = warm_start.pt)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "pace": "fast",
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/fastv3-s1/warm_start.pt",
+    "sha256": "1d889fc7aeba084a6b4af6b599f8a6f3ef7ef8136ddd7dc26db4a85b4fbcaaaa",
+    "bytes": 856693,
+    "architecture": "MLP 153 -> 256 -> 256 -> 5",
+    "layers": [
+     153,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 106501,
+    "value_head_params_unused_at_runtime": 105473,
+    "file_params_total": 211979,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (153-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.9,
+      "p99": 76.8
+     },
+     "numpy_float64_us": {
+      "p50": 28.5,
+      "p99": 40.3
+     }
+    }
+   },
+   "cards": {
+    "recard_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/fastv3-s1/recard_warm_start_off0_1280.json",
+      "exists": true,
+      "sha256": "97296001f75eb9d3e4cce4aa651539adac51d4f62688d646f6d407fb8ab6409c",
+      "md5": "0bd78558d6828cd6672bf2739ee7907c"
+     },
+     "0ms": {
+      "trained": 0.8309
+     },
+     "attempts_per_row": 1280,
+     "20ms": {
+      "trained": 0.7906
+     }
+    }
+   },
+   "expert_note": "privileged scripted expert 0.998-1.000 (MANIFEST.md ## learned_paddle3, training-loop.md 7.11.2)",
+   "contact_model": "event law; fast tier: the 3-D second-engine check disagrees by > 1 deg on about half the fast impacts (max 3.2 deg)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r4-standin-paddle-target",
+    "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0285,
+     "p99": 0.0403,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.8309,
+    "score_20ms": 0.7906,
+    "params": 106501,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r4-standin-paddle-target/learned-fastv3-s2",
+   "skill_id": "r4-standin-paddle-target",
+   "kind": "learned_mlp",
+   "name": "fastv3-s2 (paddle3, FAST pace; carded weights = warm_start.pt)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "pace": "fast",
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/fastv3-s2/warm_start.pt",
+    "sha256": "3c4ab742e6bef26f8c36008e996711d3a8c0e0c4f14910ea38b6216b9cb71c90",
+    "bytes": 856629,
+    "architecture": "MLP 153 -> 256 -> 256 -> 5",
+    "layers": [
+     153,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 106501,
+    "value_head_params_unused_at_runtime": 105473,
+    "file_params_total": 211979,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (153-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.8,
+      "p99": 75.9
+     },
+     "numpy_float64_us": {
+      "p50": 28.7,
+      "p99": 41.0
+     }
+    }
+   },
+   "cards": {
+    "recard_1280": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t5/d238564/train/runs/fastv3-s2/recard_warm_start_off0_1280.json",
+      "exists": true,
+      "sha256": "31910207cb3ad0d7ca62fd0bb87972cbd8ceb9af127867b7c555f969327aadaa",
+      "md5": "f9eccfdc0d5dfd2c975ce9c2731471f8"
+     },
+     "0ms": {
+      "trained": 0.8781
+     },
+     "attempts_per_row": 1280,
+     "20ms": {
+      "trained": 0.8195
+     }
+    }
+   },
+   "expert_note": "privileged scripted expert 0.998-1.000 (MANIFEST.md ## learned_paddle3, training-loop.md 7.11.2)",
+   "contact_model": "event law; fast tier: the 3-D second-engine check disagrees by > 1 deg on about half the fast impacts (max 3.2 deg)",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r4-standin-paddle-target",
+    "embodiment": "stand-in 3-axis stage + mounted 75 mm paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0287,
+     "p99": 0.041,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.8781,
+    "score_20ms": 0.8195,
+    "params": 106501,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r5-standin-keepup/learned-keepup-s0",
+   "skill_id": "r5-standin-keepup",
+   "kind": "learned_mlp",
+   "name": "keepup-s0 (keep-up, SLOW tier, 20-bounce cap)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin_saturated",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/t5/e491474/keepup-s0/policy.pt",
+    "sha256": "740da8f5a7e1b1c461b69bd53a393a525813db5d389e3479e22f9f8bb55107fd",
+    "bytes": 750441,
+    "architecture": "MLP 102 -> 256 -> 256 -> 5",
+    "layers": [
+     102,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 93445,
+    "value_head_params_unused_at_runtime": 92417,
+    "file_params_total": 185867,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (102-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 59.9,
+      "p99": 72.3
+     },
+     "numpy_float64_us": {
+      "p50": 26.2,
+      "p99": 35.8
+     }
+    }
+   },
+   "cards": {
+    "eval_768": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/t5/e491474/keepup-s0/eval.json",
+      "exists": true,
+      "sha256": "dc768d4b6d065ccebd4a5376bb736b71a05be69547d2d71d77ef1904df89ae8d",
+      "md5": "c02150cd67aac39d042fa52ae4ee1961"
+     },
+     "0ms": {
+      "trained": 1.0,
+      "warm_start": 1.0,
+      "expert": 1.0,
+      "zero": 0.1091
+     },
+     "attempts_per_row": 768,
+     "20ms": {
+      "trained": 1.0,
+      "warm_start": 1.0,
+      "expert": 1.0,
+      "zero": 0.1097
+     }
+    }
+   },
+   "contact_model": "event law for ball-paddle impacts",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r5-standin-keepup",
+    "embodiment": "stand-in 3-axis stage + mounted paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin_saturated",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0262,
+     "p99": 0.0358,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 1.0,
+    "score_20ms": 1.0,
+    "params": 93445,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r5-standin-keepup/learned-keepup-s1",
+   "skill_id": "r5-standin-keepup",
+   "kind": "learned_mlp",
+   "name": "keepup-s1 (keep-up, SLOW tier, 20-bounce cap)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin_saturated",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/t5/e491474/train/runs/keepup-s1/policy.pt",
+    "sha256": "a2925d1429764f7da95c1e4706fa810b0f7b9d63d34405e789d77e30dadc4c22",
+    "bytes": 750505,
+    "architecture": "MLP 102 -> 256 -> 256 -> 5",
+    "layers": [
+     102,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 93445,
+    "value_head_params_unused_at_runtime": 92417,
+    "file_params_total": 185867,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (102-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 60.1,
+      "p99": 74.4
+     },
+     "numpy_float64_us": {
+      "p50": 26.1,
+      "p99": 36.4
+     }
+    }
+   },
+   "cards": {
+    "eval_768": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/t5/e491474/train/runs/keepup-s1/eval.json",
+      "exists": true,
+      "sha256": "5a70e89052fe4051855b7b1bfc6516143cb11f27494de7cc6e805278c48126dc",
+      "md5": "843fa26d30518f2ad7d1b62107e7a4a7"
+     },
+     "0ms": {
+      "trained": 1.0,
+      "warm_start": 1.0,
+      "expert": 1.0,
+      "zero": 0.1162
+     },
+     "attempts_per_row": 768,
+     "20ms": {
+      "trained": 1.0,
+      "warm_start": 1.0,
+      "expert": 1.0,
+      "zero": 0.1085
+     }
+    }
+   },
+   "contact_model": "event law for ball-paddle impacts",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r5-standin-keepup",
+    "embodiment": "stand-in 3-axis stage + mounted paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin_saturated",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0261,
+     "p99": 0.0364,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 1.0,
+    "score_20ms": 1.0,
+    "params": 93445,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r5-standin-keepup/learned-keepup-s2",
+   "skill_id": "r5-standin-keepup",
+   "kind": "learned_mlp",
+   "name": "keepup-s2 (keep-up, SLOW tier, 20-bounce cap)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin_saturated",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/t5/e491474/train/runs/keepup-s2/policy.pt",
+    "sha256": "e355d4b5650d183dd8762711ae398d6c30bb44f6dee2ac801931b975e0397dc4",
+    "bytes": 750441,
+    "architecture": "MLP 102 -> 256 -> 256 -> 5",
+    "layers": [
+     102,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 93445,
+    "value_head_params_unused_at_runtime": 92417,
+    "file_params_total": 185867,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (102-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 60.0,
+      "p99": 72.1
+     },
+     "numpy_float64_us": {
+      "p50": 25.9,
+      "p99": 36.3
+     }
+    }
+   },
+   "cards": {
+    "eval_768": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/t5/e491474/train/runs/keepup-s2/eval.json",
+      "exists": true,
+      "sha256": "d377ad3de7580542ad96ef50c87ecee6704cb373f5efb9597a5a4cb6209ac7b0",
+      "md5": "2661c54e7de5dae3934b4bb90192f23b"
+     },
+     "0ms": {
+      "trained": 0.9912,
+      "warm_start": 1.0,
+      "expert": 1.0,
+      "zero": 0.1162
+     },
+     "attempts_per_row": 768,
+     "20ms": {
+      "trained": 0.9929,
+      "warm_start": 1.0,
+      "expert": 1.0,
+      "zero": 0.1118
+     }
+    }
+   },
+   "contact_model": "event law for ball-paddle impacts",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r5-standin-keepup",
+    "embodiment": "stand-in 3-axis stage + mounted paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin_saturated",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0259,
+     "p99": 0.0363,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.9912,
+    "score_20ms": 0.9929,
+    "params": 93445,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r6a-standin-wall-rally/learned-wallta-s0",
+   "skill_id": "r6a-standin-wall-rally",
+   "kind": "learned_mlp",
+   "name": "wallta-s0 (wall rally, SLOW tier, stage travel respected)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/t7/6ee4709/train/runs/wallta-s0/policy.pt",
+    "sha256": "679ff83a9b7a54ffd42ebae3f338f236cc0871d5016ead465c17c5c3eac7311b",
+    "bytes": 835497,
+    "architecture": "MLP 143 -> 256 -> 256 -> 5",
+    "layers": [
+     143,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 103941,
+    "value_head_params_unused_at_runtime": 102913,
+    "file_params_total": 206859,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (143-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.1,
+      "p99": 76.6
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 37.9
+     }
+    }
+   },
+   "cards": {
+    "learned_exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/jh-l13-dyn-5/t7/6ee4709/train/runs/wallta-s0/recard_exact_384.json",
+      "exists": true,
+      "sha256": "35fbc5567da2c6c70a3fed6b3febd786feb3d3e9c39bf359344a2f3217738493",
+      "md5": "9a86a877c1320a85c50718c1f8d950ca"
+     },
+     "0ms": {
+      "trained": 0.948
+     },
+     "attempts_per_row": 384,
+     "20ms": {
+      "trained": 0.8371
+     }
+    },
+    "expert_exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t8/exp/wallta-s0/recard_exact_ex_384.json",
+      "exists": true,
+      "sha256": "d4b2adb7ff8c62633bc0ac08e8fb3c513dca3a5215e7cd18737b162ffedb7446",
+      "md5": "d387b35c773d216e6b072ca05ac60a7a"
+     },
+     "0ms": {
+      "expert": 0.8408
+     },
+     "attempts_per_row": 384,
+     "20ms": {
+      "expert": 0.7953
+     }
+    }
+   },
+   "in_loop_latency": "wallta-s0 only: normalization + forward median 70.2 us, p99 85.9 us (PyTorch CPU, aarch64 devbox, 1 thread, 825 real ticks; MANIFEST.md ## net STATS)",
+   "frames": {
+    "path": "/data/jane-hegemon/scratch/jh-l13-dyn/train7/rec/frames_wallta_s0.png",
+    "exists": true,
+    "sha256": "25ef7a3046ff56f3c7f850e64f398b152b38e34530a09d796a8e3cdc01efae77",
+    "md5": "79e713298eb3c673045ed5b76351067a"
+   },
+   "plates": {
+    "path": "/data/jane-film/dynamics/plates/MANIFEST.md",
+    "exists": true,
+    "sha256": "a9017663069ea47afdff921883300dde051b69d048c704b9e963b035637ee486",
+    "md5": "e92dbf9ead39d3fc23a27ad3b7c9ace5",
+    "note": "## learned_wallta, ## net"
+   },
+   "contact_model": "event law (paddle); wall bounce on working coefficients, G-WALL open",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r6a-standin-wall-rally",
+    "embodiment": "stand-in 3-axis stage + mounted paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0379,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.948,
+    "score_20ms": 0.8371,
+    "params": 103941,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r6a-standin-wall-rally/learned-wallta-s1",
+   "skill_id": "r6a-standin-wall-rally",
+   "kind": "learned_mlp",
+   "name": "wallta-s1 (wall rally, SLOW tier, stage travel respected)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t7/6ee4709/train/runs/wallta-s1/policy.pt",
+    "sha256": "435b3e7465811e4ef31a578e996c65895a668ad1d87e40dc547f855126112bd1",
+    "bytes": 835497,
+    "architecture": "MLP 143 -> 256 -> 256 -> 5",
+    "layers": [
+     143,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 103941,
+    "value_head_params_unused_at_runtime": 102913,
+    "file_params_total": 206859,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (143-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.2,
+      "p99": 75.3
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 40.1
+     }
+    }
+   },
+   "cards": {
+    "learned_exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t7/6ee4709/train/runs/wallta-s1/recard_exact_384.json",
+      "exists": true,
+      "sha256": "95a30830d7dac53c10a2deea326565e67a90453fc9969d9cd323dd8c3f33b5e4",
+      "md5": "9a826a77c63decbc668bf956a1193d9f"
+     },
+     "0ms": {
+      "trained": 0.9166
+     },
+     "attempts_per_row": 384,
+     "20ms": {
+      "trained": 0.8573
+     }
+    },
+    "expert_exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t8/exp/wallta-s1/recard_exact_ex_384.json",
+      "exists": true,
+      "sha256": "a791d30dfe688575b7b1bf91829ea603b768aa5eb5cd1349e5eb923646164374",
+      "md5": "b3d740a6f9bb4b58fda4d4cdd681ec2e"
+     },
+     "0ms": {
+      "expert": 0.8558
+     },
+     "attempts_per_row": 384,
+     "20ms": {
+      "expert": 0.7798
+     }
+    }
+   },
+   "in_loop_latency": null,
+   "frames": null,
+   "plates": {
+    "path": "/data/jane-film/dynamics/plates/MANIFEST.md",
+    "exists": true,
+    "sha256": "a9017663069ea47afdff921883300dde051b69d048c704b9e963b035637ee486",
+    "md5": "e92dbf9ead39d3fc23a27ad3b7c9ace5",
+    "note": "## learned_wallta, ## net"
+   },
+   "contact_model": "event law (paddle); wall bounce on working coefficients, G-WALL open",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r6a-standin-wall-rally",
+    "embodiment": "stand-in 3-axis stage + mounted paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0401,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.9166,
+    "score_20ms": 0.8573,
+    "params": 103941,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r6a-standin-wall-rally/learned-wallta-s2",
+   "skill_id": "r6a-standin-wall-rally",
+   "kind": "learned_mlp",
+   "name": "wallta-s2 (wall rally, SLOW tier, stage travel respected)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t7/6ee4709/train/runs/wallta-s2/policy.pt",
+    "sha256": "dafffc83b641acf7f218af3a72ae476d94c858d9a4feec7c37cec6a72e5003f3",
+    "bytes": 835497,
+    "architecture": "MLP 143 -> 256 -> 256 -> 5",
+    "layers": [
+     143,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 103941,
+    "value_head_params_unused_at_runtime": 102913,
+    "file_params_total": 206859,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (143-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.6,
+      "p99": 76.6
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 38.8
+     }
+    }
+   },
+   "cards": {
+    "learned_exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t7/6ee4709/train/runs/wallta-s2/recard_exact_384.json",
+      "exists": true,
+      "sha256": "3f24dec2d41ad2c74a7113536e2bc0f3c3b0b60b3377daae5dcda1bd6c5964c0",
+      "md5": "e0f250423c62edc737849cc1493eca6b"
+     },
+     "0ms": {
+      "trained": 0.9288
+     },
+     "attempts_per_row": 384,
+     "20ms": {
+      "trained": 0.8149
+     }
+    },
+    "expert_exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t8/exp/wallta-s2/recard_exact_ex_384.json",
+      "exists": true,
+      "sha256": "9ac672ac8c3f7a628d61e9068a916b8186e0025e1fb09703bfa642e5609fbc26",
+      "md5": "3f94adf9caf4173f690d98481799ea65"
+     },
+     "0ms": {
+      "expert": 0.8844
+     },
+     "attempts_per_row": 384,
+     "20ms": {
+      "expert": 0.7674
+     }
+    }
+   },
+   "in_loop_latency": null,
+   "frames": null,
+   "plates": {
+    "path": "/data/jane-film/dynamics/plates/MANIFEST.md",
+    "exists": true,
+    "sha256": "a9017663069ea47afdff921883300dde051b69d048c704b9e963b035637ee486",
+    "md5": "e92dbf9ead39d3fc23a27ad3b7c9ace5",
+    "note": "## learned_wallta, ## net"
+   },
+   "contact_model": "event law (paddle); wall bounce on working coefficients, G-WALL open",
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r6a-standin-wall-rally",
+    "embodiment": "stand-in 3-axis stage + mounted paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0388,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.9288,
+    "score_20ms": 0.8149,
+    "params": 103941,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r6a-standin-wall-rally/learned-wallbadw-s0",
+   "skill_id": "r6a-standin-wall-rally",
+   "kind": "learned_mlp",
+   "name": "wallbadw-s0 (wall rally RECOVER tier: every 3rd wall rebound perturbed)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin_level",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/cards/wallbadw-s0/policy.pt",
+    "sha256": "be5467146e1fd6ebaad68782880c2aa923f16897214b4deb36b3137295cdf141",
+    "bytes": 845865,
+    "architecture": "MLP 148 -> 256 -> 256 -> 5",
+    "layers": [
+     148,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 105221,
+    "value_head_params_unused_at_runtime": 104193,
+    "file_params_total": 209419,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (148-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 61.9,
+      "p99": 75.0
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 38.4
+     }
+    }
+   },
+   "cards": {
+    "exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/cards/wallbadw-s0/recard_exact_384.json",
+      "exists": true,
+      "sha256": "b017454274c9cec09e1f91aa5e90412b5df05c8fb424eca9c67a070ad9841f95",
+      "md5": "4df04e730c4b174d47421122d2c20504"
+     },
+     "0ms": {
+      "trained": 0.7799,
+      "expert": 0.7228,
+      "zero": 0.0
+     },
+     "attempts_per_row": 384,
+     "20ms": {
+      "trained": 0.6593,
+      "expert": 0.6416,
+      "zero": 0.0
+     }
+    }
+   },
+   "frames": {
+    "path": "/data/jane-hegemon/scratch/jh-l13-dyn/train9/rec/frames_wallbadw_s0.png",
+    "exists": true,
+    "sha256": "6deac9fad39aedd4ec8a8e41854ab48387646aa0bcae670a9ac9e03ef2b9333d",
+    "md5": "65d83832904c8982c8d1741031841690"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r6a-standin-wall-rally",
+    "embodiment": "stand-in 3-axis stage + mounted paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin_level",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0384,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.7799,
+    "score_20ms": 0.6593,
+    "params": 105221,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r6a-standin-wall-rally/learned-wallbadw-s1",
+   "skill_id": "r6a-standin-wall-rally",
+   "kind": "learned_mlp",
+   "name": "wallbadw-s1 (wall rally RECOVER tier: every 3rd wall rebound perturbed)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin_level",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/cards/wallbadw-s1/policy.pt",
+    "sha256": "4cef1f200274dacd227b14250fdba4ce3cae85242a08f0f1e186a1f0075a4689",
+    "bytes": 845865,
+    "architecture": "MLP 148 -> 256 -> 256 -> 5",
+    "layers": [
+     148,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 105221,
+    "value_head_params_unused_at_runtime": 104193,
+    "file_params_total": 209419,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (148-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 62.0,
+      "p99": 75.5
+     },
+     "numpy_float64_us": {
+      "p50": 27.6,
+      "p99": 37.3
+     }
+    }
+   },
+   "cards": {
+    "exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/cards/wallbadw-s1/recard_exact_384.json",
+      "exists": true,
+      "sha256": "c0bfe5bdccb27e7bc1f9926cb02c34abc57592f8f24042e0e780840967e93ab9",
+      "md5": "8a00e26de0e4bea8bbbdbf2e1ba5ed34"
+     },
+     "0ms": {
+      "trained": 0.7192,
+      "expert": 0.7453,
+      "zero": 0.0
+     },
+     "attempts_per_row": 384,
+     "20ms": {
+      "trained": 0.6068,
+      "expert": 0.6832,
+      "zero": 0.0
+     }
+    }
+   },
+   "frames": {
+    "path": "/data/jane-hegemon/scratch/jh-l13-dyn/train9/rec/frames_wallbadw_s1.png",
+    "exists": true,
+    "sha256": "d245bf4f6efd4985853ae28e6f44e43b57145db55b4cd61de54f8ecbcf98b51d",
+    "md5": "baee1ef13cf416f82e520b7e252af85f"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r6a-standin-wall-rally",
+    "embodiment": "stand-in 3-axis stage + mounted paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin_level",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0276,
+     "p99": 0.0373,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.7192,
+    "score_20ms": 0.6068,
+    "params": 105221,
+    "in_jane_library": false
+   }
+  },
+  {
+   "id": "r6a-standin-wall-rally/learned-wallbadw-s2",
+   "skill_id": "r6a-standin-wall-rally",
+   "kind": "learned_mlp",
+   "name": "wallbadw-s2 (wall rally RECOVER tier: every 3rd wall rebound perturbed)",
+   "evidence_class": "STANDIN_3AXIS_STAGE",
+   "standin_label": "stand-in / internal debug only (Felipe ruling 04:45Z Dec 3)",
+   "embodiment": "stand-in 3-axis stage + mounted paddle",
+   "target_engine": "mujoco",
+   "eligible": false,
+   "why_not_eligible": "stand-in embodiment; development benchmark only",
+   "physics_hz": 2000,
+   "decision_hz": 50,
+   "status": "carded_standin_level",
+   "net": {
+    "file": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/cards/wallbadw-s2/policy.pt",
+    "sha256": "1eb9dd94d663faa025e5dce380321a13fe8cfb1e9be12ccb0c2dd2b7185b9afb",
+    "bytes": 845865,
+    "architecture": "MLP 148 -> 256 -> 256 -> 5",
+    "layers": [
+     148,
+     256,
+     256,
+     5
+    ],
+    "hidden_activation": "tanh",
+    "output_activation": "linear",
+    "policy_params": 105221,
+    "value_head_params_unused_at_runtime": 104193,
+    "file_params_total": 209419,
+    "weights_dtype": "float32",
+    "obs_normalizer": "running mean/var (148-dim, float64), std floor 0.01, clip +-10",
+    "source_of_layout": "dyn/train/dyntrain/ppo.py ActorCritic: Linear,Tanh,Linear,Tanh,Linear (pi head)",
+    "bench": {
+     "what": "factory microbenchmark: normalization + policy forward pass, batch 1, 1 thread, synthetic inputs drawn from the checkpoint's own normalizer statistics (seed 0); NOT an in-loop measurement",
+     "host": "aarch64 devbox-farce (shared, loaded devbox; BLAS 1 thread)",
+     "calls": 2000,
+     "torch_float32_us": {
+      "p50": 61.5,
+      "p99": 74.7
+     },
+     "numpy_float64_us": {
+      "p50": 27.7,
+      "p99": 39.5
+     }
+    }
+   },
+   "cards": {
+    "exact_384": {
+     "file": {
+      "path": "/data/jane-hegemon/dyn/ckpt/actuator-1/t9/cards/wallbadw-s2/recard_exact_384.json",
+      "exists": true,
+      "sha256": "7b331a647d68af422e396cffc1f68da216151568da92054ecae0259dcddd7163",
+      "md5": "9a97ad2c953fb34f5ccbee29f392fcbf"
+     },
+     "0ms": {
+      "trained": 0.7838,
+      "expert": 0.7535,
+      "zero": 0.0
+     },
+     "attempts_per_row": 384,
+     "20ms": {
+      "trained": 0.7379,
+      "expert": 0.6753,
+      "zero": 0.0
+     }
+    }
+   },
+   "frames": {
+    "path": "/data/jane-hegemon/scratch/jh-l13-dyn/train9/rec/frames_wallbadw_s2.png",
+    "exists": true,
+    "sha256": "9b66fc986e195eca1e43e6d9247ccdcd5d8b9e67fa88850ca646a102169b4032",
+    "md5": "3e63cbb5b0026013c49dd8d5103c360f"
+   },
+   "in_jane_library": false,
+   "select": {
+    "skill_id": "r6a-standin-wall-rally",
+    "embodiment": "stand-in 3-axis stage + mounted paddle",
+    "evidence_class": "STANDIN_3AXIS_STAGE",
+    "target_engine": "mujoco",
+    "status": "carded_standin_level",
+    "eligible": false,
+    "kind": "learned_mlp",
+    "latency_ms": {
+     "p50": 0.0277,
+     "p99": 0.0395,
+     "source": "factory bench, numpy float64, 1 thread"
+    },
+    "rate_hz": 50,
+    "score_0ms": 0.7838,
+    "score_20ms": 0.7379,
+    "params": 105221,
+    "in_jane_library": false
+   }
+  }
+ ]
+}
