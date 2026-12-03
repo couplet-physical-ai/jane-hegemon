@@ -284,6 +284,47 @@ class Judge(unittest.TestCase):
         r = rec(rest_at=(0.4, 0))
         r["runner_success"] = False
         self.assertIn("task verdict differs", DJ.judge_attempt(r, self.J)["invalid"])
+        r = rec(rest_at=(0.4, 0))
+        r["ball_speed"][10] = 10.5                       # over BLOWUP_SPEED on the table: a blow-up
+        self.assertIn("blow-up", DJ.judge_attempt(r, self.J)["invalid"])
+        r = rec(rest_at=(0.4, 0))
+        r["ball_p"][10], r["ball_speed"][10] = [0.6, 0.0, 0.85], 10.5   # above the table: still a blow-up
+        self.assertIn("blow-up", DJ.judge_attempt(r, self.J)["invalid"])
+        r = rec(rest_at=(0.4, 0))
+        r["ball_p"][10], r["ball_speed"][10] = [0.6, 0.0, 0.764 - 0.003], 10.5   # inside the 4 mm line: on the table
+        self.assertIn("blow-up", DJ.judge_attempt(r, self.J)["invalid"])
+        r = rec(rest_at=(0.4, 0))
+        r["ball_p"][10] = [float("inf"), 0.0, -7.0]       # non-finite is checked on every tick, off the table too
+        self.assertEqual(DJ.judge_attempt(r, self.J)["invalid"], "non-finite state")
+
+    def test_free_fall_off_the_table_is_a_valid_miss(self):
+        """The live hold gate (s980080 att 2): a missed ball rolls off the table top and falls freely to z = -7.1 m at
+        12.4 m/s before the attempt ends. Gravity gives that speed; it is a task failure (credit 0), not a blow-up."""
+        n, dt, zt, R = 963, 1 / 240, 0.75, 0.014
+        r = rec(n=n)
+        P, V = r["ball_p"], r["ball_speed"]
+        t_off = 500                                    # rolls off the edge at 1.0 m/s, then free fall
+        for i in range(t_off, n):
+            t = (i - t_off) * dt
+            vz = 9.81 * t
+            P[i] = [P[t_off - 1][0] - 1.0 * t, 0.0, zt + R - 0.5 * 9.81 * t * t]
+            V[i] = math.hypot(1.0, vz)
+        self.assertLess(P[-1][2], -7.0)
+        self.assertGreater(V[-1], 12.0)
+        r["runner_success"] = DJ.task_verdict(r, self.J)["success"]
+        a = DJ.judge_attempt(r, self.J)
+        self.assertIsNone(a["invalid"])
+        self.assertEqual(a["credit"], 0.0)
+        self.assertTrue(a["rules"]["task"])
+        self.assertTrue(a["fell"])
+        # the same fall with a 10.5 m/s spike before it left the table top is still a blow-up
+        r["ball_speed"][t_off - 5] = 10.5
+        self.assertIn("blow-up", DJ.judge_attempt(r, self.J)["invalid"])
+
+    def test_task_verdict_differs_is_invalid(self):
+        r = rec(rest_at=(0.4, 0))
+        r["runner_success"] = False
+        self.assertIn("task verdict differs", DJ.judge_attempt(r, self.J)["invalid"])
         r = rec(rest_at=(0.4, 0), hook=dict(reflex="rust:trap@0.4", ticks=1100, missed=3, overruns=0, errors=3, first_error="x"))
         self.assertIn("frozen reference errored", DJ.judge_attempt(r, self.J, source="frdyn")["invalid"])
         self.assertIsNone(DJ.judge_attempt(r, self.J, source="library")["invalid"])   # the candidate's own error: judged

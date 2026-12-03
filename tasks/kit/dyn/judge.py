@@ -24,7 +24,7 @@ Per attempt (the rules of research/L13/dynamics/RULINGS.md and scratch/jh-l13-dy
 
 An attempt FAILS when any rule fires (credit 0), else credit 1. It is INVALID (apparatus, never the candidate's loss)
 when its record is missing or short, the contact report was off, a state is non-finite, the physics blew up (ball
-speed over BLOWUP_SPEED), a frozen reference's object errored, or the re-judged task outcome differs from the runner's.
+speed over BLOWUP_SPEED while on the table; a free fall after it left the table is a `fell` miss, see blowup), a frozen reference's object errored, or the re-judged task outcome differs from the runner's.
 An episode with any invalid attempt is invalid as a whole (the K attempts are one server's list in a fixed order; a
 retry re-runs all K). Run score = ½ mean(credit) + ½ mean of the worst ceil(K / 3) (ladder.md 1.4).
 
@@ -42,7 +42,7 @@ from pathlib import Path
 from .spec import run_score
 
 RULES = ("task", "strike", "self", "range", "tipF", "ballF", "missed", "overrun")
-BLOWUP_SPEED = 10.0          # m/s: a 28 mm ball rolled at <= 1 m/s never gets near it
+BLOWUP_SPEED = 10.0          # m/s: a 28 mm ball rolled at <= 1 m/s never gets near it on the table
 SHORT_SHARE = 0.99           # a record holding fewer ticks than this share of the attempt's is short
 REF_SOURCES = ("frdyn", "oracle", "trap04")
 
@@ -98,6 +98,20 @@ def task_verdict(rec: dict, J: dict) -> dict:
                 final_xy=[round(float(x), 4) for x in (P[-1][:2] if P else [math.nan, math.nan])])
 
 
+def blowup(P: list, V: list, zt: float, R: float, below: float) -> str | None:
+    """A physics blow-up from the saved ball states, or None: ball speed over BLOWUP_SPEED at a tick while the ball is
+    on (or above) the table, i.e. its centre is over top + r - below (below = fell_below_mm, the task judge's own
+    off-the-table line). Ticks after the ball has left the table (a missed ball rolling off the edge and falling under
+    gravity, no floor below the rig) are not speed-checked: a free fall gains speed lawfully and is the task judge's
+    `fell` miss (a valid failure), never an apparatus error. Non-finite states are checked on every tick elsewhere."""
+    for k, (p, sp) in enumerate(zip(P, V)):
+        if float(p[2]) <= zt + R - below:
+            continue
+        if float(sp) > BLOWUP_SPEED:
+            return f"physics blow-up: ball speed {float(sp):.1f} m/s on the table (tick {k})"
+    return None
+
+
 def _finite(rows) -> bool:
     for r in rows:
         for x in (r if isinstance(r, (list, tuple)) else [r]):
@@ -137,8 +151,9 @@ def judge_attempt(rec: dict | None, J: dict, source: str = "library", expect_con
         inv = f"short record: {len(Q)} arm states of {n_exp} ticks"
     elif not (_finite(P) and _finite(V) and _finite(Q)):
         inv = "non-finite state"
-    elif max([float(x) for x in V] or [0.0]) > BLOWUP_SPEED:
-        inv = f"physics blow-up: ball speed {max(V):.1f} m/s"
+    elif (bu := blowup(P, V, float(m.get("zt_station") or 0.0), float(m.get("ball_r") or 0.0),
+                         float(J["fell_below_mm"]) / 1e3)) is not None:
+        inv = bu
     elif expect_contacts and rec.get("contacts") is None:
         inv = "contact report off"
     hook = rec.get("hook") or {}
