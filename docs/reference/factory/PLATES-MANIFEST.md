@@ -11,10 +11,12 @@ trajectories on Tokyo `actuator-1` (L40S GPU). Zero re-simulation drift: every f
 - Paired comparison plates (`pair_s980000_k3_*`) share the exact same episode seed (`s980000`, attempt `k3`, seed `7840003`) and identical camera pose (`eye`, `tgt`, `focal`) for clean side-by-side splits.
 - Zero arm-table strikes, zero self-contact failures, zero joint-range violations, zero fingertip/sustained force violations across all source episodes.
 
-## Plate Inventory (16 plates)
+## Plate Inventory (18 plates)
 
 | filename | controller | framing / speed | duration | size | source episode / attempt | outcome | traj_sha | audit card |
 |---|---|---|---|---:|---|---|---|---|
+| `trap04_s980000_k0_left_stop_wide_rt.mp4` | rust:trap@0.4 (compiled reflex) | wide 3/4 bench, 1.0x real time | 4.30s | 1.94 MB | `trap0/s980000/att0` | STOP (ok=true, held 1.83s) | `f0556f155393` | `box/trap04_24.postfix.json` + `box/audit_trap04.json` |
+| `trap04_s980000_k0_left_stop_close_slow025.mp4` | rust:trap@0.4 (compiled reflex) | close-up contact, 0.25x slow-mo | 17.20s | 8.38 MB | `trap0/s980000/att0` | STOP (ok=true, held 1.83s) | `f0556f155393` | `box/trap04_24.postfix.json` + `box/audit_trap04.json` |
 | `oracle_c1_s980000_k2_front_stop_wide_rt.mp4` | rust:oracle@1 (reference) | wide 3/4 bench, 1.0x real time | 4.23s | 1.90 MB | `oracle_c1_0/s980000/att2` | STOP (ok=true, held 2.27s) | `e69ddfb97f28` | `box/oracle_c1_24.json` + `box/audit_oracle_c1.json` |
 | `oracle_c1_s980000_k2_front_stop_close_slow025.mp4` | rust:oracle@1 (reference) | close-up contact, 0.25x slow-mo | 16.93s | 8.20 MB | `oracle_c1_0/s980000/att2` | STOP (ok=true, held 2.27s) | `e69ddfb97f28` | `box/oracle_c1_24.json` + `box/audit_oracle_c1.json` |
 | `oracle_c1_s980002_k3_left_stop_wide_rt.mp4` | rust:oracle@1 (reference) | wide 3/4 bench, 1.0x real time | 4.30s | 1.91 MB | `oracle_c1_0/s980002/att3` | STOP (ok=true, held 1.91s) | `7b2a613e54c8` | `box/oracle_c1_24.json` + `box/audit_oracle_c1.json` |
@@ -34,7 +36,7 @@ trajectories on Tokyo `actuator-1` (L40S GPU). Zero re-simulation drift: every f
 
 ## Verification & Visual QA
 
-- **Resolution / Codec:** All 16 plates verified via `ffprobe`: `1920x1080`, `60/1` fps, `h264`, `yuv420p`, `+faststart`, stripped metadata, zero text overlays.
+- **Resolution / Codec:** All 18 plates verified via `ffprobe`: `1920x1080`, `60/1` fps, `h264`, `yuv420p`, `+faststart`, stripped metadata, zero text overlays.
 - **Trajectory provenance:** Every plate's `traj_sha` was matched directly against the audited `att*.json.gz` files on devbox under `/data/jane-hegemon/scratch/jh-l13-dynexam/box/13.231.232.221/`.
-- **Visual QA contact sheets:** 5-frame keyframe contact sheets for all 16 plates live at `/data/jane-hegemon/scratch/jh-l13-factory/qa/*_sheet.png` and were inspected visually by Hegemon: crisp lighting, full 6-joint dual-arm bench + table + rolling ball framing, clean contact shadows, zero arm-table collisions or mesh glitches, paired camera poses verified identical between `oracle_c1` and `frdyn`.
+- **Visual QA contact sheets:** 5-frame keyframe contact sheets for all 18 plates live at `/data/jane-hegemon/scratch/jh-l13-factory/qa/*_sheet.png` and were inspected visually by Hegemon: crisp lighting, full 6-joint dual-arm bench + table + rolling ball framing, clean contact shadows, zero arm-table collisions or mesh glitches, paired camera poses verified identical between `oracle_c1` and `frdyn`.
 - **Source renderer:** `/data/jane-hegemon/scratch/jh-l13-factory/src/render_lab.py` (Isaac Sim RTX replay on `lab-l13` `9ddb6bf` `stage.usda`).
