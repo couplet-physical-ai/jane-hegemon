@@ -39,3 +39,14 @@ A family score measures Jane's decisions and recoveries on top of a scripted mot
 
 - gen 1: champion retained (best ΔO +0.004)
 <!-- /lineages.py: verdicts -->
+
+## Ended — Dec 3, 10:41Z: not adopted
+
+<!-- lineages.py: lineage-12 ended -->
+Recorded by the lineage driver (`scripts/lineages.py`, checkout `/home/farce/src/jane-hegemon`).
+
+- **First-time score F** (tasks Jane never saw before; L2 off): held-out not scored (no final); dev: seed gen 0 0.934, final champion 0.934 (3 dev / 6 held-out task(s), R 6). F_ref (D83 frozen reference, same dev cells) 0.405: F − F_ref +0.529. F held-out by lineage: 7 0.909, 9 0.955, 11 0.972; target ≥ 0.90 on first-time-held-out by lineage 7, ≥ +0.10 per lineage (a target, not a gate)
+- **Stop**: `operator: D99 era-2 step end rule (D99 era 2 step 4: the lineage ends at gen 1's verdict (final if promoted)): lineage 12 gen 1 retained the champion -> lineage 12 ends at this verdict; lineage 13 seeds from lineage 12 champion g0-jane-harness-seed "seed" + its night-1 library `c7270ff6a7605029` (D99), adopted or not` after gen 1.
+- **Promotions**: none.
+- **Final**: not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed.
+- **Next**: lineage 13, frozen and started by the driver.
