@@ -51,5 +51,20 @@
   "secret_id": "jane-hegemon/vault/lineage-12-ft",
   "drawn_at": "2026-11-30T02:21:28.339787Z",
   "cipher": "openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt",
-  "releases": []
+  "releases": [
+    {
+      "ts": "2026-12-03T10:41:59.560415Z",
+      "carried": [
+        "T561",
+        "T919",
+        "T934",
+        "T955",
+        "T977",
+        "T981"
+      ],
+      "to": "/data/jane-hegemon/driver/carry-lineage-12/tasks",
+      "split_seed": 4272512617583889844,
+      "kind": "carried (never scored)"
+    }
+  ]
 }
