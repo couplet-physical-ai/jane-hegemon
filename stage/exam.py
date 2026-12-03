@@ -67,6 +67,13 @@ SPLIT_PAGES = {"dev": SPLIT_PAGES["dev"] + ((966000, 966999), (967000, 967999)),
 HELD_OUT_FAMILIES = ("physics", "compound")
 HOOK = "floor.hook:make_hook"
 CRYSTAL_DEFAULTS = {"log_frames": True, "log_side": 256, "log_l1_every": 6}
+# L12 -> L13 gap (lineage 13+, applied at the 12 -> 13 boundary from lineages/lineage-13/boundary.patch): one more dev
+# page (969000-969999), appended to the SPLIT_PAGES above (written here, below lineage 9's lines and their git context,
+# so lineage 5's and lineage 9's patches still read as applied), once lineages 9-12 had used dev +0..+11 of
+# 966000-967999 (no dev offsets left outside D41's +16..+19; guard keeps +12..+15 of 968000-968999 for lineage 13).
+# Never used by anyone (0 seeds in 969000-969999 in seeds/used.json at lineage 12's freeze and in every seeds/*.json);
+# outside FORBIDDEN, parity, train, the Vault's held-out block 970000-979999 and robo-novel's sealed block.
+SPLIT_PAGES = {"dev": SPLIT_PAGES["dev"] + ((969000, 969999),), "guard": SPLIT_PAGES["guard"]}
 HARNESS_BOX_FILES = ("settings.json", "skills/realtime/SKILL.md", "AGENT.md")   # what a lane box gets of a harness
 BOX_HOME = os.environ.get("JH_BOX_HOME", "/home/ubuntu")   # lane boxes run as ubuntu (fleet.config.BOX_USER)
 PLAN_PYTHONS = ("/data/robo-novel/venv/bin/python", "/data/vla-bakeoff/jev/venv/bin/python")
