@@ -1,0 +1,205 @@
+{
+ "id": "T1450",
+ "kind": "dynamics",
+ "status": "building",
+ "pool": "building",
+ "domain": "dynamics",
+ "authored_for": 14,
+ "category": "roll-stop",
+ "task_type": "trap",
+ "title": "Stop a rolling ceramic ball on the practice table",
+ "setting": "Ball-catch practice station: the left OpenYAM arm at a flat work table, gripper closed; a 30 mm ceramic ball rolls across the table toward the arm from the front or from either side, and an overhead tracker follows it",
+ "objects": [
+  "ceramic ball (30 mm, 32 g)"
+ ],
+ "goal": "the ball comes to rest on the table inside the stop band in front of the left arm and stays still there for one second",
+ "work_order": "Covering the Miami lab today, ball-catch practice station: a 30 mm ceramic ball rolls across the table toward the left arm. Bring the left hand into its path so the ball stops and stays still on the table inside the marked band in front of the arm.",
+ "station_label": "Exowatt Miami lab, ball-catch practice station",
+ "challenges": [
+  {
+   "condition": "v:lat0",
+   "what": "no action latency (commands apply on the next physics step)"
+  },
+  {
+   "condition": "v:lat20",
+   "what": "20 ms action latency"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:lat0",
+  "v:lat20"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "exam_profiles": [
+  "reg"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:lat0": "isaac",
+  "v:lat20": "isaac"
+ },
+ "physics_hz": 960,
+ "horizon_s": 30.0,
+ "episode_timeout_s": 1800,
+ "dyn": {
+  "rung": "R1",
+  "family": "R1-trap",
+  "hardware": "H1 (the closed gripper's finger faces; no mounted tool)",
+  "perception": "tracker",
+  "K": 5,
+  "worst_k": 2,
+  "run_score": "0.5 * mean(credits) + 0.5 * mean(worst ceil(K/3) credits)",
+  "lab_commit": "9ddb6bf",
+  "rate_hz": 240,
+  "budget_frac": 0.5,
+  "mode": "measure",
+  "side": "left",
+  "episode_reset": "recreate",
+  "contact_trace": true,
+  "world": {
+   "base_stage": [
+    0.07974,
+    0.3055,
+    0.88201
+   ],
+   "frame_origin": [
+    0.07974,
+    0.3055,
+    -0.70999
+   ],
+   "station_z": 0.75,
+   "table": {
+    "x_from_base": [
+     0.06,
+     1.15
+    ],
+    "y_half": 0.75,
+    "thick": 0.04,
+    "mu": 0.42,
+    "e": 0.48
+   },
+   "ball": {
+    "name": "stone_ball",
+    "r": 0.015,
+    "m": 0.032,
+    "mu": 0.42,
+    "e": 0.48,
+    "ccd": true,
+    "angular_damping": 0.0,
+    "c_rr": 0.0035,
+    "rr_k": 0.4
+   },
+   "lift_height": "max"
+  },
+  "tracker": {
+   "rate_hz": 200.0,
+   "latency_s": 0.02,
+   "sigma_m": 0.002,
+   "dropout": 0.01,
+   "outlier": 0.002,
+   "outlier_r_m": 0.05
+  },
+  "latency_s": {
+   "nominal": 0.01,
+   "v:lat0": 0.0,
+   "v:lat20": 0.02
+  },
+  "pace": {
+   "reg": [
+    0.24,
+    0.52
+   ],
+   "hard": [
+    0.52,
+    0.96
+   ]
+  },
+  "launcher": {
+   "sides": [
+    "front",
+    "left",
+    "right"
+   ],
+   "front_x": 0.86,
+   "front_y": [
+    -0.18,
+    0.18
+   ],
+   "side_y": 0.58,
+   "side_x": [
+    0.28,
+    0.48
+   ],
+   "heading_jitter_deg": 12.0,
+   "release_s": [
+    0.0,
+    0.3
+   ],
+   "rolling": "without slip, w = v / r",
+   "visual": "none: the release is an apparatus (the ball is held at its release point, then set rolling); no rig body exists in the world"
+  },
+  "judge": {
+   "band": [
+    0.26,
+    0.48,
+    0.23
+   ],
+   "on_table_mm": 2.0,
+   "rest_speed": 0.02,
+   "hold_s": 1.0,
+   "attempt_limit_s": 4.0,
+   "fell_below_mm": 4.0,
+   "fell_for_s": 0.2,
+   "joint_ref_deg": {
+    "lo": [
+     -150.0,
+     0.0,
+     0.0,
+     -95.0,
+     -90.0,
+     -135.0
+    ],
+    "hi": [
+     180.0,
+     210.0,
+     230.0,
+     95.0,
+     90.0,
+     105.0
+    ]
+   },
+   "joint_tol_deg": 0.5,
+   "force_down_N": 69.0,
+   "force_near_N": 131.0,
+   "ball_window_s": 0.05,
+   "zero_pose_self": [
+    [
+     "hand",
+     "link5"
+    ]
+   ],
+   "zero_pose_self_max_N": 1.0,
+   "overrun_max_share": 0.01
+  },
+  "reflex": {
+   "abi": 1,
+   "kind": "roll_stop",
+   "interface": "ref/interface.json",
+   "candidate": "the arm's library: its built module (library/build.json artifact) exporting abi_version() == 1 and Reflex('roll_stop', config_json); a library without it runs the hold reflex (the park pose held: the do-nothing level)"
+  },
+  "references": {
+   "frdyn": "ref/frdyn.json",
+   "oracle": "ref/oracle.json",
+   "trap04": "ref/trap04.json"
+  }
+ },
+ "sources": [
+  "Hegemon Council R2-FA2-B (2026-12-04): separately authored known-skill roll-stop practice analogue for lineage 14",
+  "Gate 3 SCENE-RULE.md: pre-registered physical variation from T1350 before any Jane night (30 mm / 32 g ceramic ball, smoother table mu=0.42 e=0.48 c_rr=0.0035, shifted band [0.26, 0.48, 0.23], launcher front_x=0.86 side_y=0.58 jitter=12 deg, pace reg [0.24, 0.52])",
+  "tasks/kit/dyn (same runner, judge, lab commit 9ddb6bf, OpenYAM H1, DynReflex ABI v1 kind roll_stop)"
+ ]
+}

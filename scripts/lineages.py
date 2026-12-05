@@ -473,8 +473,542 @@ def is_real_end(reason: str) -> bool:
 
 
 def rule_generations(rule_text: str) -> int:
-    m = re.search(r"or (\d+) generations", rule_text)
+    m = re.search(r"or (\d+) generations?", rule_text)
     return int(m.group(1)) if m else DEFAULTS["generations"]
+
+
+REGISTERED_APPARATUS_VOID_REASONS = frozenset({
+    "d95_night_gate",
+    "d113_repeat_gate",
+    "p14_apparatus_void",
+    "selection_apparatus_void",
+})
+
+VOID_FINAL_LABEL = "selection not tested — apparatus void; no promoted change; baseline reference only; NOT ADOPTED"
+DEFAULT_COUNCIL_ATTESTATIONS_PATH = Path("/data/jane-hegemon/council/votes.jsonl")
+VOID_DISPOSITION_MOTIONS = frozenset({"R2-AS2-A1-void-disposition", "R2-AS2-A1-void"})
+COUNCIL_REVIEWER_ROSTER = frozenset({"fable", "astra", "neon"})
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def load_lineage_exam(n: int) -> dict:
+    """Read pack/exams/lineage-N.json from LIVE if present (non-mutating)."""
+    data = jload(LIVE / "pack" / "exams" / f"lineage-{n}.json", {})
+    return data if isinstance(data, dict) else {}
+
+
+def read_terminal_final_marker(n: int) -> tuple[dict | None, str | None]:
+    """Read and validate RUN/TERMINAL-FINAL JSON for lineage n. Returns (marker_or_None, error_or_None)."""
+    p = run_dir(n) / "TERMINAL-FINAL"
+    if not p.exists():
+        return None, None
+    try:
+        raw = json.loads(p.read_text())
+    except (OSError, ValueError) as e:
+        return None, f"unreadable {p}: {e}"
+    if not isinstance(raw, dict):
+        return None, f"invalid {p}: expected JSON object"
+    if raw.get("lineage") != n:
+        return None, f"invalid {p}: lineage={raw.get('lineage')!r} != {n}"
+    if not isinstance(raw.get("terminal_final_always"), bool):
+        return None, f"invalid {p}: terminal_final_always must be boolean"
+    req = raw.get("required_gen", 1)
+    if isinstance(req, bool) or not isinstance(req, int) or req < 1:
+        return None, f"invalid {p}: required_gen={req!r} must be int >= 1"
+    return raw, None
+
+
+def terminal_final_always(n: int, exam: dict | None = None) -> bool:
+    """R2-AS2 §1-2: True if lineage n is a pre-registered terminal lineage via frozen exam OR persisted RUN/TERMINAL-FINAL."""
+    ex = exam if isinstance(exam, dict) else load_lineage_exam(n)
+    if ex.get("terminal_final_always") is True:
+        return True
+    marker, err = read_terminal_final_marker(n)
+    if err is not None:
+        return True   # fail closed into readiness check rather than silently disabling mandatory final
+    if isinstance(marker, dict):
+        return bool(marker.get("terminal_final_always"))
+    return False
+
+
+def terminal_final_marker_agreement_problem(
+    n: int,
+    exam: dict | None = None,
+    expected_digest: str | None = None,
+    *,
+    require_marker: bool = False,
+) -> str | None:
+    """R2-AS2 §1-2 (Astra #1 + Fable #2): verify RUN/TERMINAL-FINAL exists and agrees strictly with the frozen exam's
+    terminal_final_always flag and exam_digest. Neither a missing marker nor a post-freeze edit on main trying to turn
+    off terminal_final_always may silently disable the mandatory terminal final."""
+    ex = exam if isinstance(exam, dict) else load_lineage_exam(n)
+    exam_flag = ex.get("terminal_final_always") is True
+    marker, err = read_terminal_final_marker(n)
+    if err is not None:
+        return err
+    if marker is None:
+        if require_marker and exam_flag:
+            return (f"missing persisted {run_dir(n) / 'TERMINAL-FINAL'} while pack/exams/lineage-{n}.json sets "
+                    "terminal_final_always=true (marker must be persisted at lineage start; refusing unseal)")
+        return None
+    marker_flag = bool(marker.get("terminal_final_always"))
+    if marker_flag is not True:
+        return f"invalid {run_dir(n) / 'TERMINAL-FINAL'}: terminal_final_always={marker_flag!r} != True"
+    # Once RUN/TERMINAL-FINAL is persisted in RUN/, an exam missing or edited on main to turn off terminal_final_always
+    # MUST NOT silently skip final: refuse disagreement!
+    if isinstance(ex, dict) and ex and not exam_flag:
+        return (f"disagreement between persisted {run_dir(n) / 'TERMINAL-FINAL'} (terminal_final_always=true) and "
+                f"exam terminal_final_always={ex.get('terminal_final_always')!r}; refusing to skip or unseal until reconciled")
+    if isinstance(ex, dict) and not ex and require_marker:
+        return (f"persisted {run_dir(n) / 'TERMINAL-FINAL'} requires frozen exam agreement, but exam for lineage {n} is missing")
+    m_digest = marker.get("exam_digest")
+    if expected_digest and isinstance(m_digest, str) and m_digest.strip() and m_digest != expected_digest:
+        return (f"disagreement between persisted {run_dir(n) / 'TERMINAL-FINAL'} exam_digest={m_digest!r} "
+                f"and lineage examDigest={expected_digest!r}")
+    if require_marker and expected_digest and not (isinstance(m_digest, str) and m_digest.strip()):
+        return f"persisted {run_dir(n) / 'TERMINAL-FINAL'} is missing required exam_digest binding"
+    return None
+
+
+def project_terminal_reason(m: int, exam: dict | None = None) -> str | None:
+    """R2-AS2 §3: sticky project-terminal interlock. Returns a human-readable reason if lineage m is at or beyond the
+    project's final lineage (so lineage m+1 must NEVER be created, mutated, drawn, authored, or warmed)."""
+    marker = jload(DRIVER_DIR / "PROJECT-TERMINAL")
+    if isinstance(marker, dict):
+        last = marker.get("last_lineage")
+        if isinstance(last, int) and m >= last:
+            why = str(marker.get("reason") or "project terminal marker").strip()
+            return f"PROJECT-TERMINAL (last_lineage={last}): {why}"
+    ex = exam if isinstance(exam, dict) else load_lineage_exam(m)
+    if ex.get("last_lineage") is True:
+        return f"pack/exams/lineage-{m}.json marks last_lineage=true"
+    return None
+
+
+def state_record_mismatch(run: Path, st: dict) -> str | None:
+    """R2-AS2 crash guard: detect a crash between writing gens/gen-(g+1)/record.json and state.json."""
+    if not st:
+        return None
+    g = int(st.get("gen", 0))
+    nxt = run / "gens" / f"gen-{g + 1}" / "record.json"
+    if nxt.exists():
+        return (f"inconsistent generation state: {nxt} exists while state.json is still at gen {g} "
+                "(likely crash between record.json and state.json writes); refusing to restart or unseal final")
+    return None
+
+
+def library_dir_sha256(d: Path) -> str:
+    """Deterministic full SHA-256 over a kept library directory (matching Gate 6/7 `dir_sha256` & core `hashLibraryDirSha256`)."""
+    d = Path(d)
+    if not d.is_dir():
+        raise ValueError(f"library artifact dir does not exist: {d}")
+    files = sorted(
+        (x for x in d.rglob("*") if x.is_file() and "__pycache__" not in x.parts),
+        key=lambda p: p.relative_to(d).as_posix(),
+    )
+    if not files:
+        raise ValueError(f"library artifact dir is empty: {d}")
+    h = hashlib.sha256()
+    for p in files:
+        h.update(p.relative_to(d).as_posix().encode("utf-8") + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def night_voided_indices(rd: Path) -> set[int]:
+    """D95-voided night indices from `rounds/<cand>/night-void.json` (same schema as stage/round.py)."""
+    p = rd / "night-void.json"
+    if not p.is_file():
+        return set()
+    try:
+        raw = json.loads(p.read_text())
+    except (OSError, ValueError) as e:
+        raise ValueError(f"unreadable {p}: {e}") from e
+    nights = raw.get("nights") if isinstance(raw, dict) else None
+    if not isinstance(nights, dict):
+        return set()
+    return {int(k) for k in nights}
+
+
+def resolve_kept_library_artifacts(run: Path, cand_id: str) -> list[list]:
+    """Resolve canonical ordered `[[night_idx, dir_sha256], ...]` of the kept post-night deployed library
+    artifact set from `RUN/rounds/<cand_id>/round.json` (`library_outs`, fallback `[library_out]`),
+    excluding D95-voided nights in `night-void.json`. Fails closed if missing or empty."""
+    rd = Path(run) / "rounds" / cand_id
+    rj = rd / "round.json"
+    if not rj.is_file():
+        raise ValueError(f"missing {rj} for candidate {cand_id!r}")
+    try:
+        st = json.loads(rj.read_text())
+    except (OSError, ValueError) as e:
+        raise ValueError(f"unreadable {rj}: {e}") from e
+    if not isinstance(st, dict):
+        raise ValueError(f"invalid {rj}: expected JSON object")
+    raw_outs = st.get("library_outs")
+    if not raw_outs:
+        lo = st.get("library_out")
+        raw_outs = [lo] if isinstance(lo, str) and lo.strip() else []
+    if not isinstance(raw_outs, list) or not raw_outs:
+        raise ValueError(f"{rj}: missing or empty library_outs / library_out for candidate {cand_id!r}")
+    voided = night_voided_indices(rd)
+    kept: list[list] = []
+    for k, raw_path in enumerate(raw_outs):
+        if k in voided:
+            continue
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise ValueError(f"{rj}: kept night {k} has empty library path for {cand_id!r}")
+        p = Path(raw_path)
+        if not p.is_absolute():
+            p = Path(run) / p
+        kept.append([k, library_dir_sha256(p)])
+    if not kept:
+        raise ValueError(f"{rj}: all nights voided (D95) for candidate {cand_id!r}; no kept artifact set")
+    return kept
+
+
+def compute_final_student_sha256(run: Path, cand_id: str) -> str:
+    """Canonical SHA-256 of the actual kept post-night deployed library artifact set
+    (`[[night_idx, dir_sha256], ...]`, matching Gate 6/7 `artifact_set_sha256` & core `computeFinalStudentSha256`)."""
+    kept = resolve_kept_library_artifacts(run, cand_id)
+    canon = json.dumps(kept, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(canon).hexdigest()
+
+
+def resolve_attestations_path(attestations_path: Path | None = None) -> Path:
+    """Resolve the trusted council-configured attestations ledger path (test-only arg -> JH_COUNCIL_ATTESTATIONS env -> default).
+    NEVER reads an authority path from inside RUN/VOID-FINAL-DISPOSITION.json."""
+    if attestations_path is not None:
+        return Path(attestations_path)
+    env_p = os.environ.get("JH_COUNCIL_ATTESTATIONS", "").strip()
+    if env_p:
+        return Path(env_p)
+    return DEFAULT_COUNCIL_ATTESTATIONS_PATH
+
+
+def verify_council_attestations(
+    attestations_path: Path,
+    receipt_sha256: str,
+    expected_reviewers: set[str],
+    disp_path: Path,
+) -> tuple[list[str] | None, str | None]:
+    """Verify >= 2 distinct fixed-roster council reviewers (matching receipt.reviewers, subset of COUNCIL_REVIEWER_ROSTER)
+    attested `vote == 'yes'` with explicit top-level `receipt_sha256` equal to the exact lowercase 64-hex SHA-256 of
+    `RUN/VOID-FINAL-DISPOSITION.json` in the externally configured council attestations ledger (NO free-text search)."""
+    if not attestations_path.is_file():
+        return None, (f"quarantined before unseal: council attestations ledger {attestations_path} is missing "
+                      f"(cannot verify independent 2-reviewer attestations for {disp_path})")
+    try:
+        text = attestations_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        return None, f"quarantined before unseal: unreadable attestations ledger {attestations_path}: {e}"
+    want_sha = receipt_sha256.lower()
+    if not SHA256_HEX_RE.match(want_sha):
+        return None, f"quarantined before unseal: invalid expected receipt_sha256 {receipt_sha256!r}"
+    latest_by_member: dict[str, dict] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict):
+            continue
+        motion = str(rec.get("motion") or "").strip()
+        if motion not in VOID_DISPOSITION_MOTIONS:
+            continue
+        member_raw = rec.get("member")
+        if not isinstance(member_raw, str):
+            continue
+        member = member_raw.strip().lower()
+        if member not in COUNCIL_REVIEWER_ROSTER:
+            continue
+        explicit_sha = rec.get("receipt_sha256")
+        if not isinstance(explicit_sha, str) or not SHA256_HEX_RE.match(explicit_sha) or explicit_sha != want_sha:
+            continue
+        latest_by_member[member] = rec
+    allowed = expected_reviewers & COUNCIL_REVIEWER_ROSTER
+    attested = {
+        m for m, rec in latest_by_member.items()
+        if isinstance(rec.get("vote"), str) and rec["vote"].strip().lower() == "yes"
+        and m in allowed and m in COUNCIL_REVIEWER_ROSTER
+    }
+    if len(attested) < 2:
+        return None, (f"quarantined before unseal: {disp_path} (sha256={want_sha}) requires >= 2 distinct fixed-roster "
+                      f"council reviewers ({sorted(COUNCIL_REVIEWER_ROSTER)}) attesting vote=='yes' with explicit "
+                      f"receipt_sha256 in {attestations_path} "
+                      f"(matched {len(attested)}: {sorted(attested)}; expected subset of {sorted(allowed)})")
+    return sorted(attested), None
+
+
+def exam_required_null_count(exam: dict | None, gen: int = 1) -> int:
+    """Number of required null-candidate draft slots consumed by pack/pack.ts requiredDrafts at generation `gen`."""
+    if not isinstance(exam, dict):
+        return 0
+    nc = exam.get("null_candidate")
+    if isinstance(nc, dict):
+        fg = nc.get("from_gen")
+        if isinstance(fg, int) and not isinstance(fg, bool) and fg >= 1 and gen >= fg:
+            return 1
+    return 0
+
+
+def terminal_horizon(n: int, rule_text: str, exam: dict | None = None) -> tuple[int, int] | None:
+    """R2-AS2 §1 + Astra/Fable Point 7: pre-registered horizon (generations, draft_slot_candidates) for a terminal lineage.
+    Returns None for ordinary (non-terminal) lineages so L1-L13 behavior is unchanged.
+    Fixes generations = 1 (or exam.fixed_generations / marker.required_gen).
+    Draft slots (--candidates) stay at stock DEFAULTS['candidates'] (3) unless exam explicitly registers
+    `fixed_draft_candidates` (NEVER reading bare `candidates` or `candidates_tested` as CLI draft slots, and NEVER
+    allowing draft slots <= required null count, which would leave zero challenger!)."""
+    ex = exam if isinstance(exam, dict) else load_lineage_exam(n)
+    if not terminal_final_always(n, ex):
+        return None
+    marker, _ = read_terminal_final_marker(n)
+    m_gen = (marker.get("required_gen") if isinstance(marker, dict)
+             and isinstance(marker.get("required_gen"), int)
+             and not isinstance(marker.get("required_gen"), bool) else None)
+    ex_gen = (ex.get("fixed_generations") if isinstance(ex.get("fixed_generations"), int)
+              and not isinstance(ex.get("fixed_generations"), bool) else None)
+    gens = ex_gen if ex_gen is not None else (m_gen if m_gen is not None else 1)
+    ex_slots = (ex.get("fixed_draft_candidates") if isinstance(ex.get("fixed_draft_candidates"), int)
+                and not isinstance(ex.get("fixed_draft_candidates"), bool) else None)
+    cands = ex_slots if ex_slots is not None else DEFAULTS["candidates"]
+    return gens, cands
+
+
+def draft_slots_problem(n: int, cands: int, exam: dict | None = None, gen: int = 1) -> str | None:
+    """Fail closed if CLI --candidates (draft slots) leaves zero non-null challenger when null_candidate is active."""
+    req_null = exam_required_null_count(exam, gen)
+    if cands < 1:
+        return f"lineage {n}: --candidates={cands} must be >= 1"
+    if req_null > 0 and cands <= req_null:
+        return (f"lineage {n}: --candidates={cands} leaves ZERO non-null challenger because exam.null_candidate "
+                f"reserves {req_null} required draft slot(s) first (pack/pack.ts requiredDrafts; core/loop.ts "
+                "remaining = count - required.length); use draft slots >= 2 (stock 3) with exam.candidates_tested=1")
+    return None
+
+
+def verify_void_final_disposition(
+    n: int,
+    run: Path,
+    req_gen: int,
+    record_bytes: bytes,
+    rule_bytes: bytes,
+    st: dict,
+    *,
+    attestations_path: Path | None = None,
+) -> tuple[str | None, str | None]:
+    """R2-AS2-A1-void: strictly validate RUN/VOID-FINAL-DISPOSITION.json before unsealing a baseline-reference final
+    on a void gen-1 record. Returns (receipt_sha256, None) when valid, or (None, quarantine_reason) on ANY violation."""
+    disp_path = run / "VOID-FINAL-DISPOSITION.json"
+    if not disp_path.exists():
+        return None, (f"quarantined before unseal: gens/gen-{req_gen}/record.json is void and {disp_path} is missing "
+                      "(R2-AS2-A1-void requires an immutable 2-reviewer pre-unseal disposition receipt)")
+    try:
+        raw_bytes = disp_path.read_bytes()
+        d = json.loads(raw_bytes.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        return None, f"quarantined before unseal: unreadable {disp_path}: {e}"
+    if not isinstance(d, dict):
+        return None, f"quarantined before unseal: invalid {disp_path}: expected JSON object"
+    if "attestations_path" in d:
+        return None, (f"quarantined before unseal: {disp_path} MUST NOT contain 'attestations_path' "
+                      "(a receipt file must never choose its own authority source)")
+    if d.get("lineage") != n or isinstance(d.get("lineage"), bool):
+        return None, f"quarantined before unseal: {disp_path} lineage={d.get('lineage')!r} != {n}"
+    if d.get("gen") != req_gen or isinstance(d.get("gen"), bool):
+        return None, f"quarantined before unseal: {disp_path} gen={d.get('gen')!r} != {req_gen}"
+    if d.get("disposition") != "baseline_reference_final":
+        return None, f"quarantined before unseal: {disp_path} disposition={d.get('disposition')!r} != 'baseline_reference_final'"
+    code = d.get("void_reason_code")
+    if not isinstance(code, str) or code not in REGISTERED_APPARATUS_VOID_REASONS:
+        return None, (f"quarantined before unseal: {disp_path} void_reason_code={code!r} not in frozen enum "
+                      f"{sorted(REGISTERED_APPARATUS_VOID_REASONS)}")
+    reviewers = d.get("reviewers")
+    if not isinstance(reviewers, list):
+        return None, f"quarantined before unseal: {disp_path} reviewers must be a list of >= 2 distinct fixed-roster council reviewers"
+    distinct: set[str] = set()
+    for r in reviewers:
+        if not isinstance(r, str) or not r.strip():
+            return None, f"quarantined before unseal: {disp_path} contains invalid reviewer entry {r!r}"
+        rl = r.strip().lower()
+        if rl not in COUNCIL_REVIEWER_ROSTER:
+            return None, (f"quarantined before unseal: {disp_path} reviewer {r!r} is not in fixed council roster "
+                          f"{sorted(COUNCIL_REVIEWER_ROSTER)}")
+        distinct.add(rl)
+    if len(distinct) < 2:
+        return None, f"quarantined before unseal: {disp_path} requires >= 2 distinct fixed-roster council reviewers, got {reviewers!r}"
+    want_rec = hashlib.sha256(record_bytes).hexdigest()
+    got_rec = d.get("record_sha256")
+    if not isinstance(got_rec, str) or got_rec.lower() != want_rec:
+        return None, f"quarantined before unseal: {disp_path} record_sha256 mismatch (got {got_rec!r}, actual {want_rec})"
+    want_rule = hashlib.sha256(rule_bytes).hexdigest()
+    got_rule = d.get("rule_sha256")
+    if not isinstance(got_rule, str) or got_rule.lower() != want_rule:
+        return None, f"quarantined before unseal: {disp_path} rule_sha256 mismatch (got {got_rule!r}, actual {want_rule})"
+    seed = st.get("seed") if isinstance(st.get("seed"), dict) else {}
+    champ = st.get("champion") if isinstance(st.get("champion"), dict) else {}
+    seed_id = seed.get("id")
+    champ_id = champ.get("id")
+    if not isinstance(seed_id, str) or not seed_id.strip() or not isinstance(champ_id, str) or not champ_id.strip():
+        return None, "quarantined before unseal: state.seed.id / state.champion.id missing or empty"
+    if d.get("seed_id") != seed_id or champ_id != seed_id:
+        return None, (f"quarantined before unseal: {disp_path} seed_id={d.get('seed_id')!r} must match both "
+                      f"state.seed.id={seed_id!r} and state.champion.id={champ_id!r}")
+    try:
+        want_student = compute_final_student_sha256(run, seed_id)
+    except ValueError as e:
+        return None, f"quarantined before unseal: failed to resolve kept library artifact set for seed {seed_id!r}: {e}"
+    got_student = d.get("final_student_sha256")
+    if not isinstance(got_student, str) or got_student.lower() != want_student:
+        return None, (f"quarantined before unseal: {disp_path} final_student_sha256 mismatch "
+                      f"(got {got_student!r}, actual {want_student})")
+    receipt_sha = hashlib.sha256(raw_bytes).hexdigest()
+    _, att_err = verify_council_attestations(
+        resolve_attestations_path(attestations_path), receipt_sha, distinct, disp_path
+    )
+    if att_err:
+        return None, att_err
+    return receipt_sha, None
+
+
+def terminal_final_readiness(
+    n: int,
+    run: Path,
+    st: dict,
+    rule_text: str,
+    exam: dict | None = None,
+) -> tuple[str | None, str | None]:
+    """R2-AS2 §1-2 + R2-AS2-A1-void: validate pre-unseal readiness for a terminal lineage.
+    Returns (problem_or_None, verified_void_disposition_sha256_or_None)."""
+    if not terminal_final_always(n, exam):
+        return None, None
+    expected_digest = (st.get("examDigest") if isinstance(st, dict) else None) or rule_digest(rule_text)
+    marker_err = terminal_final_marker_agreement_problem(n, exam, expected_digest, require_marker=True)
+    if marker_err:
+        return marker_err, None
+    horizon = terminal_horizon(n, rule_text, exam)
+    if horizon is None:
+        return None, None
+    req_gen, _ = horizon
+    if not st:
+        return f"terminal final requires committed gen {req_gen}, but state.json is missing", None
+    seed_id = (st.get("seed") or {}).get("id") if isinstance(st.get("seed"), dict) else None
+    champ_id = (st.get("champion") or {}).get("id") if isinstance(st.get("champion"), dict) else None
+    if not isinstance(seed_id, str) or not seed_id.strip():
+        return "terminal final refused: state.seed.id is missing or empty", None
+    if not isinstance(champ_id, str) or not champ_id.strip():
+        return "terminal final refused: state.champion.id is missing or empty", None
+    g = int(st.get("gen", 0))
+    if g != req_gen:
+        return (f"terminal final requires committed gen {req_gen}, but state.json is at gen {g} "
+                "(refusing premature unseal, e.g. END-REQUEST or end-rule at gen 0)"), None
+    rec_path = run / "gens" / f"gen-{req_gen}" / "record.json"
+    if not rec_path.exists():
+        return f"terminal final requires committed {rec_path}, which is missing", None
+    try:
+        rec_bytes = rec_path.read_bytes()
+        rec = json.loads(rec_bytes.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        return f"terminal final requires committed {rec_path}, which is unreadable: {e}", None
+    if not isinstance(rec, dict):
+        return f"terminal final schema error: {rec_path} must be a JSON object", None
+    if rec.get("gen") != req_gen or isinstance(rec.get("gen"), bool):
+        return f"terminal final record mismatch: {rec_path} has gen={rec.get('gen')!r}, expected {req_gen}", None
+    if "winner" not in rec:
+        return (f"terminal final schema error: {rec_path} is missing explicit key 'winner' "
+                "(must be null or non-empty string)"), None
+    winner = rec["winner"]
+    if winner is not None and (not isinstance(winner, str) or not winner.strip()):
+        return f"terminal final schema error: {rec_path} has invalid winner={winner!r} (must be null or non-empty string)", None
+    promos = st.get("promotions")
+    if not isinstance(promos, list):
+        return "terminal final schema error: state.promotions must be a list", None
+    if rec.get("void"):
+        if winner is not None:
+            return (f"quarantined before unseal: {rec_path} is void ({rec.get('void')}) "
+                    f"but has non-null winner={winner!r}"), None
+        if len(promos) != 0 or champ_id != seed_id:
+            return (f"quarantined before unseal: {rec_path} is void ({rec.get('void')}), but state.json has "
+                    f"champion={champ_id!r} (seed={seed_id!r}) and {len(promos)} promotion(s)"), None
+        rule_path = run / "ADOPTION-RULE.md"
+        if not rule_path.exists():
+            return f"quarantined before unseal: {rule_path} is missing", None
+        disp_sha, disp_err = verify_void_final_disposition(n, run, req_gen, rec_bytes, rule_path.read_bytes(), st)
+        if disp_err:
+            return disp_err, None
+        return None, disp_sha
+    if winner:
+        if champ_id != winner or not any(p.get("gen") == req_gen and p.get("id") == winner for p in promos):
+            return (f"terminal final state mismatch: {rec_path} promoted {winner!r}, but state.json has "
+                    f"champion={champ_id!r}, promotions={promos!r}"), None
+    else:
+        if champ_id != seed_id or len(promos) != 0:
+            return (f"terminal final state mismatch: {rec_path} has winner=None, but state.json has "
+                    f"champion={champ_id!r} (seed={seed_id!r}), promotions={promos!r}"), None
+    return None, None
+
+
+def terminal_final_readiness_problem(
+    n: int,
+    run: Path,
+    st: dict,
+    rule_text: str,
+    exam: dict | None = None,
+) -> str | None:
+    """Backward-compatible wrapper returning only the readiness error string (or None when ready)."""
+    err, _ = terminal_final_readiness(n, run, st, rule_text, exam)
+    return err
+
+
+def orphan_record_matches(orphan_rec: dict, rebuilt_rec: dict) -> tuple[bool, list[str]]:
+    """R2-AS2 Fable #4: verify a rebuilt gens/gen-K/record.json matches an archived orphan record in winner, void,
+    and every comparison (dev/guard scores & CIs). Any difference -> quarantine before unseal."""
+    diffs: list[str] = []
+    if orphan_rec.get("gen") != rebuilt_rec.get("gen"):
+        diffs.append(f"gen: orphan={orphan_rec.get('gen')!r} != rebuilt={rebuilt_rec.get('gen')!r}")
+    if orphan_rec.get("winner") != rebuilt_rec.get("winner"):
+        diffs.append(f"winner: orphan={orphan_rec.get('winner')!r} != rebuilt={rebuilt_rec.get('winner')!r}")
+    if (orphan_rec.get("void") or None) != (rebuilt_rec.get("void") or None):
+        diffs.append(f"void: orphan={orphan_rec.get('void')!r} != rebuilt={rebuilt_rec.get('void')!r}")
+    if orphan_rec.get("guard") != rebuilt_rec.get("guard"):
+        diffs.append(f"guard: orphan={orphan_rec.get('guard')!r} != rebuilt={rebuilt_rec.get('guard')!r}")
+    oc = orphan_rec.get("candidates") or []
+    rc = rebuilt_rec.get("candidates") or []
+    if len(oc) != len(rc):
+        diffs.append(f"candidates count: orphan={len(oc)} != rebuilt={len(rc)}")
+    else:
+        for i, (a, b) in enumerate(zip(oc, rc)):
+            for k in ("id", "passed", "screenedOut", "gate", "compare"):
+                if a.get(k) != b.get(k):
+                    diffs.append(f"candidates[{i}].{k}: orphan={a.get(k)!r} != rebuilt={b.get(k)!r}")
+    return len(diffs) == 0, diffs
+
+
+def no_promotion_replicate_report(final: dict) -> dict | None:
+    """R2-AS2 Fable #5: registered report form when final ran with zero promoted change (two sealed reads of the
+    same library): both raw arm values, replicate spread (champ - seed), lower of the two as headline level, and
+    NONE of the heldout_* criteria lines quoted as a pass or fail."""
+    arms = final.get("arms") if isinstance(final, dict) else None
+    if not isinstance(arms, dict):
+        return None
+    ch = arms.get("champ-heldout")
+    sh = arms.get("seed-heldout")
+    if not isinstance(ch, dict) or not isinstance(sh, dict):
+        return None
+    cv = ch.get("objective", ch.get("score"))
+    sv = sh.get("objective", sh.get("score"))
+    if not isinstance(cv, (int, float)) or not isinstance(sv, (int, float)):
+        return None
+    spread = round(float(cv) - float(sv), 6)
+    headline = min(float(cv), float(sv))
+    return {
+        "champ_heldout": float(cv),
+        "seed_heldout": float(sv),
+        "replicate_spread": spread,
+        "headline_level": headline,
+        "heldout_criteria_quoted": False,
+    }
 
 
 def rule_digest(rule_text: str) -> str | None:
@@ -2092,6 +2626,11 @@ class Driver:
         elif self.assume and self.assume.startswith("stopped:"):
             kind, why = "stop", self.assume.split(":", 1)[1].strip()
         st = jload(run / "state.json", {}) or {}
+        mismatch = state_record_mismatch(run, st)
+        if mismatch:
+            if not (run / "BLOCKED").exists():
+                self.w.write(run / "BLOCKED", f"{iso(self.w.now())} lineage {n}: {mismatch}\n")
+            raise Blocked(f"lineage {n}: {mismatch}")
         target = rule_generations(self.rule_text(n))
         if kind == "stop" and why.startswith("ran ") and int(st.get("gen", 0)) < target:
             return self.restart(n, d, "resume", f"{why}, but gen {st.get('gen', 0)} < {target} pre-registered")
@@ -2112,6 +2651,8 @@ class Driver:
             if self.w.now() - since < STOP_LIFTED_GRACE_S and self.assume is None:
                 raise Wait(f"lineage {n}: STOP lifted at {d['stop_absent_since']}; {STOP_LIFTED_GRACE_S // 60} min "
                            "grace for its owner to restart it")
+            if st and int(st.get("gen", 0)) >= target:
+                return self.end(n, f"ran {target} generation(s) (STOP lifted after target reached)")
             return self.restart(n, d, "resume", "its STOP was lifted and nobody restarted it")
         if kind in ("crash", "pack") and self.assume is None:   # an end rule due at this verdict ends it before any
             fired = self.end_rule(n, d, unit)                      # restart (a Blocked restart must not swallow it)
@@ -2189,13 +2730,48 @@ class Driver:
                 if t - last_t < backoff:
                     raise Wait(f"lineage {n}: crashed ({why[:160]}); restart backoff until {iso(last_t + backoff)}")
         st = jload(run / "state.json", {}) or {}
+        mismatch = state_record_mismatch(run, st)
+        if mismatch:
+            if not (run / "BLOCKED").exists():
+                self.w.write(run / "BLOCKED", f"{iso(t)} lineage {n}: {mismatch}\n")
+            raise Blocked(f"lineage {n}: {mismatch}")
         target = rule_generations(self.rule_text(n))
+        exam_obj = load_lineage_exam(n)
+        horizon = terminal_horizon(n, self.rule_text(n), exam_obj)
+        if horizon is not None:
+            fix_gens, fix_cands = horizon
+            if target != fix_gens:
+                raise Blocked(f"lineage {n} terminal horizon mismatch: ADOPTION-RULE parses {target} gen(s), "
+                              f"expected fixed {fix_gens}")
+            target = fix_gens
+        remaining = target - int(st.get("gen", 0))
+        if st and remaining <= 0:
+            return self.end(n, f"ran {target} generation(s) (target already reached at gen {st.get('gen')}; no extra generation)")
         args = {**DEFAULTS, **(d.get("args") or {})}
+        if horizon is not None:
+            fix_gens, fix_cands = horizon
+            planned = d.get("planned")
+            if isinstance(planned, dict):
+                if planned.get("generations") is not None and int(planned["generations"]) != fix_gens:
+                    raise Blocked(f"lineage {n} stale/conflicting driver.json planned.generations="
+                                  f"{planned['generations']} != fixed {fix_gens}; refusing restart")
+                if planned.get("candidates") is not None and int(planned["candidates"]) != fix_cands:
+                    raise Blocked(f"lineage {n} stale/conflicting driver.json planned.candidates="
+                                  f"{planned['candidates']} != fixed {fix_cands}; refusing restart")
+            saved_args = d.get("args")
+            if isinstance(saved_args, dict) and saved_args.get("candidates") is not None and \
+                    int(saved_args["candidates"]) != fix_cands:
+                raise Blocked(f"lineage {n} stale/conflicting driver.json args.candidates="
+                              f"{saved_args['candidates']} != fixed {fix_cands}; refusing restart")
+            args["candidates"] = fix_cands
+        slot_err = draft_slots_problem(n, int(args["candidates"]), exam_obj, gen=int(st.get("gen", 0)) + 1)
+        if slot_err:
+            raise Blocked(slot_err)
         if "max_usd" not in args and not d.get("no_max_usd"):   # never seen running by the driver: an operator's
             usd = ledger_max_usd(run)                               # recorded change, else the rule's; else none (D101)
             lit = re.search(r"--max-usd (\d+(?:\.\d+)?)", self.rule_text(n))
             args["max_usd"] = usd if usd is not None else (float(lit.group(1)) if lit else None)
-        gens = max(1, target - int(st.get("gen", 0)))
+        gens = remaining if st else target
         # the core resumes only from the checkout the lineage froze in, with its exam digest: else BLOCKED, never a
         # restart from another directory
         if d.get("checkout") and Path(d["checkout"]).resolve() != LIVE.resolve():
@@ -2254,18 +2830,32 @@ class Driver:
         run = RUNS / f"lineage-{n}"
         g = int(rule["gen"])
         rec = jload(run / "gens" / f"gen-{g}" / "record.json")
-        # D113 rule 3: a void generation is no verdict and never ends a lineage: the rule applies at the first generation
-        # from `gen` on whose verdict is not void (the lineage goes straight on; its generations cap still ends it)
-        while rec and gen_void(run, g):
-            if not (d.get("end_rule_void") or {}).get(str(g)):
-                d.setdefault("end_rule_void", {})[str(g)] = iso(self.w.now())
-                self.save_dj(n, d)
-                self.did(f"end rule: lineage {n} gen {g} is void (D113 rule 3: {gen_void(run, g)[:200]}); the rule "
-                         f"applies at gen {g + 1}'s verdict instead")
-            g += 1
-            rec = jload(run / "gens" / f"gen-{g}" / "record.json")
+        exam_obj = load_lineage_exam(n)
+        is_terminal = bool(project_terminal_reason(n, exam_obj)) or terminal_final_always(n, exam_obj)
+        # D113 rule 3 (non-terminal lineages only): a void generation is no verdict and never ends a lineage.
+        # On a terminal lineage (R2-AS2 + R2-AS2-A1-void), gen g is the single fixed generation (even if void,
+        # gen g+1 is NEVER drafted; end() handles quarantine/disposition after state.json reaches gen >= g).
+        if not is_terminal:
+            while rec and gen_void(run, g):
+                if not (d.get("end_rule_void") or {}).get(str(g)):
+                    d.setdefault("end_rule_void", {})[str(g)] = iso(self.w.now())
+                    self.save_dj(n, d)
+                    self.did(f"end rule: lineage {n} gen {g} is void (D113 rule 3: {gen_void(run, g)[:200]}); the rule "
+                             f"applies at gen {g + 1}'s verdict instead")
+                g += 1
+                rec = jload(run / "gens" / f"gen-{g}" / "record.json")
         if not rec:
             return None
+        if is_terminal:
+            # Fable B (rev 3): on a terminal lineage, NEVER fire end_rule before state.json exists and has reached
+            # gen >= g (prevents stopping the unit between record.json and state.json writes and tripping our own
+            # orphan-record crash guard for ALL branches: retained, promoted, and void!).
+            st = jload(run / "state.json")
+            if not isinstance(st, dict) or int(st.get("gen", 0)) < g:
+                return None
+            if rec.get("winner") and (st.get("champion") or {}).get("id") != rec["winner"]:
+                return None
+            return self.end_rule_retained(n, g, d, unit, rule)
         if rule.get("mode") == "era2-step":   # D99: the step ends at gen g's verdict, promoted (final) or not
             return self.end_rule_retained(n, g, d, unit, rule)
         if rec.get("winner"):
@@ -2330,6 +2920,41 @@ class Driver:
         has no library on disk the rule does not fire (recorded; the lineage continues)."""
         run = RUNS / f"lineage-{n}"
         st = jload(run / "state.json", {}) or {}
+        exam_obj = load_lineage_exam(n)
+        is_terminal = bool(project_terminal_reason(n, exam_obj)) or terminal_final_always(n, exam_obj)
+        era2 = rule.get("mode") == "era2-step"
+        tagd = "D99 era-2 step" if era2 else "D84"
+        rec = jload(run / "gens" / f"gen-{g}" / "record.json", {}) or {}
+        if is_terminal:
+            # Fable A + B (rev 3): on a terminal lineage (last_lineage / PROJECT-TERMINAL / terminal_final_always),
+            # wait until state.json has reached gen >= g (all branches: retained, promoted, void), write NOTHING for
+            # lineage n+1 (NO seed-override-lineage-(n+1).json, NO champion-harness-lineage-n/), and emit NO text
+            # naming lineage n+1 in the ledger, END-REQUEST, or driver.json.
+            if not st or int(st.get("gen", 0)) < g:
+                return None
+            champ_t = st.get("champion") or {}
+            if rec.get("winner") and champ_t.get("id") != rec["winner"]:
+                return None
+            if rec.get("void"):
+                why = (f"terminal lineage {n} gen {g} complete (void); final starts only with a confirmed "
+                       f"disposition receipt, else quarantined, no next lineage")
+                next_action = (f"lineage {n} final starts only with a confirmed disposition receipt, "
+                               f"else quarantined; no next lineage")
+            else:
+                outcome = f"promoted {rec['winner']}" if rec.get("winner") else "retained champion"
+                why = f"terminal lineage {n} gen {g} complete ({outcome}); proceeding to final, no next lineage"
+                next_action = f"lineage {n} proceeds to its single terminal final at the next tick; no next lineage"
+            self.w.write(run / "END-REQUEST", why + "\n")
+            d["end_rule"] = {"at": iso(self.w.now()), "result": "fired", "why": why, "terminal": True}
+            self.save_dj(n, d)
+            self.repeat_cut(n, g, at_end=True)
+            r = self.w.sh(["systemctl", "--user", "stop", unit], 240)
+            self.w.append(run / "change-ledger.jsonl", json.dumps({
+                "schemaVersion": 1, "ts": iso(self.w.now()), "side": "teacher", "actor": "lineages", "kind": "note",
+                "subject": f"lineage {n} end rule (terminal)", "generation": g, "summary": why[:600]}) + "\n")
+            self.event(n, {"event": "lineage-end-rule", "gen": g, "fired": True, "terminal": True, "summary": why[:500]})
+            self.did(f"terminal end rule fired: {why[:300]} (unit stop rc {r.returncode})", next_action)
+            return f"lineage {n}: terminal end rule fired at gen {g}; ending"
         champ = st.get("champion") or {}
         rnd = jload(run / "rounds" / str(champ.get("id", "?")) / "round.json", {}) or {}
         lib_in = Path(rnd.get("library_in") or "/nonexistent")
@@ -2340,10 +2965,7 @@ class Driver:
                 pick, k = Path(q), i
                 break
         files = {f: t for f, t in (champ.get("files") or {}).items() if f in HARNESS_FILES and isinstance(t, str)}
-        era2 = rule.get("mode") == "era2-step"
-        tagd = "D99 era-2 step" if era2 else "D84"
         if era2:
-            rec = jload(run / "gens" / f"gen-{g}" / "record.json", {}) or {}
             if rec.get("winner") and champ.get("id") != rec["winner"]:   # the state lags the verdict: not yet
                 return None
         if pick is None or not files:
@@ -2497,14 +3119,48 @@ class Driver:
         except Exception as e:  # noqa: BLE001 - measurement only: said, never blocks the stop
             self.say(f"lineage {n}: champion repeat record failed ({type(e).__name__}: {e})")
 
+    def ensure_project_terminal_marker(self, n: int, exam: dict | None = None, *, source: str = "lineages") -> None:
+        """R2-AS2 §3 (Fable #3): idempotently persist DRIVER_DIR/PROJECT-TERMINAL from the frozen exam's
+        last_lineage=true so that even if pack/exams/lineage-N.json is later removed or edited on main,
+        boundary(N), start_steps(N+1), and keep_warm(N+1) stay permanently blocked."""
+        ex = exam if isinstance(exam, dict) else load_lineage_exam(n)
+        if ex.get("last_lineage") is not True:
+            return
+        p = DRIVER_DIR / "PROJECT-TERMINAL"
+        existing = jload(p)
+        if isinstance(existing, dict) and isinstance(existing.get("last_lineage"), int) and existing["last_lineage"] <= n:
+            return
+        payload = {
+            "last_lineage": n,
+            "reason": f"frozen pack/exams/lineage-{n}.json sets last_lineage=true",
+            "written_at": iso(self.w.now()),
+            "written_by": f"scripts/lineages.py:{source}",
+        }
+        self.w.write(p, json.dumps(payload, indent=1) + "\n")
+
     def end(self, n: int, reason: str) -> str:
         run = run_dir(n)
         st = jload(run / "state.json", {}) or {}
+        mismatch = state_record_mismatch(run, st)
+        if mismatch:
+            if not (run / "BLOCKED").exists():
+                self.w.write(run / "BLOCKED", f"{iso(self.w.now())} lineage {n}: {mismatch}\n")
+            raise Blocked(f"lineage {n}: {mismatch}")
         promos = st.get("promotions") or []
         d = self.dj(n)
         final = jload(run / "final.json")
-        if promos and final is None:
+        exam_txt = self.show_main(f"pack/exams/lineage-{n}.json") if not self.w.dry else None
+        exam_obj = json.loads(exam_txt) if exam_txt else load_lineage_exam(n)
+        must_final = bool(promos) or terminal_final_always(n, exam_obj)
+        if must_final and final is None:
             t = self.w.now()
+            # R2-AS2 §1-2 + R2-AS2-A1-void: require persisted RUN/TERMINAL-FINAL agreement + committed gen-1 record
+            # (or verified 2-reviewer RUN/VOID-FINAL-DISPOSITION.json on apparatus-only void) before ANY unseal!
+            ready_err, void_disp_sha = terminal_final_readiness(n, run, st, self.rule_text(n), exam_obj)
+            if ready_err:
+                if not (run / "BLOCKED").exists():
+                    self.w.write(run / "BLOCKED", f"{iso(t)} lineage {n}: final not started: {ready_err}\n")
+                raise Blocked(f"lineage {n}: final not started: {ready_err}")
             fs = d.get("final_starts") or []
             if fs:   # started before and the unit is gone without final.json: resume it (the core resumes from cache)
                 recent = [x for x in fs if t - x < CRASH_WINDOW_S]
@@ -2524,28 +3180,62 @@ class Driver:
                 raise Blocked(f"lineage {n}: final not started: {why}")
             if n >= FINAL_SCAN_FROM and ": final not started: " in self.tail(run / "BLOCKED", 1):
                 self.unblock(run / "BLOCKED")   # the refusal's own marker goes once the record passes
-            self.w.append(run / "final.log", f"{iso(t)} lineages: start final of lineage {n} ({reason})\n")
+            if void_disp_sha:
+                mode_note = f" [mandatory terminal final: {VOID_FINAL_LABEL}; disposition {void_disp_sha[:12]}]"
+            elif not promos:
+                mode_note = " [mandatory terminal final: no promoted change]"
+            else:
+                mode_note = ""
+            self.w.append(run / "final.log", f"{iso(t)} lineages: start final of lineage {n} ({reason}){mode_note}\n")
             # the final's boxes run the lineage's own bundle (its pinned JH_SRC_REF), never the live checkout's HEAD:
             # other workers' commits since the lineage started must not reach its final (era2-freeze-l10, Nov 24)
             r = self.w.lineage_sh(["final", str(n)], env={"JH_SRC_REF": d["src_ref"]} if d.get("src_ref") else None)
             fs.append(t)
             d["final_starts"] = fs[-20:]
             d["end_reason"] = reason
+            if void_disp_sha:
+                d["void_final_disposition_sha256"] = void_disp_sha
             self.save_dj(n, d)
             self.event(n, {"event": "stop", "reason": reason})
-            self.did(f"lineage {n} ended ({reason}); {len(promos)} promotion(s): final started (rc {r.returncode})",
+            self.did(f"lineage {n} ended ({reason}); {len(promos)} promotion(s){mode_note}: final started (rc {r.returncode})",
                      "wait for final.json")
             return f"lineage {n}: final started"
         reason = d.get("end_reason") or reason
-        adopted = bool(final and final.get("adopt"))
+        champ_id = (st.get("champion") or {}).get("id")
+        seed_id = (st.get("seed") or {}).get("id")
+        selection_not_tested = bool(
+            (isinstance(final, dict) and final.get("selectionNotTested"))
+            or d.get("void_final_disposition_sha256")
+        )
+        no_promoted = selection_not_tested or (not promos) or (bool(seed_id) and champ_id == seed_id)
+        # R2-AS2 §2 + R2-AS2-A1-void defense-in-depth: never adopt without a promoted candidate
+        adopted = bool(final and final.get("adopt") and not no_promoted)
+        label = (VOID_FINAL_LABEL if selection_not_tested else "no promoted change") if (no_promoted and final) else None
+        rep_report = no_promotion_replicate_report(final) if (no_promoted and isinstance(final, dict)) else None
         spend = core_spend(run)
-        summary = (final_summary(final) if final else
-                   "not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed")
-        exam_txt = self.show_main(f"pack/exams/lineage-{n}.json") if not self.w.dry else None
-        fts = ft_summary(run, json.loads(exam_txt)) if exam_txt else None
+        if final:
+            if no_promoted:
+                # Fable #5: do NOT quote heldout_* criteria lines as pass/fail on a no-promotion baseline reference final
+                summary = f"not adopted ({label}): promoted_candidate FAIL ({label})"
+                if rep_report is not None:
+                    summary += (
+                        f"; baseline reference held-out arms champ={rep_report['champ_heldout']:.4f}, "
+                        f"seed={rep_report['seed_heldout']:.4f}, replicate spread={rep_report['replicate_spread']:+.4f}, "
+                        f"headline level (lower)={rep_report['headline_level']:.4f}"
+                    )
+            else:
+                summary = final_summary(final)
+        else:
+            summary = "not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed"
+        fts = ft_summary(run, exam_obj) if exam_txt else None
         ended = {"lineage": n, "ended_at": iso(self.w.now()), "reason": reason, "gen": st.get("gen"),
                  **({"first_time": fts} if fts else {}),
-                 "champion": (st.get("champion") or {}).get("id"), "promotions": promos, "adopted": adopted,
+                 "champion": champ_id, "promotions": promos, "adopted": adopted,
+                 **({"no_promoted_change": True, "label": label} if label else {}),
+                 **({"selection_not_tested": True,
+                     "void_disposition_sha256": (final.get("voidDispositionSha256") if isinstance(final, dict) else None)
+                     or d.get("void_final_disposition_sha256")} if selection_not_tested else {}),
+                 **({"replicate_report": rep_report} if rep_report is not None else {}),
                  "final": summary, "spend_usd": spend, "examDigest": st.get("examDigest"),
                  "checkout": d.get("checkout", str(LIVE))}
         if not final:
@@ -2563,16 +3253,20 @@ class Driver:
         if not d.get("final_starts"):
             self.event(n, {"event": "stop", "reason": reason})
         self.event(n, {"event": "note", "side": "system", "actor": "lineages",
-                       "summary": f"lineage {n} ended: {reason}; {'ADOPTED' if adopted else 'not adopted'}"})
+                       "summary": f"lineage {n} ended: {reason}; {'ADOPTED' if adopted else 'not adopted'}"
+                                  + (f" ({label})" if label else "")})
         self.release_on_demand(n, d, "lineage ended")   # D64: on-demand boxes go first (lineage 4+, idle ones)
+        self.ensure_project_terminal_marker(n, exam_obj, source="end")
         self.w.write(run / "ended.json", json.dumps(ended, indent=1) + "\n")
         if self.w.dry:
             self.virtual_ended[n] = ended
         if (run / "END-REQUEST").exists():
             self.w.remove(run / "END-REQUEST")
         self.unblock(run / "BLOCKED")
-        self.did(f"lineage {n} ended ({reason}): {'ADOPTED' if adopted else 'not adopted'}",
-                 f"freeze and start lineage {n + 1}")
+        term_why = project_terminal_reason(n, exam_obj)
+        next_step = (f"project terminal after lineage {n} (no lineage {n + 1})"
+                     if term_why else f"freeze and start lineage {n + 1}")
+        self.did(f"lineage {n} ended ({reason}): {'ADOPTED' if adopted else 'not adopted'}", next_step)
         return f"lineage {n}: ended"
 
     @staticmethod
@@ -2690,6 +3384,13 @@ class Driver:
         return out
 
     def boundary(self, m: int) -> str:
+        # R2-AS2 §3: sticky project-terminal interlock — after the final lineage ends, NEVER create, freeze,
+        # draw, author, commit, push, or start lineage m+1. Return cleanly with zero side effects.
+        term_why = project_terminal_reason(m)
+        if term_why:
+            self.did(f"project terminal at lineage {m} ({term_why}); no lineage {m + 1} will be created or started",
+                     f"none (project complete after lineage {m}; follow SHUTDOWN-INVENTORY.md after final archive sync)")
+            return f"lineage {m}: project terminal (no lineage {m + 1})"
         return self.gated(m, "boundary_blocked", lambda: self.boundary_steps(m))   # D101: an old budget_stop ends
                                                                                     # nothing: the next lineage starts
 
@@ -3134,8 +3835,13 @@ class Driver:
         self.boundary_checklist(m, n, seed)
         # 7. freeze lineage n in the live checkout (the digest depends on the checkout path)
         dn = self.dj(n)
-        dn.update({"planned": {"generations": rule_generations(self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") or ""),
-                               "candidates": DEFAULTS["candidates"], "bar": DEFAULTS["bar"]},
+        rule_n_txt = self.show_main(f"pack/ADOPTION-RULE.lineage-{n}.md") or ""
+        plan_gens = rule_generations(rule_n_txt)
+        plan_cands = DEFAULTS["candidates"]
+        horizon_n = terminal_horizon(n, rule_n_txt, exam_n)
+        if horizon_n is not None:
+            plan_gens, plan_cands = horizon_n
+        dn.update({"planned": {"generations": plan_gens, "candidates": plan_cands, "bar": DEFAULTS["bar"]},
                    "checkout": str(LIVE), "seed": seed, "previous": m})
         if not self.w.dry:
             rn.mkdir(parents=True, exist_ok=True)
@@ -4139,6 +4845,10 @@ class Driver:
         return self.gated(n, "start_blocked", lambda: self.start_steps(n))
 
     def start_steps(self, n: int) -> str:
+        # R2-AS2 §3: refuse to start any lineage beyond a completed terminal lineage.
+        prev_term = project_terminal_reason(n - 1) if n > 1 else None
+        if prev_term:
+            self.block(n, f"refusing to start lineage {n}: {prev_term}")
         run = run_dir(n)
         d = self.dj(n)
         self.require_quiet(f"start lineage {n}")
@@ -4174,7 +4884,58 @@ class Driver:
                 self.block(n, f"lineage {n} seed-harness {got} != recorded {seed.get('harness_files_sha')}")
         elif hd.exists():
             self.block(n, f"lineage {n} has a seed-harness/ its seed-library.json does not record")
-        plan = d.get("planned") or {**DEFAULTS, "generations": rule_generations(rule)}
+        exam_obj = load_lineage_exam(n)
+        rule_gens = rule_generations(rule)
+        horizon = terminal_horizon(n, rule, exam_obj)
+        saved_plan = d.get("planned")
+        if horizon is not None:
+            fix_gens, fix_cands = horizon
+            if rule_gens != fix_gens:
+                self.block(n, f"lineage {n} terminal horizon mismatch: ADOPTION-RULE parses {rule_gens} gen(s), "
+                              f"expected fixed {fix_gens}")
+            if isinstance(saved_plan, dict):
+                if saved_plan.get("generations") is not None and int(saved_plan["generations"]) != fix_gens:
+                    self.block(n, f"lineage {n} stale/conflicting driver.json planned.generations="
+                                  f"{saved_plan['generations']} != fixed {fix_gens}; refusing start")
+                if saved_plan.get("candidates") is not None and int(saved_plan["candidates"]) != fix_cands:
+                    self.block(n, f"lineage {n} stale/conflicting driver.json planned.candidates="
+                                  f"{saved_plan['candidates']} != fixed {fix_cands}; refusing start")
+            plan = {"generations": fix_gens, "candidates": fix_cands,
+                    "bar": (saved_plan or {}).get("bar", DEFAULTS["bar"]) if isinstance(saved_plan, dict) else DEFAULTS["bar"]}
+        else:
+            if isinstance(saved_plan, dict) and saved_plan.get("generations") is not None and \
+                    int(saved_plan["generations"]) != rule_gens:
+                self.block(n, f"lineage {n} stale/conflicting driver.json planned.generations="
+                              f"{saved_plan['generations']} != ADOPTION-RULE {rule_gens}; refusing start")
+            plan = saved_plan or {**DEFAULTS, "generations": rule_gens}
+        slot_err = draft_slots_problem(n, int(plan.get("candidates", DEFAULTS["candidates"])), exam_obj, gen=1)
+        if slot_err:
+            self.block(n, slot_err)
+        # R2-AS2 §1-2 (Astra #1 + Fable #2): persist RUN/TERMINAL-FINAL at lineage start from the frozen exam so both
+        # driver and core enforce the exact same contract even if main's exam file changes later.
+        if exam_obj.get("terminal_final_always") is True:
+            req_gen = int(plan.get("generations", 1))
+            marker_payload = {
+                "lineage": n,
+                "terminal_final_always": True,
+                "required_gen": req_gen,
+                "exam_digest": want,
+                "written_at": iso(self.w.now()),
+                "written_by": "scripts/lineages.py:start_steps",
+            }
+            existing_marker, existing_err = read_terminal_final_marker(n)
+            if existing_err is not None:
+                self.block(n, f"lineage {n}: {existing_err}")
+            if existing_marker is not None:
+                if (existing_marker.get("required_gen", 1) != req_gen
+                        or existing_marker.get("terminal_final_always") is not True
+                        or (existing_marker.get("exam_digest") and existing_marker.get("exam_digest") != want)):
+                    self.block(n, f"lineage {n}: existing {run / 'TERMINAL-FINAL'} conflicts with frozen exam "
+                                  f"(existing={existing_marker!r}, want required_gen={req_gen}, exam_digest={want})")
+            else:
+                self.w.write(run / "TERMINAL-FINAL", json.dumps(marker_payload, indent=1) + "\n")
+        # R2-AS2 §3 (Fable #3): persist DRIVER_DIR/PROJECT-TERMINAL at start when frozen exam marks last_lineage=true.
+        self.ensure_project_terminal_marker(n, exam_obj, source="start_steps")
         # D101 (no budget): a lineage starts without --max-usd (the core's check is optional: core/loop.ts maxUsd)
         argv = ["start", str(n), "--generations", str(plan.get("generations", 8)), "--candidates",
                 str(plan.get("candidates", 3)), "--bar", f"{plan.get('bar', 0.95):g}"]
@@ -4354,6 +5115,8 @@ class Driver:
         on-demand floor), the campaign's idle on-demand boxes (no lanes of ours) are stopped (release_on_demand)."""
         try:
             if n < SPEED_FROM or os.environ.get("JH_WARM_POOL", "1") == "0" or (DRIVER_DIR / "warm-off").exists():
+                return
+            if project_terminal_reason(n - 1) or ((run_dir(n) / "ended.json").exists() and project_terminal_reason(n)):
                 return
             run = run_dir(n)
             plan = jload(run / "capacity.json", {}) or {}

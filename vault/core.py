@@ -77,6 +77,75 @@ def blob_key(lineage: str) -> str:
     return f"{PREFIX}/lineage-{lineage}/heldout.enc"
 
 
+def spend_key(lineage: str) -> str:
+    """Authority-level single-consumption S3 spend object for static held-out (Astra Custody + Fable #8).
+    Tied to the source commitment lineage (`lineage-<source>/heldout.spend.json`), claimed atomically via
+    S3 create-only `--if-none-match "*"` by BOTH plain `release --lineage N` AND by-reference
+    `release --lineage N --rule-lineage M` without ever modifying `heldout.enc`, secrets, or L13 digests."""
+    return f"{PREFIX}/lineage-{lineage}/heldout.spend.json"
+
+
+def _resolve_optional_bindings(run: Path, require: bool = False) -> dict:
+    """Resolve real finalist & seed ordered artifact sets from `state.json` + `round.json` minus D95 voids.
+    When `require=True` (by-reference L14+ custody or when rounds/ exist), fails closed on missing bindings.
+    When `require=False` (legacy minimal tests without champion/seed rounds), returns None fields cleanly."""
+    from . import dynheld as dynv  # noqa: PLC0415
+    state = _state(run)
+    has_ids = isinstance(state.get("champion"), dict) and state["champion"].get("id") and isinstance(state.get("seed"), dict) and state["seed"].get("id")
+    if not has_ids:
+        if require:
+            raise Refused(f"{run / 'state.json'}: missing champion.id / seed.id for artifact-set binding")
+        return {
+            "finalist_id": None, "finalist_artifacts": None, "finalist_artifacts_sha256": None,
+            "seed_id": None, "seed_artifacts": None, "seed_artifacts_sha256": None,
+        }
+    return dynv.resolve_run_bindings(run)
+
+
+def _spend_matches(existing: dict, candidate: dict) -> bool:
+    """Exact byte-for-byte binding check for crash-resume after atomic spend-object creation."""
+    keys = (
+        "source_lineage", "consumer_lineage", "run", "rule_sha256", "final_started",
+        "finalist_id", "finalist_artifacts", "finalist_artifacts_sha256",
+        "seed_id", "seed_artifacts", "seed_artifacts_sha256",
+        "cells_sha256", "ciphertext_sha256", "plaintext_sha256",
+    )
+    return all(existing.get(k) == candidate.get(k) for k in keys)
+
+
+def claim_atomic_spend(
+    store: Store,
+    key: str,
+    spend_record: dict,
+    local_out: Path,
+    what: str,
+) -> tuple[bool, dict]:
+    """Atomically claim `key` in S3 via `store.put(key, body, if_match=None)` (`--if-none-match "*"`).
+    If `PreconditionFailed` is raised, fetches the authoritative existing spend object and allows in-flight
+    crash-resume ONLY when `local_out` does NOT yet exist AND every bound field matches byte-for-byte.
+    Otherwise FAILS CLOSED (Refused)."""
+    body = (json.dumps(spend_record, sort_keys=True, indent=2) + "\n").encode()
+    try:
+        store.put(key, body, if_match=None)
+        return False, spend_record
+    except AwsError as e:
+        if e.code != "PreconditionFailed":
+            raise
+    if local_out.exists():
+        raise Refused(f"{what} was already spent and published ({local_out}); single-consumption enforced")
+    raw, _ = store.get(key)
+    try:
+        existing = json.loads(raw.decode())
+    except (UnicodeDecodeError, ValueError) as e:
+        raise IntegrityError(f"unreadable authority spend record {key}: {e}") from e
+    if not _spend_matches(existing, spend_record):
+        raise Refused(
+            f"{what} was already spent at Vault authority ({key}) under consumer lineage "
+            f"{existing.get('consumer_lineage')!r} / run {existing.get('run')!r}; refusing second consumption"
+        )
+    return True, existing
+
+
 def check_scenario(s: str) -> str:
     parts = s.split("/")
     if len(parts) != 3 or parts[0] != TASK:
@@ -161,6 +230,9 @@ class Digests:
 
     def path(self, lineage: str) -> Path:
         return self.root / f"lineage-{lineage}.json"
+
+    def ref_path(self, lineage: str) -> Path:
+        return self.root / f"lineage-{lineage}.ref.json"
 
     def tokens_path(self, lineage: str) -> Path:
         return self.root / f"lineage-{lineage}.tokens.json"
@@ -391,7 +463,134 @@ def register_rule(lineage: str, rule: str | Path, *, digests: Digests) -> dict:
     return reg
 
 
-def release(lineage: str, run: str | Path, *, store: Store, digests: Digests) -> dict:
+def init_ref(lineage: str, from_lineage: str, *, digests: Digests, include_first_time: bool = True) -> dict:
+    """R2-AS1 rev 2: create `lineage-<lineage>.ref.json` referencing `from_lineage`'s unopened static (& optional
+    first-time) Vault commitments by opaque digest WITHOUT mutating `lineage-<from_lineage>.json`,
+    `lineage-<from_lineage>.ft.json`, S3 blobs, secrets, or ACLs."""
+    check_lineage(lineage)
+    check_lineage(from_lineage)
+    if lineage == from_lineage:
+        raise Refused("ref-init requires lineage != from_lineage")
+    rp = digests.ref_path(lineage)
+    if rp.exists():
+        raise Refused(f"{rp} already exists")
+    src = digests.load(from_lineage)
+    if src.get("releases"):
+        raise Refused(f"referenced lineage {from_lineage} static held-out was already released")
+    rec: dict = {
+        "lineage": lineage,
+        "kind": "static-custody-ref",
+        "from_lineage": from_lineage,
+        "created_at": iso(now()),
+        "static": {
+            "digest_file": f"lineage-{from_lineage}.json",
+            "tokens_file": f"lineage-{from_lineage}.tokens.json",
+            "ciphertext_sha256": src["ciphertext_sha256"],
+            "plaintext_sha256": src["plaintext_sha256"],
+            "s3_uri": src["s3_uri"],
+            "secret_id": src["secret_id"],
+            "tokens": len(src["tokens"]),
+            "reps": src["reps"],
+            "n_cells": src["n_cells"],
+        },
+        "rule_registrations": [],
+        "static_releases": [],
+        "ft_releases": [],
+    }
+    if include_first_time:
+        ft_p = digests.root / f"lineage-{from_lineage}.ft.json"
+        if not ft_p.is_file():
+            raise Refused(f"missing referenced first-time digest {ft_p}")
+        ft_d = json.loads(ft_p.read_text())
+        if ft_d.get("releases"):
+            raise Refused(f"referenced lineage {from_lineage} first-time held-out was already released")
+        rec["first_time"] = {
+            "digest_file": f"lineage-{from_lineage}.ft.json",
+            "tokens_file": f"lineage-{from_lineage}.ft-tokens.json",
+            "ciphertext_sha256": ft_d["ciphertext_sha256"],
+            "plaintext_sha256": ft_d["plaintext_sha256"],
+            "s3_uri": ft_d["s3_uri"],
+            "secret_id": ft_d["secret_id"],
+            "tokens": len(ft_d["tokens"]),
+            "reps": ft_d["reps"],
+            "n_cells": ft_d["n_cells"],
+        }
+    _atomic_write(rp, (json.dumps(rec, indent=2) + "\n").encode())
+    return rec
+
+
+def register_rule_ref(lineage: str, rule: str | Path, *, digests: Digests) -> dict:
+    """R2-AS1 rev 2: register `RUN/ADOPTION-RULE.md` on `lineage-<lineage>.ref.json` so the referenced earlier
+    lineage's digest (`lineage-13.json`) is NEVER mutated."""
+    check_lineage(lineage)
+    rule = Path(rule).resolve()
+    if rule.name != RULE_NAME:
+        raise Refused(f"the rule file must be RUN/{RULE_NAME}")
+    run = rule.parent
+    if not rule.is_file():
+        raise Refused(f"{rule} does not exist")
+    if (run / "final.json").exists():
+        raise Refused(f"{run / 'final.json'} exists: the final already ran; a rule registered now is not pre-registered")
+    state = _state(run) if (run / "state.json").exists() else {}
+    if state.get("finalStarted"):
+        raise Refused(f"final already started ({state['finalStarted']}); the rule must be registered before final")
+    rp = digests.ref_path(lineage)
+    if not rp.is_file():
+        raise Refused(f"no custody reference {rp}; run ref-init first")
+    ref = json.loads(rp.read_text())
+    if ref.get("static_releases") or ref.get("ft_releases"):
+        raise Refused(f"lineage {lineage} referenced held-out was already released")
+    data = rule.read_bytes()
+    if b"(TEMPLATE)" in data.split(b"\n", 1)[0]:
+        raise Refused(f"{rule} is still the template; fill it in first")
+    st = rule.stat()
+    t = now()
+    reg = {
+        "sha256": sha256(data),
+        "mtime": ns_to_iso(st.st_mtime_ns),
+        "mtime_ns": st.st_mtime_ns,
+        "ts": iso(t),
+        "ts_ns": int(t.timestamp() * 1e9),
+        "run": str(run),
+    }
+    if reg["mtime_ns"] > reg["ts_ns"]:
+        raise Refused(f"{rule} mtime is in the future")
+    ref.setdefault("rule_registrations", []).append(reg)
+    _atomic_write(rp, (json.dumps(ref, indent=2) + "\n").encode())
+    return reg
+
+
+def _recorded_release_matches(existing: dict, run: Path, reg: dict, started: str,
+                              bindings: dict, cells_sha: str, ciphertext_sha: str) -> bool:
+    """Exact binding match for a previously recorded local release entry during late-crash resume (Fable #5)."""
+    return (
+        existing.get("run") == str(run)
+        and existing.get("rule_sha256") == reg["sha256"]
+        and existing.get("final_started") == started
+        and existing.get("finalist_id") == bindings["finalist_id"]
+        and existing.get("finalist_artifacts_sha256") == bindings["finalist_artifacts_sha256"]
+        and existing.get("seed_id") == bindings["seed_id"]
+        and existing.get("seed_artifacts_sha256") == bindings["seed_artifacts_sha256"]
+        and existing.get("cells_sha256") == cells_sha
+        and existing.get("ciphertext_sha256") == ciphertext_sha
+    )
+
+
+def release(lineage: str, run: str | Path, *, store: Store, digests: Digests,
+            rule_lineage: str | None = None, _before_publish_hook=None,
+            _after_ref_write_hook=None) -> dict:
+    """Release sealed static held-out cells once inside a started final.
+    BOTH plain `release --lineage N` AND by-reference `release --lineage N --rule-lineage M` atomically claim
+    the EXACT SAME authority-level S3 spend object (`{PREFIX}/lineage-{lineage}/heldout.spend.json`) via
+    create-only `--if-none-match "*"` BEFORE writing any local cells.
+    When `rule_lineage` is provided (R2-AS1 rev 2 custody-by-reference, e.g. lineage='13', rule_lineage='14'),
+    verifies the referenced lineage's unopened digest & S3 blob READ-ONLY, authenticates against
+    `lineage-<rule_lineage>.ref.json`'s rule registration, and records the release on
+    `lineage-<rule_lineage>.ref.json` + `RUN/vault-release.json` WITHOUT mutating `lineage-<lineage>.json`,
+    `heldout.enc`, secrets, or ACLs.
+    Late-crash resume (Fable #5): if a prior attempt crashed AFTER writing the spend record, marker, or
+    `ref_doc["static_releases"]` / `digest["releases"]` and BEFORE atomically publishing `RUN/heldout/cells.json`,
+    re-running `release` with the EXACT same spend binding completes the publish cleanly; any mismatch FAILS CLOSED."""
     check_lineage(lineage)
     run = Path(run).resolve()
     digest = digests.load(lineage)
@@ -401,12 +600,39 @@ def release(lineage: str, run: str | Path, *, store: Store, digests: Digests) ->
         raise Refused("state.json has no finalStarted: held-out is released only inside final")
     if (run / "final.json").exists():
         raise Refused(f"{run / 'final.json'} exists: this lineage's final already finished")
+    held = run / "heldout"
+    out = held / "cells.json"
     marker = run / "vault-release.json"
-    if digest.get("releases") or marker.exists():
+    if out.exists():
+        raise Refused(f"lineage {lineage} was already released ({out} exists; held-out is touched once)")
+    has_spend = store.head(spend_key(lineage)) is not None
+    if digest.get("releases") and not has_spend:
         raise Refused(f"lineage {lineage} was already released (held-out is touched once)")
-    regs = digest.get("rule_registrations") or []
+    if marker.exists() and not has_spend:
+        raise Refused(f"lineage {lineage} was already released ({marker} exists without resumable spend record)")
+
+    consumer_lineage = rule_lineage if (rule_lineage and rule_lineage != lineage) else lineage
+    ref_doc = None
+    ref_p = None
+    if rule_lineage and rule_lineage != lineage:
+        check_lineage(rule_lineage)
+        ref_p = digests.ref_path(rule_lineage)
+        if not ref_p.is_file():
+            raise Refused(f"no custody reference {ref_p} for rule_lineage {rule_lineage}")
+        ref_doc = json.loads(ref_p.read_text())
+        if ref_doc.get("from_lineage") != lineage:
+            raise Refused(f"{ref_p} references lineage {ref_doc.get('from_lineage')}, not {lineage}")
+        if ref_doc.get("static_releases") and not has_spend:
+            raise Refused(f"referenced static held-out for lineage {rule_lineage} (from {lineage}) was already released")
+        st_pin = ref_doc.get("static") or {}
+        if (st_pin.get("ciphertext_sha256") != digest["ciphertext_sha256"]
+                or st_pin.get("plaintext_sha256") != digest["plaintext_sha256"]):
+            raise IntegrityError(f"referenced lineage {lineage} static digest no longer matches pinned ref hashes")
+        regs = ref_doc.get("rule_registrations") or []
+    else:
+        regs = digest.get("rule_registrations") or []
     if not regs:
-        raise Refused(f"no {RULE_NAME} registered for lineage {lineage}")
+        raise Refused(f"no {RULE_NAME} registered for lineage {rule_lineage or lineage}")
     reg = regs[-1]
     rule = run / RULE_NAME
     if not rule.is_file():
@@ -420,7 +646,9 @@ def release(lineage: str, run: str | Path, *, store: Store, digests: Digests) ->
     if parse_iso(started) < parse_iso(reg["ts"]):
         raise Refused("final started before the rule was registered")
 
-    # Fetch and open in memory; nothing is recorded until the blob checks out.
+    bindings = _resolve_optional_bindings(run, require=(ref_doc is not None))
+
+    # Fetch and open in memory; nothing is spent or recorded until the blob checks out.
     key = blob_key(lineage)
     if store.uri(key) != digest["s3_uri"]:
         raise IntegrityError("digest s3_uri does not match the lineage's blob location")
@@ -437,34 +665,89 @@ def release(lineage: str, run: str | Path, *, store: Store, digests: Digests) ->
     check_seeds([s for c in cells.values() for s in c["seeds"]])
     n_cells = sum(len(c["seeds"]) for c in cells.values())
 
-    held = run / "heldout"
+    cells_obj = {t: {"scenario": c["scenario"], "seeds": c["seeds"]} for t, c in sorted(cells.items())}
+    cells_sha = sha256(canonical(cells_obj))
+    spend_rec = {
+        "kind": "static-heldout-spend",
+        "source_lineage": lineage,
+        "consumer_lineage": consumer_lineage,
+        "run": str(run),
+        "rule_sha256": reg["sha256"],
+        "final_started": started,
+        "finalist_id": bindings["finalist_id"],
+        "finalist_artifacts": bindings["finalist_artifacts"],
+        "finalist_artifacts_sha256": bindings["finalist_artifacts_sha256"],
+        "seed_id": bindings["seed_id"],
+        "seed_artifacts": bindings["seed_artifacts"],
+        "seed_artifacts_sha256": bindings["seed_artifacts_sha256"],
+        "cells_sha256": cells_sha,
+        "ciphertext_sha256": digest["ciphertext_sha256"],
+        "plaintext_sha256": digest["plaintext_sha256"],
+        "tokens": len(cells),
+        "cells": n_cells,
+        "ts": iso(now()),
+    }
+    # Atomic S3 create-only claim BEFORE writing any local cells!
+    resumed, active_spend = claim_atomic_spend(
+        store, spend_key(lineage), spend_rec, out, f"lineage {lineage} static held-out"
+    )
+
+    # Fable #5: verify any already-recorded local release entry matches the exact spend binding
+    if ref_doc is not None and ref_doc.get("static_releases"):
+        if not _recorded_release_matches(ref_doc["static_releases"][-1], run, reg, started,
+                                         bindings, cells_sha, digest["ciphertext_sha256"]):
+            raise Refused(f"referenced static held-out for lineage {rule_lineage} (from {lineage}) "
+                          "already records a different release binding")
+    if digest.get("releases"):
+        if not _recorded_release_matches(digest["releases"][-1], run, reg, started,
+                                         bindings, cells_sha, digest["ciphertext_sha256"]):
+            raise Refused(f"lineage {lineage} static digest already records a different release binding")
+    if marker.exists():
+        mrec = json.loads(marker.read_text())
+        if not _recorded_release_matches(mrec, run, reg, started, bindings, cells_sha, digest["ciphertext_sha256"]):
+            raise Refused(f"{marker} already records a different release binding")
+
+    if _before_publish_hook is not None:
+        _before_publish_hook()
+
     held.mkdir(mode=0o700, exist_ok=True)
     os.chmod(held, 0o700)
-    out = held / "cells.json"
-    if out.exists():
-        raise Refused(f"{out} already exists")
     tmp = held / ".cells.json.tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        os.write(fd, (json.dumps({t: {"scenario": c["scenario"], "seeds": c["seeds"]} for t, c in sorted(cells.items())},
-                                 indent=2) + "\n").encode())
+        os.write(fd, (json.dumps(cells_obj, indent=2) + "\n").encode())
         os.fsync(fd)
     finally:
         os.close(fd)
     os.chmod(tmp, 0o600)
 
-    rec = {"ts": iso(now()), "run": str(run), "rule_sha256": reg["sha256"], "final_started": started,
-           "tokens": len(cells), "cells": n_cells, "ciphertext_sha256": digest["ciphertext_sha256"]}
-    # Record the touch before the cells become visible: a crash after this point fails closed.
-    fdm = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        os.write(fdm, (json.dumps({"lineage": lineage, **rec}, indent=2) + "\n").encode())
-    finally:
-        os.close(fdm)
-    digest.setdefault("releases", []).append(rec)
-    digests.save(lineage, digest)
+    rec = {"ts": active_spend.get("ts", iso(now())), "run": str(run), "rule_sha256": reg["sha256"],
+           "final_started": started, "tokens": len(cells), "cells": n_cells,
+           "ciphertext_sha256": digest["ciphertext_sha256"], "cells_sha256": cells_sha,
+           "finalist_id": bindings["finalist_id"],
+           "finalist_artifacts_sha256": bindings["finalist_artifacts_sha256"],
+           "seed_id": bindings["seed_id"],
+           "seed_artifacts_sha256": bindings["seed_artifacts_sha256"],
+           **({"rule_lineage": rule_lineage, "referenced_lineage": lineage} if ref_doc is not None else {})}
+    if not marker.exists():
+        fdm = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            os.write(fdm, (json.dumps({"lineage": lineage, **rec}, indent=2) + "\n").encode())
+        finally:
+            os.close(fdm)
+    if ref_doc is not None and ref_p is not None:
+        # R2-AS1 rev 2: record release on L14's ref file ONLY; L13's digest/Vault blob stay 100% untouched.
+        if not ref_doc.get("static_releases"):
+            ref_doc.setdefault("static_releases", []).append(rec)
+            _atomic_write(ref_p, (json.dumps(ref_doc, indent=2) + "\n").encode())
+    else:
+        if not digest.get("releases"):
+            digest.setdefault("releases", []).append(rec)
+            digests.save(lineage, digest)
+    if _after_ref_write_hook is not None:
+        _after_ref_write_hook()
     os.replace(tmp, out)
-    return {"tokens": len(cells), "cells": n_cells, "path": str(out)}
+    return {"tokens": len(cells), "cells": n_cells, "path": str(out), "cells_sha256": cells_sha, "resumed": resumed}
 
 
 def verify(lineage: str, *, store: Store, digests: Digests) -> dict:

@@ -102,11 +102,15 @@ def cell_problem(cell: dict, exam: dict) -> str | None:
     except (KeyError, TypeError, ValueError):
         return f"unreadable cell {cell!r}"
     lo, hi = EX.SPLITS["train"]
-    if not _in(seed, lo, hi):
+    train_pages = ((lo, hi), *EX.SPLIT_PAGES.get("train", ()))
+    if not any(_in(seed, a, b) for a, b in train_pages):
         return f"{scen} s{seed}: seed outside the train split"
     for other in ("dev", "guard", "parity", "heldout"):
         if _in(seed, *EX.SPLITS[other]):
             return f"{scen} s{seed}: a {other} seed"
+        for a, b in EX.SPLIT_PAGES.get(other, ()):
+            if _in(seed, a, b):
+                return f"{scen} s{seed}: a {other} seed"
     for flo, fhi, what in EX.FORBIDDEN:
         if _in(seed, flo, fhi):
             return f"{scen} s{seed}: inside {what}"
@@ -118,7 +122,25 @@ def cell_problem(cell: dict, exam: dict) -> str | None:
     if len(parts) != 3:
         return f"{scen}: not task/condition/profile"
     task, cond, prof = parts
+    # L14 Gate 3 (R2-FA2-B / R2-FA2-B-A1 rev 3): dynamics practice train cells (selected cells ONLY!)
+    from stage import dyncells as DC  # noqa: PLC0415
+    if DC.is_any_dyn(task, exam):
+        if not DC.train_block(exam):
+            return f"{scen}: exam dynamics task has no train split"
+        if task in (DC.block(exam).get("tasks") or {}) and not DC.fallback_option_a_enabled(exam):
+            return f"{scen}: exam dynamics task refused on train unless fallback_step_3_option_a=True"
+        if not DC.is_train_task(task, exam):
+            return f"{scen}: not a dynamics practice task of this exam"
+        if scen not in DC.train_scenarios(exam):
+            return f"{scen}: not a dynamics practice scenario of this exam"
+        # Strict membership in the exam's exact selected dynamics train cells (refuses unselected neighbor seeds!)
+        valid_seeds = {int(c["seed"]) for c in DC.train_cells(exam) if c["scenario"] == scen}
+        if seed in valid_seeds:
+            return None
+        return f"{scen} s{seed}: not one of this exam's selected dynamics practice train cells"
     if FT.tid_of(scen):
+        if not _in(seed, lo, hi):
+            return f"{scen} s{seed}: seed outside the train split"
         ft = set((FT.block(exam) or {}).get("tasks") or {}) | set(FT.dev_tids(exam))
         if task in ft or task not in FT.graduated_tids(exam):
             return f"{scen}: a first-time task"
@@ -138,6 +160,8 @@ def cell_problem(cell: dict, exam: dict) -> str | None:
         return f"{scen} s{seed}: not in this task's train block"
     if task != exam.get("task"):
         return f"{scen}: task {task} is not this exam's"
+    if not _in(seed, lo, hi):
+        return f"{scen} s{seed}: seed outside the train split"
     conds, profs = list(exam.get("conditions") or []), list(exam.get("profiles") or [])
     if cond not in conds or prof not in profs:
         return f"{scen}: not a known scenario of this exam"

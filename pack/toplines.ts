@@ -51,12 +51,23 @@ export interface DynamicsKey {
   tasks: Record<string, DynTask>;
   /** dev reps per dynamics scenario; absent = dev_reps.default, else reps */
   reps?: number;
+  /** R2-AS1 rev 2: per-lineage legal-page split bases for dynamics dev/guard (absent = {dev: 960000, guard: 961000}) */
+  split_bases?: { dev?: number; guard?: number };
+  /** R2-AS4: opaque Vault stratum tokens file for separately drawn known-dynamics held-out (3 strata x 16 reps = 48 cells) */
+  heldout_tokens_file?: string;
+  heldout_reps?: number;
   /** the dynamics regression scenarios (their own allowance, counted per top-line) */
   regression?: { scenarios: string[]; reps: number };
   plan?: DynPlan;
 }
 
-export interface DynExam { dynamics?: DynamicsKey }
+export interface DynExam {
+  dynamics?: DynamicsKey;
+  first_time?: { repeated_dev?: boolean; [k: string]: unknown };
+}
+
+/** Opaque Vault dynamics held-out stratum token (D<lineage>-<8 hex>, R2-AS4). */
+export const isDynToken = (s: string): boolean => /^D[A-Za-z0-9-]+-[0-9a-f]{8}$/.test(s);
 
 /** The names of the B8 inputs, in the order the error lists them. */
 export const B8_INPUTS = ["tol_kd", "tol_kd_heldout", "tol_static", "tol_static_heldout", "tol_dynamics",
@@ -66,9 +77,10 @@ export const dynOn = (exam: DynExam): boolean => Boolean(exam.dynamics && Object
 
 export const dynTids = (exam: DynExam): string[] => (dynOn(exam) ? Object.keys(exam.dynamics?.tasks ?? {}).sort() : []);
 
-/** A dynamics scenario: its task id is in `dynamics.tasks` (a sealed token never is: there is no F_D in L13). */
+/** A dynamics scenario: its task id is in `dynamics.tasks`, OR it is an opaque Vault dynamics held-out stratum token (R2-AS4). */
 export function isDynScenario(scenario: string, exam: DynExam): boolean {
   if (!dynOn(exam)) return false;
+  if (isDynToken(scenario)) return true;
   const t = tidOf(scenario);
   return t !== undefined && t in (exam.dynamics?.tasks ?? {});
 }
@@ -149,10 +161,167 @@ export function topLineRule(rule: PromotionRule, line: "static" | "dynamics"): P
 const linesOf = (line: "static" | "dynamics") => (line === "static" ? STATIC_PARTS : DYN_PARTS);
 const onLine = (rs: RunScore[], line: "static" | "dynamics") => rs.filter((r) => linesOf(line).includes(r.part as string));
 
-/** Top-line non-inferiority (scoring.md section 9): ΔSTATIC and ΔDYNAMICS lower bounds > −tol, the core's `compare` on
- * each top-line's runs (same seed, resamples and weighting as the rule). Reasons; [] = both hold. */
-export function topLineGate(cand: RunScore[], inc: RunScore[], rule: PromotionRule, tols: TopLineTols, split: string): string[] {
+export interface SealedDynCompleteness {
+  expectedCells: number;
+  validPairedCells: number;
+  complete: boolean;
+  label?: string;
+  partialMean?: number | null;
+  reasons: string[];
+}
+
+const isLawfulScore = (score: unknown): score is number =>
+  typeof score === "number" && Number.isFinite(score) && score >= 0 && score <= 1;
+
+/** R2-AS4-A1 (ratified 3/3) + Gate 6 #2: evaluate sealed dynamics held-out paired completeness against the exact
+ * expected manifest (3 strata x 16 reps = 48 cells). Never substitutes a reduced-denominator headline:
+ * if any of the 48 paired cells is missing, invalid, duplicated, extra/out-of-range rep, or carries a
+ * non-finite/unlawful score on either arm, marks the sealed dynamics block `"incomplete (n of 48 paired cells)"`
+ * and records the n-cell partial mean separately (never called the `K_D` level). */
+export function assessSealedDynCompleteness(
+  cand: RunScore[],
+  inc: RunScore[],
+  expected: Record<string, number>,
+  partName: string = PART.DK,
+): SealedDynCompleteness {
+  const reasons = validatePairedManifest(cand, inc, expected, partName);
+  const expectedCells = Object.values(expected).reduce((s, n) => s + n, 0);
+  const validMap = (rows: RunScore[]) => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      if (r.part !== partName || !r.valid) continue;
+      if (!(r.scenarioId in expected)) continue;
+      const reps = expected[r.scenarioId];
+      if (!Number.isInteger(r.rep) || r.rep < 0 || r.rep >= reps) continue;
+      if (!isLawfulScore(r.score)) continue;
+      const k = `${r.scenarioId}#${r.rep}`;
+      if (!m.has(k)) m.set(k, r.score);
+    }
+    return m;
+  };
+  const cm = validMap(cand), im = validMap(inc);
+  const pairedScores: number[] = [];
+  for (const [sid, reps] of Object.entries(expected)) {
+    for (let rep = 0; rep < reps; rep += 1) {
+      const k = `${sid}#${rep}`;
+      if (cm.has(k) && im.has(k)) pairedScores.push(cm.get(k) as number);
+    }
+  }
+  const validPairedCells = pairedScores.length;
+  const complete = reasons.length === 0 && validPairedCells === expectedCells;
+  const partialMean = validPairedCells > 0 ? pairedScores.reduce((s, x) => s + x, 0) / validPairedCells : null;
+  return {
+    expectedCells,
+    validPairedCells,
+    complete,
+    ...(complete
+      ? {}
+      : {
+          label: `incomplete (${validPairedCells} of ${expectedCells} paired cells)`,
+          partialMean,
+        }),
+    reasons,
+  };
+}
+
+/** Gate 6 / R2-AS4 paired-manifest completeness, exact-coordinate, and finite-score validator.
+ * Must run BEFORE `compare()` on held-out dynamics (or any strict paired manifest) so that:
+ *   - missing 1 row FAILS CLOSED (never silently grades 47:47),
+ *   - extra/unexpected rep (e.g. rep 16 / 17th rep or negative/non-integer rep in a valid stratum) FAILS CLOSED,
+ *   - duplicate `(scenarioId, rep)` row FAILS CLOSED (never silently collapses to 48:48 via Map overwrite),
+ *   - non-finite (`NaN`, `Infinity`, `-Infinity`) or out-of-range (`< 0` or `> 1`) score FAILS CLOSED,
+ *   - wrong stratum count / rep structure (e.g., 48x1 instead of 3x16) FAILS CLOSED,
+ *   - unknown part tag FAILS CLOSED.
+ */
+export function validatePairedManifest(
+  cand: RunScore[],
+  inc: RunScore[],
+  expected: Record<string, number>,
+  partName?: string,
+): string[] {
   const reasons: string[] = [];
+  const entries = Object.entries(expected);
+  if (entries.length === 0) {
+    reasons.push("manifest: expected coordinate table is empty (fail closed)");
+    return reasons;
+  }
+  for (const [sid, reps] of entries) {
+    if (!Number.isInteger(reps) || reps <= 0) {
+      reasons.push(`manifest: invalid expected rep count ${JSON.stringify(reps)} for ${JSON.stringify(sid)}`);
+    }
+  }
+  const checkArm = (rows: RunScore[], label: string) => {
+    const filtered = partName ? rows.filter((r) => r.part === partName) : rows;
+    const seen = new Map<string, number>();
+    for (const r of filtered) {
+      if (!(r.scenarioId in expected)) {
+        reasons.push(`${label}: unexpected scenarioId ${JSON.stringify(r.scenarioId)} in ${partName ?? "manifest"}`);
+        continue;
+      }
+      const expectedReps = expected[r.scenarioId];
+      if (!Number.isInteger(r.rep) || r.rep < 0 || r.rep >= expectedReps) {
+        reasons.push(
+          `${label}: unexpected/out-of-range rep ${JSON.stringify(r.rep)} for ${r.scenarioId} (expected 0..${expectedReps - 1}; fail closed)`,
+        );
+        continue;
+      }
+      const key = `${r.scenarioId}#${r.rep}`;
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+      if ((seen.get(key) ?? 0) > 1) {
+        reasons.push(`${label}: duplicate (scenarioId, rep) row ${key} (fail closed)`);
+      }
+      if (!r.valid) {
+        reasons.push(`${label}: invalid row ${key} in strict paired manifest`);
+      }
+      if (!isLawfulScore(r.score)) {
+        reasons.push(`${label}: non-finite or unlawful score ${String(r.score)} on ${key} (must be finite in [0, 1]; fail closed)`);
+      }
+    }
+    for (const [sid, reps] of entries) {
+      for (let rep = 0; rep < reps; rep += 1) {
+        const key = `${sid}#${rep}`;
+        if (!seen.has(key)) {
+          reasons.push(`${label}: missing expected row ${key} (${sid} requires ${reps} paired reps)`);
+        }
+      }
+    }
+  };
+  checkArm(cand, "candidate");
+  checkArm(inc, "champion");
+  return reasons;
+}
+
+/** Top-line non-inferiority (scoring.md section 9): ΔSTATIC and ΔDYNAMICS lower bounds > −tol, the core's `compare` on
+ * each top-line's runs (same seed, resamples and weighting as the rule). Reasons; [] = both hold.
+ * When `expectedHeldoutDyn` is provided on `split === "heldout"`, enforces strict manifest completeness & uniqueness
+ * BEFORE calling `compare()` (Astra Gate 6 contract + R2-AS4-A1). */
+export function topLineGate(
+  cand: RunScore[],
+  inc: RunScore[],
+  rule: PromotionRule,
+  tols: TopLineTols,
+  split: string,
+  expectedHeldoutDyn?: Record<string, number>,
+): string[] {
+  const reasons: string[] = [];
+  const allowedParts = new Set([...STATIC_PARTS, ...DYN_PARTS]);
+  for (const [label, rows] of [["candidate", cand], ["champion", inc]] as const) {
+    const bad = rows.find((r) => r.part === undefined || !allowedParts.has(r.part));
+    if (bad) {
+      reasons.push(`${label}: unknown part tag ${JSON.stringify(bad.part)} on ${bad.scenarioId}#${bad.rep}`);
+    }
+  }
+  if (reasons.length) return reasons;
+  if (split === "heldout" && expectedHeldoutDyn && Object.keys(expectedHeldoutDyn).length > 0) {
+    const status = assessSealedDynCompleteness(cand, inc, expectedHeldoutDyn, PART.DK);
+    if (!status.complete) {
+      const nVal = status.partialMean !== null && status.partialMean !== undefined ? ` (n-cell value ${status.partialMean.toFixed(3)}, NOT K_D)` : "";
+      return [
+        `DYNAMICS held-out: ${status.label} — final apparatus incomplete, NOT ADOPTED${nVal}`,
+        ...status.reasons,
+      ];
+    }
+  }
   for (const line of ["static", "dynamics"] as const) {
     const tol = line === "static" ? (split === "heldout" ? tols.staticHeldout : tols.static)
       : (split === "heldout" ? tols.dynamicsHeldout : tols.dynamics);
@@ -246,7 +415,9 @@ export function nodeRows(rs: RunScore[], exam: DynExam, staticNode: (scenario: s
   const place = (r: RunScore, into: "runs" | "ref") => {
     let n: { line: "STATIC" | "DYNAMICS"; category: string; taskType: string } | null;
     if (isDynScenario(r.scenarioId, exam)) {
-      const t = exam.dynamics?.tasks[tidOf(r.scenarioId) as string];
+      const tid = tidOf(r.scenarioId);
+      const tasks = exam.dynamics?.tasks ?? {};
+      const t = tid ? tasks[tid] : (Object.keys(tasks).length === 1 ? Object.values(tasks)[0] : undefined);
       n = { line: "DYNAMICS", category: t?.category ?? "uncategorized", taskType: t?.task_type ?? "untyped" };
     } else {
       const s = staticNode(r.scenarioId);
@@ -273,29 +444,52 @@ export function nodeRows(rs: RunScore[], exam: DynExam, staticNode: (scenario: s
     });
 }
 
-const x3 = (v: number | null | undefined): string => (v === null || v === undefined ? "-" : v.toFixed(3));
-const dref = (v: number | null | undefined, r: number | null | undefined) =>
-  (v === null || v === undefined || r === null || r === undefined ? "-" : `${v - r >= 0 ? "+" : ""}${(v - r).toFixed(3)}`);
+const x3 = (v: number | null | undefined, na = "-"): string => (v === null || v === undefined || !Number.isFinite(v) ? na : v.toFixed(3));
+const dref = (v: number | null | undefined, r: number | null | undefined, na = "-") =>
+  (v === null || v === undefined || r === null || r === undefined || !Number.isFinite(v) || !Number.isFinite(r)
+    ? na : `${v - r >= 0 ? "+" : ""}${(v - r).toFixed(3)}`);
 
 /** The report lines (STATUS, dossier): the three headlines, then one table per top-line by category and task type.
- * Aggregates only: no task id, no scenario id (the dossier's D44 opacity). `ref`: the frozen reference's runs. */
+ * Aggregates only: no task id, no scenario id (the dossier's D44 opacity). `ref`: the frozen reference's runs.
+ * R2-AS1 rev 2: when `exam.first_time?.repeated_dev` is true, F_S carries the explicit "repeated, not first-time" label.
+ * R2-AS3: missing/NaN top-line values (e.g. absent `dyn_known` rows) print "N/A" in the headline lines, never 0 or pass.
+ * R2-AS4-A1: when `expectedHeldoutDyn` is provided and any of the 48 paired sealed dynamics cells is missing/invalid
+ * on either arm (`rs` vs `pairedIncumbent`, or `rs` alone if `pairedIncumbent` is omitted), BOTH `OVERALL` and
+ * `DYNAMICS` print `"incomplete (n of 48 paired cells)"` with the n-cell partial value beside it and NEVER call it
+ * the `K_D` level (no reduced-denominator headline). */
 export function topLineReport(rs: RunScore[], exam: DynExam, staticNode: (scenario: string) => { category: string; taskType: string } | null,
-  ref?: RunScore[], label = "[H2, tracker, PhysX 960 Hz]"): string[] {
+  ref?: RunScore[], label = "[H2, tracker, PhysX 960 Hz]",
+  opts?: { expectedHeldoutDyn?: Record<string, number>; pairedIncumbent?: RunScore[] }): string[] {
   if (!dynOn(exam)) return [];
   const t = topLines(rs), tr = ref ? topLines(ref) : undefined;
   const rows = nodeRows(rs, exam, staticNode, ref);
+  const ftNote = exam.first_time?.repeated_dev ? " (repeated, not first-time)" : "";
+  const expDyn = opts?.expectedHeldoutDyn;
+  const dynStatus = expDyn && Object.keys(expDyn).length > 0
+    ? assessSealedDynCompleteness(rs, opts?.pairedIncumbent ?? rs, expDyn, PART.DK)
+    : null;
+  const incomplete = dynStatus !== null && !dynStatus.complete;
+  const nValStr = dynStatus?.partialMean !== null && dynStatus?.partialMean !== undefined
+    ? ` (${dynStatus.validPairedCells}-cell value ${dynStatus.partialMean.toFixed(3)}; not K_D)`
+    : "";
   const table = (line: "STATIC" | "DYNAMICS") => [
     "", `| ${line} category | task type | K | F | value | ref | value - ref | scenarios | valid % |`, "|---|---|---|---|---|---|---|---|---|",
     ...rows.filter((r) => r.line === line).map((r) =>
       `| ${r.category} | ${r.taskType} | ${x3(r.K)} | ${x3(r.F)} | ${x3(r.value)} | ${x3(r.ref)} | ${dref(r.value, r.ref)} | ${r.scenarios} | ${r.validPct ?? "-"} |`),
   ];
+  const overallLine = incomplete
+    ? `OVERALL   ${dynStatus!.label}${nValStr}   (final apparatus incomplete, NOT ADOPTED)`
+    : `OVERALL   ${x3(t.overall, "N/A")}   ref ${x3(tr?.overall)}   Δref ${dref(t.overall, tr?.overall)}   (not comparable with any earlier O)`;
+  const dynamicsLine = incomplete
+    ? `DYNAMICS  ${dynStatus!.label}${nValStr}   ${label}`
+    : `DYNAMICS  ${x3(t.dynamics, "N/A")}   ref ${x3(tr?.dynamics)}   Δref ${dref(t.dynamics, tr?.dynamics)}   (K_D ${x3(t.kd, "N/A")})   ${label}`;
   return [
     "",
     "## Top-lines (Amendment 8; OVERALL = 1/2 STATIC + 1/2 DYNAMICS, STATIC = 1/2 K_S + 1/2 F_S, DYNAMICS = K_D: no first-time dynamics part)",
     "",
-    `OVERALL   ${x3(t.overall)}   ref ${x3(tr?.overall)}   Δref ${dref(t.overall, tr?.overall)}   (not comparable with any earlier O)`,
-    `STATIC    ${x3(t.static)}   ref ${x3(tr?.static)}   Δref ${dref(t.static, tr?.static)}   (K_S ${x3(t.ks)}, F_S ${x3(t.fs)})`,
-    `DYNAMICS  ${x3(t.dynamics)}   ref ${x3(tr?.dynamics)}   Δref ${dref(t.dynamics, tr?.dynamics)}   (K_D ${x3(t.kd)})   ${label}`,
+    overallLine,
+    `STATIC    ${x3(t.static, "N/A")}   ref ${x3(tr?.static)}   Δref ${dref(t.static, tr?.static)}   (K_S ${x3(t.ks, "N/A")}, F_S ${x3(t.fs, "N/A")}${ftNote})`,
+    dynamicsLine,
     ...table("STATIC"),
     ...table("DYNAMICS"),
   ];

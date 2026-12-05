@@ -20,10 +20,11 @@
    Lineage 3+ (`rule` = the exam's `night` key, D34): every rehearsal repeats its discordant orders
    rule.rerun_discordant more times on both libraries and counts majorities (night.spool), and the bar is
    max(rule.ship_floor, the recipe's). rule None (lineages 1-2): the old rule, byte for byte.
-   L13 dynamics orders (a rehearsal row with `dyn` + `score`, night.spool _wl): a win at new - current run score
+   L13/L14 dynamics orders (a rehearsal row with `dyn` + `score`, night.spool _wl): a win at new - current run score
    >= 0.1, a loss at <= -0.1, else a tie, repeated as the median run score of a majority; the same wins - losses
-   bar. A night's orders come from its day's shifts, and a day runs no dynamics cells (no train page, no shift log for
-   them): so today every rehearsal is static and the rule is ready for the day a dynamics order exists.
+   bar. In L13 a day ran no dynamics cells; in L14 (R2-FA2-B, `exam["dynamics"]["train"]`), a day runs 6 separately
+   authored roll-stop practice orders (3 latency conditions x 2 reps, L2 off on dynamics lanes), veils them with a
+   fixed allowlist (`veil.logs.DYN_ORDER_FIELDS`), and includes them in rehearsals and the ship rule.
    rule.hard_cap (lineage 3+, D42): the night's wall cap is hard and includes in-flight rehearsals. One deadline
    D = start + night_max_min: Jane is stopped at D, every rehearsal job (first pass and repeats) is bounded by D, a
    rehearsal not finished by D ends "cutoff" and never counts, and the driver waits for its rehearsals only until
@@ -1073,7 +1074,7 @@ def _run_night(round_dir, library_in, shift_dirs, harness_dir, settings, rehears
     if gpu:   # D53 (lineage 4+): the GPU machine's paragraph, the `train` client, the morning's train-only snapshot
         from night import gpu as GT
         from night import trainset as TS
-        brief += GT.readme(gpu, recipe, k_in)
+        brief += GT.readme(gpu, recipe, k_in, rust=bool(lib_key))
     look_ctx = None
     if gpu and vlm_refresh(rule):   # D67: a VLM candidate whose vlm/config.json turns the look model's refresh on
         from night import lookrefresh as LR

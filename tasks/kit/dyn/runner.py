@@ -371,6 +371,30 @@ def run_episode(spec: dict, out: Path, task_dir: Path, lab: Path, make_server=is
         srv.arms[side].q_target = q_park.copy()
         srv.arms[side].gripper_target = 0.0
 
+    # L14 Gate 3 (R2-FA2-B): optional camera frame capture on day-shift practice episodes ONLY (never on dev/guard/
+    # heldout, where capture_frames is absent/False so scored episodes are byte-identical). Captures stripped JPEG
+    # snapshots from the station's top camera at fixed attempt ticks via read_camera() if available.
+    cap_frames = bool(dyn.get("capture_frames"))
+    frame_dir = out / "dyn_frames"
+    if cap_frames:
+        frame_dir.mkdir(exist_ok=True)
+
+    def maybe_capture_frame(att_k: int, tag: str) -> None:
+        if not cap_frames or not hasattr(be, "read_camera"):
+            return
+        try:
+            cam_name = "top" if "top" in getattr(be, "_cams", {}) else next(iter(getattr(be, "_cams", {}) or ()), None)
+            if not cam_name:
+                return
+            if hasattr(be, "render"):
+                be.render()
+            cf = be.read_camera(cam_name)
+            from PIL import Image  # noqa: PLC0415
+            img = Image.fromarray(cf.rgb)
+            img.save(frame_dir / f"a{att_k}_{tag}_{cam_name}.jpg", format="JPEG", quality=85)
+        except Exception as e:  # noqa: BLE001 - frame capture is best-effort; never invalidates physics
+            log(f"dyn_frames: skipped a{att_k}_{tag}: {e}")
+
     recs = []
     for k, L in enumerate(dyn["attempts"]):
         a_seed = int(L["seed"])
@@ -405,11 +429,15 @@ def run_episode(spec: dict, out: Path, task_dir: Path, lab: Path, make_server=is
                     released = True
                     v0 = L["v0"]
                     set_ball(p0, v=(v0[0], v0[1], 0.0), wv=(-v0[1] / R, v0[0] / R, 0.0))
+                    maybe_capture_frame(k, "rel")
                 else:
                     set_ball(p0)
             a = time.perf_counter()
             srv._tick()
             tick_w.append(time.perf_counter() - a)
+            if cap_frames and released and kk in (int(round((float(L["release"]) + 0.6) / be.dt)),
+                                                  int(round((float(L["release"]) + 1.5) / be.dt))):
+                maybe_capture_frame(k, f"t{kk:04d}")
             p, v = ball_state()
             H.update(np.asarray(p, np.float64).tobytes())
             H.update(np.asarray(be._arms[side].view.get_dof_positions().numpy(), np.float64).tobytes())

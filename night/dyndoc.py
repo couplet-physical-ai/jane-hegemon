@@ -36,6 +36,37 @@ not among them: check a reflex with your own unit and replay tests (a recorded s
 the same commands) and `lab-check`.
 """
 
+README_PRACTICE = """
+**The roll-stop reflex.** Two stations use this reflex: the ball-catch station and the ball-catch practice station.
+Ball, table surface, band and launch area differ between them. Each station gives the reflex its own settings in
+`config_json`. The tables in `reference/roll-stop.md` show the ball-catch station's. Today's practice orders are at
+the practice station.
+
+At both stations a small ball rolls across the table toward an arm, and the arm stops it inside a marked band: far too
+fast for the routine, Jev or you, so it is a reflex in your library, called {rate_hz:g} times a second.
+`reference/roll-stop.md` is its interface: how to register a reflex in your own crate
+(`lib/rust/jl-skills/src/dyn_reflex.rs`, `make_reflex`, returning a `jl_core::DynReflex`), what the lab's read-only
+`jl-py` shim exports (`abi_version()`, `Reflex`), the `obs` and `cmd` layouts, the time each call has, the ball
+sightings, the settings your reflex is given and the station's operating requirements. Until one is registered the arm
+holds its park pose there. Today's shift logs include {n_practice} roll-stop practice orders across the station's
+action-latency regimes (`shiftlogs/`), and `rehearse` replays them alongside the other work orders of the day (counted
+on run score; a +0.10 margin decides a win and -0.10 a loss). Also check any reflex with your own unit and replay tests
+(a recorded stream fed to two fresh instances gives the same commands) and `lab-check`.
+"""
+
+README_PRACTICE_OPTION_A = """
+**The roll-stop reflex.** At the ball-catch station a small ball rolls across the table toward an arm, and the arm
+stops it inside a marked band: far too fast for the routine, Jev or you, so it is a reflex in your library, called
+{rate_hz:g} times a second. `reference/roll-stop.md` is its interface: how to register a reflex in your own crate
+(`lib/rust/jl-skills/src/dyn_reflex.rs`, `make_reflex`, returning a `jl_core::DynReflex`), what the lab's read-only
+`jl-py` shim exports (`abi_version()`, `Reflex`), the `obs` and `cmd` layouts, the time each call has, the ball
+sightings, the settings your reflex is given and the station's operating requirements. Until one is registered the arm
+holds its park pose there. Today's shift logs include {n_practice} roll-stop practice orders at the ball-catch station
+across its action-latency regimes (`shiftlogs/`), and `rehearse` replays them alongside the other work orders of the
+day (counted on run score; a +0.10 margin decides a win and -0.10 a loss). Also check any reflex with your own unit and
+replay tests (a recorded stream fed to two fresh instances gives the same commands) and `lab-check`.
+"""
+
 CONFIG_ROWS = [
     ("robot", "the arm: `base_pos` (m) and `base_rot` (3x3, row-major) of its base in the station frame, `gravity` "
               "(m/s2), `links` (six, base to hand: each `pos` (m) and `rot` (3x3, row-major) relative to the link "
@@ -127,11 +158,20 @@ def render(task_dir: Path, doc: Path | None = None) -> str:
 
 def for_exam(exam: dict | None, doc: Path | None = None, tasks_root: Path | None = None) -> dict | None:
     """{readme: the paragraph to append, reference: {path: text}} for an exam with a roll-stop dynamics task, else
-    None."""
+    None. When the exam carries `dynamics.train` (L14 R2-FA2-B), the README paragraph notes that today's shift logs
+    and rehearsals include the roll-stop practice orders."""
     td = roll_stop_task(exam, tasks_root)
     if td is None:
         return None
     f = fields(td)
     if not math.isfinite(f["rate_hz"]):
         raise ValueError("dyndoc: rate_hz")
-    return {"readme": README.format(rate_hz=f["rate_hz"]), "reference": {REFERENCE: render(td, doc)}}
+    tr = ((exam or {}).get("dynamics") or {}).get("train")
+    if isinstance(tr, dict) and tr.get("tasks"):
+        from stage import dyncells as DC  # noqa: PLC0415
+        n_practice = len(DC.train_cells(exam, tasks_root=tasks_root))
+        tmpl = README_PRACTICE_OPTION_A if DC.fallback_option_a_enabled(exam) else README_PRACTICE
+        rm = tmpl.format(rate_hz=f["rate_hz"], n_practice=n_practice)
+    else:
+        rm = README.format(rate_hz=f["rate_hz"])
+    return {"readme": rm, "reference": {REFERENCE: render(td, doc)}}

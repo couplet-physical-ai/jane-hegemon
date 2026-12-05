@@ -142,12 +142,26 @@ def recipe_knobs(recipe: dict) -> dict:
     return out
 
 
-def readme(key: dict, recipe: dict, k: int) -> str:
+def readme(key: dict, recipe: dict, k: int, *, rust: bool = False) -> str:
     """The workspace README's paragraph (only when the exam has night.gpu_train). In Jane's words: no lab internals."""
     kn = recipe_knobs(recipe)
     job_min = min(int(key["max_job_min"]), kn.get("job_max_min", 10 ** 6))
     jobs = kn.get("max_jobs")
     k1 = k + 1
+    if rust:
+        models_bullet = (
+            f"- Models your library uses go in `lib/models/` as `.safetensors` files (with any accompanying notes or\n"
+            f"  metadata); the whole `lib/` must stay under {int(key['max_library_mb'])} MB or it does not ship. What a job writes to\n"
+            f"  `jobs/NAME/out/` comes back here; on the robot they are loaded in the library's own Rust code the way\n"
+            f"  the hand checker does, keeping every answer of r{k1} well under 50 ms."
+        )
+    else:
+        models_bullet = (
+            f"- Models your library uses go in `lib/models/` as `.pt`, `.pth`, `.npz`, `.npy`, `.onnx` or `.bin` files; the whole\n"
+            f"  `lib/` must stay under {int(key['max_library_mb'])} MB or it does not ship. On the robot the fast layer runs on its GPU:\n"
+            f"  load a model the way the hand checker does (`dev = \"cuda\" if torch.cuda.is_available() else \"cpu\"`, load once,\n"
+            f"  run under `torch.no_grad()`), and keep every answer of r{k1} well under 50 ms."
+        )
     return f"""
 ## GPU machine
 
@@ -160,10 +174,7 @@ def readme(key: dict, recipe: dict, k: int) -> str:
 - Tonight's GPU time: {int(key['max_min'])} minutes in all, up to {job_min} minutes per job{f', {jobs} jobs' if jobs is not None else ''},
   one job at a time; `train --status` shows what is left. Each job counts from start to finish (copying included).
   When it is used up, `train` says so: train on the CPU here, or go without a new model.
-- Models your library uses go in `lib/models/` as `.pt`, `.pth`, `.npz`, `.npy`, `.onnx` or `.bin` files; the whole
-  `lib/` must stay under {int(key['max_library_mb'])} MB or it does not ship. On the robot the fast layer runs on its GPU:
-  load a model the way the hand checker does (`dev = "cuda" if torch.cuda.is_available() else "cpu"`, load once,
-  run under `torch.no_grad()`), and keep every answer of r{k1} well under 50 ms.
+{models_bullet}
 
 ## Variety of training data
 

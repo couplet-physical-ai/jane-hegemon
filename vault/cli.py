@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 from . import core
+from . import dynheld as dynv
 from . import firsttime as ftv
 from .store import Store, VaultError
 
@@ -28,6 +29,15 @@ def build_parser() -> argparse.ArgumentParser:
     rel = sub.add_parser("release", help="the one held-out touch, inside final")
     rel.add_argument("--lineage", required=True)
     rel.add_argument("--run", required=True)
+    rel.add_argument("--rule-lineage", default=None,
+                     help="R2-AS1 rev 2: authenticate against lineage-<rule_lineage>.ref.json without mutating lineage-<lineage>.json")
+    ri = sub.add_parser("ref-init", help="R2-AS1 rev 2: initialize lineage-N.ref.json referencing an earlier unopened lineage")
+    ri.add_argument("--lineage", required=True)
+    ri.add_argument("--from-lineage", required=True)
+    ri.add_argument("--no-first-time", action="store_true")
+    rr_ref = sub.add_parser("ref-register-rule", help="R2-AS1 rev 2: register RUN/ADOPTION-RULE.md on lineage-N.ref.json")
+    rr_ref.add_argument("--lineage", required=True)
+    rr_ref.add_argument("--rule", required=True)
     v = sub.add_parser("verify", help="S3 blob exists and matches the digest (no decryption)")
     v.add_argument("--lineage", required=True)
     o = sub.add_parser("check-overlap", help="sealed seeds vs a seed list, compared inside the Vault: a count and "
@@ -45,12 +55,38 @@ def build_parser() -> argparse.ArgumentParser:
     fr = sub.add_parser("ft-release", help="the first-time held-out touch, inside final")
     fr.add_argument("--lineage", required=True)
     fr.add_argument("--run", required=True)
+    fr.add_argument("--rule-lineage", default=None,
+                    help="R2-AS1 rev 2: authenticate against lineage-<rule_lineage>.ref.json without mutating lineage-<lineage>.ft.json")
     fv = sub.add_parser("ft-verify", help="the first-time blob exists and matches its digest")
     fv.add_argument("--lineage", required=True)
     fc = sub.add_parser("ft-carry", help="graduation: a lineage without a final carries its never-scored held-out "
                                          "first-time tasks into the next lineage's draw")
     fc.add_argument("--lineage", required=True)
     fc.add_argument("--dest", required=True, help="tasks dir to write the packages into")
+    dd = sub.add_parser("dyn-draw", help="R2-AS4: draw + seal known-dynamics held-out (3 strata x 16 seeds = 48 cells) "
+                                         "separately without touching static held-out")
+    dd.add_argument("--lineage", required=True)
+    dd.add_argument("--exam", required=True, help="exam JSON with dynamics.tasks (updates dynamics.heldout_tokens_file)")
+    dd.add_argument("--reps", type=int, default=16, help="independent layout seeds per condition stratum (must be 16)")
+    dd.add_argument("--avoid", required=True, help="REQUIRED JSON seed list (global L1-13 + pilots + dev/guard/train): never drawn")
+    drr = sub.add_parser("dyn-register-rule", help="R2-AS1/R2-AS4: register RUN/ADOPTION-RULE.md on lineage-N.dyn.json "
+                                                   "without mutating referenced static digests")
+    drr.add_argument("--lineage", required=True)
+    drr.add_argument("--rule", required=True)
+    dr = sub.add_parser("dyn-release", help="R2-AS4: one-shot release of sealed known-dynamics cells inside final, "
+                                            "bound to real finalist + seed ordered artifact sets")
+    dr.add_argument("--lineage", required=True)
+    dr.add_argument("--run", required=True)
+    dr.add_argument("--finalist-id", default=None)
+    dr.add_argument("--finalist-artifacts-json", default=None,
+                    help="JSON list of [night, full_sha256] pairs matching RUN/rounds/<champion>/round.json")
+    dr.add_argument("--seed-id", default=None)
+    dr.add_argument("--seed-artifacts-json", default=None,
+                    help="JSON list of [night, full_sha256] pairs matching RUN/rounds/<seed>/round.json")
+    dv = sub.add_parser("dyn-verify", help="R2-AS4: verify sealed known-dynamics blob exists and matches digest")
+    dv.add_argument("--lineage", required=True)
+    drec = sub.add_parser("dyn-recover", help="Fable #7: recover local dynamics digest/tokens from already-sealed blob without resampling")
+    drec.add_argument("--lineage", required=True)
     return p
 
 
@@ -119,9 +155,23 @@ def main(argv: list[str] | None = None, *, store: Store | None = None, rand=None
             res = core.register_rule(args.lineage, args.rule, digests=digests)
             res = {"sha256": res["sha256"], "mtime": res["mtime"], "ts": res["ts"]}
             msg = f"registered rule for lineage {args.lineage}: sha256 {res['sha256']}, mtime {res['mtime']}"
+        elif args.cmd == "ref-init":
+            entry["from_lineage"] = args.from_lineage
+            res = core.init_ref(args.lineage, args.from_lineage, digests=digests,
+                                include_first_time=not args.no_first_time)
+            msg = (f"initialized static custody-by-reference for lineage {args.lineage} -> lineage {args.from_lineage} "
+                   f"(static={res['static']['tokens']} tokens"
+                   + (f", ft={res['first_time']['tokens']} tokens" if res.get("first_time") else "") + ")")
+        elif args.cmd == "ref-register-rule":
+            entry["rule"] = args.rule
+            res = core.register_rule_ref(args.lineage, args.rule, digests=digests)
+            res = {"sha256": res["sha256"], "mtime": res["mtime"], "ts": res["ts"]}
+            msg = f"registered rule on custody ref for lineage {args.lineage}: sha256 {res['sha256']}"
         elif args.cmd == "release":
             entry["run"] = args.run
-            res = core.release(args.lineage, args.run, store=store, digests=digests)
+            if args.rule_lineage:
+                entry["rule_lineage"] = args.rule_lineage
+            res = core.release(args.lineage, args.run, store=store, digests=digests, rule_lineage=args.rule_lineage)
             msg = f"released lineage {args.lineage}: {res['tokens']} tokens, {res['cells']} cells -> {res['path']}"
             res = {"tokens": res["tokens"], "cells": res["cells"]}
         elif args.cmd == "ft-draw":
@@ -171,7 +221,9 @@ def main(argv: list[str] | None = None, *, store: Store | None = None, rand=None
                 ({"sealed_carried": res["sealed_carried"]} if res.get("sealed_carried") else {})
         elif args.cmd == "ft-release":
             entry["run"] = args.run
-            res = ftv.release(args.lineage, args.run, store=store, digests=digests)
+            if args.rule_lineage:
+                entry["rule_lineage"] = args.rule_lineage
+            res = ftv.release(args.lineage, args.run, store=store, digests=digests, rule_lineage=args.rule_lineage)
             msg = f"released lineage {args.lineage}'s first-time held-out: {res['tasks']} task(s), {res['tokens']} tokens"
             res = {"tasks": res["tasks"], "tokens": res["tokens"]}
         elif args.cmd == "ft-verify":
@@ -182,6 +234,45 @@ def main(argv: list[str] | None = None, *, store: Store | None = None, rand=None
             entry["dest"] = args.dest
             res = ftv.carry(args.lineage, Path(args.dest), store=store, digests=digests)
             msg = f"carried {res['tasks']} never-scored first-time held-out task(s) of lineage {args.lineage}: {','.join(res['tids'])}"
+        elif args.cmd == "dyn-draw":
+            entry.update(exam=args.exam, reps=args.reps, avoid_file=args.avoid)
+            e = json.loads(Path(args.exam).read_text())
+            scens = dynv.dyn_scenarios_from_exam(e)
+            kw = {"rand": rand} if rand else {}
+            kw["avoid"] = core.read_seed_list(args.avoid)
+            res = dynv.draw(args.lineage, scens, args.reps, store=store, digests=digests, **kw)
+            tp = dynv.tokens_path(digests, args.lineage)
+            e["dynamics"]["heldout_tokens_file"] = str(tp.relative_to(Path.cwd())) if tp.is_relative_to(Path.cwd()) else str(tp)
+            e["dynamics"]["heldout_reps"] = int(args.reps)
+            Path(args.exam).write_text(json.dumps(e, indent=1) + "\n")
+            msg = (f"drew dynamics held-out lineage {args.lineage}: {res['tokens']} strata x {res['reps']} reps = "
+                   f"{res['cells']} cells, sealed; zero overlaps ({res['overlap_receipt']['vault_ledger_checked']} ledger, "
+                   f"{res['overlap_receipt']['external_avoid_checked']} external)")
+        elif args.cmd == "dyn-register-rule":
+            entry["rule"] = args.rule
+            res = dynv.register_rule(args.lineage, args.rule, digests=digests)
+            res = {"sha256": res["sha256"], "mtime": res["mtime"], "ts": res["ts"]}
+            msg = f"registered rule on dynamics digest for lineage {args.lineage}: sha256 {res['sha256']}"
+        elif args.cmd == "dyn-release":
+            entry["run"] = args.run
+            f_arts = json.loads(args.finalist_artifacts_json) if args.finalist_artifacts_json else None
+            s_arts = json.loads(args.seed_artifacts_json) if args.seed_artifacts_json else None
+            res = dynv.release(args.lineage, args.run, store=store, digests=digests,
+                               finalist_id=args.finalist_id, finalist_artifacts=f_arts,
+                               seed_id=args.seed_id, seed_artifacts=s_arts)
+            msg = (f"released dynamics held-out lineage {args.lineage}: {res['tokens']} strata x {res['reps']} reps = "
+                   f"{res['cells']} cells -> {res['path']} (finalist {res['finalist_id']}, "
+                   f"resumed={res['resumed']})")
+            res = {k: res[k] for k in ("tokens", "reps", "cells", "finalist_id", "finalist_artifacts_sha256",
+                                       "seed_id", "seed_artifacts_sha256", "resumed")}
+        elif args.cmd == "dyn-verify":
+            res = dynv.verify(args.lineage, store=store, digests=digests)
+            msg = (f"verified dynamics held-out lineage {args.lineage}: {res['tokens']} strata x {res['reps']} reps = "
+                   f"{res['cells']} cells, released {res['released']}x")
+        elif args.cmd == "dyn-recover":
+            res = dynv.recover_local_digest(args.lineage, store=store, digests=digests)
+            msg = (f"recovered dynamics held-out digest lineage {args.lineage}: {res['tokens']} strata x "
+                   f"{res['reps']} reps = {res['cells']} cells (zero resampling)")
         elif args.cmd == "check-overlap":
             entry.update(against=args.against, scope=args.scope)
             res = core.check_overlap(args.lineage, core.read_seed_list(args.against), store=store, scope=args.scope)

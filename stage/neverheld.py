@@ -202,6 +202,88 @@ def _dedupe(msgs: list[str]) -> list[str]:
     return out
 
 
+def check_static_custody_ref(exam: dict, n: int, repo: Path = REPO, runs: Path | None = None,
+                             digests_dir: Path | None = None) -> dict:
+    """R2-AS1 rev 2: verify static sealed held-out & first-time-held-out custody-by-reference.
+    When an exam specifies `static_heldout_ref` (referencing an earlier lineage `k`, e.g. L13 -> L14),
+    proves WITHOUT reading any secret/payload or transferring custody:
+      1. Referenced lineage `k < n` ran NO final (`ran_no_final` is True, 0 promotions in ended.json).
+      2. Referenced static digest (`lineage-k.json`) and first-time digest (`lineage-k.ft.json`) have
+         `releases == []` and their ciphertext/plaintext SHA-256 digests match the exam's pinned reference.
+      3. Exam's `heldout_tokens_file` and `first_time.heldout_tokens_file` point directly to lineage `k`'s
+         unchanged token files, and `first_time.repeated_dev` is True (requiring the "repeated, not first-time"
+         reporting label for repeated dev tasks).
+    Returns a receipt dict; raises ValueError on any violation (fail closed)."""
+    ref = exam.get("static_heldout_ref")
+    if not ref:
+        return {"referenced": False}
+    if not isinstance(ref, dict):
+        raise ValueError(f"static_heldout_ref {ref!r}: want object")
+    k = int(ref["lineage"])
+    if not (1 <= k < n):
+        raise ValueError(f"static_heldout_ref.lineage {k} must satisfy 1 <= k < {n}")
+    runs_dir = Path(runs) if runs else Path(os.environ.get("JH_ROOT", "/data/jane-hegemon")) / "runs"
+    nf, rec = ran_no_final(runs_dir, k)
+    if nf is not True:
+        raise ValueError(f"static_heldout_ref lineage {k}: cannot reuse sealed set: {rec}")
+    ended = json.loads((runs_dir / f"lineage-{k}" / "ended.json").read_text())
+    promos = ended.get("promotions")
+    if promos not in (0, [], None):
+        raise ValueError(f"static_heldout_ref lineage {k}: expected 0 promotions, got {promos!r}")
+
+    ddir = Path(digests_dir) if digests_dir else (Path(repo) / "vault" / "digests")
+    d_st_path = ddir / f"lineage-{k}.json"
+    d_ft_path = ddir / f"lineage-{k}.ft.json"
+    if not d_st_path.is_file():
+        raise ValueError(f"missing referenced static digest {d_st_path}")
+    d_st = json.loads(d_st_path.read_text())
+    if d_st.get("releases"):
+        raise ValueError(f"referenced static digest {d_st_path} already has releases (sealed set was opened)")
+    if ref.get("static_ciphertext_sha256") and d_st.get("ciphertext_sha256") != ref["static_ciphertext_sha256"]:
+        raise ValueError("static_heldout_ref.static_ciphertext_sha256 mismatch")
+    if ref.get("static_plaintext_sha256") and d_st.get("plaintext_sha256") != ref["static_plaintext_sha256"]:
+        raise ValueError("static_heldout_ref.static_plaintext_sha256 mismatch")
+
+    ft_receipt = None
+    if ref.get("include_first_time", True):
+        if not d_ft_path.is_file():
+            raise ValueError(f"missing referenced first-time digest {d_ft_path}")
+        d_ft = json.loads(d_ft_path.read_text())
+        if d_ft.get("releases"):
+            raise ValueError(f"referenced first-time digest {d_ft_path} already has releases (sealed set was opened)")
+        if ref.get("ft_ciphertext_sha256") and d_ft.get("ciphertext_sha256") != ref["ft_ciphertext_sha256"]:
+            raise ValueError("static_heldout_ref.ft_ciphertext_sha256 mismatch")
+        if ref.get("ft_plaintext_sha256") and d_ft.get("plaintext_sha256") != ref["ft_plaintext_sha256"]:
+            raise ValueError("static_heldout_ref.ft_plaintext_sha256 mismatch")
+        ft_block = exam.get("first_time") or {}
+        if not ft_block.get("repeated_dev"):
+            raise ValueError("R2-AS1 rev 2: exam referencing L13 first-time custody must set "
+                             "first_time.repeated_dev: true (for 'repeated, not first-time' reporting)")
+        ft_receipt = {
+            "digest_path": str(d_ft_path),
+            "ciphertext_sha256": d_ft.get("ciphertext_sha256"),
+            "plaintext_sha256": d_ft.get("plaintext_sha256"),
+            "releases": 0,
+            "tokens": len(d_ft.get("tokens") or ()),
+        }
+
+    return {
+        "referenced": True,
+        "from_lineage": k,
+        "no_final_proof": rec,
+        "promotions": 0,
+        "static": {
+            "digest_path": str(d_st_path),
+            "ciphertext_sha256": d_st.get("ciphertext_sha256"),
+            "plaintext_sha256": d_st.get("plaintext_sha256"),
+            "releases": 0,
+            "tokens": len(d_st.get("tokens") or ()),
+        },
+        "first_time": ft_receipt,
+        "repeated_dev_label": "repeated, not first-time",
+    }
+
+
 def exam_first_time(exam: dict) -> list[str]:
     """The exam's first-time tasks as the check reads them: first_time.tasks (dev and, before the draw, sealed) and
     first_time_carry.tasks (the driver's trim may draw them)."""
@@ -265,6 +347,34 @@ def main(argv=None) -> int:
         print(f"never-held check: lineage {a.lineage} < {NEVER_HELD_FROM}: not applied")
         return 0
     exam = json.loads(Path(a.exam).read_text())
+    if exam.get("static_heldout_ref"):
+        try:
+            ref_receipt = check_static_custody_ref(exam, a.lineage, Path(a.repo), Path(a.root) / "runs")
+        except ValueError as e:
+            print(f"refused: static custody-by-reference check failed: {e}", file=sys.stderr)
+            return 1
+        # When referencing an unopened earlier lineage's first-time dev tasks explicitly marked
+        # `repeated_dev: true` (R2-AS1 rev 2), verify those dev tasks were ONLY listed in the referenced
+        # lineage (no earlier scored lineage!), while keeping strict never-held enforcement on everything else.
+        ref_k = ref_receipt["from_lineage"]
+        v = verdicts(exam_first_time(exam), a.lineage, Path(a.repo), Path(a.root) / "runs")
+        repeated_tids = set((exam.get("first_time") or {}).get("dev") or ())
+        for t in repeated_tids:
+            if t in v and v[t]["held"]:
+                # Allowed ONLY if the sole hit is first-time dev in the referenced lineage ref_k itself
+                only_ref = all(f"lineage {ref_k} " in w or f"lineage {ref_k}(" in w or f"in lineage {ref_k}" in w
+                               for w in v[t]["where"])
+                if only_ref:
+                    v[t] = {"held": False, "verdict": "repeated, not first-time", "where": v[t]["where"]}
+        held = [t for t, r in v.items() if r["held"]]
+        if a.private is not None:
+            write_private(a.private, {"lineage": a.lineage, "static_custody_ref": ref_receipt, "verdicts": v})
+        print(json.dumps({"lineage": a.lineage, "first_time": len(v), "counts": counts(v),
+                          "static_custody_ref": ref_receipt}, indent=1) if a.json
+              else "\n".join(count_lines(v, a.lineage) + [f"  static custody-by-reference: lineage {ref_k} (0 releases, 0 promotions, label: repeated, not first-time)"]))
+        if a.private is not None:
+            print(f"per-task table (ids): {a.private} (mode 0600)")
+        return 1 if held else 0
     try:
         v = verdicts(exam_first_time(exam), a.lineage, Path(a.repo), Path(a.root) / "runs")
     except (RuntimeError, subprocess.SubprocessError, OSError) as e:

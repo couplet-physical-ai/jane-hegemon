@@ -34,6 +34,7 @@ import io
 import json
 import os
 import random
+import shutil
 import tarfile
 from pathlib import Path
 
@@ -50,6 +51,14 @@ def secret_id(lineage: str) -> str:
 
 def blob_key(lineage: str) -> str:
     return f"{PREFIX}/lineage-{lineage}/first-time.enc"
+
+
+def spend_key(lineage: str) -> str:
+    """Authority-level single-consumption S3 spend object for first-time held-out (Astra Custody + Fable #8).
+    Tied to the source commitment lineage (`lineage-<source>/firsttime.spend.json`), claimed atomically via
+    S3 create-only `--if-none-match "*"` by BOTH plain `ft-release --lineage N` AND by-reference
+    `ft-release --lineage N --rule-lineage M` without ever modifying `first-time.enc`, secrets, or L13 digests."""
+    return f"{PREFIX}/lineage-{lineage}/firsttime.spend.json"
 
 
 def digest_path(digests: core.Digests, lineage: str) -> Path:
@@ -325,8 +334,19 @@ def _open(lineage: str, store: Store, digest: dict) -> dict:
     return m
 
 
-def release(lineage: str, run: str | Path, *, store: Store, digests: core.Digests) -> dict:
-    """The first-time held-out touch, inside the final, under the registered rule (the held-out rules apply)."""
+def release(lineage: str, run: str | Path, *, store: Store, digests: core.Digests,
+            rule_lineage: str | None = None, _before_publish_hook=None,
+            _after_ref_write_hook=None, _mid_unpack_hook=None) -> dict:
+    """The first-time held-out touch, inside the final, under the registered rule (the held-out rules apply).
+    BOTH plain `ft-release --lineage N` AND by-reference `ft-release --lineage N --rule-lineage M` atomically
+    claim the EXACT SAME authority-level S3 spend object (`{PREFIX}/lineage-{lineage}/firsttime.spend.json`)
+    via create-only `--if-none-match "*"` BEFORE writing any local cells or unpacking tasks.
+    When `rule_lineage` is provided (R2-AS1 rev 2 custody-by-reference), authenticates against
+    `lineage-<rule_lineage>.ref.json` and records the release there WITHOUT mutating `lineage-<lineage>.ft.json`.
+    Late-crash resume (Fable #5): if a prior attempt crashed AFTER writing the spend record, marker,
+    `ref_doc["ft_releases"]` / `digest["releases"]`, or midway through unpacking `heldout/tasks`,
+    re-running `ft-release` with the EXACT same spend binding cleans up any partial unpack directory,
+    unpacks into a staged temp dir, atomically swaps `heldout/tasks`, and atomically publishes `ft-cells.json`."""
     core.check_lineage(lineage)
     run = Path(run).resolve()
     dp = digest_path(digests, lineage)
@@ -339,48 +359,156 @@ def release(lineage: str, run: str | Path, *, store: Store, digests: core.Digest
         raise Refused("state.json has no finalStarted: first-time held-out is released only inside final")
     if (run / "final.json").exists():
         raise Refused(f"{run / 'final.json'} exists: this lineage's final already finished")
+    held = run / "heldout"
+    out, tdir = held / "ft-cells.json", held / "tasks"
     marker = run / "vault-ft-release.json"
-    if digest.get("releases") or marker.exists():
+    if out.exists():
+        raise Refused(f"lineage {lineage}'s first-time held-out was already released ({out} exists)")
+    has_spend = store.head(spend_key(lineage)) is not None
+    if digest.get("releases") and not has_spend:
         raise Refused(f"lineage {lineage}'s first-time held-out was already released (touched once)")
-    regs = (digests.load(lineage).get("rule_registrations") or [])
+    if marker.exists() and not has_spend:
+        raise Refused(f"lineage {lineage}'s first-time held-out was already released ({marker} exists without resumable spend record)")
+
+    consumer_lineage = rule_lineage if (rule_lineage and rule_lineage != lineage) else lineage
+    ref_doc = None
+    ref_p = None
+    if rule_lineage and rule_lineage != lineage:
+        core.check_lineage(rule_lineage)
+        ref_p = digests.ref_path(rule_lineage)
+        if not ref_p.is_file():
+            raise Refused(f"no custody reference {ref_p} for rule_lineage {rule_lineage}")
+        ref_doc = json.loads(ref_p.read_text())
+        if ref_doc.get("from_lineage") != lineage:
+            raise Refused(f"{ref_p} references lineage {ref_doc.get('from_lineage')}, not {lineage}")
+        if ref_doc.get("ft_releases") and not has_spend:
+            raise Refused(f"referenced first-time held-out for lineage {rule_lineage} (from {lineage}) was already released")
+        ft_pin = ref_doc.get("first_time") or {}
+        if (ft_pin.get("ciphertext_sha256") != digest["ciphertext_sha256"]
+                or ft_pin.get("plaintext_sha256") != digest["plaintext_sha256"]):
+            raise IntegrityError(f"referenced lineage {lineage} first-time digest no longer matches pinned ref hashes")
+        regs = ref_doc.get("rule_registrations") or []
+    else:
+        regs = (digests.load(lineage).get("rule_registrations") or [])
     if not regs:
-        raise Refused(f"no {core.RULE_NAME} registered for lineage {lineage}")
+        raise Refused(f"no {core.RULE_NAME} registered for lineage {rule_lineage or lineage}")
     reg = regs[-1]
     rule = run / core.RULE_NAME
     if reg.get("run") != str(run) or not rule.is_file() or sha256(rule.read_bytes()) != reg["sha256"]:
         raise Refused(f"{rule} is not the registered rule of this run")
     if rule.stat().st_mtime_ns > reg["ts_ns"] or core.parse_iso(started) < core.parse_iso(reg["ts"]):
         raise Refused("the rule changed after registration, or final started before it was registered")
+
+    bindings = core._resolve_optional_bindings(run, require=(ref_doc is not None))
     m = _open(lineage, store, digest)
-    held = run / "heldout"
+
+    cells_obj = {t: {"scenario": c["scenario"], "seeds": c["seeds"]} for t, c in sorted(m["cells"].items())}
+    cells_sha = sha256(canonical(cells_obj))
+    spend_rec = {
+        "kind": "firsttime-heldout-spend",
+        "source_lineage": lineage,
+        "consumer_lineage": consumer_lineage,
+        "run": str(run),
+        "rule_sha256": reg["sha256"],
+        "final_started": started,
+        "finalist_id": bindings["finalist_id"],
+        "finalist_artifacts": bindings["finalist_artifacts"],
+        "finalist_artifacts_sha256": bindings["finalist_artifacts_sha256"],
+        "seed_id": bindings["seed_id"],
+        "seed_artifacts": bindings["seed_artifacts"],
+        "seed_artifacts_sha256": bindings["seed_artifacts_sha256"],
+        "cells_sha256": cells_sha,
+        "ciphertext_sha256": digest["ciphertext_sha256"],
+        "plaintext_sha256": digest["plaintext_sha256"],
+        "tokens": len(m["cells"]),
+        "tasks": len(m["packages"]),
+        "ts": iso(now()),
+    }
+    # Atomic S3 create-only claim BEFORE unpacking tasks or writing local cells!
+    resumed, active_spend = core.claim_atomic_spend(
+        store, spend_key(lineage), spend_rec, out, f"lineage {lineage} first-time held-out"
+    )
+
+    # Fable #5: verify any already-recorded local release entry matches the exact spend binding
+    if ref_doc is not None and ref_doc.get("ft_releases"):
+        if not core._recorded_release_matches(ref_doc["ft_releases"][-1], run, reg, started,
+                                              bindings, cells_sha, digest["ciphertext_sha256"]):
+            raise Refused(f"referenced first-time held-out for lineage {rule_lineage} (from {lineage}) "
+                          "already records a different release binding")
+    if digest.get("releases"):
+        if not core._recorded_release_matches(digest["releases"][-1], run, reg, started,
+                                              bindings, cells_sha, digest["ciphertext_sha256"]):
+            raise Refused(f"lineage {lineage} first-time digest already records a different release binding")
+    if marker.exists():
+        mrec = json.loads(marker.read_text())
+        if not core._recorded_release_matches(mrec, run, reg, started, bindings, cells_sha, digest["ciphertext_sha256"]):
+            raise Refused(f"{marker} already records a different release binding")
+
+    if _before_publish_hook is not None:
+        _before_publish_hook()
+
     held.mkdir(mode=0o700, exist_ok=True)
     os.chmod(held, 0o700)
-    out, tdir = held / "ft-cells.json", held / "tasks"
-    if out.exists():
-        raise Refused(f"{out} already exists")
-    rec = {"ts": iso(now()), "run": str(run), "rule_sha256": reg["sha256"], "final_started": started,
-           "tokens": len(m["cells"]), "tasks": len(m["packages"]), "split_seed": int(m["split_seed"]),
-           "heldout": sorted(m["heldout"]), "ciphertext_sha256": digest["ciphertext_sha256"]}
-    fdm = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)   # record the touch first: fails closed
-    try:
-        os.write(fdm, (json.dumps({"lineage": lineage, **rec}, indent=2) + "\n").encode())
-    finally:
-        os.close(fdm)
-    digest.setdefault("releases", []).append(rec)
-    core._atomic_write(dp, (json.dumps(digest, indent=2) + "\n").encode())
-    for t, p in sorted(m["packages"].items()):
-        unpack_task(base64.b64decode(p["tar_b64"]), tdir)
+    rec = {"ts": active_spend.get("ts", iso(now())), "run": str(run), "rule_sha256": reg["sha256"],
+           "final_started": started, "tokens": len(m["cells"]), "tasks": len(m["packages"]),
+           "split_seed": int(m["split_seed"]), "heldout": sorted(m["heldout"]),
+           "ciphertext_sha256": digest["ciphertext_sha256"], "cells_sha256": cells_sha,
+           "finalist_id": bindings["finalist_id"],
+           "finalist_artifacts_sha256": bindings["finalist_artifacts_sha256"],
+           "seed_id": bindings["seed_id"],
+           "seed_artifacts_sha256": bindings["seed_artifacts_sha256"],
+           **({"rule_lineage": rule_lineage, "referenced_lineage": lineage} if ref_doc is not None else {})}
+    if not marker.exists():
+        fdm = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)   # record the touch first: fails closed
+        try:
+            os.write(fdm, (json.dumps({"lineage": lineage, **rec}, indent=2) + "\n").encode())
+        finally:
+            os.close(fdm)
+    if ref_doc is not None and ref_p is not None:
+        # R2-AS1 rev 2: record release on L14's ref file ONLY; L13's ft digest/Vault blob stay 100% untouched.
+        if not ref_doc.get("ft_releases"):
+            ref_doc.setdefault("ft_releases", []).append(rec)
+            core._atomic_write(ref_p, (json.dumps(ref_doc, indent=2) + "\n").encode())
+    else:
+        if not digest.get("releases"):
+            digest.setdefault("releases", []).append(rec)
+            core._atomic_write(dp, (json.dumps(digest, indent=2) + "\n").encode())
+    if _after_ref_write_hook is not None:
+        _after_ref_write_hook()
+
+    # Fable #5: stage task package unpack cleanly into a fresh temp dir and atomically replace `heldout/tasks`
+    # so any partial/half-written prior `heldout/tasks` directory from a mid-unpack crash is cleanly replaced.
+    tdir_stage = held / f".tasks.stage.{os.getpid()}"
+    if tdir_stage.exists():
+        shutil.rmtree(tdir_stage)
+    tdir_stage.mkdir(mode=0o700, exist_ok=True)
+    pkg_items = sorted(m["packages"].items())
+    for idx, (t, p) in enumerate(pkg_items):
+        unpack_task(base64.b64decode(p["tar_b64"]), tdir_stage)
+        if _mid_unpack_hook is not None and idx == 0:
+            _mid_unpack_hook(tdir_stage, tdir)
+    os.chmod(tdir_stage, 0o700)
+    if tdir.exists():
+        old_backup = held / f".tasks.old.{os.getpid()}"
+        if old_backup.exists():
+            shutil.rmtree(old_backup)
+        os.replace(tdir, old_backup)
+        os.replace(tdir_stage, tdir)
+        shutil.rmtree(old_backup, ignore_errors=True)
+    else:
+        os.replace(tdir_stage, tdir)
     os.chmod(tdir, 0o700)
+
     tmp = held / ".ft-cells.json.tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        os.write(fd, (json.dumps({t: {"scenario": c["scenario"], "seeds": c["seeds"]}
-                                  for t, c in sorted(m["cells"].items())}, indent=2) + "\n").encode())
+        os.write(fd, (json.dumps(cells_obj, indent=2) + "\n").encode())
         os.fsync(fd)
     finally:
         os.close(fd)
     os.replace(tmp, out)
-    return {"tokens": len(m["cells"]), "tasks": len(m["packages"]), "path": str(out)}
+    return {"tokens": len(m["cells"]), "tasks": len(m["packages"]), "path": str(out),
+            "cells_sha256": cells_sha, "resumed": resumed}
 
 
 def verify(lineage: str, *, store: Store, digests: core.Digests) -> dict:

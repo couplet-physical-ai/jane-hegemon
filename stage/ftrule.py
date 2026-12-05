@@ -37,7 +37,21 @@ def values(exam: dict) -> dict[str, str]:
         "FT_MDE80_F": f"{p['mde80_f']}", "FT_MDE80_O": f"{p['mde80_o']}",
         "FT_VAULT": d["vault"], "FT_SEED_SHA": d["seed_sha256"][:16],
         "FT_OVER": " (above the 40 % budget: R is at its floor of 2)" if p.get("over_budget") else "",
+        "FT_DEV_LABEL": "repeated, not first-time" if b.get("repeated_dev") else "first-time",
     }
+
+
+def repeated_dev_text(exam: dict) -> str:
+    """R2-AS1 rev 2: mandatory reporting notice when dev tasks are repeated from an unopened prior lineage."""
+    b = FT.block(exam)
+    if not (b and b.get("repeated_dev")):
+        return ""
+    ref = (exam.get("static_heldout_ref") or {}).get("lineage")
+    src = f"lineage {ref}" if ref is not None else "an earlier lineage"
+    return (f"\n- **Repeated dev task reporting (R2-AS1 rev 2).** The dev tasks ({', '.join(b['dev'])}) are "
+            f"labeled **repeated, not first-time** in all reports and summaries; they were previously exposed in "
+            f"{src}'s dev split and use fresh nonsealed layout seeds. The sealed first-time held-out set remains "
+            f"unopened in {src}'s unchanged Vault custody by reference.\n")
 
 
 def fallback_text(exam: dict) -> str:
@@ -68,6 +82,7 @@ def fill(text: str, exam: dict) -> str:
         return SECTION.sub("", text, count=1)
     v = values(exam)
     text = text.replace("\n" + CLOSE, fallback_text(exam).rstrip("\n") + "\n" + CLOSE, 1) if fallback_text(exam) else text
+    text = text.replace("\n" + CLOSE, repeated_dev_text(exam).rstrip("\n") + "\n" + CLOSE, 1) if repeated_dev_text(exam) else text
     body = text.replace(OPEN + "\n", "").replace("\n" + CLOSE, "")
     for k, x in v.items():
         body = body.replace("{{" + k + "}}", x)

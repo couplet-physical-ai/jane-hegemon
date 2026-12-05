@@ -35,8 +35,13 @@ def dyn_tids(exam: dict | None) -> list[str]:
 
 
 def is_dyn(scenario: str, exam: dict | None) -> bool:
+    if not on(exam):
+        return False
+    from stage import dyncells as DC  # noqa: PLC0415
+    if DC.is_dyn_token(scenario):
+        return True
     t = FT.tid_of(scenario)
-    return bool(t and on(exam) and t in (dynamics(exam).get("tasks") or {}))
+    return bool(t and t in (dynamics(exam).get("tasks") or {}))
 
 
 def dyn_reps(exam: dict, scenario: str) -> int:
@@ -104,7 +109,18 @@ def top_lines(rows: list[dict]) -> dict:
 def node_of(scenario: str, exam: dict | None, released: dict | None = None) -> tuple[str, str, str] | None:
     """(top-line, category, task type) of a scenario; None for a sealed token before the Vault's release."""
     if is_dyn(scenario, exam):
-        t = (dynamics(exam).get("tasks") or {})[FT.tid_of(scenario)]
+        tid = FT.tid_of(scenario)
+        if not tid:
+            # Opaque Vault dynamics token (D<lineage>-<hex>, R2-AS4): resolve via dynamics.tasks when single-task
+            # or released mapping when provided; never leak individual token/scenario ids.
+            ts = dynamics(exam).get("tasks") or {}
+            if len(ts) == 1:
+                tid = next(iter(ts))
+            elif released and scenario in released:
+                tid = FT.tid_of(str(released[scenario]))
+        if not tid or tid not in (dynamics(exam).get("tasks") or {}):
+            return None
+        t = (dynamics(exam).get("tasks") or {})[tid]
         return "DYNAMICS", str(t.get("category") or "uncategorized"), str(t.get("task_type") or "untyped")
     from stage import families as FAM  # noqa: PLC0415
     f = FAM.family_of(scenario, exam, released)
@@ -116,7 +132,67 @@ def node_of(scenario: str, exam: dict | None, released: dict | None = None) -> t
     return "STATIC", FAM.name(f), str(spec.get("task_type") or FAM.name(f))
 
 
-def summary(rows: list[dict], exam: dict | None, released: dict | None = None) -> dict:
+def sealed_dyn_completeness(rows: list[dict], expected_dyn: dict[str, int] | None,
+                            paired_rows: list[dict] | None = None) -> dict | None:
+    """R2-AS4-A1: assess completeness of sealed dynamics held-out cells against `expected_dyn`
+    (e.g. 3 opaque strata x 16 reps = 48 cells). Never aggregates a reduced-denominator headline:
+    when fewer than all expected paired cells are valid, returns `complete=False`,
+    `label="incomplete (n of 48 paired cells)"`, and `partial_mean` separately (never called K_D)."""
+    if not expected_dyn:
+        return None
+    expected_cells = sum(int(v) for v in expected_dyn.values())
+    other = paired_rows if paired_rows is not None else rows
+
+    def valid_map(rs: list[dict]) -> tuple[dict[tuple[str, int], float], list[str]]:
+        import math  # noqa: PLC0415
+        m: dict[tuple[str, int], float] = {}
+        dups: list[str] = []
+        for r in rs:
+            if r.get("part") != DK:
+                continue
+            sid = str(r.get("scenarioId", ""))
+            rep = r.get("rep", -1)
+            if sid not in expected_dyn:
+                dups.append(f"unexpected {sid}#{rep}")
+                continue
+            if isinstance(rep, bool) or not isinstance(rep, int) or rep < 0 or rep >= int(expected_dyn[sid]):
+                dups.append(f"out-of-range rep {sid}#{rep}")
+                continue
+            if (sid, rep) in m:
+                dups.append(f"duplicate {sid}#{rep}")
+                continue
+            if not r.get("valid"):
+                dups.append(f"invalid {sid}#{rep}")
+                continue
+            sc = r.get("score")
+            if isinstance(sc, bool) or not isinstance(sc, (int, float)) or not math.isfinite(float(sc)) or not (0.0 <= float(sc) <= 1.0):
+                dups.append(f"non-finite/unlawful score {sc} on {sid}#{rep}")
+                continue
+            m[(sid, rep)] = float(sc)
+        return m, dups
+
+    cm, cdups = valid_map(rows)
+    im, idups = valid_map(other)
+    paired_scores = [
+        cm[(sid, rep)]
+        for sid, reps in expected_dyn.items()
+        for rep in range(int(reps))
+        if (sid, rep) in cm and (sid, rep) in im
+    ]
+    n_valid = len(paired_scores)
+    complete = (n_valid == expected_cells) and not cdups and not idups
+    partial = _r4(sum(paired_scores) / n_valid) if n_valid else None
+    return {
+        "expected_cells": expected_cells,
+        "valid_paired_cells": n_valid,
+        "complete": complete,
+        "label": None if complete else f"incomplete ({n_valid} of {expected_cells} paired cells)",
+        "partial_mean": partial,
+    }
+
+
+def summary(rows: list[dict], exam: dict | None, released: dict | None = None,
+            expected_dyn: dict[str, int] | None = None, paired_rows: list[dict] | None = None) -> dict:
     """The arm's top-lines and one row per (top-line, category, task type): K, F, value, scenarios, valid %."""
     groups: dict[tuple, list[dict]] = {}
     for r in rows:
@@ -131,16 +207,30 @@ def summary(rows: list[dict], exam: dict | None, released: dict | None = None) -
         nodes.append({"line": line, "category": cat, "task_type": typ, "K": _r4(k), "F": _r4(f), "value": _r4(v),
                       "scenarios": len({r["scenarioId"] for r in rs}),
                       "valid_pct": round(100.0 * sum(1 for r in rs if r.get("valid")) / len(rs), 1)})
-    return {"top_lines": top_lines(rows), "nodes": nodes}
+    tl = top_lines(rows)
+    dc = sealed_dyn_completeness(rows, expected_dyn, paired_rows)
+    if dc is not None and not dc["complete"]:
+        tl = {**tl, "OVERALL": None, "DYNAMICS": None, "K_D": None}
+    out = {"top_lines": tl, "nodes": nodes}
+    if dc is not None:
+        out["sealed_dyn_completeness"] = dc
+    return out
 
 
 def _x(v) -> str:
-    return "-" if v is None else f"{v:.3f}"
+    return "N/A" if v is None else f"{v:.3f}"
 
 
-def line(s: dict, head: str = "") -> str:
+def line(s: dict, head: str = "", exam: dict | None = None) -> str:
     """One lineage.log line: the three headlines and each category / task type value."""
     t = s["top_lines"]
+    ft_lbl = " [repeated, not first-time]" if ((exam or {}).get("first_time") or {}).get("repeated_dev") else ""
     nodes = "; ".join(f"{n['line']} {n['category']} / {n['task_type']} {_x(n['value'])} ({n['scenarios']})" for n in s["nodes"])
-    return (f"{head}OVERALL {_x(t['OVERALL'])} = 1/2 STATIC {_x(t['STATIC'])} (K_S {_x(t['K_S'])}, F_S {_x(t['F_S'])}) "
+    dc = s.get("sealed_dyn_completeness")
+    if dc is not None and not dc.get("complete"):
+        lbl = dc["label"]
+        pm = f" ({dc['valid_paired_cells']}-cell value {dc['partial_mean']:.3f}; not K_D)" if dc.get("partial_mean") is not None else ""
+        return (f"{head}OVERALL {lbl}{pm} | STATIC {_x(t['STATIC'])} (K_S {_x(t['K_S'])}, F_S {_x(t['F_S'])}{ft_lbl}) "
+                f"| DYNAMICS {lbl}{pm} — final apparatus incomplete, NOT ADOPTED" + (f" | {nodes}" if nodes else ""))
+    return (f"{head}OVERALL {_x(t['OVERALL'])} = 1/2 STATIC {_x(t['STATIC'])} (K_S {_x(t['K_S'])}, F_S {_x(t['F_S'])}{ft_lbl}) "
             f"+ 1/2 DYNAMICS {_x(t['DYNAMICS'])} (K_D {_x(t['K_D'])})" + (f" | {nodes}" if nodes else ""))

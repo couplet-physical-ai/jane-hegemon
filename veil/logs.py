@@ -49,8 +49,10 @@ KEY_RENAME = {"episodes": "shifts", "episode": "shift", "n_episodes": "n_shifts"
 DROP_KEYS = frozenset(LEAK_KEYS | {"source", "usage", "hand_box", "t_submit", "jpg", "server_env", "params",
                                    "cond", "seed_kind", "split", "phase", "scenario", "profile", "cell_seed", "box",
                                    "host", "gpu", "harness_commit", "repo_commit", "stage_usd", "spec"})
-TRAIN_RANGE = (940000, 940999)       # the train pool; anything else is refused (pack/CONTRACT.md)
+TRAIN_RANGE = (940000, 940999)       # the static train pool (pack/CONTRACT.md)
+TRAIN_EXTRA_RANGES = ((941000, 941999),)   # L14 Gate 3 (R2-FA2-B): dedicated dynamics practice train page
 TRAIN_MIN_DEFAULT = 940100           # lineage 1 day shifts
+DYN_ORDER_FIELDS = ("work_order", "action_latency_ms", "outcome", "run_score", "frames")   # R2-FA2 §4 fixed allowlist
 
 
 class SplitError(VeilError):
@@ -321,28 +323,97 @@ def load_shift(d: Path) -> Shift | None:
         except ValueError:
             spec = {}
     floor = spec.get("floor") or r.get("floor") or {}
-    seed = floor.get("cell_seed", r.get("seed"))
-    scen = floor.get("scenario") or r.get("scenario")
+    jh = spec.get("jh") or {}
+    dyn_p = (spec.get("params") or {}).get("dyn") or {}
+    seed = floor.get("cell_seed", jh.get("seed", r.get("seed", dyn_p.get("seed"))))
+    scen = floor.get("scenario") or jh.get("scenario") or spec.get("scenario") or r.get("scenario")
     if not scen:
-        cond = str(r.get("condition") or "nominal")
-        scen = f"{r.get('task', 'P4a')}/{cond}"
+        if dyn_p.get("tid") and dyn_p.get("condition") and dyn_p.get("profile"):
+            scen = f"{dyn_p['tid']}/{dyn_p['condition']}/{dyn_p['profile']}"
+        else:
+            cond = str(r.get("condition") or "nominal")
+            scen = f"{r.get('task', 'P4a')}/{cond}"
     if seed is None:
         return None
-    return Shift(d, r, spec, str(scen), int(seed), floor.get("rep"))
+    rep = floor.get("rep") if floor.get("rep") is not None else jh.get("rep", dyn_p.get("rep"))
+    return Shift(d, r, spec, str(scen), int(seed), rep)
+
+
+def is_dyn_shift(s: Shift) -> bool:
+    """True when a pulled shift dir is a dynamics episode (kind 'dynamics' or result.dyn dict)."""
+    return str(s.spec.get("kind") or "") == "dynamics" or isinstance(s.result.get("dyn"), dict)
 
 
 def check_train(s: Shift, train_min: int = TRAIN_MIN_DEFAULT) -> None:
     """Fail closed on anything that is not a train-pool shift."""
     lo, hi = TRAIN_RANGE
-    if not (max(lo, int(train_min)) <= s.seed <= hi):
+    in_base = max(lo, int(train_min)) <= s.seed <= hi
+    in_dyn_extra = is_dyn_shift(s) and any(a <= s.seed <= b for a, b in TRAIN_EXTRA_RANGES)
+    if not (in_base or in_dyn_extra):
         raise SplitError(f"shift {s.dir.name}: not a train shift (seed outside the train pool)")
     floor = (s.spec.get("floor") or {})
+    jh = (s.spec.get("jh") or {})
     if floor.get("split") not in (None, "train"):
         raise SplitError(f"shift {s.dir.name}: split {floor.get('split')!r} never reaches the night")
+    if jh.get("split") not in (None, "train"):
+        raise SplitError(f"shift {s.dir.name}: split {jh.get('split')!r} never reaches the night")
     low = str(s.dir).lower()
     for bad in ("heldout", "held-out", "holdout", "/dev-", "/dev/", "/guard", "learning/chaos", "/results/"):
         if bad in low:
             raise SplitError(f"shift dir {s.dir} is not train material")
+
+
+def _dyn_latency_ms(s: Shift) -> int:
+    """Veiled action-latency setting in milliseconds (public runtime config only, never task id or judge internals)."""
+    dyn_p = (s.spec.get("params") or {}).get("dyn") or {}
+    lat = dyn_p.get("latency_s")
+    if lat is not None:
+        return round(float(lat) * 1000)
+    parts = s.scenario.split("/")
+    cond = parts[1] if len(parts) > 1 else "nominal"
+    return {"v:lat0": 0, "nominal": 10, "v:lat20": 20}.get(cond, 10)
+
+
+def _one_dyn_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: VeilWriter, rel: str,
+                   max_frames: int) -> dict:
+    """Veil one dynamics practice shift (R2-FA2 §4 fixed allowlist): ONLY work_order, action_latency_ms, outcome,
+    run_score, and stripped camera frames. Never copies raw episode.log, att*.json.gz, arm/*.npz, rows.jsonl,
+    judge internals, or ball ground truth."""
+    r = s.result
+    d = r.get("dyn") if isinstance(r.get("dyn"), dict) else {}
+    raw_score = r.get("score") if r.get("score") is not None else d.get("run_score")
+    run_score = round(float(raw_score), 4) if raw_score is not None else 0.0
+    out = "passed" if bool(r.get("success")) else "failed"
+    lat_ms = _dyn_latency_ms(s)
+    frames: list[str] = []
+    for fdir_name in ("dyn_frames", "crystal_frames"):
+        fd = s.dir / fdir_name
+        if fd.is_dir():
+            per_att: Counter = Counter()
+            for p in sorted(fd.glob("*.jpg"))[:max_frames]:
+                if len(frames) >= max_frames:
+                    break
+                m_att = re.match(r"^a(\d+)_", p.name)
+                att_idx = int(m_att.group(1)) if m_att else 0
+                f_idx = per_att[att_idx]
+                per_att[att_idx] += 1
+                dst_name = f"a{att_idx}_{f_idx}.jpg"
+                if w.jpeg(f"{rel}/frames/{dst_name}", p.read_bytes()) is not None:
+                    frames.append(f"frames/{dst_name}")
+    order = {
+        "work_order": name,
+        "action_latency_ms": lat_ms,
+        "outcome": out,
+        "run_score": run_score,
+        "frames": frames,
+    }
+    assert tuple(order.keys()) == DYN_ORDER_FIELDS
+    w.json(f"{rel}/order.json", order)
+    t_end = float(r.get("wall_s") or 0.0)
+    return {"wo": wo, "name": name, "cell": s.cell, "key": s.key, "outcome": out, "bench": bench,
+            "date": clock.start.date().isoformat(), "start": clock.at(0), "end": clock.at(t_end),
+            "attempts": 0, "questions": {}, "dir": str(s.dir), "kind": "dynamics",
+            "action_latency_ms": lat_ms, "run_score": run_score, "frames": len(frames)}
 
 
 def outcome(r: dict) -> str:
@@ -574,6 +645,8 @@ def _reflex_record(v, rename: str | None = None):
 
 def _one_shift(s: Shift, name: str, wo: str, bench: int, clock: ShiftClock, w: VeilWriter, rel: str, lab: str,
                max_frames: int, all_rows: list, reflex_key: str | None = None) -> dict:
+    if is_dyn_shift(s):
+        return _one_dyn_shift(s, name, wo, bench, clock, w, rel, max_frames)
     r = s.result
     hr = r.get("hook_results") or {}
     h = hr.get("crystal") or hr.get("jev") or {}
@@ -741,8 +814,16 @@ def index(orders: list[dict], day: dt.date) -> str:
             for by, n in d.items():
                 q[by] += n
         le = o.get("library_errors")
-        L.append(f"| {o['name']} | {o['bench']} | {o['start']} | {o['end']} | {o['outcome']} | {o['attempts']} | "
-                 + ", ".join(f"{k} {v}" for k, v in sorted(q.items())) + " |"
+        if o.get("kind") == "dynamics":
+            outcome_cell = f"{o['outcome']} (score {o['run_score']:g})"
+            att_cell = "-"
+            q_cell = f"roll-stop ({o['action_latency_ms']}ms latency)"
+        else:
+            outcome_cell = o["outcome"]
+            att_cell = str(o["attempts"])
+            q_cell = ", ".join(f"{k} {v}" for k, v in sorted(q.items()))
+        L.append(f"| {o['name']} | {o['bench']} | {o['start']} | {o['end']} | {outcome_cell} | {att_cell} | "
+                 + q_cell + " |"
                  + ((f" {le['total']} |" if le is not None else " - |") if errs else ""))
     return "\n".join(L) + "\n"
 
@@ -788,8 +869,13 @@ def digest(orders: list[dict], rows: list[dict], day: dt.date) -> str:
             mon[(r.get("kind"), r.get("who"), r.get("choice") or ("hand" if (r.get("hand") or 0) >= 0.65 else "clear"))] += 1
     L += ["", "## Watching the work area: kind, who, answer", ""]
     L += [f"- {k} / {by} / {ans}: {n}" for (k, by, ans), n in sorted(mon.items(), key=lambda x: tuple(map(str, x[0])))]
-    bad = [o for o in orders if o["outcome"] != "done"]
+    bad = [o for o in orders if o.get("kind") != "dynamics" and o["outcome"] != "done"]
     if bad:
         L += ["", "## Orders not done or with a disturbed station", ""]
         L += [f"- {o['name']} ({o['outcome']}), {o['attempts']} attempt(s)" for o in sorted(bad, key=lambda o: o["name"])]
+    dyn_orders = [o for o in orders if o.get("kind") == "dynamics"]
+    if dyn_orders:
+        L += ["", "## Roll-stop practice orders", ""]
+        L += [f"- {o['name']} ({o['action_latency_ms']}ms latency): {o['outcome']}, run score {o['run_score']:g}"
+              for o in sorted(dyn_orders, key=lambda o: o["name"])]
     return "\n".join(L) + "\n"

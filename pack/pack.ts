@@ -24,8 +24,8 @@ import { assertDomainFiles, examDigest, examLeaks } from "../../hegemon/core/fai
 import type { CandidateRef, Domain, DossierContext, DraftedCandidate, EvaluateRequest, Files, GateContext, Pack, PromotionRule, RunScore } from "../../hegemon/core/pack.ts";
 import { timeBudgetDossier, timePlanProblems } from "./timebudget.ts";
 import { tidOf } from "./tid.ts";
-import { type DynamicsKey, dynOn, dynParts, dynReps, dynRuns, dynScenarios, isDynScenario, partVoid, plannedByPart, staticNodeOf, staticView,
-  topLineGate, topLineGuard, topLineReport, topLineTagged, type TopLineTols, topLineTols } from "./toplines.ts";
+import { type DynamicsKey, dynOn, dynParts, dynReps, dynRuns, dynScenarios, isDynScenario, isDynToken, partVoid, plannedByPart, staticNodeOf, staticView,
+  topLineGate, topLineGuard, topLineReport, topLineTagged, type TopLineTols, topLineTols, validatePairedManifest } from "./toplines.ts";
 import { F_MISSES_MAX, F_NEED_MESSAGE, fTarget, firstTimeDossier } from "./fsteer.ts";
 import { type Era2Exam, era2Dossier } from "./families.ts";
 import { championOf, championRepeatSwitch, devStarted, pairingDossier, pairingLines, pairingReport, repeatTag, writePairing } from "./pairing.ts";
@@ -501,14 +501,89 @@ const readTokens = (file: string | undefined): string[] => {
     ? (JSON.parse(readFileSync(tokensPath, "utf8")) as { tokens: string[] }).tokens : [];
 };
 
+const readTokensMeta = (file: string | undefined): { tokens: string[]; reps?: number } | null => {
+  const tokensPath = file ? resolve(REPO, file) : "";
+  return tokensPath && existsSync(tokensPath) && statSync(tokensPath).isFile()
+    ? (JSON.parse(readFileSync(tokensPath, "utf8")) as { tokens: string[]; reps?: number }) : null;
+};
+
+const DYN_TOKEN_RE = /^D[A-Za-z0-9-]+-[0-9a-f]{8}$/;
+const EXPECTED_DYN_STRATA = 3;
+const EXPECTED_DYN_REPS = 16;
+
+/** R2-AS4 (Gate 6 #2): strict registered 3x16 public dynamics held-out manifest `{opaqueToken: 16}`.
+ * - Absent on exams WITHOUT sealed dynamics configured (`!heldout_tokens_file && !JH_DYN_HELDOUT_TOKENS && !heldout_draw`):
+ *   returns `undefined` (L1-L13 legacy behavior 100% unchanged).
+ * - Configured on L14+ (when `heldout_tokens_file` or `JH_DYN_HELDOUT_TOKENS` is set, or `heldout_draw: true`
+ *   with a non-empty tokens path): FAILS CLOSED (throws Error) on missing/empty/unreadable/malformed file,
+ *   non-3 stratum count, duplicate or invalid opaque tokens, or `reps !== 16`! Never silently downgrades. */
+export function dynHeldoutManifest(exam: Pick<ExamFile, "dynamics">): Record<string, number> | undefined {
+  const configuredFile = process.env.JH_DYN_HELDOUT_TOKENS ?? exam.dynamics?.heldout_tokens_file;
+  const hasDrawFlag = Boolean((exam.dynamics as { heldout_draw?: boolean } | undefined)?.heldout_draw);
+  if (!configuredFile) {
+    if (hasDrawFlag) {
+      throw new Error("dynHeldoutManifest: dynamics.heldout_draw is enabled but dynamics.heldout_tokens_file is missing/empty (fail-closed)");
+    }
+    return undefined;
+  }
+  const tokensPath = resolve(REPO, configuredFile);
+  if (!existsSync(tokensPath) || !statSync(tokensPath).isFile()) {
+    throw new Error(`dynHeldoutManifest: configured dynamics held-out manifest file is missing or unreadable: ${tokensPath} (fail-closed)`);
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(tokensPath, "utf8"));
+  } catch (err) {
+    throw new Error(`dynHeldoutManifest: malformed JSON in ${tokensPath}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`dynHeldoutManifest: ${tokensPath} must be a JSON object (fail-closed)`);
+  }
+  const meta = raw as { tokens?: unknown; reps?: unknown; strata_count?: unknown; n_cells?: unknown };
+  if (!Array.isArray(meta.tokens) || meta.tokens.length === 0) {
+    throw new Error(`dynHeldoutManifest: ${tokensPath} has missing or empty tokens array (fail-closed)`);
+  }
+  if (meta.tokens.length !== EXPECTED_DYN_STRATA) {
+    throw new Error(`dynHeldoutManifest: ${tokensPath} must register exactly ${EXPECTED_DYN_STRATA} opaque strata (got ${meta.tokens.length})`);
+  }
+  const tokens: string[] = [];
+  for (const t of meta.tokens) {
+    if (typeof t !== "string" || !DYN_TOKEN_RE.test(t)) {
+      throw new Error(`dynHeldoutManifest: invalid opaque dynamics token ${JSON.stringify(t)} in ${tokensPath}`);
+    }
+    tokens.push(t);
+  }
+  if (new Set(tokens).size !== EXPECTED_DYN_STRATA) {
+    throw new Error(`dynHeldoutManifest: duplicate opaque dynamics tokens in ${tokensPath} (must have ${EXPECTED_DYN_STRATA} distinct tokens)`);
+  }
+  if (typeof meta.reps !== "number" || !Number.isInteger(meta.reps) || meta.reps !== EXPECTED_DYN_REPS) {
+    throw new Error(`dynHeldoutManifest: ${tokensPath} must register exact reps=${EXPECTED_DYN_REPS} (got ${JSON.stringify(meta.reps)})`);
+  }
+  if (meta.strata_count !== undefined && meta.strata_count !== EXPECTED_DYN_STRATA) {
+    throw new Error(`dynHeldoutManifest: ${tokensPath} strata_count=${JSON.stringify(meta.strata_count)} != ${EXPECTED_DYN_STRATA}`);
+  }
+  if (meta.n_cells !== undefined && meta.n_cells !== EXPECTED_DYN_STRATA * EXPECTED_DYN_REPS) {
+    throw new Error(`dynHeldoutManifest: ${tokensPath} n_cells=${JSON.stringify(meta.n_cells)} != ${EXPECTED_DYN_STRATA * EXPECTED_DYN_REPS}`);
+  }
+  if (exam.dynamics?.heldout_reps !== undefined && exam.dynamics.heldout_reps !== EXPECTED_DYN_REPS) {
+    throw new Error(`dynHeldoutManifest: exam dynamics.heldout_reps=${exam.dynamics.heldout_reps} != ${EXPECTED_DYN_REPS}`);
+  }
+  return Object.fromEntries(tokens.map((t) => [t, EXPECTED_DYN_REPS]));
+}
+
 /** The core's exam. With `dynamics` tasks (L13) the dynamics dev / guard scenarios join the static exam and the expected
- * dev count; without the key it is buildStaticExam exactly (the very object). */
+ * dev count; with `dynamics.heldout_tokens_file` (R2-AS4) the opaque dynamics stratum tokens also join `exam.heldout`
+ * (3 strata x 16 reps = 48 cells). Without the key it is buildStaticExam exactly (the very object). */
 export function buildExam(exam: ExamFile) {
   const x = buildStaticExam(exam);
   if (!dynOn(exam)) return x;
   const dd = dynScenarios(exam, "dev"), dg = dynScenarios(exam, "guard");
+  const dynManifest = dynHeldoutManifest(exam);
+  const dh = dynManifest ? Object.keys(dynManifest) : [];
   const base = x.expected?.dev ?? x.dev.reduce((n, s) => n + devRepsOf(exam, s), 0);
-  return { ...x, dev: [...x.dev, ...dd], guard: [...x.guard, ...dg],
+  const heldout = dh.length ? [...x.heldout, ...dh] : x.heldout;
+  return { ...x, dev: [...x.dev, ...dd], guard: [...x.guard, ...dg], heldout,
+    ...(dynManifest ? { strictHeldoutParts: { dyn_known: dynManifest } } : {}),
     expected: { ...(x.expected ?? {}), dev: base + dd.reduce((n, s) => n + devRepsOf(exam, s), 0) } };
 }
 
@@ -730,7 +805,7 @@ export function championDirOf(runDir: string, gen: number): string {
 }
 
 export interface TopLineGateOpts { rule: PromotionRule; tols: TopLineTols; dynRegression?: RegressionGate;
-  planned?: Record<string, string[]> }
+  planned?: Record<string, string[]>; expectedHeldoutDyn?: Record<string, number> }
 
 export function janeGate(cand: RunScore[], inc: RunScore[], context: Pick<GateContext, "split" | "phase">,
   opts: { regression?: RegressionGate; ftL2On?: FtL2OnGate; topLines?: TopLineGateOpts } = {}): string[] {
@@ -751,7 +826,7 @@ export function janeGate(cand: RunScore[], inc: RunScore[], context: Pick<GateCo
       }
     }
     const rule = (context as Partial<GateContext>).rule ?? topLines.rule;   // the core's rule when it asks
-    reasons.push(...topLineGate(cand, inc, rule, topLines.tols, context.split));
+    reasons.push(...topLineGate(cand, inc, rule, topLines.tols, context.split, topLines.expectedHeldoutDyn));
     return reasons;
   }
   // D44: with parts, every existing secondary gate is on the known part; the first-time part has the L2-on drop and
@@ -3987,6 +4062,7 @@ export default function janePack(): Pack {
   // L13 (Amendment 8, P-14; toplines.ts): the per-top-line gates and the per-part void. Without exam dynamics: undefined
   const topLines: TopLineGateOpts | undefined = dynOn(examFile) ? { rule: promotion as unknown as PromotionRule,
     tols: topLineTols(examFile) as TopLineTols, dynRegression: dynRegressionGateFor(examFile),
+    expectedHeldoutDyn: dynHeldoutManifest(examFile),
     // the P-14 denominator is the exam's dev list; under a rehearsal cap or a scoring plan's cuts it is not known here
     ...(process.env.JH_REHEARSE_CAP || plan?.cuts ? {} : { planned: plannedByPart(exam.dev, examFile,
       (s) => (tidOf(s) ? !((tidOf(s) as string) in (examFile.graduated?.tasks ?? {})) : isFtScenario(s))) }) } : undefined;

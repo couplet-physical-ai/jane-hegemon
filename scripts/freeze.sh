@@ -60,26 +60,48 @@ fi
 #     held-out packages leave this checkout (git rm) and so every box bundle. Needs the core's rule.parts (hegemon #14).
 #     D72: with `first_time.sealed_carry` (the driver's 3-task fallback) the Vault reads the previous lineage's carried
 #     tasks from its sealed blob and holds them out first; that lineage's ft digest records the carry (committed below).
+#     R2-AS1 rev 2: when `static_heldout_ref` is set, static & first-time held-out custody stays untouched in the
+#     referenced lineage (0 redraws, 0 ACL changes, 0 custody transfer); verified read-only via stage.neverheld + vault verify.
 FT=$(timeout 30 python3 -c "import json, os; print(1 if (json.load(open(os.environ['JH_EXAM'])).get('first_time') or {}).get('tasks') else 0)")
 FT_SC=$(timeout 30 python3 -c "import json, os; print(((json.load(open(os.environ['JH_EXAM'])).get('first_time') or {}).get('sealed_carry') or {}).get('lineage') or '')")
+STATIC_REF=$(timeout 30 python3 -c "import json, os; r = json.load(open(os.environ['JH_EXAM'])).get('static_heldout_ref') or {}; print(r.get('lineage') or '')")
+DYN_HELD=$(timeout 30 python3 -c "import json, os; d = json.load(open(os.environ['JH_EXAM'])).get('dynamics') or {}; print(1 if d.get('tasks') and d.get('heldout_draw') else 0)")
+GLOBAL_SC=$(timeout 30 python3 -c "import json, os; print(1 if json.load(open(os.environ['JH_EXAM'])).get('global_seed_check') else 0)")
+# R2-AS1 rev 2 / R2-AS4 fail-closed freeze guard (Gate 7 Rev 3.1 Hold B): lineage >= 14 MUST set both
+# `static_heldout_ref.lineage` (reusing L13's unopened static/FT custody without burning a new L14 static
+# Vault ledger entry) AND `dynamics.heldout_draw: true` (3x16 sealed dynamics + strictHeldoutParts),
+# checked BEFORE any Vault command runs!
+if [ "$N" -ge 14 ]; then
+  if [ -z "$STATIC_REF" ]; then
+    echo "refusing: lineage $N >= 14 requires static_heldout_ref.lineage on $EXAM before any Vault call (R2-AS1 rev 2)" >&2; exit 2
+  fi
+  if [ "$DYN_HELD" != 1 ]; then
+    echo "refusing: lineage $N >= 14 requires dynamics.heldout_draw=true on $EXAM before any Vault call (R2-AS4)" >&2; exit 2
+  fi
+fi
 if [ "$FT" = 1 ]; then
   grep -q "export function partsGate" "$CORE_DIR/core/stats.ts" \
     || { echo "refusing: the exam has first_time but the hegemon core at $CORE_DIR has no rule.parts (pull it to d1fe296+)" >&2; exit 2; }
-  if [ ! -f "vault/digests/lineage-$N.ft.json" ]; then
-    FT_ALL=$(timeout 30 python3 -c "import json, os; print(' '.join(sorted(json.load(open(os.environ['JH_EXAM']))['first_time']['tasks'])))")
-    timeout 900 python3 -m vault ft-draw --lineage "$N" --exam "$JH_EXAM" --tasks-dir tasks
-    FT_DEV=$(timeout 30 python3 -c "import json, os; print(' '.join(json.load(open(os.environ['JH_EXAM']))['first_time']['dev']))")
-    for t in $FT_ALL; do
-      case " $FT_DEV " in *" $t "*) ;; *) git rm -rq --ignore-unmatch "tasks/$t"; rm -rf "tasks/$t" ;; esac
-    done
+  if [ -n "$STATIC_REF" ]; then
+    # R2-AS1 rev 2: static & first-time held-out remain unopened in referenced lineage's unchanged Vault custody.
+    timeout 300 python3 -m vault ft-verify --lineage "$STATIC_REF"
+  else
+    if [ ! -f "vault/digests/lineage-$N.ft.json" ]; then
+      FT_ALL=$(timeout 30 python3 -c "import json, os; print(' '.join(sorted(json.load(open(os.environ['JH_EXAM']))['first_time']['tasks'])))")
+      timeout 900 python3 -m vault ft-draw --lineage "$N" --exam "$JH_EXAM" --tasks-dir tasks
+      FT_DEV=$(timeout 30 python3 -c "import json, os; print(' '.join(json.load(open(os.environ['JH_EXAM']))['first_time']['dev']))")
+      for t in $FT_ALL; do
+        case " $FT_DEV " in *" $t "*) ;; *) git rm -rq --ignore-unmatch "tasks/$t"; rm -rf "tasks/$t" ;; esac
+      done
+    fi
+    # D60: a held-out task's diversity-ledger entry lives only in the sealed supplement. With the packages gone, every
+    # public entry without a package moves there (and a sealed entry whose package came back moves back); counts only.
+    # Staged here so the move lands in the "Vault digest" commit below. The ledger is not a frozen path or an
+    # instrument file (the digest does not read it); the move still happens before the digest is computed.
+    timeout 120 python3 -m tasks.diversity reseal || { echo "refusing: diversity-ledger reseal failed" >&2; exit 2; }
+    git add tasks/diversity-ledger.json
+    timeout 300 python3 -m vault ft-verify --lineage "$N"
   fi
-  # D60: a held-out task's diversity-ledger entry lives only in the sealed supplement. With the packages gone, every
-  # public entry without a package moves there (and a sealed entry whose package came back moves back); counts only.
-  # Staged here so the move lands in the "Vault digest" commit below. The ledger is not a frozen path or an
-  # instrument file (the digest does not read it); the move still happens before the digest is computed.
-  timeout 120 python3 -m tasks.diversity reseal || { echo "refusing: diversity-ledger reseal failed" >&2; exit 2; }
-  git add tasks/diversity-ledger.json
-  timeout 300 python3 -m vault ft-verify --lineage "$N"
   timeout 30 python3 -c "
 import json, os; b = json.load(open(os.environ['JH_EXAM']))['first_time']; p = b['plan']
 print(f\"first-time plan, lineage $N: {len(b['dev'])} dev task(s), {b['split_draw']['heldout']} held-out (sealed); R {p['R']}; \"
@@ -94,37 +116,52 @@ fi
 #    draw and before the digest: an overlap fails the freeze (the driver: BLOCKED).
 SEEDCHECK=$(timeout 30 python3 -c "import json, os; print(1 if json.load(open(os.environ['JH_EXAM'])).get('seed_check') else 0)")
 SEEDS=$JH_ROOT/seeds
+if [ "$GLOBAL_SC" = 1 ] && [ "$SEEDCHECK" != 1 ]; then
+  echo "refusing: global_seed_check requires seed_check: true (R2-AS1 rev 2 fail-closed)" >&2; exit 3
+fi
 if [ "$SEEDCHECK" = 1 ]; then
   mkdir -p "$SEEDS"
+  SC_EXTRA=(); [ "$GLOBAL_SC" = 1 ] && SC_EXTRA=(--global-inventory --require-seed-check)
   # one read per source plus the per-source cache of ended lineage dirs ($SEEDS/cache; fill it before the gap with
   # `python3 -m stage.seedcheck --warm-cache --max-mb-s 12`); it prints "N of M sources from the cache" and its elapsed
   # seconds, and refuses on its own (exit 3, "out of time") at 1740 s, before the 1800 s timeout. The driver bounds the
   # whole freeze at 2400 s (scripts/lineages.py freeze(): self.sh(cmd, 2400)): that is the real cap.
   timeout 1800 python3 -m stage.seedcheck --exam "$JH_EXAM" --lineage "$N" --root "$JH_ROOT" --used-out "$SEEDS/used.json" \
-      --against-out "$SEEDS/against-lineage-$N.json" --new-out "$SEEDS/new-lineage-$N.json" --deadline-s 1740 \
+      --against-out "$SEEDS/against-lineage-$N.json" --new-out "$SEEDS/new-lineage-$N.json" --deadline-s 1740 "${SC_EXTRA[@]}" \
     || { echo "refusing: seed overlap or seed-check failure (stage/seedcheck.py); lineage $N is not frozen" >&2; exit 3; }
   timeout 300 python3 -m vault check-overlap --lineage "$N" --scope ledger --against "$SEEDS/new-lineage-$N.json" \
     || { echo "refusing: the Vault's seed ledger overlaps lineage $N's dev/guard seeds (or could not be read)" >&2; exit 3; }
 fi
 
 # 1. held-out: the dev scenario list, drawn fresh by the Vault (opaque tokens); with the seed check the draw also avoids
-#    every seed used outside the Vault and this lineage's own dev/guard seeds
-if [ ! -f "vault/digests/lineage-$N.json" ]; then
-  scen=$(mktemp)
-  timeout 30 python3 -c "
+#    every seed used outside the Vault and this lineage's own dev/guard seeds.
+#    R2-AS1 rev 2: when static_heldout_ref is set, verify the referenced lineage's static blob read-only without redrawing
+#    or touching its digest/tokens/ACLs, and initialize lineage-N.ref.json for L14 rule registration & release tracking.
+STATIC_LIN="${STATIC_REF:-$N}"
+if [ -n "$STATIC_REF" ]; then
+  timeout 300 python3 -m vault verify --lineage "$STATIC_REF"
+  if [ ! -f "vault/digests/lineage-$N.ref.json" ]; then
+    FT_FLAG=(); [ "$FT" != 1 ] && FT_FLAG=(--no-first-time)
+    timeout 60 python3 -m vault ref-init --lineage "$N" --from-lineage "$STATIC_REF" "${FT_FLAG[@]}"
+  fi
+  TOK="vault/digests/lineage-$STATIC_REF.tokens.json"
+else
+  if [ ! -f "vault/digests/lineage-$N.json" ]; then
+    scen=$(mktemp)
+    timeout 30 python3 -c "
 import json, os; e=json.load(open(os.environ['JH_EXAM']))
 print('\n'.join(f\"{e['task']}/{c}/{p}\" for c in e['conditions'] for p in e['profiles']))" > "$scen"
-  AVOID=(); [ "$SEEDCHECK" = 1 ] && AVOID=(--avoid "$SEEDS/against-lineage-$N.json")
-  timeout 900 python3 -m vault draw --lineage "$N" --scenarios "$scen" --reps "$(python3 -c "import json, os;print(json.load(open(os.environ['JH_EXAM']))['reps'])")" "${AVOID[@]}"
-  rm -f "$scen"
-fi
-timeout 300 python3 -m vault verify --lineage "$N"
-if [ "$SEEDCHECK" = 1 ]; then
-  timeout 300 python3 -m vault check-overlap --lineage "$N" --against "$SEEDS/against-lineage-$N.json" \
-    || { echo "refusing: lineage $N's held-out seeds overlap a used seed (Vault check-overlap)" >&2; exit 3; }
-fi
-TOK=vault/digests/lineage-$N.tokens.json
-python3 - "$N" <<'EOF'
+    AVOID=(); [ "$SEEDCHECK" = 1 ] && AVOID=(--avoid "$SEEDS/against-lineage-$N.json")
+    timeout 900 python3 -m vault draw --lineage "$N" --scenarios "$scen" --reps "$(python3 -c "import json, os;print(json.load(open(os.environ['JH_EXAM']))['reps'])")" "${AVOID[@]}"
+    rm -f "$scen"
+  fi
+  timeout 300 python3 -m vault verify --lineage "$N"
+  if [ "$SEEDCHECK" = 1 ]; then
+    timeout 300 python3 -m vault check-overlap --lineage "$N" --against "$SEEDS/against-lineage-$N.json" \
+      || { echo "refusing: lineage $N's held-out seeds overlap a used seed (Vault check-overlap)" >&2; exit 3; }
+  fi
+  TOK=vault/digests/lineage-$N.tokens.json
+  python3 - "$N" <<'EOF'
 import json, sys
 import os
 n = sys.argv[1]; p = os.environ['JH_EXAM']; e = json.load(open(p))
@@ -133,6 +170,17 @@ if e.get('heldout_tokens_file') != want:
     e['heldout_tokens_file'] = want
     open(p, 'w').write(json.dumps(e, indent=1) + "\n")
 EOF
+fi
+
+# 1b. R2-AS4: separately Vault-drawn sealed known-dynamics block (3 strata x 16 seeds = 48 cells), leaving static untouched
+if [ "$DYN_HELD" = 1 ]; then
+  if [ ! -f "vault/digests/lineage-$N.dyn.json" ]; then
+    [ "$SEEDCHECK" = 1 ] || { echo "refusing: dyn-draw requires seed_check: true and --avoid inventory" >&2; exit 3; }
+    DYN_REPS=$(timeout 30 python3 -c "import json, os; print(int((json.load(open(os.environ['JH_EXAM'])).get('dynamics') or {}).get('heldout_reps') or 16))")
+    timeout 900 python3 -m vault dyn-draw --lineage "$N" --exam "$JH_EXAM" --reps "$DYN_REPS" --avoid "$SEEDS/against-lineage-$N.json"
+  fi
+  timeout 300 python3 -m vault dyn-verify --lineage "$N"
+fi
 
 # push HEAD to main; a racing pusher (another worker) is rebased under our freeze commit (vault/, lineages/, the exam)
 push() {
@@ -147,14 +195,19 @@ digest() { timeout 120 node "$CORE_DIR/core/cli.ts" domains --pack pack | sed -n
 # 2. exam digest (splits + reps + instrument files + frozen paths, including the lab tree)
 DIGEST=$(digest)
 [ -n "$DIGEST" ] || { echo "no exam digest" >&2; exit 1; }
-VD=$(python3 -c "import json;d=json.load(open('vault/digests/lineage-$N.json'));print(d.get('plaintext_sha256','')[:16]+'/'+d.get('ciphertext_sha256','')[:16])")
+VD=$(python3 -c "import json;d=json.load(open('vault/digests/lineage-$STATIC_LIN.json'));print(d.get('plaintext_sha256','')[:16]+'/'+d.get('ciphertext_sha256','')[:16])")
 NT=$(python3 -c "import json;print(len(json.load(open('$TOK'))['tokens']))")
 REPS=$(python3 -c "import json;print(json.load(open('$TOK'))['reps'])")
 
 # 3. commit the digest files first so the rule can name the commit they are in
-git add vault/digests/lineage-$N.json "$TOK" vault/digests/lineage-$N.log.jsonl "$EXAM" 2>/dev/null || true
-[ "$FT" = 1 ] && { git add vault/digests/lineage-$N.ft.json vault/digests/lineage-$N.ft-tokens.json 2>/dev/null || true; }
-[ "$FT" = 1 ] && [ -n "$FT_SC" ] && { git add "vault/digests/lineage-$FT_SC.ft.json" 2>/dev/null || true; }
+if [ -z "$STATIC_REF" ]; then
+  git add vault/digests/lineage-$N.json "$TOK" vault/digests/lineage-$N.log.jsonl "$EXAM" 2>/dev/null || true
+  [ "$FT" = 1 ] && { git add vault/digests/lineage-$N.ft.json vault/digests/lineage-$N.ft-tokens.json 2>/dev/null || true; }
+  [ "$FT" = 1 ] && [ -n "$FT_SC" ] && { git add "vault/digests/lineage-$FT_SC.ft.json" 2>/dev/null || true; }
+else
+  git add "$EXAM" vault/digests/lineage-$N.ref.json vault/digests/lineage-$N.log.jsonl 2>/dev/null || true
+fi
+[ "$DYN_HELD" = 1 ] && { git add vault/digests/lineage-$N.dyn.json vault/digests/lineage-$N.dyn-tokens.json 2>/dev/null || true; }
 git diff --cached --quiet || { git commit -qm "lineage $N: Vault digest ($NT held-out tokens x $REPS), exam $DIGEST"; push || { echo "push failed" >&2; exit 1; }; }
 # D60 post-check: no public diversity-ledger entry without its package (= a held-out entry left public), also after a
 # rebase over someone else's push
@@ -188,19 +241,47 @@ open(p, "w").write(t)' "$RUN/ADOPTION-RULE.md.tmp"
   mv "$RUN/ADOPTION-RULE.md.tmp" "$RUN/ADOPTION-RULE.md"
 fi
 # registered exactly once; a crash between writing and registering must not leave the rule unregistered
-if ! timeout 30 python3 -c '
+if [ -n "$STATIC_REF" ]; then
+  if ! timeout 30 python3 -c '
+import hashlib, json, os, sys
+n, run = sys.argv[1], os.path.realpath(sys.argv[2])
+d = json.load(open(f"vault/digests/lineage-{n}.ref.json"))
+sha = hashlib.sha256(open(f"{run}/ADOPTION-RULE.md", "rb").read()).hexdigest()
+sys.exit(0 if any(r.get("sha256") == sha and os.path.realpath(r.get("run", "")) == run
+                  for r in d.get("rule_registrations") or []) else 1)' "$N" "$RUN"; then
+    timeout 300 python3 -m vault ref-register-rule --lineage "$N" --rule "$RUN/ADOPTION-RULE.md"
+  fi
+  if [ "$DYN_HELD" = 1 ]; then
+    if ! timeout 30 python3 -c '
+import hashlib, json, os, sys
+n, run = sys.argv[1], os.path.realpath(sys.argv[2])
+d = json.load(open(f"vault/digests/lineage-{n}.dyn.json"))
+sha = hashlib.sha256(open(f"{run}/ADOPTION-RULE.md", "rb").read()).hexdigest()
+sys.exit(0 if any(r.get("sha256") == sha and os.path.realpath(r.get("run", "")) == run
+                  for r in d.get("rule_registrations") or []) else 1)' "$N" "$RUN"; then
+      timeout 300 python3 -m vault dyn-register-rule --lineage "$N" --rule "$RUN/ADOPTION-RULE.md"
+    fi
+  fi
+else
+  if ! timeout 30 python3 -c '
 import hashlib, json, os, sys
 n, run = sys.argv[1], os.path.realpath(sys.argv[2])
 d = json.load(open(f"vault/digests/lineage-{n}.json"))
 sha = hashlib.sha256(open(f"{run}/ADOPTION-RULE.md", "rb").read()).hexdigest()
 sys.exit(0 if any(r.get("sha256") == sha and os.path.realpath(r.get("run", "")) == run
                   for r in d.get("rule_registrations") or []) else 1)' "$N" "$RUN"; then
-  timeout 300 python3 -m vault register-rule --lineage "$N" --rule "$RUN/ADOPTION-RULE.md"
+    timeout 300 python3 -m vault register-rule --lineage "$N" --rule "$RUN/ADOPTION-RULE.md"
+  fi
 fi
 mkdir -p lineages/lineage-$N
 cp -p "$RUN/ADOPTION-RULE.md" lineages/lineage-$N/ADOPTION-RULE.md
 sha256sum "$RUN/ADOPTION-RULE.md" | awk '{print $1}' > lineages/lineage-$N/ADOPTION-RULE.sha256
-git add lineages/lineage-$N vault/digests/lineage-$N.json vault/digests/lineage-$N.log.jsonl
+if [ -n "$STATIC_REF" ]; then
+  git add lineages/lineage-$N vault/digests/lineage-$N.ref.json vault/digests/lineage-$N.log.jsonl 2>/dev/null || true
+  [ "$DYN_HELD" = 1 ] && git add vault/digests/lineage-$N.dyn.json 2>/dev/null || true
+else
+  git add lineages/lineage-$N vault/digests/lineage-$N.json vault/digests/lineage-$N.log.jsonl
+fi
 git diff --cached --quiet || {
   git commit -qm "lineage $N: ADOPTION-RULE pre-registered (exam $DIGEST, sha $(cut -c1-12 lineages/lineage-$N/ADOPTION-RULE.sha256))"
   push || { echo "push failed" >&2; exit 1; }

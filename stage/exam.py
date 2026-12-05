@@ -74,6 +74,9 @@ CRYSTAL_DEFAULTS = {"log_frames": True, "log_side": 256, "log_l1_every": 6}
 # Never used by anyone (0 seeds in 969000-969999 in seeds/used.json at lineage 12's freeze and in every seeds/*.json);
 # outside FORBIDDEN, parity, train, the Vault's held-out block 970000-979999 and robo-novel's sealed block.
 SPLIT_PAGES = {"dev": SPLIT_PAGES["dev"] + ((969000, 969999),), "guard": SPLIT_PAGES["guard"]}
+# L14 Gate 3 (R2-FA2-B / R2-FA2-B-A1 rev 3): dedicated disjoint train page (941000-941999) for dynamics practice
+# orders, appended here below lineage 13's lines so earlier boundary patches still read as applied.
+SPLIT_PAGES = {**SPLIT_PAGES, "train": SPLIT_PAGES.get("train", ()) + ((941000, 941999),)}
 HARNESS_BOX_FILES = ("settings.json", "skills/realtime/SKILL.md", "AGENT.md")   # what a lane box gets of a harness
 BOX_HOME = os.environ.get("JH_BOX_HOME", "/home/ubuntu")   # lane boxes run as ubuntu (fleet.config.BOX_USER)
 PLAN_PYTHONS = ("/data/robo-novel/venv/bin/python", "/data/vla-bakeoff/jev/venv/bin/python")

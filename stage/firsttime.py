@@ -395,7 +395,10 @@ def bundle_tids(exam: dict | None, run: Path | None = None) -> dict[str, Path]:
     tasks/ dir (validation-only or sealed tasks stay off the boxes)."""
     out = {t: tasks_root() / t for t in dev_tids(exam) + graduated_tids(exam)}
     # L13 DYNAMICS block (exam key `dynamics`, B3): its packages are public known tasks like the graduated ones
-    out.update({t: tasks_root() / t for t in sorted(((exam or {}).get("dynamics") or {}).get("tasks") or {})
+    dyn = (exam or {}).get("dynamics") or {}
+    out.update({t: tasks_root() / t for t in sorted(dyn.get("tasks") or {}) if TID_RE.match(str(t))})
+    # L14 Gate 3 (R2-FA2-B): separately authored dynamics practice packages under `dynamics.train.tasks`
+    out.update({t: tasks_root() / t for t in sorted((dyn.get("train") or {}).get("tasks") or {})
                 if TID_RE.match(str(t))})
     if run is not None:
         rel = Path(run) / "heldout" / "tasks"

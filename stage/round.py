@@ -274,14 +274,17 @@ def mark_regression(runs: list[dict], real: dict | None = None, exam: dict | Non
 
 
 def train_cells() -> list[dict]:
-    """The day shifts' cells: the known task's scenarios (+ graduated tasks', D44). Never a first-time-dev or held-out
-    task: first-time tasks are scored cold, so they never enter a day shift, a night or a rehearsal."""
+    """The day shifts' cells: the known task's scenarios (+ graduated tasks', D44; + L14 R2-FA2-B separately authored
+    dynamics practice orders under `exam["dynamics"]["train"]` when present). Never a first-time-dev or held-out task:
+    first-time tasks are scored cold, so they never enter a day shift, a night or a rehearsal."""
     scen = [f"{EXAM['task']}/{c}/{p}" for c in EXAM["conditions"] for p in EXAM["profiles"]]
     n = int(EXAM["seeds"].get("train_reps") or len(EXAM["seeds"].get("train") or []))
     out = [{"scenario": s, "rep": i, "seed": cell_seed("train", s, i)} for s in scen for i in range(n)]
     grad = FT.graduated_scenarios(EXAM)
     if grad:
         out += FT.graduated_cells(EXAM, "train", grad, lambda _s: n)
+    if DC.train_block(EXAM):
+        out += DC.train_cells(EXAM)
     return out
 
 
@@ -385,8 +388,10 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
 
 
 def is_dyn_cell(c: dict, exam: dict | None = None) -> bool:
-    """A cell of an exam `dynamics` task (L13); False for every cell without the key."""
-    return TL.is_dyn(c.get("real_scenario") or c["scenario"], exam or EXAM)
+    """A cell of an exam `dynamics` task or separately authored `dynamics.train` practice task; False without the key."""
+    e = exam or EXAM
+    scen = c.get("real_scenario") or c["scenario"]
+    return TL.is_dyn(scen, e) or DC.is_train_task(scen, e)
 
 
 def _fake_dyn_rows(cells: list[dict], lib_sha: str, phase: str) -> list[dict]:
@@ -408,12 +413,13 @@ def _fake_dyn_rows(cells: list[dict], lib_sha: str, phase: str) -> list[dict]:
 def dyn_job(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_pkg: Path, cand_dir: Path | None,
             out_dir: Path, timeout_s: float | None = None, tags: dict | None = None,
             job_extra: dict | None = None) -> dict:
-    """The lane job of an arm's dynamics cells (L13 B3): tasks.kit.dynbatch lanes only (stage/lanes.py batch_module:
-    never a static cell beside them), L2 off, the arm's library as the reflex source (the prefix the box installs it
-    under), the package's lab pin (= the exam's), its own lane state dir inside the arm's out dir. None of the static
-    job keys (lane boot, routing to MuJoCo, blow-up, wall cap, deep-contact audit, lane weights / GPU kinds, look / VLA
-    skills, rehearsal tail cut-off): the dynamics runner has its own server, judge and per-episode timeout."""
-    specs = DC.compile_cells(cells, split, phase, False, lib_pkg, candidate=cand_id)
+    """The lane job of an arm's dynamics cells (L13 B3 / R2-AS4): tasks.kit.dynbatch lanes only (stage/lanes.py
+    batch_module: never a static cell beside them), L2 off, the arm's library as the reflex source (the prefix the box
+    installs it under), the package's lab pin (= the exam's), its own lane state dir inside the arm's out dir. None of
+    the static job keys (lane boot, routing to MuJoCo, blow-up, wall cap, deep-contact audit, lane weights / GPU kinds,
+    look / VLA skills, rehearsal tail cut-off): the dynamics runner has its own server, judge and per-episode timeout."""
+    release = (run / "heldout" / DC.DYN_RELEASE) if split == "heldout" else None
+    specs = DC.compile_cells(cells, split, phase, False, lib_pkg, candidate=cand_id, exam=EXAM, release=release)
     labs = {str(s["params"]["dyn"]["lab_commit"]) for s in specs}
     lab = str(EXAM.get("lab_commit") or "")
     if len(labs) != 1 or (lab and not any(x.startswith(lab) or lab.startswith(x) for x in labs)):
@@ -438,13 +444,16 @@ def run_cells_dyn(run: Path, cand_id: str, phase: str, split: str, cells: list[d
                   cand_dir: Path | None, fake: bool, out_dir: Path, timeout_s: float | None = None,
                   tags: dict | None = None, skill: dict | None = None, look: dict | None = None,
                   job_extra: dict | None = None) -> list[dict]:
-    """L13 (exam `dynamics`): an arm with dynamics cells. The static cells run exactly as before (run_cells on them
-    alone); the dynamics cells run as their own lane job (dyn_job) at the same time; rows come back in cell order. A
-    dynamics cell never runs L2 on (refused: the round never asks)."""
-    if l2_on:
-        raise ValueError("dynamics cells run L2 off only: an L2-on arm was given dynamics cells")
+    """L13/L14 (exam `dynamics`): an arm with dynamics cells. The static cells run exactly as before (run_cells on them
+    alone); the dynamics cells run as their own lane job (dyn_job, ALWAYS L2 off) at the same time; rows come back in
+    cell order. An L2-on scored arm (dev/guard/heldout) still refuses dynamics cells; a train day shift (`split == "train"`
+    and `phase == "day"`) runs static cells L2-on and its separately authored `dynamics.train` cells L2-off on dynamics
+    lanes (R2-FA2-B item 2)."""
     dyn = [c for c in cells if is_dyn_cell(c)]
     static = [c for c in cells if not is_dyn_cell(c)]
+    if l2_on:
+        if not (split == "train" and phase == "day" and all(DC.is_train_task(c.get("real_scenario") or c["scenario"], EXAM) for c in dyn)):
+            raise ValueError("dynamics cells run L2 off only: an L2-on arm was given dynamics cells")
     if fake:
         lib_sha = lib_pkg.name if not lib_pkg.exists() else files_sha(lib_pkg)
         excl = set((job_extra or {}).get("exclude") or ())
@@ -481,7 +490,8 @@ def cold_exposure_guard(split: str, cells: list[dict], exam: dict | None = None)
     if split in ("train", "guard"):
         bad = [c["scenario"] for c in cells if FT.is_ft_token(c["scenario"])
                or ((t := FT.tid_of(c.get("real_scenario") or c["scenario"])) and t not in grad
-                   and not TL.is_dyn(c.get("real_scenario") or c["scenario"], e))]   # L13: dynamics = known
+                   and not TL.is_dyn(c.get("real_scenario") or c["scenario"], e)
+                   and not (split == "train" and DC.is_train_task(c.get("real_scenario") or c["scenario"], e)))]
         if bad:
             raise ValueError(f"first-time cells never run as {split} (cold exposure, D44): {len(bad)} refused")
 
@@ -2979,7 +2989,7 @@ def tag_suite_parts(run: Path, cand_id: str, split: str, tag: str, rows: list[di
         head = (f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} " + (f"gen {gen} " if gen is not None else "")
                 + f"{tag} ({split}, {cand_id}): ")
         with open(run / "lineage.log", "a") as f:
-            f.write(TL.line(s, head) + "\n")
+            f.write(TL.line(s, head, exam=EXAM) + "\n")
         event(run, {"event": "top-lines", "candidate": cand_id, "split": split, "arm": tag, **s["top_lines"],
                     "nodes": s["nodes"], "cells": {p: sum(1 for r in rows if r.get("part") == p)
                                                    for p in TL.STATIC_PARTS + TL.DYN_PARTS}})
@@ -3189,12 +3199,33 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
     raise SystemExit(f"unknown split {split}")
 
 
+def _is_strict_heldout_resume(run: Path) -> bool:
+    """True on L14+ or any exam using static_heldout_ref / first_time_heldout_ref / dynamics heldout_draw
+    (Gate 6 #3: fail closed on missing/null cache-binding receipts on L14 reference path; unchanged on L1-L13)."""
+    if EXAM.get("static_heldout_ref") or EXAM.get("first_time_heldout_ref"):
+        return True
+    if (DC.block(EXAM) or {}).get("heldout_draw") or (DC.block(EXAM) or {}).get("heldout_tokens_file"):
+        return True
+    try:
+        lin = int(run.name.split("-")[-1])
+        if lin >= 14:
+            return True
+    except ValueError:
+        pass
+    return False
+
+
 def heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
     """Token -> {scenario, seeds} from the Vault's release (final only). Rows keep the TOKEN as scenario id. First-time
-    held-out tokens (F..., D44) come from the Vault's first-time release (packages into RUN/heldout/tasks/)."""
+    held-out tokens (F..., D44) come from the Vault's first-time release (packages into RUN/heldout/tasks/). Known
+    dynamics held-out tokens (D..., R2-AS4) come from the Vault's separate dynamics release (RUN/heldout/dyn-cells.json)."""
     if os.environ.get("JH_REHEARSE_OUT"):   # scripts/rehearse.py (D106): a rehearsal never releases a held-out cell
         from stage import rehearsecap as RC  # noqa: PLC0415
         raise RC.RehearsalRefused("a rehearsal never releases held-out cells (the Vault is never read)")
+    dyn = [t for t in tokens if DC.is_dyn_token(t)]
+    if dyn:
+        other = [t for t in tokens if not DC.is_dyn_token(t)]
+        return (heldout_cells(run, other, fake) if other else []) + dyn_heldout_cells(run, dyn, fake)
     ft = [t for t in tokens if FT.is_ft_token(t)]
     if ft:
         known = [t for t in tokens if not FT.is_ft_token(t)]
@@ -3203,13 +3234,80 @@ def heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
     if fake and not path.exists() and not fake_vault():
         return [{"scenario": t, "rep": r, "seed": 970000 + i * 10 + r, "real_scenario": f"{EXAM['task']}/nominal/reg"}
                 for i, t in enumerate(tokens) for r in range(EXAM["reps"])]
+    strict_l14 = _is_strict_heldout_resume(run)
+    from vault import dynheld as dynv  # noqa: PLC0415
     if not path.exists():
         from vault.__main__ import main as vault_main  # noqa: PLC0415
-        vault_main(["release", "--lineage", run.name.split("-")[-1], "--run", str(run)])
+        # Verify identity continuity across all three held-out releases before touching static held-out
+        if strict_l14 or (run / "rounds").is_dir():
+            dynv.check_identity_continuity(run, require_strict=strict_l14)
+        cur_lin = run.name.split("-")[-1]
+        ref = ((EXAM.get("static_heldout_ref") or {}).get("lineage"))
+        argv = ["release", "--lineage", str(ref) if ref is not None else cur_lin, "--run", str(run)]
+        if ref is not None and str(ref) != cur_lin:
+            argv += ["--rule-lineage", cur_lin]
+        rc = vault_main(argv)
+        if rc != 0:
+            raise RuntimeError(f"vault release failed with exit code {rc}")
+    # Gate 6 #3: on L14 reference path, cached payload MUST have a complete matching local receipt AND
+    # cross-release identity continuity BEFORE dispatching any jobs (never silently skip missing/null fields!).
+    if strict_l14:
+        dynv.check_cached_payload_receipt(run, path, "vault-release.json", require_strict=True)
+        dynv.check_identity_continuity(run, require_strict=True)
+    elif (run / "vault-release.json").is_file():
+        dynv.check_cached_payload_receipt(run, path, "vault-release.json", require_strict=False)
     m = json.loads(path.read_text())
     m = m.get("tokens", m)
+    missing = [t for t in tokens if t not in m]
+    if missing:
+        raise ValueError(f"static held-out token(s) missing from {path}: {missing}")
     return [{"scenario": t, "rep": r, "seed": int(s), "real_scenario": m[t]["scenario"]}
             for t in tokens for r, s in enumerate(m[t]["seeds"])]
+
+
+def dyn_heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
+    """Known-dynamics held-out cells (R2-AS4) from RUN/heldout/dyn-cells.json (`vault dyn-release`, inside final only).
+    Resolves real ordered `[(night, artifact_sha256)]` sets for both finalist (`state.champion`) and seed
+    (`state.seed`) from `RUN/rounds/<id>/round.json` minus D95-voided nights and passes them explicitly to
+    `vault dyn-release`. Interrupt-safe: if `RUN/heldout/dyn-cells.json` already exists from an interrupted final
+    of the same run, verifies its bound artifact sets still match and resumes the exact predetermined tokens/seeds
+    without calling `dyn-release` again or expanding access."""
+    if os.environ.get("JH_REHEARSE_OUT"):
+        from stage import rehearsecap as RC  # noqa: PLC0415
+        raise RC.RehearsalRefused("a rehearsal never releases held-out cells (the Vault is never read)")
+    path = run / "heldout" / DC.DYN_RELEASE
+    if fake and not path.exists() and not fake_vault():
+        scens = DC.scenarios(EXAM) or ["T1350/nominal/reg", "T1350/v:lat0/reg", "T1350/v:lat20/reg"]
+        reps = int((DC.block(EXAM) or {}).get("heldout_reps") or 16)
+        return [{"scenario": t, "rep": r, "seed": 977000 + i * 20 + r, "real_scenario": scens[i % len(scens)]}
+                for i, t in enumerate(tokens) for r in range(reps)]
+    from vault import dynheld as dynv  # noqa: PLC0415
+    if not path.exists():
+        from vault.__main__ import main as vault_main  # noqa: PLC0415
+        bindings = dynv.check_identity_continuity(run, require_strict=True)
+        lin = run.name.split("-")[-1]
+        rc = vault_main([
+            "dyn-release", "--lineage", lin, "--run", str(run),
+            "--finalist-id", bindings["finalist_id"],
+            "--finalist-artifacts-json", json.dumps(bindings["finalist_artifacts"]),
+            "--seed-id", bindings["seed_id"],
+            "--seed-artifacts-json", json.dumps(bindings["seed_artifacts"]),
+        ])
+        if rc != 0:
+            raise RuntimeError(f"vault dyn-release failed with exit code {rc}")
+    # Always verify existing/released dyn-cells.json matches current finalist/seed bindings, cells_sha256,
+    # complete non-null receipt, AND identity continuity across all three held-out release markers before dispatch
+    dynv.check_released_binding(run, path, require_complete_receipt=True)
+    dynv.check_identity_continuity(run, require_strict=True)
+    raw = json.loads(path.read_text())
+    m = raw.get("tokens", raw)
+    missing = [t for t in tokens if t not in m]
+    if missing:
+        raise ValueError(f"dynamics held-out token(s) missing from {path}: {missing}")
+    cells = [{"scenario": t, "rep": r, "seed": int(s), "real_scenario": m[t]["scenario"]}
+             for t in tokens for r, s in enumerate(m[t]["seeds"])]
+    DC.check_dyn_release(path, cells)
+    return cells
 
 
 def fake_vault() -> bool:
@@ -3228,11 +3326,31 @@ def ft_heldout_cells(run: Path, tokens: list[str], fake: bool) -> list[dict]:
         tids = sorted((FT.block(EXAM) or {}).get("tasks") or {}) or ["T399"]
         return [{"scenario": t, "rep": r, "seed": 975000 + i * 10 + r, "real_scenario": f"{tids[i % len(tids)]}/nominal/reg"}
                 for i, t in enumerate(tokens) for r in range(FT.reps(EXAM) or 2)]
+    strict_l14 = _is_strict_heldout_resume(run)
+    from vault import dynheld as dynv  # noqa: PLC0415
     if not path.exists():
         from vault.__main__ import main as vault_main  # noqa: PLC0415
-        vault_main(["ft-release", "--lineage", run.name.split("-")[-1], "--run", str(run)])
+        if strict_l14 or (run / "rounds").is_dir():
+            dynv.check_identity_continuity(run, require_strict=strict_l14)
+        cur_lin = run.name.split("-")[-1]
+        ref = ((EXAM.get("first_time_heldout_ref") or {}).get("lineage")
+               or (EXAM.get("static_heldout_ref") or {}).get("lineage"))
+        argv = ["ft-release", "--lineage", str(ref) if ref is not None else cur_lin, "--run", str(run)]
+        if ref is not None and str(ref) != cur_lin:
+            argv += ["--rule-lineage", cur_lin]
+        rc = vault_main(argv)
+        if rc != 0:
+            raise RuntimeError(f"vault ft-release failed with exit code {rc}")
+    if strict_l14:
+        dynv.check_cached_payload_receipt(run, path, "vault-ft-release.json", require_strict=True)
+        dynv.check_identity_continuity(run, require_strict=True)
+    elif (run / "vault-ft-release.json").is_file():
+        dynv.check_cached_payload_receipt(run, path, "vault-ft-release.json", require_strict=False)
     m = json.loads(path.read_text())
     m = m.get("tokens", m)
+    missing = [t for t in tokens if t not in m]
+    if missing:
+        raise ValueError(f"first-time held-out token(s) missing from {path}: {missing}")
     return [{"scenario": t, "rep": r, "seed": int(s), "real_scenario": m[t]["scenario"]}
             for t in tokens for r, s in enumerate(m[t]["seeds"])]
 
