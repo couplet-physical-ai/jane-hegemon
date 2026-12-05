@@ -127,14 +127,18 @@ test("lineage 2 is frozen: its instrument, frozen set, objective and lint are un
   // veil/vocabulary.txt, the `veil` instrument domain hashed here (that file alone moves it): 29238f5c4a2356e7;
   // ce0b2a38c5d3b495 verifies at 7d0bc680 (= cde18cb3^). L12 boundary (l12-boundary, jh-l12-force's touch record):
   // floor/hook.py, a frozen file of every exam, gains `_touch_keys` (a no-op without the exam key touch_record):
-  // e78e3e4949d38e15 (29238f5c4a2356e7 verifies with main's floor/hook.py). Any other change here is a lineage-2 drift.
+  // e78e3e4949d38e15 (29238f5c4a2356e7 verifies with main's floor/hook.py). L13 boundary (673456b2, stage/exam.py
+  // SPLIT_PAGES dev page 969000-969999): 694c23b0e7e73c6d. L14 Gate 3 (a8e4642d, delta vs 7917a716 adds only the
+  // 941000-941999 practice train page in stage/exam.py SPLIT_PAGES, same as L9_DIGEST_AFTER_L14_PATCH):
+  // f454f19f76840b02. Any other change here is a lineage-2 drift.
   const { readFileSync } = await import("node:fs");
   const ex = readFileSync(join(here, "..", "..", "stage", "exam.py"), "utf8");
   const d81 = ex.includes("SPLIT_PAGES");
   const d110 = /^\\bpxr\\b$/m.test(readFileSync(join(here, "..", "..", "veil", "vocabulary.txt"), "utf8"));
   const l12 = readFileSync(join(here, "..", "..", "floor", "hook.py"), "utf8").includes("def _touch_keys(");
   assert.equal(r.fingerprint, !d81 ? "d2e8d794acc6ba20" : !ex.includes("966000") ? "5c0f5ff916674db2"
-    : d110 ? (l12 ? "e78e3e4949d38e15" : "29238f5c4a2356e7") : "ce0b2a38c5d3b495");
+    : !d110 ? "ce0b2a38c5d3b495" : !l12 ? "29238f5c4a2356e7"
+    : ex.includes("941000") ? "f454f19f76840b02" : ex.includes("969000") ? "694c23b0e7e73c6d" : "e78e3e4949d38e15");
   assert.ok(!r.frozen.includes("floor/escalation.py"));
   assert.equal(r.objectiveIsBase, true);
   assert.equal(r.lintRepeat, 1, "repeat_family_after must stay 0 in lineage 2");
