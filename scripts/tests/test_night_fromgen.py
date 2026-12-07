@@ -248,7 +248,8 @@ class L9(Stops):
 
     def test_night_env_old_empty_new_remote(self):
         old = _old_lineages()
-        self.assertIsNotNone(old)
+        if old is None:   # a git archive (CI's container, a fresh `git archive` copy) has no history to show it from
+            self.skipTest("needs git history: 36ccfd36:scripts/lineages.py is not in this checkout")
         with mock.patch.multiple(old, RUNS=self.runs, DRIVER_DIR=L.DRIVER_DIR, LIVE=self.live):
             self.assertEqual(old.Driver(self.w).night_env(9), {})       # the fault: needs gens/gen-0/record.json
             self.assertEqual(old.Driver(self.w).night_env(10), {})

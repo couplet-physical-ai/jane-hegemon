@@ -394,6 +394,12 @@ class Checklist(TL.World_):
         why = missing_real("libs", "lab", "labsrc")
         if why:
             self.skipTest(why)
+        # the compiled rows read lineage 9's own lab tree (stage/exam.py lab_dir: JH_LAB_ROOT/<lab_commit>), not just any
+        # lab root: b069f37 went with the Dec 4 22:28Z /data cleanup (council/ops.log), which kept 4 newer trees
+        lab9 = json.loads((REPO / "pack/exams/lineage-9.json").read_text()).get("lab_commit") or ""
+        lab_root = Path(os.environ.get("JH_LAB_ROOT", "/data/jane-hegemon/lab"))
+        if not (lab_root / lab9 / "learning/chaos/v2/suite_cells.json").is_file():
+            self.skipTest(f"needs the lab tree {lab_root}/{lab9} (lineage 9's lab_commit; JH_LAB_ROOT may point at one)")
         rows, err = self.d.conformance_rows(9, REPO, REPO / "pack/exams/lineage-9.json")
         self.assertIsNotNone(rows, err)
         self.assertTrue(any(r["key"].startswith("compiled hooks") for r in rows))

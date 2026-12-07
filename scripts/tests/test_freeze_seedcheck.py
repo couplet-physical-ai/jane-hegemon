@@ -115,7 +115,13 @@ class FreezeSeedCheck(unittest.TestCase):
         self.assertNotIn("runs/lineage-3", used["sources"])
         self.assertIn(960000, used["union"])
         new = json.loads((self.root / "seeds/new-lineage-3.json").read_text())
-        self.assertEqual(len(new), 182 + 84)                         # dev-off (dev-on = rep-0 layouts) + guard
+        # dev-off (dev-on = rep-0 layouts) + guard + train: from a8e4642d (Gates 6+7 rev 3.2, R2-AS1 rev 2 / Gate 7 #3)
+        # new-lineage-N.json is seedcheck's new_all, every prospective nonsealed number of the exam incl. train, so that
+        # freeze.sh's `vault check-overlap --scope ledger` keeps the sealed Vault off the train numbers too
+        self.assertEqual(len(new), 182 + 84 + 84)
+        from stage import seedcheck as SC
+        own = SC.exam_seeds(json.loads((self.repo / "pack/exams/lineage-3.json").read_text()))
+        self.assertEqual(set(new), own["dev-off"] | own["dev-on"] | own["guard"] | own["train"])
         against = set(json.loads((self.root / "seeds/against-lineage-3.json").read_text()))
         self.assertTrue(set(new) <= against and set(used["union"]) <= against)
 

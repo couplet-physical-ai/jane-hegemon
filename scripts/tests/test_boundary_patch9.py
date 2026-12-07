@@ -78,8 +78,11 @@ class Patch9(unittest.TestCase):
                 now.check_seed(966000, "dev")
         for split, pages in now.SPLIT_PAGES.items():               # every old page is kept, the new ones appended
             self.assertEqual(self.X.SPLIT_PAGES[split][:len(pages)], pages)
-        # lineage 9's pages (a later boundary patch appends after them: lineage 13's dev 969000)
-        self.assertEqual({k: tuple(p for p in v if 966000 <= p[0] <= 968000) for k, v in self.X.SPLIT_PAGES.items()}, NEW)
+        # lineage 9's pages (a later boundary patch appends after them: lineage 13's dev 969000); the dev and guard
+        # splits only: a8e4642d (L14 Gate 3) adds a "train" split page 941000-941999, outside lineage 9's range
+        self.assertEqual({k: tuple(p for p in v if 966000 <= p[0] <= 968000) for k, v in self.X.SPLIT_PAGES.items()
+                          if k in NEW}, NEW)
+        self.assertFalse([p for p in self.X.SPLIT_PAGES.get("train", ()) if 966000 <= p[0] <= 968999])
 
     def test_earlier_boundary_patches_still_read_as_applied(self):
         # the driver and D81's tests detect an applied patch by its reverse; lineage 9's must not disturb lineage 5's

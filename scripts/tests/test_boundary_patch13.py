@@ -38,6 +38,34 @@ PATCH13 = REPO / "lineages/lineage-13/boundary.patch"
 NEW = {"dev": ((969000, 969999),), "guard": ()}
 OLD_DEV = ((963000, 963999), (964000, 964999), (966000, 966999), (967000, 967999))   # lineages 5 and 9's pages
 OLD_GUARD = ((965000, 965999), (968000, 968999))
+# a8e4642d (L14 freeze stack, STACK-MANIFEST cb59223c; Gate 3 R2-FA2-B / R2-FA2-B-A1 rev 3) appended lineage 14's practice
+# train page to stage/exam.py directly below lineage 13's added lines, i.e. inside the 3 lines of trailing git context
+# lineage 13's patch carries. The page is the intended change; it only means lineage 13's patch reverse-applies on main
+# once these 3 lines are taken out of a copy (the driver checks a boundary patch only at its own boundary, 12 -> 13).
+L14_TRAIN_LINES = (
+    "# L14 Gate 3 (R2-FA2-B / R2-FA2-B-A1 rev 3): dedicated disjoint train page (941000-941999) for dynamics practice\n"
+    "# orders, appended here below lineage 13's lines so earlier boundary patches still read as applied.\n"
+    'SPLIT_PAGES = {**SPLIT_PAGES, "train": SPLIT_PAGES.get("train", ()) + ((941000, 941999),)}\n')
+L14_TRAIN = ((941000, 941999),)
+
+
+def reverse_check(cwd: Path, pf: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "apply", "--check", "--reverse", str(pf)], cwd=cwd, capture_output=True, text=True,
+                          timeout=60)
+
+
+def reverse_check_before_l14(stage_dir: Path, pf: Path) -> subprocess.CompletedProcess | None:
+    """The reverse check on a copy of stage_dir's exam.py without a8e4642d's L14 train-page lines (None: not there)."""
+    text = (stage_dir / "exam.py").read_text()
+    if text.count(L14_TRAIN_LINES) != 1:
+        return None
+    d = Path(tempfile.mkdtemp(prefix="jh-bp13pre-"))
+    try:
+        (d / "stage").mkdir()
+        (d / "stage/exam.py").write_text(text.replace(L14_TRAIN_LINES, ""))
+        return reverse_check(d, pf)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def patched_exam(tmp: Path):
@@ -49,8 +77,9 @@ def patched_exam(tmp: Path):
         subprocess.run(["git", "apply", str(PATCH13)], cwd=tmp, check=True, capture_output=True, timeout=60)
         applied = False
     else:   # after the 12 -> 13 boundary: main already has it
-        rev = subprocess.run(["git", "apply", "--check", "--reverse", str(PATCH13)], cwd=tmp, capture_output=True,
-                             text=True, timeout=60)
+        rev = reverse_check(tmp, PATCH13)
+        if rev.returncode:   # from a8e4642d on: lineage 14's train page sits in the patch's trailing context
+            rev = reverse_check_before_l14(tmp / "stage", PATCH13) or rev
         if rev.returncode:
             raise AssertionError(f"lineage 13's patch neither applies nor is applied: {fwd.stderr}")
         applied = True
@@ -86,7 +115,11 @@ class Patch13(unittest.TestCase):
             self.assertEqual(now.SPLIT_PAGES, {"dev": OLD_DEV, "guard": OLD_GUARD})
             with self.assertRaises(now.Refused):
                 now.check_seed(969000, "dev")
-        self.assertEqual(self.X.SPLIT_PAGES, {"dev": OLD_DEV + NEW["dev"], "guard": OLD_GUARD})
+        self.assertEqual({k: v for k, v in self.X.SPLIT_PAGES.items() if k != "train"},
+                         {"dev": OLD_DEV + NEW["dev"], "guard": OLD_GUARD})
+        # the only other page: lineage 14's practice train page (a8e4642d), once it is on main
+        l14 = L14_TRAIN_LINES in (REPO / "stage/exam.py").read_text()
+        self.assertEqual(self.X.SPLIT_PAGES.get("train", ()), L14_TRAIN if l14 else ())
 
     def test_earlier_boundary_patches_still_read_as_applied(self):
         # the driver and their tests detect an applied patch by its reverse: lineage 13's lines must not disturb lineage
@@ -96,8 +129,9 @@ class Patch13(unittest.TestCase):
         shutil.copy2(self.tmp / "stage/exam.py", d / "stage/exam.py")
         for k in (5, 8, 9, 13):
             pf = REPO / f"lineages/lineage-{k}/boundary.patch"
-            r = subprocess.run(["git", "apply", "--check", "--reverse", str(pf)], cwd=d, capture_output=True, text=True,
-                               timeout=60)
+            r = reverse_check(d, pf)
+            if r.returncode and k == 13:   # a8e4642d's L14 train-page lines in lineage 13's context: without them
+                r = reverse_check_before_l14(d / "stage", pf) or r
             self.assertEqual(r.returncode, 0, f"lineage {k}: {r.stderr}")
 
     def test_its_pages_are_the_drivers_seed_pages(self):
