@@ -1764,7 +1764,24 @@ def ft_summary(run: Path, exam: dict) -> dict | None:
             "f_gen0": ft_f(g0), "f_champion": ft_f(st.get("championRuns") or []), "gen": st.get("gen"),
             "champion": (st.get("champion") or {}).get("id"),
             "f_heldout": part("champ-heldout"), "f_heldout_seed": part("seed-heldout"),
+            **({"heldout_incomplete": final_incomplete_labels(fin)} if final_incomplete_labels(fin) else {}),
             **({"caveat": ft_caveat(run)} if ft_caveat(run) else {}), **fb, **rf}
+
+
+def final_incomplete_labels(final: dict | None) -> dict[str, str]:
+    """R2-AS4-A1 / R2-AS4-S1: {part: label} of the core's final.json `heldoutIncomplete` ("incomplete (47 of 48 paired
+    static cells)", ...); {} for a complete final or none. The driver prints these labels, never a level."""
+    inc = final.get("heldoutIncomplete") if isinstance(final, dict) else None
+    if not isinstance(inc, dict):
+        return {}
+    return {str(k): str((v or {}).get("label") or "incomplete") if isinstance(v, dict) else "incomplete"
+            for k, v in inc.items()}
+
+
+def incomplete_text(labels: dict[str, str], final: dict | None = None) -> str:
+    """The parts' labels, led by the core's final-level apparatus label when final.json has one (R2-AS4-S1)."""
+    head = ((final or {}).get("finalIncomplete") or {}).get("label") if isinstance(final, dict) else None
+    return "; ".join(([str(head)] if head else []) + [f"{k}: {v}" for k, v in sorted(labels.items())])
 
 
 def ft_ref(n: int) -> dict | None:
@@ -1816,6 +1833,88 @@ def ft_cols(text: str) -> list[str]:
     return [c.strip() for c in head.strip().strip("|").split("|")] if head else []
 
 
+def sealed_completion_report(run: Path) -> dict | None:
+    """R2-AS4-S2: the final report's completion counts, from RUN/heldout/completion-<arm>.json (stage/sealedcomplete.py
+    writes one per final held-out arm): re-runs, recovered, still invalid, per arm and in all. None without a record."""
+    arms = {}
+    for tag in ("final-champ-heldout", "final-seed-heldout"):
+        r = jload(run / "heldout" / f"completion-{tag}.json")
+        if isinstance(r, dict):
+            arms[tag] = {k: r.get(k) for k in ("retries", "recovered", "still_invalid", "expected_cell_nights",
+                                               "launches", "rerun_wall_s", "by_family")}
+    if not arms:
+        return None
+    tot = lambda k: sum(int(v.get(k) or 0) for v in arms.values())  # noqa: E731
+    fam: dict[str, int] = {}
+    for v in arms.values():   # v3 (Fable's condition): the re-runs per code family
+        for f, k in (v.get("by_family") or {}).items():
+            fam[f] = fam.get(f, 0) + int(k or 0)
+    return {"rule": "R2-AS4-S2", "retries": tot("retries"), "recovered": tot("recovered"), "by_family": dict(sorted(fam.items())),
+            "still_invalid": tot("still_invalid"), "launches": tot("launches"),
+            "rerun_wall_s": round(sum(float(v.get("rerun_wall_s") or 0.0) for v in arms.values()), 3), "arms": arms}
+
+
+def sealed_completion_line(sc: dict | None) -> str:
+    if not sc:
+        return ""
+    return (f"- **Sealed completion** (R2-AS4-S2, one more scored attempt per missing or apparatus-invalid sealed cell-night, before scoring): "
+            f"{sc['retries']} re-run(s), total re-run wall time {float(sc.get('rerun_wall_s') or 0.0):.1f} s, "
+            f"{sc['recovered']} recovered, {sc['still_invalid']} still invalid"
+            + (f"; re-runs by code family: {', '.join(f'{f} {k}' for f, k in sorted((sc.get('by_family') or {}).items()))}"
+               if sc.get("by_family") else "") + ".\n")
+
+
+def sealed_feed_release(run: Path) -> dict | None:
+    """R2-AS4-S1 v3 (council Q1): once the core has written RUN/final.json, the sealed static-only final's withheld
+    `shift-scored` success / strict go to the live feed (stage/staticcomplete.py release_feed: the private raw audit
+    RUN/heldout/sealed-shift-audit.jsonl, appended unchanged but for `id` += ":released"). None without an audit
+    file. Never raises (the receipt RUN/heldout/sealed-shift-released.json is the record; a failure is reported)."""
+    try:
+        from stage import staticcomplete as SCm  # noqa: PLC0415
+        return SCm.release_feed(run)
+    except Exception as e:  # noqa: BLE001 - never blocks the end of a lineage; release_feed is idempotent (re-run it)
+        return {"error": f"{type(e).__name__}: {e}"[:300]}
+
+
+def sealed_integrity_report(run: Path) -> dict | None:
+    """R2-AS4-S1 v4 (the council's unknown-token rule): the counted integrity events of the final held-out arms
+    (stage/staticcomplete.py integrity_report: RUN/heldout/integrity-<arm>.json). None without one. Never raises."""
+    try:
+        from stage import staticcomplete as SCm  # noqa: PLC0415
+        return SCm.integrity_report(run)
+    except Exception as e:  # noqa: BLE001 - reporting only
+        return {"error": f"{type(e).__name__}: {e}"[:300]}
+
+
+def sealed_integrity_line(ir: dict | None) -> str:
+    if not ir:
+        return ""
+    if "error" in ir:
+        return f"- **Integrity events** (R2-AS4-S1 v4): record unreadable ({ir['error']}).\n"
+    from stage import staticcomplete as SCm  # noqa: PLC0415
+    return f"- **Integrity events** (R2-AS4-S1 v4, the final is NOT ADOPTED, incomplete): {SCm.integrity_text(ir)}.\n"
+
+
+def ft_withheld(s: dict) -> str | None:
+    """v4 (Astra v3): a final that ran but is incomplete in ANOTHER part (core: every held-out part null) has no F
+    level either; it is never "not scored (no final)" or "not run"."""
+    inc = s.get("heldout_incomplete") or {}
+    if inc and not inc.get("first_time") and s.get("f_heldout") is None:
+        return ("withheld: the final ran once and is incomplete ("
+                + "; ".join(f"{k}: {v}" for k, v in sorted(inc.items())) + "); no F level")
+    return None
+
+
+def ft_heldout_cell(s: dict, tag: str) -> str:
+    """FIRST-TIME.md's held-out F cell: the value vs the seed, or the core's "incomplete" label (R2-AS4-S1)."""
+    hi = (s.get("heldout_incomplete") or {}).get("first_time")
+    if hi:
+        return f"{hi}{tag}"
+    if ft_withheld(s):
+        return f"{ft_withheld(s)}{tag}"
+    return f"{_f(s['f_heldout'])} (seed {_f(s.get('f_heldout_seed'))}){tag}" if s.get("f_heldout") is not None else ""
+
+
 def first_time_row(text: str, n: int, s: dict) -> str:
     """lineages/FIRST-TIME.md with lineage n's row filled (tasks, F dev gen 0, F dev champion, F_ref dev (D83), F
     held-out; the target column is kept, and an F_ref cell is kept when this summary has none, e.g. a hand-written
@@ -1835,7 +1934,7 @@ def first_time_row(text: str, n: int, s: dict) -> str:
                      (_f(s.get("f_gen0")) + tag if s.get("f_gen0") is not None else ""),
                      (f"{_f(s['f_champion'])} (gen {s.get('gen')}, `{s.get('champion')}`){tag}" if s.get("f_champion") is not None else ""),
                      fref if fref is not None else old[4],
-                     (f"{_f(s['f_heldout'])} (seed {_f(s.get('f_heldout_seed'))}){tag}" if s.get("f_heldout") is not None else "")]
+                     ft_heldout_cell(s, tag)]
             note = old[7] if old[7] and not old[7].startswith("pending") else "driver-written (scripts/lineages.py)"
             if s.get("caveat") and s["caveat"][:24].lower() not in note.lower():
                 note = f"**{s['caveat']}**. {note}"
@@ -1847,7 +1946,7 @@ def first_time_row(text: str, n: int, s: dict) -> str:
              (_f(s.get("f_gen0")) + tag if s.get("f_gen0") is not None else ""),
              (f"{_f(s['f_champion'])} (gen {s.get('gen')}, `{s.get('champion')}`){tag}" if s.get("f_champion") is not None else ""),
              fref or "",
-             (f"{_f(s['f_heldout'])} (seed {_f(s.get('f_heldout_seed'))}){tag}" if s.get("f_heldout") is not None else "")]
+             ft_heldout_cell(s, tag)]
     # the end of the lineage table (the first table, headed "| lineage |"), never a later table in the file
     head = next((i for i, ln in enumerate(lines) if re.match(r"^\|\s*lineage\s*\|", ln)), None)
     if head is None:
@@ -3211,12 +3310,17 @@ class Driver:
         # R2-AS2 §2 + R2-AS2-A1-void defense-in-depth: never adopt without a promoted candidate
         adopted = bool(final and final.get("adopt") and not no_promoted)
         label = (VOID_FINAL_LABEL if selection_not_tested else "no promoted change") if (no_promoted and final) else None
+        if label and final_incomplete_labels(final):   # R2-AS4-A1 item 3 / R2-AS4-S1: the label gains "incomplete"
+            label += ", incomplete"
         rep_report = no_promotion_replicate_report(final) if (no_promoted and isinstance(final, dict)) else None
         spend = core_spend(run)
         if final:
             if no_promoted:
                 # Fable #5: do NOT quote heldout_* criteria lines as pass/fail on a no-promotion baseline reference final
                 summary = f"not adopted ({label}): promoted_candidate FAIL ({label})"
+                if final_incomplete_labels(final):   # R2-AS4-A1 item 3 / R2-AS4-S1: labels only, never a level
+                    summary += (f"; held-out incomplete [{incomplete_text(final_incomplete_labels(final), final)}]: "
+                                "the final counts as run (sealed once)")
                 if rep_report is not None:
                     summary += (
                         f"; baseline reference held-out arms champ={rep_report['champ_heldout']:.4f}, "
@@ -3227,9 +3331,16 @@ class Driver:
                 summary = final_summary(final)
         else:
             summary = "not adopted: no promotion, so the champion is the seed; no final, the held-out stays sealed"
+        scope = final_scope_label(exam_obj) if final else None
+        if scope:
+            summary = f"{scope}: {summary}"
         fts = ft_summary(run, exam_obj) if exam_txt else None
+        fr = sealed_feed_release(run) if (final and not self.w.dry) else None   # R2-AS4-S1 v3: after final.json only
         ended = {"lineage": n, "ended_at": iso(self.w.now()), "reason": reason, "gen": st.get("gen"),
+                 **({"sealed_feed_released": fr} if fr else {}),
+                 **({"sealed_integrity": ir} if (ir := sealed_integrity_report(run) if final else None) else {}),
                  **({"first_time": fts} if fts else {}),
+                 **({"final_scope": scope} if scope else {}),
                  "champion": champ_id, "promotions": promos, "adopted": adopted,
                  **({"no_promoted_change": True, "label": label} if label else {}),
                  **({"selection_not_tested": True,
@@ -3237,6 +3348,7 @@ class Driver:
                      or d.get("void_final_disposition_sha256")} if selection_not_tested else {}),
                  **({"replicate_report": rep_report} if rep_report is not None else {}),
                  "final": summary, "spend_usd": spend, "examDigest": st.get("examDigest"),
+                 **({"sealed_completion": sc_rep} if (sc_rep := sealed_completion_report(run) if final else None) else {}),
                  "checkout": d.get("checkout", str(LIVE))}
         if not final:
             led = run / "change-ledger.jsonl"
@@ -5580,8 +5692,10 @@ class Driver:
         ftline = ""
         if fts:   # D44: the lineage summary leads with F and the trend line
             table = first_time_row(ftmd.read_text(), m, fts) if ftmd is not None and ftmd.exists() else ""
-            ho = _f(fts.get("f_heldout")) or "not scored (no final)"
-            if fts.get("f_heldout") is not None:
+            hi = (fts.get("heldout_incomplete") or {}).get("first_time")
+            ho = (f"{hi} (final run once; no F level)" if hi else ft_withheld(fts) or _f(fts.get("f_heldout"))
+                  or "not scored (no final)")
+            if fts.get("f_heldout") is not None and not hi:
                 ho += f" vs the seed {_f(fts.get('f_heldout_seed'))}"
             ftline = (f"- **First-time score F** (tasks Jane never saw before; L2 off): held-out {ho}; dev: seed gen 0 "
                       f"{_f(fts.get('f_gen0')) or '-'}, final champion {_f(fts.get('f_champion')) or '-'} "
@@ -5596,6 +5710,8 @@ class Driver:
                 + ftline +
                 f"- **Stop**: `{ended.get('reason')}` after gen {ended.get('gen')}.\n"
                 f"- **Promotions**: {pr}.\n- **Final**: {ended.get('final')}.\n"
+                + sealed_integrity_line(ended.get("sealed_integrity"))
+                + sealed_completion_line(ended.get("sealed_completion")) +
                 f"- **Next**: lineage {m + 1}, frozen and started by the driver.\n")
         if repo is None:
             self.say(f"  WOULD append to {rel}:" + "".join("\n    | " + ln for ln in text.splitlines()))
@@ -5684,9 +5800,23 @@ def fconfig_lanes(itype: str) -> int:
 
 
 def final_summary(final: dict) -> str:
-    crit = final.get("criteria") or {}
+    fi = (final.get("finalIncomplete") or {}).get("label")   # R2-AS4-S1: the apparatus label leads, never a level
+    crit = {**({"final_incomplete": {"pass": False, "detail": fi}} if fi else {}), **(final.get("criteria") or {})}
     parts = [f"{k} {'ok' if v.get('pass') else 'FAIL'} ({v.get('detail', '')})" for k, v in crit.items()]
     return f"{'ADOPTED' if final.get('adopt') else 'not adopted'} by the final: " + "; ".join(parts)
+
+
+# R2-FA3-7-A2 fallback B (the same marker as stage/l14static.py; this file imports no stage module): a static-only
+# exam's final is labelled in ended.json and its final line; an exam without the exact marker is unchanged.
+DYN_DROPPED_KEY, DYN_DROPPED_VALUE = "dynamics_dropped", "R2-FA3-7-A2 fallback B"
+STATIC_ONLY_FINAL_LABEL = "sealed static final, dynamics not run"
+
+
+def final_scope_label(exam: dict | None) -> str | None:
+    ex = exam if isinstance(exam, dict) else {}
+    if ex.get(DYN_DROPPED_KEY) == DYN_DROPPED_VALUE and "dynamics" not in ex:
+        return STATIC_ONLY_FINAL_LABEL
+    return None
 
 
 # ------------------------------------------------------------------------------------------------ CLI

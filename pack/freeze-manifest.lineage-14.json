@@ -1,0 +1,6 @@
+{
+ "lineage": 14,
+ "sealed_completion": "on",
+ "rule": "R2-AS4-S2",
+ "_doc": "Overseer ruling Dec 7 (Fable gate4-fable 44f62817 point 2, option ii): in the one sealed final of the static-only exam each missing sealed cell-night, and each invalid one whose invalid_reason the frozen code classes as apparatus (stage/staticcomplete.py APPARATUS_RERUN allow-list; v2), gets one more scored attempt (same cell, seed, night library and lane-job code; max_attempts 1; a lost launch is re-queued by the lane job) before any row is scored or printed (module stage.sealedcomplete). Read by scripts/freeze.sh (freeze-check) and stage/round.py; frozen in the exam digest. off = R2-AS4-S1's strict check alone."
+}

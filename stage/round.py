@@ -38,6 +38,8 @@ from stage import dyncells as DC
 from stage import firsttime as FT
 from stage import gpukind as GK
 from stage import startlib as SL
+from stage import sealedcomplete as SCOMP
+from stage import staticcomplete as SC
 from stage import toplines as TL
 
 REPO = Path(__file__).resolve().parents[1]
@@ -384,6 +386,8 @@ def run_cells(run: Path, cand_id: str, phase: str, split: str, cells: list[dict]
         job["vlm_skill"] = vlmspec.job_look(look)
     if job_extra:   # D64 (JH_DEV_SPECULATE): `speculative` {promote_file, cancel_file}; lane scheduling only, never a spec
         job.update(job_extra)
+    if SC.withhold_outcome(EXAM, split):   # R2-AS4-S1 v3 (council Q1, Neon's deciding vote): the live feed of a sealed
+        job["sealed_feed"] = SC.sealed_feed(run)   # static-only final arm carries no success / strict until final.json
     return boot_check(job, lanes.run_job(job))
 
 
@@ -1108,9 +1112,12 @@ def arm(run: Path, cand_id: str, phase: str, split: str, cells: list[dict], lib_
     jdump(cache, rows)
     deep_flag_reports(run, cand_id, cache_name or phase, tags, rows)
     wrist_guard_reports(run, cand_id, cache_name or phase, tags, rows)
+    withhold = SC.withhold_outcome(EXAM, split)   # R2-AS4-S1 v2: a sealed static-only arm: no success count before the merge
     for backend, rs in arm_rows_by_backend(groups, rows):
         event(run, {"event": "arm-complete", "candidate": cand_id, "split": split, "phase": phase, "backend": backend, "n": len(rs),
-                    "valid": sum(1 for r in rs if r.get("valid")), "success": sum(1 for r in rs if r.get("valid") and r.get("success")),
+                    "valid": sum(1 for r in rs if r.get("valid")),
+                    "success": None if withhold else sum(1 for r in rs if r.get("valid") and r.get("success")),
+                    **({"success_withheld": "R2-AS4-S1 sealed final"} if withhold else {}),
                     "wall_s": round(time.time() - t0, 1), **tags, **look_counts(rs)})
     return rows
 
@@ -3014,9 +3021,79 @@ def do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen_
         return tag_suite_parts(run, cand_id, split, tag, rows)
     if FT.frozen(EXAM):
         rows = FT.tag_parts(EXAM, rows)
-        if any(r.get("part") == "first_time" for r in rows):   # dev and held-out arms (the guard is known-only)
-            ft_event(run, cand_id, split, tag, rows, era2_report(run, cand_id, split, tag, rows))
+        hs = static_heldout_status(run, split, tag, rows)   # fallback B final held-out arms only; None elsewhere
+        if hs is not None:   # the class of each invalid sealed row for the core: v3, the class carried from the raw lane
+            rows = [r if r.get("valid") else {**r, "metrics": {**(r.get("metrics") or {}),   # rows (SC.carried_class)
+                                                               "invalid_class": SC.carried_class(r)}} for r in rows]
+        if hs is not None or any(r.get("part") == "first_time" for r in rows):   # dev and held-out arms (guard: known)
+            ft_event(run, cand_id, split, tag, rows, era2_report(run, cand_id, split, tag, rows, hs), hs)
     return rows
+
+
+def _static_on() -> bool:
+    try:
+        return SC.active(EXAM)
+    except SC.SealedManifestError:
+        return True   # a malformed marker: fail closed
+
+
+def static_score_inputs(cells: list[dict], per: list[list[dict]]) -> list[list[dict]]:
+    """R2-AS4-S1 v4 (stage/staticcomplete.py canonical): on a final held-out arm of the static-only exam, the raw
+    per-night lane rows the D27 merge may score: only exact, unquarantined released cells, on every night (night 0
+    included). Every other exam: `per` unchanged (the same object)."""
+    return SC.canonical(cells, per) if _static_on() else per
+
+
+def static_lane_facts(cells: list[dict], per: list[list[dict]], rows: list[dict], nights: list[int],
+                      run: Path | None = None, cand_id: str | None = None, tag: str | None = None) -> list[dict]:
+    """R2-AS4-S1 v3 (stage/staticcomplete.py carry_lane_facts): on a final held-out arm of the static-only exam, the
+    facts of the RAW per-night lane rows - each row's class from its own atomic reason, a duplicate / conflicting /
+    unexpected / missing row on ANY night - carried onto the D27-merged rows, which the dictionary of
+    to_runscores_nights would otherwise erase. Every other exam: `rows` unchanged. A malformed marker: fail closed.
+    v4: one row per released cell, one carrier per unexpected raw row, and its counted integrity event (the council's
+    unknown-token rule): RUN/heldout/integrity-<arm>.json and one `sealed-integrity` event per occurrence."""
+    if not _static_on():
+        return rows
+    out = SC.carry_lane_facts(cells, per, rows, nights, tag)
+    if run is not None and tag is not None:
+        evs = [(r.get("metrics") or {})["integrity"] for r in out if isinstance((r.get("metrics") or {}).get("integrity"), dict)]
+        if evs or SC.integrity_path(run, tag).is_file():
+            SC.write_integrity(run, cand_id, tag, evs)
+        seen = _integrity_seen(run)
+        for e in evs:
+            iid = hashlib.sha256(json.dumps([run.name, tag, e["night"], e["occurrence"], e["token"], e["rep"]],
+                                            default=str).encode()).hexdigest()
+            if iid in seen:
+                continue
+            event(run, {"event": "sealed-integrity", **e, "candidate": cand_id, "integrity_id": iid})
+            log(f"{cand_id} {tag}: INTEGRITY event {e['occurrence']}: night {e['night']} {e['kind']} lane row "
+                f"(token {e['token']!s}, rep {e['rep']!r}: {e['why']}); named, never scored, never re-run, the final "
+                "is incomplete")
+    return out
+
+
+def _integrity_seen(run: Path) -> set[str]:
+    p = run / "events.jsonl"
+    seen: set[str] = set()
+    if p.is_file():
+        for ln in p.read_text().splitlines():
+            if '"integrity_id"' in ln:
+                try:
+                    seen.add(json.loads(ln).get("integrity_id"))
+                except ValueError:
+                    continue
+    return seen
+
+
+def static_heldout_status(run: Path, split: str, tag: str, rows: list[dict]) -> dict | None:
+    """Fallback B (R2-AS4-S1, stage/staticcomplete.py): the sealed static / first-time completeness of a final held-out
+    arm of the static-only exam, computed on the arm's rows as _do_eval returned them (invalid rows kept, missing rows
+    absent), before any report line or event reads them. None for every other arm and exam. A manifest that cannot be
+    counted is an incomplete final (never a complete one)."""
+    try:
+        return SC.heldout_status(run, EXAM, split, tag, rows)
+    except SC.SealedManifestError as e:
+        return {"pending": False, "error": str(e)}
 
 
 def tag_suite_parts(run: Path, cand_id: str, split: str, tag: str, rows: list[dict]) -> list[dict]:
@@ -3044,7 +3121,7 @@ def tag_suite_parts(run: Path, cand_id: str, split: str, tag: str, rows: list[di
     return rows
 
 
-def era2_report(run: Path, cand_id: str, split: str, tag: str, rows: list[dict]) -> dict | None:
+def era2_report(run: Path, cand_id: str, split: str, tag: str, rows: list[dict], hs: dict | None = None) -> dict | None:
     """D99 (exam `era: 2` only): the arm's Era-2 report (stage/families.py summary: the headline O/K/F, per-family
     O/K/F, the Era-1 line; aggregates only), one line in the lineage's lineage.log next to the core's generation lines,
     and the fields the `first-time` event adds. A held-out arm's sealed tokens get their family only from the Vault's
@@ -3057,8 +3134,16 @@ def era2_report(run: Path, cand_id: str, split: str, tag: str, rows: list[dict])
         gen = ctx().get("gen")
         head = (f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} " + (f"gen {gen} " if gen is not None else "")
                 + f"{tag} ({split}, {cand_id}): ")
+        sc_line = SC.report_line(head, hs) if hs is not None else None   # R2-AS4-S1: no level on fewer cells
         with open(run / "lineage.log", "a") as f:
-            f.write(FAM.line(s, head) + "\n")
+            f.write((sc_line or FAM.line(s, head)) + "\n")
+            if hs is not None and sc_line is None and tag == SC.HELDOUT_PAIR[1]:   # pairing complete: the champion's
+                ch = json.loads((run / "evals" / f"{SC.HELDOUT_PAIR[0]}.json").read_text())   # line, now paired
+                f.write(FAM.line(FAM.summary(FT.tag_parts(EXAM, ch), EXAM, FAM.released_families(run)),
+                                 head.replace(f"{tag} ({split}, {cand_id}): ",
+                                              f"{SC.HELDOUT_PAIR[0]} ({split}, paired complete with {cand_id}): ", 1)) + "\n")
+        if sc_line is not None:
+            return {"era": 2, "era2": None, "family_mean_O": None, "families": None, "era1": None}
         return {"era": 2, "era2": s["headline"], "family_mean_O": s["family_mean_O"], "families": s["families"],
                 "era1": s["era1"], **({"chains": s["chains"]} if s.get("chains") else {})}
     except Exception as e:  # noqa: BLE001 - reporting only
@@ -3066,7 +3151,8 @@ def era2_report(run: Path, cand_id: str, split: str, tag: str, rows: list[dict])
         return None
 
 
-def ft_event(run: Path, cand_id: str, split: str, tag: str, rows: list[dict], extra: dict | None = None) -> None:
+def ft_event(run: Path, cand_id: str, split: str, tag: str, rows: list[dict], extra: dict | None = None,
+             hs: dict | None = None) -> None:
     """The `first-time` event of an arm (docs/concepts/observability.md): F, K and O of the arm, counts only (no
     task id, no scenario id, no per-scenario number), for the console's F curve and the lineage headline."""
     def smean(rs):
@@ -3082,7 +3168,7 @@ def ft_event(run: Path, cand_id: str, split: str, tag: str, rows: list[dict], ex
     r4 = lambda x: None if x is None else round(x, 4)  # noqa: E731
     event(run, {"event": "first-time", "candidate": cand_id, "split": split, "arm": tag, "F": r4(f), "K": r4(k), "O": r4(o),
                 "ft_scenarios": len({r["scenarioId"] for r in ft}), "ft_cells": len(ft),
-                "ft_valid": sum(1 for r in ft if r.get("valid")), **(extra or {})})
+                "ft_valid": sum(1 for r in ft if r.get("valid")), **(extra or {}), **SC.event_fields(hs)})
 
 
 PAIR_POLL_S = float(os.environ.get("JH_PAIR_POLL_S", "60"))
@@ -3239,10 +3325,46 @@ def _do_eval(run: Path, cand_id: str, cand_dir: Path, split: str, tag: str, scen
         with cf.ThreadPoolExecutor(len(libs)) as ex:
             futs = [ex.submit(arm, run, cand_id, tag, split, cells, lib, False, cand_dir, fake, sfx(tag, k),
                               night=nk(k)) for k, lib in libs]
-            rows = to_runscores_nights([plan_rows(run, f.result(), split) if split == "guard" else f.result() for f in futs],
-                                       [], tag)
-            return mark_regression(rows, real) if split == "heldout" else rows
+            per = [plan_rows(run, f.result(), split) if split == "guard" else f.result() for f in futs]
+        if split == "heldout":   # R2-AS4-S2: one more scored attempt of apparatus-invalid sealed cell-nights, before any merge or score
+            per = sealed_completion(run, cand_id, tag, cells, libs, per, cand_dir, fake, sfx, nk)
+        # R2-AS4-S1 v4: the score inputs of a sealed static-only held-out arm hold only exact released cells, on every
+        # night (night 0 included), before the merge; every other arm: `per` itself
+        rows = to_runscores_nights(static_score_inputs(cells, per) if split == "heldout" else per, [], tag)
+        if split == "heldout":   # R2-AS4-S1 v3: the raw per-night lane facts (class, duplicates, gaps) on the merged rows
+            rows = static_lane_facts(cells, per, rows, [k for k, _ in libs], run, cand_id, tag)
+        return mark_regression(rows, real) if split == "heldout" else rows
     raise SystemExit(f"unknown split {split}")
+
+
+def sealed_completion(run: Path, cand_id: str, tag: str, cells: list[dict], libs: list[tuple[int, Path]],
+                      per: list[list[dict]], cand_dir: Path, fake: bool, sfx, nk) -> list[list[dict]]:
+    """R2-AS4-S2 (stage/sealedcomplete.py; switch pack/freeze-manifest.lineage-<N>.json `sealed_completion`): on the
+    static-only exam with the switch on, each missing sealed cell-night of this final held-out arm, and each invalid one
+    whose reason is apparatus-class (v2 allow-list), gets one more scored attempt - the same released cell and seed, the same night's library, the same lane-job code, max_attempts 1,
+    its own arm cache `<arm>-complete` - before the D27 merge scores any row. Off, or any other exam: `per` unchanged."""
+    lin = run.name.split("-")[-1]
+    on = SCOMP.switch(EXAM, int(lin) if lin.isdigit() else None)
+    if not on:
+        return per
+
+    def rerun(i: int, todo: list[dict]) -> list[dict]:
+        k, lib = libs[i]
+        return arm(run, cand_id, tag, "heldout", todo, lib, False, cand_dir, fake, f"{sfx(tag, k)}-complete",
+                   night=nk(k), job_extra={"max_attempts": 1})
+
+    def cached(i: int) -> tuple[list[dict], float] | None:
+        """(rows, mtime) of the re-run's own arm cache, or None. v2: never trusted by its name - stage/sealedcomplete.py
+        checks every row against the durable reservation (cell, seed, night, library sha256) and the recorded sha256."""
+        p = run / "rounds" / cand_id / "arms" / f"{sfx(tag, libs[i][0])}-complete.json"
+        return (json.loads(p.read_text()), p.stat().st_mtime) if p.is_file() else None
+
+    out, rec = SCOMP.complete(run, cand_id, tag, cells, [k for k, _ in libs], per, rerun, event, cached,
+                              [SCOMP.lib_sha256(lib) for _, lib in libs])
+    log(f"{cand_id} {tag}: sealed completion: {rec['retries']} cell-night re-run(s) in {rec['launches']} lane job(s), "
+        f"{rec['rerun_wall_s']:.1f} s wall, {rec['recovered']} recovered, {rec['still_invalid']} still invalid"
+        + (f"; by code family: {', '.join(f'{f} {k}' for f, k in rec['by_family'].items())}" if rec.get("by_family") else ""))
+    return out
 
 
 def _is_strict_heldout_resume(run: Path) -> bool:

@@ -808,6 +808,13 @@ def validate_lineage_template_keys(source_exam: dict, lineage: int | str | None)
     static_ref_lin = static_ref.get("lineage") if isinstance(static_ref, dict) else None
     dyn_block = source_exam.get("dynamics") if isinstance(source_exam.get("dynamics"), dict) else {}
     dyn_heldout_draw = bool(dyn_block.get("heldout_draw"))
+    # R2-FA3-7-A2 fallback B: an explicit marker (stage/l14static.py) allows a static-only L14 exam (no dynamics key);
+    # a malformed marker or a marker beside a dynamics block is refused below (lineage >= 14)
+    from stage import l14static as L14S  # noqa: PLC0415
+    try:
+        dyn_state, dyn_marker_err = L14S.state(source_exam), None
+    except ValueError as err:
+        dyn_state, dyn_marker_err = None, str(err)
     global_sc = bool(source_exam.get("global_seed_check"))
     ft_block = source_exam.get("first_time") if isinstance(source_exam.get("first_time"), dict) else {}
     has_ft = bool(ft_block.get("tasks") or ft_block.get("dev"))
@@ -822,6 +829,7 @@ def validate_lineage_template_keys(source_exam: dict, lineage: int | str | None)
         "enforced": bool(lin_num is not None and lin_num >= 14),
         "static_heldout_ref_lineage": static_ref_lin,
         "dynamics_heldout_draw": dyn_heldout_draw,
+        **({L14S.MARKER_KEY: L14S.MARKER_VALUE} if dyn_state == "static-only" else {}),
         "global_seed_check": global_sc,
         "has_first_time": has_ft,
         "first_time_repeated_dev": ft_repeated_dev,
@@ -832,8 +840,10 @@ def validate_lineage_template_keys(source_exam: dict, lineage: int | str | None)
         missing: list[str] = []
         if not (isinstance(static_ref, dict) and static_ref_lin is not None and str(static_ref_lin).strip()):
             missing.append("static_heldout_ref.lineage")
-        if not dyn_heldout_draw:
-            missing.append("dynamics.heldout_draw=true")
+        if dyn_marker_err:
+            raise ValueError(f"REFUSED (lineage {lin_num} >= 14 fail-closed template guard): {dyn_marker_err}")
+        if not dyn_heldout_draw and dyn_state != "static-only":
+            missing.append(f"dynamics.heldout_draw=true (or {L14S.MARKER_KEY}={L14S.MARKER_VALUE!r} with no dynamics block)")
         if not global_sc:
             missing.append("global_seed_check=true")
         if has_ft and not ft_repeated_dev:

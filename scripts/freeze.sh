@@ -19,6 +19,9 @@ mkdir -p "$RUN"
 # the exam file this lineage runs: pack/exams/lineage-N.json when it exists (D26), else pack/exam.json (lineage 1)
 EXAM=pack/exams/lineage-$N.json; [ -f "$EXAM" ] || EXAM=pack/exam.json
 export JH_EXAM="$REPO/$EXAM"
+# R2-AS4-S2 (overseer, Dec 7): the static-only exam's sealed-completion switch is recorded in the freeze manifest
+# (pack/freeze-manifest.lineage-N.json `sealed_completion` "on" | "off"); absent or malformed refuses, before any Vault call
+timeout 60 python3 -m stage.sealedcomplete freeze-check "$N" "$JH_EXAM" || exit 2
 # lineage 11 on (overseer, Nov 25): no first-time task (first_time.tasks, before the draw also the sealed ones, and
 # first_time_carry) was held by an earlier lineage (stage/neverheld.py: exam-file history + run-dir names; a task
 # scored at a sealed final is never first-time again). Refuses before the Vault draws; no-op below lineage 11.
@@ -75,8 +78,26 @@ if [ "$N" -ge 14 ]; then
   if [ -z "$STATIC_REF" ]; then
     echo "refusing: lineage $N >= 14 requires static_heldout_ref.lineage on $EXAM before any Vault call (R2-AS1 rev 2)" >&2; exit 2
   fi
-  if [ "$DYN_HELD" != 1 ]; then
+  # R2-FA3-7-A2 fallback B: a static-only L14 exam (no dynamics key) passes only with the exact marker
+  # "dynamics_dropped": "R2-FA3-7-A2 fallback B" (stage/l14static.py); a malformed marker or one beside a dynamics
+  # block refuses. Without the marker the R2-AS4 rule stands.
+  DYN_STATE=$(timeout 30 python3 -m stage.l14static "$JH_EXAM") \
+    || { echo "refusing: lineage $N >= 14 dynamics marker on $EXAM (stage/l14static.py, above) before any Vault call" >&2; exit 2; }
+  if [ "$DYN_HELD" != 1 ] && [ "$DYN_STATE" != static-only ]; then
     echo "refusing: lineage $N >= 14 requires dynamics.heldout_draw=true on $EXAM before any Vault call (R2-AS4)" >&2; exit 2
+  fi
+  if [ "$DYN_STATE" = static-only ]; then
+    # K1 (R2-FA3-7-A2-B-DROPLIST): no dynamics token environment in this process (the freeze's own unit) or in the
+    # user manager (what every later core unit inherits; lineage.sh adds no such variable), before any Vault call
+    MGR_ENV=$(mktemp)
+    if ! timeout 10 systemctl --user show-environment > "$MGR_ENV"; then
+      rm -f "$MGR_ENV"; echo "refusing: lineage $N static-only: cannot read the user manager environment (K1)" >&2; exit 2
+    fi
+    if ! timeout 30 python3 -m stage.l14static --env-check --manager-env "$MGR_ENV"; then
+      rm -f "$MGR_ENV"; echo "refusing: lineage $N static-only: dynamics token environment present (K1, above)" >&2; exit 2
+    fi
+    rm -f "$MGR_ENV"
+    echo "lineage $N: static-only (R2-FA3-7-A2 fallback B): no sealed dynamics draw; sealed static final, dynamics not run"
   fi
 fi
 if [ "$FT" = 1 ]; then

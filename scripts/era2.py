@@ -300,6 +300,10 @@ def final_families(run: Path, exam: dict | None) -> dict | None:
     release (stage/families.py released_families). None before the final or for an Era-1 exam."""
     if not FAM.era2(exam):
         return None
+    fin = jload(run / "final.json")   # R2-AS4-A1 / R2-AS4-S1: an incomplete final has no per-family level either
+    inc = fin.get("heldoutIncomplete") if isinstance(fin, dict) else None
+    if isinstance(inc, dict) and inc:
+        return {"incomplete": {str(k): str((v or {}).get("label") or "incomplete") for k, v in inc.items()}}
     rel = FAM.released_families(run)
     out = {}
     for arm, f in (("champion", "final-champ-heldout.json"), ("seed", "final-seed-heldout.json")):
@@ -311,6 +315,10 @@ def final_families(run: Path, exam: dict | None) -> dict | None:
 
 def final_line(ff: dict) -> str:
     """STATUS's ended block: the held-out O/K/F per family, champion vs seed."""
+    if ff.get("incomplete"):
+        return ("- **Era 2 held-out by family** (the final; D99): "
+                + "; ".join(f"{k}: {v}" for k, v in sorted(ff["incomplete"].items()))
+                + " — final apparatus incomplete, NOT ADOPTED; no O / K / F level on fewer cells.\n")
     c, s = ff.get("champion") or {}, ff.get("seed") or {}
     fams = sorted(set((c.get("families") or {})) | set((s.get("families") or {})), key=int)
 

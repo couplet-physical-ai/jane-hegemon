@@ -2972,6 +2972,10 @@ class JobRun:
         ev.update({f: self.job[f] for f in ("arm", "night") if self.job.get(f) is not None})   # round.arm_tags (additive)
         ev.update({x: v for x, v in extra.items() if not (x == "l1_ms_p95" and v is None)})
         ev["id"] = f"{shift}:{kind}"
+        sf = self.job.get("sealed_feed")   # R2-AS4-S1 v3 (council Q1): only a sealed static-only final held-out arm
+        if sf and kind == "shift-scored":   # the event as before -> the private raw audit; the live copy without
+            append_event(sf["audit_path"], ev)   # success / strict until final.json (stage/staticcomplete.py)
+            ev = {**{x: v for x, v in ev.items() if x not in sf["withhold"]}, "outcome_withheld": sf["rule"]}
         append_event(self.job.get("events_path"), ev)
 
 

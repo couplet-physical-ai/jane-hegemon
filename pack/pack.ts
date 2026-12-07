@@ -574,8 +574,92 @@ export function dynHeldoutManifest(exam: Pick<ExamFile, "dynamics">): Record<str
 /** The core's exam. With `dynamics` tasks (L13) the dynamics dev / guard scenarios join the static exam and the expected
  * dev count; with `dynamics.heldout_tokens_file` (R2-AS4) the opaque dynamics stratum tokens also join `exam.heldout`
  * (3 strata x 16 reps = 48 cells). Without the key it is buildStaticExam exactly (the very object). */
+/** R2-AS4-S1 (fallback B, R2-FA3-7-A2): the static-only exam's exact marker (= stage/staticcomplete.py MARKER). */
+export const STATIC_ONLY_MARKER = "R2-FA3-7-A2 fallback B";
+/** The core's label noun and level name per strict static part (hegemon core/loop.ts strictHeldoutLabels). */
+export const STATIC_STRICT_LABELS: Record<string, { cells: string; level: string }> = {
+  known: { cells: "paired static cells", level: "K (static known)" },
+  first_time: { cells: "paired first-time cells", level: "F (first-time)" },
+};
+
+function sealedTokens(file: string | undefined, what: string): { reps: Record<string, number>; path: string } {
+  if (typeof file !== "string" || !file.trim()) throw new Error(`staticSealedParts: ${what}: no token manifest named (fail-closed)`);
+  const path = resolve(REPO, file);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  } catch (err) {
+    throw new Error(`staticSealedParts: ${what}: unreadable token manifest ${path}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const m = raw as { tokens?: unknown; reps?: unknown } | null;
+  if (!m || typeof m !== "object" || Array.isArray(m)) throw new Error(`staticSealedParts: ${what}: ${path} must be a JSON object`);
+  if (!Array.isArray(m.tokens) || m.tokens.length === 0 || !m.tokens.every((t) => typeof t === "string" && t.trim() !== "")) {
+    throw new Error(`staticSealedParts: ${what}: ${path} has a missing, empty or malformed tokens list`);
+  }
+  if (new Set(m.tokens).size !== m.tokens.length) throw new Error(`staticSealedParts: ${what}: ${path} has duplicate tokens`);
+  if (typeof m.reps !== "number" || !Number.isInteger(m.reps) || m.reps <= 0) {
+    throw new Error(`staticSealedParts: ${what}: ${path} has no positive integer reps (${JSON.stringify(m.reps)})`);
+  }
+  const n = m.reps;
+  // the Vault's public digest beside the token file carries n_cells (the historical 13-ft scalar: 228); it must agree
+  const name = basename(path);
+  const sib = name.endsWith(".ft-tokens.json") ? name.slice(0, -".ft-tokens.json".length) + ".ft.json"
+    : name.endsWith(".tokens.json") ? name.slice(0, -".tokens.json".length) + ".json" : null;
+  if (sib && existsSync(join(dirname(path), sib))) {
+    let d: { n_cells?: unknown };
+    try {
+      d = JSON.parse(readFileSync(join(dirname(path), sib), "utf8")) as { n_cells?: unknown };
+    } catch (err) {
+      throw new Error(`staticSealedParts: ${what}: unreadable digest ${sib}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (d && typeof d === "object" && "n_cells" in d && d.n_cells !== m.tokens.length * n) {
+      throw new Error(`staticSealedParts: ${what}: digest ${sib} n_cells=${JSON.stringify(d.n_cells)} != tokens x reps = ${m.tokens.length * n}`);
+    }
+  }
+  return { reps: Object.fromEntries((m.tokens as string[]).map((t) => [t, n])), path };
+}
+
+/** R2-AS4-S1 (fallback B): the sealed static parts of the one final of the static-only exam (exact marker, no
+ * `dynamics` key), for the core's strict paired completeness (hegemon core/loop.ts checkStrictHeldoutParts): every
+ * (token, rep) of `known` and of `first_time` must be present, unique and valid on BOTH final held-out arms, else the
+ * criterion fails, the final is NOT ADOPTED and final.json says "incomplete (n of N paired static cells)" / "... paired
+ * first-time cells". The cells come from the pinned public token manifests the exam names (tokens x their reps; the
+ * JH_*_TOKENS overrides as buildStaticExam reads them), never from a constant: production L14 48 + 228, the rehearsal
+ * sandbox 48 + 16. Fail closed (throws) on a missing / empty / malformed manifest, reps that disagree with the exam, a
+ * sibling digest whose n_cells disagrees, or a malformed marker. undefined on every other exam (L1-L13, R shape).
+ * stage/staticcomplete.py manifest is the same rule; a test holds the two equal. */
+export function staticSealedParts(exam: ExamFile): Record<string, Record<string, number>> | undefined {
+  const x = exam as ExamFile & { dynamics_dropped?: unknown };
+  if (!("dynamics_dropped" in x)) return undefined;
+  if (x.dynamics_dropped !== STATIC_ONLY_MARKER) {
+    throw new Error(`staticSealedParts: malformed dynamics_dropped marker ${JSON.stringify(x.dynamics_dropped)} (fail-closed)`);
+  }
+  if ("dynamics" in x) throw new Error("staticSealedParts: dynamics_dropped marker beside a `dynamics` key (fail-closed)");
+  const known = sealedTokens(process.env.JH_HELDOUT_TOKENS || exam.heldout_tokens_file, "static known");
+  if (!Object.values(known.reps).every((r) => r === exam.reps)) {
+    throw new Error(`staticSealedParts: static known: manifest reps != exam reps ${exam.reps}`);
+  }
+  if (!exam.first_time) throw new Error("staticSealedParts: the static-only exam has no first_time block (fail-closed)");
+  const ft = sealedTokens(process.env.JH_FT_HELDOUT_TOKENS || exam.first_time.heldout_tokens_file, "first-time");
+  const want = (exam.first_time as { heldout_reps?: number }).heldout_reps;
+  if (want !== undefined && want !== null && !Object.values(ft.reps).every((r) => r === Number(want))) {
+    throw new Error(`staticSealedParts: first-time: manifest reps != exam first_time.heldout_reps ${want}`);
+  }
+  if (Object.keys(known.reps).some((t) => t in ft.reps)) throw new Error("staticSealedParts: static known and first-time manifests share a token");
+  return { known: known.reps, first_time: ft.reps };
+}
+
+/** R2-AS4-S2: the lineage number of the static-only exam's freeze manifest: the exam file's own name (JH_EXAM =
+ * pack/exams/lineage-N.json); 14 otherwise (the only static-only lineage). */
+export function freezeManifestLineage(_exam: unknown): number {
+  const m = /lineage-(\d+)\.json$/.exec(process.env.JH_EXAM ?? "");
+  return m ? Number(m[1]) : 14;
+}
+
 export function buildExam(exam: ExamFile) {
-  const x = buildStaticExam(exam);
+  const x0 = buildStaticExam(exam);
+  const sealed = staticSealedParts(exam);   // R2-AS4-S1: the static-only exam only; undefined (x0 itself) elsewhere
+  const x = sealed ? { ...x0, strictHeldoutParts: sealed, strictHeldoutLabels: STATIC_STRICT_LABELS } : x0;
   if (!dynOn(exam)) return x;
   const dd = dynScenarios(exam, "dev"), dg = dynScenarios(exam, "guard");
   const dynManifest = dynHeldoutManifest(exam);
@@ -3961,6 +4045,9 @@ const INSTRUMENT = (name: string, root: string, artifacts: string[], extra: Part
  * key the list is exactly lineage 1 and 2's. */
 export function frozenFiles(examFile: ExamFile, labDir: string): string[] {
   const frozen = [
+    // R2-AS4-S2: the static-only exam's freeze manifest (the sealed-completion switch) is part of what is measured
+    ...((examFile as { dynamics_dropped?: unknown }).dynamics_dropped !== undefined
+      ? [join(REPO, "pack", `freeze-manifest.lineage-${freezeManifestLineage(examFile)}.json`)] : []),
     ...["learning/eval/referee.py", "learning/eval/episode.py", "learning/eval/tasks.py", "learning/eval/plan.py", "learning/eval/batch.py",
       "learning/chaos/__init__.py", "learning/novel/crystal.py", "learning/novel/judges.py", "learning/vla/jev/supervisor.py",
       "learning/vla/jev/mainline_t1t2.py", "learning/vla/jev/client.py"].map((p) => join(labDir, p)),
