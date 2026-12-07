@@ -15,7 +15,7 @@ From `ingest/ender-hegemon.md` §7.5, plus the ones Jane adds (marked **new**).
 | `candidate-drafted` | `id, label, rationale, changed[]` | core ledger |
 | `screen-verdict` | `keep[], deltas` | core `screen.ts` (`verdict.json`) |
 | `shift-started` **new** | `shift, candidate, split, phase, cell, lane, box, backend` (`mujoco` \| `isaac`), `arm?, night?` | none: must come from the lane runner |
-| `shift-scored` **new** | `shift, candidate, split, phase, cell, box, backend, success, strict, valid, llm_calls, l1_ms_p95, usd, wall_s, arm?, night?` | none: from `learning/novel/score.py` rows via the pack |
+| `shift-scored` **new** | `shift, candidate, split, phase, cell, box, backend, success, strict, valid, llm_calls, l1_ms_p95, usd, wall_s, arm?, night?, outcome_withheld?, released_after_final?` (`success`/`strict` are absent on a withheld shift; see below) | none: from `learning/novel/score.py` rows via the pack |
 | `dream-started` / `dream-finished` **new** | `candidate, round, library sha, rehearsal wins/losses` (lineage 3+, D34: also `rehearsal_first_pass_wins/losses, rehearsal_reran, rerun_discordant, ship_floor`; wins/losses are majorities; D42 hard cap: also `rehearsals_cut`; D43 defer gate: also `rehearsal_defer_new, rehearsal_defer_old, rehearsal_defer_bound, rehearsal_defer_pairs`) | none: from the Jane harness |
 | `rehearsal-finished` **new** (lineage 3+, D34) | `candidate, round, n, wins, losses, paired, first_pass_wins, first_pass_losses, reran, rerun, repeats_run, orders, ship_floor` (D43 defer gate: also `defer: {pairs, new, old, bound, ok}`, the two libraries' would-defer per shift on the shifts both ran) | `night/run.py` (the rehearsal service) |
 | `rehearsal-cutoff` **new** (lineage 3+, D42) | `candidate, round, n, orders, cells_done, cells_cut, wins, losses, paired, wall_s`: a rehearsal the night's deadline stopped. It does not count toward shipping, and its wins/losses cover only what finished | `night/run.py` (the rehearsal service) |
@@ -51,6 +51,32 @@ train-split shifts with L2 on; **dev-on / dev-off** are dev-split shifts with L2
 
 `shift-*` replace Ender's `run-started` / `run-scored`, which never existed in the core either: per-run
 start and finish must come from the lanes. That matches the "motion is data" rule.
+
+**Withheld shifts (sealed static-only final, R2-AS4-S1 v3).** On the held-out arms of a sealed
+static-only final (and their `-complete` re-run arms), `stage/lanes.py` `JobRun._event` writes
+each `shift-scored` event unchanged to the private audit `RUN/heldout/sealed-shift-audit.jsonl`.
+The live copy in `RUN/events.jsonl` leaves out `success` and `strict` (they are omitted, never
+null or false) and adds
+`outcome_withheld: "R2-AS4-S1 v3: sealed static-only final; success/strict published after final.json"`.
+Validity (`valid`, `invalid_reason`), timing, box, lane and error counts stay. The arm's
+`arm-complete` carries `success: null` and `success_withheld`.
+
+After the core writes `RUN/final.json`, `stage/staticcomplete.py` `release_feed` appends every
+audit event to `RUN/events.jsonl` unchanged, except `id` + `":released"` and
+`released_after_final: "R2-AS4-S1 v3"`. Each event keeps its **original `ts`**. The receipt is
+`RUN/heldout/sealed-shift-released.json`.
+
+Consumers must read a `shift-scored` that has `outcome_withheld`, or that has no `success`, as
+**not yet scored**. It is not a fail. Ansible (from `Exowatt-Labs/ansible` d3071d4):
+- the shift's status is `withheld`, its cell char is `s`, and its phase counts it in `withheld`,
+  never in `done`/`ok`;
+- the feed line reads `…: sealed, withheld until final`;
+- `valid: false` still reads `invalid`.
+
+The release has the same `shift` and the same `ts`, so it replaces the withheld copy by
+newest-wins. At an equal `ts`, a scored outcome always beats a withheld one, so the order the two
+events arrive in does not matter. Before this change Ansible defaulted a missing `success` to
+false, so it showed a withheld shift as `fail` until the release.
 
 ## Records that already exist (hegemon core)
 
