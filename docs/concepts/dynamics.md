@@ -34,6 +34,11 @@ between balls are unchanged; Jane is simply not told the aggregation. `tasks/T13
 <!-- jane -->
 ## The roll-stop reflex
 
+The settings tables below describe the ball-catch station. The work order supplies the station-specific settings in
+`config_json`.
+
+{practice_note}
+
 At the ball-catch station a small stone ball ({ball_mm} mm across, {ball_g} g) rolls across the flat work table toward
 the {side} OpenYAM arm: from the front or from either side, at {pace_lo}-{pace_hi} m/s, aimed somewhere inside the
 stop band. The arm stops it: the ball comes to rest **on the table inside the stop band** ({band_x_lo}-{band_x_hi} m in
@@ -44,18 +49,39 @@ This is far too fast for the routine, for Jev or for you: it is a **reflex in yo
 a second by the robot's fast loop, in the same process, with no network. If your library has no roll-stop reflex the
 arm holds its park pose at this station (the do-nothing result, never an error).
 
-### What the library exports
+### Where to register your reflex in Rust
 
-The compiled module named by `library/build.json` (the one the rehearsal rig builds from your `lib/rust/` sources)
-must export, at module level:
+The lab's read-only Python shim (`lib/rust/jl-py`) already exports the compiled module interface below
+(`abi_version() -> int` returning `{abi}` and `Reflex(kind: str, config_json: str)`). **Do not edit `jl-py`** — it
+stays read-only and a library that changes it is not rehearsed.
+
+There is **one registration point** in your own crate: `lib/rust/jl-skills/src/dyn_reflex.rs`.
+
+- Implement `jl_core::DynReflex` (defined in `lib/rust/jl-core/src/dyn_reflex.rs`, re-exported at the root of
+  `jl_core` with `DYN_ABI_VERSION`, `DYN_OBS_LEN`, `DYN_CMD_LEN`, `DYN_MAX_SAMPLES`):
+  - `fn name(&self) -> &str` — your reflex's name and version, for the record (e.g. `"stop@3"`).
+  - `fn reset(&mut self, n: u64)` — called before each incoming ball to clear state; `n` is the sequence number for that ball.
+    Any randomness comes only from a generator you start from `n` (or from construction).
+  - `fn tick(&mut self, obs: &[f64], cmd: &mut [f64]) -> i32` — once per tick: read `obs` (length `{obs_len}`), write
+    `cmd` (length `{cmd_len}`), return the status.
+- Return it from `pub fn make_reflex(kind: &str, config_json: &str) -> Result<Option<Box<dyn DynReflex>>, String>`
+  in `lib/rust/jl-skills/src/dyn_reflex.rs` (re-exported as `jl_skills::make_reflex`). When `kind == "{kind}"`, parse
+  `config_json` and return `Ok(Some(Box::new(...)))` (allocation is allowed here). Returning `Ok(None)` tells the
+  station no reflex is registered for that kind (the arm holds its park pose); returning `Err(msg)` reports a
+  configuration error.
+
+### What the compiled module exports (`jl-py`, read-only)
+
+The compiled module named by `library/build.json` (built by the rehearsal rig from your `lib/rust/` sources) exports,
+through `jl-py` calling `jl_skills::make_reflex`:
 
 | item | what it is |
 |---|---|
 | `abi_version() -> int` | must return `{abi}`; any other value and the module is not used |
-| `Reflex(kind: str, config_json: str)` | a class; the robot constructs it once with `kind = "{kind}"` and the station's settings as a JSON string (below). It may allocate here |
-| `Reflex.name() -> str` | your reflex's name and version, for the record (e.g. `"stop@3"`) |
-| `Reflex.reset(n: int)` | called before each incoming ball to clear state; `n` is the sequence number for that ball. Any randomness comes only from a generator you start from `n` (or from the constructor) |
-| `Reflex.tick(obs, cmd) -> int` | once per tick: read `obs`, write `cmd`, return the status. `obs` and `cmd` are one-dimensional float64 arrays the robot owns and reuses every tick (numpy arrays: read `obs`, write `cmd` in place) |
+| `Reflex(kind: str, config_json: str)` | constructed once with `kind = "{kind}"` and the station's settings as a JSON string (below), delegating to `jl_skills::make_reflex(kind, config_json)` |
+| `Reflex.name() -> str` | calls `DynReflex::name(&self)` |
+| `Reflex.reset(n: int)` | calls `DynReflex::reset(&mut self, n: u64)` before each incoming ball |
+| `Reflex.tick(obs, cmd) -> int` | calls `DynReflex::tick(&mut self, obs, cmd)` in place over contiguous 1-D float64 numpy arrays |
 
 Inside `tick`: no allocation, no file or network access, no clock, no global random generator. Given the same
 module, settings, `n` and observation stream, the commands must be the same bit for bit; a recorded stream fed to two
@@ -103,8 +129,9 @@ hold command yourself when you want to hold).
 are timed by the loop; keeping over-budget ticks at or below {overrun_pct:g} % of a ball's ticks is required for clean
 operation.
 
-**Action delay.** The drive link adds an action delay: {latencies}. `action_latency_s` in the settings gives the value
-in force. A command written at tick time `t` takes effect at `t` + `action_latency_s`, rounded up to the control step.
+**Action delay.** The drive link adds an action delay of one of {latencies}. The current work order's
+`action_latency_s` in the settings gives the value in force. A command written at tick time `t` takes effect at `t` +
+`action_latency_s`, rounded up to the control step.
 A missed tick puts nothing in flight; the command in force stays.
 
 ### The ball sightings
@@ -114,8 +141,8 @@ taken, {trk_sigma_mm:g} mm of noise (one sigma, each axis), about {trk_drop_pct:
 {trk_out_pct:g} % far off (up to {trk_out_cm:g} cm away). Sightings arrive in arrival order, at most {max_samples} in
 one tick. Each is a position of the ball's centre in the **station frame** (metres): x forward from the arm base, y
 sideways, z up; the arm base is at (0, 0, {base_z:g}); the table top is at z = `table_z` ({table_z:g}), so a ball
-resting on the table has its centre at `table_z` + `ball_r` ({ball_r:g} m). No velocity is reported: estimate it from
-the sightings. The ball rolls without slipping and slows a little as it rolls.
+resting on the table has its centre at `table_z` + `ball_r` ({ball_center_z:g} m). No velocity is reported: estimate
+it from the sightings. The ball rolls without slipping and slows a little as it rolls.
 
 ### The settings (`config_json`)
 

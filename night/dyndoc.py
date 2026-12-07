@@ -5,8 +5,9 @@ code; research/L13/l13-build.md B9).
 A night whose exam has a `dynamics` block naming a task whose package (`tasks/<TID>/task.json`, `kind: dynamics`)
 asks for a `roll_stop` reflex gets `reference/roll-stop.md` = the `<!-- jane -->` section of
 docs/concepts/dynamics.md with its `{...}` fields filled from that package (task.json `dyn`, `ref/interface.json`
-through tasks/kit/dyn/spec.py public_config: the figures are never typed twice), and one README paragraph that points
-to it. Any other exam (every exam through lineage 12): None, so their nights are byte-identical. night/run.py calls
+through tasks/kit/dyn/spec.py public_config: figures are never typed twice), and one README paragraph. Practice-station
+prose appears only when roll-stop training cells exist, and distinguishes a different station from same-station
+practice. Any other exam (every exam through lineage 12): None, so their nights are byte-identical. night/run.py calls
 `for_exam(exam)` once per night; the text passes the Veil (night/tests/test_dyndoc.py). No task id, no sealed word,
 no planner (FR-dyn stays the reference's, P-7). Amendment 25: station-spec voice, no per-visit aggregation, no
 sentence on the robot's time while the reflex computes (omitted, never replaced); `K` / `worst_k` stay in `fields()`
@@ -28,19 +29,21 @@ OBS_LEN, CMD_LEN, MAX_SAMPLES = 136, 20, 16
 README = """
 **The roll-stop reflex.** At the ball-catch station a small ball rolls across the table toward an arm, and the arm
 stops it inside a marked band: far too fast for the routine, Jev or you, so it is a reflex in your library, called
-{rate_hz:g} times a second. `reference/roll-stop.md` is its interface: what the compiled module exports
-(`abi_version()`, `Reflex`), the `obs` and `cmd` layouts, the time each call has, the ball sightings, the settings
-your reflex is given and the station's operating requirements. Your library has no roll-stop reflex yet; until it has
-one the arm holds its park pose there. Tonight's rehearsals replay the day's work orders and the ball-catch station is
-not among them: check a reflex with your own unit and replay tests (a recorded stream fed to two fresh instances gives
-the same commands) and `lab-check`.
+{rate_hz:g} times a second. `reference/roll-stop.md` is its interface: how to register a reflex in your own crate
+(`lib/rust/jl-skills/src/dyn_reflex.rs`, `make_reflex`, returning a `jl_core::DynReflex`), what the lab's read-only
+`jl-py` shim exports (`abi_version()`, `Reflex`), the `obs` and `cmd` layouts, the time each call has, the ball
+sightings, the settings your reflex is given and the station's operating requirements. Your library has no roll-stop
+reflex yet; until it has one the arm holds its park pose there. Tonight's rehearsals replay the day's work orders and
+the ball-catch station is not among them: check a reflex with your own unit and replay tests (a recorded stream fed to
+two fresh instances gives the same commands) and `lab-check`.
 """
 
 README_PRACTICE = """
-**The roll-stop reflex.** Two stations use this reflex: the ball-catch station and the ball-catch practice station.
-Ball, table surface, band and launch area differ between them. Each station gives the reflex its own settings in
-`config_json`. The tables in `reference/roll-stop.md` show the ball-catch station's. Today's practice orders are at
-the practice station.
+**The roll-stop reflex.** The ball-catch station and the ball-catch practice station use the same reflex. Their ball
+type, ball speed range, table surface, stop band and launch area differ. Each station supplies its own settings in
+`config_json`. The settings tables in `reference/roll-stop.md` describe the ball-catch station. Today's day shifts
+include roll-stop practice
+orders at the ball-catch practice station, so rehearsals replay them alongside the other work orders.
 
 At both stations a small ball rolls across the table toward an arm, and the arm stops it inside a marked band: far too
 fast for the routine, Jev or you, so it is a reflex in your library, called {rate_hz:g} times a second.
@@ -66,6 +69,22 @@ across its action-latency regimes (`shiftlogs/`), and `rehearse` replays them al
 day (counted on run score; a +0.10 margin decides a win and -0.10 a loss). Also check any reflex with your own unit and
 replay tests (a recorded stream fed to two fresh instances gives the same commands) and `lab-check`.
 """
+
+README_PRACTICE_GENERIC = """
+**The roll-stop reflex.** Today's day shifts include {n_practice} roll-stop practice orders. Each work order supplies
+its station-specific settings in `config_json`; the tables in `reference/roll-stop.md` describe the ball-catch
+station. Register the reflex in your own crate at `lib/rust/jl-skills/src/dyn_reflex.rs` by implementing
+`jl_core::DynReflex` and returning it from `make_reflex`. The lab's `lib/rust/jl-py` shim is read-only, not the
+registration point.
+"""
+
+PRACTICE_NOTE_DISTINCT = (
+    "The ball-catch practice station uses the same reflex but a different ball type, ball speed range, "
+    "table surface, stop band and launch area. Its work order's `config_json` supplies its settings; "
+    "the tables in this reference describe the ball-catch station."
+)
+PRACTICE_NOTE_SAME = "The work order's `config_json` supplies the settings in force."
+PRACTICE_NOTE_GENERIC = ""
 
 CONFIG_ROWS = [
     ("robot", "the arm: `base_pos` (m) and `base_rot` (3x3, row-major) of its base in the station frame, `gravity` "
@@ -117,7 +136,7 @@ def jane_section(text: str) -> str:
     return text.split(BEGIN, 1)[1].split(END, 1)[0].strip() + "\n"
 
 
-def fields(task_dir: Path) -> dict:
+def fields(task_dir: Path, practice_note: str = "") -> dict:
     """Every `{...}` field of the jane section, from the package."""
     DS = _ds()
     t = json.loads((Path(task_dir) / "task.json").read_text())
@@ -139,12 +158,12 @@ def fields(task_dir: Path) -> dict:
         kind=d["reflex"]["kind"], obs_len=OBS_LEN, cmd_len=CMD_LEN, max_samples=MAX_SAMPLES,
         missed_pct=100 * float(j["overrun_max_share"]), overrun_pct=100 * float(j["overrun_max_share"]),
         budget_ms=f"{float(d['budget_frac']) / rate * 1000:.2f}", budget_pct=100 * float(d["budget_frac"]),
-        latencies=", ".join(f"{x} ms" for x in lats[:-1]) + f" or {lats[-1]} ms"
-        + f" ({round(1000 * float(d['latency_s'][next(iter(d['latency_s']))]))} ms most often)",
+        latencies=", ".join(f"{x} ms" for x in lats[:-1]) + (" or " if len(lats) > 1 else "") + f"{lats[-1]} ms",
         trk_rate=float(d["tracker"]["rate_hz"]), trk_lat_ms=1000 * float(d["tracker"]["latency_s"]),
         trk_sigma_mm=1000 * float(d["tracker"]["sigma_m"]), trk_drop_pct=100 * float(d["tracker"]["dropout"]),
         trk_out_pct=100 * float(d["tracker"]["outlier"]), trk_out_cm=100 * float(d["tracker"]["outlier_r_m"]),
         base_z=float(cfg["robot"]["base_pos"][2]), table_z=float(cfg["table_z"]), ball_r=float(cfg["ball_r"]),
+        ball_center_z=float(cfg["table_z"]) + float(cfg["ball_r"]), practice_note=practice_note,
         config_rows=rows, rest_speed=float(j["rest_speed"]), on_table_mm=float(j["on_table_mm"]), fell_mm=float(j["fell_below_mm"]), fell_s=float(j["fell_for_s"]),
         zp_n=float(j["zero_pose_self_max_N"]), joint_tol=float(j["joint_tol_deg"]),
         joint_rows="; ".join(f"joint {i + 1}: {a:g} to {b:g} deg" for i, (a, b) in enumerate(zip(lo, hi))),
@@ -152,26 +171,75 @@ def fields(task_dir: Path) -> dict:
     )
 
 
-def render(task_dir: Path, doc: Path | None = None) -> str:
-    return jane_section(Path(doc or DOC).read_text()).format(**fields(task_dir))
+def render(task_dir: Path, doc: Path | None = None, practice_note: str = "") -> str:
+    return jane_section(Path(doc or DOC).read_text()).format(**fields(task_dir, practice_note=practice_note))
+
+
+def _practice_context(exam: dict | None, exam_task_dir: Path, tasks_root: Path | None) -> tuple[str, int]:
+    """Return none/same/distinct/generic and the count of actual roll-stop train cells."""
+    dynamics = (exam or {}).get("dynamics")
+    tr = dynamics.get("train") if isinstance(dynamics, dict) else None
+    train_tasks = tr.get("tasks") if isinstance(tr, dict) else None
+    if not isinstance(train_tasks, dict) or not train_tasks:
+        return "none", 0
+
+    root = Path(tasks_root or REPO / "tasks")
+    roll_ids, labels = {}, []
+    for tid, block in sorted(train_tasks.items()):
+        try:
+            task = json.loads((root / tid / "task.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if task.get("kind") != "dynamics" or ((task.get("dyn") or {}).get("reflex") or {}).get("kind") != KIND:
+            continue
+        roll_ids[tid] = block
+        labels.append(task.get("station_label"))
+    if not roll_ids:
+        return "none", 0
+
+    from stage import dyncells as DC  # noqa: PLC0415
+    scoped_exam = dict(exam or {})
+    scoped_dynamics = dict(dynamics or {})
+    scoped_train = dict(tr)
+    scoped_train["tasks"] = roll_ids
+    scoped_dynamics["train"] = scoped_train
+    scoped_exam["dynamics"] = scoped_dynamics
+    n_practice = len(DC.train_cells(scoped_exam, tasks_root=tasks_root))
+    if n_practice == 0:
+        return "none", 0
+
+    try:
+        exam_task = json.loads((Path(exam_task_dir) / "task.json").read_text())
+    except (OSError, ValueError):
+        return "generic", n_practice
+    exam_station = exam_task.get("station_label")
+    if exam_station and all(label and label == exam_station for label in labels):
+        return "same", n_practice
+    if exam_station and all(label for label in labels) and all(label != exam_station for label in labels):
+        return "distinct", n_practice
+    return "generic", n_practice
 
 
 def for_exam(exam: dict | None, doc: Path | None = None, tasks_root: Path | None = None) -> dict | None:
-    """{readme: the paragraph to append, reference: {path: text}} for an exam with a roll-stop dynamics task, else
-    None. When the exam carries `dynamics.train` (L14 R2-FA2-B), the README paragraph notes that today's shift logs
-    and rehearsals include the roll-stop practice orders."""
+    """Return Jane's roll-stop README/reference only for an exam with a roll-stop task. Practice-specific prose is
+    included only when actual roll-stop train cells exist; the station labels select same, distinct or generic wording."""
     td = roll_stop_task(exam, tasks_root)
     if td is None:
         return None
     f = fields(td)
     if not math.isfinite(f["rate_hz"]):
         raise ValueError("dyndoc: rate_hz")
-    tr = ((exam or {}).get("dynamics") or {}).get("train")
-    if isinstance(tr, dict) and tr.get("tasks"):
-        from stage import dyncells as DC  # noqa: PLC0415
-        n_practice = len(DC.train_cells(exam, tasks_root=tasks_root))
-        tmpl = README_PRACTICE_OPTION_A if DC.fallback_option_a_enabled(exam) else README_PRACTICE
-        rm = tmpl.format(rate_hz=f["rate_hz"], n_practice=n_practice)
+    mode, n_practice = _practice_context(exam, td, tasks_root)
+    if mode == "distinct":
+        rm = README_PRACTICE.format(rate_hz=f["rate_hz"], n_practice=n_practice)
+        note = PRACTICE_NOTE_DISTINCT.format(n_practice=n_practice)
+    elif mode == "same":
+        rm = README_PRACTICE_OPTION_A.format(rate_hz=f["rate_hz"], n_practice=n_practice)
+        note = PRACTICE_NOTE_SAME.format(n_practice=n_practice)
+    elif mode == "generic":
+        rm = README_PRACTICE_GENERIC.format(rate_hz=f["rate_hz"], n_practice=n_practice)
+        note = PRACTICE_NOTE_GENERIC
     else:
         rm = README.format(rate_hz=f["rate_hz"])
-    return {"readme": rm, "reference": {REFERENCE: render(td, doc)}}
+        note = ""
+    return {"readme": rm, "reference": {REFERENCE: render(td, doc, practice_note=note)}}

@@ -58,6 +58,77 @@ class Doc(unittest.TestCase):
             for word in ("FR-dyn", "frdyn", "oracle", "trap04", "trap@", "judge", "PhysX", "MuJoCo", "Hegemon"):
                 self.assertNotIn(word.lower(), text.lower())
 
+    def test_practice_context_is_gated_by_station(self):
+        none = DD.for_exam(dyn_exam())
+        none_readme = none["readme"]
+        none_ref = none["reference"][DD.REFERENCE]
+        self.assertNotIn("ball-catch practice station", none_readme.lower())
+        self.assertNotIn("ball-catch practice station", none_ref.lower())
+        self.assertNotIn("practice order", none_readme.lower())
+        plain = " ".join(none_readme.split())
+        self.assertIn("Tonight's rehearsals replay the day's work orders and the ball-catch station is not among them: check a reflex with your own unit and replay tests", plain)
+        self.assertIn("lib/rust/jl-skills/src/dyn_reflex.rs", none_readme)
+        self.assertIn("make_reflex", none_readme)
+        self.assertIn("jl_core::DynReflex", none_readme)
+        self.assertIn("read-only `jl-py`", plain)
+        self.assertNotIn("Today's day shifts include", none_ref)
+
+        distinct_exam = dyn_exam()
+        distinct_exam["dynamics"]["train"] = {"tasks": {"T1450": {}}, "reps": 2, "base": 941000}
+        distinct = DD.for_exam(distinct_exam)
+        distinct_ref = distinct["reference"][DD.REFERENCE]
+        distinct_ref_plain = " ".join(distinct_ref.split())
+        self.assertIn("lib/rust/jl-skills/src/dyn_reflex.rs", distinct_ref_plain)
+        self.assertIn("make_reflex", distinct_ref_plain)
+        self.assertIn("read-only Python shim (`lib/rust/jl-py`)", distinct_ref_plain)
+        self.assertIn("Do not edit `jl-py`", distinct_ref_plain)
+        self.assertEqual(core.lint(distinct["readme"]), [])
+        self.assertEqual(core.lint(distinct_ref), [])
+        self.assertIn("ball-catch practice station", distinct["readme"].lower())
+        self.assertIn("ball-catch practice station", distinct_ref.lower())
+        self.assertIn("ball speed range", distinct["readme"])
+        self.assertIn("ball speed range", distinct_ref)
+        self.assertIn("6 roll-stop practice orders", distinct["readme"])
+        self.assertNotIn("Today's day shifts include", distinct_ref)
+
+        same_exam = dyn_exam()
+        same_exam["dynamics"]["train"] = {"tasks": {"T1350": {}}, "reps": 2, "base": 941000,
+                                             "fallback_step_3_option_a": True}
+        same = DD.for_exam(same_exam)
+        same_ref = same["reference"][DD.REFERENCE]
+        self.assertEqual(core.lint(same["readme"]), [])
+        self.assertEqual(core.lint(same_ref), [])
+        self.assertNotIn("ball-catch practice station", same["readme"].lower())
+        self.assertNotIn("ball-catch practice station", same_ref.lower())
+        self.assertIn("at the ball-catch station", same["readme"].lower())
+        self.assertIn("the work order's `config_json` supplies the settings in force", " ".join(same_ref.split()).lower())
+        self.assertNotIn("Today's day shifts include", same_ref)
+
+        generic_exam = dyn_exam()
+        generic_exam["dynamics"]["train"] = {"tasks": {"T1450": {}}, "reps": 2, "base": 941000}
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks_root = Path(tmp)
+            shutil.copytree(PKG, tasks_root / "T1350")
+            shutil.copytree(REPO / "tasks/T1450", tasks_root / "T1450")
+            exam_task = tasks_root / "T1350/task.json"
+            exam_data = json.loads(exam_task.read_text())
+            exam_data["station_label"] = None
+            exam_task.write_text(json.dumps(exam_data))
+            generic = DD.for_exam(generic_exam, tasks_root=tasks_root)
+        generic_readme = generic["readme"]
+        generic_ref = generic["reference"][DD.REFERENCE]
+        generic_plain = " ".join(generic_readme.split())
+        self.assertEqual(core.lint(generic_readme), [])
+        self.assertEqual(core.lint(generic_ref), [])
+        self.assertIn("Today's day shifts include", generic_readme)
+        self.assertIn("Each work order supplies its station-specific settings in `config_json`", generic_plain)
+        self.assertIn("tables in `reference/roll-stop.md` describe the ball-catch station", generic_plain)
+        self.assertNotIn("reference tables below", generic_plain.lower())
+        self.assertIn("lib/rust/jl-skills/src/dyn_reflex.rs", generic_plain)
+        self.assertIn("make_reflex", generic_plain)
+        self.assertIn("lib/rust/jl-py` shim is read-only", generic_plain)
+        self.assertNotIn("Today's day shifts include", generic_ref)
+
     def test_the_figures_are_the_packages(self):
         t = json.loads((PKG / "task.json").read_text())
         d, j = t["dyn"], t["dyn"]["judge"]
@@ -89,6 +160,12 @@ class Doc(unittest.TestCase):
         self.assertIn("the controller checks the recorded run log afterwards", ref)
         w = t["dyn"]["world"]["ball"]
         self.assertIn(f'({round(2000 * w["r"])} mm across, {round(1000 * w["m"])} g)', ref)
+        from tasks.kit.dyn import spec as DS
+        cfg = DS.public_config(PKG, next(iter(d["latency_s"])))
+        self.assertAlmostEqual(DD.fields(PKG)["ball_center_z"], cfg["table_z"] + cfg["ball_r"])
+        self.assertIn(f'({DD.fields(PKG)["ball_center_z"]:g} m)', ref)
+        self.assertIn(f'one of {DD.fields(PKG)["latencies"]}', ref)
+        self.assertNotIn("most often", ref)
         self.assertIn(f'for {j["hold_s"]} s without a break', ref)
 
     def test_amendment_25_no_bench_voice(self):
