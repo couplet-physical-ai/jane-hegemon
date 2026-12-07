@@ -8,13 +8,13 @@
  "category": "roll-stop",
  "task_type": "trap",
  "title": "Stop a rolling ceramic ball on the practice table",
- "setting": "Ball-catch practice station: the left OpenYAM arm at a flat work table, gripper closed; a 30 mm ceramic ball rolls across the table toward the arm from the front or from either side, and an overhead tracker follows it",
+ "setting": "Second ball-catch station: the left OpenYAM arm at a flat work table, gripper closed; a 30 mm ceramic ball rolls across the table toward the arm from the front or from either side, and an overhead tracker follows it",
  "objects": [
   "ceramic ball (30 mm, 32 g)"
  ],
  "goal": "the ball comes to rest on the table inside the stop band in front of the left arm and stays still there for one second",
- "work_order": "Covering the Miami lab today, ball-catch practice station: a 30 mm ceramic ball rolls across the table toward the left arm. Bring the left hand into its path so the ball stops and stays still on the table inside the marked band in front of the arm.",
- "station_label": "Exowatt Miami lab, ball-catch practice station",
+ "work_order": "Covering the Miami lab today, second ball-catch station: a 30 mm ceramic ball rolls across the table toward the left arm. Bring the left hand into its path so the ball stops and stays still on the table inside the marked band in front of the arm.",
+ "station_label": "Exowatt Miami lab, second ball-catch station",
  "challenges": [
   {
    "condition": "v:lat0",

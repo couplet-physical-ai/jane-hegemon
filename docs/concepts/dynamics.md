@@ -31,15 +31,24 @@ and contract item is unchanged and still filled from the package. The run score 
 between balls are unchanged; Jane is simply not told the aggregation. `tasks/T1350/task.json` text fields
 (`station_label`, `setting`, `work_order`, `goal`) were reworded to the lab's naming; no number in the package changed.
 
+R2-FA3-7-A1 (lineage 14, after Gate 4 canary W1): the section is rendered once per roll-stop station, each from that
+station's own package. The station's name comes from its `station_label` and the ball's material from its public
+`objects` entry (dropped when that entry does not match the package's ball), never from the internal collider name.
+With roll-stop practice at a different station, the exam station's sheet stays `reference/roll-stop.md` and each
+other station gets `reference/roll-stop-<station name slug>.md` (no task id); every sheet carries the whole section,
+registration and export included. The scoring parenthetical, "practice" naming and rig wording were removed from the
+rendered text, and `tasks/T1450/task.json` `station_label` / `setting` / `work_order` now name the "second ball-catch
+station" (no other byte of the package changed).
+
 <!-- jane -->
 ## The roll-stop reflex
 
-The settings tables below describe the ball-catch station. The work order supplies the station-specific settings in
+The settings tables below describe the {station}. The work order supplies the station-specific settings in
 `config_json`.
 
 {practice_note}
 
-At the ball-catch station a small stone ball ({ball_mm} mm across, {ball_g} g) rolls across the flat work table toward
+At the {station} a small {ball_material}ball ({ball_mm} mm across, {ball_g} g) rolls across the flat work table toward
 the {side} OpenYAM arm: from the front or from either side, at {pace_lo}-{pace_hi} m/s, aimed somewhere inside the
 stop band. The arm stops it: the ball comes to rest **on the table inside the stop band** ({band_x_lo}-{band_x_hi} m in
 front of the arm base, at most {band_y} m to either side) and stays there for {hold_s} s without a break, all
@@ -53,7 +62,7 @@ arm holds its park pose at this station (the do-nothing result, never an error).
 
 The lab's read-only Python shim (`lib/rust/jl-py`) already exports the compiled module interface below
 (`abi_version() -> int` returning `{abi}` and `Reflex(kind: str, config_json: str)`). **Do not edit `jl-py`** — it
-stays read-only and a library that changes it is not rehearsed.
+stays read-only and the lab keeps it unchanged.
 
 There is **one registration point** in your own crate: `lib/rust/jl-skills/src/dyn_reflex.rs`.
 
@@ -72,7 +81,7 @@ There is **one registration point** in your own crate: `lib/rust/jl-skills/src/d
 
 ### What the compiled module exports (`jl-py`, read-only)
 
-The compiled module named by `library/build.json` (built by the rehearsal rig from your `lib/rust/` sources) exports,
+The compiled module named by `library/build.json` (built from your `lib/rust/` sources) exports,
 through `jl-py` calling `jl_skills::make_reflex`:
 
 | item | what it is |

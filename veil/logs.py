@@ -875,7 +875,7 @@ def digest(orders: list[dict], rows: list[dict], day: dt.date) -> str:
         L += [f"- {o['name']} ({o['outcome']}), {o['attempts']} attempt(s)" for o in sorted(bad, key=lambda o: o["name"])]
     dyn_orders = [o for o in orders if o.get("kind") == "dynamics"]
     if dyn_orders:
-        L += ["", "## Roll-stop practice orders", ""]
+        L += ["", "## Roll-stop work orders", ""]
         L += [f"- {o['name']} ({o['action_latency_ms']}ms latency): {o['outcome']}, run score {o['run_score']:g}"
               for o in sorted(dyn_orders, key=lambda o: o["name"])]
     return "\n".join(L) + "\n"
