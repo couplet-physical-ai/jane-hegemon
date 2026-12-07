@@ -1,0 +1,1 @@
+{"against": "/data/jane-hegemon/l14-prep/gate5-rehearsal/rehearsal_synthetic_sealed_112.json", "cmd": "check-overlap", "error": "Refused", "host": "devbox-farce", "lineage": "13-ft", "ok": false, "reason": "overlap: 1 of 228 sealed seeds (lineage) are in the against set (112 seeds): FAIL", "scope": "lineage", "ts": "2026-12-06T23:30:59.420748Z", "user": "farce"}
