@@ -29,12 +29,36 @@ B. The D102 point 5 tripwire (decide()): terminate `jh-era2-final` when live < f
    with an AWS quota code in new fleet/warm.log / lineage.log lines or driver/LAST.md, or the floor is unknown.
    In the same run it comes AFTER a useful release of A (the log names the release expected to help).
 Fleet status older than 20 min: nothing at all, logged loudly (a stale file is not evidence the lineage needs quota).
+C. Whose evidence (lineage_phase(), Dec 7 2026, the L13 -> L14 freeze): an ended lineage (ended.json, written after
+   its final) has no margin left to keep: no release and no tripwire until the next lineage is frozen. A frozen, not yet
+   started lineage keeps B. Otherwise B (decide()) is D102 point 5 exactly as before (live < floor + 6, or a quota code).
+D. Release evidence is bound to the lineage AND the attempt (attempt_evidence(), v3 after astra2's HOLD on 3bd5f153):
+   fleet/warm.log is shared and carries neither a lineage nor a time, so its last block counts for A only when lineage
+   N's OWN driver.json records the attempt (warm.last_up, warm.result) and that attempt is fresh and completed:
+     - warm.last_up parses, is not in the future, and is at most WARM_FRESH_S old;
+     - warm.result is exactly "started jh-warm-lineage-N" (that lineage's unit started; "... failed to start", another
+       unit or no result: no release);
+     - fleet/warm.log was last written at or after last_up and not in the future, and ends with the attempt's `up: `
+       line (nothing after it: a block still being written, or later lines, is not a completed attempt);
+     - the block's `lanes wanted` equals the attempt's lanes (warm.up_to, else warm.planned).
+   A gpu kind restore (warm.kind_up) records no result and no lanes: it is never release evidence. Anything else: no
+   release (A waits, the log says why); B is unchanged.
+E. Release block (v4, astra r3 HOLD on 073086c3 + overseer ruling Dec 7 2026): part D's binding is not enough on a
+   shared log. fleet/warm.log is written by both scripts/lineages.py warm_up (the ordinary top-up) and warm_up_types
+   (a GPU-kind restore, whose total lanes_now + missing * per can equal the ordinary target): a newer kind restore's
+   refusal appended after the lineage's own ordinary `ok` block passes every part D check. An ordinary release needs
+   a SAME-ATTEMPT COMPLETION RECORD (the ordinary dispatch's own completed refusal, tied to that invocation), and
+   warm.log cannot carry one without a driver change, which is not allowed. So ORDINARY_RELEASES is off: A still
+   computes plan() and LOGS each `RELEASE BLOCKED ...: would release <box> ...` line (stdout and, live, the watch's
+   own log), and does nothing else: no terminate, no booking ended, no hold, no box-share RELEASED line, no release
+   gate state. B (decide(), D102 point 5), C (ended: no trip) and the frozen/unstarted legacy rule are unchanged.
 
     python3 scripts/era2_margin_watch.py [--dry-run]
 """
 from __future__ import annotations
 
 import argparse
+import calendar
 import fcntl
 import hashlib
 import importlib.util
@@ -52,6 +76,11 @@ CAMPAIGN = "jh-era2-final"
 LINEAGE_CAMPAIGN = "jh-l1"
 ERA2_PREFIX = "jh-era2-"
 NEVER = ("jh-l1", "jh-night", "jh-mj", "jh-parity")
+# Gate 5 rehearsal (overseer ruling 8, Dec 7 2026): exactly this campaign is never a release candidate. Its boxes live
+# and die by their own exowatt:sweep-cap-at cap (fleet/sweepcap.py), which also matches the exact name only. Exact
+# equality, not NEVER's name-or-"name-*" rule: jh-era2-rehearse-g5-2 or jh-era2-rehearse-g5x get no cap, so they stay
+# ordinary Era-2 boxes here too.
+NEVER_EXACT = ("jh-era2-rehearse-g5",)
 TOKYO = "ap-northeast-1"
 FLOOR_PLUS = 6
 STALE_S = 20 * 60
@@ -59,6 +88,13 @@ RELEASE_EVERY_S = 6 * 60
 NEED_VCPU = 32                       # a lineage replacement is a g7.8xlarge (D102 point 4)
 RELEASED_FOR = "released for the lineage"
 HOLD_S = 35 * 60                     # scripts/lineages.py WARM_EVERY_S (30 min) + 5
+WARM_FRESH_S = 3 * 30 * 60           # three warm-pool windows (scripts/lineages.py WARM_EVERY_S)
+WARM_UNIT = "jh-warm-lineage-{n}"    # scripts/lineages.py warm_up(): the unit (and the result text) of lineage n's top-up
+# Part E: no ordinary release without a same-attempt completion record; none exists without a driver change.
+ORDINARY_RELEASES = False
+RELEASE_BLOCK_WHY = ("no same-attempt completion record: fleet/warm.log is shared by warm_up and warm_up_types and "
+                     "cannot tie a refusal to the ordinary dispatch without a driver change (D102 release block, "
+                     "02 v4); logged only")
 QUOTA_RE = re.compile(r"\b(?:Client\.)?(VcpuLimitExceeded|MaxSpotInstanceCountExceeded|InstanceLimitExceeded)\b")
 PROFILE = os.environ.get("AWS_PROFILE", "exowatt-sso")
 
@@ -84,6 +120,63 @@ def capacity_of(n: int, runs: Path | None = None) -> dict:
         if c:
             return c
     return {}
+
+
+def _iso_ts(s) -> float | None:
+    try:
+        return float(calendar.timegm(time.strptime(str(s), "%Y-%m-%dT%H:%M:%SZ")))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def lineage_phase(run: Path, now: float) -> tuple[str, str]:
+    """(phase, why) of the lineage in run dir `run` for the watch (part C): 'ended' (ended.json: no release, no
+    tripwire), 'not-started' (no state.json/lineage.log: its warm pool never ran: no release; the tripwire stays),
+    'started'. Reads files only. Release evidence is attempt_evidence()'s (part D), never the phase alone."""
+    if (run / "ended.json").exists():
+        at = (jload(run / "ended.json", {}) or {}).get("ended_at")
+        return "ended", f"{run.name} ended at {at or '?'} (ended.json)"
+    if not ((run / "state.json").exists() or (run / "lineage.log").exists()):
+        return "not-started", f"{run.name} has not started (no state.json or lineage.log): fleet/warm.log is not its top-up"
+    return "started", f"{run.name} has started"
+
+
+def attempt_evidence(n: int, driver: dict, warm_log: Path, warm: dict, now: float) -> tuple[bool, str]:
+    """Part D. (ok, why): the parsed last warm.log block `warm` is lineage n's own, fresh, COMPLETED warm-pool attempt
+    as recorded in its driver.json `warm` (last_up, result, up_to/planned). Pure except one stat of warm_log."""
+    w = (driver or {}).get("warm") or {}
+    lu = _iso_ts(w.get("last_up"))
+    if lu is None:
+        return False, f"lineage-{n}/driver.json records no warm-pool attempt (warm.last_up {w.get('last_up')!r})"
+    if lu > now:
+        return False, f"lineage-{n}'s warm.last_up {w.get('last_up')} is in the future"
+    if now - lu > WARM_FRESH_S:
+        return False, (f"lineage-{n}'s last warm-pool attempt was {int((now - lu) // 60)} min ago "
+                       f"(> {WARM_FRESH_S // 60})")
+    unit = WARM_UNIT.format(n=n)
+    res = w.get("result")
+    if res != f"started {unit}":
+        return False, f"lineage-{n}'s attempt at {w.get('last_up')} did not start {unit} (driver result {res!r})"
+    try:
+        mt = warm_log.stat().st_mtime
+    except OSError:
+        return False, f"{warm_log} unreadable: no completed attempt"
+    if mt > now:
+        return False, f"{warm_log} was written in the future ({int(mt)} > now {int(now)})"
+    if mt < lu:
+        return False, (f"{warm_log} was last written {int((lu - mt) // 60)} min before lineage-{n}'s attempt at "
+                       f"{w.get('last_up')}: that block is an older attempt's, not this one's")
+    if not warm.get("found") or not warm.get("complete"):
+        return False, f"{warm_log} does not end with a completed `up:` block (attempt at {w.get('last_up')} not finished)"
+    want = w.get("up_to") if w.get("up_to") is not None else w.get("planned")
+    try:
+        want = int(want)
+    except (TypeError, ValueError):
+        return False, f"lineage-{n}'s attempt records no lanes (up_to/planned {want!r})"
+    if warm.get("wanted") != want:
+        return False, (f"the last warm.log block wanted {warm.get('wanted')} lanes, lineage-{n}'s attempt at "
+                       f"{w.get('last_up')} asked {want}: not this attempt's block")
+    return True, f"lineage-{n}'s own attempt at {w.get('last_up')} ({unit}, {want} lanes) completed"
 
 
 def margin_capacity(capacity: dict, plan_file: Path) -> dict:
@@ -122,7 +215,8 @@ def final_boxes(status: dict) -> list[dict]:
 
 def is_era2(campaign) -> bool:
     c = str(campaign or "")
-    return c.startswith(ERA2_PREFIX) and not any(c == n or c.startswith(n + "-") for n in NEVER)
+    return (c.startswith(ERA2_PREFIX) and c not in NEVER_EXACT
+            and not any(c == n or c.startswith(n + "-") for n in NEVER))
 
 
 def vcpu_of(itype: str) -> int:
@@ -139,7 +233,8 @@ def parse_warm(text: str) -> dict:
     end = ups[-1]
     start = ups[-2] + 1 if len(ups) > 1 else 0
     block = lines[start:end + 1]
-    out = {"found": True, "result": block[-1][4:].strip(), "wanted": None, "existing": None, "shortfall": 0,
+    complete = not any(ln.strip() for ln in lines[end + 1:])     # part D: nothing written after the last `up:` line
+    out = {"found": True, "complete": complete, "result": block[-1][4:].strip(), "wanted": None, "existing": None, "shortfall": 0,
            "od_refused": [], "spot_refused": [], "quota": [], "sig": hashlib.sha256("\n".join(block).encode()).hexdigest()[:16]}
     market = None
     for ln in block:
@@ -477,6 +572,13 @@ def main(argv=None) -> int:
     lu = ((jload(P["driver"], {}) or {}).get("warm") or {}).get("last_up")
     if lu and warm.get("found"):
         warm["sig"] = f"{warm['sig']}@{lu}"
+    phase, phase_why = lineage_phase(DATA / "runs" / f"lineage-{n}", now)
+    if phase != "started":
+        bound, bound_why = False, phase_why
+    else:
+        bound, bound_why = attempt_evidence(n, jload(P["driver"], {}) or {}, P["warm"], warm, now)
+    if not bound and warm.get("blocked"):   # parts C/D: not lineage n's own fresh completed attempt: no release
+        warm = {**warm, "blocked": False, "result": f"{warm.get('result')}, not lineage {n}'s evidence: {bound_why}"}
     if not status.get("ts") or now - float(status["ts"]) <= STALE_S:
         st["l1"], lost = lost_update(st.get("l1") or {}, status)
         if lost:
@@ -504,7 +606,10 @@ def main(argv=None) -> int:
                        f"{int((now - float(r['ts'])) / 60)} min after its release ({r['reason']}); no hold recorded")
     bookings = live_bookings(P["bookings"], now)
     p = plan(status, cap, warm, bookings, st, now, lineage=n)
-    trip, why = decide(status, cap, new, last, now, lineage=n)
+    if phase == "ended":
+        trip, why = False, f"no margin to keep: {phase_why}"
+    else:
+        trip, why = decide(status, cap, new, last, now, lineage=n)
     boxes = final_boxes(status)
     lines = pre + [f"{stamp} lineage-first [{p['branch']}]: {p['msg']}"]
     if p["note"] and st.get("noted") != warm.get("sig"):
@@ -516,6 +621,10 @@ def main(argv=None) -> int:
     released = []
     for r in p["releases"]:
         bk = f"bookings {', '.join(r['bookings'])} ({r['final_lanes']} final lanes)" if r["bookings"] else "no live booking"
+        if not ORDINARY_RELEASES:     # part E: log only, never act (dry run or live)
+            lines.append(f"{stamp} RELEASE BLOCKED: would release {r['box']} ({r['campaign']}, owner {r['owner']}, "
+                         f"{r['region']} {r['market']}, {bk}): {r['why']}; NOT released: {RELEASE_BLOCK_WHY}")
+            continue
         if a.dry_run:
             lines.append(f"{stamp} DRY RUN: would release {r['box']} ({r['campaign']}, owner {r['owner']}, "
                          f"{r['region']} {r['market']}, {bk}): {r['why']}")
@@ -543,7 +652,7 @@ def main(argv=None) -> int:
     tag = "STALE" if p["stale"] else ("TRIP" if trip else "ok")
     lines.append(f"{stamp} final tripwire {tag}: {why}; {CAMPAIGN} boxes {[b['id'] for b in boxes]}"
                  + (f" (after the release of {', '.join(r['box'] for r in p['releases'])}, the one expected to help)"
-                    if trip and p["releases"] else ""))
+                    if trip and p["releases"] and ORDINARY_RELEASES else ""))
     if trip and boxes and not a.dry_run:
         with open(P["share"], "a") as f:
             f.write(f"{stamp} era2-spare margin tripwire: terminating {CAMPAIGN} "
@@ -557,7 +666,7 @@ def main(argv=None) -> int:
             except Exception as e:  # noqa: BLE001 - logged; the next run retries
                 lines.append(f"{b['id']}: terminate failed: {e}")
         st["tripped"] = {"ts": stamp, "why": why, "boxes": [b["id"] for b in boxes]}
-    if a.dry_run and not p["releases"] and not (trip and boxes):
+    if a.dry_run and not (p["releases"] and ORDINARY_RELEASES) and not (trip and boxes):
         lines.append(f"{stamp} DRY RUN: nothing to do")
     if not a.dry_run:
         P["state"].parent.mkdir(parents=True, exist_ok=True)

@@ -31,6 +31,18 @@ IDLE_MINUTES_BY_CAMPAIGN = {"jh-era2-cpu": 30}
 def idle_minutes(campaign: str | None) -> int:
     return IDLE_MINUTES_BY_CAMPAIGN.get(str(campaign or ""), IDLE_MINUTES)
 
+
+# Idle-sweep exemption with a hard cap (overseer ruling 8, Gate 5 rehearsal, Dec 7 2026; fleet/sweepcap.py). A box of
+# one of these campaigns is never stopped for being idle while now < its SWEEP_CAP_KEY tag (epoch seconds, set by
+# `python3 -m fleet.sweepcap rearm --end <planned end>` to planned end + SWEEP_CAP_END_MARGIN_H). Once the cap passes,
+# or the tag is missing, unparseable or more than SWEEP_CAP_MAX_AHEAD_H ahead, the sweep stops it (fail closed),
+# busy or not, booked or not. Its exowatt:shutoff-at IS the cap (the on-box timer attested for it), so a box is armed
+# only while the cap is within MAX_HOURS; a cap may be recorded up to SWEEP_CAP_MAX_AHEAD_H ahead. Exact names only.
+SWEEP_EXEMPT_CAMPAIGNS = ("jh-era2-rehearse-g5",)
+SWEEP_CAP_KEY = "exowatt:sweep-cap-at"
+SWEEP_CAP_MAX_AHEAD_H = 14
+SWEEP_CAP_END_MARGIN_H = 2
+
 IDLE_GPU_UTIL = 10        # percent
 VCPU_PER_LANE = 4         # <= 1 Isaac server per 4 free vCPU (evals are CPU-bound)
 LANE_CAP = {"g7.8xlarge": 6}   # Jane: <= 6 lanes per g7.8xlarge

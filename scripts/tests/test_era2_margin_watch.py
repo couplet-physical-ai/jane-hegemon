@@ -138,6 +138,17 @@ def block(shortfall=4, od=("us-east-2",), spot=(), result="no headroom", quota="
             f"\n\nlanes wanted 80, existing 74, planned 0, shortfall {shortfall}\nup: {result}\n")
 
 
+def started_with_fresh_warm(run, age_s=120, result=None, planned=80, extra=None):
+    """A started lineage whose own driver.json records a warm-pool attempt `age_s` ago that started its unit
+    (parts C/D: the last warm.log block is its own completed attempt when the log was written after it)."""
+    import json, time as _t
+    n = run.name.split("-")[-1]
+    (run / "lineage.log").write_text("x\n")
+    w = {"last_up": _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(_t.time() - age_s)),
+         "result": f"started jh-warm-lineage-{n}" if result is None else result, "planned": planned, "short": True}
+    (run / "driver.json").write_text(json.dumps({"warm": {**w, **(extra or {})}}))
+
+
 class ParseWarm(unittest.TestCase):
     def test_todays_real_block(self):
         w = W.parse_warm(FIX.read_text())
@@ -268,6 +279,7 @@ class DryRun(unittest.TestCase):
             (root / "fleet" / "status.json").write_text(json.dumps(st))
             (root / "fleet" / "warm.log").write_text(FIX.read_text())
             (root / "runs" / "lineage-8" / "capacity.json").write_text(json.dumps(CAP8))
+            started_with_fresh_warm(root / "runs" / "lineage-8")
             (root / "era2" / "bookings.json").write_text(json.dumps({"bookings": []}))
             old = W.DATA
             W.DATA = root
@@ -282,14 +294,18 @@ class DryRun(unittest.TestCase):
                 W.DATA = old
                 W.fleet_terminate, W.aws, W.terminate_final = orig
             self.assertEqual(calls, [])
-            self.assertIn("DRY RUN: would release i-f", out.getvalue())
+            self.assertIn("RELEASE BLOCKED: would release i-f", out.getvalue())       # v4 part E: logged only
+            self.assertNotIn("DRY RUN: would release", out.getvalue())
             self.assertFalse((root / "era2" / "box-share.txt").exists())
             self.assertFalse((root / "era2" / "spare").exists())
             self.assertFalse((root / "fleet" / "lineage-hold.json").exists())
 
 
 class Release(unittest.TestCase):
-    def test_live_run_releases_after_tag_check_ends_bookings_and_holds(self):
+    def test_live_run_logs_would_release_and_releases_nothing(self):
+        """v4 part E (release block; replaces test_live_run_releases_after_tag_check_ends_bookings_and_holds): the live
+        run that used to release i-f1 now only logs it; bookings, holds, box-share and the release gate are untouched;
+        the D102 point 5 tripwire (74 < 76) still terminates jh-era2-final."""
         import io, json, contextlib, time as _t
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -300,6 +316,7 @@ class Release(unittest.TestCase):
             (root / "fleet" / "status.json").write_text(json.dumps(st))
             (root / "fleet" / "warm.log").write_text(FIX.read_text())
             (root / "runs" / "lineage-8" / "capacity.json").write_text(json.dumps(CAP8))
+            started_with_fresh_warm(root / "runs" / "lineage-8")
             b = {**bk("i-f1", False, 2, start=_t.time() - 60), "expiry": _t.time() + 600, "worker": "era2-f1-known"}
             f3 = {**bk("i-f3", True, 3, start=_t.time() - 60), "expiry": _t.time() + 600, "worker": "era2-f3-known"}
             (root / "era2" / "bookings.json").write_text(json.dumps({"bookings": [b, f3]}))
@@ -330,17 +347,22 @@ class Release(unittest.TestCase):
             finally:
                 W.DATA = old
                 W.fleet_terminate, W.aws, W.terminate_final = orig
-            self.assertEqual([c for c in calls if c[0] == "fleet-down"], [("fleet-down", "i-f1")])
-            # the release comes before the final tripwire (74 < 76 trips it), in the same run
-            self.assertLess(calls.index(("fleet-down", "i-f1")), calls.index(("final", "i-final")))
+            self.assertEqual([c for c in calls if c[0] == "fleet-down"], [])
+            self.assertEqual([c for c in calls if c[0] not in ("final",)], [])          # no describe, no terminate
+            self.assertEqual(calls.count(("final", "i-final")), 3)                    # the tripwire, every run
             data = json.loads((root / "era2" / "bookings.json").read_text())
-            self.assertEqual([x["box"] for x in data["bookings"]], ["i-f3"])     # the final-booked box stays
-            self.assertEqual(data["ended"][0]["ended_reason"], "released for the lineage")
-            self.assertIn("RELEASED FOR THE LINEAGE: i-f1", (root / "era2" / "box-share.txt").read_text())
-            hold = json.loads((root / "fleet" / "lineage-hold.json").read_text())["holds"]
-            self.assertEqual((hold[0]["region"], hold[0]["market"]), ("us-east-2", "on-demand"))
-            self.assertIn("near-floor-held", out.getvalue())
-            self.assertIn("hold recorded for the lineage: i-f1", out.getvalue())
+            self.assertEqual([x["box"] for x in data["bookings"]], ["i-f1", "i-f3"])   # nothing ended
+            self.assertNotIn("ended", data)
+            share = (root / "era2" / "box-share.txt").read_text()
+            self.assertNotIn("RELEASED FOR THE LINEAGE", share)
+            self.assertFalse((root / "fleet" / "lineage-hold.json").exists())
+            wst = json.loads((root / "era2" / "spare" / "margin-watch.json").read_text())
+            self.assertNotIn("last_release", wst)
+            self.assertNotIn("pending_holds", wst)
+            # not held by a release gate: logged again on the same attempt (runs 1, 2); run 3 has i-f1 gone
+            self.assertEqual(out.getvalue().count("RELEASE BLOCKED: would release i-f1"), 2)
+            self.assertIn("RELEASE BLOCKED: would release i-f1",
+                          (root / "era2" / "spare" / "margin-watch.log").read_text())
 
 
 class Source2(unittest.TestCase):
@@ -436,3 +458,436 @@ class PendingHolds(unittest.TestCase):
             self.assertEqual((keep, dfr, conf[0]["state"]), ([], [], s_))
         keep, conf, dfr = W.settle_pending([rel], {"boxes": []}, NOW, "")
         self.assertEqual(conf[0]["state"], "gone from the fleet status")
+
+
+class RehearsalNeverReleased(unittest.TestCase):
+    """Gate 5 (overseer ruling 8): exactly jh-era2-rehearse-g5 is never a release candidate; near names and every other
+    era2 box still are, and the old NEVER rule (name or name-*) is unchanged."""
+
+    def test_is_era2_exact_only(self):
+        self.assertFalse(W.is_era2("jh-era2-rehearse-g5"))
+        for near in ("jh-era2-rehearse-g5x", "jh-era2-rehearse-g5-2", "jh-era2-rehearse-g", "jh-era2-rehearse",
+                     "jh-era2-rehearse-g50", "jh-era2-rehearse-g5-"):
+            self.assertTrue(W.is_era2(near), near)
+        self.assertTrue(W.is_era2("jh-era2-pool"))
+
+    def test_old_never_semantics_unchanged(self):
+        self.assertEqual(W.NEVER, ("jh-l1", "jh-night", "jh-mj", "jh-parity"))
+        for c in ("jh-l1", "jh-night", "jh-mj", "jh-parity", "jh-l1-x", "jh-night-2", None, "", "jh-era2"):
+            self.assertFalse(W.is_era2(c), c)
+
+    def test_no_candidate_in_any_market(self):
+        st = fleet(60, extra=[era2("i-g5a", "jh-era2-rehearse-g5", lifecycle="spot"),
+                              era2("i-g5b", "jh-era2-rehearse-g5", lifecycle="on-demand"),
+                              era2("i-g5c", "jh-era2-rehearse-g5", region="us-west-2", lifecycle="spot")])
+        for region in ("us-east-2", "us-west-2", "us-east-1"):
+            for market in ("spot", "on-demand"):
+                ids = [b["id"] for b in W.candidates(st, [], region, market, NOW, allow_final=True)]
+                self.assertFalse([i for i in ids if i.startswith("i-g5")], (region, market, ids))
+        self.assertIn("i-sp1", [b["id"] for b in W.candidates(st, [], "us-east-2", "spot", NOW)])
+
+    def test_near_names_are_still_candidates(self):
+        st = fleet(60, extra=[era2("i-nx", "jh-era2-rehearse-g5x", lifecycle="spot"),
+                              era2("i-n2", "jh-era2-rehearse-g5-2", lifecycle="spot")])
+        ids = [b["id"] for b in W.candidates(st, [], "us-east-2", "spot", NOW)]
+        self.assertIn("i-nx", ids)
+        self.assertIn("i-n2", ids)
+
+
+class WhoseEvidence(unittest.TestCase):
+    """Dec 7 2026 (L13 -> L14 freeze): lineage 13 had ended (ended.json Dec 5) with the driver stopped, and every run
+    still read `lineage 13 at 0 of 210 (floor 110); top-up blocked (... shortfall 40)` from lineage 13's last warm-pool
+    attempt (Dec 4 22:34Z) and `final tripwire TRIP`: any running Era-2 spot box would have been released."""
+
+    def iso(self, t):
+        import time as _t
+        return _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(t))
+
+    def run_dir(self, root, n, files=(), last_up=None, kind_up=None):
+        import json
+        r = root / "runs" / f"lineage-{n}"
+        r.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            (r / f).write_text("{}" if f.endswith(".json") else "x")
+        if last_up is not None or kind_up:
+            (r / "driver.json").write_text(json.dumps({"warm": {**({"last_up": last_up} if last_up else {}),
+                                                                 "kind_up": kind_up or {}}}))
+        return r
+
+    def test_phase(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            r = self.run_dir(root, 13, ("ADOPTION-RULE.md", "lineage.log"), last_up=self.iso(NOW - 60))
+            self.assertEqual(W.lineage_phase(r, NOW)[0], "started")
+            (r / "ended.json").write_text('{"ended_at": "2026-12-05T08:19:46Z"}')
+            ph, why = W.lineage_phase(r, NOW)
+            self.assertEqual(ph, "ended")
+            self.assertIn("2026-12-05T08:19:46Z", why)
+            f = self.run_dir(root, 14, ("ADOPTION-RULE.md", "freeze.log"))          # frozen, driver not started yet
+            self.assertEqual(W.lineage_phase(f, NOW)[0], "not-started")
+            (f / "lineage.log").write_text("x")                                      # started (evidence: part D)
+            self.assertEqual(W.lineage_phase(f, NOW)[0], "started")
+
+    def main_once(self, root, live=0, final_state=None):
+        import io, json, contextlib, time as _t
+        st = fleet(live, extra=[era2("i-g5", "jh-era2-rehearse", region="us-east-1", lifecycle="spot")] +
+                   ([era2("i-fin2", "jh-era2-final", region="us-east-1", state=final_state)] if final_state else []))
+        st["ts"] = _t.time() - 30
+        (root / "fleet").mkdir(exist_ok=True)
+        (root / "era2").mkdir(exist_ok=True)
+        (root / "fleet" / "status.json").write_text(json.dumps(st))
+        (root / "fleet" / "warm.log").write_text(block(shortfall=40, od=(), spot=("us-east-1",)))   # spot refused
+        (root / "era2" / "bookings.json").write_text(json.dumps({"bookings": []}))
+        old, orig = W.DATA, (W.fleet_terminate, W.aws, W.terminate_final)
+        W.DATA, calls = root, []
+        W.fleet_terminate = lambda box, log: calls.append(("fleet-down", box)) or "started"
+        W.aws = lambda *a, **k: calls.append(a[:2]) or {"Reservations": [{"Instances": [{"Tags": [
+            {"Key": "exowatt:controller", "Value": "jane-hegemon"}, {"Key": "exowatt:lane-pool", "Value": "jh-era2-x"}],
+            "State": {"Name": "running"}}]}]}
+        W.terminate_final = lambda box: calls.append(("final", box["id"])) or "final sent"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                W.main([])
+        finally:
+            W.DATA = old
+            W.fleet_terminate, W.aws, W.terminate_final = orig
+        return calls, out.getvalue()
+
+    def test_ended_lineage_no_release_no_trip(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            r = self.run_dir(root, 13, ("ADOPTION-RULE.md", "lineage.log", "ended.json"),
+                             last_up=self.iso(__import__("time").time() - 60))
+            (r / "capacity.json").write_text(json.dumps({"od_floor": 210, "lanes_target": 210}))
+            calls, out = self.main_once(root, final_state="stopped")
+            self.assertEqual(calls, [])
+            self.assertIn("lineage-first [wait]", out)
+            self.assertIn("not lineage 13's evidence: lineage-13 ended", out)
+            self.assertIn("final tripwire ok: no margin to keep", out)
+
+    def test_frozen_successor_keeps_the_tripwire_but_releases_nothing(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            r = self.run_dir(root, 13, ("ADOPTION-RULE.md", "lineage.log", "ended.json"))
+            (r / "capacity.json").write_text(json.dumps({"od_floor": 210, "lanes_target": 210}))
+            self.run_dir(root, 14, ("ADOPTION-RULE.md",))
+            calls, out = self.main_once(root, final_state="running")
+            self.assertNotIn(("fleet-down", "i-g5"), calls)
+            self.assertEqual([c for c in calls if c[0] == "fleet-down"], [])
+            self.assertIn(("final", "i-fin2"), calls)                               # D102 point 5 unchanged
+            self.assertIn("lineage-14 has not started", out)
+
+    def test_started_lineage_with_its_own_fresh_attempt_still_releases(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            r = self.run_dir(root, 14, ("ADOPTION-RULE.md",))
+            (r / "capacity.json").write_text(json.dumps({"od_floor": 110, "lanes_target": 132}))
+            started_with_fresh_warm(r)
+            calls, out = self.main_once(root)
+            self.assertEqual([c for c in calls if c[0] == "fleet-down"], [])               # v4 part E: logged only
+            self.assertIn("RELEASE BLOCKED: would release i-g5", out)
+            # the same run with the attempt 2 h old: none
+            started_with_fresh_warm(r, age_s=2 * 3600)
+            shutil = __import__("shutil")
+            shutil.rmtree(root / "era2" / "spare")
+            calls, out = self.main_once(root)
+            self.assertEqual([c for c in calls if c[0] == "fleet-down"], [])
+            self.assertIn("last warm-pool attempt was 120 min ago", out)
+
+
+class AttemptBoundEvidence(unittest.TestCase):
+    """astra2 HOLD on 02 v2 (3bd5f153), part D: a mocked dry run emitted TWO would-releases from a 48 h old shared
+    fleet/warm.log while lineage 14's own 60 s old driver result said its unit FAILED TO START. A release needs
+    lineage N's own fresh, completed attempt (driver.json warm.last_up + warm.result), bound to the last block."""
+
+    N = 14
+    FAIL = "jh-warm-lineage-14 failed to start: Failed to start transient service unit: Unit jh-warm-lineage-14.service already exists."
+
+    def iso(self, t):
+        import time as _t
+        return _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(t))
+
+    def dry(self, log_age_s=30, drv_age_s=60, result=None, planned=80, warm_text=None, extra=None, kind_only=False,
+            log_future_s=0):
+        """One `--dry-run` of the watch for lineage 14 at 0 live lanes (below any floor: up to two releases), a
+        us-east-1 spot refusal in the last warm.log block and two releasable Era-2 spot boxes there."""
+        import io, json, contextlib, os as _os, time as _t
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = root / "runs" / f"lineage-{self.N}"
+            for sub in ("fleet", "era2"):
+                (root / sub).mkdir()
+            run.mkdir(parents=True)
+            (run / "ADOPTION-RULE.md").write_text("x")
+            (run / "lineage.log").write_text("x\n")
+            (run / "capacity.json").write_text(json.dumps({"od_floor": 110, "lanes_target": 132}))
+            now = _t.time()
+            w = {} if kind_only else {"last_up": self.iso(now - drv_age_s),
+                                      "result": f"started jh-warm-lineage-{self.N}" if result is None else result,
+                                      "planned": planned, "short": True}
+            if kind_only:
+                w["kind_up"] = {"6000": self.iso(now - drv_age_s)}
+            (run / "driver.json").write_text(json.dumps({"warm": {**w, **(extra or {})}}))
+            st = fleet(0, extra=[era2("i-pa", "jh-era2-pool", region="us-east-1", lifecycle="spot"),
+                                 era2("i-pb", "jh-era2-pool6k", region="us-east-1", lifecycle="spot")])
+            st["ts"] = now - 30
+            (root / "fleet" / "status.json").write_text(json.dumps(st))
+            wl = root / "fleet" / "warm.log"
+            wl.write_text(block(shortfall=40, od=(), spot=("us-east-1",)) if warm_text is None else warm_text)
+            mt = now - log_age_s + log_future_s
+            _os.utime(wl, (mt, mt))
+            (root / "era2" / "bookings.json").write_text(json.dumps({"bookings": []}))
+            old, orig = W.DATA, (W.fleet_terminate, W.aws, W.terminate_final)
+            W.DATA, calls = root, []
+            W.fleet_terminate = W.aws = W.terminate_final = lambda *a, **k: calls.append(a)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    W.main(["--dry-run"])
+            finally:
+                W.DATA = old
+                W.fleet_terminate, W.aws, W.terminate_final = orig
+            self.assertEqual(calls, [])
+            self.assertFalse((root / "era2" / "spare").exists())
+            text = out.getvalue()
+            return text.count("DRY RUN: would release"), text
+
+    def test_astra2_repro_failed_to_start_and_48h_old_log_no_release(self):
+        n, out = self.dry(log_age_s=48 * 3600, drv_age_s=60, result=self.FAIL)
+        self.assertEqual(n, 0, out)
+        self.assertIn("did not start jh-warm-lineage-14", out)
+
+    def test_48h_old_shared_log_with_a_started_attempt_no_release(self):
+        n, out = self.dry(log_age_s=48 * 3600, drv_age_s=60)
+        self.assertEqual(n, 0, out)
+        self.assertIn("an older attempt's, not this one's", out)
+
+    def test_failed_to_start_with_a_fresh_log_no_release(self):
+        n, out = self.dry(log_age_s=10, drv_age_s=60, result=self.FAIL)
+        self.assertEqual(n, 0, out)
+
+    def test_another_lineages_unit_no_release(self):
+        n, out = self.dry(result="started jh-warm-lineage-13")
+        self.assertEqual(n, 0, out)
+        self.assertIn("did not start jh-warm-lineage-14", out)
+
+    def test_incomplete_attempt_no_release(self):
+        txt = block(shortfall=40, od=(), spot=("us-east-1",)) + "action  box  region\n------  ---  ------\n"
+        n, out = self.dry(warm_text=txt)
+        self.assertEqual(n, 0, out)
+        self.assertIn("does not end with a completed `up:` block", out)
+        n, out = self.dry(warm_text="action  box  region\n")                  # no `up:` line at all
+        self.assertEqual(n, 0, out)
+
+    def test_future_timestamps_fail(self):
+        n, out = self.dry(drv_age_s=-300)                                        # driver last_up 5 min ahead
+        self.assertEqual(n, 0, out)
+        self.assertIn("is in the future", out)
+        n, out = self.dry(log_age_s=0, log_future_s=600)                         # warm.log mtime 10 min ahead
+        self.assertEqual(n, 0, out)
+        self.assertIn("written in the future", out)
+
+    def test_stale_attempt_no_release(self):
+        n, out = self.dry(log_age_s=30, drv_age_s=W.WARM_FRESH_S + 60)
+        self.assertEqual(n, 0, out)
+        self.assertIn("min ago (> 90)", out)
+
+    def test_lanes_of_another_attempt_no_release(self):
+        n, out = self.dry(planned=132)                                           # the block wanted 80
+        self.assertEqual(n, 0, out)
+        self.assertIn("asked 132", out)
+        n, out = self.dry(planned=132, extra={"up_to": 80})                      # up_to is the lanes asked
+        self.assertEqual(n, 0, out)                                               # v4 part E: logged only
+        self.assertEqual(out.count("RELEASE BLOCKED: would release"), 2, out)
+
+    def test_kind_restore_alone_is_never_release_evidence(self):
+        n, out = self.dry(kind_only=True)
+        self.assertEqual(n, 0, out)
+        self.assertIn("records no warm-pool attempt", out)
+
+    def test_own_fresh_completed_attempt_is_logged_not_released(self):
+        """v3 released 2 here; v4 part E (release block): the same 2 are only logged as would-releases."""
+        n, out = self.dry(log_age_s=20, drv_age_s=60)
+        self.assertEqual(n, 0, out)
+        self.assertEqual(out.count("RELEASE BLOCKED: would release"), 2, out)
+        self.assertIn("lineage-first [below-floor]", out)
+
+    def test_attempt_evidence_pure(self):
+        import os as _os
+        with tempfile.TemporaryDirectory() as d:
+            wl = Path(d) / "warm.log"
+            wl.write_text(block(shortfall=4, od=(), spot=("us-east-1",)))
+            _os.utime(wl, (NOW - 30, NOW - 30))
+            warm = W.parse_warm(wl.read_text())
+            drv = {"warm": {"last_up": self.iso(NOW - 60), "result": "started jh-warm-lineage-14", "planned": 80}}
+            self.assertTrue(W.attempt_evidence(14, drv, wl, warm, NOW)[0])
+            self.assertFalse(W.attempt_evidence(13, drv, wl, warm, NOW)[0])       # bound to the lineage
+            self.assertFalse(W.attempt_evidence(14, {}, wl, warm, NOW)[0])
+            self.assertFalse(W.attempt_evidence(14, drv, Path(d) / "absent.log", warm, NOW)[0])
+            self.assertFalse(W.attempt_evidence(14, drv, wl, {**warm, "complete": False}, NOW)[0])
+            self.assertTrue(W.attempt_evidence(14, drv, wl, warm, NOW - 30)[0])    # mtime == now: ok
+            self.assertFalse(W.attempt_evidence(14, drv, wl, warm, NOW - 31)[0])   # mtime after now: future
+
+
+class PinnedBoundaries(unittest.TestCase):
+    """The D102 point 5 tripwire is L13's legacy rule, unchanged (overseer correction citing astra fa6b220e;
+    docs/decisions/index.md l. 6473-6477: "releases that box at once if lineage 8's live lanes fall under floor + 6
+    or a replacement launch of the lineage is refused for quota"). These tests pin the observed boundaries in code."""
+
+    CAP = {"od_floor": 110, "lanes_target": 210}
+
+    def test_no_quota_tripwire_trips_at_115_and_not_at_116(self):
+        for live, want in ((0, True), (109, True), (110, True), (115, True), (116, False), (117, False), (210, False)):
+            with self.subTest(live=live):
+                trip, why = W.decide(fleet(live), self.CAP, "", "", NOW, lineage=14)
+                self.assertEqual(trip, want, why)
+                self.assertEqual(W.live_lanes(fleet(live)), live)
+        self.assertIn("115 < floor 110 + 6", W.decide(fleet(115), self.CAP, "", "", NOW, lineage=14)[1])
+        self.assertIn("116 >= floor 110 + 6", W.decide(fleet(116), self.CAP, "", "", NOW, lineage=14)[1])
+
+    def test_quota_code_trips_above_the_margin(self):
+        q = "[21:40:01Z]   us-east-1b g7.8xlarge: VcpuLimitExceeded (quota) x\n"
+        for live in (116, 210):
+            with self.subTest(live=live):
+                trip, why = W.decide(fleet(live), self.CAP, q, "", NOW, lineage=14)
+                self.assertTrue(trip)
+                self.assertIn("refused for quota", why)
+
+    def test_release_shortness_boundaries(self):
+        """plan(): with a blocked top-up, below-floor (two boxes) at live <= 109, near-floor (one box) at 110..115,
+        nothing (a note only) from 116."""
+        warm = {"found": True, "blocked": True, "result": "no headroom", "shortfall": 40, "od_refused": [],
+                "spot_refused": ["us-east-1"], "quota": [], "sig": "s"}
+        extra = [era2(f"i-p{k}", "jh-era2-pool", region="us-east-1", lifecycle="spot") for k in range(3)]
+        for live, branch, n in ((109, "below-floor", 2), (110, "near-floor", 1), (115, "near-floor", 1),
+                                (116, "note", 0)):
+            with self.subTest(live=live):
+                p = W.plan(fleet(live, extra=extra), self.CAP, warm, [], {}, NOW, lineage=14)
+                self.assertEqual((p["branch"], len(p["releases"])), (branch, n), p["msg"])
+        p = W.plan(fleet(115, extra=extra), self.CAP, {**warm, "blocked": False}, [], {}, NOW, lineage=14)
+        self.assertEqual((p["branch"], p["releases"]), ("wait", []))
+
+    def test_topup_shortfall_boundary(self):
+        """parse_warm(): a no-headroom block is 'blocked' from shortfall 1; shortfall 0 is not (no quota code)."""
+        self.assertFalse(W.parse_warm(block(shortfall=0, od=(), spot=("us-east-1",)))["blocked"])
+        self.assertTrue(W.parse_warm(block(shortfall=1, od=(), spot=("us-east-1",)))["blocked"])
+        self.assertTrue(W.parse_warm(block(shortfall=0, od=(), spot=(), result="ok",
+                                           quota="  us-east-1b g7.8xlarge: VcpuLimitExceeded x\n"))["blocked"])
+
+
+class ReleaseBlockAmbiguousSharedLog(unittest.TestCase):
+    """astra r3 HOLD on 02 v3 (073086c3): fleet/warm.log is written by BOTH scripts/lineages.py warm_up (the ordinary
+    top-up) and warm_up_types (a GPU-kind restore, total lanes_now + missing * per, which can equal the ordinary
+    target). Astra's dry fixture at target 210: the lineage's own ordinary top-up ends `ok` (0 releases), then a
+    DIFFERENT, newer GPU-kind restore's 210-lane refusal is appended with a newer warm.kind_up: v3 gave 2
+    would-releases, attributed to the ordinary dispatch. Overseer ruling (Dec 7): for L14 the watch makes NO ordinary
+    release unless a same-attempt completion record exists, and warm.log cannot carry one without a driver change
+    (none allowed): the watch only LOGS "would release ..." and does nothing. decide() and parts C (ended) and the
+    frozen/unstarted legacy rule are unchanged."""
+
+    N = 14
+    ORDINARY_OK = ("action  box  region\n\nlanes wanted 210, existing 0, planned 210, shortfall 0\nup: ok\n")
+    KIND_REFUSED = ("action  box  region\n"
+                    "skip-start  i-0aaa0  us-east-1  g7.8xlarge  spot   -  -  -  no G spot headroom in us-east-1\n"
+                    "\nlanes wanted 210, existing 0, planned 0, shortfall 40\nup: no headroom\n")
+
+    def iso(self, t):
+        import time as _t
+        return _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(t))
+
+    def run_watch(self, warm_text, kind_up_age_s=None, live_mode=False, final=False):
+        import io, json, contextlib, os as _os, time as _t
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = root / "runs" / f"lineage-{self.N}"
+            for sub in ("fleet", "era2"):
+                (root / sub).mkdir()
+            run.mkdir(parents=True)
+            (run / "ADOPTION-RULE.md").write_text("x")
+            (run / "lineage.log").write_text("x\n")
+            (run / "capacity.json").write_text(json.dumps({"od_floor": 110, "lanes_target": 210}))
+            now = _t.time()
+            w = {"last_up": self.iso(now - 60), "result": f"started jh-warm-lineage-{self.N}", "planned": 210,
+                 "short": True}
+            if kind_up_age_s is not None:
+                w["kind_up"] = {"6000": self.iso(now - kind_up_age_s)}
+            (run / "driver.json").write_text(json.dumps({"warm": w}))
+            st = fleet(0, extra=[era2("i-pa", "jh-era2-pool", region="us-east-1", lifecycle="spot"),
+                                 era2("i-pb", "jh-era2-pool6k", region="us-east-1", lifecycle="spot")]
+                       + ([era2("i-fin2", "jh-era2-final", region="us-east-1")] if final else []))
+            st["ts"] = now - 30
+            (root / "fleet" / "status.json").write_text(json.dumps(st))
+            wl = root / "fleet" / "warm.log"
+            wl.write_text(warm_text)
+            _os.utime(wl, (now - 10, now - 10))
+            bks = [{**bk("i-pa", False, 2, start=now - 60), "expiry": now + 600, "worker": "era2-pool"}]
+            (root / "era2" / "bookings.json").write_text(json.dumps({"bookings": bks}))
+            old, orig = W.DATA, (W.fleet_terminate, W.aws, W.terminate_final)
+            W.DATA, calls = root, []
+            W.fleet_terminate = lambda box, log: calls.append(("fleet-down", box)) or "started"
+            W.aws = lambda *a, **k: calls.append(a[:2]) or {"Reservations": [{"Instances": [{"Tags": [
+                {"Key": "exowatt:controller", "Value": "jane-hegemon"},
+                {"Key": "exowatt:lane-pool", "Value": "jh-era2-pool"}], "State": {"Name": "running"}}]}]}
+            W.terminate_final = lambda box: calls.append(("final", box["id"])) or "final sent"
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    W.main([] if live_mode else ["--dry-run"])
+            finally:
+                W.DATA = old
+                W.fleet_terminate, W.aws, W.terminate_final = orig
+            share = (root / "era2" / "box-share.txt")
+            files = {"share": share.read_text() if share.exists() else "",
+                     "bookings": json.loads((root / "era2" / "bookings.json").read_text()),
+                     "hold": (root / "fleet" / "lineage-hold.json").exists(),
+                     "state": json.loads((root / "era2" / "spare" / "margin-watch.json").read_text())
+                     if (root / "era2" / "spare" / "margin-watch.json").exists() else {},
+                     "log": (root / "era2" / "spare" / "margin-watch.log").read_text()
+                     if (root / "era2" / "spare" / "margin-watch.log").exists() else ""}
+            text = out.getvalue()
+            releases = text.count("DRY RUN: would release") + sum(1 for c in calls if c[0] == "fleet-down")
+            return releases, text, calls, files
+
+    def test_own_ordinary_topup_ok_gives_no_release(self):
+        n, out, calls, _ = self.run_watch(self.ORDINARY_OK)
+        self.assertEqual(n, 0, out)
+        self.assertNotIn("would release", out)
+
+    def test_astra_repro_newer_kind_restore_refusal_gives_no_release(self):
+        """The r3 fixture: own ordinary 210 top-up `ok`, THEN a newer GPU-kind 210-lane refusal + newer kind_up."""
+        n, out, calls, _ = self.run_watch(self.ORDINARY_OK + self.KIND_REFUSED, kind_up_age_s=20)
+        self.assertEqual(n, 0, out)
+        self.assertIn("would release i-p", out)                 # logged only
+        self.assertIn("RELEASE BLOCKED", out)
+        self.assertEqual([c for c in calls if c[0] == "fleet-down"], [])
+
+    def test_astra_repro_live_mode_does_nothing_but_log(self):
+        """Live (no --dry-run): no terminate, no booking ended, no hold, no RELEASED line, no release gate state; the
+        would-release line goes to the watch's own log."""
+        n, out, calls, f = self.run_watch(self.ORDINARY_OK + self.KIND_REFUSED, kind_up_age_s=20, live_mode=True)
+        self.assertEqual(n, 0, out)
+        self.assertEqual([c for c in calls if c[0] != "final"], [])
+        self.assertEqual([b["box"] for b in f["bookings"]["bookings"]], ["i-pa"])
+        self.assertNotIn("ended", f["bookings"])
+        self.assertFalse(f["hold"])
+        self.assertNotIn("RELEASED FOR THE LINEAGE", f["share"])
+        self.assertNotIn("last_release", f["state"])
+        self.assertNotIn("pending_holds", f["state"])
+        self.assertIn("would release i-p", f["log"])
+
+    def test_even_an_unambiguous_own_refusal_is_logged_not_released(self):
+        """The block branch: no same-attempt completion record exists (warm.log cannot carry one without a driver
+        change), so even the lineage's own fresh refusal with no later write is only logged."""
+        n, out, calls, _ = self.run_watch(self.KIND_REFUSED.replace("planned 0", "planned 210"))
+        self.assertEqual(n, 0, out)
+        self.assertIn("would release i-p", out)
+
+    def test_tripwire_unchanged_by_the_block(self):
+        """decide() (D102 point 5) still terminates jh-era2-final below floor + 6 in a live run; only ordinary
+        releases are blocked."""
+        n, out, calls, _ = self.run_watch(self.ORDINARY_OK + self.KIND_REFUSED, kind_up_age_s=20, live_mode=True,
+                                          final=True)
+        self.assertEqual(n, 0, out)
+        self.assertIn(("final", "i-fin2"), calls)
+        self.assertIn("final tripwire TRIP: lineage 14 live lanes 0 < floor 110 + 6", out)

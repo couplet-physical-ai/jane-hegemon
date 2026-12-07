@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
-from . import aws, config, cpu, guard, health, inventory, plan as planner, quota, share, state
+from . import aws, config, cpu, guard, health, inventory, plan as planner, quota, share, state, sweepcap
 
 _now = time.time
 _sleep = time.sleep
@@ -249,7 +249,7 @@ def build_plan(lanes, hours, campaign=None, regions=None, types=None, allow_od=F
 
 # ---------------------------------------------------------------- up
 
-def launch_request(region, subnet, itype, market, spot_type, name, campaign, token, shutoff) -> dict:
+def launch_request(region, subnet, itype, market, spot_type, name, campaign, token, shutoff, cap=None) -> dict:
     cfg = config.REGION_CFG[region]
 
     def tagl(d):
@@ -258,7 +258,8 @@ def launch_request(region, subnet, itype, market, spot_type, name, campaign, tok
             "purpose": "jane-hegemon", "exowatt:purpose": "jane-hegemon-lanes", "thread": "jane-hegemon",
             "Project": "jane-hegemon", config.CONTROLLER_KEY: config.CONTROLLER, config.POOL_KEY: campaign}
     specs = [{"ResourceType": "instance",
-              "Tags": tagl(base | {config.SHUTOFF_KEY: shutoff, config.TOKEN_KEY: token})},
+              "Tags": tagl(base | {config.SHUTOFF_KEY: shutoff, config.TOKEN_KEY: token}
+                            | ({config.SWEEP_CAP_KEY: cap} if cap is not None else {}))},
              {"ResourceType": "volume", "Tags": tagl(base)}]
     one_time = market == "spot" and spot_type == "one-time"
     is_cpu = config.is_cpu_type(itype)
@@ -305,6 +306,9 @@ def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rung
             continue
         subnets = dict(config.REGION_CFG[region]["subnets"])
         for ai, (az, price) in enumerate(planner.az_order(region, itype, market, spot.get(region, {}))):
+            # a sweep-exempt campaign: its armed cap is re-read at THIS launch call (refused once lapsed) and the
+            # box's shutoff-at IS the cap (fleet/sweepcap.py); no box of the campaign ever launches uncapped
+            cap = _box_cap(campaign) if sweepcap.is_exempt_campaign(campaign) else None
             usd_h = price or config.od_price(region, itype) or 0
             if budget["max_usd"] is not None and \
                     (budget["usd_h"] + usd_h + ebs_usd_h(itype)) * budget["hours"] > budget["max_usd"]:
@@ -319,8 +323,8 @@ def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rung
                                         "usd_h": price or config.od_price(region, itype), "created": int(_now())}
                 if config.is_cpu_type(itype):
                     st["pending"][token]["cpu_per_lane"] = cpu_per_lane or config.CPU_PER_LANE
-            shutoff = int(_now() + hours_eff * 3600)
-            req = launch_request(region, subnets[az], itype, market, spot_type, name, campaign, token, shutoff)
+            shutoff = cap if cap is not None else int(_now() + hours_eff * 3600)
+            req = launch_request(region, subnets[az], itype, market, spot_type, name, campaign, token, shutoff, cap)
             permit = guard.authorize_launch(region, req)
             log(f"launch {name}: {market}{'/' + spot_type if market == 'spot' else ''} {itype} {az} "
                 f"(~${price or config.od_price(region, itype)}/h, shutoff-at {shutoff})")
@@ -360,16 +364,42 @@ def _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rung
     return None
 
 
+def _box_cap(campaign) -> int:
+    """The armed cap of a sweep-exempt campaign, re-read now; Refused when unarmed, lapsed or > 12 h ahead, and (v4)
+    unless the campaign holds a current ARMED receipt of a full rearm and every running box of it attests that cap
+    (sweepcap.dispatch_cap): a failed rearm stops every launch / start until a full rearm or recover --stop."""
+    try:
+        return sweepcap.dispatch_cap(campaign, _now())
+    except sweepcap.CapRefused as e:
+        raise Refused(str(e)) from None
+
+
 def _start_one(item, hours_eff) -> str | None:
     region, iid = item["region"], item["id"]
-    epoch = int(_now() + hours_eff * 3600)
     st = state.load()
-    if st["boxes"][iid].get("shutoff_at") == epoch:
-        epoch += 1
-    aws.run("ec2", "create-tags", ["--resources", iid, "--tags", f"Key={config.SHUTOFF_KEY},Value={epoch}"],
+    camp = sweepcap.is_exempt_campaign(item.get("campaign"), st["boxes"][iid].get("campaign"))
+    with (sweepcap.caps_lock() if camp else contextlib.nullcontext()):
+        return _start_one_locked(item, hours_eff, region, iid, camp)
+
+
+def _start_one_locked(item, hours_eff, region, iid, camp) -> str | None:
+    st = state.load()
+    tags = [f"Key={config.SHUTOFF_KEY},Value={{}}"]
+    if camp:
+        # a sweep-exempt campaign's restart: the armed cap re-read here, shutoff-at = cap exactly (no +1 bump),
+        # both tags in one write; refused once the cap has lapsed (fleet/sweepcap.py)
+        epoch = _box_cap(camp)
+        tags.append(f"Key={config.SWEEP_CAP_KEY},Value={epoch}")
+    else:
+        epoch = int(_now() + hours_eff * 3600)
+        if st["boxes"][iid].get("shutoff_at") == epoch:
+            epoch += 1
+    aws.run("ec2", "create-tags", ["--resources", iid, "--tags", tags[0].format(epoch), *tags[1:]],
             region=region, permit=guard.authorize_extend_tag(region, iid, st, epoch, _now()))
     end = _now() + 300
     while True:
+        if camp:
+            _box_cap(camp)            # re-checked at the actual start call (the retry loop can last 5 min)
         permit, _ = guard.authorize("start-instances", region, iid, state.load())
         try:
             aws.run("ec2", "start-instances", ["--instance-ids", iid], region=region, permit=permit)
@@ -383,7 +413,7 @@ def _start_one(item, hours_eff) -> str | None:
             return None
     with state.locked() as st:
         state.record_box(st, iid, shutoff_at=epoch, started_at=int(_now()), last_start_at=int(_now()),
-                         ready=False, state="pending")
+                         ready=False, state="pending", **({"sweep_cap": epoch} if camp else {}))
     log(f"started {iid} ({item.get('name')}), shutoff-at {epoch}")
     return iid
 
@@ -398,6 +428,11 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
         raise Refused("refused: --campaign must match [a-z0-9][a-z0-9-]{0,23}")
     if hours <= 0:
         raise Refused("refused: --hours must be > 0")
+    if sweepcap.is_exempt_campaign(campaign):
+        if not gate:
+            raise Refused(f"refused: {campaign} is sweep-exempt: every box must pass the gate's on-box timer "
+                          "attestation (deadline == cap); --no-gate is not allowed")
+        _box_cap(campaign)    # receipt + armed, in the future, within 12 h; re-read again at every launch / start
     hours_eff = min(hours, config.MAX_HOURS)
     if hours > config.MAX_HOURS:
         log(f"note: shutoff-at is capped at {config.MAX_HOURS} h; keep the campaign alive with `extend`")
@@ -405,6 +440,13 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
     types = class_types(cls, types or campaign_types(campaign, cls))   # D114: the plan, ladder and prices alike
     check_account()
     st, rec = _sync()
+    if sweepcap.is_exempt_campaign(campaign):
+        # v5 (astra r4): the reconcile result is not discarded; the live campaign census must match the roster
+        disc = sweepcap.census_check(campaign, st, rec, "fleet up")
+        if disc:
+            raise Refused(f"refused: {campaign} is sweep-exempt and its campaign census does not match the controlled "
+                          f"roster: {sweepcap.format_discrepancies(disc)}; the campaign is now failed (not "
+                          f"dispatchable); no orphan was touched; {sweepcap.RECOVER_HINT}")
     p = build_plan(lanes, hours, campaign, regions, types, allow_od, spot_type, st, rec["tagged"], cls, cpu_per_lane,
                    od_usd_h_cap, od_regions, only_types=only)
     acts = [i for i in p["items"] if i["action"] in ("start", "launch")]
@@ -430,12 +472,22 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
             | set(regions or config.LAUNCH_REGIONS)}
     budget = {"usd_h": 0.0, "hours": hours, "max_usd": max_usd}
     ids = []
+    refusal = None
+    exempt = sweepcap.is_exempt_campaign(campaign)
     for item in acts:
         if item["action"] == "start":
             budget["usd_h"] += (item["usd_h"] or 0) + ebs_usd_h(item["type"])
-        iid = (_start_one(item, hours_eff) if item["action"] == "start"
-               else _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rungs, nonce, spot,
-                                budget, cpu_per_lane))
+        try:
+            with (sweepcap.caps_lock() if exempt else contextlib.nullcontext()):
+                iid = (_start_one(item, hours_eff) if item["action"] == "start"
+                       else _launch_one(item, campaign, hours_eff, spot_type, live_head, exhausted, rungs, nonce,
+                                        spot, budget, cpu_per_lane))
+        except (Refused, sweepcap.CapRefused) as e:
+            if not exempt:
+                raise
+            refusal = str(e)      # no further launch / start; the boxes already up are still gated below
+            log(f"up {campaign}: {refusal}")
+            break
         if iid:
             ids.append(iid)
         else:
@@ -444,7 +496,7 @@ def cmd_up(campaign, lanes, hours, max_usd, approve, regions=None, types=None, s
     for iid in ids:
         results.append(cmd_gate(iid) if gate else {"id": iid, "ready": False, "gate": "skipped"})
     return {"plan": p, "boxes": results, "launched": ids,
-            "result": "ok" if ids and all(r.get("ready") for r in results) else "partial"}
+            "result": refusal if refusal else "ok" if ids and all(r.get("ready") for r in results) else "partial"}
 
 
 # ---------------------------------------------------------------- health gate
@@ -502,6 +554,10 @@ def cmd_gate(iid: str) -> dict:
     problems = []
     if src != "tag":
         problems.append(f"gpubox-autooff source={src} (want tag)")
+    if sweepcap.is_exempt_campaign(rec.get("campaign"), guard.tags(inst).get(config.POOL_KEY)):
+        bad = _gate_cap_problem(rec, inst, ao)    # the on-box timer armed for exactly the recorded cap
+        if bad:
+            problems.append(f"sweep cap not attested: {bad}")
     if not gpus:
         problems.append("nvidia-smi shows no GPU")
     elif not all(str(g.get("driver", "")).startswith(config.EXPECT_DRIVER_MAJOR) for g in gpus):
@@ -519,7 +575,7 @@ def cmd_gate(iid: str) -> dict:
 def _gate_cpu(iid, rec, region, ip, steps, t0) -> dict:
     """CPU box gate (plain Ubuntu, no GPU, no DCV/Isaac autostart): cloud-init finished, python3 + venv present,
     the jh-autooff timer active and reading the shutoff tag (source=tag). Ready = ssh + python ok + autooff."""
-    guard.authorize("ssh-verify", region, iid, state.load())
+    _, inst = guard.authorize("ssh-verify", region, iid, state.load())
     rc, out, _ = health.ssh(ip, iid, cpu.GATE_CMD, timeout=900)
     g = cpu.parse_gate(out)
     steps.update(cloud_init_s=round(_now() - t0), **{k: g[k] for k in ("cloud_init", "python3", "venv", "timer")})
@@ -547,6 +603,10 @@ def _gate_cpu(iid, rec, region, ip, steps, t0) -> dict:
         problems.append(f"{cpu.AUTOOFF_TIMER} is {g['timer']} (want active)")
     if src != "tag":
         problems.append(f"jh-autooff source={src} (want tag)")
+    if sweepcap.is_exempt_campaign(rec.get("campaign"), guard.tags(inst).get(config.POOL_KEY)):
+        bad = _gate_cap_problem(rec, inst, ao)
+        if bad:
+            problems.append(f"sweep cap not attested: {bad}")
     with state.locked() as s:
         state.record_box(s, iid, deadline=ao.get("deadline"), deadline_source=src, tenants=act["tenants"],
                          lanes_fit=(cap or {}).get("lanes_fit"), capacity_ts=int(_now()), cloud_init=g["cloud_init"],
@@ -554,6 +614,35 @@ def _gate_cpu(iid, rec, region, ip, steps, t0) -> dict:
     log(f"gate {iid}: autooff '{p.get('autooff')}'; RAM {(p.get('mem') or {}).get('total_mb')} MB; "
         f"lanes fit now {(cap or {}).get('lanes_fit')}")
     return _gate_done(iid, not problems, steps, "; ".join(problems) or "ready")
+
+
+def _gate_cap_problem(rec, inst, ao) -> str | None:
+    """The gate's sweep-cap attestation: the box's tags and on-box deadline must equal the campaign's RECORDED cap
+    (fleet/sweepcap.py, v3), not merely each other. No recorded cap -> a problem (fail closed).
+    v4 (astra r3): a box attestation is not a campaign release signal. The gate also needs the campaign's current
+    ARMED receipt (a successful rearm of ALL boxes) and a matching attestation of every OTHER running box of the
+    campaign (sweepcap.dispatch_problem); a failed campaign is never gated ready. This box's own result is recorded
+    as its attestation (cap_attested / cap_attested_cap), which the other boxes' gates and every launch read."""
+    camp = sweepcap.is_exempt_campaign(rec.get("campaign"), guard.tags(inst).get(config.POOL_KEY))
+    want = (sweepcap.recorded(camp) or {}).get("cap")
+    if not isinstance(want, int) or isinstance(want, bool):
+        bad = f"no recorded cap for {camp}"
+    else:
+        bad = sweepcap.attest_problem(guard.tags(inst), ao, expected=want)
+    with state.locked() as s:
+        state.record_box(s, rec["id"], cap_attested=bad is None, cap_attested_cap=want, cap_attested_at=int(_now()),
+                         cap_attest_why=bad or f"gate: deadline == cap {want}")
+    if bad:
+        return bad
+    camp_bad = sweepcap.dispatch_problem(camp, _now(), exclude=(rec["id"],))
+    if camp_bad:
+        return f"{camp_bad}; {sweepcap.RECOVER_HINT}"
+    # v5 (astra r4): a ready gate is an all-boxes claim too; every campaign-tagged box must be in the roster
+    disc = sweepcap.census_check(camp, state.load(), None, f"gate {rec['id']}")
+    if disc:
+        return (f"campaign census: {len(disc)} campaign-tagged box(es) not in the controlled roster: "
+                f"{sweepcap.format_discrepancies(disc)}; campaign failed; {sweepcap.RECOVER_HINT}")
+    return None
 
 
 def _gate_done(iid, ok, steps, why) -> dict:
@@ -749,6 +838,15 @@ def cmd_extend(hours: float, campaign=None, box_id=None, all_=False) -> dict:
     st, rec = _sync()
     results = []
     for b in state.active_boxes(st, campaign, box_id):
+        if sweepcap.is_exempt_campaign(b.get("campaign")):
+            # its shutoff-at IS the sweep cap (fleet/sweepcap.py): only `sweepcap rearm` moves it
+            why = (f"skipped: {b['id']} is sweep-exempt campaign {b.get('campaign')}: its shutoff-at is the cap; "
+                   "use `python3 -m fleet.sweepcap rearm`")
+            if box_id:
+                raise Refused(f"refused: {why[len('skipped: '):]}")
+            log(f"extend {why}")
+            results.append({"id": b["id"], "shutoff_at": b.get("shutoff_at"), "verified": False, "skipped": why})
+            continue
         region, iid = b["region"], b["id"]
         epoch = int(_now() + hours * 3600)
         if epoch == b.get("shutoff_at"):
@@ -926,8 +1024,42 @@ def _spot_type(region, sir) -> str | None:
 
 
 def take_down(b: dict, terminate=False, unreachable_ok=False, why="down") -> dict:
+    """An idle-sweep stop (why idle-sweep*) of a sweep-exempt box re-reads the box's tags under the cap lock right
+    before the stop: a box whose cap was re-armed since the caller's (possibly dry-run, minutes old) snapshot is kept.
+    The lock is held through the stop call, so a rearm cannot interleave; the D18 tenant rule and every guard check
+    below are unchanged. The result carries an EC2 receipt (a fresh describe after the stop), independent of ssh."""
+    if str(why).startswith("idle-sweep"):
+        _, inst = guard.authorize("down-check", b["region"], b["id"], state.load())
+        if sweepcap.is_exempt_campaign(guard.tags(inst).get(config.POOL_KEY), b.get("campaign")):
+            try:
+                with sweepcap.caps_lock():
+                    _, inst = guard.authorize("down-check", b["region"], b["id"], state.load())   # fresh, locked
+                    t = guard.tags(inst)
+                    dec = sweepcap.decide(t.get(config.POOL_KEY), b.get("campaign"), t, int(_now()))
+                    if dec["action"] != "stop":
+                        res = {"id": b["id"], "name": b.get("name"), "from": (inst.get("State") or {}).get("Name"),
+                               "cap": dec["cap"], "cap_recheck": dec["why"],
+                               "result": f"kept: re-checked right before the stop: {dec['why']} (re-armed since the "
+                                         "sweep's snapshot)"}
+                        log(f"{why} {b['id']}: {res['result']}")
+                        return res
+                    res = _take_down(b, inst, terminate, unreachable_ok, why)
+                    res["cap_recheck"] = dec["why"]
+            except sweepcap.LockBusy as e:
+                res = {"id": b["id"], "name": b.get("name"), "result": f"deferred: {e} (the next sweep re-checks)"}
+                log(f"{why} {b['id']}: {res['result']}")
+                return res
+            got = aws.paginate_instances(b["region"], [], [b["id"]])
+            res["receipt"] = {"ec2_state": (got[0].get("State") or {}).get("Name") if got else None,
+                              "at": int(_now())}
+            return res
+        return _take_down(b, inst, terminate, unreachable_ok, why)
+    _, inst = guard.authorize("down-check", b["region"], b["id"], state.load())
+    return _take_down(b, inst, terminate, unreachable_ok, why)
+
+
+def _take_down(b: dict, inst: dict, terminate, unreachable_ok, why) -> dict:
     region, iid = b["region"], b["id"]
-    _, inst = guard.authorize("down-check", region, iid, state.load())
     stname = (inst.get("State") or {}).get("Name")
     res = {"id": iid, "name": b.get("name"), "from": stname}
     if stname == "running":
@@ -1028,7 +1160,10 @@ def cmd_copy_ami(src_region: str, dst_region: str) -> dict:
 def cmd_idle_sweep(dry_run=False, campaign=None, prefix=None) -> dict:
     """campaign: only that campaign's boxes (scripts/fleet-tick.sh sweeps the MuJoCo CPU campaign even while a
     lineage runs: a CPU box is back in ~2 min, a GPU box needs its prepare + hydration). prefix: only campaigns whose
-    name starts with it (the tick sweeps jh-era2-* worker boxes every 5 min while a lineage runs)."""
+    name starts with it (the tick sweeps jh-era2-* worker boxes every 5 min while a lineage runs).
+    Sweep-exempt campaigns (config.SWEEP_EXEMPT_CAMPAIGNS, fleet/sweepcap.py; overseer ruling 8): kept while now < the
+    box's cap tag; stopped (busy or idle, ssh or not) once it passes or when the tag is missing, unparseable or more
+    than 14 h ahead. Such rows carry cap_stop=True (a dry run still says "would stop (dry run)")."""
     st, rec = _sync()
     by_id = {i["id"]: i for i in rec["tagged"]}
     boxes = [b for b in state.active_boxes(st, campaign) if b.get("state") == "running"
@@ -1037,6 +1172,23 @@ def cmd_idle_sweep(dry_run=False, campaign=None, prefix=None) -> dict:
     now = int(_now())
     out = []
     for b in boxes:
+        ti = by_id.get(b["id"]) or {}
+        cap = sweepcap.decide(ti.get("campaign"), b.get("campaign"), ti.get("tags"), now)
+        if cap["exempt"] and cap["action"] == "stop":
+            row = {"id": b["id"], "name": b.get("name"), "activity": None, "idle_since": b.get("idle_since"),
+                   "cap": cap["cap"], "cap_stop": True, "cap_why": cap["why"]}
+            if dry_run:
+                row["result"] = "would stop (dry run)"
+            else:
+                try:
+                    td = take_down(b, unreachable_ok=True, why="idle-sweep-cap")
+                    row["result"] = td.get("result")
+                    row.update({k: td[k] for k in ("receipt", "cap_recheck") if k in td})
+                except (aws.GuardError, aws.AwsError, sweepcap.CapRefused) as e:   # loud; other boxes still swept
+                    row["result"] = f"ALERT cap stop failed: {type(e).__name__}: {e}"
+            log(f"idle-sweep {b['id']} ({b.get('name')}): {cap['why']}: {row['result']}")
+            out.append(row)
+            continue
         if b["id"] not in probes:
             out.append({"id": b["id"], "result": "skipped: not verifiably ours or no ip"})
             continue
@@ -1049,7 +1201,10 @@ def cmd_idle_sweep(dry_run=False, campaign=None, prefix=None) -> dict:
         with state.locked() as s:
             state.record_box(s, b["id"], idle_since=idle_since)
         row = {"id": b["id"], "name": b.get("name"), "activity": act["why"], "idle_since": idle_since}
-        if act.get("tenant_active"):
+        if cap["exempt"]:
+            row["cap"] = cap["cap"]
+            row["result"] = f"{cap['why']} (sweep-exempt campaign {cap['campaign']})"
+        elif act.get("tenant_active"):
             row["result"] = (f"busy: another tenant is working ({act['tenant_why']}); never stopped while they are "
                              "(it auto-offs at its shutoff tag)")
         elif not act["idle"]:

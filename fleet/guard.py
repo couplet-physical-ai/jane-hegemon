@@ -191,6 +191,10 @@ def authorize_launch(region: str, request: dict) -> aws.Permit:
         raise aws.GuardError("refused: exowatt:shutoff-at must be a Unix epoch") from None
     if not valid_shutoff(epoch):
         raise aws.GuardError("refused: exowatt:shutoff-at must be within now+12h")
+    if it.get(config.POOL_KEY) in config.SWEEP_EXEMPT_CAMPAIGNS and it.get(config.SWEEP_CAP_KEY) != str(epoch):
+        # a sweep-exempt campaign's box launches only with its cap tag, and shutoff-at IS the cap (fleet/sweepcap.py)
+        raise aws.GuardError(f"refused: a {it.get(config.POOL_KEY)} launch needs {config.SWEEP_CAP_KEY} == "
+                             f"{config.SHUTOFF_KEY} ({it.get(config.SWEEP_CAP_KEY)!r} != {epoch})")
     if "volume" not in specs:
         raise aws.GuardError("refused: launch without volume tags")
     if (request.get("InstanceMarketOptions") or {}).get("MarketType") == "spot" \

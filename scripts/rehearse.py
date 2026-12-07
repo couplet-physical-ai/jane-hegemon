@@ -44,6 +44,19 @@ in the diff's paths are masked (first_time.tasks.<first-time task>), and a candi
 the core runs on past gen 1's day start through the drafted candidate's day (capped) and its night, and stops once that
 night's night.json is written; the `gen1-night` row carries the night's result and the clock lines' evidence (the
 README's end block and the first `rehearse` line with "(now HH:MM, NN min left)", task and order ids masked).
+
+`--stop-after-nights` (R2-FA4-A2, Gate 5 "train cells only"): gen 0's round runs its day shift and its nights (with
+the nights' own rehearsals) and stops BEFORE the gen-0 dev / guard arms and the gen-1 draft: the core runs with
+JH_REHEARSE_STOP_AFTER_NIGHTS=1 (stage/rehearsecap.py), and stage.round, once every night has ended, writes
+rounds/<seed>/stopped-after-nights.json and exits with its stop code (no early dev, no speculative pair, no guard; the
+core then records no gen 0 and drafts nothing). Once the marker exists the poll waits, bounded (STOP_EXIT_WAIT_S), for
+the core to exit by itself. Rows: gen0-day, gen0-night; gen0-nights (the night count expected from the settings,
+--nights and the exam, never the marker's: each of rounds/<seed>, <seed>.n1, ... has a valid night.json);
+stop-forbidden-arms (no dev / guard / gen-1 artefact or arm event exists, on its own); stop-after-nights (the marker is
+the expected one, the core exited by itself and core.log shows `stage.round round exited 86` for the seed round, and
+nothing forbidden exists); core (all of these, no other error); gen0-dev-off, gen0-dev-on, gen0-guard,
+gen0-state, gen1-*, pack-side and conformance-g1 are SKIPPED with that reason. Not with --gen1-night or --redo-gen1.
+Unset: everything above, exactly as before.
 """
 from __future__ import annotations
 
@@ -70,6 +83,9 @@ ALL = ["preflight", "required", "conformance-g0", "usetime", "refarm", "core", "
 # --redo-gen1: exam keys generation 0 never reads (a difference in any other path fails the redo-gen1 row):
 # required_candidate (pack requiredCandidateLoad / requiredFrozen: only at its gen), era2_step (read only by that check
 # and by the driver's end rule at gen end_after_gen's verdict: scripts/era2.py step_rule, lineages.py)
+STOP_AFTER_NIGHTS_RC = 86                  # stage/rehearsecap.py STOP_AFTER_NIGHTS_RC (stage.round's planned stop)
+STOP_MARKER = "stopped-after-nights.json"  # stage/rehearsecap.py STOP_MARKER, in rounds/<seed>/
+STOP_EXIT_WAIT_S = 600                     # --stop-after-nights: the core must exit within this after the marker
 REDO_GEN1_ONLY = ("_doc", "required_candidate", "era2_step")
 REDO_GEN1_ROWS = ("required", "core", "gen1-required", "gen1-draft", "gen1-day-start", "gen1-night", "pack-side",
                   "conformance-g1")
@@ -709,6 +725,8 @@ class Rehearsal:
                "JH_NIGHT_SLOTS": "0", "JH_REHEARSAL_FIRST": "1", "JH_TAIL_PACK": "1", "JH_TAIL_DUP": "0",
                "JH_DEV_SPECULATE": "0", "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2", "MKL_NUM_THREADS": "2",
                "PYTHONPATH": str(farm / "jh")}
+        if getattr(self.a, "stop_after_nights", False):   # R2-FA4-A2: stage.round stops gen 0 after its nights
+            env["JH_REHEARSE_STOP_AFTER_NIGHTS"] = "1"
         if (self.out / "seed-library.json").exists():
             env["JH_SEED_LABEL"] = str(json.loads((self.out / "seed-library.json").read_text()).get("label") or "")
         sets = [f"--setenv={k}={v}" for k, v in env.items()]
@@ -730,6 +748,7 @@ class Rehearsal:
         t0 = time.time()
         deadline = t0 + 60 * self.a.max_min
         seen_day, stop_at, why = None, None, ""
+        marker_at = None   # --stop-after-nights: when the round's stop marker was first seen (bounded exit wait)
         last_book = time.time()
         while True:
             time.sleep(30)
@@ -755,7 +774,23 @@ class Rehearsal:
                     self.conformance("g0-boxes")
                 except Exception as e:  # noqa: BLE001
                     self.table.put("conformance-g0-boxes", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
-            if seen_day is not None and getattr(self.a, "gen1_night", False):
+            if getattr(self.a, "stop_after_nights", False):
+                bad = self.forbidden_arms(ev)
+                if bad:   # never expected (stage.round exits first): stop at once, the stop-after-nights row FAILS
+                    stop_at, why = time.time(), f"FAULT: {bad[0]} under --stop-after-nights"
+                elif (self.run / "rounds" / "g0-jane-harness-seed" / STOP_MARKER).exists():
+                    # v2 (Astra HOLD): the marker alone is not the stop. Wait, bounded, for the core to exit on its own
+                    # (stage.round exits 86 -> the core's g0-dev evaluate fails -> the node process ends); stop_rows
+                    # then needs the core.log exit-86 line as well. A core still running at the bound is a FAULT.
+                    if marker_at is None:
+                        marker_at = time.time()
+                        say(f"stop marker seen; waiting up to {STOP_EXIT_WAIT_S} s for the core to exit")
+                    if st in ("inactive", "failed"):
+                        why = "stopped after the nights (--stop-after-nights)"
+                    elif time.time() - marker_at > STOP_EXIT_WAIT_S:
+                        stop_at, why = time.time(), (f"FAULT: the core was still {st} {STOP_EXIT_WAIT_S} s after the "
+                                                     "stop marker (--stop-after-nights)")
+            elif seen_day is not None and getattr(self.a, "gen1_night", False):
                 nd = tested_g1_night(self.run)
                 if nd is not None and (nd / "night.json").exists():
                     stop_at, why = time.time(), f"gen 1's tested candidate's night ended ({nd.parent.name})"
@@ -766,6 +801,10 @@ class Rehearsal:
                     stop_at, why = time.time(), ("its first shift ran" if ran else "10 min after the day arm started")
             if stop_at or st != "active" or time.time() > deadline:
                 break
+        if getattr(self.a, "stop_after_nights", False):   # what stop_rows reads: did the core exit by itself?
+            self.stop_wait = {"marker_seen": marker_at is not None, "exited_by_itself": st in ("inactive", "failed"),
+                              "unit_state": st, "waited_s": round(time.time() - marker_at, 1) if marker_at else None,
+                              "bound_s": STOP_EXIT_WAIT_S}
         if st == "active":
             self.sh(["systemctl", "--user", "stop", unit], 120)
             say(f"core stopped ({why or 'the rehearsal time cap'})")
@@ -937,6 +976,9 @@ class Rehearsal:
                            float(n.get("wall_s") or 0), ok, {"night": {k: n.get(k) for k in ('shipped', 'rehearsal', 'usage')}})
         else:
             self.table.put("gen0-night", "Jane's real night", f"no night.json ({'; '.join(err[-2:]) or 'not reached'})", 0, False)
+        if getattr(self.a, "stop_after_nights", False):
+            self.stop_rows(rd, ev, err, why, unit_state, wall)
+            return
         arm_row("gen0-dev-off", "dev-off", f"dev L2 off on the night's library, {cap}")
         arm_row("gen0-dev-on", "dev-on", f"dev L2 on on the night's library, {cap}")
         arm_row("gen0-guard", "g0-guard", f"guard (D63 guard-with-dev), {cap}")
@@ -996,6 +1038,141 @@ class Rehearsal:
                        "in-round conformance gate off (JH_CONFORMANCE=0: its repair re-stages boxes; the read-only check "
                        "runs as conformance-*); F_ref as its own stage", f"unit ended {unit_state}; {why or 'cap'}",
                        wall, not err or bool(g1day), {"errors": err[-5:]})
+
+    # ------------------------------------------------------------------------------------------------ --stop-after-nights
+    STOP_REASON = "not run by design: --stop-after-nights (R2-FA4-A2: day + nights only, no gen-0 dev / guard, no gen 1)"
+
+    def forbidden_arms(self, ev: list[dict]) -> list[str]:
+        """--stop-after-nights: everything that must NOT exist: an arm event on a dev / guard / held-out split or of a
+        gen-1 candidate, a dev / guard / speculative arm file of gen 0, the core's g0-dev / g0-guard evals, state.json,
+        gens/gen-1. [] when the stop held."""
+        out = [f"arm-started {e.get('candidate')} {e.get('split')}/{e.get('phase')}" for e in ev
+               if e.get("event") == "arm-started" and (e.get("split") in ("dev", "guard", "heldout")
+                                                     or str(e.get("candidate", "")).startswith("g1-"))]
+        for rd in sorted(self.run.glob("rounds/g0-*")):
+            out += [f"arm file {p.relative_to(self.run)}" for p in sorted((rd / "arms").glob("*.json"))
+                    if p.name.startswith(("dev-", "g0-guard", "spec-"))]
+            if (rd / "spec").exists():
+                out.append(f"speculative pair dir {(rd / 'spec').relative_to(self.run)}")
+        out += [f"{p.relative_to(self.run)}" for p in (self.run / "evals" / "g0-dev.json", self.run / "evals" / "g0-guard.json",
+                                                       self.run / "state.json", self.run / "gens" / "gen-1") if p.exists()]
+        out += [f"{p.relative_to(self.run)}" for p in sorted(self.run.glob("rounds/g1-*"))]
+        return out
+
+    def expected_nights(self) -> int:
+        """--stop-after-nights: the night count gen 0's round MUST run, from the settings alone (never from the round's
+        marker): the exam's count for the seed round (night_counts.champion_g0 when the exam has night_counts, else
+        `nights`, as stage/round.py arm_nights) capped by --nights (= JH_REHEARSE_NIGHTS, stage/rehearsecap.py nights)."""
+        nc = self.exam.get("night_counts")
+        base = int(nc["champion_g0"]) if isinstance(nc, dict) and "champion_g0" in nc else int(self.exam.get("nights") or 1)
+        return max(1, min(max(1, base), int(self.a.nights)))
+
+    def stop_rows(self, rd: Path, ev: list[dict], err: list[str], why: str, unit_state: str, wall: float) -> None:
+        """--stop-after-nights rows (see the module doc). v2 (Astra HOLD on d4a380a5): each row is computed from the
+        settings and the files, never from what the marker claims:
+          gen0-nights          the expected count (expected_nights()) of DISTINCT run paths rounds/<seed>, <seed>.n1, ...
+                               each has a valid night.json (an object whose library_out exists and is not empty, the
+                               library_outs pairwise distinct), and no night.json exists beyond them;
+          stop-forbidden-arms  zero dev / guard / held-out / gen-1 / state artefacts or arm events (forbidden_arms),
+                               on its own: no other check enters it;
+          stop-after-nights    the marker is the expected one (candidate, exit 86, nights == expected, night_dirs and
+                               library_outs == the paths above), the core exited by itself within the bounded wait,
+                               core.log holds `stage.round round exited 86 (log <this round's round.log>)`, and the
+                               forbidden list is empty;
+          core                 all of the above and no other core error line."""
+        seed = rd.name
+        exp = self.expected_nights()
+        nx = int(self.exam.get("nights") or 1)
+        paths = [(rd if k == 0 else rd.parent / f"{seed}.n{k}") / "night" / "night.json" for k in range(exp)]
+        extra = sorted(str(p.relative_to(self.run)) for p in rd.parent.glob(f"{seed}.n*/night/night.json")
+                       if p not in paths)
+        lines, ok, libs = [], len(set(paths)) == exp, []
+        for k, nj in enumerate(paths):
+            try:
+                n = json.loads(nj.read_text()) if nj.exists() else None
+            except (ValueError, OSError) as e:
+                lines.append(f"night {k}: unreadable night.json ({type(e).__name__})")
+                ok = False
+                continue
+            if not isinstance(n, dict):
+                lines.append(f"night {k}: no night.json at {nj.relative_to(self.run)}")
+                ok = False
+                continue
+            lib = Path(str(n.get("library_out") or ""))
+            if not n.get("library_out") or not lib.exists() or not any(lib.rglob("*")):
+                lines.append(f"night {k}: night.json has no library_out on disk ({n.get('library_out')!r})")
+                ok = False
+                continue
+            libs.append(lib.resolve())
+            t, hc = n.get("timing") or {}, n.get("hard_cap") or {}
+            lines.append(f"night {k}: wall {n.get('wall_s')} s, finish {t.get('finish_min')} of {t.get('cap_min')} min, "
+                         f"{len(n.get('rehearsals') or [])} rehearsal(s), {(n.get('code') or {}).get('n', 0)} code gate "
+                         f"run(s), threads_alive {hc.get('threads_alive')}, shipped {n.get('shipped')}")
+        if len(set(libs)) != len(libs):
+            lines.append("the nights' library_outs are not distinct")
+            ok = False
+        if extra:
+            lines.append(f"night records beyond the expected {exp}: {extra}")
+            ok = False
+        nights_ok = ok and len(libs) == exp
+        self.table.put("gen0-nights", f"every night of gen 0's round: {exp} expected from the settings (--nights "
+                       f"{self.a.nights}, the exam's {nx}), each a distinct run path with a valid night.json and its own "
+                       "in-night rehearsals", "; ".join(lines) or "no night", 0, nights_ok,
+                       {"expected": exp, "found": len(libs), "paths": [str(p.relative_to(self.run)) for p in paths]})
+        bad = self.forbidden_arms(ev)
+        self.table.put("stop-forbidden-arms", "no gen-0 dev / guard / held-out arm, no speculative pair, no gen-0 record, "
+                       "no gen-1 candidate, draft or arm event (checked on its own)",
+                       "none exists" if not bad else f"MUST NOT EXIST: {bad[:6]}", 0, not bad, {"forbidden": bad[:20]})
+        mk_p = rd / STOP_MARKER
+        try:
+            mk = json.loads(mk_p.read_text()) if mk_p.exists() else None
+        except (ValueError, OSError):
+            mk = None
+        mk = mk if isinstance(mk, dict) else None
+
+        def same(xs, ys) -> bool:
+            try:
+                return isinstance(xs, list) and len(xs) == len(ys) and all(
+                    Path(str(x)).resolve() == Path(str(y)).resolve() for x, y in zip(xs, ys))
+            except (OSError, RuntimeError):
+                return False
+        want_dirs = [p.parent for p in paths]
+        rlog = (rd / "round.log").resolve()
+        exit86 = [x for x in err if (m := re.match(rf"^hegemon: stage\.round round exited {STOP_AFTER_NIGHTS_RC} "
+                                                   r"\(log (.+)\)$", x)) and Path(m.group(1)).resolve() == rlog]
+        sw = getattr(self, "stop_wait", None) or {}
+        checks = {
+            "marker present": mk is not None,
+            f"marker candidate == {seed}": bool(mk) and mk.get("candidate") == seed,
+            f"marker exit == {STOP_AFTER_NIGHTS_RC}": bool(mk) and mk.get("exit") == STOP_AFTER_NIGHTS_RC,
+            f"marker nights == {exp} (settings)": bool(mk) and mk.get("nights") == exp,
+            "marker night_dirs == the expected run paths": bool(mk) and same(mk.get("night_dirs"), want_dirs),
+            "marker library_outs == the night records'": bool(mk) and nights_ok and same(mk.get("library_outs"), libs),
+            f"core exited by itself within {STOP_EXIT_WAIT_S} s of the marker": bool(sw.get("marker_seen"))
+            and bool(sw.get("exited_by_itself")) and unit_state in ("inactive", "failed"),
+            f"core.log: stage.round round exited {STOP_AFTER_NIGHTS_RC} for {seed}": bool(exit86),
+            "no forbidden artefact": not bad,
+        }
+        failed = [k for k, v in checks.items() if not v]
+        held = not failed
+        self.table.put("stop-after-nights", "stage.round stopped gen 0 after its nights (JH_REHEARSE_STOP_AFTER_NIGHTS): "
+                       f"marker as expected, a real exit {STOP_AFTER_NIGHTS_RC}, no dev / guard arm, no gen-0 record, "
+                       "no gen-1 draft",
+                       (f"stopped at {mk.get('ts')} after {exp} night(s), exit {STOP_AFTER_NIGHTS_RC} seen in core.log, core "
+                        f"exited ({unit_state}) {sw.get('waited_s')} s after the marker; none of dev / guard / gen 1 exists"
+                        if held else f"NOT HELD: {failed}" + (f"; MUST NOT EXIST: {bad[:6]}" if bad else "")),
+                       0, held, {"checks": checks, "forbidden": bad[:20], "wait": sw, "expected_nights": exp})
+        for stage in ("gen0-dev-off", "gen0-dev-on", "gen0-guard", "gen0-state", "gen1-required", "gen1-draft",
+                      "gen1-day-start"):
+            self.table.put(stage, "not run", self.STOP_REASON, 0, None, {"reason": "--stop-after-nights"})
+        stop_err = [x for x in err if x not in exit86]
+        self.table.put("core", "hegemon core run, gen 0 day + nights only (--stop-after-nights: stage.round exits with "
+                       f"{STOP_AFTER_NIGHTS_RC} after the nights; the core's g0-dev evaluate fails on it, so no gen-0 "
+                       "record and no gen-1 draft); the lineage's speed levers except JH_TAIL_DUP=0 and "
+                       "JH_DEV_SPECULATE=0; the in-round conformance gate off (JH_CONFORMANCE=0)",
+                       f"unit ended {unit_state}; {why or 'cap'}" + (f"; other errors: {stop_err[-2:]}" if stop_err else "")
+                       + ("" if held and nights_ok else "; the stop did NOT hold (gen0-nights / stop-after-nights)"),
+                       wall, held and nights_ok and not stop_err, {"errors": err[-5:]})
 
     def night_gate(self) -> None:
         """The night's code gate (night.jlbuild gate: Rust build, clippy, tests, replay on the day's shift logs) on the
@@ -1128,7 +1305,7 @@ console.log("JH-PACK " + JSON.stringify({ n: runs.length, objective: cmp.objecti
         rows = self.table.rows if self.table else []
         order = {s: i for i, s in enumerate(["preflight", "required", "conformance-g0", "usetime", "conformance-g0-boxes",
                                              "refarm", "gen0-day",
-                                             "gen0-night", "night-gate", "gen0-dev-off", "gen0-dev-on", "gen0-guard", "gen0-state",
+                                             "gen0-night", "gen0-nights", "stop-forbidden-arms", "stop-after-nights", "night-gate", "gen0-dev-off", "gen0-dev-on", "gen0-guard", "gen0-state",
                                              "pack-side", "redo-gen1", "gen1-required", "gen1-draft", "gen1-day-start",
                                              "gen1-night", "conformance-g1", "core"])}
         rows = sorted(rows, key=lambda r: order.get(r["stage"], 99))
@@ -1206,7 +1383,12 @@ def main(argv=None) -> int:
     ap.add_argument("--redo-gen1", action="store_true",
                     help="with --resume: generation 1 again (required, draft, day start, pack side, conformance-g1) on the "
                          "finished gen 0, with this --exam and --repo (gen 1's dirs set aside, state.json re-pinned)")
+    ap.add_argument("--stop-after-nights", action="store_true",
+                    help="R2-FA4-A2: gen 0's day shift and nights only (with their in-night rehearsals); stop before the "
+                         "gen-0 dev / guard arms and the gen-1 draft (JH_REHEARSE_STOP_AFTER_NIGHTS)")
     a = ap.parse_args(argv)
+    if a.stop_after_nights and (a.gen1_night or a.redo_gen1):
+        raise SystemExit("refused: --stop-after-nights stops before gen 1: not with --gen1-night / --redo-gen1")
 
     def _term(signum, _frame):   # systemctl stop / timeout: release the bookings and write the table (finally below)
         raise SystemExit(128 + signum)
@@ -1261,12 +1443,16 @@ def main(argv=None) -> int:
                 R.table.put("night-gate", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
         if ref is not None:
             R.refarm_result(ref, 1800 if "core" not in stages else 900)
-        if "pack-side" in stages and not done("pack-side"):
+        if a.stop_after_nights:
+            for s in ("pack-side", "conformance-g1"):
+                if s in stages and not done(s):
+                    R.table.put(s, "not run", R.STOP_REASON, 0, None, {"reason": "--stop-after-nights"})
+        if "pack-side" in stages and not done("pack-side") and not a.stop_after_nights:
             try:
                 R.pack_side()
             except Exception as e:  # noqa: BLE001
                 R.table.put("pack-side", "raised", f"{type(e).__name__}: {e}"[:300], 0, False)
-        if "conformance-g1" in stages and not done("conformance-g1"):
+        if "conformance-g1" in stages and not done("conformance-g1") and not a.stop_after_nights:
             try:
                 R.conformance("g1")
             except Exception as e:  # noqa: BLE001

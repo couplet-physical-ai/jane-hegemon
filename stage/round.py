@@ -2111,6 +2111,7 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     if not fake:   # overseer, Nov 19: exam conformance, once per generation (stage/conformance.py; lineage 4+); a
         from stage import conformance as CF  # noqa: PLC0415 - mismatch raises: the round fails closed
         CF.gate(run, int(os.environ["JH_GEN"]) if os.environ.get("JH_GEN", "").isdigit() else None, log=log, event=event)
+    stop_nights = stop_after_nights(run)   # R2-FA4-A2 (rehearsal only): refused here, before the day, outside a rehearsal
     rd = run / "rounds" / cand_id
     rd.mkdir(parents=True, exist_ok=True)
     rj = rd / "round.json"
@@ -2148,6 +2149,8 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     if not fake:   # jh-l12-basefill (lineage 12+): the nights' old leg into the shared cache before any night clock
         basefill(run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", nn)
     log(f"round {cand_id}: night" + (f" x{nn} (independent, same day log)" if nn > 1 else ""))
+    if stop_nights:   # scripts/rehearse.py --stop-after-nights only (R2-FA4-A2): no dev / guard arm, no gen 1
+        return _nights_then_stop(run, rd, rj, state, cand_id, cand_dir, lib_in, fake, nn, t_round)
     if speed_on("JH_DEV_PER_NIGHT") or speed_on("JH_DEV_SPECULATE") or guard_prefetch(rd, cand_id):   # D63/D64, L4+
         return _nights_and_dev(run, rd, rj, state, cand_id, cand_dir, lib_in, fake, nn, day, skill_usd, t_round)
     t0 = time.time()
@@ -2195,6 +2198,49 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     log(f"round {cand_id}: done")
     timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1), outcome="ok")
     return state
+
+
+def stop_after_nights(run: Path) -> bool:
+    """JH_REHEARSE_STOP_AFTER_NIGHTS=1 (scripts/rehearse.py --stop-after-nights, R2-FA4-A2): refused outside a rehearsal
+    (stage/rehearsecap.py guard); unset: False, the round exactly as before."""
+    if not os.environ.get("JH_REHEARSE_STOP_AFTER_NIGHTS"):
+        return False
+    from stage import rehearsecap as RC  # noqa: PLC0415
+    return RC.stop_after_nights(run)
+
+
+def _nights_then_stop(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, cand_dir: Path, lib_in: Path,
+                      fake: bool, nn: int, t_round: float) -> None:
+    """R2-FA4-A2 (Gate 5 rehearsal scope): the round's nights exactly as do_round's own nights call them (the same
+    `night` call for k = 0..nn-1, in parallel, on the same day log and library_in; each night's in-night rehearsals run
+    inside `night`), then stop BEFORE any dev / guard arm: no early dev (JH_DEV_PER_NIGHT), no speculative pair
+    (JH_DEV_SPECULATE), no gen-0 guard (JH_GUARD_WITH_DEV), no D28 marker. rounds/<cand>/stopped-after-nights.json and
+    a `rehearse-stopped-after-nights` event record it; the process exits with RC.STOP_AFTER_NIGHTS_RC, so the core's
+    g0-dev evaluate fails, no state.json is written and gen 1 is never drafted."""
+    from stage import rehearsecap as RC  # noqa: PLC0415
+    t0 = time.time()
+    timing_event(run, "stage-started", "nights", cand_id, nights=nn)
+    with cf.ThreadPoolExecutor(nn) as ex:
+        futs = [ex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k) for k in range(nn)]
+        nress = [f.result() for f in futs]
+    timing_event(run, "stage-finished", "nights", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
+    libs = [Path(n["library_out"]) for n in nress]
+    state["library_out"] = str(libs[0])
+    state["library_outs"] = [str(x) for x in libs]
+    state["night"] = {k: nress[0].get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")}
+    state["nights"] = [{k: n.get(k) for k in ("shipped", "usd", "wall_s", "rehearsal")} for n in nress]
+    rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "candidate": cand_id, "nights": nn,
+           "night_dirs": [str(night_dir(run, cand_id, k) / "night") for k in range(nn)],
+           "library_outs": [str(x) for x in libs], "exit": RC.STOP_AFTER_NIGHTS_RC,
+           "rule": "R2-FA4-A2: day + nights only; no dev / guard arm, no gen-1 draft (JH_REHEARSE_STOP_AFTER_NIGHTS)"}
+    state["stopped_after_nights"] = rec
+    jdump(rj, state)
+    jdump(rd / RC.STOP_MARKER, rec)
+    event(run, {"event": "rehearse-stopped-after-nights", "candidate": cand_id, "nights": nn})
+    timing_event(run, "stage-finished", "round", cand_id, wall_s=round(time.time() - t_round, 1),
+                 outcome="stopped-after-nights")
+    log(f"round {cand_id}: stopped after {nn} night(s) (--stop-after-nights): no dev / guard arm")
+    raise SystemExit(RC.STOP_AFTER_NIGHTS_RC)
 
 
 def d28_settled(run: Path, cand_id: str, cand_dir: Path, lib: Path) -> bool:

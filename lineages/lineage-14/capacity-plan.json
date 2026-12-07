@@ -1,0 +1,50 @@
+{
+ "_doc": {
+  "what": "Lineage 14 pre-registered capacity plan (overseer ruling Dec 7 2026: L14 follows L13's precedent exactly, lane target 210 and margin floor 110). Schema: lineages/lineage-13/capacity-plan.json at c3f5fd36 (sha256 8999a1e46e70c8c8), the same keys at every level. Target: L13's approved fleet plan as it ran, runs/lineage-13/capacity.json (sha256 10e844c3, read only) l. 17 lanes_target 210 (l. 3 planned_lanes 210; l. 28 set_by 'hegemon (overseer approval 2026-12-04T17:50Z)'; l. 30 the 132->210 raise with od_regions us-east-1/us-east-2/us-west-2). Plan_from chain: that capacity.json l. 37 plan_sha 8999a1e46e70c8c8 and l. 38 plan_from lineages/lineage-13/capacity-plan.json, i.e. L13 ran on its own plan file, whose l. 33 on_demand.margin_floor 110 is the field the D102 watch reads (scripts/era2_margin_watch.py margin_capacity): L13's live watch ran with target 210 and floor 110.",
+  "on_demand.lanes_floor": "210 = lanes_target (D101a-1: from lineage 9 the on-demand floor equals the target; L13 plan l. 27/32 lanes_target 132 = lanes_floor 132; L13 capacity.json l. 17/20 lanes_target 210 = od_floor 210 after the raise). The driver reads lanes_target/lanes_floor/regions (scripts/capacity_plan.py build, scripts/era2.py plan_lanes).",
+  "on_demand.margin_floor": "110 = L13's margin_floor, lineages/lineage-13/capacity-plan.json l. 33 (the 132->210 raise did not move it: capacity.json has no margin_floor key, so L13's watch kept 110 against target 210). Not capacity.json l. 19 lanes_on_demand 110: that is the on-demand fill count (210 - 100 spot), a different quantity that happens to be equal. Boundaries, L13's legacy D102 behaviour unchanged (FLOOR_PLUS 6): the point-5 tripwire (decide) trips at 115 live jh-l1 lanes and does not trip at 116 (live < floor + 6); the lineage-first release (plan) is short below the floor: 109 lanes = below-floor (up to 2 releases a run), 110..115 = near-floor (1), 116 = nothing to do. A release also needs L14's own fresh, quota-refused warm-pool attempt (patch A); the tripwire needs no such attempt (D102 point 5); an ended lineage gets neither.",
+  "gpu": "L13's pre-registered per-kind lanes (108 x 4500 + 12 x 6000), unchanged: the raise registered no per-kind split; only scripts/rulings_due.py wave-fit reads gpu.kinds.4500.lanes.",
+  "override": "L13's, unchanged (D131 r9 wave-fit: nights_max 1, nights_in_flight 16, lanes_needed 48)."
+ },
+ "gpu": {
+  "kinds": {
+   "4500": {
+    "types": [
+     "g7.8xlarge"
+    ],
+    "model": "NVIDIA RTX PRO 4500 Blackwell Server Edition",
+    "lanes": 108
+   },
+   "6000": {
+    "types": [
+     "g7e.4xlarge"
+    ],
+    "model": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "lanes": 12
+   }
+  },
+  "rehearsals": "4500 only (exam gpu_kinds.rehearsal {}, the default kind)"
+ },
+ "on_demand": {
+  "lanes_target": 210,
+  "regions": [
+   "us-east-1",
+   "us-east-2",
+   "us-west-2"
+  ],
+  "lanes_floor": 210,
+  "margin_floor": 110
+ },
+ "override": {
+  "nights_max": 1,
+  "nights_in_flight": 16,
+  "lanes_needed": 48
+ },
+ "fit_measured": {
+  "lane_min_per_cell": {
+   "4500": 40.19
+  },
+  "orders_per_night": 76,
+  "source": "scratch/rehearse-l12-wave-20261129T1200Z/WAVE.md (16:23Z wave); l12-world/nightfit.md"
+ }
+}

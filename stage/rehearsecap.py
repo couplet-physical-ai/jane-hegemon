@@ -16,6 +16,10 @@ an exam key, never in the exam digest, OFF unless the rehearsal sets them, and r
                                  every exam condition gets a cell on the exam's lab); unset: the coverage subset as before
     JH_REHEARSE_KIND_SUB=K:S     stage.lanes routes cells of gpu kind K to boxes of kind S (no box of K could be started;
                                  the table says 'kind routing NOT exercised for kind K'); unset: every kind as the exam says
+    JH_REHEARSE_STOP_AFTER_NIGHTS=1  (R2-FA4-A2, Gate 5) the round runs its day shift and its nights (with the nights'
+                                 own rehearsals), writes rounds/<cand>/stopped-after-nights.json and exits with
+                                 STOP_AFTER_NIGHTS_RC before any dev / guard arm starts (stage/round.py
+                                 do_round), so the core never records gen 0 and never drafts gen 1; unset: as before
 
 Each knob raises (plain message) when the run dir is under /data/jane-hegemon/runs or the marker is missing, so a live
 lineage can never run shrunk or on a substituted lab. `python3 -m stage.rehearsecap expected` prints the counts the
@@ -31,7 +35,7 @@ from pathlib import Path
 RUNS = Path("/data/jane-hegemon/runs")
 MARKER = "REHEARSAL.json"
 KNOBS = ("JH_REHEARSE_CAP", "JH_REHEARSE_LAB_COMMIT", "JH_REHEARSE_NIGHT_MIN", "JH_REHEARSE_NIGHTS", "JH_REHEARSE_BOXES",
-         "JH_REHEARSE_COVER", "JH_REHEARSE_KIND_SUB")
+         "JH_REHEARSE_COVER", "JH_REHEARSE_KIND_SUB", "JH_REHEARSE_STOP_AFTER_NIGHTS")
 COVER_PHASES = ("dev-off", "dev-on")   # JH_REHEARSE_COVER=condition: the arms whose rows are D111 rule 4's recorded wins
 
 
@@ -109,6 +113,22 @@ def kind_sub(run: Path | None = None) -> dict[str, str]:
             raise RehearsalRefused(f"JH_REHEARSE_KIND_SUB={v!r}: want K:S[,K:S]")
         out[k.strip()] = s.strip()
     return out
+
+
+STOP_AFTER_NIGHTS_RC = 86                    # stage.round's exit code for the planned stop (scripts/rehearse.py reads it)
+STOP_MARKER = "stopped-after-nights.json"   # rounds/<cand>/ : written once the nights ended, before the exit
+
+
+def stop_after_nights(run: Path | None = None) -> bool:
+    """JH_REHEARSE_STOP_AFTER_NIGHTS: "1" -> True (stop the round after its nights), unset -> False. Any other value
+    refuses (a typo must not read as off), and so does a live run dir or a missing rehearsal marker."""
+    v = os.environ.get("JH_REHEARSE_STOP_AFTER_NIGHTS", "").strip()
+    if not v:
+        return False
+    guard(run, "JH_REHEARSE_STOP_AFTER_NIGHTS")
+    if v != "1":
+        raise RehearsalRefused(f"JH_REHEARSE_STOP_AFTER_NIGHTS={v!r}: want '1' or unset")
+    return True
 
 
 def nights(n: int) -> int:
