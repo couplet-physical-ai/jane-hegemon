@@ -14,7 +14,16 @@
     "reps": 4,
     "n_cells": 48
   },
-  "rule_registrations": [],
+  "rule_registrations": [
+    {
+      "sha256": "35dae8e72fd57f0203f5cfc3d271f73331a9e91c4126e8d202ac832fb17c00e4",
+      "mtime": "2026-12-08T15:58:37.941574Z",
+      "mtime_ns": 1796745517941574509,
+      "ts": "2026-12-08T15:58:38.004375Z",
+      "ts_ns": 1796745518004375040,
+      "run": "/data/jane-hegemon/runs/lineage-14"
+    }
+  ],
   "static_releases": [],
   "ft_releases": [],
   "first_time": {
