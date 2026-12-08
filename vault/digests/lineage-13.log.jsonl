@@ -9,3 +9,4 @@
 {"against": "/data/jane-hegemon/council/private/g5-post-used.json", "cmd": "check-overlap", "host": "devbox-farce", "lineage": "13", "ok": true, "result": {"against": 6277, "overlap": 0, "scope": "lineage", "sealed": 48}, "scope": "lineage", "ts": "2026-12-08T14:00:51.667731Z", "user": "farce"}
 {"cmd": "ft-verify", "host": "devbox-farce", "lineage": "13", "ok": true, "result": {"cells": 228, "released": 0, "tasks": 7, "tokens": 38}, "ts": "2026-12-08T15:56:03.398683Z", "user": "farce"}
 {"cmd": "verify", "host": "devbox-farce", "lineage": "13", "ok": true, "result": {"bytes": 1248, "cells": 48, "released": 0, "tokens": 12}, "ts": "2026-12-08T15:58:34.763986Z", "user": "farce"}
+{"against": "/data/jane-hegemon/seeds/against-lineage-14.json", "cmd": "check-overlap", "host": "devbox-farce", "lineage": "13", "ok": true, "result": {"against": 6466, "overlap": 0, "scope": "lineage", "sealed": 48}, "scope": "lineage", "ts": "2026-12-08T16:13:24.171118Z", "user": "farce"}
