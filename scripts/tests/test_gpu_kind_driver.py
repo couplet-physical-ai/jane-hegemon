@@ -103,14 +103,31 @@ class GpuKindDriver(TL.World_):
         self.assertEqual(self.ups, [])                         # the lane-count top-up waits for the kind
         ev = [json.loads(x) for x in (self.runs / "lineage-11/events.jsonl").read_text().splitlines()]
         self.assertEqual([(e["event"], e.get("kind"), e.get("missing")) for e in ev], [("warm-pool", "6000", 1)])
-        self.d.keep_warm(11, d)                                # throttled per kind (WARM_EVERY_S): nothing more
-        self.assertEqual((len(self.kups), self.ups), (1, []))
+        self.d.keep_warm(11, d)                                # throttled per kind (WARM_EVERY_S): no 2nd restore,
+        self.assertEqual((len(self.kups), self.ups), (1, [(11, "jh-l1", 80)]))   # and the finished one holds no top-up
+        self.ups.clear()
         self.w.t += L.WARM_EVERY_S + 1
         self.status(12, 2)                                     # restored: the plain warm pool again
         self.d.keep_warm(11, d)
         self.assertEqual(len(self.kups), 1)
         self.assertEqual(self.ups, [])                         # 80 of 80: nothing to top up
         self.assertNotIn("6000", d["warm"].get("kind_up", {}))
+
+    def test_a_failed_kind_restore_does_not_starve_the_lane_top_up(self):
+        """L14 Dec 8: the 5th g7e.4xlarge start failed (InsufficientInstanceCapacity) every 30 min and the kind restore
+        counted as busy every tick, so the 126-lane top-up never ran. A finished restore with the kind still short:
+        no new restore inside WARM_EVERY_S, and the lane-count top-up runs in the same tick."""
+        self.launch_types()
+        self.status(5, 1)                                      # 30 + 4 = 34 of 80 lanes, one 6000 box short
+        d: dict = {"warm": {"kind_up": {"6000": L.iso(self.w.now() - 60)}}}   # the restore ran a minute ago, failed
+        self.d.keep_warm(11, d)
+        self.assertEqual(self.kups, [])
+        self.assertEqual(self.ups, [(11, "jh-l1", 80)])
+        self.w.active.add("jh-warm-lineage-11-kind-6000.service")   # a restore actually in flight still holds it
+        self.ups.clear()
+        d["warm"].pop("last_up", None)
+        self.d.keep_warm(11, d)
+        self.assertEqual((self.kups, self.ups), ([], []))
 
     def test_waiting_cells_restore_a_kind_without_a_plan(self):
         self.launch_types(plan=None)

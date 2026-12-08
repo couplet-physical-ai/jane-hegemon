@@ -88,7 +88,7 @@ FLEET_DIR = Path(os.environ.get("FLEET_DIR", str(ROOT / "fleet")))   # the fleet
 REF_RESULTS = Path(os.environ.get("JH_REFERENCE_RESULTS", str(ROOT / "reference" / "results")))
 SPEED_FROM = 4                   # D63: the capacity plan and the warm pool act on lineage 4 and later only
 WARM_EVERY_S = 1800              # D63 warm pool: at most one `fleet up` per lineage per 30 min
-WARM_HOURS = 4
+WARM_HOURS = 12                 # = fleet MAX_HOURS (gpubox-autooff caps at 12 h); was 4 (L14 Dec 8: fewer mid-generation shutoffs)
 WARM_OD_RELEASE_EVERY_S = 600    # D64: the on-demand release (lineage end, a hold, a shrink) acts at most every 10 min
 STATUS_FRESH_S = 900             # fleet status.json older than this: the warm pool does nothing
 POLL_S = 60
@@ -5325,7 +5325,11 @@ class Driver:
                 ku.pop(kind, None)
                 continue
             if ku.get(kind) and self.w.now() - parse_iso(ku[kind]) < WARM_EVERY_S:
-                busy = True
+                # the last restore of this kind finished (its unit is not active) and the kind is still short (e.g. an
+                # InsufficientInstanceCapacity start): retried after WARM_EVERY_S, but NOT busy, so the lane-count top-up
+                # runs in the same tick (L14 Dec 8: an ICE on the 5th g7e.4xlarge held the 126-lane top-up for 2 h)
+                self.say(f"warm pool: lineage {n} GPU kind {kind}: {len(up)} of {want} planned boxes up after the last "
+                         f"restore ({ku[kind]}); retry after {WARM_EVERY_S // 60} min; the lane top-up is not held")
                 continue
             per = int(fconfig_lanes(types[0]))
             msg = self.w.warm_up_types(n, camp, lanes_now + missing * per, types, kind)
