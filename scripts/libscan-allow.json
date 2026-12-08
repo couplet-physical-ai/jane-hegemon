@@ -164,7 +164,8 @@
    "id": "build-stamps",
    "file": "rust/jl-py/src/lib.rs",
    "sha256": [
-    "053d536164b69c0532ce3a18bdb66459f4add6ccc88514664f814f49bde41e32"
+    "053d536164b69c0532ce3a18bdb66459f4add6ccc88514664f814f49bde41e32",
+    "460e4b51c17e3ff7d1f3f8cdb045b4ef1f6585cc4590cd5ca7eb1c2a03b2fd07"
    ],
    "rule": "environment (build-time)",
    "match": "option_env!\\(\"JL_(BUILD_ID|GIT_SHA|TARGET|CPU|TOOLCHAIN|LOCK_SHA256)\"\\)",
