@@ -5,7 +5,8 @@
   "on_demand.margin_floor": "110 = L13's margin_floor, lineages/lineage-13/capacity-plan.json l. 33 (the 132->210 raise did not move it: capacity.json has no margin_floor key, so L13's watch kept 110 against target 210). Not capacity.json l. 19 lanes_on_demand 110: that is the on-demand fill count (210 - 100 spot), a different quantity that happens to be equal. Boundaries, L13's legacy D102 behaviour unchanged (FLOOR_PLUS 6): the point-5 tripwire (decide) trips at 115 live jh-l1 lanes and does not trip at 116 (live < floor + 6); the lineage-first release (plan) is short below the floor: 109 lanes = below-floor (up to 2 releases a run), 110..115 = near-floor (1), 116 = nothing to do. A release also needs L14's own fresh, quota-refused warm-pool attempt (patch A); the tripwire needs no such attempt (D102 point 5); an ended lineage gets neither.",
   "gpu": "L13's pre-registered per-kind lanes (108 x 4500 + 12 x 6000), unchanged: the raise registered no per-kind split; only scripts/rulings_due.py wave-fit reads gpu.kinds.4500.lanes.",
   "override": "L13's, unchanged (D131 r9 wave-fit: nights_max 1, nights_in_flight 16, lanes_needed 48).",
-  "override.planned_lanes": "156 (Felipe order via overseer, Dec 8 ~18:30Z: GPU quota up, use ~90% for L14). 90% of G vCPU quota in us-east-1/us-east-2/us-west-2 (OD+spot 384+512+192=1088 -> 979) minus 144 vCPU held by non-jh boxes (dsv4, qwen4, rgs, nemotron, memex, solar, weight-surgeon) = 835 vCPU at 6 lanes per 32-vCPU g7.8xlarge = 156 lanes; ap-northeast-1 not used (not in od_regions). The fleet's own quota headroom still bounds every launch."
+  "override.planned_lanes": "156 (Felipe order via overseer, Dec 8 ~18:30Z: GPU quota up, use ~90% for L14). 90% of G vCPU quota in us-east-1/us-east-2/us-west-2 (OD+spot 384+512+192=1088 -> 979) minus 144 vCPU held by non-jh boxes (dsv4, qwen4, rgs, nemotron, memex, solar, weight-surgeon) = 835 vCPU at 6 lanes per 32-vCPU g7.8xlarge = 156 lanes; ap-northeast-1 not used (not in od_regions). The fleet's own quota headroom still bounds every launch.",
+  "override.nights_max": "2 per Felipe speed order (overseer, Dec 8 ~18:45Z); G5 run-3 rehearsed 2 at once with these watchers; DEVBOX_NIGHTS_MAX=2 unchanged (JH_DEVBOX_NIGHTS_MAX unset). L13 ran 1."
  },
  "gpu": {
   "kinds": {
@@ -37,7 +38,7 @@
   "margin_floor": 110
  },
  "override": {
-  "nights_max": 1,
+  "nights_max": 2,
   "nights_in_flight": 16,
   "lanes_needed": 48,
   "planned_lanes": 156
