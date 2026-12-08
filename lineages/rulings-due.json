@@ -233,10 +233,10 @@
     "evidence": "not located by this worker"
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "written plan (/tmp/plan5-l13.log, 04:50Z Dec 3, lab 9ddb6bf): no 'Jane has trained on its frames (D108 rule 10)' problem for any first-time task (scripts/era2.py adds it); step exam ready: yes"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: written plan (/tmp/plan5-l13.log, 04:50Z Dec 3, lab 9ddb6bf): no 'Jane has trained on its frames (D108 rule 10)' problem for any first-time task (scripts/era2.py adds it); step exam ready: yes) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -260,10 +260,10 @@
     "evidence": "on-box package text of first-time dev tasks names 2 of lineage 11's 7 sealed tasks (jh-sealed-text 16:20Z; overseer 16:26Z: exposed); lineage 11 froze with kit comment lines naming task ids (gap procedure ruling 8); branch jh-kit-lint-gap waits for the gap"
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "sealed-text lint on the WRITTEN exam (scripts/era2.py check-ready --sealed-lint-only --exam pack/exams/lineage-13.json, 06:07Z Dec 3): 21 sealed id(s) read in memory, never printed; 10 box package(s) (100 text files, text stripped), 189 bundle text file(s): naming a sealed task: package files 0, bundle files 0 -> PASS (sealed-lint fix on main e0d5193e)"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: sealed-text lint on the WRITTEN exam (scripts/era2.py check-ready --sealed-lint-only --exam pack/exams/lineage-13.json, 06:07Z Dec 3): 21 sealed id(s) read in memory, never printed; 10 box package(s) (100 text files, text stripped), 189 bundle text file(s): naming a sealed task: package files 0, bundle files 0 -> PASS (sealed-lint fix on main e0d5193e)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -467,10 +467,10 @@
     "evidence": ""
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "scripts/canary_log.py (rule void-v1: unreadable instrument window recorded 'void', LOST_MAX) unchanged; applied to R1 dynamics B7 camera canary w1 (VOID: unlit tracker-tier stage) and channel canary w1/v2w1 (VOID per Amendments 25-26) before passing G-D8 channel canary (a26w1+a26w2, 0/12 task doubt vs 9/12 P4a control, lost 6.7%/0%)"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: scripts/canary_log.py (rule void-v1: unreadable instrument window recorded 'void', LOST_MAX) unchanged; applied to R1 dynamics B7 camera canary w1 (VOID: unlit tracker-tier stage) and channel canary w1/v2w1 (VOID per Amendments 25-26) before passing G-D8 channel canary (a26w1+a26w2, 0/12 task doubt vs 9/12 P4a control, lost 6.7%/0%)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    },
    "also_quotes": [
     "- **What it replaces.** The T### precedent (two degraded windows = not admitted and not validated again), from lineage 10 on."
@@ -592,10 +592,10 @@
     "evidence": ""
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "pack/exams/lineage-13.json sense_touch.hard = wrist F/T bias/drift/noise/spikes/dropout/lag (written by scripts/era2.py, /tmp/plan5-l13.log:51 'wrist sensor faults, hard: ...')"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: pack/exams/lineage-13.json sense_touch.hard = wrist F/T bias/drift/noise/spikes/dropout/lag (written by scripts/era2.py, /tmp/plan5-l13.log:51 'wrist sensor faults, hard: ...')) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -848,10 +848,10 @@
     "evidence": ""
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "night/jlbuild.py (D93 lab-check step 4 replay; unsure counts per order) unchanged since lineage 12"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: night/jlbuild.py (D93 lab-check step 4 replay; unsure counts per order) unchanged since lineage 12) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -955,10 +955,10 @@
     "evidence": "historical: due at an ended lineage; not re-verified by this worker"
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "historical: due at an ended lineage; lineages/COMPONENTS.md:167-169, 188-190 unchanged"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: historical: due at an ended lineage; lineages/COMPONENTS.md:167-169, 188-190 unchanged) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -1005,10 +1005,10 @@
     "evidence": ""
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "lineages/lineage-13/capacity-plan.json on_demand lanes_floor 132 = lanes_target 132 (108 kind-4500 + 12 kind-6000 + 12 standing surplus), nights_max 1, cap_min 150"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: lineages/lineage-13/capacity-plan.json on_demand lanes_floor 132 = lanes_target 132 (108 kind-4500 + 12 kind-6000 + 12 standing surplus), nights_max 1, cap_min 150) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -1140,10 +1140,10 @@
     "evidence": "lineage 11: gen 0 nights on three boxes at once was never run before the freeze (D129 'Not proven'); the freeze plan never checked that rehearsals fit inside the night cap (12 nights shipped nothing, Nov 25)"
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "whole generation 0 + generation 1 start run offline on the written lineage-13 exam (file sha 0a34f4aadb4ff12f, stand-in first-time split digest f545cbb1207d874d, capped 50ff9a6501485d44, lab 9ddb6bf, seed harness g0-jane-harness-seed + library c7270ff6, package_digest strip-invariance fix 73b91a06): OUT scratch/rehearse-l13-20261203T0752Z (stages.json, TABLE.md): preflight ok, required ok (null-candidate kept), conformance-g0 ok (44 rows, 0 mismatches), usetime ok (frames_extra bda3a832da8d 16805 admitted, gpu_train ok), conformance-g0-boxes ok (94 rows, 2 boxes, 8 lanes, 0 mismatches), gen0-day ok (10/10 valid, 10 success), gen0-night ok (143.1 s, 10 orders, 367 rows, frames_extra populated), night-gate ok (metadata/build/clippy/test-build/test 46/46/build-here/stage-replay/replay ok, decisions p95 49.24 ms <= 50 ms on 368 questions, 251 twice-checked), gen0-dev-off ok (11/11 valid including live R1 dynamics cells valid=true 0 rule violations, 8 success), gen0-dev-on ok (10/10 valid), gen0-guard ok (10/10 valid), gen0-state ok (dev objective 0.444 = 1/2 static_known 0.889 + 1/2 dyn_known 0.000, guard 1.0000), refarm ok (F_ref 0.75, 4/5 valid on stand-in first-time split), gen1-required ok, gen1-draft ok (3 candidates drafted in 1 attempt, 0 lint problems), gen1-day-start ok (10 cells started), core ok, conformance-g1 ok (96 rows, 0 mismatches); D131-r9 wave-fit FITS (55.8/110 min). Harness-only fault: pack-side self-pairing on gen-0 runId (pack.ts:4616, identical to lineage 12 fault 9)."
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "the L14 gate-5 rehearsal itself (run-3 PASSED 2026-12-08T11:06:34Z, one whole generation offline on the B1 exam and the D-e seed): G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508); L13 sign-off: whole generation 0 + generation 1 start run offline on the written lineage-13 exam (file sha 0a34f4aadb4ff12f, stand-in first-time split digest f545cbb1207d874d, capped 50ff9a6501485d44, lab 9ddb6bf, seed harness g0-jane-harness-seed + library c7270ff6, package_digest strip-invariance fix 73b91a06): OUT scratch/rehearse-l13-20261203T0752Z (stages.json, TABLE.md): preflight ok, required ok (null-candidate kept), conformance-g0 ok (44 rows, 0 mismatches), usetime ok (frames_extra bda3a832da8d 16805 admitted, gpu_train ok), conformance-g0-boxes ok (94 rows, 2 boxes, 8 lanes, 0 mismatches), gen0-day ok (10/10 valid, 10 success), gen0-night ok (143.1 s, 10 orders, 367 rows, frames_extra populated), night-gate ok (metadata/build/clippy/test-build/test 46/46/build-here/stage-replay/replay ok, decisions p95 49.24 ms <= 50 ms on 368 questions, 251 twice-checked), gen0-dev-off ok (11/11 valid including live R1 dynamics cells valid=true 0 rule violations, 8 success), gen0-dev-on ok (10/10 valid), gen0-guard ok (10/10 valid), gen0-state ok (dev objective 0.444 = 1/2 static_known 0.889 + 1/2 dyn_known 0.000, guard 1.0000), refarm ok (F_ref 0.75, 4/5 valid on stand-in first-time split), gen1-required ok, gen1-draft ok (3 candidates drafted in 1 attempt, 0 lint problems), gen1-day-start ok (10 cells started), core ok, conformance-g1 ok (96 rows, 0 mismatches); D131-r9 wave-fit FITS (55.8/110 min). Harness-only fault: pack-side self-pairing on gen-0 runId (pack.ts:4616, identical to lineage 12 fault 9)."
    },
    "also_quotes": [
     "the offline whole generation before the freeze is mandatory and in the rulings-due check as a hard gate",
@@ -1172,10 +1172,10 @@
     "evidence": ""
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "L13 has no new static task admissions (materials suite closed for L13 per Amendment 19); the 4 static first-time tasks (4 tasks) carry their existing validated D41 +16..+19 offsets from L9-L11; R1 dynamics gates ran on registered 24 gate seeds plus 24 fresh unseen PhysX seeds (Amendment 26)"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: L13 has no new static task admissions (materials suite closed for L13 per Amendment 19); the 4 static first-time tasks (4 tasks) carry their existing validated D41 +16..+19 offsets from L9-L11; R1 dynamics gates ran on registered 24 gate seeds plus 24 fresh unseen PhysX seeds (Amendment 26)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    },
    "also_quotes": [
     "So before lineage 10's exam is frozen, the scripted reference of every sealed task carried from lineage 9 is run again on the lineage-10 world at seeds its record never used, at least 24 cells per task, and judged by its family's bar as written (note 5)."
@@ -1283,10 +1283,10 @@
     "evidence": "overseer 11:55Z Nov 29 for lineage 12: a lineage-11 win recorded on ff45e74 stands only for a condition whose task package is unchanged since it was recorded; conditions touched by the start-pose fixes (577fa113 / fd78ef18) or exposed to the J2 thermal change (pressed-wipe), and the 7 recordless ones, are re-recorded from the gate rehearsal's cd693aa rows; what cannot be recorded is cut and listed in the freeze report (jh-l12-condrec, era2/l12-conditions.json)"
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "all graduated static tasks carry their L12 recorded-win conditions on lab 83bd936 (descendant 9ddb6bf physics-identical on static tasks, G-S4 9/9 hash-equal); the 4 static first-time tasks (4 tasks) have passed validation learnability records (0.75-1.00 across all 8 conditions) and D83 reference records (0.50 <= 0.60); R1 dynamics conditions (nominal, v:lat0, v:lat20) passed PhysX gates G-D2/G-D5/G-D6/G-D7/G-D8 (oracle c1b nominal 0.7812, overall 0.7083, 0 violations)"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: all graduated static tasks carry their L12 recorded-win conditions on lab 83bd936 (descendant 9ddb6bf physics-identical on static tasks, G-S4 9/9 hash-equal); the 4 static first-time tasks (4 tasks) have passed validation learnability records (0.75-1.00 across all 8 conditions) and D83 reference records (0.50 <= 0.60); R1 dynamics conditions (nominal, v:lat0, v:lat20) passed PhysX gates G-D2/G-D5/G-D6/G-D7/G-D8 (oracle c1b nominal 0.7812, overall 0.7083, 0 violations)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -1514,10 +1514,10 @@
     "evidence": ""
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "era2.py plan --step 5 --conditions era2/l12-conditions.json (/tmp/plan5-cond.log) lists all 8 conditions of the 4 carried-in static first-time tasks explicitly (0 unrowed graduated tasks); R1 dynamics conditions are gated by the R1 PhysX gate suite (Amendments 21-26)"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: era2.py plan --step 5 --conditions era2/l12-conditions.json (/tmp/plan5-cond.log) lists all 8 conditions of the 4 carried-in static first-time tasks explicitly (0 unrowed graduated tasks); R1 dynamics conditions are gated by the R1 PhysX gate suite (Amendments 21-26)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -2180,10 +2180,10 @@
     "evidence": "lineage 11 froze with two red stage tests (ruling 8)"
    },
    "signed": {
-    "at": "2026-12-03",
-    "by": "Hegemon",
-    "lineage": 13,
-    "evidence": "gap-suite5 (scratch/jh-l13-write/gap-suite5.log) PASS 17/17 suites on wt/jh-l13-exam (all 14 python suites + node pack/test 297/297 + timing.py + veil-lint.sh; 309 python test files covered, 2 allowed unrun by known-red.l13-write.txt); includes package_digest strip_text invariance fix in tasks/kit/dyn/spec.py and probe-l13 exemption in test_boundary_patch9.py."
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: gap-suite5 (scratch/jh-l13-write/gap-suite5.log) PASS 17/17 suites on wt/jh-l13-exam (all 14 python suites + node pack/test 297/297 + timing.py + veil-lint.sh; 309 python test files covered, 2 allowed unrun by known-red.l13-write.txt); includes package_digest strip_text invariance fix in tasks/kit/dyn/spec.py and probe-l13 exemption in test_boundary_patch9.py.) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -2792,10 +2792,10 @@
     "evidence": "lineage 11: family 7 entered short of rule C by --allow-short with its reason (D129 item 22)"
    },
    "signed": {
-    "by": "Hegemon",
-    "at": "2026-12-03",
-    "lineage": 13,
-    "evidence": "/tmp/plan5-l13.log:56 'lighting mix (D99 note 9; gate): 1 READY Era-2 tasks: normal 1' (dim 0 of 1 <= half; materials suite closed for L13 per Amendment 19, no new Era-2 static families added)"
+    "by": "overseer (Felipe launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: /tmp/plan5-l13.log:56 'lighting mix (D99 note 9; gate): 1 READY Era-2 tasks: normal 1' (dim 0 of 1 <= half; materials suite closed for L13 per Amendment 19, no new Era-2 static families added)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
    }
   },
   {
@@ -2945,9 +2945,8 @@
     }
    },
    "status": {
-    "as_of": 11,
-    "state": "met",
-    "evidence": "lineage-11.json first_time.tasks has more than 4 tasks"
+    "state": "superseded",
+    "superseded_by": "lineage 14 is the last lineage (ORDER-FINAL-LINEAGE) on the static-only B1 exam template ba385b0e (R2-FA3-7-A2-B1, council 2/2 rows 276/287): 2 first-time tasks by design; overseer (Felipe launch order) 2026-12-08"
    },
    "signed": null,
    "also_quotes": [

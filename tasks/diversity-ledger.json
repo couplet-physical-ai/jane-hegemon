@@ -7830,6 +7830,29 @@
    "source": "tasks/T1350/task.json"
   },
   {
+   "task": "T1450",
+   "title": "Stop a rolling ceramic ball on the practice table",
+   "family": "dynamics-roll-stop",
+   "batch": "L13 dynamics R1",
+   "lineage": 14,
+   "status": "dropped",
+   "verbs": [
+    "push/slide"
+   ],
+   "objects": [
+    {
+     "class": "ball",
+     "colour": "white",
+     "material": "ceramic",
+     "state": "30 mm ceramic ball rolled across the flat work table toward the left arm and stopped inside the stop band (dropped from lineage 14: R2-FA3-7-A2-B DROPLIST 601830e5, static-only fallback B; in no exam)"
+    }
+   ],
+   "scene_type": "lab bench",
+   "lighting_label": "normal",
+   "challenge_recovery": "none",
+   "source": "tasks/T1450/task.json"
+  },
+  {
    "task": "T561",
    "title": "Push the star-anise carton onto the taped spot",
    "batch": "L8 batch 3",
