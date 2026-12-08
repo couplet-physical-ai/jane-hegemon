@@ -4224,6 +4224,19 @@ class Driver:
             return None
         if b.get("exam_final"):
             return f"built at this boundary at {b['exam_final'].get('at', '?')}"
+        # L14 (council/overseer, Felipe launch order Dec 8): a non-sealed draw (stage.nonsealed_draw --execute) keeps the
+        # previous lineage's first-time reference, so nothing above recognizes it. driver/EXAM-FINAL-lineage-n.sha256
+        # pins the drawn file's sha256: equal on origin/main -> final (never graduated, rewritten or carried); differ ->
+        # BLOCKED before any exam step.
+        pin = DRIVER_DIR / f"EXAM-FINAL-lineage-{n}.sha256"
+        if pin.exists():
+            want = (pin.read_text().split() or [""])[0].strip().lower()
+            txt = self.show_main(f"pack/exams/lineage-{n}.json")
+            got = hashlib.sha256(txt.encode()).hexdigest() if txt is not None else None
+            if len(want) != 64 or got != want:
+                self.block(n, f"lineage {n}'s exam on origin/main ({got}) is not the pinned drawn exam ({want or '?'}, "
+                              f"{pin}): refusing every exam step")
+            return f"the pinned drawn exam (sha256 {want[:16]}, {pin.name})"
         ft = exam_n.get("first_time") or {}
         if str(ft.get("heldout_tokens_file") or "").endswith(f"lineage-{n}.ft-tokens.json") and ft.get("split_draw"):
             return f"the Vault's first-time draw of lineage {n} is in it (first_time.split_draw)"

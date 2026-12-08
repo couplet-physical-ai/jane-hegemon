@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -200,6 +201,28 @@ class ReenteredBoundary(D104World):
         with mock.patch.object(self.d, "show_main", return_value=None):
             self.assertIsNone(self.d.exam_final(9, e, {}))
         self.assertIsNone(self.d.exam_final(9, None, {"exam_final": {"at": "x"}}))
+
+    def test_pinned_drawn_exam_is_final_and_a_mismatch_blocks(self):
+        """L14: driver/EXAM-FINAL-lineage-n.sha256 = the drawn exam's sha on origin/main -> final; else BLOCKED."""
+        e = json.loads(EXAM9)
+        e["first_time"]["heldout_tokens_file"] = "vault/digests/lineage-8.ft-tokens.json"
+        txt = json.dumps(e, indent=1) + "\n"
+        pin = L.DRIVER_DIR / "EXAM-FINAL-lineage-9.sha256"
+        L.DRIVER_DIR.mkdir(parents=True, exist_ok=True)
+        pin.write_text(hashlib.sha256(txt.encode()).hexdigest() + "  pack/exams/lineage-9.json\n")
+        try:
+            with mock.patch.object(self.d, "show_main", return_value=txt):
+                self.assertIn("pinned drawn exam", self.d.exam_final(9, e, {}))
+            with mock.patch.object(self.d, "show_main", return_value=txt + " "):
+                with self.assertRaises(L.Blocked):
+                    self.d.exam_final(9, e, {})
+            with mock.patch.object(self.d, "show_main", return_value=None):
+                with self.assertRaises(L.Blocked):
+                    self.d.exam_final(9, e, {})
+        finally:
+            pin.unlink()
+        with mock.patch.object(self.d, "show_main", return_value=None):
+            self.assertIsNone(self.d.exam_final(9, e, {}))   # no pin: unchanged behaviour
 
 
 class Refreeze(D104World):
