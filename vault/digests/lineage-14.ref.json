@@ -1,0 +1,31 @@
+{
+  "lineage": "14",
+  "kind": "static-custody-ref",
+  "from_lineage": "13",
+  "created_at": "2026-12-08T15:58:34.810130Z",
+  "static": {
+    "digest_file": "lineage-13.json",
+    "tokens_file": "lineage-13.tokens.json",
+    "ciphertext_sha256": "f115e30725382e9c64f1bf0d4f840924a9cd0524f2b9aeb6ac9f2161eae1bd2c",
+    "plaintext_sha256": "149de99471d28650a0bc6fdd0bdf9699b4ab5025f2ceb6f6650f1987b0aa1e25",
+    "s3_uri": "s3://exowatt-ml-models-340752802981/jane-hegemon/vault/lineage-13/heldout.enc",
+    "secret_id": "jane-hegemon/vault/lineage-13",
+    "tokens": 12,
+    "reps": 4,
+    "n_cells": 48
+  },
+  "rule_registrations": [],
+  "static_releases": [],
+  "ft_releases": [],
+  "first_time": {
+    "digest_file": "lineage-13.ft.json",
+    "tokens_file": "lineage-13.ft-tokens.json",
+    "ciphertext_sha256": "f970162e19397893756612a1b3f79c733bc25556b70df79420cca94cadbbf76a",
+    "plaintext_sha256": "c2332425dbafda37ba4e834ded6aafa1e37bc848d7d35d51528ce6b573d6ab38",
+    "s3_uri": "s3://exowatt-ml-models-340752802981/jane-hegemon/vault/lineage-13/first-time.enc",
+    "secret_id": "jane-hegemon/vault/lineage-13-ft",
+    "tokens": 38,
+    "reps": 6,
+    "n_cells": 228
+  }
+}
