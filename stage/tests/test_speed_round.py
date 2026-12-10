@@ -253,6 +253,61 @@ class SpeedRound(unittest.TestCase):
                 pass
             self.assertLess(time.time() - t0, 2)
 
+    def test_dead_thread_entry_in_live_process_is_dropped(self):
+        """L14 g1 (Dec 10): a queued night's thread died, its release failed, and its entry (this live pid) held the
+        head of the queue forever. An entry of this process whose thread is gone no longer blocks anyone."""
+        os.environ["JH_NIGHT_SLOTS"] = "1"
+        run = self.tmp / "lineage-dt"
+        run.mkdir()
+        (run / "capacity.json").write_text(json.dumps({"nights_max": 2}))
+        dead = threading.Thread(target=lambda: None)
+        dead.start()
+        dead.join()
+        (run / "night-slots.json").write_text(json.dumps({"running": {}, "queue": {
+            "c#2": {"k": 2, "ts": 1, "pid": os.getpid(), "tid": dead.ident}}}))
+        with mock.patch.object(R, "SLOT_POLL_S", 0.05):
+            t0 = time.time()
+            with R.night_slot(run, "c", 3):
+                pass
+            self.assertLess(time.time() - t0, 2)
+        s = json.loads((run / "night-slots.json").read_text())
+        self.assertEqual((s["running"], s["queue"]), ({}, {}))
+
+    def test_enospc_keeps_polling_and_release_retries(self):
+        """L14 g1: a transient ENOSPC on the slot file must not kill a queued night nor orphan its entry."""
+        os.environ["JH_NIGHT_SLOTS"] = "1"
+        run = self.tmp / "lineage-ns"
+        run.mkdir()
+        (run / "capacity.json").write_text(json.dumps({"nights_max": 1}))
+        real = R._slots
+        fails = {"n": 0}
+
+        import contextlib as _cl
+
+        @_cl.contextmanager
+        def flaky(r, name="night-slots.json"):
+            with real(r, name) as s:
+                yield s
+                if fails["n"] < 3:   # the 2nd-4th writes fail (in the poll loop, and in the release)
+                    fails["n"] += 1
+                    if fails["n"] > 1:
+                        raise OSError(28, "No space left on device")
+        with mock.patch.object(R, "SLOT_POLL_S", 0.05), mock.patch.object(R, "_slots", flaky):
+            with R.night_slot(run, "a", 0):
+                pass
+        s = json.loads((run / "night-slots.json").read_text())
+        self.assertEqual((s["running"], s["queue"]), ({}, {}))
+        self.assertGreaterEqual(fails["n"], 3)
+
+    def test_night_result_logs_the_exception(self):
+        import concurrent.futures as cf
+        logged: list[str] = []
+        with mock.patch.object(R, "log", logged.append), cf.ThreadPoolExecutor(1) as ex:
+            f = ex.submit(lambda: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+            with self.assertRaises(OSError):
+                R._night_result("g1-x", 11, f)
+        self.assertTrue(any("g1-x #11: ended with OSError" in m for m in logged))
+
 
 if __name__ == "__main__":
     unittest.main()

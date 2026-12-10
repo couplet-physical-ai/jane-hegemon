@@ -1648,22 +1648,29 @@ def night_slot(run: Path, cand_id: str, k: int):
         yield
         return
     key, t0, waited = f"{cand_id}#{k}", time.time(), False
+    me = {"k": int(k), "ts": t0, "pid": os.getpid(), "tid": threading.get_ident()}
     with _slots(run) as s:
-        s["queue"][key] = {"k": int(k), "ts": t0, "pid": os.getpid()}
+        s["queue"][key] = dict(me)
     try:
         while True:
-            with _slots(run) as s:
-                for part in ("running", "queue"):
-                    for x in [x for x, v in s[part].items() if x != key and not _pid_alive(v.get("pid"))]:
-                        s[part].pop(x, None)
-                cap = night_cap(run) or 10 ** 6
-                first = min(s["queue"].items(), key=lambda kv: (int(kv[1].get("k") or 0), float(kv[1].get("ts") or 0),
-                                                                kv[0]))[0]
-                go = first == key and len(s["running"]) < cap
-                if go:
-                    s["queue"].pop(key, None)
-                    s["running"][key] = {"k": int(k), "ts": time.time(), "pid": os.getpid()}
-                running, cap_now = len(s["running"]), cap
+            try:
+                with _slots(run) as s:
+                    for part in ("running", "queue"):
+                        for x in [x for x, v in s[part].items() if x != key and not _slot_holder_alive(v)]:
+                            s[part].pop(x, None)
+                    s["queue"].setdefault(key, dict(me))   # never lose our own place (a lost write, a wiped file)
+                    cap = night_cap(run) or 10 ** 6
+                    first = min(s["queue"].items(), key=lambda kv: (int(kv[1].get("k") or 0), float(kv[1].get("ts") or 0),
+                                                                    kv[0]))[0]
+                    go = first == key and len(s["running"]) < cap
+                    if go:
+                        s["queue"].pop(key, None)
+                        s["running"][key] = {"k": int(k), "ts": time.time(), "pid": os.getpid(), "tid": me["tid"]}
+                    running, cap_now = len(s["running"]), cap
+            except OSError as e:   # L14 g1 (Dec 10): a transient ENOSPC killed 3 queued nights here; keep polling
+                log(f"night {cand_id} #{k}: night slot file not readable/writable ({e!r}); retrying in {SLOT_POLL_S:.0f} s")
+                time.sleep(SLOT_POLL_S)
+                continue
             if go:
                 break
             if not waited:
@@ -1677,9 +1684,42 @@ def night_slot(run: Path, cand_id: str, k: int):
                         "waited_s": round(time.time() - t0, 1)})
         yield
     finally:
-        with _slots(run) as s:
-            s["running"].pop(key, None)
-            s["queue"].pop(key, None)
+        for attempt in range(1, SLOT_RELEASE_TRIES + 1):   # L14 g1: a failed release orphaned its entry and deadlocked
+            try:
+                with _slots(run) as s:
+                    s["running"].pop(key, None)
+                    s["queue"].pop(key, None)
+                break
+            except OSError as e:
+                log(f"night {cand_id} #{k}: night slot release failed ({e!r}), try {attempt} of {SLOT_RELEASE_TRIES}")
+                if attempt < SLOT_RELEASE_TRIES:
+                    time.sleep(min(SLOT_POLL_S, 30.0))
+
+
+SLOT_RELEASE_TRIES = int(os.environ.get("JH_NIGHT_SLOT_RELEASE_TRIES", "20"))
+
+
+def _night_result(cand_id: str, k: int, f) -> dict:
+    """A night future's result; a night that ended with an exception is logged (with its traceback) the moment it
+    ends, before it is re-raised (L14 g1: three nights died with the reason held unread in their futures)."""
+    e = f.exception()
+    if e is not None:
+        import traceback  # noqa: PLC0415
+        tb = "".join(traceback.format_exception(type(e), e, e.__traceback__))[-3000:]
+        log(f"night {cand_id} #{k}: ended with {type(e).__name__}: {e}\n{tb}")
+    return f.result()
+
+
+def _slot_holder_alive(v: dict) -> bool:
+    """A night-slots entry's holder: its process alive and, when the entry is this process's own and names its thread
+    (`tid`, L14 g1 fix), that thread still alive. A dead thread's entry in a live process (its release failed) is
+    dropped, so it can never hold the head of the queue forever."""
+    if not _pid_alive(v.get("pid")):
+        return False
+    tid = v.get("tid")
+    if tid is None or int(v.get("pid") or -1) != os.getpid():
+        return True
+    return any(t.ident == tid for t in threading.enumerate())
 
 
 @contextlib.contextmanager
@@ -2164,7 +2204,7 @@ def do_round(run: Path, cand_id: str, cand_dir: Path, fake: bool) -> dict:
     timing_event(run, "stage-started", "nights", cand_id, nights=nn)
     with cf.ThreadPoolExecutor(nn) as ex:
         futs = [ex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k) for k in range(nn)]
-        nress = [f.result() for f in futs]
+        nress = [_night_result(cand_id, k, f) for k, f in enumerate(futs)]
     timing_event(run, "stage-finished", "nights", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
     libs = [Path(n["library_out"]) for n in nress]
     state["library_out"] = str(libs[0])
@@ -2229,7 +2269,7 @@ def _nights_then_stop(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, 
     timing_event(run, "stage-started", "nights", cand_id, nights=nn)
     with cf.ThreadPoolExecutor(nn) as ex:
         futs = [ex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k) for k in range(nn)]
-        nress = [f.result() for f in futs]
+        nress = [_night_result(cand_id, k, f) for k, f in enumerate(futs)]
     timing_event(run, "stage-finished", "nights", cand_id, nights=nn, wall_s=round(time.time() - t0, 1))
     libs = [Path(n["library_out"]) for n in nress]
     state["library_out"] = str(libs[0])
@@ -2668,7 +2708,7 @@ def _nights_and_dev(run: Path, rd: Path, rj: Path, state: dict, cand_id: str, ca
             futs = {nex.submit(night, run, cand_id, cand_dir, lib_in, rd / "shifts" / "day", fake, k): k for k in range(nn)}
             for f in cf.as_completed(futs):
                 k = futs[f]
-                nress[k] = f.result()
+                nress[k] = _night_result(cand_id, k, f)
                 if spec is not None:   # D64: the first finished night that kept library_in takes the speculative pair
                     spec.offer(k, Path(nress[k]["library_out"]))
                 if early and nn > 1 and d28_settled(run, cand_id, cand_dir, Path(nress[k]["library_out"])):
