@@ -15,11 +15,12 @@ Started Dec 8, 16:11Z by the lineage driver (`scripts/lineages.py`) from checkou
 ## First-time score F (D44; updated every generation by the driver)
 
 - After gen 0: champion `g0-jane-harness-seed` F dev **1.000**; the seed's gen-0 F dev 1.000 (2 first-time-dev task(s) x R 6, 7 sealed for the final). Aggregate only: no task or scenario.
+- **F_ref 0.500** (D83: the frozen reference r1-rs 2c7c6cb5 + lineage 4's seed harness, L2 off, on the same first-time dev cells; 48/48 valid): F − F_ref +0.500 (champion), +0.500 (seed gen 0). The yardstick for cross-lineage claims; never read by the core, the gate, the dossier or the drafter.
 - **Era 2** (D99): O 0.958 (K 0.916, F 1.000); family mean O 0.955. Families are reporting, not gates.
 
 | family | K | F | O | F_ref (D83) | direct-known reference mean (scored/tasks; admitted <= 0.90) | known scenarios | first-time scenarios |
 |---|---|---|---|---|---|---|---|
-| pick-and-place | 0.909 | 1.000 | 0.955 | - | - | 40 | 8 |
+| pick-and-place | 0.909 | 1.000 | 0.955 | 0.500 | - | 40 | 8 |
 | insertion and assembly | 0.712 | - | - | - | 0.625 (1/1) | 12 | 0 |
 | articulated objects | 0.988 | - | - | - | 0.333 (1/1) | 28 | 0 |
 | tool use | 1.000 | - | - | - | 0.333 (1/1) | 18 | 0 |
