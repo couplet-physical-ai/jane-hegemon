@@ -1,7 +1,7 @@
 {
  "version": 1,
  "decision": "D62",
- "built_at": "2026-12-08T16:12:52Z",
+ "built_at": "2026-12-10T02:35:52Z",
  "rule": {
   "category_min": 0.1,
   "category_cells": 6,
@@ -9,8 +9,8 @@
   "coverage_min": 0.3
  },
  "totals": {
-  "candidates": 72,
-  "components": 149,
+  "candidates": 75,
+  "components": 152,
   "promising": 25,
   "untested": 9
  },
@@ -4443,6 +4443,52 @@
     "note": "the champion's files unchanged, re-run as the generation's control: credits no idea"
    },
    "kind": "new"
+  },
+  {
+   "id": "g1-33ee0a36f060c657",
+   "label": "combo-feel-the-contact-and-name-the-item",
+   "lineage": 14,
+   "gen": 1,
+   "components": [
+    "l14/g1/combo-feel-the-contact-and-name-the-item/crystallizer-skill",
+    "l14/g1/combo-feel-the-contact-and-name-the-item/realtime-skill"
+   ],
+   "effect": {
+    "status": "screened",
+    "note": "deferred untested (D122: one candidate per generation): carried into the next generation"
+   },
+   "kind": "combination",
+   "includes": [
+    "l12/g1/frozen-required-candidate/crystallizer-skill",
+    "l12/g1/frozen-required-candidate/realtime-skill",
+    "l5/g1/combo-name-the-item-and-floor-notes/realtime-skill"
+   ]
+  },
+  {
+   "id": "g1-9df0f27eba88b39c",
+   "label": "null-candidate",
+   "lineage": 14,
+   "gen": 1,
+   "components": [],
+   "effect": {
+    "status": "null candidate",
+    "note": "the champion's files unchanged, re-run as the generation's control: credits no idea"
+   },
+   "kind": "new"
+  },
+  {
+   "id": "g1-f58e42bbb82ba920",
+   "label": "turn-the-item-when-its-pose-does-not-suit-the-step",
+   "lineage": 14,
+   "gen": 1,
+   "components": [
+    "l14/g1/turn-the-item-when-its-pose-does-not-suit-the-step/crystallizer-skill"
+   ],
+   "effect": {
+    "status": "pending",
+    "note": "no verdict yet"
+   },
+   "kind": "new"
   }
  ],
  "components": [
@@ -7963,6 +8009,86 @@
    "changed": {
     "added": 178,
     "removed": 99
+   }
+  },
+  {
+   "id": "l14/g1/combo-feel-the-contact-and-name-the-item/crystallizer-skill",
+   "candidate": "g1-33ee0a36f060c657",
+   "label": "combo-feel-the-contact-and-name-the-item",
+   "lineage": 14,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "What you may read",
+    "The generic half: every answer changes something",
+    "What the hand felt",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Night time plan",
+    "Rules"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [
+    "l14/g1/combo-feel-the-contact-and-name-the-item/realtime-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 66,
+    "removed": 25
+   }
+  },
+  {
+   "id": "l14/g1/combo-feel-the-contact-and-name-the-item/realtime-skill",
+   "candidate": "g1-33ee0a36f060c657",
+   "label": "combo-feel-the-contact-and-name-the-item",
+   "lineage": 14,
+   "gen": 1,
+   "area": "realtime-skill",
+   "file": "skills/realtime/SKILL.md",
+   "layer": "day",
+   "sections": [
+    "Realtime: on the floor during a shift",
+    "How to decide",
+    "For tonight (every order, also the ones that went well)"
+   ],
+   "tags": [],
+   "bundle": [
+    "l14/g1/combo-feel-the-contact-and-name-the-item/crystallizer-skill"
+   ],
+   "promising": null,
+   "changed": {
+    "added": 25,
+    "removed": 3
+   }
+  },
+  {
+   "id": "l14/g1/turn-the-item-when-its-pose-does-not-suit-the-step/crystallizer-skill",
+   "candidate": "g1-f58e42bbb82ba920",
+   "label": "turn-the-item-when-its-pose-does-not-suit-the-step",
+   "lineage": 14,
+   "gen": 1,
+   "area": "crystallizer-skill",
+   "file": "skills/crystallizer/SKILL.md",
+   "layer": "night",
+   "sections": [
+    "The generic half: every answer changes something",
+    "When the item's pose does not suit the step: turn it first",
+    "The procedure",
+    "When nothing worked: change the geometry",
+    "Night time plan"
+   ],
+   "tags": [
+    "learned-model"
+   ],
+   "bundle": [],
+   "promising": null,
+   "changed": {
+    "added": 87,
+    "removed": 34
    }
   }
  ]
