@@ -1,0 +1,292 @@
+# T449 garden café courtyard under a wisteria pergola, a service table in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); a card reader on the table's runner, its charging tray on a side table to the
+# left; in v:stacked a box of receipt rolls sits on top of the reader.
+#
+#   python3 -m tasks.kit.build T449        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "courtyard" {
+  floor = [12, 10] m
+  color = "#a0603a"
+}
+
+# Garden café courtyard service table under a wisteria pergola: a weathered teak top with a cotton runner in front of the
+# robot, a low side table to the left with the card reader's charging tray, a jar of cutlery, a stack of menus, a water
+# carafe, a potted herb, a bowl of lemons.
+part "courtyard_table" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m color = "#d9d2c2" }   # cotton runner
+  collision "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m }
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.44, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.35, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.26, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.17, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.08, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.01, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.1, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.19, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.28, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.37, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.5, 0.94, 0.04] m at = [0.56, -0.02, 0.76] m color = "#8f7552" }   # weathered teak top
+  collision "box" { size = [0.5, 0.94, 0.04] m at = [0.56, -0.02, 0.76] m }
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, -0.47, 0.7404] m color = "#6b5236" }   # plank joint (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, -0.31, 0.7404] m color = "#6b5236" }   # plank joint (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, -0.15, 0.7404] m color = "#6b5236" }   # plank joint (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, 0.01, 0.7404] m color = "#6b5236" }   # plank joint (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, 0.17, 0.7404] m color = "#6b5236" }   # plank joint (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, 0.33, 0.7404] m color = "#6b5236" }   # plank joint (edge)
+  visual "box" { size = [0.05, 0.05, 0.74] m at = [0.34, -0.46, 0.37] m color = "#6b5236" }   # teak leg
+  collision "box" { size = [0.05, 0.05, 0.74] m at = [0.34, -0.46, 0.37] m }
+  visual "box" { size = [0.05, 0.05, 0.74] m at = [0.34, 0.42, 0.37] m color = "#6b5236" }   # teak leg
+  collision "box" { size = [0.05, 0.05, 0.74] m at = [0.34, 0.42, 0.37] m }
+  visual "box" { size = [0.05, 0.05, 0.74] m at = [0.78, -0.46, 0.37] m color = "#6b5236" }   # teak leg
+  collision "box" { size = [0.05, 0.05, 0.74] m at = [0.78, -0.46, 0.37] m }
+  visual "box" { size = [0.05, 0.05, 0.74] m at = [0.78, 0.42, 0.37] m color = "#6b5236" }   # teak leg
+  collision "box" { size = [0.05, 0.05, 0.74] m at = [0.78, 0.42, 0.37] m }
+  visual "cylinder" { radius = 0.045 m length = 0.12 m at = [0.72, -0.34, 0.846] m color = "#dfe8ee" }   # cutlery jar
+  visual "box" { size = [0.004, 0.012, 0.16] m at = [0.71, -0.35, 0.906] m rpy = [-4, 0, 0] deg color = "#c9cdd0" }   # cutlery
+  visual "box" { size = [0.004, 0.012, 0.16] m at = [0.715, -0.346, 0.906] m rpy = [0, 0, 0] deg color = "#c9cdd0" }   # cutlery
+  visual "box" { size = [0.004, 0.012, 0.16] m at = [0.72, -0.342, 0.906] m rpy = [4, 0, 0] deg color = "#c9cdd0" }   # cutlery
+  visual "box" { size = [0.004, 0.012, 0.16] m at = [0.725, -0.35, 0.906] m rpy = [-4, 0, 0] deg color = "#c9cdd0" }   # cutlery
+  visual "box" { size = [0.004, 0.012, 0.16] m at = [0.73, -0.346, 0.906] m rpy = [0, 0, 0] deg color = "#c9cdd0" }   # cutlery
+  visual "box" { size = [0.004, 0.012, 0.16] m at = [0.735, -0.342, 0.906] m rpy = [4, 0, 0] deg color = "#c9cdd0" }   # cutlery
+  visual "box" { size = [0.22, 0.3, 0.02] m at = [0.74, 0.02, 0.796] m rpy = [0, 0, -6] deg color = "#2e4a2a" }   # stack of menus
+  visual "box" { size = [0.2, 0.28, 0.001] m at = [0.74, 0.02, 0.8065] m rpy = [0, 0, -6] deg color = "#f2efe4" }   # menu card
+  visual "cylinder" { radius = 0.05 m length = 0.22 m at = [0.62, 0.3, 0.896] m color = "#e8eef0" }   # water carafe
+  visual "cylinder" { radius = 0.07 m length = 0.1 m at = [0.78, 0.36, 0.836] m color = "#b5653a" }   # terracotta herb pot
+  visual "cylinder" { radius = 0.09 m length = 0.14 m at = [0.78, 0.36, 0.956] m color = "#4f8a3a" }   # basil
+  visual "cylinder" { radius = 0.09 m length = 0.05 m at = [0.8, -0.56, 0.811] m color = "#e8e5dc" }   # bowl
+  visual "cylinder" { radius = 0.03 m length = 0.05 m at = [0.77, -0.58, 0.846] m color = "#e3c21f" }   # lemon
+  visual "cylinder" { radius = 0.03 m length = 0.05 m at = [0.8, -0.58, 0.846] m color = "#e3c21f" }   # lemon
+  visual "cylinder" { radius = 0.03 m length = 0.05 m at = [0.83, -0.58, 0.846] m color = "#e3c21f" }   # lemon
+  visual "cylinder" { radius = 0.03 m length = 0.05 m at = [0.77, -0.55, 0.846] m color = "#e3c21f" }   # lemon
+  visual "cylinder" { radius = 0.03 m length = 0.05 m at = [0.8, -0.55, 0.846] m color = "#e3c21f" }   # lemon
+  visual "box" { size = [0.0006, 0.12, 0.0006] m at = [0.3215, -0.1, 0.7773] m color = "#f2f2ee" }
+  visual "box" { size = [0.00048, 0.0084, 0.0004] m at = [0.32146, -0.07, 0.7778] m color = "#2a2a2a" }
+  visual "box" { size = [0.00039, 0.0054, 0.0004] m at = [0.32146, -0.103, 0.7778] m color = "#2a2a2a" }
+  visual "box" { size = [0.00011, 0.0054, 0.0004] m at = [0.3217, -0.103, 0.7778] m color = "#2a2a2a" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32147, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32149, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32151, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32153, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32155, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32156, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32158, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.3216, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32162, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32164, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32165, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.34, 0.46, 0.012] m at = [0.48, 0.42, 0.774] m color = "#8f7552" }   # side table top
+  collision "box" { size = [0.34, 0.46, 0.012] m at = [0.48, 0.42, 0.774] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.32, 0.2, 0.39] m color = "#6b5236" }   # side table leg
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.32, 0.2, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.32, 0.64, 0.39] m color = "#6b5236" }   # side table leg
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.32, 0.64, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.64, 0.2, 0.39] m color = "#6b5236" }   # side table leg
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.64, 0.2, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.64, 0.64, 0.39] m color = "#6b5236" }   # side table leg
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.64, 0.64, 0.39] m }
+  visual "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m color = "#2a2b2e" }   # charging tray floor
+  collision "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m }
+  visual "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.223, 0.809] m color = "#3a3d40" }   # charging tray side
+  collision "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.223, 0.809] m }
+  visual "box" { size = [0.006, 0.22, 0.05] m at = [0.293, 0.33, 0.809] m color = "#3a3d40" }   # charging tray end
+  collision "box" { size = [0.006, 0.22, 0.05] m at = [0.293, 0.33, 0.809] m }
+  visual "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.437, 0.809] m color = "#3a3d40" }   # charging tray side
+  collision "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.437, 0.809] m }
+  visual "box" { size = [0.006, 0.22, 0.05] m at = [0.587, 0.33, 0.809] m color = "#3a3d40" }   # charging tray end
+  collision "box" { size = [0.006, 0.22, 0.05] m at = [0.587, 0.33, 0.809] m }
+  visual "box" { size = [0.04, 0.03, 0.003] m at = [0.54, 0.33, 0.7855] m color = "#c8a640" }   # charging pins
+  visual "box" { size = [0.12, 0.08, 0.06] m at = [0.62, 0.32, 0.81] m color = "#e8e5dc" }   # napkin stack / order pad
+  visual "box" { size = [0.12, 0.08, 0.06] m at = [0.62, 0.46, 0.81] m color = "#2e4a2a" }   # napkin stack / order pad
+}
+
+# Portable card reader in a charcoal rubber case, a small screen and keypad, a card slot, an asset sticker, 100 x 75 x
+# 65 mm, 0.40 kg.
+part "card_reader" {
+  mass = 0.4 kg  com = [0, 0, 0] m  inertia = [0.000328, 0.000474, 0.000521, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.1, 0.075, 0.065] m at = [0, 0, 0] m color = "#2a2b2e" }   # card reader in a rubber case (charcoal)
+  visual "box" { size = [0.055, 0.06, 0.0008] m at = [-0.015, 0, 0.0329] m color = "#111213" }   # screen
+  visual "box" { size = [0.045, 0.04875, 0.0008] m at = [-0.015, 0, 0.0334] m color = "#2f4f5f" }   # screen glow
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.006, -0.0235, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.017, -0.0235, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.028, -0.0235, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.039, -0.0235, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.006, -0.0075, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.017, -0.0075, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.028, -0.0075, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.039, -0.0075, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.006, 0.0085, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.017, 0.0085, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.028, 0.0085, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.008, 0.008, 0.0015] m at = [0.039, 0.0085, 0.033] m color = "#5b6167" }   # keypad
+  visual "box" { size = [0.0006, 0.045, 0.006] m at = [-0.0503, 0, 0.01625] m color = "#111213" }   # card slot
+  visual "box" { size = [0.04, 0.0006, 0.00975] m at = [0, -0.0378, -0.013] m color = "#f2f2ee" }   # asset sticker
+  collision "box" { size = [0.1, 0.075, 0.065] m at = [0, 0, 0] m }
+}
+
+# Small box of receipt rolls, white with a red band, 80 x 60 x 50 mm, 0.20 kg (only in v:stacked: set down on top of
+# the reader).
+part "roll_box" {
+  mass = 0.2 kg  com = [0, 0, 0] m  inertia = [0.000102, 0.000148, 0.000167, 0, 0, 0] kg*m2
+  mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
+  visual "box" { size = [0.08, 0.06, 0.05] m at = [0, 0, 0] m color = "#f2f0e8" }   # box of receipt rolls (white board)
+  visual "box" { size = [0.0806, 0.018, 0.0506] m at = [0, 0, 0] m color = "#c0392b" }   # red band
+  visual "box" { size = [0.056, 0.0006, 0.0175] m at = [0, -0.0303, 0.0075] m color = "#1b1c1e" }   # product text
+  visual "box" { size = [0.024, 0.018, 0.0006] m at = [0.016, 0.012, 0.0253] m color = "#f7f7f2" }   # opened flap
+  collision "box" { size = [0.08, 0.06, 0.05] m at = [0, 0, 0] m }
+}
+
+# Garden café courtyard: a timber pergola overgrown with wisteria over the service area, café tables and folding
+# chairs on old brick paving, potted lemon trees, a rendered garden wall with climbing roses, a kitchen door, open sky.
+part "courtyard" {
+  visual "box" { size = [0.14, 0.14, 2.8] m at = [1.6, 2.2, 1.4] m color = "#7a5a3a" }   # pergola post
+  visual "box" { size = [0.14, 0.14, 2.8] m at = [1.6, -2.2, 1.4] m color = "#7a5a3a" }   # pergola post
+  visual "box" { size = [0.14, 0.14, 2.8] m at = [-1, 2.2, 1.4] m color = "#7a5a3a" }   # pergola post
+  visual "box" { size = [0.14, 0.14, 2.8] m at = [-1, -2.2, 1.4] m color = "#7a5a3a" }   # pergola post
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, -2.2, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, -1.71, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, -1.22, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, -0.73, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, -0.24, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, 0.25, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, 0.74, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, 1.23, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, 1.72, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [3.2, 0.08, 0.14] m at = [0.3, 2.21, 2.85] m color = "#7a5a3a" }   # pergola beam
+  visual "box" { size = [0.5, 0.35, 0.05] m at = [-0.9, -2, 2.94] m rpy = [0, 0, 0] deg color = "#4f7a2e" }   # wisteria leaves
+  visual "box" { size = [0.7, 0.45, 0.05] m at = [-0.77, -1.83, 2.96] m rpy = [0, 0, 23] deg color = "#3f6a2a" }   # wisteria leaves
+  visual "box" { size = [0.9, 0.35, 0.05] m at = [-0.64, -1.66, 2.98] m rpy = [0, 0, 46] deg color = "#5a8a3a" }   # wisteria leaves
+  visual "box" { size = [0.5, 0.45, 0.05] m at = [-0.51, -1.49, 2.94] m rpy = [0, 0, 69] deg color = "#4f7a2e" }   # wisteria leaves
+  visual "box" { size = [0.7, 0.35, 0.05] m at = [-0.38, -1.32, 2.96] m rpy = [0, 0, 92] deg color = "#3f6a2a" }   # wisteria leaves
+  visual "box" { size = [0.9, 0.45, 0.05] m at = [-0.25, -1.15, 2.98] m rpy = [0, 0, 115] deg color = "#5a8a3a" }   # wisteria leaves
+  visual "box" { size = [0.5, 0.35, 0.05] m at = [-0.12, -0.98, 2.94] m rpy = [0, 0, 138] deg color = "#4f7a2e" }   # wisteria leaves
+  visual "box" { size = [0.7, 0.45, 0.05] m at = [0.01, -0.81, 2.96] m rpy = [0, 0, 161] deg color = "#3f6a2a" }   # wisteria leaves
+  visual "box" { size = [0.9, 0.35, 0.05] m at = [0.14, -0.64, 2.98] m rpy = [0, 0, 184] deg color = "#5a8a3a" }   # wisteria leaves
+  visual "box" { size = [0.5, 0.45, 0.05] m at = [0.27, -0.47, 2.94] m rpy = [0, 0, 207] deg color = "#4f7a2e" }   # wisteria leaves
+  visual "box" { size = [0.7, 0.35, 0.05] m at = [0.4, -0.3, 2.96] m rpy = [0, 0, 230] deg color = "#3f6a2a" }   # wisteria leaves
+  visual "box" { size = [0.9, 0.45, 0.05] m at = [0.53, -0.13, 2.98] m rpy = [0, 0, 253] deg color = "#5a8a3a" }   # wisteria leaves
+  visual "box" { size = [0.5, 0.35, 0.05] m at = [0.66, 0.04, 2.94] m rpy = [0, 0, 276] deg color = "#4f7a2e" }   # wisteria leaves
+  visual "box" { size = [0.7, 0.45, 0.05] m at = [0.79, 0.21, 2.96] m rpy = [0, 0, 299] deg color = "#3f6a2a" }   # wisteria leaves
+  visual "box" { size = [0.9, 0.35, 0.05] m at = [0.92, 0.38, 2.98] m rpy = [0, 0, 322] deg color = "#5a8a3a" }   # wisteria leaves
+  visual "box" { size = [0.5, 0.45, 0.05] m at = [1.05, 0.55, 2.94] m rpy = [0, 0, 345] deg color = "#4f7a2e" }   # wisteria leaves
+  visual "box" { size = [0.7, 0.35, 0.05] m at = [1.18, 0.72, 2.96] m rpy = [0, 0, 368] deg color = "#3f6a2a" }   # wisteria leaves
+  visual "box" { size = [0.9, 0.45, 0.05] m at = [1.31, 0.89, 2.98] m rpy = [0, 0, 391] deg color = "#5a8a3a" }   # wisteria leaves
+  visual "box" { size = [0.5, 0.35, 0.05] m at = [1.44, 1.06, 2.94] m rpy = [0, 0, 414] deg color = "#4f7a2e" }   # wisteria leaves
+  visual "box" { size = [0.7, 0.45, 0.05] m at = [-0.9, 1.23, 2.96] m rpy = [0, 0, 437] deg color = "#3f6a2a" }   # wisteria leaves
+  visual "box" { size = [0.9, 0.35, 0.05] m at = [-0.77, 1.4, 2.98] m rpy = [0, 0, 460] deg color = "#5a8a3a" }   # wisteria leaves
+  visual "box" { size = [0.5, 0.45, 0.05] m at = [-0.64, 1.57, 2.94] m rpy = [0, 0, 483] deg color = "#4f7a2e" }   # wisteria leaves
+  visual "box" { size = [0.7, 0.35, 0.05] m at = [-0.51, 1.74, 2.96] m rpy = [0, 0, 506] deg color = "#3f6a2a" }   # wisteria leaves
+  visual "box" { size = [0.9, 0.45, 0.05] m at = [-0.38, 1.91, 2.98] m rpy = [0, 0, 529] deg color = "#5a8a3a" }   # wisteria leaves
+  visual "box" { size = [0.5, 0.35, 0.05] m at = [-0.25, 2.08, 2.94] m rpy = [0, 0, 552] deg color = "#4f7a2e" }   # wisteria leaves
+  visual "box" { size = [0.7, 0.45, 0.05] m at = [-0.12, 2.25, 2.96] m rpy = [0, 0, 575] deg color = "#3f6a2a" }   # wisteria leaves
+  visual "box" { size = [0.06, 0.06, 0.28] m at = [-0.6, -1.8, 2.72] m color = "#8a7ab8" }   # hanging wisteria flowers
+  visual "box" { size = [0.06, 0.06, 0.28] m at = [-0.3, -1.35, 2.72] m color = "#8a7ab8" }   # hanging wisteria flowers
+  visual "box" { size = [0.06, 0.06, 0.28] m at = [0, -0.9, 2.72] m color = "#8a7ab8" }   # hanging wisteria flowers
+  visual "box" { size = [0.06, 0.06, 0.28] m at = [0.3, -0.45, 2.72] m color = "#8a7ab8" }   # hanging wisteria flowers
+  visual "box" { size = [0.06, 0.06, 0.28] m at = [0.6, 0, 2.72] m color = "#8a7ab8" }   # hanging wisteria flowers
+  visual "box" { size = [0.06, 0.06, 0.28] m at = [0.9, 0.45, 2.72] m color = "#8a7ab8" }   # hanging wisteria flowers
+  visual "box" { size = [0.06, 0.06, 0.28] m at = [1.2, 0.9, 2.72] m color = "#8a7ab8" }   # hanging wisteria flowers
+  visual "box" { size = [0.06, 0.06, 0.28] m at = [-0.6, 1.35, 2.72] m color = "#8a7ab8" }   # hanging wisteria flowers
+  visual "box" { size = [0.06, 0.06, 0.28] m at = [-0.3, 1.8, 2.72] m color = "#8a7ab8" }   # hanging wisteria flowers
+  visual "cylinder" { radius = 0.38 m length = 0.03 m at = [2.7, -1.6, 0.74] m color = "#2f3236" }   # café table top
+  visual "cylinder" { radius = 0.04 m length = 0.72 m at = [2.7, -1.6, 0.36] m color = "#2f3236" }   # café table leg
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [2.15, -1.6, 0.225] m color = "#2e5a7a" }   # folding chair
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [3.25, -1.6, 0.225] m color = "#2e5a7a" }   # folding chair
+  visual "cylinder" { radius = 0.38 m length = 0.03 m at = [2.7, 0, 0.74] m color = "#2f3236" }   # café table top
+  visual "cylinder" { radius = 0.04 m length = 0.72 m at = [2.7, 0, 0.36] m color = "#2f3236" }   # café table leg
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [2.15, 0, 0.225] m color = "#2e5a7a" }   # folding chair
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [3.25, 0, 0.225] m color = "#2e5a7a" }   # folding chair
+  visual "cylinder" { radius = 0.38 m length = 0.03 m at = [2.7, 1.6, 0.74] m color = "#2f3236" }   # café table top
+  visual "cylinder" { radius = 0.04 m length = 0.72 m at = [2.7, 1.6, 0.36] m color = "#2f3236" }   # café table leg
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [2.15, 1.6, 0.225] m color = "#2e5a7a" }   # folding chair
+  visual "box" { size = [0.42, 0.42, 0.45] m at = [3.25, 1.6, 0.225] m color = "#2e5a7a" }   # folding chair
+  visual "cylinder" { radius = 0.26 m length = 0.45 m at = [-0.7, -1.6, 0.225] m color = "#b5653a" }   # terracotta pot
+  visual "cylinder" { radius = 0.4 m length = 0.9 m at = [-0.7, -1.6, 1] m color = "#4f7a2e" }   # lemon tree
+  visual "cylinder" { radius = 0.26 m length = 0.45 m at = [-0.7, 1.6, 0.225] m color = "#b5653a" }   # terracotta pot
+  visual "cylinder" { radius = 0.4 m length = 0.9 m at = [-0.7, 1.6, 1] m color = "#4f7a2e" }   # lemon tree
+  visual "box" { size = [0.2, 9, 2.2] m at = [4, 0, 1.1] m color = "#e0d6c2" }   # rendered garden wall
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, -3.5, 1.2] m color = "#3f6a2a" }   # climbing rose
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, -2.7, 1.5] m color = "#c0392b" }   # climbing rose
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, -1.9, 1.8] m color = "#3f6a2a" }   # climbing rose
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, -1.1, 1.2] m color = "#c0392b" }   # climbing rose
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, -0.3, 1.5] m color = "#3f6a2a" }   # climbing rose
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, 0.5, 1.8] m color = "#c0392b" }   # climbing rose
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, 1.3, 1.2] m color = "#3f6a2a" }   # climbing rose
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, 2.1, 1.5] m color = "#c0392b" }   # climbing rose
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, 2.9, 1.8] m color = "#3f6a2a" }   # climbing rose
+  visual "cylinder" { radius = 0.18 m length = 0.5 m at = [3.88, 3.7, 1.2] m color = "#c0392b" }   # climbing rose
+  visual "box" { size = [0.05, 1, 2.1] m at = [-1.6, 3.2, 1.05] m color = "#5a3b2a" }   # kitchen door
+  visual "box" { size = [10, 10, 0.002] m at = [1, 0, 0.001] m color = "#a0603a" }   # old brick paving
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-1, -2, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.76, -1.89, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.52, -1.78, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.28, -1.67, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.04, -1.56, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.2, -1.45, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.44, -1.34, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.68, -1.23, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.92, -1.12, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [1.16, -1.01, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [1.4, -0.9, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [1.64, -0.79, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-1, -0.68, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.76, -0.57, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.52, -0.46, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.28, -0.35, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.04, -0.24, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.2, -0.13, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.44, -0.02, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.68, 0.09, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.92, 0.2, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [1.16, 0.31, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [1.4, 0.42, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [1.64, 0.53, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-1, 0.64, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.76, 0.75, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.52, 0.86, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.28, 0.97, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.04, 1.08, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.2, 1.19, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.44, 1.3, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.68, 1.41, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [0.92, 1.52, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [1.16, 1.63, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [1.4, 1.74, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [1.64, 1.85, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-1, 1.96, 0.0025] m color = "#8f5030" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.76, 2.07, 0.0025] m color = "#b06a40" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.52, 2.18, 0.0025] m color = "#9a5a36" }   # brick
+  visual "box" { size = [0.22, 0.1, 0.001] m at = [-0.28, 2.29, 0.0025] m color = "#8f5030" }   # brick
+}
+
+fn t449_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.courtyard_table, id = "courtyard_table", at = [0, 0, 0] m, body = "static"),
+    instance(part.courtyard, id = "courtyard", at = [0, 0, 0] m, body = "static"),
+    instance(part.card_reader, id = "card_reader", at = [0.46, 0, 0.8185] m, body = "dynamic"),
+    instance(part.roll_box, id = "roll_box", at = [0.47, -1.11, 0.811] m, body = "dynamic"),
+    label = "garden café: courtyard service table",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T449 garden café"
+  value  = t449_scene()
+}
+
+# Outdoors around noon under the wisteria pergola: sun dappled through the leaves and beams, open sky light.
+light "sun" { kind = "distant"  intensity = 19  cct = 5400  aim_rpy_deg = [10, -62, 150] }
+light "sky" { kind = "dome"  intensity = 0.45  cct = 7000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

@@ -1,0 +1,20 @@
+# Started by jh-archive-boundary@<lineage>.path. Boundary scope: %i's run dir + every fast-lane prefix, full compare,
+# boundary recorded in INDEX; no slow sources. Shares the fast lane's lock (a running fast pass makes it wait).
+[Unit]
+Description=jane-hegemon: generation-boundary archive sync for %i
+After=network-online.target
+
+[Service]
+Type=oneshot
+# AWS_PROFILE / AWS_REGION for the account the fleet and archive run in: set them in %h/.config/jane-hegemon/aws.env
+EnvironmentFile=-%h/.config/jane-hegemon/aws.env
+Environment=JH_ARCHIVE_SCOPED=1
+# The newer (mtime) of the live checkout's script and the pinned copy next to the log: a fix is pinned at once
+# (install -m755 scripts/archive.sh /data/jane-hegemon/archive/bin/archive.sh) and the live checkout takes over when it pulls.
+ExecCondition=%h/.local/bin/jh-memok 16
+ExecStart=/bin/sh -c 'f=%h/src/jane-hegemon/scripts/archive.sh; p=/data/jane-hegemon/archive/bin/archive.sh; { [ -x "$$f" ] && ! [ "$$p" -nt "$$f" ]; } || f=$$p; exec "$$f" sync --reason boundary-%i --lineage %i'
+TimeoutStartSec=4h
+Nice=19
+CPUQuota=100%
+MemoryMax=4G
+# No IOSchedulingClass: it does nothing on the controller host; the read rate is capped by the fast lane's upload cap.

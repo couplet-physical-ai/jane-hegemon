@@ -1,0 +1,394 @@
+# GPU fleet
+
+The runbook for the AWS GPU boxes that run Jane's Isaac Sim lanes, and the fleet controller Hegemon
+owns (`fleet/`, `python -m fleet`; [usage](#the-controller-python-m-fleet), [shared GPUs](#shared-gpus),
+[smoke test](#smoke-test-2026-11-16)).
+
+**Fleet state changes hourly.** Quotas, capacity and the boxes running in an account change all the time;
+re-run the read-only inventory commands before acting. The rules, recipes and gotchas are durable.
+
+## The rules that never bend
+
+- **Never request an AWS quota increase.** Quota is a human decision (the operator/the lab lead). The controller packs
+  lanes onto the headroom that exists.
+- **Never start, stop, terminate or re-tag a box we did not launch.** Lifecycle changes only on instances the
+  controller launched and tagged (see [Ownership](#ownership-model)).
+- **GPUs are shared; never evict anyone.** Other tenants on a box are normal. We run lanes where they fit,
+  including as a guest on shared boxes, and stop only our own processes (see [Shared GPUs](#shared-gpus)).
+- **No GPU spend without an explicit go from the operator for that run, and never without `--max-usd`.**
+- **Never stop a box someone is working on**: an ssh user, a DCV viewer, another tenant's GPU util ≥ 10 % or
+  ≥ 2 vCPU. Stop our lanes instead and leave the box to them.
+- Every AWS call: `timeout 60 aws … --no-cli-pager --region <r>`. Every ssh:
+  `ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 <alias> 'timeout N …'`.
+- No pattern kills (`pkill -f`); kill by recorded PID or process group only.
+
+**Signal hygiene.** Every signal sent from repo code goes through `stage/safekill.py`: `safe_kill(pid, sig)` and
+`safe_killpg(pgid, sig)` refuse (log, return False, never raise) a pid ≤ 1 (0 is our own process group, -1 every
+process we own, 1 init), a pgid ≤ 1, our own process group and our own pid, and `alive(pid)` answers False for
+pid ≤ 1 (`os.kill(-1, 0)` "succeeds"). Code that cannot import it carries the same guard inline: the box-side
+scripts (`stage/lanes.py` STOP/PROBE, `fleet/health.py` STOP_LANES/PROBE), `sim/mujoco/batch.py` (its box bundle has
+no `stage/`), and the bash in the lane launcher and HYDRATE (`[[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -gt 1 ]` before every
+`kill`). Tests run one suite at a time under `setsid -w` in a memory-capped `systemd-run --user --scope`, and every
+test package installs `stage/testguard.py`, which makes any `os.kill`/`os.killpg` of pid ≤ 1 or our own group fail
+the test that made it. This is hardening only: the lineage that died at 20:21Z on Nov 17 was killed by earlyoom
+under memory pressure (several suites ran in parallel on the controller host), not by a stray signal.
+
+## CPU lanes and the controller host: keep it light (HARD RULE, the operator, Nov 16, 2026)
+
+The controller host runs every agent session (Hegemon, the overseer, the console and others). An OOM kill or
+CPU starvation there takes all of them down.
+
+- **Bulk CPU work runs on dedicated boxes**: MuJoCo lanes, parity batches, sweeps, DR and data generation go on CPU
+  spot boxes (c7i / c8g / c7a; on-demand only if spot is unavailable) launched through `python -m fleet` with the
+  usual owner tags, `exowatt:shutoff-at` and idle-sweep. CPU (Standard family) quota is separate from the G/P GPU
+  quotas; check it with `python -m fleet quota`. Never request a quota increase.
+- **On the controller host, only tiny things**: unit tests, small parity probes, builds. Cap them at **4 cores and 8 GB in
+  total** (`systemd-run --user --scope -p CPUQuota=400% -p MemoryMax=8G -- <cmd>`, or `nice -n 19` plus
+  `ulimit -v`), and keep them short.
+- **Check first**: before any local run, read `free -g` and the load (`nproc`, `uptime`); skip the run if available
+  memory is under 16 GB or the 1-minute load is above half the cores.
+- **Never** run a CPU lane pool, a parallel sweep or a heavy build on the controller host without those caps.
+
+MuJoCo lanes ([Backends](../concepts/backends.md)) are CPU lanes: the controller launches and tracks CPU boxes like GPU
+boxes (`--class cpu`), with the same ownership, tags, shutoff and idle-sweep: see [CPU boxes](#cpu-boxes-class-cpu).
+
+## Account, regions, images
+
+- **Credentials.** The controller runs with an AWS profile that has EC2 read and launch rights (`AWS_PROFILE`).
+  Lane boxes get an instance profile (`<instance-profile>`) that can write results to S3, and a region key pair
+  (`<key-pair>`).
+- **Network.** Lanes run in the default VPC of each region with a dedicated security group that allows SSH only from
+  the controller host.
+- **Regions.** us-east-1 is primary; us-east-2 and us-west-2 are overflow with copies of the lab AMI.
+- **The lab AMI.** Isaac Sim 6.1 (`/opt/IsaacSim`), Isaac Lab 3.0 / Sim 6.2 (`~/isaaclab3`), NVIDIA driver **R580**
+  and the gpubox-autooff agent. Images that ship driver R595 (for example the NVIDIA marketplace image) crash Isaac
+  Sim 5.1.
+
+## Quotas (vCPU)
+
+GPU lanes count against the G and P instance-family quotas (on-demand and spot are separate pools); CPU boxes count
+against the Standard family (on-demand `L-1216C47A`, spot `L-34B43A08`). Spot quotas count running and pending spot
+instances; stopped persistent spot instances do not count until started. Service Quotas can disagree with reality:
+trust the launch-time API error and the CloudWatch `AWS/Usage ResourceCount` metric.
+
+```bash
+# read-only: quota values
+for r in us-east-1 us-east-2 us-west-2 ap-northeast-1; do for q in L-DB2E81BA L-3819A6DF L-417A185B L-7212CCBC; do
+  timeout 60 aws service-quotas get-service-quota --no-cli-pager --region $r --service-code ec2 --quota-code $q \
+    --query '[Quota.QuotaCode,Quota.QuotaName,Quota.Value]' --output text | sed "s/^/$r\t/"; done; done
+# read-only: live G spot usage in us-east-1 (Class: G/OnDemand, G/Spot, P/OnDemand, P/Spot)
+timeout 60 aws cloudwatch get-metric-statistics --no-cli-pager --region us-east-1 --namespace AWS/Usage --metric-name ResourceCount \
+  --dimensions Name=Service,Value=EC2 Name=Type,Value=Resource Name=Resource,Value=vCPU Name=Class,Value=G/Spot \
+  --start-time $(date -u -d -15min +%FT%TZ) --end-time $(date -u +%FT%TZ) --period 300 --statistics Maximum --output text
+```
+
+## Inventory
+
+Other tenants' boxes share the account; the controller acts on none of them (see [Ownership](#ownership-model)).
+
+```bash
+# read-only inventory: the source of truth
+for r in us-east-1 us-east-2 us-west-2 ap-northeast-1; do
+ timeout 60 aws ec2 describe-instances --no-cli-pager --region $r \
+  --filters "Name=instance-type,Values=g4dn.*,g5.*,g6.*,g6e.*,gr6.*,g7.*,g7e.*,p4d.*,p5.*,p5e.*,p5en.*,p6-b200.*,p6-b300.*" \
+            "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+  --query 'Reservations[].Instances[].[Tags[?Key==`Name`]|[0].Value,InstanceId,InstanceType,State.Name,Placement.AvailabilityZone,InstanceLifecycle,Tags[?Key==`exowatt:shutoff-at`]|[0].Value,MetadataOptions.InstanceMetadataTags,PublicIpAddress]' \
+  --output text | sed "s/^/$r\t/"; done
+```
+
+## Instance types
+
+| type | vCPU | GPU |
+|---|---|---|
+| **g7.8xlarge** | 32 | 1× RTX PRO 4500 32 GB |
+| g7.4xlarge | 16 | 1× RTX PRO 4500 32 GB |
+| g7e.4xlarge | 16 | 1× RTX PRO 6000 96 GB |
+| g7e.12xlarge | 48 | 2× RTX PRO 6000 |
+| g6e.4xlarge | 16 | 1× L40S 48 GB |
+
+Spot costs a fraction of on-demand for these types: prefer spot. Stopped boxes still bill their EBS root volume.
+
+## Launching a box (mutating: needs the operator's go)
+
+Every box jane-hegemon launches carries:
+
+| requirement | how |
+|---|---|
+| `Name` | the ssh alias |
+| `owner`, `exowatt:owner` | `operator` / `operator@example.com` (or the real requester); never blank |
+| **`exowatt:shutoff-at`** | **Unix epoch seconds** (ISO strings are silently ignored), e.g. `$(( $(date +%s) + 12*3600 ))` |
+| **`exowatt:controller=jane-hegemon`** + `exowatt:lane-pool=<campaign>` | the only tags the controller ever acts on |
+| `purpose`, `exowatt:purpose`, `thread`, `Project` | e.g. `exowatt:purpose=jane-hegemon` |
+| IMDS | `--metadata-options 'HttpTokens=required,HttpEndpoint=enabled,InstanceMetadataTags=enabled'` |
+| volume and spot-request tags | `ResourceType=volume,…` and `ResourceType=spot-instances-request,…` |
+| instance profile | `--iam-instance-profile Name=<instance-profile>` |
+
+Lane box shape: spot **g7.8xlarge** from the lab AMI, the lane security group, the region key pair, us-east-1b
+(walk 1a, 1d, … on capacity errors), persistent spot with stop on interruption, no data volume. This is the lab's
+standard launch recipe with the eval-box changes. The lab lead's `box.sh launch` helper does not set IMDS tags or
+`exowatt:shutoff-at`: fine for the lab lead's throw-away boxes, wrong for ours.
+
+No launch template exists; the recommendation is one `jane-hegemon-isaac-lane` template per region, a
+human-approved create.
+
+Post-launch checklist:
+
+```bash
+timeout 600 aws ec2 wait instance-running --region $R --instance-ids $ID
+timeout 60 aws ec2 describe-instances --region $R --instance-ids $ID \
+  --query 'Reservations[0].Instances[0].[PublicIpAddress,MetadataOptions.InstanceMetadataTags]'
+# only if 'disabled':
+timeout 60 aws ec2 modify-instance-metadata-options --region $R --instance-id $ID --instance-metadata-tags enabled
+ssh -o BatchMode=yes -o ConnectTimeout=10 $ALIAS 'sudo -n timeout 20 gpubox-autooff --dry-run'   # MUST print source=tag
+ssh -o BatchMode=yes -o ConnectTimeout=10 $ALIAS 'nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total --format=csv,noheader'
+# then: stop the AMI's autostarted Isaac units (gotcha 7), hydrate EBS (box.sh setup, ~25 min)
+```
+
+## Start, stop, terminate (own boxes only)
+
+Ownership gate before any of these: the instance carries the controller's tag (or is named in an explicit
+allow-list from the operator) and is not on the deny-list.
+
+| action | command | notes |
+|---|---|---|
+| start | `timeout 60 aws ec2 start-instances --region $R --instance-ids $ID` | re-write `exowatt:shutoff-at` **first**; new public IP; persistent spot may return `IncorrectSpotRequestState` for ~20 s–5 min after a stop (retry every 10 s; not a capacity signal) |
+| extend | `timeout 60 aws ec2 create-tags --region $R --resources $ID --tags Key=exowatt:shutoff-at,Value=$(( $(date +%s) + 12*3600 ))` | must be a **new** value; re-tag every few hours for > 12 h jobs |
+| stop | `timeout 60 aws ec2 stop-instances --region $R --instance-ids $ID` | never a busy box; copy results off first |
+| terminate (on-demand / one-time spot) | `timeout 60 aws ec2 terminate-instances --region $R --instance-ids $ID` | volumes are deleted |
+| terminate persistent spot | `cancel-spot-instance-requests` **then** `terminate-instances` | otherwise AWS relaunches it |
+
+### gpubox-autooff: the 12 h cap
+
+Baked into the Isaac AMIs (`/usr/local/sbin/gpubox-autooff`, systemd timer every 60 s). Each minute it
+reads `exowatt:shutoff-at` from IMDS; deadline = min(tag, first time this value was seen + 12 h). With no
+usable tag (IMDS tags disabled, missing, ISO string, older than this boot) the deadline is boot + 12 h. At
+the deadline it powers off (EC2 stop, disk kept). **A box never runs more than 12 h past boot or its last
+re-tag.** It has stopped boxes mid-run when nobody re-tagged them.
+
+## Ownership model
+
+The core safety property of the fleet controller:
+
+- It acts **only** on instances that carry `exowatt:controller=jane-hegemon` **and** an
+  `exowatt:lane-pool=<campaign>` it created, recorded with the spot request id in a local state file
+  (`/data/jane-hegemon/fleet/state.json`); both the tag and the state file must match before any
+  mutation.
+- Hard deny-list, checked before every mutating call even if tags match: a configurable list of other teams'
+  box names (`config.DENY_NAME_GLOBS`), anything tagged `exowatt:app=gpuboxes` or `exowatt:gpubox-slot`, anything
+  in an autoscaling group, and any owner other than the controller's.
+- The operator's existing boxes are adopt-only, with the operator's explicit approval per box.
+- Guest-pool boxes (opt-in, [Shared GPUs](#shared-gpus)) are never mutated, even if a tag or record matched: the
+  guard refuses them before any other check. Only our own lane processes on them are managed.
+
+## The controller: `python -m fleet`
+
+Built 2026-11-16 in `fleet/` (Python 3 stdlib, shells out to the `aws` CLI and `ssh`; 93 unit tests with
+mocked AWS and ssh, plus the real on-box scripts run against a temp home, in CI). Full reference, file formats and the `status.json` schema the
+console reads: [`fleet/README.md`](https://github.com/couplet-physical-ai/jane-hegemon/blob/main/fleet/README.md).
+
+```bash
+cd ~/src/jane-hegemon
+python3 -m fleet audit             # every GPU instance in the 4 regions + "controller may touch: yes/no (why)"
+python3 -m fleet quota             # quota, used (describe + CloudWatch AWS/Usage), margin, headroom per region/class/market
+python3 -m fleet plan --lanes 8 --hours 6 [--campaign X] [--region us-east-2]… [--type g7e.4xlarge]…
+python3 -m fleet up --campaign X --lanes 8 --hours 6 --max-usd N --approve [--spot-type one-time]
+python3 -m fleet status [--json]   # also writes /data/jane-hegemon/fleet/status.json
+python3 -m fleet extend --hours 6 --campaign X
+python3 -m fleet down --campaign X [--terminate]
+python3 -m fleet idle-sweep        # cron every 5 min: stops own boxes idle ≥ 15 min
+python3 -m fleet gate --box i-…    # re-run the health gate
+python3 -m fleet lanes-stop --box i-… | --guest NAME   # stop OUR lane processes only
+```
+
+| property | how it holds |
+|---|---|
+| touches only its own boxes | a mutation needs a permit from `fleet/guard.py`, issued after a **fresh** describe shows `exowatt:controller=jane-hegemon`, a matching record (region, lane pool) in `/data/jane-hegemon/fleet/state.json`, and no deny-list hit (names, `exowatt:app=gpuboxes`, slot tags, ASG members, owner ≠ operator). The permit binds one op, one region and the exact ids. |
+| never asks for quota | `fleet/aws.py` runs only an allow-list of read ops plus 7 EC2 mutations; Service Quotas writes cannot be expressed |
+| never hangs | every AWS call `timeout 60 aws … --no-cli-pager` (waits ≤ 600 s); every ssh `BatchMode=yes ConnectTimeout=10` with a remote and a local timeout; SSO expiry stops the command with exit 3 |
+| stays inside budget | `up` needs `--approve` and `--max-usd`, refuses a plan over the cap, and skips any capacity fallback that would cross it |
+| no double launches | a pending launch is recorded before `run-instances` with a `ClientToken`; a lost reply is adopted on the next run by its `exowatt:launch-token` tag |
+| never evicts a tenant | `down`/`idle-sweep` never stop a box another tenant is working on: `down` stops our lanes and records `deferred`; a box ssh cannot verify needs `--unreachable-ok` |
+| never mutates a guest box | guest-pool names/ids are on the guard's deny path; only the read-only probe and stop-our-lanes run there |
+| leaves a trail | `mutations.jsonl`: every mutating call with ids, reason and result |
+
+Plan order: spare capacity on guest boxes (nothing started) → restart the campaign's own stopped boxes → spot g7.8xlarge → spot g7e.4xlarge, cheapest spot AZ
+first, us-east-1 → us-east-2 → us-west-2 (region AMI copies) → on-demand only with `--on-demand-ok`. Lanes per
+box = min(vCPU / 4, cap) when empty (g7e.4xlarge 4, g7.8xlarge 6); on a running box, what fits now. Headroom = quota − max(described, CloudWatch) − margin
+(32 vCPU in us-east-1); when a region has no headroom, plans go to the next region.
+
+## CPU boxes (`--class cpu`)
+
+MuJoCo lanes ([Backends](../concepts/backends.md)) run on CPU spot boxes launched by the controller, never on
+the controller host ([the HARD RULE](#cpu-lanes-and-the-controller-host-keep-it-light-hard-rule-the-operator-nov-16-2026)).
+Added 2026-11-16 (`fleet/cpu.py`); GPU behaviour is unchanged and a golden test pins GPU plan output byte for byte.
+
+```bash
+cd ~/src/jane-hegemon
+python3 -m fleet quota                                          # STD rows = Standard on-demand / spot
+python3 -m fleet plan --class cpu --lanes 32 --hours 4 [--region us-east-2] [--cpu-per-lane 2]
+python3 -m fleet up   --class cpu --campaign mj-1 --lanes 32 --hours 4 --max-usd N --approve [--spot-type one-time]
+python3 -m fleet status; python3 -m fleet extend --campaign mj-1 --hours 2; python3 -m fleet down --campaign mj-1
+```
+
+| item | CPU class |
+|---|---|
+| types, in ladder order | `c7i.8xlarge` (32 vCPU, 64 GiB), `c7a.8xlarge` (32, 64 GiB), `c7i.16xlarge` (64, 128 GiB), `c7a.16xlarge` (64, 128 GiB); x86_64, one AMI family. Prices come from the AWS Price List API (Linux). Graviton c8g needs an arm64 AMI per region and is not on the ladder yet. |
+| lanes | one MuJoCo lane per 2 vCPU (`--cpu-per-lane`): 16 per 8xlarge, 32 per 16xlarge. On a running box, what fits now: free vCPU and free RAM (2 GiB per lane, or our lanes' measured mean when larger; 4 GiB kept for the OS; another process tree's use reserved × 1.25), from the probe |
+| quota | Standard family: `L-1216C47A` (Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances), `L-34B43A08` (All Standard Spot Instance Requests); usage = max(described running Standard instances, CloudWatch `AWS/Usage` `Standard/OnDemand` / `Standard/Spot`); same per-region margin. `--class cpu` plans only on STD headroom. No increase is ever requested. |
+| AMI | plain Ubuntu 24.04 amd64, per region from the public SSM parameter `/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id`; the guard refuses any other AMI for a CPU type. Same key pair, SG, subnets and instance profile as the region's GPU boxes |
+| disk | 200 GB gp3 root at baseline, deleted on terminate (vs 1000 GB on GPU boxes) |
+| user-data | cloud-init installs the autooff guard first, then `python3-venv build-essential` (bounded `apt-get -y`); MuJoCo itself comes from the lane bootstrap. Nothing is limited (no ulimits, cgroup caps or rate limits) |
+| autooff | `jh-autooff.timer` (every 60 s) reads `exowatt:shutoff-at` from IMDS: deadline = min(tag, first sight of that value + 12 h); without a usable tag (IMDS tags off, missing, ISO string, older than this boot) boot + 12 h; at the deadline `systemctl poweroff`. IMDS instance-metadata tags are enabled at launch, as for GPU boxes ([gotcha 1](#gotchas)). `gpubox-autooff` is a symlink to it, so the gate, `status` and `extend` verify `source=tag` exactly as on GPU boxes |
+| gate | ssh, cloud-init finished, python3 + venv present, the timer active, `source=tag`. No GPU or driver check, no DCV or Isaac autostart handling (lab AMI only). Ready in ~46 s from launch in the smoke |
+| lifecycle | `status`, `idle-sweep`, `extend`, `down` treat CPU boxes like GPU boxes: same owner/controller/lane-pool tags (plus `exowatt:lane-class=cpu`), state file, guard and deny-list. `status` shows GPU util `-`. A CPU box is idle when none of our lanes or jobs run and no other tenant is active (ssh user, ≥ 2 vCPU of another process tree) |
+
+Smoke, 2026-11-16 23:25Z:
+
+| step | result |
+|---|---|
+| `up --class cpu --campaign jh-cpu-smoke --lanes 8 --hours 1 --max-usd N --region us-east-2 --spot-type one-time --approve` | plan: one spot c7i.8xlarge, 16 lanes; 2c returned `InsufficientInstanceCapacity`, launched `i-159d15045000c8e68` in **us-east-2a**; ssh 18 s, cloud-init done 44 s, **READY 46 s after launch** (`source=tag`, 63 GB RAM, 16 lanes fit) |
+| on the box | `systemctl list-timers jh-autooff.timer`: next run in 54 s, last 5 s ago, enabled; journal: `deadline=1794875129 source=tag action=none`; build-essential and python3-venv installed; no limits (`ulimit` unlimited) |
+| `status`, `extend --hours 1` | ready, GPU `-`, deadline from the tag; extend wrote a new epoch and the box read it back (`verified: true`) |
+| `down --campaign jh-cpu-smoke` | one-time spot → **terminated** 104 s after launch, root volume deleted, spot request closed |
+| autooff end to end | a second box (`i-3f0a897981a8fe845`, `--hours 0.05`) was ready in 45 s and then **powered off by its own timer** at the tag deadline: terminated, `Client.InstanceInitiatedShutdown` |
+
+## Shared GPUs
+
+Decision [D18](../decisions/index.md#d18-gpus-are-shared-we-need-cycles-not-exclusivity) (Nov 16, 2026, the operator):
+GPUs are shared, and co-tenancy is fine as long as our lanes still get cycles.
+
+- **Co-tenancy is normal.** Another user's GPU process, an ssh user or the lab AMI's DCV autologin desktop on a
+  box doesn't fail the health gate and doesn't block our lanes there. `status` lists them as `tenants`.
+- **Capacity, not exclusivity.** Lanes per box = what fits right now: ≤ 1 Isaac server per 4 free vCPU, 5 GB
+  GPU per lane (3–7 GB; a larger measured mean wins), the other tenant's measured use reserved × 1.25, 1.5 GB
+  headroom per GPU. Measured on every probe; `plan` counts it for running boxes.
+- **Throughput.** Each lane keeps a progress counter in `~/jane-lanes/<lane>/progress` (cumulative shifts or
+  episodes plus its `expected_per_h`). Every `status` / `idle-sweep` samples it: units/h over 15 min, ratio to
+  expected, and our share of the GPU's SM time.
+- **Starved** = our lanes below 50 % of their expected rate over 15 min. The controller then advises moving the
+  lanes the box isn't delivering to boxes with free capacity, or adding capacity (`status.json` `rebalance`). It
+  never evicts the other tenant.
+- **Guest boxes.** Shared boxes we don't own (another team's pool or box) can run our lanes when they
+  have spare capacity, if the operator lists them in the opt-in guest pool (`config.GUEST_POOL` or
+  `/data/jane-hegemon/fleet/guests.json`, empty by default). We ssh in, run our lanes under `~/jane-lanes/`, and
+  clean up only our own processes (`lanes-stop --guest`). A guest box is never started, stopped, terminated or
+  re-tagged.
+- **Stopping our own box while someone else works on it**: `down` doesn't stop it. It stops our lanes, leaves
+  the box running for them and records `deferred`. The box still auto-offs at its `exowatt:shutoff-at`.
+  `idle-sweep` stops a box only when nobody is working: none of our lanes, no active tenant, GPU util < 10 %.
+
+Not built yet: the lane runner that writes `~/jane-lanes/<lane>/{pid,progress}` and acts on `rebalance`. Until it
+exists, `rebalance` is advice in `status.json`.
+
+### The lab AMI's own autostart (Nov 16 finding)
+
+On every box the controller launches fresh from the lab AMI, the "other tenant" in status was the image itself, not a
+colleague: the image's desktop user's (`<ami-user>`) autostarted units (`isaac-lab-stream.service` = `kit isaacsim.exp.full.streaming.kit`, ~10
+cores and 3.3 GB of GPU at 47-89 % utilisation, plus `isaac-sim-page`/`isaac-sim-live`, system `isaac-real-page`) and the
+GDM autologin console session with its DCV agent (573 MB). The only "client" was the kit talking to itself on
+127.0.0.1:49100; `dcv list-connections console` showed no client. On our own boxes the gate now stops these units and turns
+them off for good (a drop-in `ConditionPathExists=!/etc/jh-autostart-off`; `systemctl mask` refuses unit files that live
+in `/etc/systemd/system` or `~/.config/systemd/user`), disables the GDM autologin and ends the autologin console session
+when no DCV client is connected. A unit with a real (non-loopback) client is left running. Co-tenancy (D18) still applies
+to real people on shared boxes.
+
+Nov 17 additions: the gate also stops and disables the display manager (`gdm`/`gdm3`; its greeter Xorg held a GPU
+context; lanes are headless) and sets the default target to `multi-user`, unless a DCV client is connected. `fleet
+status` (the `*/5` cron) re-runs the same cleanup on one of our GPU boxes when `<ami-user>` or `gdm` shows up on its GPU
+again (a persistent spot box that AWS restarts skips the gate), but only while none of our lanes or `ubuntu` processes
+run there and no Jane night is running on the controller. In tenant lists, the ssh user `ubuntu` is ours and `gdm` is the
+image (`config.SYSTEM_GPU_USERS`).
+
+## Smoke test, 2026-11-16
+
+The operator's go for one box, with a small dollar cap.
+
+| step | result |
+|---|---|
+| `plan --lanes 4 --hours 1` | one spot g7.8xlarge in us-east-2 (us-east-1 G headroom 0), 6 lanes |
+| `up --campaign smoke … --region us-east-2 --region us-west-2 --spot-type one-time --max-usd N` | `i-adf6bf95d9a1155ea` (`jh-smoke-1`), one-time spot **g7.8xlarge, us-east-2c**, first AZ tried; running 16 s after launch, ssh 68 s, gate passed at 90 s (`source=tag`, RTX PRO 4500, driver 580.178.04) |
+| `status` / `extend --hours 1` / `idle-sweep --dry-run` | `ready`, GPU 0 %, deadline from the tag; extend wrote a new epoch and the agent read it back; idle 0 min, left running |
+| `down --campaign smoke` | **refused**: a `<ami-user>` GPU process had appeared (finding below). After the gate fix and `gate --box`, `down` terminated it: terminate sent 3 min 47 s after launch |
+| `audit` after | every GPU instance in the account unchanged, **no state changes**; controller-tagged running set empty; spot request closed, root volume deleted; the mutation journal holds 3 calls, all on `i-adf6bf95d9a1155ea` |
+
+Wall time of the whole smoke: ~11 min (the box itself ran 3.8 min). Time to ready with the fixed gate (it now waits for boot to settle): ~3.5 min.
+
+Finding: about 2 minutes after boot the lab AMI autologins its desktop user into GDM and Amazon DCV attaches a
+console session; its `dcvagent` holds ~570 MiB of GPU as a compute process. Under the exclusive model `down`
+saw another user's GPU process and refused, and `94854d6` made the gate disable DCV. Since
+[D18](#shared-gpus) that desktop is just co-tenancy: the gate leaves DCV alone, the idle desktop costs ~0.7 GB of
+capacity, and it doesn't block a stop unless someone is viewing it.
+
+## The controller loop
+
+Every 60 s, every AWS call `timeout 60`, every ssh `BatchMode=yes ConnectTimeout=10`. Built today as
+one-shot commands (`status`, `extend`, `idle-sweep` from cron); not yet a daemon. Not built: the automatic
+keep-alive re-tag, EBS hydration and the smoke Isaac server in the gate, and spot-interruption rescheduling.
+
+1. **Inventory** controller-tagged instances and their spot requests; reconcile with the state file.
+2. **Headroom** per region and class = quota − live usage − a safety margin (32 vCPU in us-east-1). us-east-1
+   on-demand G reads over-limit → 0. Never plan beyond headroom; never file quota requests.
+3. **Plan** lanes wanted vs lanes that fit now (capacity, measured each tick; starved boxes rebalanced). Isaac
+   evals are CPU-bound: **≤ 1 Isaac server per 4 free vCPU**
+   (≤ 4 per 16 vCPU), 3–7 GB GPU each, staggered starts; for Jane **≤ 6 lanes per g7.8xlarge**; one GPU
+   per lane (Kit multi-GPU rendering changes the scene). Preference: restart own stopped boxes → spot
+   g7.8xlarge us-east-1b/1a/1d → spot g7e.4xlarge → us-east-2 / us-west-2 spot → on-demand where quota
+   allows. Never a region/market whose quota is 0.
+4. **Launch / start** only with an approved budget, `ClientToken=<campaign>-<slot>` for idempotency,
+   `exowatt:shutoff-at = min(now + 12 h, campaign end)`. Error classes: `InsufficientInstanceCapacity` →
+   next AZ/type; `MaxSpotInstanceCountExceeded` / `VcpuLimitExceeded` → stop trying that region/class this
+   tick; `IncorrectSpotRequestState` → retry 10 s for ≤ 5 min.
+5. **Health gate**: ssh reachable; `gpubox-autooff --dry-run` says `source=tag`; `nvidia-smi` shows the
+   expected GPU and driver R580; idle AMI autostart units stopped; co-tenants recorded, never a failure;
+   EBS hydrated; one smoke Isaac server comes up within 120 s.
+6. **Keep-alive**: while lanes have work and the campaign is open, write a new shutoff epoch every ~3 h and
+   re-verify.
+7. **Idle stop**: no work from anyone (no lane or controller job of ours, no active tenant, GPU util < 10 %) for
+   ≥ 15 min → pull results, stop or terminate. Another tenant working → stop our lanes, leave the box, record it.
+8. **Spot interruption**: the job runner polls IMDS `spot/instance-action` (2-min notice), checkpoints and
+   marks the lane lost; the controller reschedules those cells. Pair results only within one GPU class.
+9. **Teardown**: drain → pull → stop/terminate own boxes → verify the controller-tagged running set is
+   empty → report cost (Σ type-hours × price).
+
+Interfaces: `fleet plan --lanes N --until <epoch>` (read-only), `fleet up` (requires an `--approve`
+token), `fleet status` (JSON), `fleet extend <hours ≤ 12>`, `fleet down [--box id]`, `fleet audit` (every
+GPU instance in the account with owner and "controller may touch: yes/no").
+
+## Gotchas
+
+| # | gotcha | fix |
+|---|---|---|
+| 1 | IMDS instance-metadata tags disabled → autooff ignores `exowatt:shutoff-at`, stops at boot + 12 h | `modify-instance-metadata-options --instance-metadata-tags enabled`, then `--dry-run` must say `source=tag` |
+| 2 | the tag is an epoch with a 12 h cap per value; rewriting the same value does not extend | write a new epoch; after a long stop, re-tag before start |
+| 3 | quota errors are frequent (`MaxSpotInstanceCountExceeded`, `VcpuLimitExceeded`) | plan within headroom; treat the error as truth |
+| 4 | capacity (ICE) is the other wall; g7 is easier to get than g7e | walk AZs and types; pair results within one GPU class |
+| 5 | spot interruptions happen (`BidEvictedEvent`) | independent lanes, checkpoint to S3, boot hook |
+| 6 | NCCL 2.26.2 dies on 2-GPU g7e | `timeout 600 uv pip install -q --no-deps nvidia-nccl-cu12==2.27.7` |
+| 7 | the lab AMI autostarts its own Isaac services (they come back after stop/start) | on **our** boxes only, and only when each unit is provably idle (no client, no GPU use, nobody logged in): disable `isaac-real-page.service` and the image user's (`<ami-user>`) units. Unsure → leave it and count it against capacity. Never on boxes we don't own; docker left alone |
+| 8 | stopping a box someone is working on | don't: ssh user, DCV viewer, their GPU util ≥ 10 % or ≥ 2 vCPU → stop our lanes, leave the box, record `deferred` |
+| 9 | other people's boxes look like ours | the deny-list, the guest pool and the controller tag, every call |
+| 10 | Isaac evals are CPU-bound (7 servers on 16 vCPU → `camera wrist_l produced no image`) | ≤ 4 servers per 16 vCPU, staggered starts, one fresh server per counted episode |
+| 11 | cold EBS: the first Isaac start times out | pre-read `~/isaaclab3` and `~/.cache/ov` (~25 min) before counting anything |
+| 12 | Isaac Sim 5.1 crashes on R595 drivers | driver pin R580; never `apt upgrade` nvidia packages |
+| 13 | public IP changes on every start | resolve from `describe-instances` every time |
+| 14 | persistent spot start race | retry `IncorrectSpotRequestState` with backoff |
+| 15 | persistent spot terminate relaunches | cancel the spot request first |
+| 16 | shared GPU render lock `/tmp/yam-gpu-render.lock` | wiped by stop/reboot |
+| 17 | `pkill -f` killed a sibling worker (2026-10-26) | kill by recorded PID/process group only |
+| 18 | `ssh host 'setsid nohup … &'` can hang the client | `nohup setsid bash -c '…' >log 2>&1 </dev/null &` with a pidfile, or `ssh -f` |
+| 19 | secrets | the Jev key comes from a secret store, piped over ssh stdin into `/dev/shm` (mode 600) and deleted after sourcing; never argv, disk or git |
+| 20 | Service Quotas disagrees with reality | trust the launch-time error and CloudWatch usage |
+| 21 | SageMaker is a separate quota pool | not used here |
+| 22 | GPU acquisition is the long pole | provision in the first wave; assign a teardown owner |
+| 23 | ~2 min after boot the lab AMI autologins its desktop user into GDM and DCV's `dcvagent` takes ~570 MiB of GPU | co-tenancy, not an error ([Shared GPUs](#shared-gpus)): the gate leaves DCV alone, capacity reserves ~0.7 GB for it, and it blocks a stop only while someone is viewing the desktop |
+
+## Campaign budget (Nov 17)
+
+`python3 -m fleet budget --campaign C --max-usd N --why "..."` records a campaign's spend cap in the fleet state (with a
+`budget_log` row). The cap is what `up` plans against and what the console's Fleet view shows; it never starts or stops a
+box by itself. Note that the lineage's own `--max-usd` counts each shift's share of its box, not idle box hours
+(during Jane's nights between rehearsals): compare it with the Fleet view's campaign spend, not instead of it.
+
+Nights: the rehearsals run 2 × 84 shifts on the same boxes, so the fleet stays up during a night; between rehearsals it
+idles. Stopping and restarting boxes costs ~10 min of 44 lanes, so a mid-night downsize only pays when a
+night's idle stretch is long; measure it per night before changing this.

@@ -1,0 +1,17 @@
+{
+ "harness": "g0-jane-harness-seed",
+ "library": "/data/jane-hegemon/libs/jl-touch-21ad94f6",
+ "library_sha": "4e311201",
+ "night": null,
+ "from_lineage": 8,
+ "path": "override",
+ "touch": {
+  "dir": "/data/jane-hegemon/libs/jl-touch-21ad94f6",
+  "base": "/data/jane-hegemon/runs/lineage-8/seed-library",
+  "base_sha": "21ad94f6",
+  "library_sha": "4e311201",
+  "manifest": "/data/jane-hegemon/libs/jl-touch-21ad94f6.json",
+  "verified": true,
+  "reused": true
+ }
+}

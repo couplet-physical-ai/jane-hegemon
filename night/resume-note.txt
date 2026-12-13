@@ -1,0 +1,4 @@
+open: The night is not over yet: {minutes} minutes are left (it ends at {ends}), and you have {rehearsals} left tonight.
+last: Your last rehearsal came back with {wins} wins and {losses} losses.
+none: No rehearsal has finished tonight yet.
+close: Keep working on the failures from today's log that the library does not handle yet; rehearse again before you finish.

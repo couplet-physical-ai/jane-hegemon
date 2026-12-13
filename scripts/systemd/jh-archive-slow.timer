@@ -1,0 +1,10 @@
+[Unit]
+Description=jane-hegemon: archive slow lane every 6 hours
+
+[Timer]
+OnCalendar=00/6:40
+Persistent=true
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

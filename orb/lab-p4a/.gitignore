@@ -1,0 +1,8 @@
+# Orb build outputs. The MuJoCo station (build/mujoco/**, build/ir.json) is committed prebuilt (build/SOURCE.md,
+# pinned in sim/mujoco/scene.sha256) so a fresh clone runs without the Orb toolchain; everything else stays local.
+build/*
+!build/mujoco/
+!build/ir.json
+!build/SOURCE.md
+.orb/
+orb.state.json

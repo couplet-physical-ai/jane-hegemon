@@ -1,0 +1,28 @@
+# hard: reg + L2 path faults (latency tails to 1.5 s, ~1 s outage windows, 429 bursts) + supervisor-channel sensing
+# faults (frames handed to L1/L2: JPEG artefacts, mild blur, an occasional frozen frame; gripper sensors: noise + a
+# small bias). World-side / sensor-side perturbations only; nothing in robot or sim models. Seeded per cell from
+# sha256("<scenario>|<seed>"); floor/hook.py implements the keys. Frozen into the exam digest; never tuned on results.
+
+[l2.latency_ms]
+p50 = 120
+p95 = 210
+floor = 96
+tail_p = 0.08
+tail_ms = [400, 1500]
+
+[l2.outage]
+rate_per_min = 1.0
+dur_s = [0.8, 1.2]
+
+[l2.r429]
+rate_per_min = 0.5
+burst = [1, 3]
+
+[sense]
+jpeg_q = [35, 60]
+blur_px = [0.5, 1.2]
+freeze_p_per_s = 0.02
+freeze_s = [0.5, 1.5]
+grip_noise_mm = 0.6
+grip_bias_mm = 1.0
+effort_noise = 0.05

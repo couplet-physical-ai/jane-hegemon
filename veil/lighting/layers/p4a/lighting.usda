@@ -1,0 +1,44 @@
+#usda 1.0
+(
+    doc = """P4a lab lighting (veil.lighting, D54), over the dressed lab (veil.dressing). Render inputs only, on the lab's
+    own lights (the scan's single UFO high-bay over the benches, the vestibule wall light and the corridor panel through
+    the door; the scan shows no other source, so none is added). Intensity, colour temperature, exposure and size stay
+    the episode's: its light DR, light_change and light_flicker set or read them.
+
+    The three fixtures are white phosphor-converted LEDs at CRI ~80. Their light sits slightly above the blackbody
+    locus (Duv about +0.003, the ANSI C78.377 tolerance is +-0.006): a faint green-yellow tint that a camera white
+    balanced for the blackbody keeps. inputs:color multiplies the colour-temperature colour."""
+)
+
+over "World"
+{
+    over "Lab"
+    {
+        over "Lights"
+        {
+            over "highbay_1"
+            {
+                over "emitter"
+                {
+                    color3f inputs:color = (0.985, 1, 0.97)
+                }
+            }
+
+            over "vestibule_wall_light"
+            {
+                over "emitter"
+                {
+                    color3f inputs:color = (0.985, 1, 0.97)
+                }
+            }
+
+            over "corridor_panel"
+            {
+                over "emitter"
+                {
+                    color3f inputs:color = (0.985, 1, 0.97)
+                }
+            }
+        }
+    }
+}

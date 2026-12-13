@@ -1,0 +1,210 @@
+# T401 machine shop mill cell: the guard of a compact CNC mill in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored), its door sliding along the top of the guard on rails (closed over the
+# vise on the left, open over the fixed roof on the right), the blank tray on a side table to the left of the guard, the control pendant on
+# the right.
+#
+#   python3 -m tasks.kit.build T401        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "machineshop" {
+  floor = [8, 6] m
+  color = "#5d5a55"
+}
+
+# Steel machine stand (top 0.76) under the guard, a side table for the blank tray, the control pendant.
+part "mill_stand" {
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.3, 0.5, 0.03] m at = [0.42, 0, 0.625] m color = "#5b6770" }   # stand top
+  collision "box" { size = [0.3, 0.5, 0.03] m at = [0.42, 0, 0.625] m }
+  visual "box" { size = [0.28, 0.46, 0.61] m at = [0.42, 0, 0.305] m color = "#4a5660" }   # stand cabinet
+  collision "box" { size = [0.28, 0.46, 0.61] m at = [0.42, 0, 0.305] m }
+  visual "box" { size = [0.0006, 0.24, 0.3] m at = [0.279, 0, 0.32] m color = "#55626b" }   # cabinet door
+  visual "box" { size = [0.0008, 0.02, 0.08] m at = [0.278, 0.1, 0.35] m color = "#a8adb1" }   # cabinet handle
+  visual "box" { size = [0.24, 0.2, 0.03] m at = [0.45, 0.42, 0.745] m color = "#8e9499" }   # side table top
+  collision "box" { size = [0.24, 0.2, 0.03] m at = [0.45, 0.42, 0.745] m }
+  visual "box" { size = [0.03, 0.03, 0.73] m at = [0.345, 0.335, 0.365] m color = "#6f767c" }
+  collision "box" { size = [0.03, 0.03, 0.73] m at = [0.345, 0.335, 0.365] m }
+  visual "box" { size = [0.03, 0.03, 0.73] m at = [0.345, 0.505, 0.365] m color = "#6f767c" }
+  collision "box" { size = [0.03, 0.03, 0.73] m at = [0.345, 0.505, 0.365] m }
+  visual "box" { size = [0.03, 0.03, 0.73] m at = [0.555, 0.335, 0.365] m color = "#6f767c" }
+  collision "box" { size = [0.03, 0.03, 0.73] m at = [0.555, 0.335, 0.365] m }
+  visual "box" { size = [0.03, 0.03, 0.73] m at = [0.555, 0.505, 0.365] m color = "#6f767c" }
+  collision "box" { size = [0.03, 0.03, 0.73] m at = [0.555, 0.505, 0.365] m }
+  visual "box" { size = [0.13, 0.2, 0.004] m at = [0.43, 0.42, 0.762] m color = "#2b2d2f" }   # blank tray
+  collision "box" { size = [0.13, 0.2, 0.004] m at = [0.43, 0.42, 0.762] m }
+  visual "box" { size = [0.13, 0.005, 0.02] m at = [0.43, 0.3225, 0.774] m color = "#2b2d2f" }
+  collision "box" { size = [0.13, 0.005, 0.02] m at = [0.43, 0.3225, 0.774] m }
+  visual "box" { size = [0.005, 0.2, 0.02] m at = [0.3675, 0.42, 0.774] m color = "#2b2d2f" }
+  collision "box" { size = [0.005, 0.2, 0.02] m at = [0.3675, 0.42, 0.774] m }
+  visual "box" { size = [0.13, 0.005, 0.02] m at = [0.43, 0.5175, 0.774] m color = "#2b2d2f" }
+  collision "box" { size = [0.13, 0.005, 0.02] m at = [0.43, 0.5175, 0.774] m }
+  visual "box" { size = [0.005, 0.2, 0.02] m at = [0.4925, 0.42, 0.774] m color = "#2b2d2f" }
+  collision "box" { size = [0.005, 0.2, 0.02] m at = [0.4925, 0.42, 0.774] m }
+  visual "box" { size = [0.13, 0.005, 0.02] m at = [0.43, 0.46, 0.774] m color = "#2b2d2f" }
+  collision "box" { size = [0.13, 0.005, 0.02] m at = [0.43, 0.46, 0.774] m }
+  visual "box" { size = [0.03, 0.06, 0.04] m at = [0.4, 0.49, 0.784] m color = "#bfc3c6" }   # spare blanks
+  visual "box" { size = [0.03, 0.06, 0.04] m at = [0.442, 0.49, 0.784] m color = "#c7cbce" }
+  visual "box" { size = [0.0006, 0.05, 0.012] m at = [0.3644, 0.42, 0.776] m color = "#f2f2ec" }   # tray tag
+  visual "box" { size = [0.08, 0.3, 0.42] m at = [0.5, -0.56, 0.97] m color = "#3c4650" }   # pendant
+  collision "box" { size = [0.08, 0.3, 0.42] m at = [0.5, -0.56, 0.97] m }
+  visual "box" { size = [0.05, 0.05, 0.76] m at = [0.52, -0.56, 0.38] m color = "#3c4650" }   # pendant post
+  collision "box" { size = [0.05, 0.05, 0.76] m at = [0.52, -0.56, 0.38] m }
+  visual "box" { size = [0.0008, 0.22, 0.16] m at = [0.459, -0.56, 1.06] m color = "#0e1a26" }   # screen
+  visual "box" { size = [0.0006, 0.2, 0.14] m at = [0.4585, -0.56, 1.06] m color = "#1f4f7a" }   # screen content
+  visual "box" { size = [0.0006, 0.03, 0.012] m at = [0.4585, -0.63, 1.09] m color = "#d9e6f2" }
+  visual "box" { size = [0.0006, 0.03, 0.012] m at = [0.4585, -0.585, 1.06] m color = "#d9e6f2" }
+  visual "box" { size = [0.0006, 0.03, 0.012] m at = [0.4585, -0.54, 1.09] m color = "#d9e6f2" }
+  visual "box" { size = [0.0006, 0.03, 0.012] m at = [0.4585, -0.495, 1.06] m color = "#d9e6f2" }
+  visual "cylinder" { radius = 0.018 m length = 0.012 m at = [0.455, -0.48, 0.88] m rpy = [0, 90, 0] deg color = "#c62828" }   # e-stop button
+  visual "box" { size = [0.0008, 0.05, 0.05] m at = [0.459, -0.48, 0.88] m color = "#e0b321" }   # e-stop collar
+  visual "cylinder" { radius = 0.008 m length = 0.006 m at = [0.457, -0.64, 0.93] m rpy = [0, 90, 0] deg color = "#2d2d2d" }   # keys
+  visual "cylinder" { radius = 0.008 m length = 0.006 m at = [0.457, -0.615, 0.93] m rpy = [0, 90, 0] deg color = "#2d2d2d" }   # keys
+  visual "cylinder" { radius = 0.008 m length = 0.006 m at = [0.457, -0.59, 0.93] m rpy = [0, 90, 0] deg color = "#2d2d2d" }   # keys
+  visual "cylinder" { radius = 0.008 m length = 0.006 m at = [0.457, -0.565, 0.93] m rpy = [0, 90, 0] deg color = "#2d2d2d" }   # keys
+  visual "cylinder" { radius = 0.008 m length = 0.006 m at = [0.457, -0.54, 0.93] m rpy = [0, 90, 0] deg color = "#2d2d2d" }   # keys
+  visual "cylinder" { radius = 0.008 m length = 0.006 m at = [0.457, -0.515, 0.93] m rpy = [0, 90, 0] deg color = "#2d2d2d" }   # keys
+  visual "box" { size = [0.3, 0.2, 0.0006] m at = [0.55, -0.25, 0.0006] m color = "#e0b321" }   # floor marking
+}
+
+# The mill's guard: 10 mm steel walls (z 0.64-0.78) round the work area, a fixed roof over its right half,
+# C-channel rails with retaining lips along the front and back edges for the sliding door, end stops; the vise inside,
+# under the left half (the door closes over it and slides right, over the roof, to open).
+part "guard" {
+  mu_static = 0.18  mu_dynamic = 0.15  restitution = 0.05
+  visual "box" { size = [0.01, 0.43, 0.14] m at = [0.3, 0, 0.71] m color = "#d9dcd6" }
+  collision "box" { size = [0.01, 0.43, 0.14] m at = [0.3, 0, 0.71] m }
+  visual "box" { size = [0.01, 0.43, 0.14] m at = [0.54, 0, 0.71] m color = "#d9dcd6" }
+  collision "box" { size = [0.01, 0.43, 0.14] m at = [0.54, 0, 0.71] m }
+  visual "box" { size = [0.25, 0.01, 0.14] m at = [0.42, -0.215, 0.71] m color = "#d9dcd6" }
+  collision "box" { size = [0.25, 0.01, 0.14] m at = [0.42, -0.215, 0.71] m }
+  visual "box" { size = [0.25, 0.01, 0.14] m at = [0.42, 0.215, 0.71] m color = "#d9dcd6" }
+  collision "box" { size = [0.25, 0.01, 0.14] m at = [0.42, 0.215, 0.71] m }
+  visual "box" { size = [0.25, 0.21, 0.006] m at = [0.42, -0.105, 0.777] m color = "#c9ccc6" }   # fixed roof
+  collision "box" { size = [0.25, 0.21, 0.006] m at = [0.42, -0.105, 0.777] m }
+  visual "box" { size = [0.03, 0.47, 0.006] m at = [0.3, 0, 0.783] m color = "#9aa0a4" }   # rail
+  collision "box" { size = [0.03, 0.47, 0.006] m at = [0.3, 0, 0.783] m }
+  visual "box" { size = [0.006, 0.47, 0.016] m at = [0.288, 0, 0.794] m color = "#9aa0a4" }   # channel web
+  collision "box" { size = [0.006, 0.47, 0.016] m at = [0.288, 0, 0.794] m }
+  visual "box" { size = [0.024, 0.47, 0.005] m at = [0.297, 0, 0.7965] m color = "#9aa0a4" }   # retaining lip
+  collision "box" { size = [0.024, 0.47, 0.005] m at = [0.297, 0, 0.7965] m }
+  visual "box" { size = [0.03, 0.02, 0.012] m at = [0.3, -0.225, 0.792] m color = "#2b2b2b" }   # end stop
+  collision "box" { size = [0.03, 0.02, 0.012] m at = [0.3, -0.225, 0.792] m }
+  visual "box" { size = [0.03, 0.02, 0.012] m at = [0.3, 0.225, 0.792] m color = "#2b2b2b" }   # end stop
+  collision "box" { size = [0.03, 0.02, 0.012] m at = [0.3, 0.225, 0.792] m }
+  visual "box" { size = [0.03, 0.47, 0.006] m at = [0.54, 0, 0.783] m color = "#9aa0a4" }   # rail
+  collision "box" { size = [0.03, 0.47, 0.006] m at = [0.54, 0, 0.783] m }
+  visual "box" { size = [0.006, 0.47, 0.016] m at = [0.552, 0, 0.794] m color = "#9aa0a4" }   # channel web
+  collision "box" { size = [0.006, 0.47, 0.016] m at = [0.552, 0, 0.794] m }
+  visual "box" { size = [0.024, 0.47, 0.005] m at = [0.543, 0, 0.7965] m color = "#9aa0a4" }   # retaining lip
+  collision "box" { size = [0.024, 0.47, 0.005] m at = [0.543, 0, 0.7965] m }
+  visual "box" { size = [0.03, 0.02, 0.012] m at = [0.54, -0.225, 0.792] m color = "#2b2b2b" }   # end stop
+  collision "box" { size = [0.03, 0.02, 0.012] m at = [0.54, -0.225, 0.792] m }
+  visual "box" { size = [0.03, 0.02, 0.012] m at = [0.54, 0.225, 0.792] m color = "#2b2b2b" }   # end stop
+  collision "box" { size = [0.03, 0.02, 0.012] m at = [0.54, 0.225, 0.792] m }
+  visual "box" { size = [0.0008, 0.12, 0.05] m at = [0.294, -0.09, 0.72] m color = "#e0b321" }   # warning label
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [0.2936, -0.09, 0.73] m color = "#1d1d1d" }
+  visual "box" { size = [0.0008, 0.09, 0.04] m at = [0.294, 0.13, 0.7] m color = "#f2f2ec" }   # cell tag
+  visual "box" { size = [0.14, 0.1, 0.056] m at = [0.42, 0.105, 0.668] m color = "#3f5f86" }   # vise body
+  collision "box" { size = [0.14, 0.1, 0.056] m at = [0.42, 0.105, 0.668] m }
+  visual "box" { size = [0.1, 0.012, 0.004] m at = [0.42, 0.093, 0.698] m color = "#b4b8bb" }   # parallel
+  collision "box" { size = [0.1, 0.012, 0.004] m at = [0.42, 0.093, 0.698] m }
+  visual "box" { size = [0.1, 0.012, 0.004] m at = [0.42, 0.117, 0.698] m color = "#b4b8bb" }   # parallel
+  collision "box" { size = [0.1, 0.012, 0.004] m at = [0.42, 0.117, 0.698] m }
+  visual "box" { size = [0.1, 0.012, 0.012] m at = [0.42, 0.075, 0.702] m color = "#8f969b" }   # fixed jaw
+  collision "box" { size = [0.1, 0.012, 0.012] m at = [0.42, 0.075, 0.702] m }
+  visual "box" { size = [0.1, 0.012, 0.012] m at = [0.42, 0.135, 0.702] m color = "#8f969b" }   # moving jaw
+  collision "box" { size = [0.1, 0.012, 0.012] m at = [0.42, 0.135, 0.702] m }
+  visual "cylinder" { radius = 0.008 m length = 0.05 m at = [0.42, 0.18, 0.676] m rpy = [90, 0, 0] deg color = "#9aa0a4" }   # vise screw
+  visual "box" { size = [0.1, 0.012, 0.012] m at = [0.42, 0.203, 0.676] m color = "#2b2b2b" }   # vise handle
+  visual "cylinder" { radius = 0.012 m length = 0.06 m at = [0.42, -0.11, 0.745] m color = "#7d8287" }   # spindle nose (under the roof)
+  visual "cylinder" { radius = 0.005 m length = 0.4 m at = [0.64, 0.3, 0.98] m rpy = [0, -15, 0] deg color = "#2b2b2b" }   # work light gooseneck (visual only, behind the guard)
+  visual "box" { size = [0.07, 0.05, 0.03] m at = [0.62, 0.3, 1.19] m color = "#2b2b2b" }   # work light head
+  visual "box" { size = [0.2, 0.14, 0.0006] m at = [0.42, -0.1, 0.6403] m color = "#6b6e6a" }   # chips and coolant stain
+  visual "box" { size = [0.006, 0.002, 0.002] m at = [0.36, 0.03, 0.641] m rpy = [0, 0, 0] deg color = "#c7cbcf" }   # chips
+  visual "box" { size = [0.006, 0.002, 0.002] m at = [0.38, 0.041, 0.641] m rpy = [0, 0, 30] deg color = "#c7cbcf" }   # chips
+  visual "box" { size = [0.006, 0.002, 0.002] m at = [0.4, 0.052, 0.641] m rpy = [0, 0, 60] deg color = "#c7cbcf" }   # chips
+  visual "box" { size = [0.006, 0.002, 0.002] m at = [0.42, 0.03, 0.641] m rpy = [0, 0, 90] deg color = "#c7cbcf" }   # chips
+  visual "box" { size = [0.006, 0.002, 0.002] m at = [0.44, 0.041, 0.641] m rpy = [0, 0, 120] deg color = "#c7cbcf" }   # chips
+  visual "box" { size = [0.006, 0.002, 0.002] m at = [0.46, 0.052, 0.641] m rpy = [0, 0, 150] deg color = "#c7cbcf" }   # chips
+}
+
+# The guard's sliding door: a 6 mm grey-tinted polycarbonate panel in an aluminium frame, 250 x 220 mm, 0.7 kg,
+# a raised grip bar (210 x 25 x 25 mm) across each end.
+part "door" {
+  mass = 0.7 kg  com = [0, 0, 0.004] m  inertia = [0.002879, 0.003702, 0.006469, 0, 0, 0] kg*m2
+  mu_static = 0.18  mu_dynamic = 0.15  restitution = 0.05
+  visual "box" { size = [0.23, 0.2, 0.006] m at = [0, 0, 0] m color = "#4f5a63" }   # tinted panel
+  visual "box" { size = [0.01, 0.22, 0.007] m at = [-0.12, 0, 0.0005] m color = "#b9bec2" }   # frame
+  visual "box" { size = [0.01, 0.22, 0.007] m at = [0.12, 0, 0.0005] m color = "#b9bec2" }   # frame
+  visual "box" { size = [0.25, 0.01, 0.007] m at = [0, -0.105, 0.0005] m color = "#b9bec2" }
+  visual "box" { size = [0.21, 0.025, 0.025] m at = [0, -0.0975, 0.0155] m color = "#2b2f33" }   # grip bar
+  collision "box" { size = [0.21, 0.025, 0.025] m at = [0, -0.0975, 0.0155] m }
+  visual "box" { size = [0.25, 0.01, 0.007] m at = [0, 0.105, 0.0005] m color = "#b9bec2" }
+  visual "box" { size = [0.21, 0.025, 0.025] m at = [0, 0.0975, 0.0155] m color = "#2b2f33" }   # grip bar
+  collision "box" { size = [0.21, 0.025, 0.025] m at = [0, 0.0975, 0.0155] m }
+  visual "box" { size = [0.06, 0.04, 0.0006] m at = [0.05, 0.02, 0.0033] m color = "#e0b321" }   # warning sticker
+  collision "box" { size = [0.25, 0.22, 0.006] m at = [0, 0, 0] m }
+}
+
+# The blank: 6061 aluminium, saw-cut, 60 x 30 x 40 mm, 0.19 kg, an inked part number on one end.
+part "blank" {
+  mass = 0.19 kg  com = [0, 0, 0] m  inertia = [0.000040, 0.000082, 0.000071, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "box" { size = [0.06, 0.03, 0.04] m at = [0, 0, 0] m color = "#c5c9cc" }
+  visual "box" { size = [0.0006, 0.02, 0.008] m at = [0.0303, 0, 0.01] m color = "#1d3b6b" }   # inked part number
+  visual "box" { size = [0.04, 0.0004, 0.002] m at = [0, -0.0152, -0.012] m color = "#9da2a6" }   # saw marks
+  collision "box" { size = [0.06, 0.03, 0.04] m at = [0, 0, 0] m }
+}
+
+# Machine shop: block wall with a tool board, a lathe and a bandsaw beyond, a chip bin, an air line, a dim aisle.
+part "machine_shop" {
+  visual "box" { size = [0.05, 6, 3.6] m at = [2.1, 0, 1.8] m color = "#77756f" }   # painted block wall
+  visual "box" { size = [0.04, 1.2, 0.8] m at = [2.06, 0.6, 1.5] m color = "#a77e4f" }   # tool board
+  visual "box" { size = [0.03, 0.03, 0.18] m at = [2.03, 0.15, 1.55] m color = "#c62828" }
+  visual "box" { size = [0.03, 0.03, 0.18] m at = [2.03, 0.32, 1.6] m color = "#2b2b2b" }
+  visual "box" { size = [0.03, 0.03, 0.18] m at = [2.03, 0.49, 1.55] m color = "#9aa0a4" }
+  visual "box" { size = [0.03, 0.03, 0.18] m at = [2.03, 0.66, 1.6] m color = "#2b2b2b" }
+  visual "box" { size = [0.03, 0.03, 0.18] m at = [2.03, 0.83, 1.55] m color = "#e0b321" }
+  visual "box" { size = [0.03, 0.03, 0.18] m at = [2.03, 1, 1.6] m color = "#9aa0a4" }
+  visual "box" { size = [1.4, 0.55, 1.1] m at = [1.25, -1.4, 0.55] m color = "#4d6b52" }   # lathe
+  visual "box" { size = [1.4, 0.4, 0.25] m at = [1.25, -1.4, 1.22] m color = "#56765b" }
+  visual "box" { size = [0.5, 0.5, 1.6] m at = [1.4, 1.6, 0.8] m color = "#5b6b7c" }   # bandsaw
+  visual "box" { size = [0.45, 0.35, 0.5] m at = [-0.4, -0.95, 0.25] m color = "#3d4248" }   # chip bin
+  visual "cylinder" { radius = 0.006 m length = 2.5 m at = [1.9, -0.5, 1.9] m rpy = [90, 0, 0] deg color = "#2d6db3" }   # air line
+  visual "box" { size = [4, 4, 0.002] m at = [0.5, 0, 0.001] m color = "#5d5a55" }   # oily concrete floor
+  visual "box" { size = [0.7, 0.4, 0.0015] m at = [0.9, 0.6, 0.002] m rpy = [0, 0, 15] deg color = "#46433f" }   # oil stain
+}
+
+fn t401_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.mill_stand, id = "mill_stand", at = [0, 0, 0] m, body = "static"),
+    instance(part.guard, id = "guard", at = [0, 0, 0] m, body = "static"),
+    instance(part.machine_shop, id = "machine_shop", at = [0, 0, 0] m, body = "static"),
+    instance(part.door, id = "door", at = [0.42, 0.105, 0.789] m, body = "dynamic"),
+    instance(part.blank, id = "blank", at = [0.43, 0.38, 0.784] m, body = "dynamic"),
+    label = "mill cell: guard, vise, blank tray",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T401 mill cell"
+  value  = t401_scene()
+}
+
+# Mill cell: the shop lights over this cell are off; the pendant screen's blue-white glow, a 6000 K LED work light on a
+# magnetic gooseneck low over the guard (a hard, bright pool on the vise with a steep falloff), a dim warm aisle light.
+light "work_light" { kind = "disk"  at = [0.61, 0.3, 1.17] m  radius = 0.03 m  lumens = 380  cct = 6000  cone_deg = 45  cone_softness = 0.15  aim_rpy_deg = [-23, 22, 0] }
+light "pendant" { kind = "rect"  at = [0.455, -0.56, 1.06] m  size = [0.2, 0.14] m  lumens = 25  cct = 8000  aim_rpy_deg = [0, 90, 0] }
+light "aisle" { kind = "disk"  at = [-1.5, -1.5, 5] m  radius = 0.2 m  lumens = 2500  cct = 3200 }
+light "ambient" { kind = "dome"  intensity = 0.05  cct = 4000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

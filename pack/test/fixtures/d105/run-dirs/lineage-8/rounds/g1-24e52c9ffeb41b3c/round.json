@@ -1,0 +1,28 @@
+{
+ "cand": "g1-24e52c9ffeb41b3c",
+ "library_in": "/data/jane-hegemon/libs/jl-seed-083a1035-hybrid-rs",
+ "start_library": {
+  "choice": "hybrid-rs-2",
+  "library": "/data/jane-hegemon/libs/jl-seed-083a1035-hybrid-rs",
+  "library_sha": "f881c6c47fa3d3c6"
+ },
+ "library_outs": [
+  "/data/jane-hegemon/libs/rounds/lineage-8/g1-24e52c9ffeb41b3c",
+  "/data/jane-hegemon/libs/rounds/lineage-8/g1-24e52c9ffeb41b3c.n1"
+ ],
+ "done": true,
+ "nights": [
+  {
+   "shipped": false,
+   "rehearsal": {
+    "sha": "7d1dbd0eb811"
+   }
+  },
+  {
+   "shipped": true,
+   "rehearsal": {
+    "sha": "1ddc957a6d46"
+   }
+  }
+ ]
+}

@@ -1,0 +1,208 @@
+# T407 print room: a finishing table with a cutting mat in front of the bimanual OpenYAM bench (../../orb/anvil-openyam,
+# never re-authored); two boxes of business cards on the mat, the order tray on the left, the paper-recycling tub at its
+# front, a guillotine at the back right.
+#
+#   python3 -m tasks.kit.build T407        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "printroom" {
+  floor = [7, 6] m
+  color = "#6b6964"
+}
+
+# Finishing table (top 0.76, white laminate with a cutting mat) in front of the bench; a paper
+# guillotine at its far right, a paper drill, shrink-wrap rolls under it.
+part "finishing_table" {
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.745] m color = "#e6e4dd" }   # laminate top
+  collision "box" { size = [0.62, 1.4, 0.03] m at = [0.62, 0.05, 0.745] m }
+  visual "box" { size = [0.4, 0.45, 0.002] m at = [0.55, 0.02, 0.761] m color = "#2f5d4a" }   # cutting mat
+  visual "box" { size = [0.4, 0.0015, 0.0004] m at = [0.55, -0.2, 0.7622] m color = "#cfe3d6" }   # mat grid
+  visual "box" { size = [0.4, 0.0015, 0.0004] m at = [0.55, -0.15, 0.7622] m color = "#cfe3d6" }   # mat grid
+  visual "box" { size = [0.4, 0.0015, 0.0004] m at = [0.55, -0.1, 0.7622] m color = "#cfe3d6" }   # mat grid
+  visual "box" { size = [0.4, 0.0015, 0.0004] m at = [0.55, -0.05, 0.7622] m color = "#cfe3d6" }   # mat grid
+  visual "box" { size = [0.4, 0.0015, 0.0004] m at = [0.55, 0, 0.7622] m color = "#cfe3d6" }   # mat grid
+  visual "box" { size = [0.4, 0.0015, 0.0004] m at = [0.55, 0.05, 0.7622] m color = "#cfe3d6" }   # mat grid
+  visual "box" { size = [0.4, 0.0015, 0.0004] m at = [0.55, 0.1, 0.7622] m color = "#cfe3d6" }   # mat grid
+  visual "box" { size = [0.4, 0.0015, 0.0004] m at = [0.55, 0.15, 0.7622] m color = "#cfe3d6" }   # mat grid
+  visual "box" { size = [0.4, 0.0015, 0.0004] m at = [0.55, 0.2, 0.7622] m color = "#cfe3d6" }   # mat grid
+  visual "box" { size = [0.0015, 0.45, 0.0004] m at = [0.375, 0.02, 0.7622] m color = "#cfe3d6" }
+  visual "box" { size = [0.0015, 0.45, 0.0004] m at = [0.425, 0.02, 0.7622] m color = "#cfe3d6" }
+  visual "box" { size = [0.0015, 0.45, 0.0004] m at = [0.475, 0.02, 0.7622] m color = "#cfe3d6" }
+  visual "box" { size = [0.0015, 0.45, 0.0004] m at = [0.525, 0.02, 0.7622] m color = "#cfe3d6" }
+  visual "box" { size = [0.0015, 0.45, 0.0004] m at = [0.575, 0.02, 0.7622] m color = "#cfe3d6" }
+  visual "box" { size = [0.0015, 0.45, 0.0004] m at = [0.625, 0.02, 0.7622] m color = "#cfe3d6" }
+  visual "box" { size = [0.0015, 0.45, 0.0004] m at = [0.675, 0.02, 0.7622] m color = "#cfe3d6" }
+  visual "box" { size = [0.0015, 0.45, 0.0004] m at = [0.725, 0.02, 0.7622] m color = "#cfe3d6" }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.34, -0.62, 0.365] m color = "#9da1a4" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.34, -0.62, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.34, 0.72, 0.365] m color = "#9da1a4" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.34, 0.72, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.9, -0.62, 0.365] m color = "#9da1a4" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.9, -0.62, 0.365] m }
+  visual "box" { size = [0.05, 0.05, 0.73] m at = [0.9, 0.72, 0.365] m color = "#9da1a4" }
+  collision "box" { size = [0.05, 0.05, 0.73] m at = [0.9, 0.72, 0.365] m }
+  visual "box" { size = [0.3, 0.42, 0.1] m at = [0.8, -0.38, 0.81] m color = "#3d4d5c" }   # guillotine body
+  visual "box" { size = [0.3, 0.4, 0.02] m at = [0.8, -0.38, 0.87] m color = "#c9cbcd" }   # guillotine bed
+  visual "box" { size = [0.04, 0.42, 0.3] m at = [0.93, -0.38, 1.01] m color = "#3d4d5c" }   # back gauge column
+  visual "box" { size = [0.06, 0.06, 0.4] m at = [0.72, -0.62, 1.01] m color = "#c0392b" }   # blade lever
+  visual "box" { size = [0.24, 0.22, 0.03] m at = [0.8, -0.36, 0.895] m color = "#f4f3ee" }   # paper stack on the bed
+  visual "box" { size = [0.08, 0.05, 0.0006] m at = [0.62, 0.27, 0.7603] m rpy = [0, 0, 14] deg color = "#f6f5f0" }   # proof sheet
+  visual "box" { size = [0.03, 0.002, 0.0004] m at = [0.62, 0.28, 0.7608] m rpy = [0, 0, 14] deg color = "#2a5fa0" }
+  visual "box" { size = [0.14, 0.02, 0.012] m at = [0.7, 0.12, 0.766] m rpy = [0, 0, -30] deg color = "#d8d6cf" }   # bone folder
+  visual "box" { size = [0.2, 0.03, 0.002] m at = [0.62, -0.1, 0.763] m rpy = [0, 0, 5] deg color = "#b7babd" }   # steel rule
+}
+
+# Grey plastic order tray 260 x 200 x 40 mm with a job ticket clipped to its front, on the table's left.
+part "order_tray" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.26, 0.2, 0.004] m at = [0.4, 0.3, 0.762] m color = "#8a8f94" }
+  collision "box" { size = [0.26, 0.2, 0.004] m at = [0.4, 0.3, 0.762] m }
+  visual "box" { size = [0.26, 0.006, 0.04] m at = [0.4, 0.203, 0.784] m color = "#8a8f94" }
+  collision "box" { size = [0.26, 0.006, 0.04] m at = [0.4, 0.203, 0.784] m }
+  visual "box" { size = [0.006, 0.2, 0.04] m at = [0.273, 0.3, 0.784] m color = "#8a8f94" }
+  collision "box" { size = [0.006, 0.2, 0.04] m at = [0.273, 0.3, 0.784] m }
+  visual "box" { size = [0.26, 0.006, 0.04] m at = [0.4, 0.397, 0.784] m color = "#8a8f94" }
+  collision "box" { size = [0.26, 0.006, 0.04] m at = [0.4, 0.397, 0.784] m }
+  visual "box" { size = [0.006, 0.2, 0.04] m at = [0.527, 0.3, 0.784] m color = "#8a8f94" }
+  collision "box" { size = [0.006, 0.2, 0.04] m at = [0.527, 0.3, 0.784] m }
+  visual "box" { size = [0.0006, 0.09, 0.05] m at = [0.2695, 0.3, 0.799] m color = "#f7f4e8" }   # job ticket
+  visual "box" { size = [0.0004, 0.06, 0.003] m at = [0.269, 0.3, 0.814] m color = "#2e2e2e" }
+  visual "box" { size = [0.0004, 0.05, 0.003] m at = [0.269, 0.3, 0.806] m color = "#2e2e2e" }
+  visual "box" { size = [0.0004, 0.06, 0.003] m at = [0.269, 0.3, 0.798] m color = "#2e2e2e" }
+  visual "box" { size = [0.0004, 0.05, 0.003] m at = [0.269, 0.3, 0.79] m color = "#2e2e2e" }
+  visual "box" { size = [0.0004, 0.06, 0.003] m at = [0.269, 0.3, 0.782] m color = "#2e2e2e" }
+  visual "box" { size = [0.012, 0.03, 0.02] m at = [0.27, 0.33, 0.809] m color = "#1d1d1d" }   # clip
+}
+
+# Blue paper-recycling tub 300 x 220 x 120 mm on the table's left front, beside the tray.
+part "recycling_tub" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.3, 0.22, 0.004] m at = [0.3, 0.58, 0.762] m color = "#2c64a8" }
+  collision "box" { size = [0.3, 0.22, 0.004] m at = [0.3, 0.58, 0.762] m }
+  visual "box" { size = [0.3, 0.006, 0.12] m at = [0.3, 0.473, 0.824] m color = "#2c64a8" }
+  collision "box" { size = [0.3, 0.006, 0.12] m at = [0.3, 0.473, 0.824] m }
+  visual "box" { size = [0.006, 0.22, 0.12] m at = [0.153, 0.58, 0.824] m color = "#2c64a8" }
+  collision "box" { size = [0.006, 0.22, 0.12] m at = [0.153, 0.58, 0.824] m }
+  visual "box" { size = [0.3, 0.006, 0.12] m at = [0.3, 0.687, 0.824] m color = "#2c64a8" }
+  collision "box" { size = [0.3, 0.006, 0.12] m at = [0.3, 0.687, 0.824] m }
+  visual "box" { size = [0.006, 0.22, 0.12] m at = [0.447, 0.58, 0.824] m color = "#2c64a8" }
+  collision "box" { size = [0.006, 0.22, 0.12] m at = [0.447, 0.58, 0.824] m }
+  visual "box" { size = [0.0006, 0.1, 0.06] m at = [0.1497, 0.58, 0.834] m color = "#f2f2ee" }   # recycling sign
+  visual "box" { size = [0.0004, 0.04, 0.04] m at = [0.1493, 0.58, 0.834] m color = "#2e7d32" }
+  visual "box" { size = [0.12, 0.08, 0.004] m at = [0.33, 0.56, 0.766] m rpy = [0, 0, 20] deg color = "#f1efe8" }   # scrap sheets
+  visual "box" { size = [0.1, 0.07, 0.004] m at = [0.25, 0.61, 0.77] m rpy = [0, 0, -35] deg color = "#ece6d5" }
+}
+
+# Box 1 of the job: 500 business cards in a two-piece white box, 100 x 65 x 45 mm, 0.62 kg, navy band.
+part "cards_1" {
+  mass = 0.62 kg  com = [0, 0, 0] m  inertia = [0.000323, 0.000621, 0.000735, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "box" { size = [0.098, 0.063, 0.039] m at = [0, 0, -0.003] m color = "#f3f1ea" }   # box base
+  visual "box" { size = [0.1, 0.065, 0.022] m at = [0, 0, 0.0115] m color = "#f6f4ee" }   # lid
+  visual "box" { size = [0.1004, 0.018, 0.0226] m at = [0, 0, 0.0112] m color = "#1f3d6b" }   # printed band
+  visual "box" { size = [0.04, 0.03, 0.0006] m at = [0.025, 0, 0.0228] m color = "#ffffff" }   # sample card on the lid
+  visual "box" { size = [0.025, 0.003, 0.0004] m at = [0.025, 0.006, 0.0233] m color = "#1f3d6b" }
+  visual "box" { size = [0.02, 0.002, 0.0004] m at = [0.025, -0.002, 0.0233] m color = "#555555" }
+  visual "box" { size = [0.018, 0.012, 0.0006] m at = [-0.03, 0.012, 0.0228] m color = "#f2f2ee" }   # job sticker
+  visual "box" { size = [0.012, 0.002, 0.0004] m at = [-0.03, 0.012, 0.0233] m color = "#222222" }
+  collision "box" { size = [0.1, 0.065, 0.045] m at = [0, 0, 0] m }
+}
+
+# Box 2 of the job: 250 cards, a shallower box 100 x 65 x 28 mm, 0.34 kg, navy band.
+part "cards_2" {
+  mass = 0.34 kg  com = [0, 0, 0] m  inertia = [0.000142, 0.000306, 0.000403, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "box" { size = [0.098, 0.063, 0.022] m at = [0, 0, -0.003] m color = "#f3f1ea" }   # box base
+  visual "box" { size = [0.1, 0.065, 0.022] m at = [0, 0, 0.003] m color = "#f6f4ee" }   # lid
+  visual "box" { size = [0.1004, 0.018, 0.0226] m at = [0, 0, 0.0027] m color = "#1f3d6b" }   # printed band
+  visual "box" { size = [0.04, 0.03, 0.0006] m at = [0.025, 0, 0.0143] m color = "#ffffff" }   # sample card on the lid
+  visual "box" { size = [0.025, 0.003, 0.0004] m at = [0.025, 0.006, 0.0148] m color = "#1f3d6b" }
+  visual "box" { size = [0.02, 0.002, 0.0004] m at = [0.025, -0.002, 0.0148] m color = "#555555" }
+  visual "box" { size = [0.018, 0.012, 0.0006] m at = [-0.03, 0.012, 0.0143] m color = "#f2f2ee" }   # job sticker
+  visual "box" { size = [0.012, 0.002, 0.0004] m at = [-0.03, 0.012, 0.0148] m color = "#222222" }
+  collision "box" { size = [0.1, 0.065, 0.028] m at = [0, 0, 0] m }
+}
+
+# A bundle of offcut strips (another job's trim), rubber-banded, 120 x 50 x 20 mm, 0.12 kg (only in v:offcuts).
+part "offcuts" {
+  mass = 0.12 kg  com = [0, 0, 0] m  inertia = [0.000029, 0.000148, 0.000169, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.12, 0.011, 0.02] m at = [0, -0.019, 0] m color = "#f4f3ee" }
+  visual "box" { size = [0.116, 0.011, 0.02] m at = [0.002, -0.0065, 0] m color = "#e9e1c8" }
+  visual "box" { size = [0.12, 0.011, 0.02] m at = [0, 0.006, 0] m color = "#f4f3ee" }
+  visual "box" { size = [0.116, 0.011, 0.02] m at = [0.002, 0.0185, 0] m color = "#dfe8f0" }
+  visual "box" { size = [0.004, 0.052, 0.022] m at = [0.03, 0, 0] m color = "#c0392b" }   # rubber band
+  collision "box" { size = [0.12, 0.05, 0.02] m at = [0, 0, 0] m }
+}
+
+# Print room: a production printer and a stacker beyond, shelves of paper stock, a pin board with proofs.
+part "print_room" {
+  visual "box" { size = [0.03, 5, 3] m at = [1.75, 0, 1.5] m color = "#d9d6cf" }   # wall
+  visual "box" { size = [0.7, 1.2, 1.1] m at = [1.25, 0.9, 0.55] m color = "#e8e8e6" }   # production printer
+  visual "box" { size = [0.7, 0.4, 0.02] m at = [1.25, 0.9, 1.11] m color = "#2d2f31" }   # printer top panel
+  visual "box" { size = [0.012, 0.25, 0.15] m at = [0.894, 1.15, 0.9] m color = "#1b1b1b" }   # printer control screen
+  visual "box" { size = [0.012, 0.22, 0.12] m at = [0.893, 1.15, 0.9] m color = "#2b5d8a" }
+  visual "box" { size = [0.4, 0.5, 0.85] m at = [1.25, -0.1, 0.425] m color = "#dcdcd9" }   # stacker
+  visual "box" { size = [0.3, 0.32, 0.12] m at = [1.22, -0.1, 0.91] m color = "#f5f4ef" }   # printed stack
+  visual "box" { size = [0.4, 1.4, 0.02] m at = [1.55, -1.3, 0.5] m color = "#a8acaf" }   # stock shelf
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -1.85, 0.57] m color = "#f2f1ec" }   # paper reams
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -1.52, 0.57] m color = "#e9eef3" }   # paper reams
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -1.19, 0.57] m color = "#f6efe0" }   # paper reams
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -0.86, 0.57] m color = "#f2f1ec" }   # paper reams
+  visual "box" { size = [0.4, 1.4, 0.02] m at = [1.55, -1.3, 0.95] m color = "#a8acaf" }   # stock shelf
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -1.85, 1.02] m color = "#f2f1ec" }   # paper reams
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -1.52, 1.02] m color = "#e9eef3" }   # paper reams
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -1.19, 1.02] m color = "#f6efe0" }   # paper reams
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -0.86, 1.02] m color = "#f2f1ec" }   # paper reams
+  visual "box" { size = [0.4, 1.4, 0.02] m at = [1.55, -1.3, 1.4] m color = "#a8acaf" }   # stock shelf
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -1.85, 1.47] m color = "#f2f1ec" }   # paper reams
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -1.52, 1.47] m color = "#e9eef3" }   # paper reams
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -1.19, 1.47] m color = "#f6efe0" }   # paper reams
+  visual "box" { size = [0.3, 0.21, 0.12] m at = [1.55, -0.86, 1.47] m color = "#f2f1ec" }   # paper reams
+  visual "box" { size = [0.035, 0.8, 0.6] m at = [1.73, -0.2, 1.65] m color = "#b48a5a" }   # pin board
+  visual "box" { size = [0.037, 0.12, 0.17] m at = [1.728, -0.5, 1.68] m color = "#f4f4f0" }   # proofs
+  visual "box" { size = [0.037, 0.12, 0.17] m at = [1.728, -0.35, 1.64] m color = "#e7f0f7" }   # proofs
+  visual "box" { size = [0.037, 0.12, 0.17] m at = [1.728, -0.2, 1.68] m color = "#f7efe3" }   # proofs
+  visual "box" { size = [0.037, 0.12, 0.17] m at = [1.728, -0.05, 1.64] m color = "#f4f4f0" }   # proofs
+  visual "box" { size = [0.037, 0.12, 0.17] m at = [1.728, 0.1, 1.68] m color = "#eef3e6" }   # proofs
+  visual "box" { size = [3.6, 3.6, 0.002] m at = [0.3, 0.2, 0.001] m color = "#6b6964" }   # vinyl floor
+  visual "box" { size = [1.2, 0.3, 0.04] m at = [0.9, 0, 2.65] m color = "#f0f0ee" }   # LED panel
+}
+
+fn t407_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.finishing_table, id = "finishing_table", at = [0, 0, 0] m, body = "static"),
+    instance(part.order_tray, id = "order_tray", at = [0, 0, 0] m, body = "static"),
+    instance(part.recycling_tub, id = "recycling_tub", at = [0, 0, 0] m, body = "static"),
+    instance(part.print_room, id = "print_room", at = [0, 0, 0] m, body = "static"),
+    instance(part.cards_1, id = "cards_1", at = [0.44, -0.06, 0.7845] m, body = "dynamic"),
+    instance(part.cards_2, id = "cards_2", at = [0.53, 0.06, 0.776] m, body = "dynamic"),
+    instance(part.offcuts, id = "offcuts", at = [0.4, 0.3, 0.774] m, body = "dynamic"),
+    label = "print room: finishing table, order tray",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T407 print room"
+  value  = t407_scene()
+}
+
+# Print room: 5000 K LED panels (colour-matching light for proofs), bright and even overhead with a falloff toward the
+# walls, the printer's screen glow, and a 4000 K task lamp over the guillotine.
+light "panel_a" { kind = "rect"  at = [0.9, 0, 2.62] m  size = [1.15, 0.28] m  lumens = 3200  cct = 5000 }
+light "panel_b" { kind = "rect"  at = [0.9, -1.6, 2.62] m  size = [1.15, 0.28] m  lumens = 2400  cct = 5000 }
+light "task" { kind = "disk"  at = [0.8, -0.38, 1.35] m  radius = 0.05 m  lumens = 300  cct = 4000  cone_deg = 50  cone_softness = 0.25 }
+light "screen" { kind = "rect"  at = [0.885, 1.15, 0.9] m  size = [0.22, 0.12] m  lumens = 8  cct = 7500  aim_rpy_deg = [0, 90, 0] }
+light "ambient" { kind = "dome"  intensity = 0.12  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

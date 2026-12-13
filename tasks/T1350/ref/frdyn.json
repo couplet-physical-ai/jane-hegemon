@@ -1,0 +1,19 @@
+{
+ "name": "FR-dyn/R1",
+ "frozen": "2026-12-02 jh-l13-dynexam (L13 build B5): frozen by this manifest's digests; any change is a new reference with a new name (ladder.md 4)",
+ "what": "the frozen classical reference for R1 (P-7: run per tick through the same hook and ABI as the candidate): the trap planner of the frozen object with ladder.md 4's modest settings: tracker only (the public nominal), a gravity-only fit (no rolling-resistance deceleration: acceleration prior sigma_a 1e-4), a short fit window (0.1 s), no give-way stroke (a rigid stop: d_cush 5 mm), a fixed latency offset (10 ms whatever the cell's latency). Not Jane's code and never in her library (P-6).",
+ "tracker": "nominal",
+ "override": {
+  "sigma_a": 0.0001,
+  "window_s": 0.1,
+  "d_cush": 0.005,
+  "action_latency_s": 0.01
+ },
+ "object": "ref/jldyn_rs.abi3.so",
+ "object_sha256": "852455026ba047526ef533c4830740e43ca00013fc00ff4bbb582b102d54626a",
+ "module": "jldyn_rs",
+ "kind": "trap",
+ "reports": "rust:trap@0.4",
+ "built_from": "dyn-reflex 3231bb0 (jl-dyn-py; cargo zigbuild --release --offline, x86_64-unknown-linux-gnu.2.28, the floor's staged toolchain rust-989d3b5662b6: scratch/jh-l13-dyn/xeng5/build_x86.sh; rebuilt bit-identical from the clean worktree reflex3/wt-repro, build_x86_repro.sh)",
+ "knobs": "ref/trap04_knobs.json"
+}

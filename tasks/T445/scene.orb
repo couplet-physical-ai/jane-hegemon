@@ -1,0 +1,238 @@
+# T445 vacation-rental kitchen island in front of the bimanual OpenYAM bench (../../orb/anvil-openyam, never
+# re-authored); a Bluetooth speaker on the island's runner, its charging cradle on a low cart to the left; in v:stacked a box
+# of tea sits on top of the speaker.
+#
+#   python3 -m tasks.kit.build T445        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "rental_kitchen" {
+  floor = [9, 7] m
+  color = "#b08a5e"
+}
+
+# Vacation-rental kitchen counter: a butcher-block island top with a linen runner in front of the robot, a low rolling
+# cart to the left holding the speaker's charging cradle, a fruit bowl, a coffee press, a cutting board, a phone charger,
+# a welcome note, a stack of mail.
+part "kitchen_counter" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m color = "#d9d2c2" }   # linen runner
+  collision "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m }
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.44, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.35, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.26, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.17, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, -0.08, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.01, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.1, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.19, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.28, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.46, 0.003, 0.0006] m at = [0.56, 0.37, 0.7863] m color = "#c4bba8" }   # runner weave stripe
+  visual "box" { size = [0.5, 0.94, 0.04] m at = [0.56, -0.02, 0.76] m color = "#b98a5a" }   # butcher-block island top
+  collision "box" { size = [0.5, 0.94, 0.04] m at = [0.56, -0.02, 0.76] m }
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, -0.48, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, -0.4, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, -0.32, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, -0.24, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, -0.16, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, -0.08, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, 0, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, 0.08, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, 0.16, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, 0.24, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, 0.32, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.5, 0.003, 0.0008] m at = [0.56, 0.4, 0.7404] m color = "#9a7046" }   # block strips (edge)
+  visual "box" { size = [0.46, 0.9, 0.74] m at = [0.56, -0.02, 0.37] m color = "#3f5a6b" }   # painted island cabinet
+  collision "box" { size = [0.46, 0.9, 0.74] m at = [0.56, -0.02, 0.37] m }
+  visual "box" { size = [0.0008, 0.26, 0.6] m at = [0.3296, -0.32, 0.4] m color = "#36505f" }   # cabinet door
+  visual "box" { size = [0.0015, 0.1, 0.012] m at = [0.329, -0.32, 0.62] m color = "#c9a76b" }   # brass pull
+  visual "box" { size = [0.0008, 0.26, 0.6] m at = [0.3296, -0.02, 0.4] m color = "#36505f" }   # cabinet door
+  visual "box" { size = [0.0015, 0.1, 0.012] m at = [0.329, -0.02, 0.62] m color = "#c9a76b" }   # brass pull
+  visual "box" { size = [0.0008, 0.26, 0.6] m at = [0.3296, 0.28, 0.4] m color = "#36505f" }   # cabinet door
+  visual "box" { size = [0.0015, 0.1, 0.012] m at = [0.329, 0.28, 0.62] m color = "#c9a76b" }   # brass pull
+  visual "cylinder" { radius = 0.13 m length = 0.06 m at = [0.7, 0.18, 0.816] m color = "#e8e5dc" }   # ceramic fruit bowl
+  visual "cylinder" { radius = 0.035 m length = 0.05 m at = [0.66, 0.15, 0.861] m color = "#e3b81f" }   # fruit
+  visual "cylinder" { radius = 0.035 m length = 0.05 m at = [0.7, 0.15, 0.861] m color = "#c0392b" }   # fruit
+  visual "cylinder" { radius = 0.035 m length = 0.05 m at = [0.74, 0.15, 0.861] m color = "#e07a1f" }   # fruit
+  visual "cylinder" { radius = 0.035 m length = 0.05 m at = [0.66, 0.19, 0.861] m color = "#6b8f3a" }   # fruit
+  visual "cylinder" { radius = 0.035 m length = 0.05 m at = [0.7, 0.19, 0.861] m color = "#c0392b" }   # fruit
+  visual "cylinder" { radius = 0.05 m length = 0.2 m at = [0.76, -0.12, 0.886] m color = "#dfe8ee" }   # coffee press glass
+  visual "cylinder" { radius = 0.052 m length = 0.02 m at = [0.76, -0.12, 0.996] m color = "#2a2b2e" }   # press lid
+  visual "box" { size = [0.36, 0.22, 0.02] m at = [0.7, -0.38, 0.796] m rpy = [0, 0, 6] deg color = "#c9a26a" }   # cutting board
+  visual "box" { size = [0.1, 0.05, 0.002] m at = [0.62, -0.36, 0.807] m color = "#c0392b" }   # half a tomato
+  visual "box" { size = [0.05, 0.05, 0.03] m at = [0.8, 0.4, 0.801] m color = "#f2f2ee" }   # phone charger
+  visual "box" { size = [0.15, 0.1, 0.002] m at = [0.64, 0.38, 0.787] m rpy = [0, 0, -14] deg color = "#f4f2ea" }   # welcome note card
+  visual "box" { size = [0.22, 0.12, 0.012] m at = [0.76, -0.5, 0.792] m rpy = [0, 0, 10] deg color = "#e8e5dc" }   # stack of mail
+  visual "box" { size = [0.0006, 0.12, 0.0006] m at = [0.3215, -0.1, 0.7773] m color = "#f2f2ee" }
+  visual "box" { size = [0.00048, 0.0084, 0.0004] m at = [0.32146, -0.07, 0.7778] m color = "#2a2a2a" }
+  visual "box" { size = [0.00039, 0.0054, 0.0004] m at = [0.32146, -0.103, 0.7778] m color = "#2a2a2a" }
+  visual "box" { size = [0.00011, 0.0054, 0.0004] m at = [0.3217, -0.103, 0.7778] m color = "#2a2a2a" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32147, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32149, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32151, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32153, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32155, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32156, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32158, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.3216, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32162, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0015, 0.0264, 0.0004] m at = [0.32164, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.0264, 0.0004] m at = [0.32165, -0.1432, 0.7778] m color = "#151515" }
+  visual "box" { size = [0.34, 0.46, 0.012] m at = [0.48, 0.42, 0.774] m color = "#c9cdd0" }   # cart top shelf
+  collision "box" { size = [0.34, 0.46, 0.012] m at = [0.48, 0.42, 0.774] m }
+  visual "box" { size = [0.02, 0.02, 0.78] m at = [0.32, 0.2, 0.39] m color = "#9aa0a4" }   # cart post
+  collision "box" { size = [0.02, 0.02, 0.78] m at = [0.32, 0.2, 0.39] m }
+  visual "box" { size = [0.02, 0.02, 0.78] m at = [0.32, 0.64, 0.39] m color = "#9aa0a4" }   # cart post
+  collision "box" { size = [0.02, 0.02, 0.78] m at = [0.32, 0.64, 0.39] m }
+  visual "box" { size = [0.02, 0.02, 0.78] m at = [0.64, 0.2, 0.39] m color = "#9aa0a4" }   # cart post
+  collision "box" { size = [0.02, 0.02, 0.78] m at = [0.64, 0.2, 0.39] m }
+  visual "box" { size = [0.02, 0.02, 0.78] m at = [0.64, 0.64, 0.39] m color = "#9aa0a4" }   # cart post
+  collision "box" { size = [0.02, 0.02, 0.78] m at = [0.64, 0.64, 0.39] m }
+  visual "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m color = "#2a2b2e" }   # charging cradle floor
+  collision "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m }
+  visual "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.223, 0.809] m color = "#3a3d40" }   # cradle side
+  collision "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.223, 0.809] m }
+  visual "box" { size = [0.006, 0.22, 0.05] m at = [0.293, 0.33, 0.809] m color = "#3a3d40" }   # cradle end
+  collision "box" { size = [0.006, 0.22, 0.05] m at = [0.293, 0.33, 0.809] m }
+  visual "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.437, 0.809] m color = "#3a3d40" }   # cradle side
+  collision "box" { size = [0.3, 0.006, 0.05] m at = [0.44, 0.437, 0.809] m }
+  visual "box" { size = [0.006, 0.22, 0.05] m at = [0.587, 0.33, 0.809] m color = "#3a3d40" }   # cradle end
+  collision "box" { size = [0.006, 0.22, 0.05] m at = [0.587, 0.33, 0.809] m }
+  visual "box" { size = [0.04, 0.03, 0.003] m at = [0.54, 0.33, 0.7855] m color = "#c8a640" }   # charging pins
+  visual "box" { size = [0.12, 0.08, 0.06] m at = [0.62, 0.32, 0.81] m color = "#e8e5dc" }   # cookbook stack / bread crock
+  visual "box" { size = [0.12, 0.08, 0.06] m at = [0.62, 0.46, 0.81] m color = "#b5653a" }   # cookbook stack / bread crock
+}
+
+# Portable Bluetooth speaker, sage fabric cover with a black rubber top band and buttons, a strap loop, 100 x 75 x 65
+# mm, 0.45 kg.
+part "speaker" {
+  mass = 0.45 kg  com = [0, 0, 0] m  inertia = [0.000369, 0.000533, 0.000586, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.1, 0.075, 0.065] m at = [0, 0, 0] m color = "#4a5a52" }   # fabric-covered speaker (sage)
+  visual "box" { size = [0.098, 0.0006, 0.05525] m at = [0, -0.0378, 0] m color = "#56665e" }   # speaker cloth face
+  visual "box" { size = [0.1008, 0.0758, 0.0078] m at = [0, 0, 0.0286] m color = "#2a2b2e" }   # rubber top band
+  visual "cylinder" { radius = 0.005 m length = 0.0015 m at = [-0.03, 0, 0.0333] m color = "#c9cdd0" }   # buttons
+  visual "cylinder" { radius = 0.005 m length = 0.0015 m at = [-0.01, 0, 0.0333] m color = "#c9cdd0" }   # buttons
+  visual "cylinder" { radius = 0.005 m length = 0.0015 m at = [0.01, 0, 0.0333] m color = "#c9cdd0" }   # buttons
+  visual "cylinder" { radius = 0.005 m length = 0.0015 m at = [0.03, 0, 0.0333] m color = "#c9cdd0" }   # buttons
+  visual "box" { size = [0.04, 0.0006, 0.008] m at = [0, 0.0378, -0.0195] m color = "#2a2b2e" }   # strap loop
+  collision "box" { size = [0.1, 0.075, 0.065] m at = [0, 0, 0] m }
+}
+
+# Box of tea bags, green with a cream front panel, 80 x 60 x 50 mm, 0.12 kg (only in v:stacked: set down on top of the
+# speaker).
+part "tea_box" {
+  mass = 0.12 kg  com = [0, 0, 0] m  inertia = [0.000061, 0.000089, 0.000100, 0, 0, 0] kg*m2
+  mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
+  visual "box" { size = [0.08, 0.06, 0.05] m at = [0, 0, 0] m color = "#2e6b3a" }   # tea box (green)
+  visual "box" { size = [0.064, 0.0006, 0.0225] m at = [0, -0.0303, 0.0025] m color = "#e8d9a0" }   # front panel
+  visual "box" { size = [0.04, 0.0004, 0.005] m at = [0, -0.0307, 0.006] m color = "#5a1e2a" }   # brand
+  visual "box" { size = [0.056, 0.024, 0.0006] m at = [0, 0, 0.0253] m color = "#c8a640" }   # lid panel
+  collision "box" { size = [0.08, 0.06, 0.05] m at = [0, 0, 0] m }
+}
+
+# Vacation-rental kitchen and living room: white shaker cabinets with a subway-tile backsplash, a range with a hood,
+# a window over the sink with the morning sun, open shelves of dishes, a dining table, a sofa and rug beyond, oak floor.
+part "rental_kitchen" {
+  visual "box" { size = [0.03, 7, 2.7] m at = [2.3, 0, 1.35] m color = "#ece9e1" }   # painted wall
+  visual "box" { size = [0.6, 3.4, 0.9] m at = [2, 0.6, 0.45] m color = "#f2f2ee" }   # white shaker base cabinets
+  visual "box" { size = [0.62, 3.42, 0.03] m at = [2, 0.6, 0.915] m color = "#d8d4c8" }   # quartz counter
+  visual "box" { size = [0.02, 3.4, 0.5] m at = [2.28, 0.6, 1.18] m color = "#f4f4f0" }   # subway tile backsplash
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 0.95] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 0.98] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.01] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.04] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.07] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.1] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.13] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.16] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.19] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.22] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.25] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.28] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.31] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.34] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.37] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.003, 3.4, 0.002] m at = [2.268, 0.6, 1.4] m color = "#d8d8d2" }   # tile grout line
+  visual "box" { size = [0.7, 0.76, 0.9] m at = [2, -1.6, 0.45] m color = "#9aa0a4" }   # range
+  visual "box" { size = [0.5, 0.8, 0.4] m at = [2.05, -1.6, 1.85] m color = "#c9cdd0" }   # range hood
+  visual "box" { size = [0.02, 1.2, 0.9] m at = [2.28, 1.2, 1.65] m color = "#dfe8ee" }   # window over the sink
+  visual "box" { size = [0.3, 2, 0.03] m at = [2.15, -0.2, 1.65] m color = "#c9a26a" }   # open shelf
+  visual "cylinder" { radius = 0.1 m length = 0.02 m at = [2.15, -1, 1.68] m color = "#f2f2ee" }   # plates
+  visual "cylinder" { radius = 0.1 m length = 0.02 m at = [2.15, -0.78, 1.7] m color = "#f2f2ee" }   # plates
+  visual "cylinder" { radius = 0.1 m length = 0.02 m at = [2.15, -0.56, 1.72] m color = "#f2f2ee" }   # plates
+  visual "cylinder" { radius = 0.1 m length = 0.02 m at = [2.15, -0.34, 1.68] m color = "#f2f2ee" }   # plates
+  visual "cylinder" { radius = 0.1 m length = 0.02 m at = [2.15, -0.12, 1.7] m color = "#f2f2ee" }   # plates
+  visual "cylinder" { radius = 0.1 m length = 0.02 m at = [2.15, 0.1, 1.72] m color = "#f2f2ee" }   # plates
+  visual "cylinder" { radius = 0.1 m length = 0.02 m at = [2.15, 0.32, 1.68] m color = "#f2f2ee" }   # plates
+  visual "cylinder" { radius = 0.1 m length = 0.02 m at = [2.15, 0.54, 1.7] m color = "#f2f2ee" }   # plates
+  visual "box" { size = [0.9, 1.6, 0.04] m at = [-0.6, -2.2, 0.75] m color = "#8a6a48" }   # dining table
+  visual "box" { size = [0.9, 2, 0.8] m at = [-1.4, 2.2, 0.4] m color = "#7f8f8a" }   # sofa
+  visual "box" { size = [2, 2.6, 0.005] m at = [-0.8, 2.2, 0.003] m color = "#c9b08a" }   # rug
+  visual "box" { size = [7, 7, 0.002] m at = [0.3, 0, 0.001] m color = "#b08a5e" }   # oak floor
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -3.4, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -3.17, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -2.94, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -2.71, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -2.48, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -2.25, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -2.02, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -1.79, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -1.56, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -1.33, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -1.1, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -0.87, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -0.64, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -0.41, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, -0.18, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 0.05, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 0.28, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 0.51, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 0.74, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 0.97, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 1.2, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 1.43, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 1.66, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 1.89, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 2.12, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 2.35, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 2.58, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 2.81, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 3.04, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [7, 0.004, 0.0008] m at = [0.3, 3.27, 0.0025] m color = "#94704a" }   # floor board joint
+  visual "box" { size = [4, 0.03, 2.7] m at = [0.3, -3.45, 1.35] m color = "#ece9e1" }   # side wall
+  visual "box" { size = [4, 0.03, 2.7] m at = [0.3, 3.45, 1.35] m color = "#ece9e1" }   # side wall
+}
+
+fn t445_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.kitchen_counter, id = "kitchen_counter", at = [0, 0, 0] m, body = "static"),
+    instance(part.rental_kitchen, id = "rental_kitchen", at = [0, 0, 0] m, body = "static"),
+    instance(part.speaker, id = "speaker", at = [0.46, 0, 0.8185] m, body = "dynamic"),
+    instance(part.tea_box, id = "tea_box", at = [0.47, -1.11, 0.811] m, body = "dynamic"),
+    label = "rental house: kitchen island",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T445 rental house"
+  value  = t445_scene()
+}
+
+# Morning: low sun through the window over the sink and the glass door on the left, warm pendants over the island.
+light "sun" { kind = "distant"  intensity = 12  cct = 5000  aim_rpy_deg = [4, -28, 210] }
+light "window_sink" { kind = "rect"  at = [2.27, 1.2, 1.65] m  size = [0.02, 1.2] m  lumens = 3500  cct = 6000 }
+light "glass_door" { kind = "rect"  at = [0.4, 3.43, 1.2] m  size = [1, 0.02] m  lumens = 3000  cct = 6000 }
+light "pendant_a" { kind = "disk"  at = [0.56, -0.3, 1.9] m  radius = 0.08 m  lumens = 500  cct = 2700  cone_deg = 70  cone_softness = 0.5  aim_rpy_deg = [0, 90, 0] }
+light "pendant_b" { kind = "disk"  at = [0.56, 0.3, 1.9] m  radius = 0.08 m  lumens = 500  cct = 2700  cone_deg = 70  cone_softness = 0.5  aim_rpy_deg = [0, 90, 0] }
+light "ambient" { kind = "dome"  intensity = 0.04  cct = 5500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

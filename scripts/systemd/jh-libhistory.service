@@ -1,0 +1,21 @@
+# jane-hegemon library history (docs/operations/library-history.md). Installed into ~/.config/systemd/user/.
+# Runs scripts/libhistory.py sync from its own clone of origin/main at /data/jane-hegemon/libhistory/repo (detached,
+# refreshed before each run; never the live lineage checkout). Writes only /data/jane-hegemon/library.git,
+# /data/jane-hegemon/libhistory/ and /data/jane-hegemon/library-index.json; read-only on run dirs.
+[Unit]
+Description=jane-hegemon: record Jane's night libraries in /data/jane-hegemon/library.git
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=GIT_TERMINAL_PROMPT=0
+Environment=JH_ROOT=/data/jane-hegemon
+WorkingDirectory=/data/jane-hegemon/libhistory/repo
+ExecStartPre=-/usr/bin/timeout 60 /usr/bin/git -C /data/jane-hegemon/libhistory/repo fetch -q origin main
+ExecStartPre=-/usr/bin/timeout 30 /usr/bin/git -C /data/jane-hegemon/libhistory/repo checkout -q --detach origin/main
+ExecStart=/usr/bin/timeout 300 /usr/bin/python3 scripts/libhistory.py sync
+TimeoutStartSec=420
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=1G

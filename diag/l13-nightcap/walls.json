@@ -1,0 +1,1156 @@
+{
+ "nights": [
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 0,
+   "cap_min": 120,
+   "wall_min": 16.813333333333333,
+   "rehearsals": 0,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": null,
+   "last_reh_end_min": 0.0,
+   "jane_tail_min": 16.813333333333333,
+   "resume": null,
+   "finished": "2026-11-30T05:21:24Z",
+   "reh": []
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 1,
+   "cap_min": 120,
+   "wall_min": 101.95666666666666,
+   "rehearsals": 1,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 18.95,
+   "last_reh_end_min": 99.26666666666667,
+   "jane_tail_min": 2.6899999999999977,
+   "resume": null,
+   "finished": "2026-11-30T07:03:32Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1137.0,
+     "orders": 70,
+     "rep_t0": 4968.0,
+     "rep_orders": 6,
+     "t1": 5956.0,
+     "wall_s": 4927.9,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 2,
+   "cap_min": 120,
+   "wall_min": 101.61,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 15.233333333333333,
+   "last_reh_end_min": 100.18333333333334,
+   "jane_tail_min": 1.4266666666666623,
+   "resume": null,
+   "finished": "2026-11-30T08:45:13Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 914.0,
+     "orders": 83,
+     "rep_t0": 2335.0,
+     "rep_orders": 3,
+     "t1": 3318.0,
+     "wall_s": 2513.4,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3748.0,
+     "orders": 83,
+     "rep_t0": 5117.0,
+     "rep_orders": 3,
+     "t1": 6011.0,
+     "wall_s": 2332.8,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 3,
+   "cap_min": 120,
+   "wall_min": 91.29333333333334,
+   "rehearsals": 3,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 18.55,
+   "last_reh_end_min": 88.33333333333333,
+   "jane_tail_min": 2.960000000000008,
+   "resume": null,
+   "finished": "2026-11-30T10:16:54Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1113.0,
+     "orders": 80,
+     "rep_t0": 2665.0,
+     "rep_orders": 4,
+     "t1": 3179.0,
+     "wall_s": 2180.1,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3607.0,
+     "orders": 54,
+     "rep_t0": 4788.0,
+     "rep_orders": 4,
+     "t1": 5300.0,
+     "wall_s": 1770.3,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 4,
+   "cap_min": 120,
+   "wall_min": 91.16166666666666,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 16.183333333333334,
+   "last_reh_end_min": 89.41666666666667,
+   "jane_tail_min": 1.7449999999999903,
+   "resume": null,
+   "finished": "2026-11-30T11:48:17Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 971.0,
+     "orders": 16,
+     "rep_t0": 1880.0,
+     "rep_orders": 1,
+     "t1": 2390.0,
+     "wall_s": 1525.9,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 2528.0,
+     "orders": 83,
+     "rep_t0": 4270.0,
+     "rep_orders": 5,
+     "t1": 5365.0,
+     "wall_s": 2904.3,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 5,
+   "cap_min": 120,
+   "wall_min": 75.54666666666667,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 15.983333333333333,
+   "last_reh_end_min": 72.66666666666667,
+   "jane_tail_min": 2.8799999999999955,
+   "resume": null,
+   "finished": "2026-11-30T13:04:10Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 959.0,
+     "orders": 55,
+     "t1": 2424.0,
+     "wall_s": 1572.4,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 2935.0,
+     "orders": 54,
+     "t1": 4360.0,
+     "wall_s": 1502.7,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 6,
+   "cap_min": 120,
+   "wall_min": 70.61833333333334,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 19.716666666666665,
+   "last_reh_end_min": 68.6,
+   "jane_tail_min": 2.018333333333345,
+   "resume": null,
+   "finished": "2026-11-30T14:15:14Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1183.0,
+     "orders": 20,
+     "rep_t0": 1967.0,
+     "rep_orders": 1,
+     "t1": 2751.0,
+     "wall_s": 1684.2,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 2883.0,
+     "orders": 59,
+     "t1": 4116.0,
+     "wall_s": 1306.6,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 7,
+   "cap_min": 120,
+   "wall_min": 53.48833333333334,
+   "rehearsals": 3,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 10.216666666666667,
+   "last_reh_end_min": 49.45,
+   "jane_tail_min": 4.038333333333334,
+   "resume": null,
+   "finished": "2026-11-30T15:09:07Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 613.0,
+     "orders": 13,
+     "t1": 1401.0,
+     "wall_s": 902.4,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 1714.0,
+     "orders": 64,
+     "t1": 2967.0,
+     "wall_s": 1322.4,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 8,
+   "cap_min": 120,
+   "wall_min": 91.685,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 19.15,
+   "last_reh_end_min": 89.8,
+   "jane_tail_min": 1.8850000000000051,
+   "resume": 57.5,
+   "finished": "2026-11-30T16:41:19Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1149.0,
+     "orders": 64,
+     "rep_t0": 2374.0,
+     "rep_orders": 5,
+     "t1": 3345.0,
+     "wall_s": 2313.8,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3662.0,
+     "orders": 56,
+     "rep_t0": 4873.0,
+     "rep_orders": 4,
+     "t1": 5388.0,
+     "wall_s": 1799.3,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 9,
+   "cap_min": 120,
+   "wall_min": 96.95333333333333,
+   "rehearsals": 3,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 16.483333333333334,
+   "last_reh_end_min": 94.28333333333333,
+   "jane_tail_min": 2.6700000000000017,
+   "resume": null,
+   "finished": "2026-11-30T18:18:36Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 989.0,
+     "orders": 80,
+     "rep_t0": 2410.0,
+     "rep_orders": 4,
+     "t1": 2955.0,
+     "wall_s": 2075.1,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3446.0,
+     "orders": 80,
+     "rep_t0": 4875.0,
+     "rep_orders": 5,
+     "t1": 5657.0,
+     "wall_s": 2280.4,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 10,
+   "cap_min": 120,
+   "wall_min": 91.62333333333332,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 15.716666666666667,
+   "last_reh_end_min": 88.43333333333334,
+   "jane_tail_min": 3.1899999999999835,
+   "resume": null,
+   "finished": "2026-11-30T19:50:46Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 943.0,
+     "orders": 59,
+     "t1": 2150.0,
+     "wall_s": 1318.6,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 2741.0,
+     "orders": 79,
+     "rep_t0": 4182.0,
+     "rep_orders": 1,
+     "t1": 5306.0,
+     "wall_s": 2635.6,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 11,
+   "cap_min": 120,
+   "wall_min": 104.73666666666666,
+   "rehearsals": 3,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 18.75,
+   "last_reh_end_min": 100.65,
+   "jane_tail_min": 4.086666666666659,
+   "resume": null,
+   "finished": "2026-11-30T21:35:55Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1125.0,
+     "orders": 76,
+     "t1": 2721.0,
+     "wall_s": 1708.6,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3379.0,
+     "orders": 69,
+     "rep_t0": 5059.0,
+     "rep_orders": 8,
+     "t1": 6039.0,
+     "wall_s": 2733.0,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 12,
+   "cap_min": 120,
+   "wall_min": 92.89166666666667,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 14.066666666666666,
+   "last_reh_end_min": 89.21666666666667,
+   "jane_tail_min": 3.674999999999997,
+   "resume": 40.0,
+   "finished": "2026-11-30T23:09:04Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 844.0,
+     "orders": 83,
+     "t1": 2398.0,
+     "wall_s": 1671.8,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 2744.0,
+     "orders": 83,
+     "rep_t0": 4232.0,
+     "rep_orders": 1,
+     "t1": 5353.0,
+     "wall_s": 2686.3,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 0,
+   "arm": "champion",
+   "night": 13,
+   "cap_min": 120,
+   "wall_min": 10.253333333333334,
+   "rehearsals": 0,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": null,
+   "last_reh_end_min": 0.0,
+   "jane_tail_min": 10.253333333333334,
+   "resume": null,
+   "finished": "2026-11-30T23:19:26Z",
+   "reh": []
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 0,
+   "cap_min": 120,
+   "wall_min": 109.41166666666666,
+   "rehearsals": 3,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 16.233333333333334,
+   "last_reh_end_min": 106.91666666666667,
+   "jane_tail_min": 2.4949999999999903,
+   "resume": null,
+   "finished": "2026-12-01T16:23:27Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 974.0,
+     "orders": 84,
+     "t1": 2700.0,
+     "wall_s": 1840.7,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3415.0,
+     "orders": 84,
+     "rep_t0": 5300.0,
+     "rep_orders": 3,
+     "t1": 6415.0,
+     "wall_s": 3086.8,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "null",
+   "night": 0,
+   "cap_min": 120,
+   "wall_min": 120.03500000000001,
+   "rehearsals": 3,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 19.333333333333332,
+   "last_reh_end_min": 118.73333333333333,
+   "jane_tail_min": 1.3016666666666765,
+   "resume": 69.1,
+   "finished": "2026-12-01T18:23:39Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1160.0,
+     "orders": 81,
+     "rep_t0": 3010.0,
+     "rep_orders": 5,
+     "t1": 3982.0,
+     "wall_s": 2948.3,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 4344.0,
+     "orders": 53,
+     "rep_t0": 6378.0,
+     "rep_orders": 4,
+     "t1": 7124.0,
+     "wall_s": 2850.2,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 1,
+   "cap_min": 120,
+   "wall_min": 87.99499999999999,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 18.166666666666668,
+   "last_reh_end_min": 82.91666666666667,
+   "jane_tail_min": 5.078333333333319,
+   "resume": null,
+   "finished": "2026-12-01T19:52:03Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1090.0,
+     "orders": 20,
+     "t1": 2930.0,
+     "wall_s": 1956.3,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 2968.0,
+     "orders": 54,
+     "t1": 4975.0,
+     "wall_s": 2077.7,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "null",
+   "night": 1,
+   "cap_min": 120,
+   "wall_min": 113.28500000000001,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 20.116666666666667,
+   "last_reh_end_min": 108.91666666666667,
+   "jane_tail_min": 4.368333333333339,
+   "resume": 67.7,
+   "finished": "2026-12-01T21:46:07Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1207.0,
+     "orders": 82,
+     "rep_t0": 3425.0,
+     "rep_orders": 4,
+     "t1": 3957.0,
+     "wall_s": 2861.3,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 4309.0,
+     "orders": 53,
+     "rep_t0": 5991.0,
+     "rep_orders": 4,
+     "t1": 6535.0,
+     "wall_s": 2308.9,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 2,
+   "cap_min": 120,
+   "wall_min": 121.01666666666667,
+   "rehearsals": 2,
+   "rehearsals_cut": 1,
+   "shipped": true,
+   "first_reh_start_min": 14.816666666666666,
+   "last_reh_end_min": 120.53333333333333,
+   "jane_tail_min": 0.4833333333333343,
+   "resume": 59.4,
+   "finished": "2026-12-01T23:47:21Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 889.0,
+     "orders": 84,
+     "rep_t0": 2855.0,
+     "rep_orders": 4,
+     "t1": 3368.0,
+     "wall_s": 2616.4,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3738.0,
+     "orders": 84,
+     "rep_t0": 5958.0,
+     "rep_orders": 5,
+     "t1": 7232.0,
+     "wall_s": 3570.4,
+     "status": "cutoff",
+     "repeats": {
+      "cells": 20,
+      "done": 18,
+      "cut": 2
+     },
+     "first_pass": {
+      "orders": 84,
+      "done": 84,
+      "cut": 0
+     }
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 3,
+   "cap_min": 120,
+   "wall_min": 70.12333333333332,
+   "rehearsals": 1,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 19.666666666666668,
+   "last_reh_end_min": 66.26666666666667,
+   "jane_tail_min": 3.856666666666655,
+   "resume": 68.9,
+   "finished": "2026-12-02T00:58:00Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1180.0,
+     "orders": 84,
+     "rep_t0": 2838.0,
+     "rep_orders": 8,
+     "t1": 3976.0,
+     "wall_s": 2924.6,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 4,
+   "cap_min": 120,
+   "wall_min": 99.42166666666667,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 18.033333333333335,
+   "last_reh_end_min": 93.85,
+   "jane_tail_min": 5.5716666666666725,
+   "resume": 66.8,
+   "finished": "2026-12-02T02:37:49Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1082.0,
+     "orders": 56,
+     "rep_t0": 2639.0,
+     "rep_orders": 1,
+     "t1": 3810.0,
+     "wall_s": 2857.6,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 4120.0,
+     "orders": 53,
+     "t1": 5631.0,
+     "wall_s": 1588.3,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 5,
+   "cap_min": 120,
+   "wall_min": 90.04333333333334,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 19.816666666666666,
+   "last_reh_end_min": 87.48333333333333,
+   "jane_tail_min": 2.5600000000000023,
+   "resume": null,
+   "finished": "2026-12-02T04:07:56Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1189.0,
+     "orders": 60,
+     "t1": 2711.0,
+     "wall_s": 1643.9,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3073.0,
+     "orders": 56,
+     "rep_t0": 4449.0,
+     "rep_orders": 5,
+     "t1": 5249.0,
+     "wall_s": 2253.3,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 6,
+   "cap_min": 120,
+   "wall_min": 85.28166666666667,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 16.033333333333335,
+   "last_reh_end_min": 83.61666666666666,
+   "jane_tail_min": 1.6650000000000063,
+   "resume": null,
+   "finished": "2026-12-02T05:33:41Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 962.0,
+     "orders": 84,
+     "t1": 2872.0,
+     "wall_s": 2036.5,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3267.0,
+     "orders": 56,
+     "t1": 5017.0,
+     "wall_s": 1838.6,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 7,
+   "cap_min": 120,
+   "wall_min": 108.84333333333333,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 17.966666666666665,
+   "last_reh_end_min": 104.83333333333333,
+   "jane_tail_min": 4.010000000000005,
+   "resume": null,
+   "finished": "2026-12-02T07:22:49Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1078.0,
+     "orders": 84,
+     "rep_t0": 2774.0,
+     "rep_orders": 3,
+     "t1": 3695.0,
+     "wall_s": 2744.5,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 4168.0,
+     "orders": 52,
+     "rep_t0": 5373.0,
+     "rep_orders": 6,
+     "t1": 6290.0,
+     "wall_s": 2206.5,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 8,
+   "cap_min": 120,
+   "wall_min": 118.32333333333332,
+   "rehearsals": 1,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 15.416666666666666,
+   "last_reh_end_min": 65.46666666666667,
+   "jane_tail_min": 52.856666666666655,
+   "resume": null,
+   "finished": "2026-12-02T09:21:18Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 925.0,
+     "orders": 84,
+     "rep_t0": 2829.0,
+     "rep_orders": 1,
+     "t1": 3928.0,
+     "wall_s": 3121.8,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 9,
+   "cap_min": 120,
+   "wall_min": 106.47333333333333,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 26.666666666666668,
+   "last_reh_end_min": 104.28333333333333,
+   "jane_tail_min": 2.1899999999999977,
+   "resume": 77.9,
+   "finished": "2026-12-02T11:08:01Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1600.0,
+     "orders": 84,
+     "rep_t0": 3310.0,
+     "rep_orders": 2,
+     "t1": 4429.0,
+     "wall_s": 2973.0,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 4932.0,
+     "orders": 51,
+     "t1": 6257.0,
+     "wall_s": 1401.1,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 10,
+   "cap_min": 120,
+   "wall_min": 103.29666666666667,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": true,
+   "first_reh_start_min": 15.566666666666666,
+   "last_reh_end_min": 101.88333333333334,
+   "jane_tail_min": 1.413333333333327,
+   "resume": 53.0,
+   "finished": "2026-12-02T12:51:51Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 934.0,
+     "orders": 56,
+     "rep_t0": 2406.0,
+     "rep_orders": 4,
+     "t1": 2965.0,
+     "wall_s": 2166.5,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3522.0,
+     "orders": 64,
+     "rep_t0": 4995.0,
+     "rep_orders": 6,
+     "t1": 6113.0,
+     "wall_s": 2685.6,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 11,
+   "cap_min": 120,
+   "wall_min": 120.73833333333333,
+   "rehearsals": 2,
+   "rehearsals_cut": 1,
+   "shipped": false,
+   "first_reh_start_min": 26.35,
+   "last_reh_end_min": 120.33333333333333,
+   "jane_tail_min": 0.40500000000000114,
+   "resume": 78.4,
+   "finished": "2026-12-02T14:52:51Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1581.0,
+     "orders": 79,
+     "rep_t0": 3599.0,
+     "rep_orders": 1,
+     "t1": 4466.0,
+     "wall_s": 3021.3,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 5048.0,
+     "orders": 51,
+     "rep_t0": 6773.0,
+     "rep_orders": 4,
+     "t1": 7220.0,
+     "wall_s": 2260.5,
+     "status": "cutoff",
+     "repeats": {
+      "cells": 16,
+      "done": 8,
+      "cut": 8
+     },
+     "first_pass": {
+      "orders": 51,
+      "done": 51,
+      "cut": 0
+     }
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 12,
+   "cap_min": 120,
+   "wall_min": 87.00666666666666,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 19.766666666666666,
+   "last_reh_end_min": 80.96666666666667,
+   "jane_tail_min": 6.039999999999992,
+   "resume": null,
+   "finished": "2026-12-02T16:20:10Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1186.0,
+     "orders": 84,
+     "t1": 3220.0,
+     "wall_s": 2155.1,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 3651.0,
+     "orders": 54,
+     "t1": 4858.0,
+     "wall_s": 1289.3,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "gen": 1,
+   "arm": "candidate",
+   "night": 13,
+   "cap_min": 120,
+   "wall_min": 112.69,
+   "rehearsals": 2,
+   "rehearsals_cut": 0,
+   "shipped": false,
+   "first_reh_start_min": 22.733333333333334,
+   "last_reh_end_min": 110.9,
+   "jane_tail_min": 1.789999999999992,
+   "resume": null,
+   "finished": "2026-12-02T18:13:08Z",
+   "reh": [
+    {
+     "n": 1,
+     "t0": 1364.0,
+     "orders": 84,
+     "rep_t0": 3061.0,
+     "rep_orders": 2,
+     "t1": 4826.0,
+     "wall_s": 3597.2,
+     "status": "ok"
+    },
+    {
+     "n": 2,
+     "t0": 5171.0,
+     "orders": 51,
+     "t1": 6654.0,
+     "wall_s": 1555.1,
+     "status": "ok"
+    }
+   ]
+  }
+ ],
+ "all": {
+  "n": 30,
+  "mean": 91.48722222222221,
+  "sd": 26.584032781247313,
+  "p50": 94.9225,
+  "p75": 108.25083333333333,
+  "p90": 118.49449999999999,
+  "p95": 120.42183333333334,
+  "max": 121.01666666666667,
+  "min": 10.253333333333334
+ },
+ "with_rehearsal": {
+  "n": 28,
+  "mean": 97.05535714285715,
+  "sd": 16.61253792557387,
+  "p50": 98.1875,
+  "p75": 108.98541666666667,
+  "p90": 118.83683333333333,
+  "p95": 120.49216666666666,
+  "max": 121.01666666666667,
+  "min": 53.48833333333334
+ },
+ "g0": {
+  "n": 12,
+  "mean": 88.63041666666666,
+  "sd": 14.94009573828735,
+  "p50": 91.65416666666667,
+  "p75": 98.1175,
+  "p90": 101.922,
+  "p95": 103.20766666666667,
+  "max": 104.73666666666666,
+  "min": 53.48833333333334
+ },
+ "g1": {
+  "n": 16,
+  "mean": 103.3740625,
+  "sd": 15.287293440277999,
+  "p50": 107.65833333333333,
+  "p75": 114.54458333333334,
+  "p90": 120.38666666666667,
+  "p95": 120.80791666666667,
+  "max": 121.01666666666667,
+  "min": 70.12333333333332
+ },
+ "rehearsal_wall_min": {
+  "n": 51,
+  "mean": 37.34454248366013,
+  "sd": 12.041380144588592,
+  "p50": 36.335,
+  "p75": 45.64583333333333,
+  "p90": 49.55,
+  "p95": 51.73833333333334,
+  "max": 82.13166666666666,
+  "min": 15.04
+ },
+ "repeat_round_min": {
+  "n": 32,
+  "mean": 14.694791666666667,
+  "sd": 4.765317572638822,
+  "p50": 15.316666666666666,
+  "p75": 18.383333333333333,
+  "p90": 18.728333333333335,
+  "p95": 19.214166666666664,
+  "max": 29.416666666666668,
+  "min": 8.5
+ },
+ "rehearsal_with_repeats_min": {
+  "n": 32,
+  "mean": 43.534479166666664,
+  "sd": 10.536897012152735,
+  "p50": 44.343333333333334,
+  "p75": 48.489583333333336,
+  "p90": 51.337500000000006,
+  "p95": 55.595499999999994,
+  "max": 82.13166666666666,
+  "min": 25.43166666666667
+ },
+ "counterfactual": {
+  "90": {
+   "nights_with_a_cut": 14,
+   "rehearsals_cut": 14
+  },
+  "100": {
+   "nights_with_a_cut": 11,
+   "rehearsals_cut": 11
+  },
+  "105": {
+   "nights_with_a_cut": 6,
+   "rehearsals_cut": 6
+  },
+  "110": {
+   "nights_with_a_cut": 4,
+   "rehearsals_cut": 4
+  },
+  "115": {
+   "nights_with_a_cut": 3,
+   "rehearsals_cut": 3
+  },
+  "120": {
+   "nights_with_a_cut": 1,
+   "rehearsals_cut": 1
+  },
+  "125": {
+   "nights_with_a_cut": 1,
+   "rehearsals_cut": 1
+  },
+  "130": {
+   "nights_with_a_cut": 1,
+   "rehearsals_cut": 1
+  },
+  "135": {
+   "nights_with_a_cut": 0,
+   "rehearsals_cut": 0
+  },
+  "140": {
+   "nights_with_a_cut": 0,
+   "rehearsals_cut": 0
+  },
+  "150": {
+   "nights_with_a_cut": 0,
+   "rehearsals_cut": 0
+  },
+  "160": {
+   "nights_with_a_cut": 0,
+   "rehearsals_cut": 0
+  },
+  "180": {
+   "nights_with_a_cut": 0,
+   "rehearsals_cut": 0
+  }
+ },
+ "capacity_incidents_during_nights": 6
+}

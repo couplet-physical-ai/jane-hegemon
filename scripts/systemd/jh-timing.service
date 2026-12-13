@@ -1,0 +1,20 @@
+# jane-hegemon generation timing (docs/concepts/observability.md "Generation timing"). Installed into
+# ~/.config/systemd/user/. Runs scripts/timing.py from a detached worktree of origin/main at
+# /data/jane-hegemon/timing/repo (refreshed before each run; never the live lineage checkout). Reads every run dir and
+# appends new / changed intervals to runs/lineage-N/timing.jsonl (the only file it writes under runs/). Bounded, low
+# priority, tiny (a few seconds of one core).
+[Unit]
+Description=jane-hegemon generation timing (runs/*/timing.jsonl)
+
+[Service]
+Type=oneshot
+Environment=GIT_TERMINAL_PROMPT=0
+WorkingDirectory=/data/jane-hegemon/timing/repo
+ExecStartPre=-/usr/bin/timeout 60 /usr/bin/git -C /data/jane-hegemon/timing/repo fetch -q origin main
+ExecStartPre=-/usr/bin/timeout 30 /usr/bin/git -C /data/jane-hegemon/timing/repo checkout -q --detach origin/main
+ExecStart=/usr/bin/timeout 120 /usr/bin/python3 scripts/timing.py write
+TimeoutStartSec=300
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=50%
+MemoryMax=1G

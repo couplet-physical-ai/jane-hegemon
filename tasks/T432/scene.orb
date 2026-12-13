@@ -1,0 +1,244 @@
+# T432 cut-off saw station in a fabrication shop, in front of the bimanual OpenYAM bench (../../orb/anvil-openyam, never
+# re-authored); an aluminium extrusion offcut lying across the infeed table, the fence across the back; slide the offcut back
+# flush against the fence without lifting it. In v:snag it sits turned about 30 degrees.
+#
+#   python3 -m tasks.kit.build T432        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "shop" {
+  floor = [9, 7] m
+  color = "#77746e"
+}
+
+# Cut-off saw station: a phenolic infeed table at 0.78 with an aluminium fence across its back, a measuring tape
+# strip on the fence and a red flip stop clamped to it; a cut-off saw on the far bench beyond the fence; an offcut bin, a
+# tape measure, a marker, ear defenders, a vacuum hose; extrusion stock in a rack.
+part "saw_station" {
+  mu_static = 0.35  mu_dynamic = 0.3  restitution = 0.05
+  visual "box" { size = [0.62, 1.2, 0.03] m at = [0.56, 0, 0.765] m color = "#3b3530" }   # phenolic table top
+  collision "box" { size = [0.62, 1.2, 0.03] m at = [0.56, 0, 0.765] m }
+  visual "box" { size = [0.6, 1.18, 0.0008] m at = [0.56, 0, 0.7804] m color = "#4a423b" }   # worn table face
+  visual "box" { size = [0.18, 0.002, 0.0006] m at = [0.45, -0.3, 0.7809] m rpy = [0, 0, -15] deg color = "#5a5048" }   # saw scratches
+  visual "box" { size = [0.23, 0.002, 0.0006] m at = [0.48, -0.23, 0.7809] m rpy = [0, 0, -11] deg color = "#5a5048" }   # saw scratches
+  visual "box" { size = [0.28, 0.002, 0.0006] m at = [0.51, -0.16, 0.7809] m rpy = [0, 0, -7] deg color = "#5a5048" }   # saw scratches
+  visual "box" { size = [0.18, 0.002, 0.0006] m at = [0.54, -0.09, 0.7809] m rpy = [0, 0, -3] deg color = "#5a5048" }   # saw scratches
+  visual "box" { size = [0.23, 0.002, 0.0006] m at = [0.45, -0.02, 0.7809] m rpy = [0, 0, 1] deg color = "#5a5048" }   # saw scratches
+  visual "box" { size = [0.28, 0.002, 0.0006] m at = [0.48, 0.05, 0.7809] m rpy = [0, 0, 5] deg color = "#5a5048" }   # saw scratches
+  visual "box" { size = [0.18, 0.002, 0.0006] m at = [0.51, 0.12, 0.7809] m rpy = [0, 0, 9] deg color = "#5a5048" }   # saw scratches
+  visual "box" { size = [0.23, 0.002, 0.0006] m at = [0.54, 0.19, 0.7809] m rpy = [0, 0, 13] deg color = "#5a5048" }   # saw scratches
+  visual "box" { size = [0.28, 0.002, 0.0006] m at = [0.45, 0.26, 0.7809] m rpy = [0, 0, 17] deg color = "#5a5048" }   # saw scratches
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.29, -0.56, 0.375] m color = "#3d4247" }   # table leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.29, -0.56, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.29, 0.56, 0.375] m color = "#3d4247" }   # table leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.29, 0.56, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.83, -0.56, 0.375] m color = "#3d4247" }   # table leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.83, -0.56, 0.375] m }
+  visual "box" { size = [0.05, 0.05, 0.75] m at = [0.83, 0.56, 0.375] m color = "#3d4247" }   # table leg
+  collision "box" { size = [0.05, 0.05, 0.75] m at = [0.83, 0.56, 0.375] m }
+  visual "box" { size = [0.03, 1.1, 0.07] m at = [0.56, 0, 0.815] m color = "#b3b8bc" }   # fence
+  collision "box" { size = [0.03, 1.1, 0.07] m at = [0.56, 0, 0.815] m }
+  visual "box" { size = [0.0008, 1.06, 0.012] m at = [0.5446, 0, 0.838] m color = "#e3c31f" }   # fence tape strip
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, -0.52, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.5, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.48, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.46, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.44, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, -0.42, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.4, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.38, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.36, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.34, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, -0.32, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.3, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.28, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.26, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.24, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, -0.22, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.2, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.18, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.16, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.14, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, -0.12, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.1, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.08, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.06, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, -0.04, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, -0.02, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.02, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.04, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.06, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, 0.08, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.1, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.12, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.14, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.16, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, 0.18, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.2, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.22, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.24, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.26, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, 0.28, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.3, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.32, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.34, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.36, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, 0.38, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.4, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.42, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.44, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.46, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.008] m at = [0.5441, 0.48, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.5, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.0006, 0.0008, 0.004] m at = [0.5441, 0.52, 0.84] m color = "#151515" }   # tape ticks
+  visual "box" { size = [0.06, 0.04, 0.07] m at = [0.59, 0.3, 0.885] m color = "#b8322a" }   # flip stop (red, on the fence)
+  collision "box" { size = [0.06, 0.04, 0.07] m at = [0.59, 0.3, 0.885] m }
+  visual "box" { size = [0.03, 0.03, 0.14] m at = [0.575, 0.33, 0.95] m color = "#b8322a" }   # flip stop arm (up)
+  collision "box" { size = [0.03, 0.03, 0.14] m at = [0.575, 0.33, 0.95] m }
+  visual "box" { size = [0.03, 0.05, 0.03] m at = [0.615, 0.3, 0.935] m color = "#1b1c1e" }   # stop clamp knob
+  collision "box" { size = [0.03, 0.05, 0.03] m at = [0.615, 0.3, 0.935] m }
+  visual "box" { size = [0.4, 0.7, 0.03] m at = [1.05, -0.2, 0.765] m color = "#2f3236" }   # saw bench
+  collision "box" { size = [0.4, 0.7, 0.03] m at = [1.05, -0.2, 0.765] m }
+  visual "box" { size = [0.3, 0.3, 0.12] m at = [1.05, 0, 0.84] m color = "#3a3d40" }   # saw base
+  visual "box" { size = [0.22, 0.08, 0.2] m at = [1.1, 0, 1] m rpy = [0, -25, 0] deg color = "#c0392b" }   # saw arm
+  visual "cylinder" { radius = 0.13 m length = 0.03 m at = [1.03, 0, 0.98] m rpy = [90, 0, 0] deg color = "#9aa0a4" }   # blade guard
+  visual "box" { size = [0.2, 0.22, 0.18] m at = [0.48, 0.46, 0.87] m color = "#2c5d8f" }   # offcut bin
+  collision "box" { size = [0.2, 0.22, 0.18] m at = [0.48, 0.46, 0.87] m }
+  visual "box" { size = [0.14, 0.03, 0.03] m at = [0.48, 0.4, 0.97] m rpy = [0, -18, 0] deg color = "#b3b8bc" }   # offcut in the bin
+  visual "box" { size = [0.17, 0.03, 0.03] m at = [0.48, 0.43, 0.97] m rpy = [0, 0, 0] deg color = "#b3b8bc" }   # offcut in the bin
+  visual "box" { size = [0.14, 0.03, 0.03] m at = [0.48, 0.46, 0.97] m rpy = [0, 18, 0] deg color = "#b3b8bc" }   # offcut in the bin
+  visual "box" { size = [0.17, 0.03, 0.03] m at = [0.48, 0.49, 0.97] m rpy = [0, -18, 0] deg color = "#b3b8bc" }   # offcut in the bin
+  visual "box" { size = [0.14, 0.03, 0.03] m at = [0.48, 0.52, 0.97] m rpy = [0, 0, 0] deg color = "#b3b8bc" }   # offcut in the bin
+  visual "cylinder" { radius = 0.035 m length = 0.04 m at = [0.36, 0.3, 0.8] m color = "#e3b81f" }   # tape measure
+  visual "box" { size = [0.012, 0.015, 0.02] m at = [0.395, 0.3, 0.79] m color = "#1b1c1e" }   # tape measure hook
+  visual "cylinder" { radius = 0.006 m length = 0.13 m at = [0.55, 0.27, 0.786] m rpy = [0, 90, 20] deg color = "#1b1c1e" }   # marker
+  visual "box" { size = [0.1, 0.18, 0.05] m at = [0.4, -0.38, 0.805] m color = "#c0392b" }   # ear defenders
+  visual "cylinder" { radius = 0.045 m length = 0.3 m at = [0.8, -0.3, 0.825] m rpy = [0, 90, 40] deg color = "#2a2b2e" }   # vacuum hose
+}
+
+# Aluminium extrusion offcut: 40 x 40 mm slotted profile, 240 mm long, 0.36 kg, a fresh saw cut on one end,
+# a marker line and a stock label.
+part "offcut" {
+  mass = 0.36 kg  com = [0, 0, 0] m  inertia = [0.000096, 0.001776, 0.001776, 0, 0, 0] kg*m2
+  mu_static = 0.35  mu_dynamic = 0.3  restitution = 0.05
+  visual "box" { size = [0.24, 0.034, 0.034] m at = [0, 0, 0] m color = "#a7acb0" }   # extrusion core
+  visual "box" { size = [0.24, 0.012, 0.012] m at = [0, -0.014, -0.014] m color = "#b3b8bc" }   # extrusion corner
+  visual "box" { size = [0.24, 0.012, 0.012] m at = [0, -0.014, 0.014] m color = "#b3b8bc" }   # extrusion corner
+  visual "box" { size = [0.24, 0.012, 0.012] m at = [0, 0.014, -0.014] m color = "#b3b8bc" }   # extrusion corner
+  visual "box" { size = [0.24, 0.012, 0.012] m at = [0, 0.014, 0.014] m color = "#b3b8bc" }   # extrusion corner
+  visual "box" { size = [0.24, 0.0008, 0.008] m at = [0, -0.0202, 0] m color = "#5b6167" }   # T-slot
+  visual "box" { size = [0.24, 0.0008, 0.008] m at = [0, 0.0202, 0] m color = "#5b6167" }   # T-slot
+  visual "box" { size = [0.24, 0.008, 0.0008] m at = [0, 0, -0.0202] m color = "#5b6167" }   # T-slot
+  visual "box" { size = [0.24, 0.008, 0.0008] m at = [0, 0, 0.0202] m color = "#5b6167" }   # T-slot
+  visual "box" { size = [0.0008, 0.036, 0.036] m at = [0.1202, 0, 0] m color = "#c9cdd0" }   # fresh saw cut (bright)
+  visual "box" { size = [0.0008, 0.01, 0.01] m at = [0.1204, 0, 0] m color = "#3a3d40" }   # core bore
+  visual "box" { size = [0.0008, 0.036, 0.036] m at = [-0.1202, 0, 0] m color = "#9aa0a4" }   # old cut
+  visual "box" { size = [0.02, 0.0008, 0.012] m at = [0.04, -0.0204, 0.006] m color = "#1b1c1e" }   # marker line
+  visual "box" { size = [0.05, 0.0006, 0.008] m at = [-0.06, -0.0205, -0.006] m color = "#2a64a3" }   # stock label
+  collision "box" { size = [0.24, 0.04, 0.04] m at = [0, 0, 0] m }
+}
+
+# Fabrication shop around the saw: a cantilever rack of extrusion and bar stock, a welding table, a red tool
+# chest, a drill press, a dust extractor, block walls with conduit and a breaker panel, a sealed concrete floor.
+part "fab_shop" {
+  visual "box" { size = [0.03, 7, 3.6] m at = [2.2, 0, 1.8] m color = "#bdbcb5" }   # block wall
+  visual "box" { size = [4, 0.03, 3.6] m at = [0.2, -3.45, 1.8] m color = "#bdbcb5" }   # side wall
+  visual "box" { size = [4, 0.03, 3.6] m at = [0.2, 3.45, 1.8] m color = "#bdbcb5" }   # side wall
+  visual "box" { size = [0.08, 0.08, 2.4] m at = [1.9, 1.6, 1.2] m color = "#d4762b" }   # cantilever rack column
+  visual "box" { size = [0.6, 0.06, 0.04] m at = [1.6, 1.6, 0.5] m color = "#d4762b" }   # rack arm
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.4, 1.6, 0.54] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.04, 2.4, 0.04] m at = [1.48, 1.6, 0.54] m color = "#b3b8bc" }   # bar stock
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.56, 1.6, 0.54] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.04, 2.4, 0.04] m at = [1.64, 1.6, 0.54] m color = "#b3b8bc" }   # bar stock
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.72, 1.6, 0.54] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.6, 0.06, 0.04] m at = [1.6, 1.6, 1] m color = "#d4762b" }   # rack arm
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.4, 1.6, 1.04] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.04, 2.4, 0.04] m at = [1.48, 1.6, 1.04] m color = "#b3b8bc" }   # bar stock
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.56, 1.6, 1.04] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.04, 2.4, 0.04] m at = [1.64, 1.6, 1.04] m color = "#b3b8bc" }   # bar stock
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.72, 1.6, 1.04] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.6, 0.06, 0.04] m at = [1.6, 1.6, 1.5] m color = "#d4762b" }   # rack arm
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.4, 1.6, 1.54] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.04, 2.4, 0.04] m at = [1.48, 1.6, 1.54] m color = "#b3b8bc" }   # bar stock
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.56, 1.6, 1.54] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.04, 2.4, 0.04] m at = [1.64, 1.6, 1.54] m color = "#b3b8bc" }   # bar stock
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.72, 1.6, 1.54] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.6, 0.06, 0.04] m at = [1.6, 1.6, 2] m color = "#d4762b" }   # rack arm
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.4, 1.6, 2.04] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.04, 2.4, 0.04] m at = [1.48, 1.6, 2.04] m color = "#b3b8bc" }   # bar stock
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.56, 1.6, 2.04] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [0.04, 2.4, 0.04] m at = [1.64, 1.6, 2.04] m color = "#b3b8bc" }   # bar stock
+  visual "box" { size = [0.03, 2.4, 0.03] m at = [1.72, 1.6, 2.04] m color = "#7b8187" }   # bar stock
+  visual "box" { size = [1, 1.6, 0.05] m at = [1, -2.3, 0.9] m color = "#2f3236" }   # welding table
+  visual "box" { size = [0.5, 0.9, 1.05] m at = [1.8, -1, 0.525] m color = "#a52a22" }   # tool chest
+  visual "box" { size = [0.35, 0.35, 1.6] m at = [-0.6, 2.4, 0.8] m color = "#3e5f4f" }   # drill press
+  visual "cylinder" { radius = 0.25 m length = 1 m at = [-0.7, -2.5, 0.5] m color = "#e3b81f" }   # dust extractor
+  visual "box" { size = [0.02, 0.5, 0.7] m at = [2.18, -0.5, 1.6] m color = "#8a8f94" }   # breaker panel
+  visual "cylinder" { radius = 0.012 m length = 3 m at = [2.175, -0.9, 2] m color = "#9aa0a4" }   # conduit
+  visual "cylinder" { radius = 0.012 m length = 3 m at = [2.175, -0.8, 2] m color = "#9aa0a4" }   # conduit
+  visual "cylinder" { radius = 0.012 m length = 3 m at = [2.175, -0.7, 2] m color = "#9aa0a4" }   # conduit
+  visual "cylinder" { radius = 0.012 m length = 3 m at = [2.175, -0.6, 2] m color = "#9aa0a4" }   # conduit
+  visual "box" { size = [6, 7, 0.002] m at = [0.2, 0, 0.001] m color = "#77746e" }   # sealed concrete floor
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.2, -0.6, 0.003] m rpy = [0, 0, 0] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.25, -0.6, 0.003] m rpy = [0, 0, 41] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.3, -0.6, 0.003] m rpy = [0, 0, 82] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.35, -0.6, 0.003] m rpy = [0, 0, 123] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.4, -0.6, 0.003] m rpy = [0, 0, 164] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.45, -0.6, 0.003] m rpy = [0, 0, 205] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.5, -0.6, 0.003] m rpy = [0, 0, 246] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.55, -0.6, 0.003] m rpy = [0, 0, 287] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.6, -0.6, 0.003] m rpy = [0, 0, 328] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.65, -0.6, 0.003] m rpy = [0, 0, 369] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.2, -0.2, 0.003] m rpy = [0, 0, 410] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.25, -0.2, 0.003] m rpy = [0, 0, 451] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.3, -0.2, 0.003] m rpy = [0, 0, 492] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.35, -0.2, 0.003] m rpy = [0, 0, 533] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.4, -0.2, 0.003] m rpy = [0, 0, 574] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.45, -0.2, 0.003] m rpy = [0, 0, 615] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.5, -0.2, 0.003] m rpy = [0, 0, 656] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.55, -0.2, 0.003] m rpy = [0, 0, 697] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.6, -0.2, 0.003] m rpy = [0, 0, 738] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.65, -0.2, 0.003] m rpy = [0, 0, 779] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.2, 0.2, 0.003] m rpy = [0, 0, 820] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.25, 0.2, 0.003] m rpy = [0, 0, 861] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.3, 0.2, 0.003] m rpy = [0, 0, 902] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.35, 0.2, 0.003] m rpy = [0, 0, 943] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.4, 0.2, 0.003] m rpy = [0, 0, 984] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.45, 0.2, 0.003] m rpy = [0, 0, 1025] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.5, 0.2, 0.003] m rpy = [0, 0, 1066] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.55, 0.2, 0.003] m rpy = [0, 0, 1107] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.6, 0.2, 0.003] m rpy = [0, 0, 1148] deg color = "#c9cdd0" }   # swarf
+  visual "box" { size = [0.012, 0.004, 0.002] m at = [0.65, 0.2, 0.003] m rpy = [0, 0, 1189] deg color = "#c9cdd0" }   # swarf
+}
+
+fn t432_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.saw_station, id = "saw_station", at = [0, 0, 0] m, body = "static"),
+    instance(part.fab_shop, id = "fab_shop", at = [0, 0, 0] m, body = "static"),
+    instance(part.offcut, id = "offcut", at = [0.37, 0, 0.8] m, body = "dynamic"),
+    label = "fabrication shop: saw station",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T432 fabrication shop"
+  value  = t432_scene()
+}
+
+# Fabrication shop: 5000 K LED high-bays, a 4000 K strip over the saw station, daylight from a roller door off
+# to the side.
+light "highbay_saw" { kind = "disk"  at = [0.8, 0, 3.6] m  radius = 0.2 m  lumens = 2600  cct = 5000  cone_deg = 60  cone_softness = 0.4 }
+light "strip_saw" { kind = "rect"  at = [0.7, 0.2, 2.5] m  size = [0.9, 0.1] m  lumens = 1600  cct = 4000 }
+light "door_daylight" { kind = "rect"  at = [0.2, -3.4, 1.6] m  size = [2.4, 0.02] m  lumens = 1800  cct = 6000 }
+light "ambient" { kind = "dome"  intensity = 0.03  cct = 5000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

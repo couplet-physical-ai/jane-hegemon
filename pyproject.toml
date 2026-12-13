@@ -1,0 +1,42 @@
+# jane-hegemon is stdlib-first: the loop, the pack's Python side, the Vault and the tests need no third-party package.
+# The `demo` extra is what the single-machine demo's MuJoCo episodes need (scripts/demo.py, docs/quickstart-demo.md).
+# Install CPU torch first from the PyTorch CPU index, then the extra (pip keeps the torch it finds):
+#   pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+#   pip install -e '.[demo]'
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jane-hegemon"
+version = "0.1.0"
+description = "Jane + Hegemon: a robot's harness improved by a gated LLM loop, measured on a MuJoCo / Isaac twin"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+demo = [
+    "numpy",
+    "scipy",
+    "mujoco==4.0.1",
+    "usd-core",
+    "msgpack",
+    "websockets>=13",
+    "pyyaml",
+    "pillow",
+    "opencv-python-headless",
+    "trimesh",
+    "PyOpenGL",
+    "torch==2.15.0",          # CPU wheels: https://download.pytorch.org/whl/cpu (see above)
+    "torchvision==0.29.2",
+    "pytest",                 # the night's code gate runs the library's own tests
+]
+
+[project.urls]
+Source = "https://github.com/couplet-physical-ai/jane-hegemon"
+
+[tool.setuptools]
+packages = []                 # not an importable distribution: the repo runs from its checkout (python -m stage...)

@@ -1,0 +1,222 @@
+{
+ "lineage-10.json": {
+  "dev_reps_total": 863,
+  "event_fields": [
+   {
+    "F": 0.3684,
+    "K": 0.3273,
+    "O": 0.3478,
+    "ft_cells": 76,
+    "ft_valid": 72
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": "<ts> gen 1 g1-x-dev (dev, g1-x): Era 2 O 0.348 (K 0.327, F 0.368); family mean O 0.355; pick-place O 0.359 K 0.342 F 0.375; insertion O - K 0.286 F -; articulated O 0.385 K 0.354 F 0.417; tool use O 0.375 K 0.375 F 0.375; in-hand O 0.303 K 0.273 F 0.333; Era-1 line (pick-and-place, 38 retained scenarios) K 0.342\n",
+  "parts": {
+   "first_time": 76,
+   "known": 220
+  },
+  "sha256": "403bb3e10f2427aff5bf706620af05c8ed6c4224742eed773b07c42b39281f1e"
+ },
+ "lineage-11.json": {
+  "dev_reps_total": 382,
+  "event_fields": [
+   {
+    "F": 0.3261,
+    "K": 0.34,
+    "O": 0.333,
+    "ft_cells": 92,
+    "ft_valid": 86
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": "<ts> gen 1 g1-x-dev (dev, g1-x): Era 2 O 0.333 (K 0.340, F 0.326); family mean O 0.334; pick-place O 0.260 K 0.333 F 0.188; insertion O - K 0.333 F -; articulated O 0.361 K 0.389 F 0.333; tool use O 0.375 K 0.333 F 0.417; wiping O 0.365 K 0.417 F 0.312; in-hand O 0.327 K 0.321 F 0.333; lab handling O 0.312 K 0.250 F 0.375; multi-step O - K 0.375 F -; Era-1 line (pick-and-place, 30 retained scenarios) K 0.333\n",
+  "parts": {
+   "first_time": 92,
+   "known": 200
+  },
+  "sha256": "6c45449f840205703f63e71493d31eb6e97f341c7c27758eb9f411491da40264"
+ },
+ "lineage-12.json": {
+  "dev_reps_total": 620,
+  "event_fields": [
+   {
+    "F": 0.3929,
+    "K": 0.3324,
+    "O": 0.3626,
+    "ft_cells": 28,
+    "ft_valid": 26
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": "<ts> gen 1 g1-x-dev (dev, g1-x): Era 2 O 0.363 (K 0.332, F 0.393); family mean O 0.357; pick-place O 0.371 K 0.342 F 0.400; insertion O - K 0.375 F -; articulated O - K 0.321 F -; tool use O - K 0.333 F -; wiping O - K 0.300 F -; in-hand O - K 0.359 F -; lab handling O 0.344 K 0.312 F 0.375; multi-step O - K 0.300 F -; Era-1 line (pick-and-place, 38 retained scenarios) K 0.342\n",
+  "parts": {
+   "first_time": 28,
+   "known": 364
+  },
+  "sha256": "41312d414874952d9f8fc92964813654aa302e9147c1c2d50917afffb4505917"
+ },
+ "lineage-2.json": {
+  "dev_reps_total": 168,
+  "event_fields": [],
+  "events": [],
+  "log": null,
+  "parts": {
+   "None": 84
+  },
+  "sha256": "3b8436135089ee54058ebf9ef087acc74454777adb22f5d84c16d6f613983e0a"
+ },
+ "lineage-3.json": {
+  "dev_reps_total": 254,
+  "event_fields": [
+   {
+    "F": 0.25,
+    "K": 0.3452,
+    "O": 0.2976,
+    "ft_cells": 24,
+    "ft_valid": 22
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": null,
+  "parts": {
+   "first_time": 24,
+   "known": 84
+  },
+  "sha256": "4cde3d7afab6b5670f2f5f980853be3ae8fe5a6eb08c68d577c7c14620365e28"
+ },
+ "lineage-4.json": {
+  "dev_reps_total": 350,
+  "event_fields": [
+   {
+    "F": 0.375,
+    "K": 0.3241,
+    "O": 0.3495,
+    "ft_cells": 32,
+    "ft_valid": 30
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": null,
+  "parts": {
+   "first_time": 32,
+   "known": 108
+  },
+  "sha256": "a717dbacce006e4a2c660133e5391069d5790699fa4f51874102a2f45d316e2b"
+ },
+ "lineage-5.json": {
+  "dev_reps_total": 478,
+  "event_fields": [
+   {
+    "F": 0.3438,
+    "K": 0.3357,
+    "O": 0.3397,
+    "ft_cells": 32,
+    "ft_valid": 30
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": null,
+  "parts": {
+   "first_time": 32,
+   "known": 140
+  },
+  "sha256": "11d65ea1175e197258f4c38e7288743f1e454ea9dc9e83576f4871111aa221d5"
+ },
+ "lineage-6.json": {
+  "dev_reps_total": 542,
+  "event_fields": [
+   {
+    "F": 0.3229,
+    "K": 0.3372,
+    "O": 0.3301,
+    "ft_cells": 96,
+    "ft_valid": 92
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": null,
+  "parts": {
+   "first_time": 96,
+   "known": 172
+  },
+  "sha256": "9d98bb9ccb8bf76c53847f5553659c00889a35e5231196249fa49b620465adc2"
+ },
+ "lineage-7.json": {
+  "dev_reps_total": 974,
+  "event_fields": [
+   {
+    "F": 0.3333,
+    "K": 0.3321,
+    "O": 0.3327,
+    "ft_cells": 96,
+    "ft_valid": 90
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": null,
+  "parts": {
+   "first_time": 96,
+   "known": 268
+  },
+  "sha256": "b4a44e0aca02595654d31be7cce40d2cf8ad155fcc42e868587c070f87116b6e"
+ },
+ "lineage-8.json": {
+  "dev_reps_total": 1632,
+  "event_fields": [
+   {
+    "F": 0.3448,
+    "K": 0.331,
+    "O": 0.3379,
+    "ft_cells": 116,
+    "ft_valid": 108
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": null,
+  "parts": {
+   "first_time": 116,
+   "known": 432
+  },
+  "sha256": "6dd727004dd70ca0083b43ca871e7fdd44d22d07076bf12740dcdeb992979ee9"
+ },
+ "lineage-9.json": {
+  "dev_reps_total": 559,
+  "event_fields": [
+   {
+    "F": 0.3125,
+    "K": 0.3355,
+    "O": 0.324,
+    "ft_cells": 64,
+    "ft_valid": 60
+   }
+  ],
+  "events": [
+   "first-time"
+  ],
+  "log": "<ts> gen 1 g1-x-dev (dev, g1-x): Era 2 O 0.324 (K 0.336, F 0.312); family mean O 0.310; pick-place O 0.331 K 0.350 F 0.312; insertion O 0.354 K 0.333 F 0.375; articulated O 0.250 K 0.250 F 0.250; in-hand O 0.306 K 0.361 F 0.250; Era-1 line (pick-and-place, 40 retained scenarios) K 0.350\n",
+  "parts": {
+   "first_time": 64,
+   "known": 152
+  },
+  "sha256": "2be19299f557b25f8827f1c79bfab7e2155fe4d4be564e28c03f0b219ff6b162"
+ }
+}

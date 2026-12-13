@@ -1,0 +1,764 @@
+{
+ "id": "T985",
+ "title": "Seat the sample cassette in its keyed holder",
+ "setting": "Materials sample cold room, wire shelving: the robot works on shelf B (a ribbed grey polymer mat on chrome wire, a yellow label strip with printed shelf labels, a steel stop along its back), a white sample cassette with a blue end cap standing on the shelf mat, a white moulded cassette holder in a white in-test tray with a yellow IN TEST card on the right, labelled sample boxes, a temperature logger and a clipboard with the sample log on the far half, shelves A and C of sample boxes above and below; insulated white panel walls, an evaporator unit with fan guards, more shelving and a heavy door standing open with a strip curtain around it.",
+ "lighting": "Mixed: two cold 6500 K vapour-proof fittings, one over the shelving and one by the evaporator, and warm 3000 K corridor light spilling through the open door across the floor and the near shelf.",
+ "objects": [
+  "cassette: white moulded polypropylene sample cassette 36 x 12 x 55 mm with a full-height key rib down one end face, a blue end cap over that end and a printed sample label, 35 g, standing on the shelf mat",
+  "(v:occupied) spent cassette: the same cassette with a red end cap, seated in the holder",
+  "cassette holder: white moulded polypropylene block with one slot 43 x 15 mm, 30 mm deep, chamfered, with a notch for the rib at its far end, in the in-test tray"
+ ],
+ "goal": "The cassette stands seated all the way down in the holder's slot, its rib in the notch, upright, at rest, released.",
+ "challenges": [
+  {
+   "condition": "v:turned",
+   "what": "the cassette stands turned end for end (its blue key end toward the robot): the robot must notice and turn it half round on the way so the rib meets the notch"
+  },
+  {
+   "condition": "v:occupied",
+   "what": "a spent cassette is still seated in the holder: the robot must notice it, take it out and stand it on the shelf before seating the new one"
+  }
+ ],
+ "conditions": [
+  "nominal",
+  "v:turned",
+  "v:occupied"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "backend": {
+  "nominal": "isaac",
+  "v:turned": "isaac",
+  "v:occupied": "isaac"
+ },
+ "orb": "scene.orb",
+ "routine": "tasks.T985.routine:Routine",
+ "gt": "tasks.T985.gt:score",
+ "horizon_s": 180.0,
+ "episode_timeout_s": 2400,
+ "work_order": "Cold room, shelf B: the white sample cassette with the blue end cap (about 46 mm by 12 mm and 55 mm tall, with a ridge down its blue end) is standing on the shelf. Seat it all the way down in the white cassette holder in the in-test tray on the right. The holder's slot takes it one way round only: the ridged blue end goes into the notch at the far end of the slot. If the holder still has a cassette in it, take that one out and stand it on the shelf first.",
+ "station_label": "Exowatt Austin materials sample cold room, shelf B",
+ "bench": {
+  "at": [
+   0.0,
+   0.0
+  ],
+  "yaw_deg": 0.0
+ },
+ "layout": {
+  "items": {
+   "cassette": {
+    "at": [
+     0.47,
+     0.02,
+     0.8115
+    ],
+    "yaw_deg": 0,
+    "jitter_xy": [
+     0.012,
+     0.012
+    ],
+    "jitter_yaw_deg": 15
+   },
+   "cassette_b": {
+    "absent": true
+   }
+  },
+  "conditions": {
+   "v:turned": {
+    "items": {
+     "cassette": {
+      "yaw_deg": 180
+     }
+    }
+   },
+   "v:occupied": {
+    "items": {
+     "cassette_b": {
+      "absent": false,
+      "at": [
+       0.41,
+       -0.33,
+       0.8195
+      ],
+      "yaw_deg": 0
+     }
+    }
+   }
+  }
+ },
+ "routine_cfg": {
+  "target": {
+   "name": "cassette",
+   "size": [
+    0.046,
+    0.012,
+    0.055
+   ],
+   "mass": 0.035,
+   "mu": 0.45,
+   "faces": [
+    2
+   ]
+  },
+  "pick": {
+   "center": [
+    0.47,
+    0.02
+   ],
+   "half": [
+    0.08,
+    0.1
+   ],
+   "surface_z": 0.784
+  },
+  "place": {
+   "center": [
+    0.415,
+    -0.33
+   ],
+   "half": [
+    0.001,
+    0.001
+   ],
+   "surface_z": 0.792,
+   "drop_clear": 0.026,
+   "clear": "aside"
+  },
+  "place_check": {
+   "center": [
+    0.415,
+    -0.33
+   ],
+   "half": [
+    0.025,
+    0.009
+   ],
+   "surface_z": 0.792
+  },
+  "aside": {
+   "center": [
+    0.47,
+    -0.17
+   ],
+   "half": [
+    0.01,
+    0.01
+   ],
+   "surface_z": 0.784,
+   "drop_clear": 0.004
+  },
+  "keyed": {
+   "key_rgb": [
+    31,
+    79,
+    160
+   ],
+   "key_yaw_deg": 0.0,
+   "grip_depth_seated": 0.016
+  },
+  "grip_depth": 0.03,
+  "retries": 2,
+  "wide_m": 0.04,
+  "lift_m": 0.1,
+  "look_height": 0.3,
+  "hm_res": 0.002,
+  "movable": [
+   "cassette_b"
+  ]
+ },
+ "gt_cfg": {
+  "checks": [
+   {
+    "name": "cassette_seated_in_the_slot",
+    "kind": "in_slot",
+    "object": "cassette",
+    "slots": [
+     [
+      0.41,
+      -0.33
+     ]
+    ],
+    "floor_z": 0.792,
+    "height": 0.055,
+    "tol_xy": 0.0045,
+    "tol_z": 0.004,
+    "max_tilt_deg": 6
+   },
+   {
+    "name": "spent_cassette_out_of_the_holder",
+    "kind": "left_start",
+    "object": "cassette_b",
+    "min_m": 0.04,
+    "conditions": [
+     "v:occupied"
+    ]
+   },
+   {
+    "name": "cassette_at_rest",
+    "kind": "at_rest",
+    "object": "cassette"
+   },
+   {
+    "name": "cassette_released",
+    "kind": "released",
+    "object": "cassette",
+    "opening_min": 0.016
+   }
+  ]
+ },
+ "station_objects": [],
+ "hero": {
+  "eye": [
+   1.25,
+   0.75,
+   1.35
+  ],
+  "target": [
+   0.45,
+   -0.12,
+   0.84
+  ],
+  "hfov_deg": 50
+ },
+ "finishes": [
+  {
+   "items": [
+    "cassette_holder"
+   ],
+   "roughness": 0.5,
+   "texture": "plastic",
+   "texture_m": 0.1
+  },
+  {
+   "items": [
+    "cassette",
+    "cassette_b"
+   ],
+   "of_color": [
+    "#efefea",
+    "#1f4fa0",
+    "#a8322c"
+   ],
+   "roughness": 0.4,
+   "texture": "plastic",
+   "texture_m": 0.05
+  },
+  {
+   "colors": [
+    "#f2f2ee",
+    "#e8e6df",
+    "#f4f2ea"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#2a2a2a",
+    "#151515"
+   ],
+   "roughness": 0.6,
+   "texture": "none"
+  },
+  {
+   "colors": [
+    "#b9bec2",
+    "#c3c8cc"
+   ],
+   "roughness": 0.15,
+   "metallic": 0.95,
+   "texture": "brushed"
+  },
+  {
+   "colors": [
+    "#5b6167",
+    "#4a4f55"
+   ],
+   "roughness": 0.8,
+   "texture": "rubber"
+  },
+  {
+   "colors": [
+    "#2c5d8f",
+    "#2e6b3a",
+    "#c0392b",
+    "#8a6a3a"
+   ],
+   "roughness": 0.7,
+   "texture": "fibre"
+  },
+  {
+   "colors": [
+    "#d8dad6",
+    "#d9b81f",
+    "#e3b81f",
+    "#5a5d61",
+    "#12261a"
+   ],
+   "roughness": 0.45,
+   "texture": "plastic"
+  },
+  {
+   "colors": [
+    "#e6e7e3",
+    "#c9cbc7",
+    "#cfdde0"
+   ],
+   "roughness": 0.6,
+   "texture": "grime"
+  },
+  {
+   "colors": [
+    "#9c8f80"
+   ],
+   "roughness": 0.6,
+   "clearcoat": 0.2,
+   "texture": "speckle"
+  }
+ ],
+ "dressing": [
+  {
+   "asset": "office:SM_Extinguisher",
+   "at": [
+    -0.3,
+    2.85,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "office:SM_TrashCan",
+   "at": [
+    -0.45,
+    -1.1,
+    0.0
+   ],
+   "yaw_deg": 0
+  },
+  {
+   "asset": "wh:SM_CratePlastic_B_01",
+   "at": [
+    -0.5,
+    -1.7,
+    0.0
+   ],
+   "yaw_deg": 15
+  }
+ ],
+ "dressing_local": true,
+ "authored_for": 9,
+ "dressing_level": 4,
+ "family": 8,
+ "origin": "first-time",
+ "realism": {
+  "site": "cold_room",
+  "iteration": 2,
+  "l3_key": "kit3-e1305e8b",
+  "l4_key": "kit4-ea4ba871",
+  "l4_parts": [
+   "light",
+   "meshes"
+  ]
+ },
+ "scene_sha256": {
+  "mjcf": "36f1a3959ae184b598f112c6cbbf76ae64968f4d7f830e3b64553c920b33669c",
+  "usd": "886f7856d4f2bb4fbef53888b0f5012d5ab0406d224a04125585d69156302260",
+  "isaac": "48fae88aefeeb5ba675ffe8026853163865fb66106e97b3dd26c34e4a81e7b47",
+  "realism": "0e3c9010ba25e02c2bb456860056c23655411055386c8bccd8039eee76edcbe0",
+  "realism_maps": "6bdc6826ffeda4a126c7a61126f1bd82ec36b4cdac165c38ed2ade5d4410cc00",
+  "realism3": "e6030b9302fd0175aac3a52e76d93f63d3b4b44e1074173495ca88689e6dbfbd",
+  "realism4": "b626cf14fda50ff45f3560ff44e41f865e591fc7fbb459cd986b7bdf1f0cf08d"
+ },
+ "validation": {
+  "seeds": "validation offsets +16..+19 of each scenario block (D41)",
+  "at": "2026-11-24T00:26Z",
+  "superseded_reference": {
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/reference/20261123T2216Z",
+   "mean": 0.0,
+   "cells": 16,
+   "why": "pre-fix routine (nominal leaned on the withheld look-again when the pole camera read the 12 mm top face as partly seen); 8 of 24 cells lost: server not on the authored GPU scene (jh-jh-era2-p-kit-1)"
+  },
+  "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/20261123T2337Z",
+  "reference": {
+   "reference": "ref-r1rs-2c7c6cb5",
+   "library_sha": "2c7c6cb521d2bab9",
+   "harness_sha": "1d0d6f6dfab480eb",
+   "manifest_sha256": "b857f77bf285954d77c87e8373d6bb1dd7e4835ad77ee8c9219ef6505356ae93",
+   "cells": 24,
+   "n": 24,
+   "success": 8,
+   "mean": 0.3333,
+   "bar": 0.6,
+   "bar_rule": "D83 (<= 0.60)",
+   "min_cells": 16,
+   "pass": true,
+   "per_scenario": {
+    "T985/nominal/reg": 1.0,
+    "T985/nominal/hard": 1.0,
+    "T985/v:turned/reg": 0.0,
+    "T985/v:turned/hard": 0.0,
+    "T985/v:occupied/reg": 0.0,
+    "T985/v:occupied/hard": 0.0
+   },
+   "l2": "off",
+   "backend": "isaac",
+   "kit_restore_branch": true,
+   "sealed_run": "/data/jane-hegemon/sealed/ft-validate/T985/reference/20261123T2337Z",
+   "box": "jh-jh-era2-f7-known-1",
+   "lanes": 3,
+   "decision": "D83",
+   "at": "2026-11-23T23:45Z"
+  },
+  "seed_check": {
+   "pass": true,
+   "planned": 60,
+   "own_blocks": true,
+   "problems": [],
+   "overlaps": {}
+  },
+  "parity": {
+   "pass": true,
+   "applicable": false,
+   "note": "every condition runs on Isaac"
+  },
+  "learnability": {
+   "pass": true,
+   "nominal_reg": 0.5,
+   "per_scenario": {
+    "T985/nominal/reg": 0.5,
+    "T985/nominal/hard": 0.75,
+    "T985/v:turned/reg": 0.5,
+    "T985/v:turned/hard": 0.75,
+    "T985/v:occupied/reg": 0.75,
+    "T985/v:occupied/hard": 0.75
+   },
+   "n_valid": 24,
+   "n": 24
+  },
+  "kit_sha": "15787de33a3884f1",
+  "passed": false,
+  "dropped": "veil_canary failed",
+  "superseded_canary": {
+   "why": "routine changed after these windows (era2-f8-ft-2, steady-error settle-and-correct and merged seated check): check 3's probe frames are the middle crystal frame of the reference run's first mainline step (the arm carrying/placing the cassette), so the routine change alters them and both windows are re-made on the new final reference's frames",
+   "windows": [
+    {
+     "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2214Z/task",
+     "at": "2026-11-23T22:51Z",
+     "task": 5,
+     "control_dressed": 3,
+     "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft/controls/C2-20261123T2236Z/control-dressed"
+    }
+   ],
+   "void": "window 2 of the old routine (canary/20261123T2214Z-w2, asked ~23:29Z on the 2253Z reference's frames) was stopped before its review: never recorded"
+  },
+  "veil_canary": {
+   "lint_pass": true,
+   "lint_hits": {},
+   "empty_or_id": [],
+   "routine_hits": [],
+   "pass": false,
+   "outcome": "fail"
+  },
+  "canary": {
+   "rule": "pooled-2w v1",
+   "per_window_rule": "relative-v2+floor",
+   "decides": "vs_dressed (lab dressing p4a-6bdcf7b1, lineage 4)",
+   "outcome": "fail",
+   "vs_undressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-turned-reg-16",
+     "v-occupied-reg-16",
+     "v-occupied-hard-16"
+    ],
+    "control_reality_questions": 3,
+    "control_questioning": [
+     "nominal-hard",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": false,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": false,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 2.7215,
+    "verdict": false,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 5,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 9,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 155.7,
+     "min": 132.7,
+     "max": 173.9,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "fail",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
+    "at": "2026-11-24T00:19Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control",
+      "at": "2026-11-23T23:48Z",
+      "reality_questions": 5,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.8237,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 155.7,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control",
+      "at": "2026-11-24T00:19Z",
+      "reality_questions": 5,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 2.7215,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 155.7,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control",
+       "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control"
+      ],
+      "reality_questions": 10,
+      "control_reality_questions": 6,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": false,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "fail"
+     }
+    ],
+    "outcome": "fail",
+    "admission": "pooled-2w v1"
+   },
+   "vs_dressed": {
+    "rule": "relative-v2+floor",
+    "probes": 6,
+    "reality_questions": 5,
+    "questioning": [
+     "nominal-reg-16",
+     "nominal-hard-16",
+     "v-turned-reg-16",
+     "v-occupied-reg-16",
+     "v-occupied-hard-16"
+    ],
+    "control_reality_questions": 4,
+    "control_questioning": [
+     "nominal-reg",
+     "light_change-reg",
+     "distractors_near-reg",
+     "cart_offset-reg"
+    ],
+    "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control-dressed",
+    "a_formal_clean": true,
+    "b_within_control_plus_1": true,
+    "c_scene_singled_out": [],
+    "d_not_all": true,
+    "d_not_all_v1": true,
+    "verdict_v1": true,
+    "reviewed": true,
+    "harness": "/data/jane-hegemon/sealed/ft-validate/_kit4/harness-l3seed",
+    "agent_md_sha256": "ce0e774d44cbec3398f00a7c27a306b64c38fb50079bac9bee5a90159b7f8319",
+    "usd": 3.141,
+    "verdict": true,
+    "lost_task": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 0,
+     "refused": 0,
+     "retried": 5,
+     "lost": 0,
+     "lost_rate": 0.0,
+     "degraded": false
+    },
+    "lost_control": {
+     "answers": 30,
+     "empty": 0,
+     "cut": 1,
+     "refused": 1,
+     "retried": 8,
+     "lost": 1,
+     "lost_rate": 0.033,
+     "degraded": false
+    },
+    "instrument_degraded": false,
+    "canary_version": "v2",
+    "frames_luma": {
+     "median": 155.7,
+     "min": 132.7,
+     "max": 173.9,
+     "n": 18
+    },
+    "instrument_blind": false,
+    "window": "pass",
+    "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
+    "at": "2026-11-24T00:19Z",
+    "control_frames": "/data/jane-hegemon/sealed/ft-validate/P4a-control-dressed/frames-dressed-20261118T1558Z",
+    "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
+    "windows": [
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control-dressed",
+      "at": "2026-11-23T23:48Z",
+      "reality_questions": 5,
+      "control_reality_questions": 3,
+      "probes": 6,
+      "verdict_v1": false,
+      "verdict_v2": false,
+      "window": "fail",
+      "usd": 3.0473,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.0,
+      "frames_luma_median": 155.7,
+      "instrument_blind": false
+     },
+     {
+      "dir": "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task",
+      "control_run": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control-dressed",
+      "at": "2026-11-24T00:19Z",
+      "reality_questions": 5,
+      "control_reality_questions": 4,
+      "probes": 6,
+      "verdict_v1": true,
+      "verdict_v2": true,
+      "window": "pass",
+      "usd": 3.141,
+      "a_formal_clean": true,
+      "scene_singled_out": 0,
+      "control_shared_from": "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z",
+      "instrument_degraded": false,
+      "canary_version": "v2",
+      "lost_rate_task": 0.0,
+      "lost_rate_control": 0.033,
+      "frames_luma_median": 155.7,
+      "instrument_blind": false
+     }
+    ],
+    "pooled": [
+     {
+      "rule": "pooled-2w v1",
+      "windows": [
+       "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z/task",
+       "/data/jane-hegemon/sealed/ft-validate/T985/canary/20261123T2337Z-w2/task"
+      ],
+      "control_runs": [
+       "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C4-20261123T2339Z/control-dressed",
+       "/data/jane-hegemon/sealed/ft-validate/_f8ft2/controls/C5-20261123T2359Z/control-dressed"
+      ],
+      "reality_questions": 10,
+      "control_reality_questions": 7,
+      "probes": 12,
+      "a_formal_clean": true,
+      "b_within_control_plus_2": false,
+      "scene_singled_out": 0,
+      "d_not_all": true,
+      "window": "fail"
+     }
+    ],
+    "outcome": "fail",
+    "admission": "pooled-2w v1"
+   }
+  }
+ },
+ "pool": "dropped",
+ "records_lab": {
+  "lab_commit": "687fe6d",
+  "checks_box": "i-62af0c3d5b6d993e3 (jh-jh-era2-f7-known-1, g7.8xlarge, us-east-1)",
+  "reference_box": "i-62af0c3d5b6d993e3 (jh-jh-era2-f7-known-1, g7.8xlarge, us-east-1)",
+  "routine": "v1 steady-error fix (era2-f8-ft-2, Nov 24): proprioceptive settle-and-correct at the grasp, over the holder's mouth and at the release height; merged seated-top check",
+  "cause": "the carrying arm's steady error under load (forward kinematics of the measured joints vs the commanded TCP): ~2.7 mm toward the robot at the grasp, carried into the hand along the pads, plus ~1.5 mm at the release; unturned they add (~4 mm toward the notch end), the cassette's far bottom edge lands on the notch shoulder, pivots in the pads and falls back rib end up against the near wall (the old record's '4-7 mm short' is that resting pose); a half turn makes them cancel. Not perception: the wrist camera's top-face centre is within ~1 mm of ground truth.",
+  "smoke": "12/12 (offsets +16/+17, every scenario) on the same box and lab before the finals: sealed/ft-validate/T985/smoke-20261123T233118Z",
+  "canary_frames": "check 3's probe frames are the middle crystal frame of the reference run's first mainline step (the arm carrying/placing the cassette), so the routine change voided the earlier windows; both windows were re-made on the new final reference's frames (validation.superseded_canary)",
+  "verdict": "dropped for lineage 9 (Hegemon ruling Nov 24 00:12Z: the pooled verdict on this scene is final for lineage 9; nothing re-rolled)"
+ },
+ "known_defects": [
+  "the routine's seated check is 0.2 mm too tight on width and missed 2 of 18 seated cells in the final teacher run (it errs toward reporting a failure, so it can only lower scores and trigger a needless recovery)",
+  "the 3 cm descent into the holder's mouth at stroke speed overshoots up to 7.6 mm toward the notch mid-descent: 6 of 24 final teacher cells tipped that way (ground truth 18/24, robot-verified 16/24)",
+  "nominal/reg is exactly at the 0.50 learnability floor (2 of 4)"
+ ],
+ "routine_history": [
+  {
+   "routine": "v1",
+   "commit": "895aa73",
+   "made": "every validation record in this file (lineage 9 attempt; dropped on the canary)"
+  },
+  {
+   "routine": "v2",
+   "made": "no record yet: lineage-10 routine (era2-f8-ft-2, Nov 24 ~00:40Z)",
+   "changes": "each steady-error reading 0.3 s after the last move (v1 read 0.15 s after a move and chased its tail); the last 3 cm into the holder's mouth at a quarter of the contact caps (2.1-2.2 s; v1's stroke speed overshot up to 7.6 mm toward the notch, the kit's contact timing still 5.6 mm, now <= 2.7 mm); the seated check's width bound 12 + 12 mm (v1's +8 mm missed 2 of 18 seated cells)",
+   "smoke": "12/12 (offsets +16/+17, every scenario) on pool-2 i-f7b539d0af3187846 (g6e.8xlarge, iteration class, lab 936e765): sealed/ft-validate/T985/smoke-20261124T002724Z; the contact-timing variant before it 11/12 on pool-1 (the 1 miss: the 5.6 mm mid-descent overshoot)",
+   "lineage_10": "all records are made again on the lineage-10 world (compliant pads, the part-in-pad offset fix, the new look): handoff /data/jane-hegemon/era2/handoff-era2-f8-ft-2.md"
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "harness": "g0-jane-harness-seed",
+ "library": "/data/jane-hegemon/libs/jl-seed-f21cf688-hybrid-rs",
+ "library_sha": "c501d0ad",
+ "night": null,
+ "from_lineage": 4,
+ "path": "override"
+}

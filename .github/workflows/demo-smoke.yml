@@ -1,0 +1,92 @@
+name: demo-smoke
+
+# The single-machine demo, offline (no API key): a real Jane + Hegemon lineage on the MuJoCo twin, CPU only.
+# The workspace is laid out as a user's (docs/quickstart-demo.md): this repo and its two siblings side by side,
+# at the pins in scripts/workspace.lock.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      JH_DEMO_OUT: ${{ github.workspace }}/demo-out
+      JH_CACHE: ${{ github.workspace }}/.cache/jane-hegemon
+      GIT_TERMINAL_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: jane-hegemon
+      - name: Read the sibling pins (scripts/workspace.lock)
+        id: lock
+        run: |
+          set -euo pipefail
+          grep -v '^\s*#' jane-hegemon/scripts/workspace.lock | while read -r name url ref opts; do
+            [ -n "${name:-}" ] && echo "${name//-/_}=$ref" >> "$GITHUB_OUTPUT"
+          done
+          cat "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: couplet-physical-ai/hegemon
+          ref: ${{ steps.lock.outputs.hegemon }}
+          path: hegemon
+      - uses: actions/checkout@v7
+        with:
+          repository: couplet-physical-ai/jane-sim-lab
+          ref: ${{ steps.lock.outputs.jane_sim_lab }}
+          path: jane-sim-lab
+          submodules: recursive
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: jane-hegemon/pyproject.toml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: System packages (software GL for headless MuJoCo, openssl for the Vault)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get -y -q install --no-install-recommends libosmesa6 libgl1 libegl1 libglx-mesa0 openssl
+      - name: Python packages (CPU torch first, then the demo extra)
+        working-directory: jane-hegemon
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[demo]'
+      - uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.cache/jane-hegemon
+          key: weights-${{ hashFiles('jane-hegemon/scripts/fetch_weights.sh') }}
+      - name: Workspace (pins, submodules, ResNet-18 weights)
+        run: bash jane-hegemon/scripts/setup-workspace.sh --no-fetch
+      - name: Demo (offline, preset smoke, 4 lanes)
+        working-directory: jane-hegemon
+        run: timeout 1500 python scripts/demo.py --offline --preset smoke --lanes 4
+      - name: Structure checks
+        if: always()
+        working-directory: jane-hegemon
+        run: python scripts/demo_check.py "$JH_DEMO_OUT/runs/demo-1"
+      - name: Upload the run dir
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-smoke-run
+          path: |
+            ${{ env.JH_DEMO_OUT }}/runs
+            ${{ env.JH_DEMO_OUT }}/logs
+            ${{ env.JH_DEMO_OUT }}/vault
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,10 @@
+[Unit]
+Description=jane-hegemon D102: margin tripwire every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

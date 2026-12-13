@@ -1,0 +1,6 @@
+# Orb build outputs. The MuJoCo props scene (build/mujoco/**) is committed prebuilt (../lab-p4a/build/SOURCE.md,
+# pinned in sim/mujoco/scene.sha256); everything else stays local.
+build/*
+!build/mujoco/
+.orb/
+orb.state.json

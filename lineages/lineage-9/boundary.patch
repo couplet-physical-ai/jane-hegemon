@@ -1,0 +1,36 @@
+D99 note 2: stage/exam.py dev pages 966000-967999, guard page 968000-968999 (fresh P4a per-cell layouts for lineage 9+)
+
+Pre-registered by Hegemon on Nov 23 (docs/decisions/index.md D99, implementation note 2) while lineage 8 runs. Lineages
+5-8 used dev offsets +0..+11 of the D81 pages 963000-964999, so lineage 9 (Era 2 step 1: P4a at 6 conditions x
+reg/hard, D99 addendum 1) has no fresh dev offset left (scripts/lineages.py next_owned_seeds: Blocked); guard has
++12..+15 of 965000-965999 for lineage 9 and nothing after it. stage/exam.py is in every lineage's frozen set, so this
+diff lands only at the 8 -> 9 boundary: scripts/lineages.py Driver.boundary_patch applies it on origin/main after
+lineage 8 ended and before lineage 9's exam is frozen, pulled into the live checkout and frozen (git apply --check
+first; already applied -> nothing; does not apply -> BLOCKED with git's reason). The pages are the driver's
+SEED_PAGES (scripts/lineages.py), so scripts/era2.py plan --step 1 takes dev 966000 +0..+5 and guard 965000 +12..+15.
+Free: 0 seeds in 966000-969999 in seeds/used.json at lineage 8's freeze and in a fresh stage.seedcheck scan; outside
+FORBIDDEN, parity 962000-962999, the Vault's held-out 970000-979999, train 940100-940999 and robo-novel's sealed block
+900000-959999. Only the page list grows (appended after SEALED, so lineage 5's patch, which wrote the D81 pages and
+the docstring, still reads as applied): every existing seed compiles exactly as before. On main lineage 8's exam digest
+stays d87bbb958f745d2d until the boundary; after it, an ended lineage verifies at its pre-patch commit (D98 digest note: any boundary patch moves it).
+Everything above the first `diff --git` line is ignored by git apply.
+
+diff --git a/stage/exam.py b/stage/exam.py
+index 5f5c7c7..9d9841c 100644
+--- a/stage/exam.py
++++ b/stage/exam.py
+@@ -56,6 +56,14 @@ FORBIDDEN = (
+     (950000, 959999, "robo-novel proof"),
+ )
+ SEALED = (900000, 959999)          # robo-novel's whole block: only our train block 940100-940999 lives inside it
++# D99 implementation note 2 (lineage 9+, applied at the 8 -> 9 boundary from lineages/lineage-9/boundary.patch): two
++# more dev pages (966000-967999) and one more guard page (968000-968999), appended to the D81 pages above (the module
++# docstring's list predates them), once lineages 5-8 had used dev +0..+11 of 963000-964999 (no dev offsets left outside
++# D41's +16..+19) and guard +0..+11 of 965000-965999 (lineage 9 takes its +12..+15; lineage 10 the new page). Never used
++# by anyone (0 seeds in 966000-969999 in seeds/used.json at lineage 8's freeze and in a fresh scan of every run dir);
++# outside FORBIDDEN, parity, train, the Vault's held-out block 970000-979999 and robo-novel's sealed block.
++SPLIT_PAGES = {"dev": SPLIT_PAGES["dev"] + ((966000, 966999), (967000, 967999)),
++               "guard": SPLIT_PAGES["guard"] + ((968000, 968999),)}
+ HELD_OUT_FAMILIES = ("physics", "compound")
+ HOOK = "floor.hook:make_hook"
+ CRYSTAL_DEFAULTS = {"log_frames": True, "log_side": 256, "log_l1_every": 6}

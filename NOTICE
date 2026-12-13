@@ -1,0 +1,50 @@
+jane-hegemon
+Copyright 2026 Exowatt, Inc.
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE), except for the third-party
+material listed below, which keeps its own licence.
+
+Third-party material in this repository
+---------------------------------------
+
+orb/anvil-openyam/meshes/openyam/  (see the LICENSE file in that directory)
+  - Arm link meshes derived from MuJoCo Menagerie i2rt_yam
+    (https://github.com/google-deepmind/mujoco_menagerie, commit 370c439).
+    MIT License, Copyright (c) 2025 i2rt robotics.
+  - Gripper, finger and camera-mount meshes derived from Anvil Robotics anvil-gripper-hw
+    (https://github.com/anvil-robotics/anvil-gripper-hw, commit 3dfd4c3).
+    CERN Open Hardware Licence Version 2 - Strongly Reciprocal (CERN-OHL-S-2.0).
+    Source location: the upstream repository above; conversion recipe:
+    https://github.com/couplet-physical-ai/openyam-bench (assets/openyam/tools/build_openyam.py).
+  The same geometry is embedded in any MuJoCo scene built from these files (orb/*/build/), which therefore
+  carries the same per-part licences. The prebuilt station committed in orb/lab-p4a/build/ (see its SOURCE.md)
+  is such a scene; REUSE.toml lists its licences per path.
+
+tasks/kit/realism/assets5/
+  - Models, textures and HDRIs from Poly Haven (https://polyhaven.com), CC0 1.0 (public domain).
+    Per-file sources are listed in assets5/manifest.json.
+
+tasks/kit/realism/assets6/
+  - Adapted from NVIDIA SimReady assets (NVIDIA Isaac Sim 6.1 content), redistributed under Creative Commons
+    Attribution 4.0 International (CC BY 4.0). Attribution: NVIDIA Corporation. The changes and per-file
+    sources are listed in assets6/NOTICE.md and assets6/manifest.json.
+
+tasks/kit/realism/assets4/
+  - The carton textures used by realism level 4 come from the NVIDIA Isaac Sim content tree under NVIDIA's
+    Isaac Sim Additional Software and Materials License. They are NOT included here; assets4/prep.py fetches
+    and prepares them on a machine that accepted NVIDIA's terms. The CC0 Poly Haven HDRIs listed in
+    assets4/manifest.json are included.
+
+tasks/*/dressing.json and other scene files may reference NVIDIA Omniverse / Isaac Sim assets by URL. Those assets
+are not redistributed and are subject to NVIDIA's terms.
+
+Trademarks
+----------
+OpenYAM, Anvil, i2RT, NVIDIA, Isaac Sim, Omniverse, MuJoCo, Claude, Anthropic and OpenAI are trademarks of their
+respective owners. This project is not affiliated with or endorsed by them.
+
+History
+-------
+The public history of this repository starts with a scrubbed snapshot of the private source at commit 9479a435
+(December 13, 2026). Earlier history, held-out (reserved) task packages, sealed exam material, run archives and
+cost records are not part of this repository; see docs/FINAL-PROJECT-REPORT.md.

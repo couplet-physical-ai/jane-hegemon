@@ -1,0 +1,24 @@
+{
+ "cand": "g0-jane-harness-seed",
+ "library_in": "/data/jane-hegemon/runs/lineage-8/seed-library",
+ "start_library": null,
+ "library_outs": [
+  "/data/jane-hegemon/libs/rounds/lineage-8/g0-jane-harness-seed",
+  "/data/jane-hegemon/libs/rounds/lineage-8/g0-jane-harness-seed.n1"
+ ],
+ "done": true,
+ "nights": [
+  {
+   "shipped": false,
+   "rehearsal": {
+    "sha": "5bf0fc4567cc"
+   }
+  },
+  {
+   "shipped": false,
+   "rehearsal": {
+    "sha": "180ead1280cb"
+   }
+  }
+ ]
+}

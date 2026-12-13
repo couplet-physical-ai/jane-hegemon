@@ -1,0 +1,142 @@
+# T415 pottery studio: a canvas-covered wedging table in front of the bimanual OpenYAM bench (../../orb/anvil-openyam,
+# never re-authored) with the leather-hard dish on it, a rolling drying cart on the left with a ware board of greenware;
+# in v:moved the dish was left at the far end of the table.
+#
+#   python3 -m tasks.kit.build T415        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "studio" {
+  floor = [8, 6] m
+  color = "#8f877a"
+}
+
+# Wedging table (0.78): a canvas-covered plaster slab on a heavy wooden frame, clay-smeared; a wire cutter and a
+# sponge bucket on it; the dish to move on the canvas.
+part "wedging_table" {
+  mu_static = 0.7  mu_dynamic = 0.6  restitution = 0.05
+  visual "box" { size = [0.4, 0.52, 0.05] m at = [0.53, -0.09, 0.755] m color = "#d9d2c3" }   # plaster slab
+  collision "box" { size = [0.4, 0.52, 0.05] m at = [0.53, -0.09, 0.755] m }
+  visual "box" { size = [0.405, 0.525, 0.002] m at = [0.53, -0.09, 0.781] m color = "#cfc5b1" }   # canvas cover
+  visual "box" { size = [0.06, 0.04, 0.0008] m at = [0.4, -0.28, 0.7825] m rpy = [0, 0, 0] deg color = "#a8957a" }   # clay smears
+  visual "box" { size = [0.08, 0.05, 0.0008] m at = [0.44, -0.22, 0.7825] m rpy = [0, 0, 30] deg color = "#a8957a" }   # clay smears
+  visual "box" { size = [0.1, 0.04, 0.0008] m at = [0.48, -0.16, 0.7825] m rpy = [0, 0, 60] deg color = "#a8957a" }   # clay smears
+  visual "box" { size = [0.06, 0.05, 0.0008] m at = [0.52, -0.1, 0.7825] m rpy = [0, 0, 90] deg color = "#a8957a" }   # clay smears
+  visual "box" { size = [0.08, 0.04, 0.0008] m at = [0.56, -0.28, 0.7825] m rpy = [0, 0, 120] deg color = "#a8957a" }   # clay smears
+  visual "box" { size = [0.1, 0.05, 0.0008] m at = [0.6, -0.22, 0.7825] m rpy = [0, 0, 150] deg color = "#a8957a" }   # clay smears
+  visual "box" { size = [0.06, 0.04, 0.0008] m at = [0.64, -0.16, 0.7825] m rpy = [0, 0, 180] deg color = "#a8957a" }   # clay smears
+  visual "box" { size = [0.42, 0.54, 0.06] m at = [0.53, -0.09, 0.7] m color = "#7a5a3a" }   # table frame
+  collision "box" { size = [0.42, 0.54, 0.06] m at = [0.53, -0.09, 0.7] m }
+  visual "box" { size = [0.07, 0.07, 0.67] m at = [0.35, -0.33, 0.335] m color = "#6e4f32" }
+  collision "box" { size = [0.07, 0.07, 0.67] m at = [0.35, -0.33, 0.335] m }
+  visual "box" { size = [0.07, 0.07, 0.67] m at = [0.35, 0.15, 0.335] m color = "#6e4f32" }
+  collision "box" { size = [0.07, 0.07, 0.67] m at = [0.35, 0.15, 0.335] m }
+  visual "box" { size = [0.07, 0.07, 0.67] m at = [0.71, -0.33, 0.335] m color = "#6e4f32" }
+  collision "box" { size = [0.07, 0.07, 0.67] m at = [0.71, -0.33, 0.335] m }
+  visual "box" { size = [0.07, 0.07, 0.67] m at = [0.71, 0.15, 0.335] m color = "#6e4f32" }
+  collision "box" { size = [0.07, 0.07, 0.67] m at = [0.71, 0.15, 0.335] m }
+  visual "box" { size = [0.004, 0.25, 0.004] m at = [0.42, -0.28, 0.784] m rpy = [0, 0, 80] deg color = "#9aa0a4" }   # wire cutter
+  visual "cylinder" { radius = 0.008 m length = 0.04 m at = [0.398, -0.403, 0.788] m rpy = [0, 90, 80] deg color = "#7a5a3a" }   # cutter handle
+  visual "cylinder" { radius = 0.008 m length = 0.04 m at = [0.442, -0.157, 0.788] m rpy = [0, 90, 80] deg color = "#7a5a3a" }   # cutter handle
+  visual "cylinder" { radius = 0.1 m length = 0.18 m at = [0.64, -0.22, 0.87] m color = "#2b2b2b" }   # sponge bucket
+  visual "cylinder" { radius = 0.09 m length = 0.004 m at = [0.64, -0.22, 0.95] m color = "#6c5a44" }   # slip water
+}
+
+# Rolling drying cart on the left: slatted shelves (top shelf 0.78) holding ware boards of greenware.
+part "drying_cart" {
+  mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
+  visual "box" { size = [0.36, 0.4, 0.02] m at = [0.38, 0.4, 0.77] m color = "#8a6b45" }   # top shelf
+  collision "box" { size = [0.36, 0.4, 0.02] m at = [0.38, 0.4, 0.77] m }
+  visual "box" { size = [0.3, 0.3, 0.012] m at = [0.38, 0.4, 0.786] m color = "#b38b5d" }   # ware board (plywood)
+  collision "box" { size = [0.3, 0.3, 0.012] m at = [0.38, 0.4, 0.786] m }
+  visual "box" { size = [0.36, 0.4, 0.02] m at = [0.38, 0.4, 0.4] m color = "#8a6b45" }   # lower shelf
+  visual "box" { size = [0.03, 0.03, 0.78] m at = [0.21, 0.21, 0.39] m color = "#5f656b" }   # cart upright
+  collision "box" { size = [0.03, 0.03, 0.78] m at = [0.21, 0.21, 0.39] m }
+  visual "box" { size = [0.03, 0.03, 0.78] m at = [0.21, 0.59, 0.39] m color = "#5f656b" }   # cart upright
+  collision "box" { size = [0.03, 0.03, 0.78] m at = [0.21, 0.59, 0.39] m }
+  visual "box" { size = [0.03, 0.03, 0.78] m at = [0.55, 0.21, 0.39] m color = "#5f656b" }   # cart upright
+  collision "box" { size = [0.03, 0.03, 0.78] m at = [0.55, 0.21, 0.39] m }
+  visual "box" { size = [0.03, 0.03, 0.78] m at = [0.55, 0.59, 0.39] m color = "#5f656b" }   # cart upright
+  collision "box" { size = [0.03, 0.03, 0.78] m at = [0.55, 0.59, 0.39] m }
+  visual "cylinder" { radius = 0.04 m length = 0.09 m at = [0.5, 0.29, 0.837] m color = "#c9bba5" }   # greenware (mugs, a jar)
+  collision "cylinder" { radius = 0.04 m length = 0.09 m at = [0.5, 0.29, 0.837] m }
+  visual "cylinder" { radius = 0.04 m length = 0.07 m at = [0.5, 0.46, 0.827] m color = "#c9bba5" }   # greenware (mugs, a jar)
+  collision "cylinder" { radius = 0.04 m length = 0.07 m at = [0.5, 0.46, 0.827] m }
+  visual "cylinder" { radius = 0.045 m length = 0.11 m at = [0.28, 0.5, 0.847] m color = "#c9bba5" }   # greenware (mugs, a jar)
+  collision "cylinder" { radius = 0.045 m length = 0.11 m at = [0.28, 0.5, 0.847] m }
+  visual "cylinder" { radius = 0.12 m length = 0.012 m at = [0.38, 0.4, 0.416] m color = "#bfb8a8" }   # stack of plaster bats (lower shelf)
+  visual "cylinder" { radius = 0.12 m length = 0.012 m at = [0.38, 0.4, 0.4285] m color = "#bfb8a8" }   # stack of plaster bats (lower shelf)
+  visual "cylinder" { radius = 0.12 m length = 0.012 m at = [0.38, 0.4, 0.441] m color = "#bfb8a8" }   # stack of plaster bats (lower shelf)
+  visual "cylinder" { radius = 0.12 m length = 0.012 m at = [0.38, 0.4, 0.4535] m color = "#bfb8a8" }   # stack of plaster bats (lower shelf)
+  visual "box" { size = [0.06, 0.08, 0.0006] m at = [0.27, 0.3, 0.7923] m rpy = [0, 0, 8] deg color = "#f2efe6" }   # board tag
+}
+
+# The item: a leather-hard small square stoneware dish (greenware), 85 x 85 x 35 mm, 0.30 kg, the maker's stamp
+# underneath.
+part "dish" {
+  mass = 0.3 kg  com = [0, 0, 0] m  inertia = [0.000211, 0.000211, 0.000361, 0, 0, 0] kg*m2
+  mu_static = 0.7  mu_dynamic = 0.6  restitution = 0.05
+  visual "box" { size = [0.085, 0.085, 0.008] m at = [0, 0, -0.0135] m color = "#b9aa92" }
+  visual "box" { size = [0.085, 0.009, 0.035] m at = [0, -0.038, 0] m color = "#b9aa92" }
+  visual "box" { size = [0.009, 0.085, 0.035] m at = [-0.038, 0, 0] m color = "#b9aa92" }
+  visual "box" { size = [0.085, 0.009, 0.035] m at = [0, 0.038, 0] m color = "#b9aa92" }
+  visual "box" { size = [0.009, 0.085, 0.035] m at = [0.038, 0, 0] m color = "#b9aa92" }
+  visual "box" { size = [0.065, 0.065, 0.0006] m at = [0, 0, -0.0092] m color = "#a99a83" }   # slip-darkened floor
+  collision "box" { size = [0.085, 0.085, 0.035] m at = [0, 0, 0] m }
+}
+
+# Community pottery studio around the bench: a row of wheels with splash pans, shelving of glaze buckets, a
+# kiln room door, a big sink with a clay trap, a window.
+part "studio" {
+  visual "box" { size = [0.03, 6, 3] m at = [2, 0, 1.5] m color = "#d7d0c2" }   # wall
+  visual "cylinder" { radius = 0.25 m length = 0.25 m at = [1.3, -1.6, 0.45] m color = "#3c4650" }   # wheel splash pan
+  visual "box" { size = [0.4, 0.4, 0.4] m at = [1.3, -1.6, 0.2] m color = "#2e3740" }   # wheel body
+  visual "cylinder" { radius = 0.25 m length = 0.25 m at = [1.3, -0.8, 0.45] m color = "#3c4650" }   # wheel splash pan
+  visual "box" { size = [0.4, 0.4, 0.4] m at = [1.3, -0.8, 0.2] m color = "#2e3740" }   # wheel body
+  visual "cylinder" { radius = 0.25 m length = 0.25 m at = [1.3, 0, 0.45] m color = "#3c4650" }   # wheel splash pan
+  visual "box" { size = [0.4, 0.4, 0.4] m at = [1.3, 0, 0.2] m color = "#2e3740" }   # wheel body
+  visual "box" { size = [0.45, 1.8, 0.03] m at = [1.75, 1.3, 0.9] m color = "#7a5a3a" }   # glaze shelf
+  visual "cylinder" { radius = 0.13 m length = 0.36 m at = [1.75, 0.55, 0.6] m color = "#e9e6dd" }   # glaze buckets
+  visual "cylinder" { radius = 0.13 m length = 0.36 m at = [1.75, 0.8, 0.6] m color = "#2b5c9a" }   # glaze buckets
+  visual "cylinder" { radius = 0.13 m length = 0.36 m at = [1.75, 1.05, 0.6] m color = "#c0392b" }   # glaze buckets
+  visual "cylinder" { radius = 0.13 m length = 0.36 m at = [1.75, 1.3, 0.6] m color = "#2e7d32" }   # glaze buckets
+  visual "cylinder" { radius = 0.13 m length = 0.36 m at = [1.75, 1.55, 0.6] m color = "#e0a21f" }   # glaze buckets
+  visual "cylinder" { radius = 0.13 m length = 0.36 m at = [1.75, 1.8, 0.6] m color = "#e9e6dd" }   # glaze buckets
+  visual "cylinder" { radius = 0.13 m length = 0.36 m at = [1.75, 2.05, 0.6] m color = "#2b5c9a" }   # glaze buckets
+  visual "box" { size = [0.04, 1, 2.1] m at = [1.97, -0.6, 1.05] m color = "#6a6f74" }   # kiln room door
+  visual "box" { size = [0.6, 0.8, 0.9] m at = [1.6, 2.4, 0.45] m color = "#b9bdc1" }   # sink
+  visual "box" { size = [4, 4, 0.002] m at = [0.5, 0, 0.001] m color = "#8f877a" }   # concrete floor
+  visual "box" { size = [1.4, 2.2, 0.0012] m at = [0.9, -0.4, 0.002] m color = "#a59b8a" }   # clay dust on the floor
+}
+
+fn t415_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.wedging_table, id = "wedging_table", at = [0, 0, 0] m, body = "static"),
+    instance(part.drying_cart, id = "drying_cart", at = [0, 0, 0] m, body = "static"),
+    instance(part.studio, id = "studio", at = [0, 0, 0] m, body = "static"),
+    instance(part.dish, id = "dish", at = [0.44, -0.04, 0.7995] m, body = "dynamic"),
+    label = "pottery studio: wedging table, drying cart",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T415 pottery studio"
+  value  = t415_scene()
+}
+
+# Pottery studio: big north-facing windows on the left (soft daylight, falls off across the room), a couple of old
+# 4000 K fluorescent battens over the wheels, a clamp lamp over the wedging table.
+light "windows" { kind = "rect"  at = [0.4, 2.7, 1.6] m  size = [2.4, 1.4] m  lumens = 5200  cct = 6500  aim_rpy_deg = [90, 0, 0] }
+light "batten" { kind = "rect"  at = [1.2, -1, 2.8] m  size = [1.2, 0.06] m  lumens = 2400  cct = 4000 }
+light "clamp_lamp" { kind = "disk"  at = [0.8, -0.3, 1.45] m  radius = 0.05 m  lumens = 600  cct = 3000  cone_deg = 60  cone_softness = 0.3  aim_rpy_deg = [0, 40, 160] }
+light "ambient" { kind = "dome"  intensity = 0.1  cct = 5500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

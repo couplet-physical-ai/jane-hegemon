@@ -1,0 +1,28 @@
+# reg: the chaos condition as is + the L2 path latency drawn from the measured distribution (seeded per cell from
+# sha256("<scenario>|<seed>")). No outages, no 429s, no sensing faults.
+#
+# Keys are fixed (floor/hook.py implements them); a key left out here takes the stage/exam.py default (off). TOML has
+# no null: sense.jpeg_q / sense.blur_px are off when absent. Frozen into the exam digest; severity is set before the
+# lineage from physics and lab observation, never tuned on results.
+
+[l2.latency_ms]
+p50 = 120
+p95 = 210
+floor = 96
+tail_p = 0.0
+tail_ms = [400, 1500]
+
+[l2.outage]
+rate_per_min = 0.0
+dur_s = [0.8, 1.2]
+
+[l2.r429]
+rate_per_min = 0.0
+burst = [1, 3]
+
+[sense]
+freeze_p_per_s = 0.0
+freeze_s = [0.5, 1.5]
+grip_noise_mm = 0.0
+grip_bias_mm = 0.0
+effort_noise = 0.0

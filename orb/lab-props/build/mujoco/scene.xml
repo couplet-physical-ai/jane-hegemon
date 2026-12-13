@@ -1,0 +1,60 @@
+<mujoco model="orb">
+  <compiler angle="radian" meshdir="assets" autolimits="true" />
+  <option timestep="0.00208333" cone="elliptic" impratio="100" />
+  <visual>
+    <headlight diffuse="0.32 0.32 0.32" ambient="0.26 0.26 0.26" specular="0 0 0" />
+    <global azimuth="140" elevation="-25" offwidth="1920" offheight="1080" />
+    <map znear="0.01" zfar="50" />
+    <quality shadowsize="4096" />
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.2 0.4 0.72" rgb2="0.78 0.84 0.92" width="512" height="3072" />
+    <texture type="2d" name="grid" builtin="checker" mark="edge" rgb1="0.6048 0.594 0.5616" rgb2="0.56 0.55 0.52" markrgb="0.476 0.4675 0.442" width="300" height="300" />
+    <material name="floor" texture="grid" texuniform="true" texrepeat="2 2" reflectance="0.03" specular="0.05" />
+    <mesh name="sic_foam_sample_collision_01_foam" file="sic_foam_sample_collision_01_foam.obj" scale="1 1 1" />
+  </asset>
+  <worldbody>
+    <light pos="3.67979 -4.73115 8.62121" dir="-0.35 0.45 -0.82" directional="true" castshadow="true" diffuse="0.86 0.83 0.77" />
+    <body name="ss_crucible_4in" pos="0 0 0" quat="1 0 0 0">
+      <freejoint name="ss_crucible_4in/free" />
+      <inertial pos="-0.0003433 -0.0004626 0.108942" mass="1.85644" fullinertia="0.0101818 0.0101502 0.00572491 2.94824e-07 4.33258e-05 -8.52127e-07" />
+      <geom pos="0 0 0.10795" quat="1 0 0 0" mass="0" type="cylinder" size="0.05715 0.10795" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0.049925 0.2234" quat="1 0 0 0" mass="0" type="cylinder" size="0.003175 0.0225" contype="0" conaffinity="0" group="2" />
+      <geom pos="-0.049925 0 0.176925" quat="1 0 0 0" mass="0" type="cylinder" size="0.003175 0.068975" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 -0.049925 0.13045" quat="1 0 0 0" mass="0" type="cylinder" size="0.003175 0.11545" contype="0" conaffinity="0" group="2" />
+      <geom pos="0.055625 0 0.10795" quat="1 0 0 0" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.05373 0.014397 0.10795" quat="0.991445 0 0 0.130526" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.048173 0.027812 0.10795" quat="0.965926 0 0 0.258819" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.039333 0.039333 0.10795" quat="0.92388 0 0 0.382683" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.027813 0.048173 0.10795" quat="0.866025 0 0 0.5" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.014397 0.05373 0.10795" quat="0.793353 0 0 0.608761" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0 0.055625 0.10795" quat="0.707107 0 0 0.707107" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.014397 0.05373 0.10795" quat="0.608761 0 0 0.793353" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.027812 0.048173 0.10795" quat="0.5 0 0 0.866025" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.039333 0.039333 0.10795" quat="0.382683 0 0 0.92388" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.048173 0.027812 0.10795" quat="0.258819 0 0 0.965926" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.05373 0.014397 0.10795" quat="0.130526 0 0 0.991445" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.055625 0 0.10795" quat="-1.73205e-07 -0 0 1" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.05373 -0.014397 0.10795" quat="0.130526 0 0 -0.991445" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.048173 -0.027812 0.10795" quat="0.258819 0 0 -0.965926" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.039333 -0.039333 0.10795" quat="0.382683 0 0 -0.92388" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.027813 -0.048173 0.10795" quat="0.5 0 0 -0.866025" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="-0.014397 -0.05373 0.10795" quat="0.608761 0 0 -0.793353" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0 -0.055625 0.10795" quat="0.707107 0 0 -0.707107" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.014397 -0.05373 0.10795" quat="0.793353 0 0 -0.608761" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.027813 -0.048173 0.10795" quat="0.866025 0 0 -0.5" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.039333 -0.039333 0.10795" quat="0.92388 0 0 -0.382683" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.048173 -0.027813 0.10795" quat="0.965926 0 0 -0.258819" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+      <geom pos="0.05373 -0.014397 0.10795" quat="0.991445 0 0 -0.130526" mass="0" type="box" size="0.001525 0.007524 0.10795" group="3" friction="0.6 0.02 0.01" condim="6" priority="1" />
+    </body>
+    <body name="sic_foam_sample" pos="0 0 0" quat="1 0 0 0">
+      <freejoint name="sic_foam_sample/free" />
+      <inertial pos="0 0 0.0254" mass="0.0409896" fullinertia="1.54261e-05 1.54261e-05 1.32224e-05 0 -4.89327e-22 0" />
+      <geom pos="0 0 0.0254" quat="1 0 0 0" mass="0" type="cylinder" size="0.0254 0.0254" contype="0" conaffinity="0" group="2" />
+      <geom pos="0 0 0" quat="1 0 0 0" mass="0" type="mesh" mesh="sic_foam_sample_collision_01_foam" group="3" friction="0.8 0.02 0.01" condim="6" priority="1" />
+    </body>
+  </worldbody>
+  <keyframe>
+    <key name="initial" qpos="0 0 0 1 0 0 0 0 0 0 1 0 0 0" />
+  </keyframe>
+</mujoco>

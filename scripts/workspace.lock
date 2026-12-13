@@ -1,0 +1,6 @@
+# The sibling checkouts scripts/setup-workspace.sh lays next to this repo (<ws>/jane-hegemon, <ws>/hegemon,
+# <ws>/jane-sim-lab). One line per checkout: name, clone URL, pinned ref (a full commit sha, or a tag), options.
+# `recursive` = with submodules (jane-sim-lab carries robots/vendor/openyam-bench). Update a pin by hand, in its own
+# commit, after the demo smoke passed against it.
+hegemon       https://github.com/couplet-physical-ai/hegemon.git       b41a31da21400ee1483db561f6e7bb093903a042
+jane-sim-lab  https://github.com/couplet-physical-ai/jane-sim-lab.git  44c39d200e75034f6938766f4218549a8f067210  recursive

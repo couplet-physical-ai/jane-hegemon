@@ -1,0 +1,15 @@
+{
+ "_doc": "Single-machine demo exam (scripts/demo.py --preset demo; live models): P4a on the MuJoCo twin (CPU), nominal and pose_far (the far pose succeeds less often, so the library meets decisions and Jane gets asked), one rep, two train shifts. A small demonstration, not a measurement. Seeds measured to plan fast on CPU (docs/quickstart-demo.md).",
+ "task": "P4a",
+ "backend": "mujoco",
+ "conditions": ["nominal", "v1:pose_far"],
+ "profiles": ["reg"],
+ "guard_profiles": ["reg"],
+ "reps": 1,
+ "dev_on_reps": [0],
+ "seeds": {"train": [940101, 940109], "dev_base": 960006, "guard_base": 961001},
+ "lab_commit": "demo",
+ "heldout_tokens_file": "",
+ "escalation_triggers": ["repeat_family"],
+ "night": {"cap_min": 5, "hard_cap": true}
+}

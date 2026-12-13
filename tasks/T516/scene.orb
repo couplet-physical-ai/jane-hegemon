@@ -1,0 +1,348 @@
+# T516 janitorial supply room: a wire rack's top deck in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); a corrugated carton of paper towel refills at the front of the deck goes
+# into the taped target further back, pushed, never lifted (no stop: the tape marks where it must end); in v:snag
+# it was set down turned.
+#
+#   python3 -m tasks.kit.build T516        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "janitorial_store" {
+  floor = [8, 6] m
+  color = "#85847e"
+}
+
+# Wire stock rack in the electrical stores cage: chrome wire shelving, top deck at 0.78 with a black hardboard
+# liner (the robot works on it), two lower decks full of boxed stock; a grey kitting tote on a stand to the left, a grey returns bin on the deck's right end; a
+# label holder strip along the deck front; a tall back rack of boxed breakers and cable reels behind.
+part "stock_rack" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m color = "#1e1f21" }   # hardboard liner (black)
+  collision "box" { size = [0.48, 0.92, 0.006] m at = [0.56, -0.02, 0.783] m }
+  visual "box" { size = [0.21, 0.19, 0.004] m at = [0.45, -0.3, 0.788] m color = "#3d4247" }   # returns bin floor
+  collision "box" { size = [0.21, 0.19, 0.004] m at = [0.45, -0.3, 0.788] m }
+  visual "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.3925, 0.82] m color = "#3d4247" }   # returns bin wall
+  collision "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.3925, 0.82] m }
+  visual "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.2075, 0.82] m color = "#3d4247" }   # returns bin wall
+  collision "box" { size = [0.21, 0.005, 0.06] m at = [0.45, -0.2075, 0.82] m }
+  visual "box" { size = [0.005, 0.18, 0.06] m at = [0.3475, -0.3, 0.82] m color = "#3d4247" }   # returns bin wall
+  collision "box" { size = [0.005, 0.18, 0.06] m at = [0.3475, -0.3, 0.82] m }
+  visual "box" { size = [0.005, 0.18, 0.06] m at = [0.5525, -0.3, 0.82] m color = "#3d4247" }   # returns bin wall
+  collision "box" { size = [0.005, 0.18, 0.06] m at = [0.5525, -0.3, 0.82] m }
+  visual "box" { size = [0.0008, 0.09, 0.03] m at = [0.3445, -0.3, 0.826] m color = "#24508a" }   # RETURNS card (blue)
+  visual "box" { size = [0.0004, 0.07, 0.004] m at = [0.3441, -0.3, 0.831] m color = "#f2f2ee" }
+  visual "box" { size = [0.0004, 0.05, 0.004] m at = [0.3441, -0.3, 0.822] m color = "#f2f2ee" }
+  visual "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.77] m color = "#b9bec2" }   # wire deck
+  collision "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.77] m }
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.33, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.372, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.414, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.456, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.498, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.54, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.582, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.624, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.666, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.708, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.75, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.003, 0.92, 0.003] m at = [0.792, -0.02, 0.759] m color = "#d5d9dc" }   # deck wires
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.33, -0.47, 0.39] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.33, -0.47, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.33, 0.43, 0.39] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.33, 0.43, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.79, -0.47, 0.39] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.79, -0.47, 0.39] m }
+  visual "box" { size = [0.025, 0.025, 0.78] m at = [0.79, 0.43, 0.39] m color = "#c3c8cc" }   # chrome post
+  collision "box" { size = [0.025, 0.025, 0.78] m at = [0.79, 0.43, 0.39] m }
+  visual "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.15] m color = "#b9bec2" }   # lower deck
+  collision "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.15] m }
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.38, 0.26] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.2, 0.26] m color = "#2c5d8f" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.02, 0.26] m color = "#e5e2d8" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, 0.16, 0.26] m color = "#3a7d4a" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, 0.34, 0.26] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.46] m color = "#b9bec2" }   # lower deck
+  collision "box" { size = [0.48, 0.92, 0.02] m at = [0.56, -0.02, 0.46] m }
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.38, 0.57] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.2, 0.57] m color = "#2c5d8f" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, -0.02, 0.57] m color = "#e5e2d8" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, 0.16, 0.57] m color = "#3a7d4a" }   # boxed stock
+  visual "box" { size = [0.36, 0.15, 0.2] m at = [0.56, 0.34, 0.57] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.012, 0.92, 0.03] m at = [0.316, -0.02, 0.775] m color = "#e9e7e0" }   # label holder strip (white)
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, -0.4, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, -0.405, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, -0.405, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, -0.405, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.36, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.356, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.352, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.348, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.344, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.34, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.336, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.332, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.328, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, -0.21, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, -0.215, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, -0.215, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, -0.215, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.17, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.166, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.162, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.158, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.154, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.15, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, -0.146, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.142, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, -0.138, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, -0.02, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, -0.025, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, -0.025, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, -0.025, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.02, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.024, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.028, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.032, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.036, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.04, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.044, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.048, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.052, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, 0.17, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, 0.165, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, 0.165, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, 0.165, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.21, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.214, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.218, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.222, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.226, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.23, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.234, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.238, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.242, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0008, 0.11, 0.022] m at = [0.3097, 0.36, 0.775] m color = "#f2f2ee" }   # bin label
+  visual "box" { size = [0.0004, 0.08, 0.0025] m at = [0.3093, 0.355, 0.78] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.0025] m at = [0.3093, 0.355, 0.774] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.04, 0.0025] m at = [0.3093, 0.355, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.4, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.404, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.408, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.412, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.416, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.42, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.002, 0.008] m at = [0.3093, 0.424, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.428, 0.768] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.0012, 0.008] m at = [0.3093, 0.432, 0.768] m color = "#151515" }
+  visual "box" { size = [0.34, 0.3, 0.03] m at = [0.46, 0.35, 0.765] m color = "#3d4247" }   # tote stand top
+  collision "box" { size = [0.34, 0.3, 0.03] m at = [0.46, 0.35, 0.765] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.32, 0.22, 0.375] m color = "#3d4247" }   # stand leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.32, 0.22, 0.375] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.32, 0.48, 0.375] m color = "#3d4247" }   # stand leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.32, 0.48, 0.375] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.6, 0.22, 0.375] m color = "#3d4247" }   # stand leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.6, 0.22, 0.375] m }
+  visual "box" { size = [0.03, 0.03, 0.75] m at = [0.6, 0.48, 0.375] m color = "#3d4247" }   # stand leg
+  collision "box" { size = [0.03, 0.03, 0.75] m at = [0.6, 0.48, 0.375] m }
+  visual "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m color = "#5b6167" }   # tote floor
+  collision "box" { size = [0.3, 0.22, 0.004] m at = [0.44, 0.33, 0.782] m }
+  visual "box" { size = [0.3, 0.006, 0.11] m at = [0.44, 0.223, 0.839] m color = "#5b6167" }   # tote side
+  collision "box" { size = [0.3, 0.006, 0.11] m at = [0.44, 0.223, 0.839] m }
+  visual "box" { size = [0.006, 0.22, 0.11] m at = [0.293, 0.33, 0.839] m color = "#5b6167" }   # tote end
+  collision "box" { size = [0.006, 0.22, 0.11] m at = [0.293, 0.33, 0.839] m }
+  visual "box" { size = [0.3, 0.006, 0.11] m at = [0.44, 0.437, 0.839] m color = "#5b6167" }   # tote side
+  collision "box" { size = [0.3, 0.006, 0.11] m at = [0.44, 0.437, 0.839] m }
+  visual "box" { size = [0.006, 0.22, 0.11] m at = [0.587, 0.33, 0.839] m color = "#5b6167" }   # tote end
+  collision "box" { size = [0.006, 0.22, 0.11] m at = [0.587, 0.33, 0.839] m }
+  visual "box" { size = [0.0008, 0.12, 0.06] m at = [0.2892, 0.33, 0.844] m color = "#f2f2ee" }   # kitting card in the tote's end slot
+  visual "box" { size = [0.0004, 0.09, 0.004] m at = [0.2888, 0.322, 0.864] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.075, 0.004] m at = [0.2888, 0.322, 0.853] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.06, 0.004] m at = [0.2888, 0.322, 0.842] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.045, 0.004] m at = [0.2888, 0.322, 0.831] m color = "#151515" }
+  visual "box" { size = [0.0004, 0.1, 0.008] m at = [0.2888, 0.33, 0.871] m color = "#c0392b" }   # kit card header
+  visual "cylinder" { radius = 0.0022 m length = 0.2 m at = [0.71182, -0.10208, 0.7884] m rpy = [0, 90, 76] deg color = "#1b1c1e" }   # cable tie
+  visual "box" { size = [0.016, 0.006, 0.006] m at = [0.73057, 0.00428, 0.789] m rpy = [0, 0, 80] deg color = "#e3c31f" }   # tie end
+  visual "cylinder" { radius = 0.0045 m length = 0.0012 m at = [0.73266, 0.01609, 0.7868] m color = "#c8a640" }   # tie eyelet
+  visual "cylinder" { radius = 0.0022 m length = 0.2 m at = [0.70591, -0.10104, 0.7884] m rpy = [0, 90, 78] deg color = "#c0392b" }   # cable tie
+  visual "box" { size = [0.016, 0.006, 0.006] m at = [0.72466, 0.00532, 0.789] m rpy = [0, 0, 80] deg color = "#e3c31f" }   # tie end
+  visual "cylinder" { radius = 0.0045 m length = 0.0012 m at = [0.72675, 0.01714, 0.7868] m color = "#c8a640" }   # tie eyelet
+  visual "cylinder" { radius = 0.0022 m length = 0.2 m at = [0.7, -0.1, 0.7884] m rpy = [0, 90, 80] deg color = "#2e6b3a" }   # cable tie
+  visual "box" { size = [0.016, 0.006, 0.006] m at = [0.71875, 0.00636, 0.789] m rpy = [0, 0, 80] deg color = "#e3c31f" }   # tie end
+  visual "cylinder" { radius = 0.0045 m length = 0.0012 m at = [0.72084, 0.01818, 0.7868] m color = "#c8a640" }   # tie eyelet
+  visual "cylinder" { radius = 0.0022 m length = 0.2 m at = [0.69409, -0.09896, 0.7884] m rpy = [0, 90, 82] deg color = "#e8e6df" }   # cable tie
+  visual "box" { size = [0.016, 0.006, 0.006] m at = [0.71285, 0.0074, 0.789] m rpy = [0, 0, 80] deg color = "#e3c31f" }   # tie end
+  visual "cylinder" { radius = 0.0045 m length = 0.0012 m at = [0.71493, 0.01922, 0.7868] m color = "#c8a640" }   # tie eyelet
+  visual "box" { size = [0.012, 0.03, 0.004] m at = [0.7, -0.1, 0.792] m rpy = [0, 0, 80] deg color = "#f2f0e8" }   # tie tag
+  visual "box" { size = [0.08, 0.08, 0.05] m at = [0.72, 0.15, 0.811] m color = "#2a2b2c" }   # roll of bin liners
+  collision "box" { size = [0.08, 0.08, 0.05] m at = [0.72, 0.15, 0.811] m }
+  visual "cylinder" { radius = 0.035 m length = 0.052 m at = [0.72, 0.15, 0.812] m color = "#8a8a84" }   # roll core
+  visual "box" { size = [0.14, 0.1, 0.003] m at = [0.7, -0.32, 0.7875] m rpy = [0, 0, 8] deg color = "#f4f2ea" }   # restock list
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.3, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.288, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.276, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.264, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.252, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  visual "box" { size = [0.1, 0.0015, 0.0004] m at = [0.7, -0.24, 0.7892] m rpy = [0, 0, 8] deg color = "#2a2a2a" }
+  # taped target on the deck (ft-tasks-9): the carton's footprint goes inside this outline
+  visual "box" { size = [0.219, 0.025, 0.0006] m at = [0.56, -0.1845, 0.7863] m color = "#e3c31f" }   # target tape
+  visual "box" { size = [0.219, 0.025, 0.0006] m at = [0.56, 0.1045, 0.7863] m color = "#e3c31f" }   # target tape
+  visual "box" { size = [0.025, 0.264, 0.0006] m at = [0.4505, -0.04, 0.7863] m color = "#e3c31f" }   # target tape
+  visual "box" { size = [0.025, 0.264, 0.0006] m at = [0.6695, -0.04, 0.7863] m color = "#e3c31f" }   # target tape
+  visual "box" { size = [0.06, 0.03, 0.0006] m at = [0.717, -0.04, 0.7863] m color = "#f2f2ee" }   # target label
+}
+
+# Carton of paper towel refills: a white corrugated carton with a blue printed band, a product label and an end
+# label, 170 x 240 x 100 mm, 1.2 kg, too wide to grip.
+part "towel_carton" {
+  mass = 1.2 kg  com = [0, 0, 0] m  inertia = [0.006760, 0.003890, 0.008650, 0, 0, 0] kg*m2
+  mu_static = 0.36  mu_dynamic = 0.3  restitution = 0.05
+  visual "box" { size = [0.17, 0.24, 0.1] m at = [0.0, 0.0, 0.0] m color = "#ebe9e2" }   # carton board (white corrugated)
+  visual "box" { size = [0.1708, 0.0528, 0.1008] m at = [0.0, -0.06, 0.0] m color = "#2c5d8f" }   # printed band
+  visual "box" { size = [0.08, 0.06, 0.0006] m at = [-0.03, 0.06, 0.0503] m color = "#f2f2ee" }   # product label
+  visual "box" { size = [0.0006, 0.1, 0.05] m at = [-0.0853, 0.05, 0.0] m color = "#f2f2ee" }   # end label
+  visual "box" { size = [0.0006, 0.06, 0.012] m at = [-0.0853, -0.07, 0.025] m color = "#151515" }   # barcode
+  visual "box" { size = [0.06, 0.003, 0.0004] m at = [-0.03, 0.067, 0.0508] m color = "#2a2a2a" }
+  visual "box" { size = [0.0492, 0.003, 0.0004] m at = [-0.03, 0.06, 0.0508] m color = "#2a2a2a" }
+  visual "box" { size = [0.0384, 0.003, 0.0004] m at = [-0.03, 0.053, 0.0508] m color = "#2a2a2a" }
+  collision "box" { size = [0.17, 0.24, 0.1] m at = [0, 0, 0] m }
+}
+
+# Janitorial supply room around the wire rack: shelving of paper and cleaning supplies, a mop sink, a mop
+# bucket, a floor scrubber, a cleaning cart, a dosing panel, a hose reel, a cleaning rota.
+part "janitorial_store" {
+  visual "box" { size = [0.03, 6.0, 1.2] m at = [2.35, 0.0, 0.6] m color = "#6f7b74" }   # painted block wall (lower band)
+  visual "box" { size = [0.03, 6.0, 1.8] m at = [2.35, 0.0, 2.1] m color = "#c3c7c1" }   # painted block wall
+  visual "box" { size = [4.0, 0.03, 1.2] m at = [0.35, -2.95, 0.6] m color = "#6f7b74" }   # side wall (lower band)
+  visual "box" { size = [4.0, 0.03, 1.8] m at = [0.35, -2.95, 2.1] m color = "#c3c7c1" }   # side wall
+  visual "box" { size = [4.0, 0.03, 1.2] m at = [0.35, 2.95, 0.6] m color = "#6f7b74" }   # side wall (lower band)
+  visual "box" { size = [4.0, 0.03, 1.8] m at = [0.35, 2.95, 2.1] m color = "#c3c7c1" }   # side wall
+  visual "box" { size = [4.3, 5.8, 0.002] m at = [0.35, 0.0, 0.001] m color = "#85847e" }   # sealed concrete floor
+  visual "box" { size = [0.25, 0.25, 0.001] m at = [1.3, 1.6, 0.0025] m color = "#3a3c3e" }   # floor drain grate
+  visual "box" { size = [0.04, 0.04, 1.87] m at = [1.62, -2.4, 0.935] m color = "#6f767c" }   # steel shelving upright
+  visual "box" { size = [0.04, 0.04, 1.87] m at = [2.08, -2.4, 0.935] m color = "#6f767c" }   # steel shelving upright
+  visual "box" { size = [0.04, 0.04, 1.87] m at = [1.62, -0.4, 0.935] m color = "#6f767c" }   # steel shelving upright
+  visual "box" { size = [0.04, 0.04, 1.87] m at = [2.08, -0.4, 0.935] m color = "#6f767c" }   # steel shelving upright
+  visual "box" { size = [0.5, 2.0, 0.025] m at = [1.85, -1.4, 0.1075] m color = "#8a9096" }   # steel shelving deck
+  visual "box" { size = [0.05, 2.0, 0.06] m at = [1.625, -1.4, 0.09] m color = "#8a9096" }   # steel shelving beam
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -2.135, 0.27] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -2.135, 0.285] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -1.67, 0.27] m color = "#e5e2d8" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -1.67, 0.285] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.3, 0.22] m at = [1.85, -1.28, 0.23] m color = "#2c5d8f" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -1.28, 0.241] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -0.89, 0.27] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -0.89, 0.285] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.2, 0.26] m at = [1.85, -0.55, 0.25] m color = "#3a7d4a" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -0.55, 0.263] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.5, 2.0, 0.025] m at = [1.85, -1.4, 0.6075] m color = "#8a9096" }   # steel shelving deck
+  visual "box" { size = [0.05, 2.0, 0.06] m at = [1.625, -1.4, 0.59] m color = "#8a9096" }   # steel shelving beam
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -2.135, 0.77] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -2.135, 0.785] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -1.67, 0.77] m color = "#e5e2d8" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -1.67, 0.785] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.3, 0.22] m at = [1.85, -1.28, 0.73] m color = "#2c5d8f" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -1.28, 0.741] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -0.89, 0.77] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -0.89, 0.785] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.2, 0.26] m at = [1.85, -0.55, 0.75] m color = "#3a7d4a" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -0.55, 0.763] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.5, 2.0, 0.025] m at = [1.85, -1.4, 1.1075] m color = "#8a9096" }   # steel shelving deck
+  visual "box" { size = [0.05, 2.0, 0.06] m at = [1.625, -1.4, 1.09] m color = "#8a9096" }   # steel shelving beam
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -2.135, 1.27] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -2.135, 1.285] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -1.67, 1.27] m color = "#e5e2d8" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -1.67, 1.285] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.3, 0.22] m at = [1.85, -1.28, 1.23] m color = "#2c5d8f" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -1.28, 1.241] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -0.89, 1.27] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -0.89, 1.285] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.2, 0.26] m at = [1.85, -0.55, 1.25] m color = "#3a7d4a" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -0.55, 1.263] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.5, 2.0, 0.025] m at = [1.85, -1.4, 1.6075] m color = "#8a9096" }   # steel shelving deck
+  visual "box" { size = [0.05, 2.0, 0.06] m at = [1.625, -1.4, 1.59] m color = "#8a9096" }   # steel shelving beam
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -2.135, 1.77] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -2.135, 1.785] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -1.67, 1.77] m color = "#e5e2d8" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -1.67, 1.785] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.3, 0.22] m at = [1.85, -1.28, 1.73] m color = "#2c5d8f" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -1.28, 1.741] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.45, 0.3] m at = [1.85, -0.89, 1.77] m color = "#eceae3" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -0.89, 1.785] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.44, 0.2, 0.26] m at = [1.85, -0.55, 1.75] m color = "#3a7d4a" }   # boxed stock
+  visual "box" { size = [0.0008, 0.08, 0.05] m at = [1.6296, -0.55, 1.763] m color = "#f2f2ee" }   # stock label
+  visual "box" { size = [0.12, 0.09, 0.26] m at = [1.7, -2.3, 1.75] m color = "#3a7d4a" }   # jug of cleaner
+  visual "box" { size = [0.0008, 0.06, 0.08] m at = [1.6396, -2.3, 1.74] m color = "#f2f2ee" }   # jug label
+  visual "box" { size = [0.12, 0.09, 0.26] m at = [1.7, -2.17, 1.75] m color = "#2c5d8f" }   # jug of cleaner
+  visual "box" { size = [0.0008, 0.06, 0.08] m at = [1.6396, -2.17, 1.74] m color = "#f2f2ee" }   # jug label
+  visual "box" { size = [0.12, 0.09, 0.26] m at = [1.7, -2.04, 1.75] m color = "#e3b81f" }   # jug of cleaner
+  visual "box" { size = [0.0008, 0.06, 0.08] m at = [1.6396, -2.04, 1.74] m color = "#f2f2ee" }   # jug label
+  visual "box" { size = [0.12, 0.09, 0.26] m at = [1.7, -1.91, 1.75] m color = "#b8322a" }   # jug of cleaner
+  visual "box" { size = [0.0008, 0.06, 0.08] m at = [1.6396, -1.91, 1.74] m color = "#f2f2ee" }   # jug label
+  visual "box" { size = [0.12, 0.09, 0.26] m at = [1.7, -1.78, 1.75] m color = "#3a7d4a" }   # jug of cleaner
+  visual "box" { size = [0.0008, 0.06, 0.08] m at = [1.6396, -1.78, 1.74] m color = "#f2f2ee" }   # jug label
+  visual "box" { size = [0.12, 0.09, 0.26] m at = [1.7, -1.65, 1.75] m color = "#2c5d8f" }   # jug of cleaner
+  visual "box" { size = [0.0008, 0.06, 0.08] m at = [1.6396, -1.65, 1.74] m color = "#f2f2ee" }   # jug label
+  visual "box" { size = [0.12, 0.09, 0.26] m at = [1.7, -1.52, 1.75] m color = "#e3b81f" }   # jug of cleaner
+  visual "box" { size = [0.0008, 0.06, 0.08] m at = [1.6396, -1.52, 1.74] m color = "#f2f2ee" }   # jug label
+  visual "box" { size = [0.6, 0.6, 0.3] m at = [2.0, 0.6, 0.15] m color = "#d6d6d0" }   # mop sink
+  visual "box" { size = [0.03, 0.3, 0.03] m at = [2.3, 0.6, 1.0] m color = "#b9bec2" }   # tap pipe
+  visual "box" { size = [0.12, 0.04, 0.05] m at = [2.24, 0.52, 0.95] m color = "#b9bec2" }   # tap
+  visual "box" { size = [0.12, 0.04, 0.05] m at = [2.24, 0.68, 0.95] m color = "#b9bec2" }   # tap
+  visual "box" { size = [0.4, 0.32, 0.32] m at = [1.55, 0.35, 0.2] m color = "#e3b81f" }   # mop bucket
+  visual "box" { size = [0.18, 0.3, 0.2] m at = [1.62, 0.35, 0.46] m color = "#e3b81f" }   # mop bucket wringer
+  visual "box" { size = [0.025, 0.025, 1.2] m at = [1.5, 0.32, 0.6] m color = "#5b6167" }   # mop handle
+  visual "box" { size = [0.8, 0.5, 0.55] m at = [1.9, 1.6, 0.35] m color = "#2c4f7c" }   # floor scrubber body
+  visual "box" { size = [0.5, 0.48, 0.12] m at = [1.85, 1.6, 0.68] m color = "#2c4f7c" }   # scrubber recovery tank lid
+  visual "box" { size = [0.04, 0.5, 0.04] m at = [1.45, 1.6, 0.95] m color = "#2a2b2c" }   # scrubber handle bar
+  visual "box" { size = [0.004, 0.2, 0.08] m at = [1.497, 1.6, 0.82] m color = "#11161a" }   # scrubber control panel
+  visual "box" { size = [0.02, 0.02, 1.0] m at = [-0.05, 2.4, 0.5] m color = "#7d858c" }   # cleaning cart frame
+  visual "box" { size = [0.02, 0.02, 1.0] m at = [0.45, 2.4, 0.5] m color = "#7d858c" }   # cleaning cart frame
+  visual "box" { size = [0.55, 0.4, 0.02] m at = [0.2, 2.4, 0.15] m color = "#5b6167" }   # cleaning cart shelf
+  visual "box" { size = [0.55, 0.4, 0.02] m at = [0.2, 2.4, 0.6] m color = "#5b6167" }   # cleaning cart shelf
+  visual "box" { size = [0.3, 0.35, 0.55] m at = [0.2, 2.62, 0.55] m color = "#e3b81f" }   # cart bag
+  visual "box" { size = [0.03, 0.6, 0.4] m at = [2.33, -0.3, 1.5] m color = "#e9ebec" }   # dosing panel
+  visual "box" { size = [0.012, 0.012, 0.6] m at = [2.31, -0.5, 1.0] m color = "#3a7d4a" }   # feed tube
+  visual "box" { size = [0.012, 0.012, 0.6] m at = [2.31, -0.37, 1.0] m color = "#2c5d8f" }   # feed tube
+  visual "box" { size = [0.012, 0.012, 0.6] m at = [2.31, -0.24, 1.0] m color = "#e3b81f" }   # feed tube
+  visual "box" { size = [0.012, 0.012, 0.6] m at = [2.31, -0.11, 1.0] m color = "#b8322a" }   # feed tube
+  visual "box" { size = [0.15, 0.4, 0.4] m at = [2.25, 1.0, 1.4] m color = "#c0392b" }   # hose reel
+  visual "box" { size = [0.012, 0.6, 0.5] m at = [2.33, 2.0, 1.6] m color = "#f2f2ee" }   # cleaning rota
+  visual "box" { size = [0.002, 0.45, 0.008] m at = [2.323, 2.0, 1.78] m color = "#2a2a2a" }   # rota line
+  visual "box" { size = [0.002, 0.41, 0.008] m at = [2.323, 2.0, 1.735] m color = "#2a2a2a" }   # rota line
+  visual "box" { size = [0.002, 0.37, 0.008] m at = [2.323, 2.0, 1.69] m color = "#2a2a2a" }   # rota line
+  visual "box" { size = [0.002, 0.45, 0.008] m at = [2.323, 2.0, 1.645] m color = "#2a2a2a" }   # rota line
+  visual "box" { size = [0.002, 0.41, 0.008] m at = [2.323, 2.0, 1.6] m color = "#2a2a2a" }   # rota line
+  visual "box" { size = [0.002, 0.37, 0.008] m at = [2.323, 2.0, 1.555] m color = "#2a2a2a" }   # rota line
+  visual "box" { size = [0.002, 0.45, 0.008] m at = [2.323, 2.0, 1.51] m color = "#2a2a2a" }   # rota line
+  visual "box" { size = [0.002, 0.41, 0.008] m at = [2.323, 2.0, 1.465] m color = "#2a2a2a" }   # rota line
+  visual "box" { size = [0.3, 0.12, 0.15] m at = [2.0, -2.75, 2.3] m color = "#2e8b57" }   # exit sign
+}
+
+fn t516_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.stock_rack, id = "stock_rack", at = [0, 0, 0] m, body = "static"),
+    instance(part.janitorial_store, id = "janitorial_store", at = [0, 0, 0] m, body = "static"),
+    instance(part.towel_carton, id = "towel_carton", at = [0.435, -0.04, 0.836] m, body = "dynamic"),
+    label = "janitorial supply room: staging rack",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T516 janitorial supply room"
+  value  = t516_scene()
+}
+
+# Janitorial supply room, normal working light: two 4000 K fluorescent battens over the rack and the room.
+light "batten_rack" { kind = "rect"  at = [0.6, 0, 2.7] m  size = [0.2, 1.5] m  lumens = 2000  cct = 4000 }
+light "batten_room" { kind = "rect"  at = [1.8, 0.4, 2.7] m  size = [0.2, 1.5] m  lumens = 2000  cct = 4000 }
+light "ambient" { kind = "dome"  intensity = 0.03  cct = 4000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

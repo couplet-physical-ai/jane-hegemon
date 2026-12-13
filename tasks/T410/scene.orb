@@ -1,0 +1,230 @@
+# T410 bike shop service bench: a butcher-block service bench in front of the bimanual OpenYAM bench
+# (../../orb/anvil-openyam, never re-authored); the boxed chain on the right, the job's parts tray on the left, a pegboard
+# back panel with tools; in v:tight another job's box of inner tubes stands tight against the chain box's front.
+#
+#   python3 -m tasks.kit.build T410        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "bikeshop" {
+  floor = [8, 6] m
+  color = "#8a8781"
+}
+
+# Bike shop service bench: an oiled butcher-block top (0.80) on a steel frame, a pegboard back panel with
+# hand tools, a parts drawer cabinet underneath.
+part "service_bench" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.62, 1.4, 0.04] m at = [0.62, 0.05, 0.78] m color = "#b07a45" }   # butcher block
+  collision "box" { size = [0.62, 1.4, 0.04] m at = [0.62, 0.05, 0.78] m }
+  visual "box" { size = [0.62, 0.0015, 0.0005] m at = [0.62, -0.62, 0.8003] m color = "#9a6838" }   # block seam
+  visual "box" { size = [0.62, 0.0015, 0.0005] m at = [0.62, -0.465, 0.8003] m color = "#9a6838" }   # block seam
+  visual "box" { size = [0.62, 0.0015, 0.0005] m at = [0.62, -0.31, 0.8003] m color = "#9a6838" }   # block seam
+  visual "box" { size = [0.62, 0.0015, 0.0005] m at = [0.62, -0.155, 0.8003] m color = "#9a6838" }   # block seam
+  visual "box" { size = [0.62, 0.0015, 0.0005] m at = [0.62, 0, 0.8003] m color = "#9a6838" }   # block seam
+  visual "box" { size = [0.62, 0.0015, 0.0005] m at = [0.62, 0.155, 0.8003] m color = "#9a6838" }   # block seam
+  visual "box" { size = [0.62, 0.0015, 0.0005] m at = [0.62, 0.31, 0.8003] m color = "#9a6838" }   # block seam
+  visual "box" { size = [0.62, 0.0015, 0.0005] m at = [0.62, 0.465, 0.8003] m color = "#9a6838" }   # block seam
+  visual "box" { size = [0.62, 0.0015, 0.0005] m at = [0.62, 0.62, 0.8003] m color = "#9a6838" }   # block seam
+  visual "box" { size = [0.05, 0.05, 0.76] m at = [0.34, -0.62, 0.38] m color = "#2f3439" }
+  collision "box" { size = [0.05, 0.05, 0.76] m at = [0.34, -0.62, 0.38] m }
+  visual "box" { size = [0.05, 0.05, 0.76] m at = [0.34, 0.72, 0.38] m color = "#2f3439" }
+  collision "box" { size = [0.05, 0.05, 0.76] m at = [0.34, 0.72, 0.38] m }
+  visual "box" { size = [0.05, 0.05, 0.76] m at = [0.9, -0.62, 0.38] m color = "#2f3439" }
+  collision "box" { size = [0.05, 0.05, 0.76] m at = [0.9, -0.62, 0.38] m }
+  visual "box" { size = [0.05, 0.05, 0.76] m at = [0.9, 0.72, 0.38] m color = "#2f3439" }
+  collision "box" { size = [0.05, 0.05, 0.76] m at = [0.9, 0.72, 0.38] m }
+  visual "box" { size = [0.5, 0.6, 0.55] m at = [0.62, -0.3, 0.3] m color = "#c0392b" }   # drawer cabinet
+  visual "box" { size = [0.0006, 0.54, 0.004] m at = [0.369, -0.3, 0.1] m color = "#8e2a1f" }
+  visual "box" { size = [0.0008, 0.12, 0.012] m at = [0.368, -0.3, 0.15] m color = "#b9bdc0" }   # drawer pull
+  visual "box" { size = [0.0006, 0.54, 0.004] m at = [0.369, -0.3, 0.21] m color = "#8e2a1f" }
+  visual "box" { size = [0.0008, 0.12, 0.012] m at = [0.368, -0.3, 0.26] m color = "#b9bdc0" }   # drawer pull
+  visual "box" { size = [0.0006, 0.54, 0.004] m at = [0.369, -0.3, 0.32] m color = "#8e2a1f" }
+  visual "box" { size = [0.0008, 0.12, 0.012] m at = [0.368, -0.3, 0.37] m color = "#b9bdc0" }   # drawer pull
+  visual "box" { size = [0.0006, 0.54, 0.004] m at = [0.369, -0.3, 0.43] m color = "#8e2a1f" }
+  visual "box" { size = [0.0008, 0.12, 0.012] m at = [0.368, -0.3, 0.48] m color = "#b9bdc0" }   # drawer pull
+  visual "box" { size = [0.0006, 0.54, 0.004] m at = [0.369, -0.3, 0.54] m color = "#8e2a1f" }
+  visual "box" { size = [0.0008, 0.12, 0.012] m at = [0.368, -0.3, 0.59] m color = "#b9bdc0" }   # drawer pull
+  visual "box" { size = [0.02, 1.3, 0.7] m at = [0.94, 0.05, 1.17] m color = "#c8a878" }   # pegboard back panel
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.55, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.55, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.55, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.55, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.55, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.55, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.45, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.45, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.45, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.45, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.45, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.45, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.35, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.35, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.35, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.35, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.35, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.35, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.25, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.25, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.25, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.25, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.25, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.25, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.15, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.15, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.15, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.15, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.15, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.15, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.05, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.05, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.05, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.05, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.05, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, -0.05, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.05, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.05, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.05, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.05, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.05, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.05, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.15, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.15, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.15, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.15, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.15, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.15, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.25, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.25, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.25, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.25, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.25, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.25, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.35, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.35, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.35, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.35, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.35, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.35, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.45, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.45, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.45, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.45, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.45, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.45, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.55, 0.9] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.55, 1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.55, 1.1] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.55, 1.2] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.55, 1.3] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.0005, 0.006, 0.006] m at = [0.929, 0.55, 1.4] m color = "#6b5536" }   # peg holes
+  visual "box" { size = [0.012, 0.03, 0.22] m at = [0.915, -0.4, 1.25] m color = "#c0392b" }   # hanging wrench
+  visual "box" { size = [0.012, 0.025, 0.18] m at = [0.915, -0.3, 1.27] m color = "#2d5aa0" }
+  visual "box" { size = [0.012, 0.04, 0.16] m at = [0.915, -0.18, 1.28] m color = "#e0b321" }   # tyre levers
+  visual "box" { size = [0.012, 0.03, 0.25] m at = [0.915, 0.3, 1.23] m color = "#5b5f63" }   # chain whip
+  visual "cylinder" { radius = 0.11 m length = 0.012 m at = [0.915, 0.05, 1.3] m rpy = [0, 90, 0] deg color = "#3a3a3a" }   # hanging tyre
+  visual "box" { size = [0.1, 0.07, 0.0006] m at = [0.78, 0.1, 0.8003] m rpy = [0, 0, 30] deg color = "#6e4a26" }   # oil stain
+  visual "box" { size = [0.05, 0.03, 0.0007] m at = [0.72, -0.25, 0.8004] m rpy = [0, 0, -15] deg color = "#3d2c1c" }   # grease
+  visual "box" { size = [0.13, 0.09, 0.0006] m at = [0.7, 0.3, 0.8003] m rpy = [0, 0, 7] deg color = "#f3f1e9" }   # work order
+  visual "box" { size = [0.09, 0.002, 0.0004] m at = [0.7, 0.33, 0.8008] m rpy = [0, 0, 7] deg color = "#2f2f2f" }
+  visual "box" { size = [0.078, 0.002, 0.0004] m at = [0.7, 0.319, 0.8008] m rpy = [0, 0, 7] deg color = "#2f2f2f" }
+  visual "box" { size = [0.066, 0.002, 0.0004] m at = [0.7, 0.308, 0.8008] m rpy = [0, 0, 7] deg color = "#2f2f2f" }
+  visual "box" { size = [0.09, 0.002, 0.0004] m at = [0.7, 0.297, 0.8008] m rpy = [0, 0, 7] deg color = "#2f2f2f" }
+  visual "box" { size = [0.078, 0.002, 0.0004] m at = [0.7, 0.286, 0.8008] m rpy = [0, 0, 7] deg color = "#2f2f2f" }
+  visual "box" { size = [0.066, 0.002, 0.0004] m at = [0.7, 0.275, 0.8008] m rpy = [0, 0, 7] deg color = "#2f2f2f" }
+}
+
+# The job's parts tray: a grey ABS tray 240 x 180 x 35 mm with a work-order tag clipped on.
+part "job_tray" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.24, 0.18, 0.004] m at = [0.38, 0.38, 0.802] m color = "#5d6266" }
+  collision "box" { size = [0.24, 0.18, 0.004] m at = [0.38, 0.38, 0.802] m }
+  visual "box" { size = [0.24, 0.006, 0.035] m at = [0.38, 0.293, 0.8215] m color = "#5d6266" }
+  collision "box" { size = [0.24, 0.006, 0.035] m at = [0.38, 0.293, 0.8215] m }
+  visual "box" { size = [0.006, 0.18, 0.035] m at = [0.263, 0.38, 0.8215] m color = "#5d6266" }
+  collision "box" { size = [0.006, 0.18, 0.035] m at = [0.263, 0.38, 0.8215] m }
+  visual "box" { size = [0.24, 0.006, 0.035] m at = [0.38, 0.467, 0.8215] m color = "#5d6266" }
+  collision "box" { size = [0.24, 0.006, 0.035] m at = [0.38, 0.467, 0.8215] m }
+  visual "box" { size = [0.006, 0.18, 0.035] m at = [0.497, 0.38, 0.8215] m color = "#5d6266" }
+  collision "box" { size = [0.006, 0.18, 0.035] m at = [0.497, 0.38, 0.8215] m }
+  visual "box" { size = [0.0006, 0.06, 0.05] m at = [0.2597, 0.41, 0.834] m color = "#f1c232" }   # job tag
+  visual "box" { size = [0.0004, 0.04, 0.006] m at = [0.2593, 0.41, 0.844] m color = "#1d1d1d" }
+  visual "box" { size = [0.06, 0.03, 0.012] m at = [0.45, 0.43, 0.81] m color = "#2b2b2b" }   # brake pads (loose, in the tray)
+  visual "box" { size = [0.04, 0.04, 0.02] m at = [0.45, 0.33, 0.814] m color = "#9aa0a4" }   # cable ends bag
+}
+
+# The part for the job: a boxed 11-speed chain, 125 x 55 x 45 mm, 0.32 kg, printed blue-black carton.
+part "chain_box" {
+  mass = 0.32 kg  com = [0, 0, 0] m  inertia = [0.000471, 0.000135, 0.000497, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "box" { size = [0.055, 0.125, 0.045] m at = [0, 0, 0] m color = "#1f2a3a" }
+  visual "box" { size = [0.0554, 0.03, 0.0454] m at = [0, -0.03, 0] m color = "#2f6fb0" }   # printed band
+  visual "box" { size = [0.04, 0.07, 0.0006] m at = [0, 0.015, 0.0228] m color = "#e8e8e3" }   # product window
+  visual "box" { size = [0.03, 0.05, 0.0004] m at = [0, 0.015, 0.0233] m color = "#9aa0a4" }   # chain links seen
+  visual "box" { size = [0.02, 0.03, 0.0006] m at = [0.012, -0.045, 0.0228] m color = "#f2f2ee" }   # price sticker
+  collision "box" { size = [0.055, 0.125, 0.045] m at = [0, 0, 0] m }
+}
+
+# Another job's box of inner tubes (two 700c tubes), 110 x 60 x 90 mm standing, 0.30 kg (only in v:tight).
+part "tube_box" {
+  mass = 0.3 kg  com = [0, 0, 0] m  inertia = [0.000505, 0.000292, 0.000392, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "box" { size = [0.06, 0.11, 0.09] m at = [0, 0, 0] m color = "#e5e1d6" }
+  visual "box" { size = [0.0604, 0.1104, 0.03] m at = [0, 0, 0.015] m color = "#c62828" }   # printed band
+  visual "box" { size = [0.0006, 0.06, 0.03] m at = [-0.0303, 0, -0.02] m color = "#2b2b2b" }   # size print
+  collision "box" { size = [0.06, 0.11, 0.09] m at = [0, 0, 0] m }
+}
+
+# Workshop of a bike shop: a repair stand with a bike, a wheel truing stand, wheels hung on the wall, a
+# roll-up door to the street, concrete floor.
+part "bike_shop" {
+  visual "box" { size = [0.03, 6, 3.2] m at = [1.9, 0, 1.6] m color = "#d6d2c8" }   # wall
+  visual "cylinder" { radius = 0.34 m length = 0.03 m at = [1.86, -1.6, 2.1] m rpy = [0, 90, 0] deg color = "#2b2b2b" }   # hung wheel
+  visual "cylinder" { radius = 0.3 m length = 0.031 m at = [1.86, -1.6, 2.1] m rpy = [0, 90, 0] deg color = "#9aa0a4" }
+  visual "cylinder" { radius = 0.34 m length = 0.03 m at = [1.86, -1.15, 2.1] m rpy = [0, 90, 0] deg color = "#2b2b2b" }   # hung wheel
+  visual "cylinder" { radius = 0.3 m length = 0.031 m at = [1.86, -1.15, 2.1] m rpy = [0, 90, 0] deg color = "#9aa0a4" }
+  visual "cylinder" { radius = 0.34 m length = 0.03 m at = [1.86, -0.7, 2.1] m rpy = [0, 90, 0] deg color = "#2b2b2b" }   # hung wheel
+  visual "cylinder" { radius = 0.3 m length = 0.031 m at = [1.86, -0.7, 2.1] m rpy = [0, 90, 0] deg color = "#9aa0a4" }
+  visual "cylinder" { radius = 0.34 m length = 0.03 m at = [1.86, -0.25, 2.1] m rpy = [0, 90, 0] deg color = "#2b2b2b" }   # hung wheel
+  visual "cylinder" { radius = 0.3 m length = 0.031 m at = [1.86, -0.25, 2.1] m rpy = [0, 90, 0] deg color = "#9aa0a4" }
+  visual "box" { size = [0.05, 0.05, 1.2] m at = [1.3, 1.3, 0.6] m color = "#2f3439" }   # repair stand
+  visual "box" { size = [0.9, 0.04, 0.04] m at = [1.3, 1.3, 1.15] m color = "#2e7d32" }   # bike top tube
+  visual "cylinder" { radius = 0.33 m length = 0.03 m at = [0.9, 1.3, 0.95] m rpy = [90, 0, 0] deg color = "#1d1d1d" }   # bike wheel
+  visual "cylinder" { radius = 0.33 m length = 0.03 m at = [1.7, 1.3, 0.95] m rpy = [90, 0, 0] deg color = "#1d1d1d" }
+  visual "box" { size = [0.03, 2.2, 2.4] m at = [1.88, 1.6, 1.2] m color = "#9ea3a6" }   # roll-up door (open)
+  visual "box" { size = [3.6, 3.6, 0.002] m at = [0.3, 0.2, 0.001] m color = "#8a8781" }   # concrete floor
+  visual "box" { size = [0.6, 0.4, 0.002] m at = [0.9, -0.8, 0.0025] m rpy = [0, 0, 25] deg color = "#6e6a63" }   # oil patch
+}
+
+fn t410_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.service_bench, id = "service_bench", at = [0, 0, 0] m, body = "static"),
+    instance(part.job_tray, id = "job_tray", at = [0, 0, 0] m, body = "static"),
+    instance(part.bike_shop, id = "bike_shop", at = [0, 0, 0] m, body = "static"),
+    instance(part.chain_box, id = "chain_box", at = [0.46, 0.05, 0.8225] m, body = "dynamic"),
+    instance(part.tube_box, id = "tube_box", at = [0.4015, 0.03, 0.845] m, body = "dynamic"),
+    label = "bike shop service bench: job tray",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T410 bike shop service bench"
+  value  = t410_scene()
+}
+
+# Bike shop workshop: two enamel pendant shop lamps (2700 K incandescent-look LED) hanging low over the bench, hard pools
+# with dark gaps between; daylight from the open roll-up door to the street on the left; a dim fluorescent at the back.
+light "pendant_a" { kind = "disk"  at = [0.62, -0.3, 1.75] m  radius = 0.08 m  lumens = 900  cct = 2700  cone_deg = 60  cone_softness = 0.3 }
+light "pendant_b" { kind = "disk"  at = [0.62, 0.45, 1.75] m  radius = 0.08 m  lumens = 900  cct = 2700  cone_deg = 60  cone_softness = 0.3 }
+light "street_door" { kind = "rect"  at = [1.85, 1.6, 1.2] m  size = [2, 2.2] m  lumens = 6000  cct = 6500  aim_rpy_deg = [0, 90, 0] }
+light "ambient" { kind = "dome"  intensity = 0.1  cct = 5500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

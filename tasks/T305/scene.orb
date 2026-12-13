@@ -1,0 +1,212 @@
+# T305 sorting line: capped fittings from the incoming tray into two bins by cap colour (red caps in the red bin, every
+# other colour in the grey bin), around the bimanual OpenYAM bench (../../orb/anvil-openyam, never re-authored).
+#
+#   python3 -m tasks.kit.build T305        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X. A steel work table
+# (0.76 m) runs across the bench's front with the end of a flat belt behind it; the incoming tray front centre-right,
+# the two bins to the right, a matte grey card taped to the table for colour checks. Part origins are their centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "sorting" {
+  floor = [8, 6] m
+  color = "#6f6e69"
+}
+
+# ---------------------------------------------------------------------------------------------- fixtures
+part "work_table" {
+  mu_static = 0.5  mu_dynamic = 0.4  restitution = 0.1
+  visual "box" { size = [0.55, 1.20, 0.03] m  at = [0.42, -0.05, 0.745] m  color = "#9da3a8" }
+  visual "box" { size = [0.04, 0.04, 0.73] m  at = [0.17, -0.62, 0.365] m  color = "#3e4246" }
+  visual "box" { size = [0.04, 0.04, 0.73] m  at = [0.67, -0.62, 0.365] m  color = "#3e4246" }
+  visual "box" { size = [0.04, 0.04, 0.73] m  at = [0.17, 0.52, 0.365] m   color = "#3e4246" }
+  visual "box" { size = [0.04, 0.04, 0.73] m  at = [0.67, 0.52, 0.365] m   color = "#3e4246" }
+  # the sorting line's flat belt ending behind the table (dark rubber belt, steel frame)
+  visual "box" { size = [0.40, 1.10, 0.012] m at = [0.90, -0.05, 0.80] m   color = "#2a2b2d" }
+  visual "box" { size = [0.42, 0.04, 0.10] m  at = [0.90, -0.62, 0.75] m   color = "#5c6f80" }
+  visual "box" { size = [0.42, 0.04, 0.10] m  at = [0.90, 0.52, 0.75] m    color = "#5c6f80" }
+  visual "box" { size = [0.006, 1.10, 0.002] m at = [0.740, -0.05, 0.807] m color = "#1c1c1d" }
+  visual "box" { size = [0.006, 1.10, 0.002] m at = [0.820, -0.05, 0.807] m color = "#1c1c1d" }
+  visual "box" { size = [0.006, 1.10, 0.002] m at = [0.900, -0.05, 0.807] m color = "#1c1c1d" }
+  visual "box" { size = [0.006, 1.10, 0.002] m at = [0.980, -0.05, 0.807] m color = "#1c1c1d" }
+  visual "box" { size = [0.006, 1.10, 0.002] m at = [1.060, -0.05, 0.807] m color = "#1c1c1d" }
+  visual "box" { size = [0.16, 0.05, 0.03] m  at = [0.30, 0.30, 0.775] m rpy = [0, 0, 25] deg color = "#2b2d30" }   # handheld scanner
+  visual "box" { size = [0.05, 0.035, 0.035] m at = [0.24, 0.27, 0.7775] m rpy = [0, 0, 25] deg color = "#f2b81b" }
+  visual "box" { size = [0.22, 0.30, 0.004] m at = [0.48, 0.30, 0.762] m rpy = [0, 0, -8] deg color = "#ece9e0" }   # pick list on clipboard
+  visual "box" { size = [0.23, 0.31, 0.003] m at = [0.48, 0.30, 0.7605] m rpy = [0, 0, -8] deg color = "#7a5a36" }
+  visual "box" { size = [0.15, 0.004, 0.0004] m at = [0.48, 0.240, 0.7643] m rpy = [0, 0, -8] deg color = "#5a5a5a" }
+  visual "box" { size = [0.15, 0.004, 0.0004] m at = [0.48, 0.260, 0.7643] m rpy = [0, 0, -8] deg color = "#5a5a5a" }
+  visual "box" { size = [0.15, 0.004, 0.0004] m at = [0.48, 0.280, 0.7643] m rpy = [0, 0, -8] deg color = "#5a5a5a" }
+  visual "box" { size = [0.15, 0.004, 0.0004] m at = [0.48, 0.300, 0.7643] m rpy = [0, 0, -8] deg color = "#5a5a5a" }
+  visual "box" { size = [0.15, 0.004, 0.0004] m at = [0.48, 0.320, 0.7643] m rpy = [0, 0, -8] deg color = "#5a5a5a" }
+  visual "box" { size = [0.15, 0.004, 0.0004] m at = [0.48, 0.340, 0.7643] m rpy = [0, 0, -8] deg color = "#5a5a5a" }
+  visual "cylinder" { radius = 0.045 m length = 0.05 m at = [0.62, 0.40, 0.785] m color = "#a57c46" }   # packing tape roll
+  visual "cylinder" { radius = 0.02 m  length = 0.051 m at = [0.62, 0.40, 0.785] m color = "#5b4a33" }
+  # matte grey card (18 % grey), 60 x 60 mm, taped to the table under the work light, beside the tray
+  visual "box" { size = [0.06, 0.06, 0.0008] m at = [0.60, -0.19, 0.7604] m color = "#777777" }
+  collision "box" { size = [0.55, 1.20, 0.03] m at = [0.42, -0.05, 0.745] m }
+  collision "box" { size = [0.40, 1.10, 0.10] m at = [0.90, -0.05, 0.75] m }
+}
+
+# Incoming tray at the end of the sorting line: grey ABS, inner 0.20 x 0.14 m, 30 mm walls.
+part "incoming_tray" {
+  mu_static = 0.5  mu_dynamic = 0.4  restitution = 0.05
+  visual "box"    { size = [0.2120, 0.1520, 0.0150] m at = [0.4400, -0.0700, 0.7675] m color = "#8a8f94" }
+  visual "box"    { size = [0.0060, 0.1520, 0.0300] m at = [0.3370, -0.0700, 0.7900] m color = "#8a8f94" }
+  visual "box"    { size = [0.0060, 0.1520, 0.0300] m at = [0.5430, -0.0700, 0.7900] m color = "#8a8f94" }
+  visual "box"    { size = [0.2120, 0.0060, 0.0300] m at = [0.4400, -0.1430, 0.7900] m color = "#8a8f94" }
+  visual "box"    { size = [0.2120, 0.0060, 0.0300] m at = [0.4400, 0.0030, 0.7900] m color = "#8a8f94" }
+  visual "box"    { size = [0.0006, 0.07, 0.02] m at = [0.3337, -0.07, 0.792] m color = "#f2f2ee" }    # tray card
+  visual "box"    { size = [0.0004, 0.05, 0.004] m at = [0.3332, -0.07, 0.795] m color = "#262626" }
+  visual "box"    { size = [0.06, 0.0006, 0.008] m at = [0.48, 0.0063, 0.785] m color = "#6f7479" }    # scuff
+  collision "box" { size = [0.2120, 0.1520, 0.0150] m at = [0.4400, -0.0700, 0.7675] m }
+  collision "box" { size = [0.0060, 0.1520, 0.0300] m at = [0.3370, -0.0700, 0.7900] m }
+  collision "box" { size = [0.0060, 0.1520, 0.0300] m at = [0.5430, -0.0700, 0.7900] m }
+  collision "box" { size = [0.2120, 0.0060, 0.0300] m at = [0.4400, -0.1430, 0.7900] m }
+  collision "box" { size = [0.2120, 0.0060, 0.0300] m at = [0.4400, 0.0030, 0.7900] m }
+}
+
+# Red bin (red caps), inner 0.11 x 0.11 m.
+part "red_bin" {
+  mu_static = 0.5  mu_dynamic = 0.4  restitution = 0.05
+  visual "box"    { size = [0.1220, 0.1220, 0.0150] m at = [0.2800, -0.3200, 0.7675] m color = "#b8312f" }
+  visual "box"    { size = [0.0060, 0.1220, 0.0350] m at = [0.2220, -0.3200, 0.7925] m color = "#b8312f" }
+  visual "box"    { size = [0.0060, 0.1220, 0.0350] m at = [0.3380, -0.3200, 0.7925] m color = "#b8312f" }
+  visual "box"    { size = [0.1220, 0.0060, 0.0350] m at = [0.2800, -0.3780, 0.7925] m color = "#b8312f" }
+  visual "box"    { size = [0.1220, 0.0060, 0.0350] m at = [0.2800, -0.2620, 0.7925] m color = "#b8312f" }
+  visual "box"    { size = [0.0006, 0.06, 0.018] m at = [0.2187, -0.32, 0.794] m color = "#f4f4f0" }    # bin label "RED CAPS"
+  visual "box"    { size = [0.0004, 0.045, 0.004] m at = [0.2182, -0.32, 0.796] m color = "#b8312f" }
+  collision "box" { size = [0.1220, 0.1220, 0.0150] m at = [0.2800, -0.3200, 0.7675] m }
+  collision "box" { size = [0.0060, 0.1220, 0.0350] m at = [0.2220, -0.3200, 0.7925] m }
+  collision "box" { size = [0.0060, 0.1220, 0.0350] m at = [0.3380, -0.3200, 0.7925] m }
+  collision "box" { size = [0.1220, 0.0060, 0.0350] m at = [0.2800, -0.3780, 0.7925] m }
+  collision "box" { size = [0.1220, 0.0060, 0.0350] m at = [0.2800, -0.2620, 0.7925] m }
+}
+
+# Grey bin (every other cap colour), inner 0.11 x 0.11 m.
+part "grey_bin" {
+  mu_static = 0.5  mu_dynamic = 0.4  restitution = 0.05
+  visual "box"    { size = [0.1220, 0.1220, 0.0150] m at = [0.4300, -0.3300, 0.7675] m color = "#6b7075" }
+  visual "box"    { size = [0.0060, 0.1220, 0.0350] m at = [0.3720, -0.3300, 0.7925] m color = "#6b7075" }
+  visual "box"    { size = [0.0060, 0.1220, 0.0350] m at = [0.4880, -0.3300, 0.7925] m color = "#6b7075" }
+  visual "box"    { size = [0.1220, 0.0060, 0.0350] m at = [0.4300, -0.3880, 0.7925] m color = "#6b7075" }
+  visual "box"    { size = [0.1220, 0.0060, 0.0350] m at = [0.4300, -0.2720, 0.7925] m color = "#6b7075" }
+  visual "box"    { size = [0.0006, 0.06, 0.018] m at = [0.3687, -0.33, 0.794] m color = "#f4f4f0" }    # bin label "OTHER"
+  visual "box"    { size = [0.0004, 0.045, 0.004] m at = [0.3682, -0.33, 0.796] m color = "#2a2a2a" }
+  collision "box" { size = [0.1220, 0.1220, 0.0150] m at = [0.4300, -0.3300, 0.7675] m }
+  collision "box" { size = [0.0060, 0.1220, 0.0350] m at = [0.3720, -0.3300, 0.7925] m }
+  collision "box" { size = [0.0060, 0.1220, 0.0350] m at = [0.4880, -0.3300, 0.7925] m }
+  collision "box" { size = [0.1220, 0.0060, 0.0350] m at = [0.4300, -0.3880, 0.7925] m }
+  collision "box" { size = [0.1220, 0.0060, 0.0350] m at = [0.4300, -0.2720, 0.7925] m }
+}
+
+# Returns area around the line end: racking with totes, a returns cart, a wall with a sign, floor tape (visuals only).
+part "returns_area" {
+  visual "box" { size = [0.10, 0.10, 2.8] m at = [1.6, 1.4, 1.4] m  color = "#d36a1d" }
+  visual "box" { size = [0.10, 0.10, 2.8] m at = [1.6, -1.6, 1.4] m color = "#d36a1d" }
+  visual "box" { size = [0.9, 3.0, 0.08] m at = [1.6, -0.1, 1.2] m  color = "#2d4f8a" }
+  visual "box" { size = [0.9, 3.0, 0.08] m at = [1.6, -0.1, 2.1] m  color = "#2d4f8a" }
+  visual "box" { size = [0.40, 0.30, 0.25] m at = [1.6, -1.20, 1.37] m color = "#3a6ea6" }
+  visual "box" { size = [0.40, 0.30, 0.25] m at = [1.6, -0.80, 1.37] m color = "#c8a24a" }
+  visual "box" { size = [0.40, 0.30, 0.25] m at = [1.6, -0.40, 1.37] m color = "#3a6ea6" }
+  visual "box" { size = [0.40, 0.30, 0.25] m at = [1.6, 0.00, 1.37] m color = "#b58d5e" }
+  visual "box" { size = [0.40, 0.30, 0.25] m at = [1.6, 0.40, 1.37] m color = "#3a6ea6" }
+  visual "box" { size = [0.40, 0.30, 0.25] m at = [1.6, 0.80, 1.37] m color = "#a9824f" }
+  visual "box" { size = [0.6, 0.9, 0.04] m at = [-0.3, -1.3, 0.45] m color = "#5c6066" }     # returns cart
+  visual "box" { size = [0.35, 0.40, 0.30] m at = [-0.3, -1.4, 0.62] m rpy = [0, 0, 7] deg color = "#b58d5e" }
+  visual "box" { size = [0.30, 0.30, 0.22] m at = [-0.25, -1.0, 0.58] m rpy = [0, 0, -5] deg color = "#a9824f" }
+  visual "box" { size = [0.05, 6.0, 3.2] m at = [2.3, 0, 1.6] m color = "#b9b6ad" }          # wall
+  visual "box" { size = [0.06, 0.6, 0.4] m at = [2.27, 0.6, 1.7] m color = "#f0efe8" }      # sign
+  visual "box" { size = [0.062, 0.5, 0.08] m at = [2.27, 0.6, 1.8] m color = "#1f5aa6" }
+  visual "box" { size = [5.0, 0.08, 0.002] m at = [0.5, -0.9, 0.001] m color = "#e0b321" }    # floor tape
+  visual "box" { size = [5.0, 0.08, 0.002] m at = [0.5, 0.9, 0.001] m color = "#e0b321" }
+}
+
+# Lamps: a warm work light on a gooseneck beside the tray (0.35 m up, ~400 lx on the tray), a cool shop panel overhead (visuals only).
+part "lamps" {
+  visual "cylinder" { radius = 0.008 m  length = 0.40 m  at = [0.68, -0.20, 0.96] m  color = "#2c2e31" }
+  visual "box"      { size = [0.10, 0.012, 0.012] m  at = [0.65, -0.16, 1.16] m  color = "#2c2e31" }
+  visual "cylinder" { radius = 0.035 m  length = 0.05 m  at = [0.62, -0.12, 1.14] m  color = "#3a3c3f" }
+  visual "box"      { size = [0.6, 1.2, 0.03] m  at = [0.2, -0.1, 3.0] m  color = "#e9eef2" }
+}
+
+# ---------------------------------------------------------------------------------------------- props
+# Capped fitting: a brass hex fitting 32 mm across, 40 mm tall, with a push-on protective cap on top (the colour that
+# sorts it), 0.08 kg. Three cap colours: red, blue, and a dark orange (the challenge).
+part "fitting_red" {
+  mass = 0.08 kg  com = [0, 0, -0.004] m  inertia = [0.0000210, 0.0000210, 0.0000102, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "cylinder" { radius = 0.016 m  length = 0.028 m  at = [0, 0, -0.006] m  color = "#b08d3c" }
+  visual "cylinder" { radius = 0.0165 m length = 0.012 m  at = [0, 0, 0.014] m   color = "#c0262a" }
+  visual "box" { size = [0.0185, 0.0325, 0.010] m at = [0, 0, -0.002] m rpy = [0, 0, 0] deg color = "#b8963f" }
+  visual "box" { size = [0.0185, 0.0325, 0.010] m at = [0, 0, -0.002] m rpy = [0, 0, 60] deg color = "#b8963f" }
+  visual "box" { size = [0.0185, 0.0325, 0.010] m at = [0, 0, -0.002] m rpy = [0, 0, 120] deg color = "#b8963f" }
+  visual "cylinder" { radius = 0.0163 m length = 0.0012 m at = [0, 0, -0.0170] m color = "#8e7230" }
+  visual "cylinder" { radius = 0.0163 m length = 0.0012 m at = [0, 0, -0.0140] m color = "#8e7230" }
+  visual "cylinder" { radius = 0.0163 m length = 0.0012 m at = [0, 0, -0.0110] m color = "#8e7230" }
+  collision "cylinder" { radius = 0.016 m  length = 0.04 m  at = [0, 0, 0] m }
+}
+
+part "fitting_blue" {
+  mass = 0.08 kg  com = [0, 0, -0.004] m  inertia = [0.0000210, 0.0000210, 0.0000102, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "cylinder" { radius = 0.016 m  length = 0.028 m  at = [0, 0, -0.006] m  color = "#b08d3c" }
+  visual "cylinder" { radius = 0.0165 m length = 0.012 m  at = [0, 0, 0.014] m   color = "#2457a8" }
+  visual "box" { size = [0.0185, 0.0325, 0.010] m at = [0, 0, -0.002] m rpy = [0, 0, 0] deg color = "#b8963f" }
+  visual "box" { size = [0.0185, 0.0325, 0.010] m at = [0, 0, -0.002] m rpy = [0, 0, 60] deg color = "#b8963f" }
+  visual "box" { size = [0.0185, 0.0325, 0.010] m at = [0, 0, -0.002] m rpy = [0, 0, 120] deg color = "#b8963f" }
+  visual "cylinder" { radius = 0.0163 m length = 0.0012 m at = [0, 0, -0.0170] m color = "#8e7230" }
+  visual "cylinder" { radius = 0.0163 m length = 0.0012 m at = [0, 0, -0.0140] m color = "#8e7230" }
+  visual "cylinder" { radius = 0.0163 m length = 0.0012 m at = [0, 0, -0.0110] m color = "#8e7230" }
+  collision "cylinder" { radius = 0.016 m  length = 0.04 m  at = [0, 0, 0] m }
+}
+
+part "fitting_orange" {
+  mass = 0.08 kg  com = [0, 0, -0.004] m  inertia = [0.0000210, 0.0000210, 0.0000102, 0, 0, 0] kg*m2
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "cylinder" { radius = 0.016 m  length = 0.028 m  at = [0, 0, -0.006] m  color = "#b08d3c" }
+  visual "cylinder" { radius = 0.0165 m length = 0.012 m  at = [0, 0, 0.014] m   color = "#c4481c" }
+  visual "box" { size = [0.0185, 0.0325, 0.010] m at = [0, 0, -0.002] m rpy = [0, 0, 0] deg color = "#b8963f" }
+  visual "box" { size = [0.0185, 0.0325, 0.010] m at = [0, 0, -0.002] m rpy = [0, 0, 60] deg color = "#b8963f" }
+  visual "box" { size = [0.0185, 0.0325, 0.010] m at = [0, 0, -0.002] m rpy = [0, 0, 120] deg color = "#b8963f" }
+  visual "cylinder" { radius = 0.0163 m length = 0.0012 m at = [0, 0, -0.0170] m color = "#8e7230" }
+  visual "cylinder" { radius = 0.0163 m length = 0.0012 m at = [0, 0, -0.0140] m color = "#8e7230" }
+  visual "cylinder" { radius = 0.0163 m length = 0.0012 m at = [0, 0, -0.0110] m color = "#8e7230" }
+  collision "cylinder" { radius = 0.016 m  length = 0.04 m  at = [0, 0, 0] m }
+}
+
+# ---------------------------------------------------------------------------------------------- composition
+fn t305_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.work_table, id = "work_table", at = [0, 0, 0] m, body = "static"),
+    instance(part.incoming_tray, id = "incoming_tray", at = [0, 0, 0] m, body = "static"),
+    instance(part.red_bin, id = "red_bin", at = [0, 0, 0] m, body = "static"),
+    instance(part.grey_bin, id = "grey_bin", at = [0, 0, 0] m, body = "static"),
+    instance(part.lamps, id = "lamps", at = [0, 0, 0] m, body = "static"),
+    instance(part.returns_area, id = "returns_area", at = [0, 0, 0] m, body = "static"),
+    instance(part.fitting_red, id = "fitting_red", at = [0.40, -0.05, 0.795] m, body = "dynamic"),
+    instance(part.fitting_blue, id = "fitting_blue", at = [0.49, -0.09, 0.795] m, body = "dynamic"),
+    instance(part.fitting_orange, id = "fitting_orange", at = [0.49, -0.09, 0.795] m, body = "dynamic"),
+    label = "sorting line end: incoming tray, red bin, grey bin",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T305 sorting line"
+  value  = t305_scene()
+}
+
+# ---------------------------------------------------------------------------------------------- lighting
+# Mixed sources: a warm 2700 K work light low over the incoming tray and a cool 6500 K shop panel overhead, so the
+# light's colour changes across the table (a colour cast that depends on where a part is).
+light "work_light" { kind = "disk"  at = [0.62, -0.12, 1.11] m  radius = 0.03 m  lumens = 20  cct = 2700 }
+light "shop_panel" { kind = "rect"  at = [0.2, -0.1, 2.98] m   size = [0.6, 1.2] m  lumens = 500  cct = 6500 }
+light "ambient"    { kind = "dome"  intensity = 1  cct = 5500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

@@ -1,0 +1,4429 @@
+{
+ "_doc": "Rulings due at a lineage (overseer's order Nov 25 2026, after D108 rule 11b was missed at lineage 11). One entry per dated obligation of the decision log, lineages/diagnosis.md, the gap procedures and Hegemon's lineage-12 list. Checked by scripts/rulings_due.py --lineage N (exit 1 on a FAIL, an unsigned MANUAL or a due sentence of the log that no entry or ignore entry covers). A MANUAL entry passes only with signed: {by, at (date), evidence}. Task ids in quotes are written T### (no sealed id is ever written here). Proof commands run from the repo root with N, REPO, JH_ROOT set; each starts with timeout and is read-only. A sign-off on a standing or `from` entry (shown again at every freeze) also names the lineage it is for: signed: {by, at, lineage, evidence}; it does not carry to the next lineage. Entries with phase after-draw are asked by --at after-draw (after the Vault draw), not by the freeze gate (scripts/freeze.sh, lineage 12 on).",
+ "built": {
+  "by": "jh-rulings-due",
+  "at": "2026-11-25T18:00Z",
+  "log_lines": 8517,
+  "log_head": "D134",
+  "scan_phrases": [
+   "\\bat lineage \\d+",
+   "\\bfrom lineage \\d+",
+   "\\bmandatory at\\b",
+   "\\bby (?:the )?lineage[- ]\\d+(?:'s)? freeze",
+   "\\bat the next boundary\\b",
+   "\\bmust not slip\\b",
+   "\\bdoes not slip\\b",
+   "\\breturns at lineage \\d+",
+   "\\bheld for lineage \\d+",
+   "\\bbefore any sealed final\\b",
+   "\\bevery freeze\\b",
+   "\\bevery boundary\\b",
+   "\\bbefore every final\\b"
+  ],
+  "updates": [
+   {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29T11:30Z",
+    "what": "D131-D133 + lineage-12 rulings (L12-NOTES, exam keys); D108-11b accepts the operator file; D99-n7 counts tasks authored for 12+; L12 paths"
+   },
+   {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review) (part 2)",
+    "at": "2026-11-29T11:15Z",
+    "what": "phase after-draw on 3 entries; Hegemon's lineage-11 MET signatures transcribed on 13 once-scope entries (D99-n8, D99-n9, D99-n12, D99-n24, D99-step1, D-rust5, D80-end4, D104-4, D107-3, D112-3b, D113-7, D115-7, D127-band); not on standing/from entries (D108-11a, D99-n13, D99-wrist, D93, D-combo5, D101a-1, D111-4, D99-n9-light); D99-plateau / D119a-c / D130-7 statuses for 12; 8 entries from the overseer's 10:40Z lineage-12 exam values"
+   },
+   {
+    "by": "jh-l12-signprep (worker; for Hegemon's review)",
+    "at": "2026-11-29T12:00Z",
+    "what": "after D134 (604ed92a): O1040-* follow D134 (item 4 era2_step kept {4,1}; item 10 met); D119a-c met by era2_step; superseded D99-ramp12 / D129-L12-auth / D99-n23-look (moved to L13), L12-sealedtopup (fresh draw), D99-plateau (D134 item 4), D129b-day (D133), GP12-config (L12 write chain); closed D-revisit4, D99-ramp11 (historical); GP12-r6 /data half waived; new D134-prune, D134-sealedbuild, D134-reqdossier; D134 sentences quoted on D127-11, D132-freezelog, D106-rehearse, L12-register; no sign-off written"
+   }
+  ]
+ },
+ "obligations": [
+  {
+   "id": "D108-11b",
+   "source": {
+    "ref": "D108 rule 11 (b), overseer 08:00Z Nov 24",
+    "file": "docs/decisions/index.md:6795",
+    "also": [
+     "D132 finding + ruling 5 (docs/decisions/index.md:8398, :8445)"
+    ]
+   },
+   "quote": "(b) At lineage 11 both are mandatory together: per-cell packages and a sandbox around each episode, so a library in one lane cannot read the next lane's cell.",
+   "who": "overseer",
+   "due": 11,
+   "scope": "from",
+   "what": "a sandbox around each episode (with per-cell packages), so a library in one lane cannot read the next lane's cell",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 test -f floor/epsandbox.py && timeout 30 python3 scripts/rulings_due.py probe isolation pack/exams/lineage-$N.json episode_sandbox",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met",
+    "evidence": "lineage 11 froze and runs without it: no floor/epsandbox.py on main, no episode_sandbox key in lineage-11.json, 0 bwrap processes on lane boxes (Hegemon 16:12Z Nov 25); built on local branch jh-episode-sandbox-gap 57bef934 for the repair hold"
+   },
+   "signed": null,
+   "also_quotes": [
+    "was never built: no exam key, no code path, no freeze check asked for it",
+    "No new library runs unsandboxed in lineage 11 again and no sealed final runs without the sandbox"
+   ],
+   "proof_note": "exam key episode_sandbox \"bwrap\" OR the operator file fleet/cell-isolation.json entry for the exam's real path (floor/epsandbox.py override(); no digest change) (jh-l12-rulingsdue)"
+  },
+  {
+   "id": "D108-7",
+   "source": {
+    "ref": "D108 rule 7 (file channel), overseer 07:50Z Nov 24",
+    "file": "docs/decisions/index.md:6776"
+   },
+   "quote": "If that cannot land by lineage 10's freeze, the scan (rule 1) covers the gap in lineage 10 and the reports say so, and per-cell packages are mandatory at lineage 11.",
+   "who": "overseer",
+   "due": 11,
+   "scope": "from",
+   "what": "per-cell task packages on lane boxes (exam task_packages per_cell); mandatory at 11, does not slip past 11",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json task_packages --eq '\"per_cell\"'",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-10.json and lineage-11.json: task_packages per_cell"
+   },
+   "signed": null,
+   "also_quotes": [
+    "From lineage 10, a lane box carries only the task packages for the cells it runs: the package travels with the cell and is gone when the cell ends.",
+    "It does not slip past lineage 11."
+   ]
+  },
+  {
+   "id": "D108-11a",
+   "source": {
+    "ref": "D108 rule 11 (a), overseer 08:00Z Nov 24",
+    "file": "docs/decisions/index.md:6793"
+   },
+   "quote": "**Overseer rulings, 08:00Z.** (a) Old task packages are purged from every lane box at every boundary and after every final, starting as soon as the purge command exists and has listed what it would remove; it never touches a bundle a live lane uses.",
+   "who": "overseer",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "old task packages purged from every lane box at every boundary and after every final (never a bundle a live lane uses)",
+   "proof": {
+    "kind": "manual",
+    "show": "the purge-packages listing of every lane box at this boundary / after this final (stage purge-packages --verify: none left)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": "purges ran on Nov 24-25 (state notes); no per-boundary record checked by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "boundary 11 -> 12: the freeze's D108 rule 7 old-bundle purge on every jh-l1 lane box (runs/lineage-12/freeze.log, 02:30:04Z, rc 0: 17 boxes, 0 bundles left that no live lane uses); after the draw purge-packages --all --verify on 23 running lane boxes: found 0, left 0 (scratch/jh-l12-write/purge-verify-after-draw.txt, 02:42Z)"
+   },
+   "phase": "after-draw",
+   "phase_note": "asked by `rulings_due.py --lineage N --at after-draw` (after the draw and the driver's D108 rule 12 purge, scripts/lineages.py after freeze.sh), not by the freeze gate"
+  },
+  {
+   "id": "D108-12",
+   "source": {
+    "ref": "D108 rule 12, overseer 08:04Z Nov 24",
+    "file": "docs/decisions/index.md:6804"
+   },
+   "quote": "A freeze or re-freeze that seals tasks removes their packages, run folders and stage files from every box",
+   "who": "overseer",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "a freeze purges every box (lane and authoring, and any box started later) of the tasks it seals; done only when a listing shows none",
+   "proof": {
+    "kind": "manual",
+    "show": "a listing of every running box after the draw showing no package, run folder or stage file of a sealed task; boxes started later purged before their first cell"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met at the freeze",
+    "evidence": "lineage 11: pool-1 still held 15 items of 5 sealed tasks after the draw, purged 14:0xZ (state 14:1xZ); purge-packages --authoring --dry-run deleted for real (bug, fix waits on branch jh-trace-gap)"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "freeze 02:29Z: D108 rule 12 purge-packages (remove) rc 0 and --verify rc 0 on the 17 lane boxes (freeze.log); after the draw, purge-packages --all --sealed-of the frozen exam --verify (02:42Z): 23 running boxes, 0 sealed dirs/files found, 0 left, 0 in use; the 26 Era-2 pool / authoring / SET boxes are stopped: the lane hydrate's rule-12 sealed check verifies and purges a box before its first cell (seen on the reference arm's lanes 02:37Z: verified, none on the box)"
+   },
+   "phase": "after-draw",
+   "phase_note": "asked by `rulings_due.py --lineage N --at after-draw` (after the draw and the driver's D108 rule 12 purge, scripts/lineages.py after freeze.sh), not by the freeze gate"
+  },
+  {
+   "id": "D108-1",
+   "source": {
+    "ref": "D108 rule 1",
+    "file": "docs/decisions/index.md:6751"
+   },
+   "quote": "Every night library that ships is scanned before its scores are read",
+   "who": "Hegemon",
+   "due": 9,
+   "scope": "from",
+   "what": "every shipped night library is scanned (libscan) before its scores are read, lineage 9 and every lineage after",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'self.libscan(' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py calls libscan after each shipped night library"
+   },
+   "signed": null
+  },
+  {
+   "id": "D108-3",
+   "source": {
+    "ref": "D108 rule 3 (+4)",
+    "file": "docs/decisions/index.md:6760"
+   },
+   "quote": "**The narrow view, at lineage 10.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "from",
+   "what": "the narrow view: the library gets no task id and no supervisor object; a new library cannot learn an id",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json library_view --eq '\"narrow\"'",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-10/11.json library_view narrow"
+   },
+   "signed": null,
+   "also_quotes": [
+    "From lineage 10 a new library cannot learn an id at all."
+   ]
+  },
+  {
+   "id": "D108-10",
+   "source": {
+    "ref": "D108 rule 10",
+    "file": "docs/decisions/index.md:6790"
+   },
+   "quote": "The exam builder refuses any first-time or held-out task whose id appears in a frames set",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "from",
+   "what": "the exam builder refuses a first-time or held-out task whose id is in a named frames set, trainset or training manifest",
+   "proof": {
+    "kind": "manual",
+    "show": "the builder's refusal test (check added at the lineage-10 boundary) and its run on this exam"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": "not located by this worker"
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: written plan (/tmp/plan5-l13.log, 04:50Z Dec 3, lab 9ddb6bf): no 'Jane has trained on its frames (D108 rule 10)' problem for any first-time task (scripts/era2.py adds it); step exam ready: yes) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "D108-12-kit",
+   "source": {
+    "ref": "D108 rule 12, still on boxes",
+    "file": "docs/decisions/index.md:6825"
+   },
+   "quote": "every bundle, lineage 9's lane bundle included, carries three",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "from",
+   "what": "bundles leave out kit tests and notes that name a sealed task's id",
+   "proof": {
+    "kind": "manual",
+    "show": "the bundle listing without tests/notes, or the kit lint (jh-kit-lint-gap) result on this freeze"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met",
+    "evidence": "on-box package text of first-time dev tasks names 2 of lineage 11's 7 sealed tasks (jh-sealed-text 16:20Z; overseer 16:26Z: exposed); lineage 11 froze with kit comment lines naming task ids (gap procedure ruling 8); branch jh-kit-lint-gap waits for the gap"
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: sealed-text lint on the WRITTEN exam (scripts/era2.py check-ready --sealed-lint-only --exam pack/exams/lineage-13.json, 06:07Z Dec 3): 21 sealed id(s) read in memory, never printed; 10 box package(s) (100 text files, text stripped), 189 bundle text file(s): naming a sealed task: package files 0, bundle files 0 -> PASS (sealed-lint fix on main e0d5193e)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "D99-n7",
+   "source": {
+    "ref": "D99 implementation note 7, overseer ~21:15Z Nov 23",
+    "file": "docs/decisions/index.md:5744"
+   },
+   "quote": "**From lineage 12, the first lineage after the ramp, a first-time task's mainline is its family's one generic routine**, configured only by what the task package declares about the scene (the parts, the fixture, the goal), with no task-specific code path, branch or constant tuned to that task.",
+   "who": "overseer",
+   "due": 12,
+   "scope": "from",
+   "what": "from lineage 12 a first-time task runs on its family's one generic routine; its package holds no routine code of its own; contract check 6",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 60 python3 scripts/rulings_due.py probe ft-routines pack/exams/lineage-$N.json 12",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "lineage 11's first-time dev tasks still carry their own routine.py (state notes 16:06Z); unless re-ruled this FAILS at lineage 12"
+   },
+   "signed": null,
+   "also_quotes": [
+    "**D99 implementation note 7: from lineage 12, a first-time task runs on its family's generic routine (overseer ruling, Nov 23 ~21:15Z; pre-registered now, before any Era-2 exam exists).**",
+    "- **Reporting from lineage 12:** F is reported in two lines for one lineage, \"first-time on the generic routine\" and, for first-time tasks carried from the ramp, \"first-time on a task routine\", so the change of yardstick is visible and is not read as a regression.",
+    "- **Expected effect, stated before the data:** first-time scores fall at lineage 12, most in the families whose motion is least uniform (articulated, tool use, soft and deformable).",
+    "The first-time contract gets a check for it (check 6) before lineage 12's batch is authored."
+   ],
+   "proof_note": "counts first_time.tasks/dev/first_time_carry in the checkout; a routine.py that is only imports + `class Routine(<kit class>): pass` is the generic routine; tasks authored for lineage 11 or earlier are ramp tasks and keep their routine (D99 note 7 'Reporting from lineage 12')"
+  },
+  {
+   "id": "D99-plateau",
+   "source": {
+    "ref": "D99 (Era 2 steps)",
+    "file": "docs/decisions/index.md:5378"
+   },
+   "quote": "- From lineage 11 on, lineages run normally (plateau 3).",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "from",
+   "what": "from lineage 11 on, lineages run normally (plateau 3), not as Era-2 steps",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json era2_step.end_after_gen --absent",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 item 4: era2_step {n 4, end_after_gen 1} for lineage 12; D99's 'run normally' waits for a lineage whose end rule or tolerances meet D119 (c) (D119a-c binds every freeze)",
+    "evidence": "docs/decisions/index.md:8564",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
+   },
+   "signed": null
+  },
+  {
+   "id": "D99-seeds13",
+   "source": {
+    "ref": "D99 seed note",
+    "file": "docs/decisions/index.md:5557"
+   },
+   "quote": "Next exhaustion: dev at lineage 13, guard at lineage 14.",
+   "who": "Hegemon",
+   "due": 13,
+   "scope": "once",
+   "what": "dev seeds run out at lineage 13, guard at 14: a new seed block (boundary patch) before then",
+   "proof": {
+    "kind": "manual",
+    "show": "the seed scheme of lineage 13's exam outside every used block (stage.seedcheck at its freeze)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-12-03",
+    "lineage": 13,
+    "evidence": "seed check on the WRITTEN exam's boundary model (scratch/jh-l13-write/boundary-model/lineage-13.boundary-model.json with lineages/lineage-13/boundary.patch applied, dev page 969000-969222, guard 968012-968215, dynamics dev 960000-960095): stage.seedcheck PASS (50 dev/guard + 244 task-keyed cells, 0 overlaps across 91 sources, 3126 used seeds, 11/42 cached, 22 s)"
+   },
+   "also_quotes": [
+    "**Lineage 6 outlook.** A generated lineage-6 exam takes dev +6..+11 of 963000 and guard +0..+3 of 965000 (no new patch); lineage 7 dev +0..+5 of 964000, lineage 8 dev +6..+11 of 964000; dev runs out at lineage 9 and guard at lineage 10 (a new boundary patch then)."
+   ]
+  },
+  {
+   "id": "D99-n8",
+   "source": {
+    "ref": "D99 note 8 (pads)",
+    "file": "docs/decisions/index.md:5777"
+   },
+   "quote": "- **Ruling: lineage 9 stays on rigid pads; compliant becomes the default at lineage 10.** Parity is shown, which was the condition for lineage 9, but every final admission record for step 1 was made on rigid pads, and switching the default would put the exam on physics its records were not made on.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "once",
+   "what": "compliant finger pads the default at lineage 10 after a larger parity run",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   },
+   "also_quotes": [
+    "**D99 implementation note 8: compliant finger pads: found, shown, and entering at lineage 10 (Hegemon, Nov 23 ~23:10Z).** Worker era2-contact found the cause of the wrist-force chatter: the model's finger pads are rigid, and a rigid pad's contact bounces in the solver (one-tick impulses of 40 to 70 N every 4 to 5 ticks).",
+    "- **Before lineage 10's freeze:** (1) a larger parity run (at least 96 pick-and-place cells per arm of the comparison) on spare lanes; (2) the default switched to `compliant` in the lab cell only if that run is also inside the rigid run-to-run range; (3) final records of every task entering lineage 10, including tasks carried over from lineage 9, confirmed on the new default (a 12-episode confirmation per carried task; a clear difference means new records); (4) the lifetime chart gets a marker at the lineage where the default changes, because scores before and after it are on different contact physics."
+   ]
+  },
+  {
+   "id": "D99-n9",
+   "source": {
+    "ref": "D99 note 9 (lighting)",
+    "file": "docs/decisions/index.md:5816"
+   },
+   "quote": "- **Ruling.** If a family still has no bright or variable task at lineage 10's cut-off, its new tasks that are not dim go into the exam anyway, and the freeze report and every lineage-10 report state the miss for that family.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "once",
+   "what": "a family without a bright/variable task at lineage 10's cut-off: its non-dim tasks enter, the miss is reported",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   }
+  },
+  {
+   "id": "D99-n12",
+   "source": {
+    "ref": "D99 note 12 (controls monitors)",
+    "file": "docs/decisions/index.md:5888"
+   },
+   "quote": "- **Ruling: they stay, in the controls layer, and nothing is removed at lineage 10.** They are what the rule allows (limits live only in the controls layer), Jane is meant to experience them, and every score of lineages 1 to 8 was made with them (thermal trips in 55 result files, capacity trips in 72).",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "once",
+   "what": "controls-layer trips stay; nothing removed at lineage 10",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   },
+   "also_quotes": [
+    "- **Superseded in part by D103 (the operator, Nov 24):** the torque ceiling and every recorded physical spec DO go into the model at lineage 10; hard stops never."
+   ]
+  },
+  {
+   "id": "D99-n13",
+   "source": {
+    "ref": "D99 note 13",
+    "file": "docs/decisions/index.md:5914"
+   },
+   "quote": "**D99 implementation note 13: from lineage 10, a canary window the instrument could not read is void, not a strike against the task (overseer, Nov 24 ~00:25Z; written before any use, and not fitted to T###).**",
+   "who": "overseer",
+   "due": 10,
+   "scope": "from",
+   "what": "from lineage 10 a canary window the instrument could not read is void, not a strike",
+   "proof": {
+    "kind": "manual",
+    "show": "tasks/validate.py window status 'void' in this lineage's canary records"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: scripts/canary_log.py (rule void-v1: unreadable instrument window recorded 'void', LOST_MAX) unchanged; applied to R1 dynamics B7 camera canary w1 (VOID: unlit tracker-tier stage) and channel canary w1/v2w1 (VOID per Amendments 25-26) before passing G-D8 channel canary (a26w1+a26w2, 0/12 task doubt vs 9/12 P4a control, lost 6.7%/0%)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   },
+   "also_quotes": [
+    "- **What it replaces.** The T### precedent (two degraded windows = not admitted and not validated again), from lineage 10 on."
+   ]
+  },
+  {
+   "id": "D99-n16",
+   "source": {
+    "ref": "D99 notes 16-18 and 23 (world change)",
+    "file": "docs/decisions/index.md:6043"
+   },
+   "quote": "It goes into the model at lineage 10's world change, with the pads (notes 8, 10, 11), under the same one parity run and the same lifetime-chart marker.",
+   "who": "overseer",
+   "due": 10,
+   "scope": "once",
+   "what": "the arm's give, the part-slip fix, the recorded specs and the physics layer enter at lineage 10's world change",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-10.json world_marker --exists",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-10.json carries world_marker"
+   },
+   "signed": null,
+   "also_quotes": [
+    "**D99 implementation note 16: the arm must give under load as the real arm does; measured, then modelled, at lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2-sag).**",
+    "**D99 implementation note 17: the \"9 mm part-in-pad offset\" is the part slipping when the controls squeeze again; fixed at lineage 10's world change (overseer, Nov 24 ~00:50Z; worker era2-pads).**",
+    "**The ground moves at lineage 10 anyway.** The trigger involves Jane's brief and the frames; note 18 changes both (new feed, new camera paragraph).",
+    "The refusal problem is handled at lineage 10 by notes 13 and 14 (void windows, fixed 7 calls, fresh replacement draws).",
+    "The physics layer ships at lineage 10 regardless; the look and feed layer ships only when it passes.",
+    "D103 (the operator) puts the arm's recorded specs into the model at lineage 10, and the overseer ruled the physics layer ships at lineage 10 regardless.",
+    "Reason: no lineage is held (D52), and the arm's recorded specs go in at lineage 10 (D103)."
+   ]
+  },
+  {
+   "id": "D99-n24",
+   "source": {
+    "ref": "D99 note 24",
+    "file": "docs/decisions/index.md:6334"
+   },
+   "quote": "If it fails, it is withdrawn from lineage 10's sealed set with that reason; the fit is not loosened.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "once",
+   "what": "a carried sealed task that fails on the lineage-10 world leaves lineage 10's sealed set with that reason",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   },
+   "also_quotes": [
+    "- **Result, 08:02Z (note 24 rule 3 applied): the task fails on the lineage-10 world and is withdrawn from lineage 10's sealed set.** The bar that decides is the first admission check: the scripted teacher must seat the plain case in at least half its cells.",
+    "Lineage 10 carries three sealed tasks from lineage 9, not four; insertion's sealed evidence at lineage 10 is then read as fewer tasks and said so."
+   ]
+  },
+  {
+   "id": "D99-step1",
+   "source": {
+    "ref": "D99 note 5",
+    "file": "docs/decisions/index.md:5709"
+   },
+   "quote": "- if fewer than 2 families qualify at lineage 8's generation 1 verdict, lineage 8 runs generation 2 (no hold: it keeps training) and the freeze moves to that verdict.",
+   "who": "Hegemon",
+   "due": 8,
+   "scope": "once",
+   "what": "if fewer than 2 families qualify at lineage 8's generation-1 verdict, lineage 8 runs generation 2",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   },
+   "also_quotes": [
+    "The answer to coverage is to author faster, not to wait: every step-1 family gets its own parallel authoring workers now, so that all four qualify at lineage 8's generation 1 verdict."
+   ]
+  },
+  {
+   "id": "D99-wrist",
+   "source": {
+    "ref": "D99 (hard profiles)",
+    "file": "docs/decisions/index.md:5584"
+   },
+   "quote": "- **Why:** the hard profiles perturb the cameras and gripper sensors; from lineage 9 they perturb the wrist force/torque reading the same way, and the force moves' stopping decisions read the faulty sensor (a real controller has only it).",
+   "who": "Hegemon",
+   "due": 9,
+   "scope": "from",
+   "what": "from lineage 9 the hard profiles perturb the wrist force/torque reading too",
+   "proof": {
+    "kind": "manual",
+    "show": "the hard profiles of this exam include the wrist force/torque fault"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: pack/exams/lineage-13.json sense_touch.hard = wrist F/T bias/drift/noise/spikes/dropout/lag (written by scripts/era2.py, /tmp/plan5-l13.log:51 'wrist sensor faults, hard: ...')) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "D99-growth",
+   "source": {
+    "ref": "D99 (growth)",
+    "file": "docs/decisions/index.md:5476"
+   },
+   "quote": "- **Growth:** a step's first-time tasks graduate into known at the next boundary (up to +3 per step).",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "a step's first-time tasks graduate into known at the next boundary (up to +3 a step)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'def rotate_graduation' scripts/era2.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/era2.py rotate_graduation"
+   },
+   "signed": null
+  },
+  {
+   "id": "D40-seeds",
+   "source": {
+    "ref": "D40",
+    "file": "docs/decisions/index.md:823"
+   },
+   "quote": "It writes the union with its sources to `/data/jane-hegemon/seeds/used.json` at every freeze.",
+   "who": "Hegemon",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "the seed check writes the union of used seeds at every freeze; an overlap fails the freeze",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'stage.seedcheck' scripts/freeze.sh",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/freeze.sh runs stage.seedcheck"
+   },
+   "signed": null
+  },
+  {
+   "id": "D44-ft",
+   "source": {
+    "ref": "D44 (the operator's standing instruction)",
+    "file": "docs/decisions/index.md:1040"
+   },
+   "quote": "**Why.** the operator's standing instruction (Nov 18): from lineage 3 on, every lineage adds brand-new tasks, and Jane is also scored on how she does a task **the first time she ever sees it** (docs/concepts/hegemon.md, \"Standing duty: first-time tasks\"; the shared contract `/data/jane-hegemon/briefs/first-time-contract.md`).",
+   "who": "the operator",
+   "due": 3,
+   "scope": "from",
+   "what": "from lineage 3 every lineage adds brand-new tasks and scores first-time",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json first_time.tasks --exists",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-11.json first_time.tasks"
+   },
+   "signed": null
+  },
+  {
+   "id": "D-pool",
+   "source": {
+    "ref": "D44/D47 ready pool",
+    "file": "docs/decisions/index.md:1390"
+   },
+   "quote": "- **At every boundary from 3 \u2192 4 on** (`scripts/lineages.py` `ready_pool`, `ft_enough`), the driver adds every ready task on origin/main that no exam names yet to lineage n's `first_time.tasks`, and commits that for the freeze.",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "ready tasks no exam names join lineage n's first-time batch at every boundary",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'def ready_pool' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py ready_pool"
+   },
+   "signed": null,
+   "also_quotes": [
+    "They join lineage n+1's batch at the next boundary."
+   ]
+  },
+  {
+   "id": "D-codegate",
+   "source": {
+    "ref": "D-log line 1714 (Rust code gate)",
+    "file": "docs/decisions/index.md:1714"
+   },
+   "quote": "From lineage 4 on, a night edits that Rust code and ships it only through the code gate: build for x86_64 \u2192 clippy at the lab's profile \u2192 the lab's source rules \u2192 the decision replay on the night's own train shift logs \u2192 the rehearsal and its ship rule (D34/D43).",
+   "who": "Hegemon",
+   "due": 4,
+   "scope": "from",
+   "what": "from lineage 4 a night ships Rust only through the code gate",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -qiE 'code.?gate' night/run.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "night/run.py code gate"
+   },
+   "signed": null
+  },
+  {
+   "id": "D-twin",
+   "source": {
+    "ref": "D-log line 3593 (seed harness twin text)",
+    "file": "docs/decisions/index.md:3593"
+   },
+   "quote": "From lineage 4 on, the seed harness carries instead: \"The digital twin is a tidy copy of the bench kept for rehearsals: it leaves out the wear, the clutter and the small hiccups of a working day.\" The twin-vs-floor meaning stays (an idealised rehearsal copy; the floor is messier); nothing says the twin's light is perfect.",
+   "who": "Hegemon",
+   "due": 4,
+   "scope": "from",
+   "what": "the seed harness carries the 'tidy copy of the bench' twin sentence",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'tidy copy of the bench' jane/skills/crystallizer/SKILL.md",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "jane/skills/crystallizer/SKILL.md"
+   },
+   "signed": null
+  },
+  {
+   "id": "D-ledger",
+   "source": {
+    "ref": "D-log line 4059",
+    "file": "docs/decisions/index.md:4059"
+   },
+   "quote": "Full suites green on main and on the patched clone, except test_ft_e2e's fallback freeze (fails on main already: `vault ft-verify`, S3) and, on the patched clone only, tasks/tests' diversity-ledger sync (every boundary needs it: ab2ef04 after 3 \u2192 4; here also the stand-ins).",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "the tasks diversity-ledger sync at every boundary (tasks/tests diversity ledger green)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 300 nice -n 19 python3 -m unittest -q tasks.tests.test_diversity_ledger",
+    "expect": {
+     "rc": 0
+    },
+    "timeout": 300
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met",
+    "evidence": "3 tests red on main (state notes 16:06Z: ledger out of sync)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D88",
+   "source": {
+    "ref": "D88 addendum",
+    "file": "docs/decisions/index.md:4669"
+   },
+   "quote": "- **The fix:** from lineage 7 on (`D88_FROM_LINEAGE`), a ready task whose `authored_for` (tasks.reference rule: task.json, then the ledger, then the id) is greater than the boundary's lineage stays in the pool for its own boundary.",
+   "who": "Hegemon",
+   "due": 7,
+   "scope": "from",
+   "what": "from lineage 7 a ready task authored for a later lineage stays in the pool for its own boundary",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'D88_FROM_LINEAGE' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py D88_FROM_LINEAGE = 7"
+   },
+   "signed": null
+  },
+  {
+   "id": "D-trigger",
+   "source": {
+    "ref": "D-log line 4937 (escalation trigger)",
+    "file": "docs/decisions/index.md:4937"
+   },
+   "quote": "- **Trigger:** from lineage 7 gen 3, any night where Jane waits on GPU training for more than 15 minutes of wall time in total (queued plus running, per round.log).",
+   "who": "Hegemon",
+   "due": 7,
+   "scope": "from",
+   "what": "from lineage 7 gen 3: a night waiting on GPU training over 15 min is an escalation trigger",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json escalation_triggers --exists",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-11.json escalation_triggers"
+   },
+   "signed": null
+  },
+  {
+   "id": "D93",
+   "source": {
+    "ref": "D93",
+    "file": "docs/decisions/index.md:5089"
+   },
+   "quote": "## D93: Jane sees unsure counts per order (Hegemon, Nov 22 18:55Z; night-tools change from lineage 7 gen 4, pre-registered before any gen-4 night)",
+   "who": "Hegemon",
+   "due": 7,
+   "scope": "from",
+   "what": "night tools show Jane unsure counts per order from lineage 7 gen 4",
+   "proof": {
+    "kind": "manual",
+    "show": "night tools output with unsure counts per order in this lineage's nights"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: night/jlbuild.py (D93 lab-check step 4 replay; unsure counts per order) unchanged since lineage 12) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "D-revisit4",
+   "source": {
+    "ref": "D-log line 768",
+    "file": "docs/decisions/index.md:768"
+   },
+   "quote": "- **When to revisit.** At lineage 4: if `everyone-passes` still covers a third of dev, replace the saturated (condition, profile) pairs with harder variants of the same conditions.",
+   "who": "Hegemon",
+   "due": 4,
+   "scope": "once",
+   "what": "at lineage 4, replace saturated (condition, profile) pairs if everyone-passes covers a third of dev",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "closed",
+    "reason": "historical: lineage 4 ended; the saturation revisit has no record and lapsed (Hegemon's lineage-11 list item 18, diag/rulings-due-l11-signed.md:51)",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
+   },
+   "signed": null
+  },
+  {
+   "id": "D-rust5",
+   "source": {
+    "ref": "D-log line 3620",
+    "file": "docs/decisions/index.md:3620"
+   },
+   "quote": "**Else, or if C2 is not scored when the 3 \u2192 4 seed step runs:** the Python carry-over (D52: nothing holds a boundary); Rust enters at lineage 5.",
+   "who": "Hegemon",
+   "due": 5,
+   "scope": "once",
+   "what": "Rust enters at lineage 5 if C2 is not scored at the 3->4 seed step",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   }
+  },
+  {
+   "id": "D80-end4",
+   "source": {
+    "ref": "D80 (lineage 4 end rule)",
+    "file": "docs/decisions/index.md:3996"
+   },
+   "quote": "**Lineage 4's end rule (a bound on the coin flips).** At lineage 4 gen 2's verdict:",
+   "who": "overseer",
+   "due": 4,
+   "scope": "once",
+   "what": "lineage 4's end rule at gen 2's verdict",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   }
+  },
+  {
+   "id": "D-combo5",
+   "source": {
+    "ref": "D-log line 2499 (combination declarations)",
+    "file": "docs/decisions/index.md:2499"
+   },
+   "quote": "- **When.** From lineage 5 gen 2.",
+   "who": "Hegemon",
+   "due": 5,
+   "scope": "from",
+   "what": "combination declarations from lineage 5 gen 2",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: historical: due at an ended lineage; lineages/COMPONENTS.md:167-169, 188-190 unchanged) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "D-budget",
+   "source": {
+    "ref": "D-log line 2089",
+    "file": "docs/decisions/index.md:2089"
+   },
+   "quote": "It is raised to the cap the driver would have planned at lineage 3's start under the new budget, at the next restart: the planned clean restart after gen 1, or any crash restart before it.",
+   "who": "Hegemon",
+   "due": 3,
+   "scope": "once",
+   "what": "max-usd raised at the next restart",
+   "proof": {
+    "kind": "manual",
+    "show": ""
+   },
+   "status": {
+    "as_of": 11,
+    "state": "superseded",
+    "evidence": "",
+    "superseded_by": "D101 (no budget)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D101a-1",
+   "source": {
+    "ref": "D101 addendum 1 ruling 1",
+    "file": "docs/decisions/index.md:6419"
+   },
+   "quote": "**From lineage 9 the floor equals the target** (`lineages/lineage-9/capacity-plan.json`).",
+   "who": "Hegemon",
+   "due": 9,
+   "scope": "from",
+   "what": "from lineage 9 the on-demand floor equals the target (capacity plan)",
+   "proof": {
+    "kind": "manual",
+    "show": "lineages/lineage-N/capacity-plan.json on_demand floor = target"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: lineages/lineage-13/capacity-plan.json on_demand lanes_floor 132 = lanes_target 132 (108 kind-4500 + 12 kind-6000 + 12 standing surplus), nights_max 1, cap_min 150) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "D101a-2",
+   "source": {
+    "ref": "D101 addendum 1 ruling 2",
+    "file": "docs/decisions/index.md:6426"
+   },
+   "quote": "**From lineage 9's exam the dollar term is set to the top of its allowed range, so only the time term binds.** Equal time per candidate is the fairness control; at today's box prices the time terms already bound first, so this changes no candidate's real allowance.",
+   "who": "Hegemon",
+   "due": 9,
+   "scope": "from",
+   "what": "from lineage 9's exam the dollar term sits at the top of its range; only the time term binds",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json night.gpu_train.max_usd_per_night --ge 50",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-11.json max_usd_per_night 50.0"
+   },
+   "signed": null
+  },
+  {
+   "id": "D104-4",
+   "source": {
+    "ref": "D104 decision 4",
+    "file": "docs/decisions/index.md:6617"
+   },
+   "quote": "**At lineage 10's boundary patch:** the rule itself is corrected in the pack (no requirement when the lineage's seed library descends from the chosen start library), and the dossier says in plain words that choosing a start library discards the lineage's learned library.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "once",
+   "what": "at lineage 10's boundary patch the start-library rule is corrected in the pack and the dossier says it discards the learned library",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   }
+  },
+  {
+   "id": "D104-5",
+   "source": {
+    "ref": "D104 decision 5 + D105 'second miss'",
+    "file": "docs/decisions/index.md:6619"
+   },
+   "quote": "print the required candidates of generation 1 on the new exam and seed",
+   "who": "overseer",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "the boundary dry run prints generation 1's required candidates and runs the conformance host rows on the next exam; one-command re-freeze",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'def refreeze' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met (re-freeze); print not checked",
+    "evidence": "lineages.py refreeze exists; the print of required candidates not verified"
+   },
+   "signed": null
+  },
+  {
+   "id": "D105-2",
+   "source": {
+    "ref": "D105 decision 2",
+    "file": "docs/decisions/index.md:6651"
+   },
+   "quote": "**Lineage 10 on: the gate itself** compares each candidate with the champion scored in the same generation",
+   "who": "overseer",
+   "due": 10,
+   "scope": "from",
+   "what": "the gate compares each candidate with the champion scored in the same generation",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json champion_repeat.gate --eq true",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-10/11 champion_repeat.gate true"
+   },
+   "signed": null,
+   "also_quotes": [
+    "**Why.** From lineage 10 the gate compares each candidate with the champion scored in the same generation (D105 rule 2)."
+   ]
+  },
+  {
+   "id": "D106-rehearse",
+   "source": {
+    "ref": "D106 boundary rule",
+    "file": "docs/decisions/index.md:6703",
+    "also": [
+     "D131 rulings 3 and 9 (docs/decisions/index.md:8339, :8366-8368)"
+    ]
+   },
+   "quote": "no freeze before one whole generation (day, night, dev, guard, reference",
+   "who": "Hegemon",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "no freeze before one whole generation has run offline on the new exam and seed and the dry run passed gen-0 conformance and the night's use-time checks",
+   "proof": {
+    "kind": "manual",
+    "show": "scripts/rehearse.py on THIS (written) exam and seed, every stage OK in OUT/stages.json and TABLE.md: preflight, required, conformance-g0, usetime, refarm, core (gen0-day, gen0-night, gen0-dev, gen0-guard, gen0-state, gen1-required, gen1-draft, gen1-day-start), night-gate, pack-side, conformance-g1; plus D131's missing case: the nights of one wave (capacity plan nights_max) at once on the rehearsal lanes inside the 120-min cap, or the measured L12 lane-min per cell fed to the wave-fit (D131-r9-fit)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met",
+    "evidence": "lineage 11: gen 0 nights on three boxes at once was never run before the freeze (D129 'Not proven'); the freeze plan never checked that rehearsals fit inside the night cap (12 nights shipped nothing, Nov 25)"
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "the L14 gate-5 rehearsal itself (run-3 PASSED 2026-12-08T11:06:34Z, one whole generation offline on the B1 exam and the D-e seed): G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508); L13 sign-off: whole generation 0 + generation 1 start run offline on the written lineage-13 exam (file sha 0a34f4aadb4ff12f, stand-in first-time split digest f545cbb1207d874d, capped 50ff9a6501485d44, lab 9ddb6bf, seed harness g0-jane-harness-seed + library c7270ff6, package_digest strip-invariance fix 73b91a06): OUT scratch/rehearse-l13-20261203T0752Z (stages.json, TABLE.md): preflight ok, required ok (null-candidate kept), conformance-g0 ok (44 rows, 0 mismatches), usetime ok (frames_extra bda3a832da8d 16805 admitted, gpu_train ok), conformance-g0-boxes ok (94 rows, 2 boxes, 8 lanes, 0 mismatches), gen0-day ok (10/10 valid, 10 success), gen0-night ok (143.1 s, 10 orders, 367 rows, frames_extra populated), night-gate ok (metadata/build/clippy/test-build/test 46/46/build-here/stage-replay/replay ok, decisions p95 49.24 ms <= 50 ms on 368 questions, 251 twice-checked), gen0-dev-off ok (11/11 valid including live R1 dynamics cells valid=true 0 rule violations, 8 success), gen0-dev-on ok (10/10 valid), gen0-guard ok (10/10 valid), gen0-state ok (dev objective 0.444 = 1/2 static_known 0.889 + 1/2 dyn_known 0.000, guard 1.0000), refarm ok (F_ref 0.75, 4/5 valid on stand-in first-time split), gen1-required ok, gen1-draft ok (3 candidates drafted in 1 attempt, 0 lint problems), gen1-day-start ok (10 cells started), core ok, conformance-g1 ok (96 rows, 0 mismatches); D131-r9 wave-fit FITS (55.8/110 min). Harness-only fault: pack-side self-pairing on gen-0 runId (pack.ts:4616, identical to lineage 12 fault 9)."
+   },
+   "also_quotes": [
+    "the offline whole generation before the freeze is mandatory and in the rulings-due check as a hard gate",
+    "is the rehearsal D106 asked for",
+    "The offline whole generation on the written exam and seed (D106 / D131 r9, scripts/rehearse.py) and the rulings-due register (D132 r7) pass before the exam reaches main"
+   ]
+  },
+  {
+   "id": "D107-r7",
+   "source": {
+    "ref": "D107 rule 7 (overseer 08:00Z)",
+    "file": "docs/decisions/index.md:6803"
+   },
+   "quote": "From lineage 10, an admission record is only accepted with seeds drawn at admission time, never chosen by the author.",
+   "who": "overseer",
+   "due": 10,
+   "scope": "from",
+   "what": "carried sealed tasks re-checked on fresh seeds before lineage 10's freeze; admission seeds drawn at admission time from lineage 10",
+   "proof": {
+    "kind": "manual",
+    "show": "admission records with seeds drawn at admission time (era2 records)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: L13 has no new static task admissions (materials suite closed for L13 per Amendment 19); the 4 static first-time tasks (4 tasks) carry their existing validated D41 +16..+19 offsets from L9-L11; R1 dynamics gates ran on registered 24 gate seeds plus 24 fresh unseen PhysX seeds (Amendment 26)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   },
+   "also_quotes": [
+    "So before lineage 10's exam is frozen, the scripted reference of every sealed task carried from lineage 9 is run again on the lineage-10 world at seeds its record never used, at least 24 cells per task, and judged by its family's bar as written (note 5)."
+   ]
+  },
+  {
+   "id": "D107-3",
+   "source": {
+    "ref": "D107 rule 3",
+    "file": "docs/decisions/index.md:6725"
+   },
+   "quote": "**Families already in** (insertion, articulated, in-hand) with no new first-time task ready: their first-time score rests on the one sealed task carried from lineage 9, and the report says \"one task\" beside it.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "once",
+   "what": "families already in with no new first-time task: reports say 'one task'",
+   "proof": {
+    "kind": "manual",
+    "show": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "historical",
+    "evidence": "historical: due at an ended lineage; not re-verified by this worker"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   }
+  },
+  {
+   "id": "D109-2",
+   "source": {
+    "ref": "D109 rule 2 / D112 rule 1 / D116 rule 1",
+    "file": "docs/decisions/index.md:6864"
+   },
+   "quote": "**From lineage 10 the lane server boots paused**, so the physics runs only the steps an episode asks for and every run of a cell starts from the same state.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "from",
+   "what": "the lane server boots paused (lane_boot paused)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json lane_boot --eq '\"paused\"'",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-10/11 lane_boot paused"
+   },
+   "signed": null,
+   "also_quotes": [
+    "**The key ships at lineage 10 if the rehearsal passes with it** (branch `l10-paused-boot` + lab `ff45e74` + `lane_boot: \"paused\"`).",
+    "## D112: paused boot ships at lineage 10 if the rehearsal passes with it; which records must be re-made, and in what order (Hegemon, Nov 24 12:03Z)"
+   ]
+  },
+  {
+   "id": "D109-6",
+   "source": {
+    "ref": "D109 rule 6",
+    "file": "docs/decisions/index.md:6880"
+   },
+   "quote": "**From lineage 10 the champion repeat also covers the guard.** It adds about 16 lane-hours a generation.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "from",
+   "what": "the champion repeat also covers the guard",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json champion_repeat.guard --eq true",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-10/11 champion_repeat.guard true"
+   },
+   "signed": null
+  },
+  {
+   "id": "D111-4",
+   "source": {
+    "ref": "D111 rule 4",
+    "file": "docs/decisions/index.md:6953"
+   },
+   "quote": "**From lineage 10, no condition enters an exam without a recorded win on that condition** by a path open to a candidate: the library's own recovery, or a Jane call followed by a success, on the lineage's world.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "from",
+   "what": "no condition enters an exam without a recorded win on that condition on the lineage's world",
+   "proof": {
+    "kind": "manual",
+    "show": "the plan's conditions table: every condition of this exam with a recorded win row (era2.py plan output / conditions file)"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "manual",
+    "evidence": "overseer 11:55Z Nov 29 for lineage 12: a lineage-11 win recorded on ff45e74 stands only for a condition whose task package is unchanged since it was recorded; conditions touched by the start-pose fixes (577fa113 / fd78ef18) or exposed to the J2 thermal change (pressed-wipe), and the 7 recordless ones, are re-recorded from the gate rehearsal's cd693aa rows; what cannot be recorded is cut and listed in the freeze report (jh-l12-condrec, era2/l12-conditions.json)"
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: all graduated static tasks carry their L12 recorded-win conditions on lab 83bd936 (descendant 9ddb6bf physics-identical on static tasks, G-S4 9/9 hash-equal); the 4 static first-time tasks (4 tasks) have passed validation learnability records (0.75-1.00 across all 8 conditions) and D83 reference records (0.50 <= 0.60); R1 dynamics conditions (nominal, v:lat0, v:lat20) passed PhysX gates G-D2/G-D5/G-D6/G-D7/G-D8 (oracle c1b nominal 0.7812, overall 0.7083, 0 violations)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "D110-clock",
+   "source": {
+    "ref": "D110, overseer ruling 10:10Z Nov 24",
+    "file": "docs/decisions/index.md:6968"
+   },
+   "quote": "If any is about the floor, making the night clock and the shift logs agree is mandatory at lineage 11, and lands at lineage 10 if it is cheap.",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "if any of Jane's 'clock is simulated' remarks is about the floor: night clock and shift logs agree (mandatory at 11)",
+   "proof": {
+    "kind": "manual",
+    "show": "diag/veil-words.md classification of the twelve remarks and, if any is about the floor, the clock fix in the night tools"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "overseer 11:55Z Nov 29: REPORT-ONLY, off the freeze gate: the L13 clock fix (overseer 03:58Z Nov 29) prevents the problem; the classification measures whether it happens now: Jane's 'simulated' remarks classified by subject (floor / clock vs other) on lineage 11's logs (jh-l12-simclass) and on lineage 12's night-1 logs, counts in the reports (D110 rule 7)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D110-rename",
+   "source": {
+    "ref": "D110, overseer ruling 10:10Z Nov 24",
+    "file": "docs/decisions/index.md:6971"
+   },
+   "quote": "- **The checker module gets a neutral name at lineage 11 (replaces ruling 6's first half).** The old name stays as an alias so code Jane wrote against it still runs; the alias is dropped once the library scan shows no shipped library uses it.",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "the image-checker module gets a neutral name at lineage 11 (old name kept as alias)",
+   "proof": {
+    "kind": "manual",
+    "show": "the renamed checker module with the alias, in the night runtime Jane reads"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "overseer 11:55Z Nov 29: moved to lineage 13 with the clock items (the module lives in the accepted named lab tree cd693aa; a rename now is a world change)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D112-render",
+   "source": {
+    "ref": "D112 / D116 rule 5 / D117 rule 6",
+    "file": "docs/decisions/index.md:7009"
+   },
+   "quote": "It is not fixed: a render-side change is a world change and goes with the camera work at lineage 11.",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "once",
+   "what": "lineage 11, first in line: the trace of why one seed on one box differs under the paused boot (renderer), ahead of the pad damping and the scene look",
+   "proof": {
+    "kind": "manual",
+    "show": "the renderer trace's report and, if fixed, the world change it went into"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": "D129 does not name it among lineage 11's freeze contents; not found as done"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "traced: l12-world/L12-NOTES.md:24-29 (the renderer hands a frame over 3-5 renders late under GPU load; FRESH_DISCARD 4 sits on that edge), l12-world/L12-NOTES.md:44-50 (Jev's wall-clock schedule); the fix is world-side at lineage 13: l12-world/L12-NOTES.md:57 'L13 world items: clocks (overseer-ruled 03:58Z Nov 29)', diag/l12-set-cost.md:521"
+   },
+   "also_quotes": [
+    "**Lineage 11, first in line:** the trace of why one seed on one box still differs under the paused boot"
+   ]
+  },
+  {
+   "id": "D112-3b",
+   "source": {
+    "ref": "D112 rule 3 (b)",
+    "file": "docs/decisions/index.md:7026"
+   },
+   "quote": "If it then misses its bar, it is reported, lineage 10's scores are given with and without it (as D111 does for lineage 9), and it leaves at lineage 11.",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "once",
+   "what": "a lineage-10 task that misses its bar on its re-run under the paused boot leaves at lineage 11",
+   "proof": {
+    "kind": "manual",
+    "show": "the re-run results of lineage 10's entering tasks and lineage 11's exam without any that missed"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not shown",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   }
+  },
+  {
+   "id": "D113-7",
+   "source": {
+    "ref": "D113 rule 7 (overseer interim)",
+    "file": "docs/decisions/index.md:7069"
+   },
+   "quote": "**Overseer, 13:03Z: D113 upheld, with an interim.** If rules 2 to 4 are not built by lineage 10's freeze, lineage 10 ships with the lanes order alone and this rule: **no promotion is final until Hegemon has checked the same-generation repeat by hand against rules 2 and 3 and written the check into this log** (the repeat's valid share per arm, the paired cells, and the verdict recomputed on them).",
+   "who": "overseer",
+   "due": 10,
+   "scope": "once",
+   "what": "no lineage-10 promotion final until Hegemon's hand check of the repeat is written into the log",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 10's ended.json: retained (no promotion), so nothing to check"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met (vacuous)",
+    "evidence": "lineage 10 ended retained (D129 gap 1)"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   }
+  },
+  {
+   "id": "D114-2",
+   "source": {
+    "ref": "D114 rule 2",
+    "file": "docs/decisions/index.md:7096"
+   },
+   "quote": "**From lineage 10 every scored cell** (dev, guard, held-out, the champion repeat, the reference arm, admission records) **runs on one GPU model and box class**, named in the exam's capacity plan: RTX PRO 4500, 32 vCPU.",
+   "who": "Hegemon",
+   "due": 10,
+   "scope": "once",
+   "what": "every scored cell on one GPU model and box class, named in the capacity plan",
+   "proof": {
+    "kind": "manual",
+    "show": ""
+   },
+   "status": {
+    "as_of": 11,
+    "state": "superseded",
+    "evidence": "",
+    "superseded_by": "D122 addendum rule 1 (from lineage 11)"
+   },
+   "signed": null,
+   "also_quotes": [
+    "## D114: from lineage 10, scored cells run on one GPU model and one box class (Hegemon, Nov 24 13:35Z; answers the overseer's question on the GPU mix)"
+   ]
+  },
+  {
+   "id": "D114-3",
+   "source": {
+    "ref": "D114 rule 3",
+    "file": "docs/decisions/index.md:7100"
+   },
+   "quote": "Routing by kind of work is\n   built for lineage 11 if it is not in lineage 10",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "once",
+   "what": "routing by kind of work built for lineage 11 if not in lineage 10",
+   "proof": {
+    "kind": "manual",
+    "show": ""
+   },
+   "status": {
+    "as_of": 11,
+    "state": "superseded",
+    "evidence": "",
+    "superseded_by": "D122 addendum rules 1-6 (gpu_kinds map)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D115-7",
+   "source": {
+    "ref": "D115 rule 7",
+    "file": "docs/decisions/index.md:7199"
+   },
+   "quote": "At the 10 to 11 boundary the `first_time.power` keys are looked at again",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "once",
+   "what": "at the 10->11 boundary the first_time.power keys are looked at again",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 11's plan output for first_time.power (R, sd, tolerances; D129 gap 8)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not shown",
+    "evidence": "D129 gap 8 records R 2 and the tolerances"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   }
+  },
+  {
+   "id": "D111a-4",
+   "source": {
+    "ref": "D111 addendum rule 4 (overseer 15:22Z Nov 24)",
+    "file": "docs/decisions/index.md:7214"
+   },
+   "quote": "From lineage 11 the freeze brief queues records for every task named in any key of the previous exam, the carry pool included, and the build fails on a named task without a row instead of cutting it.",
+   "who": "overseer",
+   "due": 11,
+   "scope": "from",
+   "what": "the freeze brief queues records for every task named in any key of the previous exam; the build fails on a named task without a row",
+   "proof": {
+    "kind": "manual",
+    "show": "the plan's refusal on a named task without a row (test) and this freeze brief's record queue"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: era2.py plan --step 5 --conditions era2/l12-conditions.json (/tmp/plan5-cond.log) lists all 8 conditions of the 4 carried-in static first-time tasks explicitly (0 unrowed graduated tasks); R1 dynamics conditions are gated by the R1 PhysX gate suite (Amendments 21-26)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "D116-4",
+   "source": {
+    "ref": "D116 rule 4",
+    "file": "docs/decisions/index.md:7245"
+   },
+   "quote": "if any\n   first-time task flips more than its family's worst registered rate, the report says so and the next lineage's\n   tolerances are set from the measured rates",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "once",
+   "what": "if a first-time task flipped more than its family's worst registered rate, the next lineage's tolerances are set from measured rates",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 10's flips_from_repeat.py table and lineage 11's tolerances"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "closed",
+    "reason": "historical (Hegemon 11:50Z Nov 29): lineage 11 ended; its tolerances came from D127 ruling 9 without the table (L11 signed list item 11); lineage 12's come from D134 item 1's recheck (scratch/jh-l12-recheck/l12recheck.py)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D119-4",
+   "source": {
+    "ref": "D119 rule 4",
+    "file": "docs/decisions/index.md:7335"
+   },
+   "quote": "They are the\n   starting point for lineage 11's exam",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "once",
+   "what": "narrower keys as the starting point for lineage 11's exam",
+   "proof": {
+    "kind": "manual",
+    "show": ""
+   },
+   "status": {
+    "as_of": 11,
+    "state": "superseded",
+    "evidence": "",
+    "superseded_by": "D127 ruling 9 (lineage 11 keeps D115 rule 2's form)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D119a-c",
+   "source": {
+    "ref": "D119 addendum (c), overseer 17:13Z Nov 24",
+    "file": "docs/decisions/index.md:7355"
+   },
+   "quote": "its end rule must put the sealed final directly after each promotion",
+   "who": "overseer",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "a lineage with the D115 tolerances ends at its first promotion so the sealed final follows each promotion",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json era2_step.end_after_gen --eq 1",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met at 12 by D134 item 4 (era2_step end_after_gen 1)",
+    "evidence": "the exam's era2_step.end_after_gen (this proof); D134 item 4 docs/decisions/index.md:8564-8570"
+   },
+   "signed": null,
+   "also_quotes": [
+    "D119 addendum (c) requires every lineage that runs with the D115 first-time tolerances"
+   ]
+  },
+  {
+   "id": "D120a-1",
+   "source": {
+    "ref": "D120 addendum 1 + D121 item 6 (a)",
+    "file": "docs/decisions/index.md:7416"
+   },
+   "quote": "it goes to lineage 11 with the champion-measured-like-a-candidate change",
+   "who": "overseer",
+   "due": 11,
+   "scope": "from",
+   "what": "a true null candidate in every generation",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json null_candidate.from_gen --exists",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-11.json null_candidate"
+   },
+   "signed": null
+  },
+  {
+   "id": "D121-6",
+   "source": {
+    "ref": "D121 item 6, addendum (overseer 18:22Z), D122 rules 1-8",
+    "file": "docs/decisions/index.md:7522"
+   },
+   "quote": "The night count, the null-night count, the cells and night slots they need, and the generation length that follows are part of lineage 11's freeze design (worker jh-l11-nights), fixed before its freeze and never from lineage 11's own results.",
+   "who": "overseer",
+   "due": 11,
+   "scope": "from",
+   "what": "lineage 11's design: night term in the gate, night counts sized for power >= 75 % at +0.02, one candidate per generation",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json night_gate.sigma_n --ge 0.020",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-11.json night_gate sigma_n 0.021, candidates_tested 1, night_counts 12/12/2"
+   },
+   "signed": null,
+   "also_quotes": [
+    "## D122: lineage 11's night count: one candidate per generation, 10 nights against a 12-night baseline (Hegemon, Nov 24 18:44Z; design, fixed at lineage 11's freeze)",
+    "**Lineage 11's starting design** (fixed at its exam freeze"
+   ]
+  },
+  {
+   "id": "D121-7",
+   "source": {
+    "ref": "D121 item 7",
+    "file": "docs/decisions/index.md:7513"
+   },
+   "quote": "lineage 9's three generation-1 components get a new status",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "once",
+   "what": "lineage 9's three generation-1 components marked 'confounded: night luck' in the ledger",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'night luck' lineages/components.json",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineages/components.json"
+   },
+   "signed": null
+  },
+  {
+   "id": "D122a-1",
+   "source": {
+    "ref": "D122 addendum rules 1-2",
+    "file": "docs/decisions/index.md:7579"
+   },
+   "quote": "**Scored cells on both kinds, the bias cancelled by design.** At lineage 11's freeze every scored cell (task, scenario, seed, repetition, help on or off) gets one GPU kind from a map written into the exam: a hash of the cell's key, with the 6000 share equal to that kind's share of lanes (8 of 80).",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "from",
+   "what": "scored cells on both GPU kinds by a fixed per-cell map; fail closed; conformance refuses a row off the map",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json gpu_kinds.salt --exists",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-11.json gpu_kinds (salt lineage-11, share 0.12)"
+   },
+   "signed": null,
+   "also_quotes": [
+    "This replaces D114 rule 2 from lineage 11; it does not wait for D114's way-back test, which still runs and is reported."
+   ]
+  },
+  {
+   "id": "D124-5",
+   "source": {
+    "ref": "D124 ruling 5",
+    "file": "docs/decisions/index.md:7664"
+   },
+   "quote": "a\n   test fails if any exam step of the driver admits a withdrawn task",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "from",
+   "what": "a test fails if any exam step of the driver admits a withdrawn task; the pre-boundary model models the final's release and the pool join",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 test -f scripts/tests/test_d124.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met (test); model part manual",
+    "evidence": "scripts/tests/test_d124.py on main"
+   },
+   "signed": null
+  },
+  {
+   "id": "D125",
+   "source": {
+    "ref": "D125",
+    "file": "docs/decisions/index.md:7734"
+   },
+   "quote": "Exam key `night.resume_once",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "night.resume_once on lineage 11's exam",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-11.json night.resume_once --exists",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-11.json night.resume_once 5/30"
+   },
+   "signed": null
+  },
+  {
+   "id": "D126",
+   "source": {
+    "ref": "D126 rulings 1-4",
+    "file": "docs/decisions/index.md:7793"
+   },
+   "quote": "`night_gate.repeat_nights: \"all\"`",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "from",
+   "what": "every generation re-scores all stored champion nights, lanes paired; an exam without the keys is refused",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json night_gate.repeat_nights --eq '\"all\"'",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "lineage-11.json repeat_nights all, champion_repeat.lanes paired"
+   },
+   "signed": null
+  },
+  {
+   "id": "D127-band",
+   "source": {
+    "ref": "D127 overseer ruling + ruling 1, D129 item 30",
+    "file": "docs/decisions/index.md:7820"
+   },
+   "quote": "lineage 11's dev exam is built so that the seed's\nforecast objective is 0.75 to 0.85, and it is never frozen above 0.90.",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "the seed's forecast objective 0.75-0.85, never frozen above 0.90 (0.70-0.75 with a sentence)",
+   "proof": {
+    "kind": "manual",
+    "show": "the gap step-5 band line for this lineage's exam (forecast before and after the draw)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "D129 gap 4 and 11: 0.768 before the draw, 0.749 drawn, frozen under item 30"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-25",
+    "evidence": "signed MET, diag/rulings-due-l11-signed.md:8-14 (pointer: the entry's row in diag/rulings-due-l11-evidence.md)",
+    "transcribed_by": "jh-l12-rulingsdue (worker; for Hegemon's review), 2026-11-29"
+   }
+  },
+  {
+   "id": "D127-11",
+   "source": {
+    "ref": "D127 ruling 11",
+    "file": "docs/decisions/index.md:7888"
+   },
+   "quote": "A fall of more than 0.05 puts the fallen tasks back in lineage",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "a retention fall over 0.05 (seed vs last champion at the sealed final) puts the fallen tasks back in lineage 12's known set",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 11's two retention runs (seed, last champion) and lineage 12's known set"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "only applies if lineage 11 has a sealed final"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "lineage 11's champion retention run fell 0.083 > 0.05 (era2/retention-l11/champion/REPORT.md) -> the fallen task put back into its family's known set on top of the target: era2.py plan --put-back (main 8877ee1d), written plan line 'put back (D127 ruling 11, era2.put_back)' (plan-write.log); retention reserve entries: none other"
+   },
+   "also_quotes": [
+    "runs before the exam is written; a task falling by more than 0.05 goes back into lineage 12's known set"
+   ]
+  },
+  {
+   "id": "D129-L12-auth",
+   "source": {
+    "ref": "D127 ruling 7, D129 'For lineage 12' (authoring)",
+    "file": "docs/decisions/index.md:8198"
+   },
+   "quote": "Authoring: a second multi-step first-time task; a harder pick-and-place first-time task",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "authoring for 12: a second multi-step first-time task, a harder pick-and-place first-time task, the slot-jam and seated-check kit fixes, retries, canary watch, the spare, the retention spot-check",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 12's READY pool with the listed tasks or a recorded reason each is not in"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 'Also ruled': moved to lineage 13 (D129's lineage-12 authoring list)",
+    "evidence": "docs/decisions/index.md:8584",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
+   },
+   "signed": null,
+   "also_quotes": [
+    "a harder pick-and-place first-time task is on the list for lineage 12",
+    "The slot jam is a kit fault, fixed only for lineage 12"
+   ]
+  },
+  {
+   "id": "D129-held12",
+   "source": {
+    "ref": "D129 items 23, 26, 27, 31",
+    "file": "docs/decisions/index.md:8066"
+   },
+   "quote": "T### is the third pick; the spare is held for lineage 12.",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "tasks held for lineage 11 only (lineage 10's five sealed, the spare, eleven pick-and-place) are not lost for lineage 12",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 12's plan input listing every era2.held task of lineage 11 as available (none dropped by drop_kept_out)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "the held kind across 11->12 is not proven (D129 'Not proven')"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "lineage 11's era2.held (17): 3 are lineage 12 first-time tasks (scratch/jh-l12-exam/plan4-write.txt:6), 8 stay READY in the pool (plan4-write.txt:2 family 0 'ready 11', 3 picked), 6 wait in lineage 11's first_time_carry, which the boundary carries into lineage 12 and trims (l12-world/exam.md:44-47; plan4-write.txt:26-43 lists them as carried); none is kept out for lineage 12: scripts/lineages.py:756-773 exam_kept_out counts an era2.held entry only for its own lineage (11), :3536-3543 ready_pool, :776-801 drop_kept_out; the lineage-12 exam has no era2.held / withdrawn and reserve {}"
+   },
+   "also_quotes": [
+    "- **Held for lineage 11 only** (17; `era2.held`): lineage 10's five sealed tasks (never scored), the held-out spare of item 24, and the eleven of item 23.",
+    "stay unseen for lineage 12"
+   ]
+  },
+  {
+   "id": "D129-gap",
+   "source": {
+    "ref": "D129 'For lineage 12' (the gap)",
+    "file": "docs/decisions/index.md:8202"
+   },
+   "quote": "The gap: refresh the driver's checkout before the restart (gap 2)",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "refresh the driver's checkout before the restart; write the key set inside the gap script; a longer seed-check cap or a cache",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -x /data/jane-hegemon/scratch/jh-gap-l12/gap-step4.sh && timeout 10 test -f /data/jane-hegemon/scratch/jh-gap-l12/gap-keys.py && timeout 10 grep -q 'deadline-s' scripts/freeze.sh",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met (tools built)",
+    "evidence": "gap-step4.sh, gap-keys.py (jh-gap-l12), seed check deadline + cache (fc57b6d0)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D129-failback",
+   "source": {
+    "ref": "D129 'For lineage 12' + l10-l11 procedure FAIL-BACK 4",
+    "file": "docs/decisions/index.md:8205"
+   },
+   "quote": "A failed-back or withdrawn task must not be lost for the next lineage",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "repair before 11->12: withdrawn/held tasks not lost; fewer than 4 first-time tasks must not overwrite first_time_carry; rotate_graduation must not count withdrawn tasks",
+   "proof": {
+    "kind": "manual",
+    "show": "tests on the lineage-12 driver path for the three faults (diag/handoff-jh-l11-planfix.md)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/freezefixes.md: fault 1 shown (35cb1e83 + the file, it did not happen), fault 3 repaired (4f9cb01b, on main via 6c73d373), fault 2 moot at 11->12: the written exam keeps 5 first-time tasks (>= 4), so the D52 no-block path never replaces first_time_carry; its lineages.py patch + test (scratch/jh-l12-freezefixes/d129-ftcarry-lineages.patch) go in the first post-freeze lineages.py window (L12-NOTES)"
+   }
+  },
+  {
+   "id": "D129-cap",
+   "source": {
+    "ref": "D129 'For lineage 12' (capacity, kit suite)",
+    "file": "docs/decisions/index.md:8209"
+   },
+   "quote": "`capacity_plan.py` sizes `nights_max` from candidates x exam nights",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "capacity_plan.py sizes nights_max from night_counts; the kit suite split to finish under the authors' cap",
+   "proof": {
+    "kind": "manual",
+    "show": "capacity_plan.py's nights_max from night_counts (test) and the split kit suite's run time"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "docs/decisions/index.md:8579-8580 D134 item 9 (nights_max 2 set by hand in the capacity plan); scripts/capacity_plan.py:114 still sizes nights_max from candidates x nights"
+   }
+  },
+  {
+   "id": "D129b-day",
+   "source": {
+    "ref": "D129 addendum (b), D130 rulings 2-4",
+    "file": "docs/decisions/index.md:8264"
+   },
+   "quote": "Two facts come before any number in the generation-1 report",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "lineage 11's generation-1 report: did the change act, the day relation, day-adjusted bounds, credit grades",
+   "proof": {
+    "kind": "manual",
+    "show": "the generation-1 report of lineage 11 with the D130 lines (scratch/jh-l11-g1-tool g1_report.py)"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D133 (overseer: lineage 11 generation 1 void; no generation-1 report exists)",
+    "evidence": "docs/decisions/index.md:8488",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
+   },
+   "signed": null
+  },
+  {
+   "id": "D130-7",
+   "source": {
+    "ref": "D130 ruling 7 (overseer 14:16Z Nov 25: several days per arm)",
+    "file": "docs/decisions/index.md:8307"
+   },
+   "quote": "Lineage 12's exam gets a day design, ruled before its freeze and written into its ruled-values file",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "lineage 12's exam gets a day design (several days per arm), ruled before its freeze and written into its ruled-values file",
+   "proof": {
+    "kind": "manual",
+    "show": "the recorded ruling (D134 item 2: one day per arm in lineage 12, D130 r7 overridden for lineage 12; k-day arms built for lineage 13) in docs/decisions/index.md"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "ruled for 12: one day per arm (overrides D130 r7 for lineage 12)",
+    "evidence": "overseer 10:40Z Nov 29 item 2 (diag/l12-set-cost.md:552): 'by recorded ruling': D134 not yet in the log"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "docs/decisions/index.md:8559-8561 D134 item 2 (one day per arm in lineage 12, overriding D130 ruling 7 for this lineage only; k-day arms built for lineage 13); 9ecb7896"
+   },
+   "proof_note": "the old proof grepped scratch/jh-gap-l12/keys-ruled.lineage-12.json; the L12 chain (l12-world/exam.md s7) uses scratch/jh-l12-exam/keys-ruled.l12.json and l12_keys.py refuses a day_design value: origin/main has no key and no reader (exam.md s3d)"
+  },
+  {
+   "id": "DIAG-noid",
+   "source": {
+    "ref": "lineages/diagnosis.md header (overseer Nov 19)",
+    "file": "lineages/diagnosis.md:2"
+   },
+   "quote": "Aggregate mechanisms only: never a task id, task name, scenario, seed or held-out token",
+   "who": "overseer",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "the drafter's lab diagnoses carry no task id, task name, scenario, seed or held-out token",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 grep -qE '\\bT[0-9]{3,4}\\b' lineages/diagnosis.md",
+    "expect": {
+     "rc": 1
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "no task id in lineages/diagnosis.md"
+   },
+   "signed": null
+  },
+  {
+   "id": "GP12-ruled",
+   "source": {
+    "ref": "l11-l12 gap procedure, checklist 2",
+    "file": "diag/l11-l12-gap-procedure.md:19"
+   },
+   "quote": "The ruled-values file for lineage 12",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "the ruled-values file for lineage 12 (every key the plan does not write, its value and ruling)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -s /data/jane-hegemon/scratch/jh-l12-exam/keys-ruled.l12.json",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "absent today"
+   },
+   "signed": null,
+   "proof_note": "path moved with the L12 write chain (l12-world/exam.md s7 step 0); was scratch/jh-gap-l12/keys-ruled.lineage-12.json"
+  },
+  {
+   "id": "GP12-config",
+   "source": {
+    "ref": "l11-l12 gap procedure, checklist 3-5",
+    "file": "diag/l11-l12-gap-procedure.md:20"
+   },
+   "quote": "The gap config for lineage 12: plan tool, restore order, canary rule",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "gap-config.lineage-12.sh, lineage 12's dry freeze-plan tool and night-count recheck reading lineage 11's nights",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 bash -n /data/jane-hegemon/scratch/jh-gap-l12/gap-config.lineage-12.sh",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "the lineage-12 write chain: scratch/gap/l12_keys.py + scratch/jh-l12-recheck/l12recheck.py + l12-world/exam.md s7 (the gap config's plan tool, keys and night-count recheck)",
+    "evidence": "l12-world/exam.md s7; scratch/gap/l12_keys.py; scratch/jh-l12-recheck/l12recheck.py",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
+   },
+   "signed": null
+  },
+  {
+   "id": "GP12-l11digest",
+   "source": {
+    "ref": "l11-l12 gap procedure, checklist 8",
+    "file": "diag/l11-l12-gap-procedure.md:26"
+   },
+   "quote": "Lineage 11's exam digest for push.sh",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "lineage 11's exam digest file for push.sh",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -s /data/jane-hegemon/era2/L11-DIGEST.txt",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "exists"
+   },
+   "signed": null
+  },
+  {
+   "id": "GP12-capplan",
+   "source": {
+    "ref": "l11-l12 gap procedure, checklist 9 + ruling 4",
+    "file": "diag/l11-l12-gap-procedure.md:28"
+   },
+   "quote": "Capacity plan override if the night count can rise",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "lineage 12's capacity plan with nights_max >= the largest count step 5 can decide + null",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 python3 scripts/rulings_due.py probe key lineages/lineage-12/capacity-plan.json override.nights_max --exists",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "absent today"
+   },
+   "signed": null
+  },
+  {
+   "id": "GP12-suites",
+   "source": {
+    "ref": "l11-l12 gap procedure, checklist 10 + ruling 8",
+    "file": "diag/l11-l12-gap-procedure.md:27"
+   },
+   "quote": "The freeze commit's suites are green",
+   "who": "overseer",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "the freeze commit's suites are green (gap-suite.sh, every discovered suite)",
+   "proof": {
+    "kind": "manual",
+    "show": "gap-suite.sh output on the freeze commit: every suite green (or each red listed and ruled)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": "lineage 11 froze with two red stage tests (ruling 8)"
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: gap-suite5 (scratch/jh-l13-write/gap-suite5.log) PASS 17/17 suites on wt/jh-l13-exam (all 14 python suites + node pack/test 297/297 + timing.py + veil-lint.sh; 309 python test files covered, 2 allowed unrun by known-red.l13-write.txt); includes package_digest strip_text invariance fix in tasks/kit/dyn/spec.py and probe-l13 exemption in test_boundary_patch9.py.) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "GP12-r1",
+   "source": {
+    "ref": "l11-l12 gap procedure, Hegemon rulings 1-2 (14:18Z)",
+    "file": "diag/l11-l12-gap-procedure.md:150"
+   },
+   "quote": "Band rule over draws (was the missing ruling)",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "band rule over every possible draw (mean in band, no draw under 0.70); the night count is the largest any extreme draw decides",
+   "proof": {
+    "kind": "manual",
+    "show": "gap-step5.sh output: share of draws outside the band, worst draw, count by extreme draws"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 item 1: lineage 12's night count is the ruled reading C (n 14, sigma_N 0.023, the shortfall stated); the D127 band over draws was lineage 11's design (Hegemon 11:50Z Nov 29)"
+   },
+   "signed": null
+  },
+  {
+   "id": "GP12-r3",
+   "source": {
+    "ref": "l11-l12 gap procedure, rulings 3 and 5",
+    "file": "diag/l11-l12-gap-procedure.md:168"
+   },
+   "quote": "Before lineage 12's gap, to build",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "lineage 12's own recheck, freeze-plan tool, config, reuse-by-hash and one end-to-end dry run of step 5's plan part, before the gap",
+   "proof": {
+    "kind": "manual",
+    "show": "the lineage-12 tool versions and the end-to-end dry run's output"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "not built (waits for the lineage-12 design)"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "lineage 12's recheck scratch/jh-l12-recheck/l12recheck.py, keys scratch/gap/l12_keys.py, ruled values scratch/jh-l12-exam/keys-ruled.l12.json; the write chain's end-to-end dry run 11:11-11:13Z: scratch/jh-l12-write/dry-l12.json, dry-keys.out, recheck-dry.txt ('run 50 s'), conformance confrun/conformance/l12-dry2.json (ok true)"
+   }
+  },
+  {
+   "id": "GP12-r6",
+   "source": {
+    "ref": "l11-l12 gap procedure, ruling 6 + checklist 7",
+    "file": "diag/l11-l12-gap-procedure.md:175"
+   },
+   "quote": "the seed-check cache is warm",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "before the gap: the seed-check cache warm (this proof); /data under 80 %: WAIVED for lineage 12 (D134 'Also ruled': the freeze may run at about 88 %, the tier-B prune right after it, entry D134-prune); every stopped pool/authoring box purged of the sealed set when next started",
+   "proof": {
+    "kind": "manual",
+    "show": "seedcheck --cache-status before the gap (10 of 10) and the measured full-speed time of the freeze's seed check with lineage 11 read cold"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "cache half open; disk half waived",
+    "evidence": "seedcheck --cache-status: 9 of 10 ended sources cached (runs/lineage-11 not cached)"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "seed-check cache warmed before the gap: --cache-status 10 of 10 ended sources cached (21:51Z Nov 29 and again 00:06Z Nov 30); the freeze may find lineage 11's entry stale (the held driver's hourly note), and then reads it cold: measured 565 s full speed (L12-freezecap), inside the 1740 s deadline; disk half WAIVED (D134 'Also ruled', entry D134-prune)"
+   },
+   "waived": {
+    "part": "/data under 80 % at the freeze",
+    "by": "overseer 11:18Z Nov 29 (D134 'Also ruled')",
+    "file": "docs/decisions/index.md:8591"
+   },
+   "proof_note": " | Hegemon 00:10Z Nov 30: was cmd `stage.seedcheck --cache-status` (rc 0). That proof cannot hold AT the freeze: the held driver writes an hourly boundary-no-exam note into runs/lineage-11/events.jsonl + driver.json (scripts/lineages.py, push-locked), which drops the just-ended lineage's cache entry (the key holds mtime/ctime) within the hour. The obligation is a before-the-gap state; shown and signed instead, with the freeze's cold-read time measured.",
+   "amended": [
+    {
+     "by": "Hegemon",
+     "at": "2026-11-30",
+     "why": "proof kind cmd -> manual (see proof_note); overseer told"
+    }
+   ]
+  },
+  {
+   "id": "GP12-r9",
+   "source": {
+    "ref": "l11-l12 gap procedure, ruling 9",
+    "file": "diag/l11-l12-gap-procedure.md:184"
+   },
+   "quote": "Branches that wait for this gap",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "branches that wait for this gap land before step 4: jh-trace-gap (purge --dry-run fix), jh-kit-lint-gap",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -f stage/tests/test_cellpkg_purge.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "not on main today"
+   },
+   "signed": null
+  },
+  {
+   "id": "GP11-next",
+   "source": {
+    "ref": "l10-l11 gap procedure, 'what the next gap must change' 1-3",
+    "file": "diag/l10-l11-gap-procedure.md:256"
+   },
+   "quote": "Each is a line to add before the next gap.",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "the next gap refreshes the driver checkout, writes the key set itself (and runs l11keys), repeats the recheck on the frozen exam, a longer seed-check cap or cache",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -x /data/jane-hegemon/scratch/jh-gap-l12/gap-step4.sh && timeout 10 test -f /data/jane-hegemon/scratch/jh-gap-l12/gap-keys.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met (tools built)",
+    "evidence": "jh-gap-l12 tools"
+   },
+   "signed": null
+  },
+  {
+   "id": "L12-refarm",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 13:52Z",
+    "file": "state.md:2242"
+   },
+   "quote": "start the D83 reference arm (and the retention run) at lineage start",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "the D83 reference arm (and the retention run) at lineage 12's start: started by hand at the boundary (Hegemon 11:50Z Nov 29: the driver change waits for lineage 13; scripts/lineages.py is push-locked)",
+   "proof": {
+    "kind": "manual",
+    "show": "stage/refarm.py started for lineage 12 at its start (unit / log) and F_ref's record path"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "started by hand at lineage 12's start: python3 -m stage.refarm spawn --lineage 12 (the lineage unit's environment; ref ref-r1rs-2c7c6cb5, 16 lanes) at 02:37Z, unit jh-refarm-lineage-12 (log reference/runs/lineage-12/refarm.log); F_ref record path reference/results/lineage-12.json; the round's own maybe_spawn re-adopts the live unit. The retention run is not defined for lineage 12 (D127 r11's retention runs were lineage 11's)"
+   },
+   "phase": "after-draw"
+  },
+  {
+   "id": "L12-freezecap",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 14:01Z",
+    "file": "state.md:2254"
+   },
+   "quote": "driver's 2400 s bound on the whole freeze binds: L12 list",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "the driver's 2400 s bound on the whole freeze (lineages.py) sized for the seed check",
+   "proof": {
+    "kind": "manual",
+    "show": "scripts/lineages.py freeze() bound and the freeze's measured time"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "seed check on the WRITTEN exam's boundary model (scratch/jh-l12-seedfix/model-written, driver functions on 945858c4, the put-back task included): PASS, 966 new keyed cells, 0 overlap; cold (lineage 11 read live at full speed, as at the freeze) 565 s wall measured 23:52-00:02Z Nov 30 under rehearsal load; warm 33 s; both < the check's own 1740 s deadline and lineages.py's 2400 s bound on the whole freeze (L11's other freeze steps took a few minutes)"
+   }
+  },
+  {
+   "id": "L12-purgefix",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 14:51Z",
+    "file": "state.md:2294"
+   },
+   "quote": "fix `purge-packages --authoring --dry-run` deleting for real",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "fix purge-packages --authoring --dry-run deleting for real (branch, pushed in the gap)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -f stage/tests/test_cellpkg_purge.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "branch jh-trace-gap 628d7390"
+   },
+   "signed": null
+  },
+  {
+   "id": "L12-purgedraw",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 14:1xZ",
+    "file": "state.md:2262"
+   },
+   "quote": "L12 gap procedure: purge + verify every pool/authoring box right after the draw",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "L12 gap: purge + verify every pool/authoring box right after the draw",
+   "proof": {
+    "kind": "manual",
+    "show": "purge --verify listing of every pool/authoring box after lineage 12's draw"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "right after lineage 12's draw (02:42Z): purge-packages --all --sealed-of pack/exams/lineage-12.json, then --verify: every running box 0 found / 0 left (23 lane boxes); every pool / authoring box (26 Era-2 boxes incl. pool-1..3, set-*, the rehearsal and records boxes) is stopped, purged by the rule-12 check when next started (listing scratch/jh-l12-write/purge-verify-after-draw.txt; era2_box.py list 02:41Z)"
+   },
+   "phase": "after-draw",
+   "phase_note": "asked by `rulings_due.py --lineage N --at after-draw` (after the draw and the driver's D108 rule 12 purge, scripts/lineages.py after freeze.sh), not by the freeze gate"
+  },
+  {
+   "id": "L12-bucket",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 15:xxZ",
+    "file": "state.md:2325"
+   },
+   "quote": "lifecycle rule = L12 list/overseer",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "versioned bucket lifecycle rule (L12 list)",
+   "proof": {
+    "kind": "manual",
+    "show": ""
+   },
+   "status": {
+    "as_of": 11,
+    "state": "superseded",
+    "evidence": "",
+    "superseded_by": "overseer 16:10Z Nov 25: NO lifecycle rule"
+   },
+   "signed": null
+  },
+  {
+   "id": "L12-archive",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 16:10Z",
+    "file": "state.md:2394"
+   },
+   "quote": "stop re-uploading lane-scheduler state every pass",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "stop re-uploading lane-scheduler state every pass; restarted attempts get their own log names",
+   "proof": {
+    "kind": "manual",
+    "show": "archive.sh pass lines without lane-scheduler state re-uploads; attempt log names"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "Hegemon 11:50Z Nov 29: housekeeping, not a freeze gate (the fast pass re-uploads fleet/status-cron.log, ~70 MB per 15 min: S3 I/O only, no correctness or exposure); the exclude goes in with the next scripts/archive.sh change"
+   },
+   "signed": null
+  },
+  {
+   "id": "L12-register",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 16:14Z + overseer 16:15Z",
+    "file": "state.md:2406",
+    "also": [
+     "D132 ruling 7 (docs/decisions/index.md:8449)"
+    ]
+   },
+   "quote": "a register of dated rulings",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "a register of dated rulings checked at every freeze (this check), wired into the freeze",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -f lineages/rulings-due.json && timeout 10 grep -q rulings_due scripts/freeze.sh",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "built on branch jh-rulings-due-gap; wiring proposed, not applied"
+   },
+   "signed": null,
+   "also_quotes": [
+    "Built from this log: every sentence that binds a later lineage",
+    "and the rulings-due register (D132 r7) pass before the exam reaches main"
+   ]
+  },
+  {
+   "id": "L12-nightfit",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 16:14Z + overseer ruling 16:07Z item 6",
+    "file": "state.md:2385"
+   },
+   "quote": "the freeze plan must check rehearsals fit inside the night cap",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "capacity_plan night model from measured orders + repeats; the freeze plan checks rehearsals fit inside the night cap",
+   "proof": {
+    "kind": "manual",
+    "show": "the freeze plan's rehearsal-fit line for lineage 12 (margin >= 25 %)"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "lineage 11 g0: 12 nights shipped nothing (rehearsals did not fit)"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "rulings_due.py probe wave-fit 12 on the written tree: night model fit_measured (16:23Z wave: 76 orders, 76 first-pass + 73.9 repeat cells, 40.19 lane-min a cell, kind 4500), nights_max 1 on 108 lanes: 55.8 of an 80-min window, margin 43 % (required 25 %) -> FITS; l12-world/nightfit.md; basefill main 3791455a makes every night a cached night"
+   }
+  },
+  {
+   "id": "L12-cutoff",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) overseer 16:07Z item 5 / 16:27Z",
+    "file": "state.md:2384"
+   },
+   "quote": "Two full-win nights not shipped",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "a closed winning rehearsal is never lost at the cap (D131 amends D42 item 8), in at the refreeze, else at lineage 12's gap",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 grep -q '^## D131' docs/decisions/index.md",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met (open; repair hold)",
+    "evidence": "D131 not on main yet"
+   },
+   "signed": null
+  },
+  {
+   "id": "L12-draftscan",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 16:21Z",
+    "file": "state.md:2422",
+    "also": [
+     "D132 ruling 6 (docs/decisions/index.md:8447)"
+    ]
+   },
+   "quote": "scan every draft before its rehearsal",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "scan every draft before its rehearsal; keep rehearsed snapshots (source) in the run dir",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -f night/draftscan.py && timeout 10 python3 scripts/rulings_due.py probe key $JH_ROOT/runs/lineage-$N/draft-scan.json enabled --eq true",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": ""
+   },
+   "signed": null,
+   "also_quotes": [
+    "in the hold if the driver's call tree shows the change is safe, otherwise from lineage 12"
+   ],
+   "proof_note": "night/draftscan.py (e5899b19) runs only when RUN/draft-scan.json says {\"enabled\": true} (or JH_DRAFT_SCAN=1); lineage 11 had it by hand"
+  },
+  {
+   "id": "L12-sealedtopup",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) overseer 16:26Z",
+    "file": "state.md:2432",
+    "also": [
+     "D132 ruling 2 (docs/decisions/index.md:8419-8420)"
+    ]
+   },
+   "quote": "top the sealed set back up from held first-time tasks at L12",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "top the sealed set back up from held first-time tasks at lineage 12 (the two exposed lineage-11 sealed tasks)",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 12's sealed draw size vs the rule, with the held first-time tasks offered"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 'Also ruled': D132 ruling 2 met by lineage 12's fresh Vault draw",
+    "evidence": "docs/decisions/index.md:8587",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
+   },
+   "signed": null,
+   "also_quotes": [
+    "lineage 12 tops it up from held first-time tasks"
+   ]
+  },
+  {
+   "id": "L12-sealedlint",
+   "source": {
+    "ref": "Hegemon state notes (hegemon-jane/state.md) 16:06Z/16:15Z (jh-episode-sandbox)",
+    "file": "state.md:2377",
+    "also": [
+     "D132 ruling 8 (docs/decisions/index.md:8452)"
+    ]
+   },
+   "quote": "a sealed-aware package lint at freeze",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "a sealed-aware package lint at the freeze (fails on any package text naming a sealed id, prints no id)",
+   "proof": {
+    "kind": "manual",
+    "show": "(i) the packager's refusal (stage/cellpkg.py sealed_text_check, c5a336b4; acts only under task_package_text stripped), (ii) the same check in the freeze's ready check (era2.py check-ready / freeze.sh: not on main), (iii) Hegemon's sealed-side count that the 15 package files are reworded: 0 hits on lineage 12's bundle"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "not due at 11",
+    "evidence": "built on branch jh-episode-sandbox-gap (lint last, lineage 12)"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "(i) packager refusal stage/cellpkg.py sealed_text_check (c5a336b4); (ii) the freeze check era2.py check-ready --sealed-lint-only on the WRITTEN exam: first run against the real sealed set found 2 bundle lines (floor/tests), fixed in 0c23815c, re-run: package files 0, bundle files 0 -> ok; check-ready PASS; freeze.sh runs it before both Vault steps"
+   },
+   "also_quotes": [
+    "a check that refuses a package or bundle file whose text names a sealed task"
+   ]
+  },
+  {
+   "id": "D99-n23-look",
+   "source": {
+    "ref": "D99 note 23 (overseer rulings on the canary; look work)",
+    "file": "docs/decisions/index.md:6307"
+   },
+   "quote": "**Next look work (lineage 11, not before):** the order of work is what Jane named, in the scene first",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "next look work at lineage 11: the real camera's lens, uneven light, printed and worn surfaces (in the scene first)",
+   "proof": {
+    "kind": "manual",
+    "show": "the lab commit of this lineage's world with the look changes, and its canary/parity record"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 'Also ruled': moved to lineage 13 (D99 note 23's look work)",
+    "evidence": "docs/decisions/index.md:8584",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
+   },
+   "signed": null
+  },
+  {
+   "id": "D99-n24-damp",
+   "source": {
+    "ref": "D99 note 24 ruling 2 (+ D116 rule 5, D118 ruling 2)",
+    "file": "docs/decisions/index.md:6331"
+   },
+   "quote": "The damping goes to the lineage-11 world.",
+   "who": "Hegemon",
+   "due": 11,
+   "scope": "once",
+   "what": "the pads' damping goes to the lineage-11 world, chosen from evidence fixed in advance; the parity run repeated",
+   "proof": {
+    "kind": "manual",
+    "show": "the lab commit with the new pad damping, its evidence (loss factor, centring test) and the repeated parity run"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "NOT met",
+    "evidence": "lineage 11's world is lab ff45e74 (no pad change); D117 rule 6 put the renderer trace ahead of it"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "physical-ai-lab cd693aa:robots/openyam_cell.usda:615, 623, 636 compliantContactDamping = 10 (world-l12-padflag 2635c5f, an ancestor of cd693aa: git merge-base --is-ancestor); l12-world/padflag.md:14-16 (250 -> 10 N s/m on both arms, stiffness 3e4 unchanged); canaries on the named tree l12-world/rebase.md:18"
+   }
+  },
+  {
+   "id": "D99-ramp11",
+   "source": {
+    "ref": "D99 addendum 1 (overseer, size) + the D99 'When' plan",
+    "file": "docs/decisions/index.md:5374"
+   },
+   "quote": "Step 1 = lineage 9, step 2 = lineage 10, step 3 = lineage 11.",
+   "who": "overseer",
+   "due": 11,
+   "scope": "once",
+   "what": "step 3 = lineage 11: 86 tasks (7+3 per family for 1, 3, 7, 8; 5+3 for 5, 6, 9; 3+3 for 2 and 4)",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 11's exam task counts per family against the step-3 column"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "closed",
+    "reason": "historical: lineage 11 ended on a short step 3 (allowed by D107 rule 2 and D127 ruling 8: no lineage waits for authoring); lineage 12's size is moved to lineage 13 (D134 'Also ruled')",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
+   },
+   "signed": null
+  },
+  {
+   "id": "D99-ramp12",
+   "source": {
+    "ref": "D99 addendum 1 (overseer, size)",
+    "file": "docs/decisions/index.md:5469"
+   },
+   "quote": "The steady state is therefore\n  about **10 tasks per family, ~100 in total: 7 known + 3 first-time per family**",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "lineage 12 steady state: about 100 tasks, 7 known + 3 first-time per family; about 40 first-time tasks per lineage from then on",
+   "proof": {
+    "kind": "manual",
+    "show": "lineage 12's exam task counts per family against the 'L12 (steady)' column, or a ruling that replaces it"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "superseded",
+    "superseded_by": "D134 'Also ruled': moved to lineage 13 (D99's lineage-12 steady-state size)",
+    "evidence": "docs/decisions/index.md:8584",
+    "edited": {
+     "by": "jh-l12-signprep (worker; for Hegemon's review)",
+     "at": "2026-11-29"
+    }
+   },
+   "signed": null,
+   "also_quotes": [
+    "L12 ~40 first-time tasks per lineage from then on"
+   ]
+  },
+  {
+   "id": "D99-n9-light",
+   "source": {
+    "ref": "D99 note 9 (lighting rules)",
+    "file": "docs/decisions/index.md:5808"
+   },
+   "quote": "Its freeze reports the lighting mix per family beside the scores.",
+   "who": "overseer",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "over the Era-2 tasks of a step's exam dim is at most half; a family qualifies only with a READY task that is not dim; the freeze reports the lighting mix",
+   "proof": {
+    "kind": "manual",
+    "show": "the plan's lighting table for this exam (era2.py plan output) and the freeze report's lighting mix per family"
+   },
+   "status": {
+    "as_of": 11,
+    "state": "manual",
+    "evidence": "lineage 11: family 7 entered short of rule C by --allow-short with its reason (D129 item 22)"
+   },
+   "signed": {
+    "by": "overseer (the operator launch order)",
+    "at": "2026-12-08",
+    "lineage": 14,
+    "evidence": "carried from the lineage-13 sign-off (Hegemon 2026-12-03: /tmp/plan5-l13.log:56 'lighting mix (D99 note 9; gate): 1 READY Era-2 tasks: normal 1' (dim 0 of 1 <= half; materials suite closed for L13 per Amendment 19, no new Era-2 static families added)) + G5 run-3 receipt RECEIPT-G5-run3.final-draft.md 63ed10464505aa7a661d07588b6e16012abe34ee35eebd835465b2c5d8c541d2 (council 2/2 rows 505/508)"
+   }
+  },
+  {
+   "id": "D99-n1-boundary",
+   "source": {
+    "ref": "D99 implementation note 1",
+    "file": "docs/decisions/index.md:5520"
+   },
+   "quote": "At a boundary into an era-2 exam, the known set is capped per family",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "at a boundary into an era-2 exam the known set is capped per family; the ready pool joins family-balanced",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'known_cap' scripts/era2.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/era2.py known cap per family"
+   },
+   "signed": null
+  },
+  {
+   "id": "D37-D44-vault",
+   "source": {
+    "ref": "D37, D44 (Vault)",
+    "file": "docs/decisions/index.md:722"
+   },
+   "quote": "The Vault draws a fresh held-out set at freeze.",
+   "who": "Hegemon",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "the Vault draws a fresh held-out set at every freeze and the first-time split (held-out tasks sealed, R and tolerances fixed by plan_power)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'vault draw' scripts/freeze.sh && timeout 30 grep -q 'vault ft-draw' scripts/freeze.sh",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/freeze.sh steps 0a and 1"
+   },
+   "signed": null,
+   "also_quotes": [
+    "R and the tolerances from power, fixed at the freeze"
+   ]
+  },
+  {
+   "id": "D44-final",
+   "source": {
+    "ref": "D44, D72",
+    "file": "docs/decisions/index.md:1060"
+   },
+   "quote": "The final releases them once",
+   "who": "Hegemon",
+   "due": "before every final",
+   "scope": "from",
+   "what": "the final releases the sealed first-time tasks once (vault ft-release), the release record first",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'ft-release' vault/cli.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "vault/cli.py ft-release"
+   },
+   "signed": null
+  },
+  {
+   "id": "D41-offsets",
+   "source": {
+    "ref": "D41",
+    "file": "docs/decisions/index.md:854"
+   },
+   "quote": "refuses a lineage exam whose `owned` offsets intersect +16..+19",
+   "who": "Hegemon",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "offsets +16..+19 of every block are smoke/test offsets no lineage owns; the seed check refuses an exam that owns them",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'RESERVED_OFFSETS' stage/seedcheck.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "stage/seedcheck.py RESERVED_OFFSETS"
+   },
+   "signed": null
+  },
+  {
+   "id": "D42-deadline",
+   "source": {
+    "ref": "D42",
+    "file": "docs/decisions/index.md:895"
+   },
+   "quote": "Every rehearsal job ends by D, the first pass included.",
+   "who": "Hegemon",
+   "due": 3,
+   "scope": "from",
+   "what": "one deadline per night: every rehearsal job ends by it; a rehearsal not in by it ends cutoff",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'def _cutoff' night/spool.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met (D131 will amend item 8)",
+    "evidence": "night/spool.py _cutoff; overseer 16:27Z: D131 amends D42 item 8 so a decided rehearsal is not lost at the cap"
+   },
+   "signed": null
+  },
+  {
+   "id": "D47-tasks",
+   "source": {
+    "ref": "D47, D52 (the operator's standing duty)",
+    "file": "docs/decisions/index.md:1186"
+   },
+   "quote": "the operator's standing duty asks for 6-10 new tasks per lineage",
+   "who": "the operator",
+   "due": "every freeze",
+   "scope": "from",
+   "what": "new tasks every lineage (6-10, at least 4 validated before they enter); the boundary never waits for tasks",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json first_time.tasks --len-ge 4",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "state": "superseded",
+    "superseded_by": "lineage 14 is the last lineage (ORDER-FINAL-LINEAGE) on the static-only B1 exam template ba385b0e (R2-FA3-7-A2-B1, council 2/2 rows 276/287): 2 first-time tasks by design; overseer (the operator launch order) 2026-12-08"
+   },
+   "signed": null,
+   "also_quotes": [
+    "lineages never wait for tasks"
+   ]
+  },
+  {
+   "id": "D52-nohold",
+   "source": {
+    "ref": "D52",
+    "file": "docs/decisions/index.md:1395"
+   },
+   "quote": "D50's wait is removed, and `driver/HOLD-boundary` is in no plan",
+   "who": "the operator",
+   "due": "every boundary",
+   "scope": "once",
+   "what": "no wait anywhere: driver/HOLD-boundary is in no plan",
+   "proof": {
+    "kind": "manual",
+    "show": ""
+   },
+   "status": {
+    "as_of": 11,
+    "state": "superseded",
+    "evidence": "",
+    "superseded_by": "D129 item 28 and the gap procedures (a capped HOLD-boundary while the exam is written; it never waits for tasks)"
+   },
+   "signed": null
+  },
+  {
+   "id": "D62-ledger",
+   "source": {
+    "ref": "D62",
+    "file": "docs/decisions/index.md:2419"
+   },
+   "quote": "rebuilds and pushes them when a candidate, verdict or screen lands",
+   "who": "Hegemon",
+   "due": 3,
+   "scope": "from",
+   "what": "the component ledger is rebuilt and pushed when a candidate, verdict or screen lands",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'def components_ledger' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py components_ledger"
+   },
+   "signed": null
+  },
+  {
+   "id": "D81-patch",
+   "source": {
+    "ref": "D81",
+    "file": "docs/decisions/index.md:4027"
+   },
+   "quote": "applies it on origin/main after lineage N-1 ended",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "the boundary patch step (3b) applies a queued patch after the old lineage ends and before the new exam is written",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'def boundary_patch' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py boundary_patch"
+   },
+   "signed": null
+  },
+  {
+   "id": "D83-ref",
+   "source": {
+    "ref": "D83",
+    "file": "docs/decisions/index.md:4187"
+   },
+   "quote": "The ready pool (task.json pool: \"ready\", D52) admits a task only if the reference's mean success",
+   "who": "overseer",
+   "due": 6,
+   "scope": "from",
+   "what": "reference rule: admission at most 0.60 for tasks entering lineage 6 or later; F_ref reported every lineage from 6 (reference arm)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'JH_REFERENCE_ARM' scripts/lineage.sh",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineage.sh JH_REFERENCE_ARM for N >= 6"
+   },
+   "signed": null
+  },
+  {
+   "id": "D88-cap",
+   "source": {
+    "ref": "D88",
+    "file": "docs/decisions/index.md:4649"
+   },
+   "quote": "A boundary joins at most 20 first-time tasks in total",
+   "who": "Hegemon",
+   "due": 7,
+   "scope": "from",
+   "what": "a boundary joins at most 20 first-time tasks, room-balanced (fixed seed)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'D88_CAP = 20' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py D88_CAP = 20"
+   },
+   "signed": null
+  },
+  {
+   "id": "D89-headroom",
+   "source": {
+    "ref": "D89",
+    "file": "docs/decisions/index.md:4700"
+   },
+   "quote": "At each generation boundary from now on, a read-only script measures each library_in",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "at each generation boundary a read-only script measures each library_in's night headroom",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -f scripts/nightheadroom.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met (tool exists; per-generation runs not checked)",
+    "evidence": "scripts/nightheadroom.py"
+   },
+   "signed": null
+  },
+  {
+   "id": "D90-repair",
+   "source": {
+    "ref": "D90",
+    "file": "docs/decisions/index.md:4818"
+   },
+   "quote": "At each boundary, a train cell is unreachable by construction when",
+   "who": "Hegemon",
+   "due": "every boundary",
+   "scope": "from",
+   "what": "train cells unreachable by construction are repaired at each boundary (never dev, guard, held-out or first-time)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 grep -q 'trainrepair' scripts/lineages.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 11,
+    "state": "met",
+    "evidence": "scripts/lineages.py d90_repair"
+   },
+   "signed": null
+  },
+  {
+   "id": "D131-r9-fit",
+   "source": {
+    "ref": "D131 ruling 9",
+    "file": "docs/decisions/index.md:8366"
+   },
+   "quote": "For lineage 12: the freeze plan carries a night model and a wave-fit check",
+   "who": "Hegemon (overseer, Nov 25)",
+   "due": 12,
+   "scope": "from",
+   "what": "the freeze plan's wave-fit check passes for lineage N's nights at once (capacity plan nights_max) with >= 25 % margin",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 120 python3 scripts/rulings_due.py probe wave-fit $N",
+    "expect": {
+     "rc": 0
+    },
+    "timeout": 120
+   },
+   "status": {
+    "as_of": 12,
+    "state": "NOT met",
+    "evidence": "no lineages/lineage-12/capacity-plan.json (inherits lineage 11's nights_max 3); capacity_plan.py's night model is lineage 11's 9.32 lane-min a cell; jh-l12-cost measured 15.5-16.7 at 480/64: 3 at once 19 % margin (fails), 2 at once 79 % (fits) (l12-world/STATUS.md:422-431)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "D132-freezelog",
+   "source": {
+    "ref": "D132 correction (16:59Z)",
+    "file": "docs/decisions/index.md:8395"
+   },
+   "quote": "the freeze stops printing them at the next gap",
+   "who": "overseer / Hegemon",
+   "due": 12,
+   "scope": "from",
+   "what": "the freeze log prints no sealed task id (stage/neverheld.py's table, run by freeze.sh before the Vault draw, prints every first-time task id, the ones the draw will seal included)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 60 python3 -c \"import re, sys; sys.path.insert(0, '.'); import stage.neverheld as n; s = chr(10).join(n.table({'T' + '123': {'verdict': 'never held', 'where': []}})); sys.exit(1 if re.search(chr(84) + '[0-9]{3}', s) else 0)\"",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "NOT met",
+    "evidence": "stage/neverheld.py:186-187 table() prints each first-time task id; scripts/freeze.sh:25 runs it for lineage 11 on; no change since 8ecc909f"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "also_quotes": [
+    "it prints counts only before lineage 12's freeze"
+   ]
+  },
+  {
+   "id": "D133-dossier",
+   "source": {
+    "ref": "D133 rule + check",
+    "file": "docs/decisions/index.md:8495"
+   },
+   "quote": "The drafter sees first-time content as aggregates only",
+   "who": "Hegemon (overseer ruling)",
+   "due": 12,
+   "scope": "from",
+   "what": "scripts/dossier_check.py stops the pack / refuses a candidate whose dossier or text names a first-time task's situation",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -f scripts/dossier_check.py && timeout 10 grep -q 'dossier_check.py' pack/pack.ts",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "pack/pack.ts:2938 FT_LEAK_SCRIPT = scripts/dossier_check.py; pack/test/ftleak.test.ts"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-labpin",
+   "source": {
+    "ref": "L12-NOTES named tree accepted (overseer 09:55Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:266-267"
+   },
+   "quote": "= the exam's lab pin",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam's lab_commit is the named tree physical-ai-lab world-l12-named cd693aa (ftfix + p4fix + peak + flagrule)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json lab_commit --eq '\"83bd936\"'",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: met (candidate); scratch/jh-l12-exam/lineage-12.candidate.json lab_commit cd693aa; conformance lab rows OK (exam.md s3c)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "amended": [
+    {
+     "by": "Hegemon",
+     "at": "2026-11-29",
+     "why": "overseer ruling ~18:05Z Nov 29 (live wrist guard): the named tree cd693aa plus the read-out-only wrist guard = physical-ai-lab world-l12-guarded 83bd936 (descendant of cd693aa, physics bit-identical in 9 A/B pairs; l12-world/wristguard.md); world labs cd693aa,83bd936"
+    },
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
+   ]
+  },
+  {
+   "id": "L12N-motorlaw",
+   "source": {
+    "ref": "L12-NOTES J2/J3 read-out RULED (overseer 05:47Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:121-127"
+   },
+   "quote": "CONTROLS-INPUT REGRESSION, FIXED AT THE BOUNDARY; an exam-push gate",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the motor-law arm torque in the exam's lab tree; slide / heavy-hold / pressed-wipe task types re-baselined on the corrected reading before the push",
+   "proof": {
+    "kind": "manual",
+    "show": "lab ftfix ff1d113 inside cd693aa (named tree) + the re-baseline of the three task types on it (l12-world/rebase.md, ftfix.md)"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "manual",
+    "evidence": "ftfix ff1d113 is in cd693aa (L12-NOTES:266); re-baseline: jh-l12-rebase (rebase.md)"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "ftfix ff1d113 is an ancestor of cd693aa (git merge-base --is-ancestor; l12-world/L12-NOTES.md:132, 267); re-baseline of slide / heavy-hold / pressed-wipe on it: l12-world/rebase.md:19 (every pair S / S, 0 events), :50 (kinds), :111-112 (rows from 08:45Z on cd693aa)"
+   },
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-validity",
+   "source": {
+    "ref": "L12-NOTES validity rules frozen (overseer 09:13Z Nov 29) + kick/freeze/prop/flag rulings",
+    "file": "l12-world/L12-NOTES.md:239-241"
+   },
+   "quote": "VALIDITY RULES FROZEN",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "blowup_check v2 and deep_contact_audit v2 in the exam; their files (blowupcheck.py + kit/propwatch.py, deepflag.py + deepcontact.py) in the digest (pack.ts validityFiles)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json blowup_check --eq '\"v2\"' && timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json deep_contact_audit --eq '\"v2\"' && timeout 10 grep -q 'tasks/kit/propwatch.py' pack/pack.ts && timeout 10 grep -q 'stage/deepflag.py' pack/pack.ts",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met (candidate)",
+    "evidence": "main ef39f20f / 6732f7e6; candidate keys v2 / v2; frozenFiles lists the 4 files (exam.md s6)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-colour",
+   "source": {
+    "ref": "L12-NOTES colour decode (overseer-confirmed 01:46Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:5-7"
+   },
+   "quote": "the kit's Orb colour looks are decoded sRGB -> linear",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam's tasks_kit.colour carries \"linear\" (kit colours decoded, the L12 world)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json tasks_kit.colour --exists",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met (candidate)",
+    "evidence": "candidate tasks_kit.colour + linear (exam.md s2); conformance 'colour and kit_colour agree'"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-touch",
+   "source": {
+    "ref": "Hegemon 10:20Z Nov 29 (overseer approved the force bet, research/L12/bet.md)",
+    "file": "l12-world/exam.md:112"
+   },
+   "quote": "`touch_record` | true",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam records touch on every floor cell (touch_record true; floor/touchphysics.py in the digest)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json touch_record --eq true",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met (candidate)",
+    "evidence": "candidate touch_record true; pack.ts era2TouchFiles adds floor/touchphysics.py (exam.md s3c)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-wall",
+   "source": {
+    "ref": "overseer ~11:45Z Nov 28 (TIMED-OUT split by cause)",
+    "file": "l12-world/boundary-js.md:224"
+   },
+   "quote": "`episode_wall: \"480x64\"`",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam's episode_wall \"480x64\"",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json episode_wall --eq '\"480x64\"'",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met (candidate)",
+    "evidence": "candidate episode_wall 480x64; conformance row OK"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-invalidgate",
+   "source": {
+    "ref": "overseer 05:39Z Nov 28 (boundary-js.md 2a)",
+    "file": "l12-world/exam.md:114"
+   },
+   "quote": "`invalid_task_gate` | {\"max_frac\": 0.05}",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam's invalid_task_gate {max_frac 0.05}",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json invalid_task_gate.max_frac --eq 0.05",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met (candidate)",
+    "evidence": "candidate invalid_task_gate 0.05; conformance row OK"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-p4adoc",
+   "source": {
+    "ref": "L12-NOTES P4a (overseer 05:11Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:110-111",
+    "also": [
+     "overseer 10:40Z Nov 29 item 10 'wording fix (P4a inert)' (diag/l12-set-cost.md:552) replaces 'report-only' (the code keeps strict in the secondary gate: l12-world/exam.md must-rule 10)"
+    ]
+   },
+   "quote": "Exam build: note P4a strict report-only in the exam _doc",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam's _doc says P4a's strict / station metric stays in the secondary gate but is inert while it reads false in both arms, printed beside the no-robot baseline",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 grep -q 'is inert while it reads false in both arms' pack/exams/lineage-12.json",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: met (l12_keys.py 10:40Z wording); scratch/gap/l12_keys.py (10:40Z) writes the inert sentence; the 10:38Z candidate still says report-only"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "amended": [
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
+   ]
+  },
+  {
+   "id": "L12N-propwatch",
+   "source": {
+    "ref": "L12-NOTES prop series (EXAM GATE, 10:01Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:226-228"
+   },
+   "quote": "proves every L12 scored cell type logs the series under the exam key",
+   "who": "Hegemon (overseer)",
+   "due": 12,
+   "scope": "once",
+   "what": "every L12 scored cell type logs the 10 Hz prop watch under blowup_check v2 (P4a through tasks/kit/propwatch.py)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 test -f tasks/kit/propwatch.py && timeout 10 grep -q propwatch stage/round.py",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "main 6732f7e6 (l12-world/propwatch.md)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-outcomeparts",
+   "source": {
+    "ref": "L12-NOTES hinged sub-parts / outcome parts (overseer 09:13Z, 09:36Z, 09:55Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:241-257"
+   },
+   "quote": "jh-l12-outcomeparts audits every check kind + the L12 task set + SET before the exam push",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "outcome parts = what the verdict reads, public audit 0 gaps; the sealed packages' aggregate at exam build (tools/outcomeparts.py --packages <sealed> --aggregate: every gaps / not-modelled count 0)",
+   "proof": {
+    "kind": "manual",
+    "show": "public: main 1e294431 + b70a70d4 (outcomeparts.md, 0 gaps on the 50 public tasks); sealed: the aggregate line of sealed_cmds.sh (o) on lineage 12's sealed packages"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "half met",
+    "evidence": "public met (main 1e294431); sealed aggregate: no record found"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': outcome parts 0 gaps / 0 over / 0 not modelled; public: main 1e294431, b70a70d4 (l12-world/outcomeparts.md)"
+   },
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-restcheck",
+   "source": {
+    "ref": "L12-NOTES rest check (overseer (a) 05:11Z, 06:54Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:108-110, 137-143"
+   },
+   "quote": "counts-only restcheck must show 'packages FAIL: 0' before the exam push",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "no resting item creeps > 0.5 mm and every start state settles: public restcheck re-run on the fixed packages; sealed: blind restfix + counts-only restcheck 'packages FAIL: 0'",
+   "proof": {
+    "kind": "manual",
+    "show": "public: restcheck.md re-run on the fixed packages; sealed: sealed_cmds.sh (r) steps 1-3 gate line 'packages FAIL: 0' (and step 4 overlap 'packages with a flag' 0)"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "half met",
+    "evidence": "public: l12-world/restcheck.md; sealed: no record found"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': rest check on cd693aa after restfix (3 packages, 0 refused): 7 / 7 PASS, FAIL 0; public: l12-world/restcheck.md"
+   },
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-tubes",
+   "source": {
+    "ref": "L12-NOTES cylinder colliders -> cooked hulls (04:36Z, 04:43Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:86, 95-96"
+   },
+   "quote": "any sealed Cone blocks the push until handled",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "sealed packages: scan + convert + re-scan shows 0 Cylinder and 0 Cone convex core, converter errors 0",
+   "proof": {
+    "kind": "manual",
+    "show": "sealed_cmds.sh (y) re-scan aggregate after WRITE=1"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not shown",
+    "evidence": "no record found"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': round colliders 0 after sealed_cmds.sh (y) re-scan with WRITE=1, cooklint 0; no sealed package changed since (records3 and later changed public packages only)"
+   },
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-fliplint",
+   "source": {
+    "ref": "L12-NOTES FlipOver label read (04:32Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:72-73"
+   },
+   "quote": "tools/fliplint.py lints the rule's preconditions; sealed: run at exam build",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "every sealed flip task covered by the no-constant label rule: fliplint 'refused 0', exit 0",
+   "proof": {
+    "kind": "manual",
+    "show": "sealed_cmds.sh (z) output: refused 0, fliplint exit 0"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not shown",
+    "evidence": "no record found"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': fliplint 0 (sealed_cmds.sh (z))"
+   },
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-clipscan",
+   "source": {
+    "ref": "L12-NOTES rate ruling (overseer 03:28Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:37-39"
+   },
+   "quote": "The clipscan runs on the L12 sealed set at exam build",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "no sealed task carries a stiff compliant contact the 64-iteration solver cannot converge (clipscan --aggregate)",
+   "proof": {
+    "kind": "manual",
+    "show": "clipscan.py --aggregate on lineage 12's sealed set: 0 such contacts"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not shown",
+    "evidence": "public: scratch/jh-l12-final/clipscan_public_agg.txt; sealed: no record found"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md 'CLIPSCAN AT EXAM BUILD (11:44Z Nov 29)': the 5 first-time packages the Vault draws lineage 12's sealed set from: WATCH 0 / RISKY 0, compliant on <20 g bodies 0 (pad r max 2.43); lineage 11's 7 released held-out packages: WATCH 0 / RISKY 0 (pad r 1.93, compliant r 0.47); counts in scratch/hegemon-private/l12-ft-clipscan.out, l12-sealed-clipscan.out"
+   },
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-ready",
+   "source": {
+    "ref": "L12-NOTES readiness conditions (overseer 03:28Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:40-41"
+   },
+   "quote": "Before any task is marked ready: a clean static-overlap check",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "every exam task passed a clean static-overlap check (and the 0.9 g cable task, if it enters, its per-task count / rate)",
+   "proof": {
+    "kind": "manual",
+    "show": "tools/overlapcheck.py on the exam's public packages: 0 flagged; sealed: sealed_cmds.sh (r) step 4; the cable task not in the exam or its count / rate"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not shown",
+    "evidence": "the cable task is a prototype (not in the candidate); overlap: l12-world/overlap.md, overlapfix.md"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': static overlap --select all: 0 hits / 0 flags over 234 layouts; public: l12-world/overlapfix.md:29 'overlapcheck_remote --aggregate: 105 scanned, 0 failed, 0 hits'; the 0.9 g cable task (l12-world/L12-NOTES.md:41) is not in the simulated exam (name check)"
+   },
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-flipout",
+   "source": {
+    "ref": "L12-NOTES keyed-end override (04:32Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:75-77"
+   },
+   "quote": "stays out of the ready pool until a no-constant replacement is measured",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "the keyed-end task with the 1.3 darker-end override is not in the exam",
+   "proof": {
+    "kind": "manual",
+    "show": "the exam's task lists without the task named at L12-NOTES:76"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met (candidate)",
+    "evidence": "not in scratch/jh-l12-exam/lineage-12.candidate.json (checked by name, Nov 29)"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "the task named at l12-world/L12-NOTES.md:76 is in neither scratch/jh-l12-signprep/lineage-12.sim.json (plan-only + l12_keys.py --ruled keys-ruled.l12.json), scratch/jh-l12-write/dry-l12.json nor scratch/jh-l12-exam/lineage-12.candidate.json (checked by name, no id printed); its task.json pool is 'dropped' on 604ed92a"
+   },
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12N-rebaseline",
+   "source": {
+    "ref": "L12-NOTES P4a final + named tree (08:06Z, 09:55Z Nov 29)",
+    "file": "l12-world/L12-NOTES.md:196, 268-271"
+   },
+   "quote": "Re-baseline every P4a/P4b/P4c/P5 exam cell; canary C11 takes a new P4a cost baseline",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "P4a-P5 exam cells and the pressed-wipe cells re-baselined on the named tree; C11 new baseline; C9 re-referenced",
+   "proof": {
+    "kind": "manual",
+    "show": "the re-baseline rows on cd693aa (l12-world/rebase.md) and the canary baselines (lab side)"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "manual",
+    "evidence": "rebase.md (jh-l12-rebase); canary baselines are not in jane-hegemon (exam.md s3c)"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/rebase.md:142 + :169 + :326 (P4a and the pressed-wipe cells re-baselined on cd693aa; C11 kit cells -3.2 .. +2.6 % pass, P4a the new baseline; Hegemon 08:05Z 'record, do not fail'); P4b / P4c / P5 not in the lineage-12 exam; 83bd936 physics bit-identical to cd693aa (wristguard.md test a)"
+   },
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "O1040-1",
+   "source": {
+    "ref": "D134 item 1 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8551",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
+   },
+   "quote": "weak nights per arm, D133-voided g1 arm dropped, n 14 / m 16, sigma_N 0.023",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam's night count 14 and night_gate.sigma_n 0.023 (reading C, shortfall stated)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json nights --eq 14 && timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-$N.json night_gate.sigma_n --eq 0.023",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "ruled; exam not written",
+    "evidence": "keys-ruled.l12.json (Hegemon 10:41Z) nights 14, sigma_n 0.023; candidate still 12 / 0.021; recorded in D134 (604ed92a)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "O1040-3",
+   "source": {
+    "ref": "D134 item 3 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8562",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
+   },
+   "quote": "resume W 7",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam's night.resume_once.min_last_wins 7",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json night.resume_once.min_last_wins --eq 7",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: ruled; exam not written; keys-ruled.l12.json resume_min_last_wins 7; candidate 5; recorded in D134 (604ed92a)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "amended": [
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
+   ]
+  },
+  {
+   "id": "O1040-4",
+   "source": {
+    "ref": "D134 item 4 (overseer 10:40Z Nov 29, item 4 re-ruled 11:18Z)",
+    "file": "docs/decisions/index.md:8564",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)",
+     "diag/l12-set-cost.md:553 (11:18Z)"
+    ]
+   },
+   "quote": "`era2_step` {n 4, end_after_gen 1}: lineage 12 ends at generation 1's verdict",
+   "who": "overseer (11:18Z Nov 29, reversing the 10:40Z drop)",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam keeps era2_step {n 4, end_after_gen 1}: lineage 12 = generation 0 + generation 1 (the force bet against the null), the sealed final if generation 1 promotes (D119 addendum (c))",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json era2_step --eq '{\"n\": 4, \"end_after_gen\": 1}'",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: ruled (D134 item 4); exam not written; keys-ruled.l12.json era2_step {n 4, end_after_gen 1}; l12_keys.py keeps it on the plan-only exam (jh-l12-signprep simulated exam)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "also_quotes": [
+    "The first ruling (~10:40Z) dropped the key so lineage 12 would run to a plateau of 3 (D99: \"from lineage 11 on, lineages run normally\")."
+   ],
+   "amended": [
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
+   ]
+  },
+  {
+   "id": "O1040-5",
+   "source": {
+    "ref": "D134 item 5 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8571",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
+   },
+   "quote": "required-candidate key naming FROZEN candidate sha 39931767 in gen 1's single slot vs null",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam's required-candidate key names the frozen force-bet candidate for generation 1 (pack path: jh-l12-reqcand)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json required_candidate --exists",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json carries required_candidate (sha 39931767); scoped to lineage-12.json (as O1040-3/4/6/7 in e0d5193e): L13 has required_candidate = null (Amendment 22, L13 bet is the R1 dynamics block itself)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "amended": {
+    "by": "Hegemon",
+    "at": "2026-12-03",
+    "why": "O1040-5 is a lineage-12 once-entry (D134 item 5: L12 frozen force-bet candidate); Amendment 22 rules L13 required_candidate = null, so the proof reads pack/exams/lineage-12.json"
+   }
+  },
+  {
+   "id": "O1040-6",
+   "source": {
+    "ref": "D134 item 6 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8575",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
+   },
+   "quote": "gpu salt lineage-12",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "the exam's gpu_kinds.salt \"lineage-12\"",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 scripts/rulings_due.py probe key pack/exams/lineage-12.json gpu_kinds.salt --eq '\"lineage-12\"'",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: ruled; exam not written; keys-ruled.l12.json gpu_salt lineage-12; candidate lineage-11; recorded in D134 (604ed92a)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "amended": [
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
+   ]
+  },
+  {
+   "id": "O1040-7",
+   "source": {
+    "ref": "D134 item 7 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8576",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
+   },
+   "quote": "KEEP all 13 saturated known tasks",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "no saturated known task is sent to the reserve: every known (graduated) task of lineage 11's exam is a graduated task of lineage 12's exam and none is in era2.reserve",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 python3 -c \"import json,sys; a=json.load(open('pack/exams/lineage-11.json'))['graduated']['tasks']; b=json.load(open('pack/exams/lineage-12.json')); g=b['graduated']['tasks']; r=(b.get('era2') or {}).get('reserve') or {}; bad=[t for t in a if t not in g or t in r]; print('lineage 11 known tasks kept:', len(a)-len(bad), 'of', len(a)); sys.exit(1 if bad else 0)\"",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "pack/exams/lineage-12.json holds (rulings_due --lineage 12: OK); was: met; post-boundary exam: all lineage 11 known tasks kept as graduated, none in era2.reserve (the reserve's one new entry is a D99 known-cap rotation of a lineage-11 first-time graduate)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "proof_note": " | Hegemon 02:1xZ Nov 30: was cmd `probe key ... era2.reserve --eq '{}'` (true on the written exam). After the boundary the exam's era2.reserve is the driver's merge of lineage 11's reserve (70 entries, out_at <= 11) plus the D99 known-cap rotation of one of lineage 11's released held-out graduates (not a lineage-11 known task), so the old proof fails although the ruling holds, and freeze.sh (rulings_due --at freeze) would refuse. The new proof checks the ruling itself on every lineage-11 known task (a superset of the 13 saturated).",
+   "amended": [
+    {
+     "by": "Hegemon",
+     "at": "2026-11-30",
+     "why": "proof re-targeted to the ruling (post-boundary reserve merge); see proof_note"
+    },
+    {
+     "by": "jh-l13-prefreeze-fix (worker; for Hegemon's review)",
+     "at": "2026-12-03",
+     "why": "a lineage-12 exam constant (lineage 12 ended, not adopted): the proof reads pack/exams/lineage-12.json, the exam it was ruled for (as D125 reads lineage-11.json), not lineage-$N.json; at --lineage 13 it no longer checks lineage 13's exam against lineage 12's values (L13 keys: research/L13/l13-keys.md); holds on lineage-12.json"
+    }
+   ]
+  },
+  {
+   "id": "O1040-8",
+   "source": {
+    "ref": "D134 item 8 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8578",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
+   },
+   "quote": "cell-isolation entry as L11",
+   "who": "overseer (operator file)",
+   "due": 12,
+   "scope": "once",
+   "what": "the operator file names lineage 12's exam (real path) with episode_sandbox bwrap and task_package_text stripped",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 30 test -f floor/epsandbox.py && timeout 30 python3 scripts/rulings_due.py probe isolation pack/exams/lineage-$N.json episode_sandbox && timeout 30 python3 scripts/rulings_due.py probe isolation pack/exams/lineage-$N.json task_package_text",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "NOT met",
+    "evidence": "fleet/cell-isolation.json names only lineage 11's exam (read 11:00Z Nov 29); recorded in D134 (604ed92a)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "O1040-9",
+   "source": {
+    "ref": "D134 item 9 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8579",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
+   },
+   "quote": "nights_max 2, re-ruled after first nights",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "what": "lineages/lineage-12/capacity-plan.json with override.nights_max 2 (waves of 2; D131 r9 fit)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 python3 scripts/rulings_due.py probe key lineages/lineage-12/capacity-plan.json override.nights_max --eq 1",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "NOT met",
+    "evidence": "no lineages/lineage-12/capacity-plan.json on origin/main (lineage 12 would inherit lineage 11's 3); recorded in D134 (604ed92a)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "amended": [
+    {
+     "by": "Hegemon",
+     "at": "2026-11-29",
+     "why": "overseer ruling 17:35Z Nov 29 + l12-world/nightfit.md (night wave 16:23Z: night cells 34.4 lane-min, all-in 40.2, 76 orders/night): nights_max 1, lanes + basefill (main 3791455a), no cap"
+    }
+   ]
+  },
+  {
+   "id": "O1040-10",
+   "source": {
+    "ref": "D134 item 10 (overseer 10:40Z Nov 29)",
+    "file": "docs/decisions/index.md:8581",
+    "also": [
+     "diag/l12-set-cost.md:552 (10:40Z)"
+    ]
+   },
+   "quote": "write D134",
+   "who": "Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "D134 (lineage 12's world and exam values) is in the decision log before the freeze",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 grep -q '^## D134' docs/decisions/index.md",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met",
+    "evidence": "docs/decisions/index.md:8519 D134 (9ecb7896; amended 604ed92a: item 4 and 'Also ruled'; jh-l12-signprep: the second ruling's time 11:18Z)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "D134-prune",
+   "source": {
+    "ref": "D134 'Also ruled', /data waiver (overseer 11:18Z Nov 29)",
+    "file": "docs/decisions/index.md:8591"
+   },
+   "quote": "The tier-B prune of lineage 11's data that the boundary still reads (about 87 GB) runs immediately after the freeze, before night 1 starts writing",
+   "who": "overseer",
+   "due": 12,
+   "scope": "once",
+   "phase": "after-draw",
+   "what": "the condition of the /data waiver: lineage 11's tier-B prune (about 87 GB) runs right after the freeze, before night 1 writes",
+   "proof": {
+    "kind": "manual",
+    "show": "the tier-B prune's log (start/end after freeze.log's last line, before night 1's first write) and `df -h /data` after it"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not due before the freeze",
+    "evidence": ""
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-30",
+    "lineage": 12,
+    "evidence": "lineage 11's tier-B prune ran right after the freeze (freeze.log ends 02:30Z; lineage 12 started 02:30:35Z, still in generation 0's day): plan rebuilt 02:38Z, dry run 2,770,142 files / 86.66 GB kept 0, removal unit jh-prune-l11-tierB 02:40:32Z-02:52:33Z (era2/disk/work/rmB.out, era2/disk/removed-l11-B.jsonl), before night 1's first write; df -h /data after it: 79 % used, 202G free (was 88 %, 115G)"
+   },
+   "added": {
+    "by": "jh-l12-signprep (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "owner": "operator"
+  },
+  {
+   "id": "D134-sealedbuild",
+   "source": {
+    "ref": "D134 'Freeze gates (hard)'",
+    "file": "docs/decisions/index.md:8601-8603"
+   },
+   "quote": "The sealed packages (lineage 11's released held-out tasks) are rebuilt and checked counts-only by Hegemon",
+   "who": "overseer / Hegemon",
+   "due": 12,
+   "scope": "once",
+   "what": "lineage 12's sealed packages rebuilt and checked counts-only: kit floor, rest check packages FAIL: 0, overlap 0, outcome parts 0 gaps, flips, round colliders",
+   "proof": {
+    "kind": "manual",
+    "show": "the counts-only lines (no id) in l12-world/L12-NOTES.md"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "recorded (Hegemon 11:14Z)",
+    "evidence": "l12-world/L12-NOTES.md 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29)'"
+   },
+   "signed": {
+    "by": "Hegemon",
+    "at": "2026-11-29",
+    "lineage": 12,
+    "evidence": "l12-world/L12-NOTES.md:296-300 'SEALED EXAM-BUILD GATES PASS (11:14Z Nov 29; Hegemon, counts only)': kit floor rebuilt (105 colliders floored), pad-pair tags, outcome parts 0 gaps, fliplint 0, round colliders 0, cooklint 0, rest check FAIL 0, overlap 0 hits; Isaac probe --check on cd693aa OK"
+   },
+   "added": {
+    "by": "jh-l12-signprep (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   },
+   "owner": "Hegemon"
+  },
+  {
+   "id": "D134-reqdossier",
+   "source": {
+    "ref": "D134 item 5 (the force bet)",
+    "file": "docs/decisions/index.md:8573-8574"
+   },
+   "quote": "The dossier check is re-run against the lineage-12 exam before it is used; a hit withdraws the text, never edits it.",
+   "who": "Hegemon (overseer rulings)",
+   "due": 12,
+   "scope": "once",
+   "what": "the pack re-runs the D133 dossier check on the frozen candidate against the lineage's exam in its generation and withdraws it on a hit (never edits it)",
+   "proof": {
+    "kind": "cmd",
+    "cmd": "timeout 10 grep -q 'WITHDRAWN: the dossier check' pack/pack.ts && timeout 10 test -f pack/test/reqcand.test.ts",
+    "expect": {
+     "rc": 0
+    }
+   },
+   "status": {
+    "as_of": 12,
+    "state": "met in code",
+    "evidence": "pack/pack.ts:1511 (4537d34a)"
+   },
+   "signed": null,
+   "added": {
+    "by": "jh-l12-signprep (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12-reclaim-verdict",
+   "source": {
+    "ref": "overseer rulings 18:32Z / 19:1xZ Nov 29 (reclaim-reduced nights)",
+    "file": "/data/jane-hegemon/l12-world/exam.md (addenda); l12-world/reclaimflag.md section 3"
+   },
+   "quote": "Gate kept as computed; reclaim-reduced nights out of the per-arm weak-night count and reported per arm; their discordant orders count for neither arm. Escalate before any promotion if removing a reduced night flips the gate, or one arm has two or more reduced nights than the other.",
+   "who": "overseer",
+   "due": "before every final",
+   "scope": "once",
+   "what": "at lineage 12's generation-1 verdict: night_timing --reduced per-arm tallies in the verdict report; escalation checks (gate flip; arm imbalance >= 2) done before any promotion (lineage 12; close it at lineage 13's freeze)",
+   "proof": {
+    "kind": "manual",
+    "show": "the verdict report's reduced-night section (timeout 300 python3 scripts/night_timing.py runs/lineage-12 --reduced) and the escalation lines"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not due before the verdict",
+    "evidence": "tool main 08981b3d"
+   },
+   "signed": null,
+   "added": {
+    "by": "Hegemon",
+    "at": "2026-11-29"
+   }
+  },
+  {
+   "id": "L12-wristguard-counts",
+   "source": {
+    "ref": "overseer ruling 18:0xZ Nov 29 (live wrist guard)",
+    "file": "/data/jane-hegemon/l12-world/exam.md (addenda); l12-world/wristguard-tolerance.md sha256 8965c45a782d3f06"
+   },
+   "quote": "Count it per arm, per night, read-out only, with physics bit-identical.",
+   "who": "overseer",
+   "due": "before every final",
+   "scope": "once",
+   "what": "the wrist guard's fired / unchecked / checked counts per arm per night in each lineage-12 night report and the verdict report (lineage 12; close it at lineage 13's freeze)",
+   "proof": {
+    "kind": "manual",
+    "show": "per-arm per-night guard counts in the night reports (jh-l12-wristguard's report hook)"
+   },
+   "status": {
+    "as_of": 12,
+    "state": "not due before night 0",
+    "evidence": "jh-l12-wristguard (final 21:30Z Nov 29)"
+   },
+   "signed": null,
+   "added": {
+    "by": "Hegemon",
+    "at": "2026-11-29"
+   }
+  }
+ ],
+ "ignore": [
+  {
+   "quote": "Lineage 1 started on Isaac; MuJoCo enters through a recorded instrument change at a generation boundary or from lineage 2.",
+   "line": 263,
+   "reason": "history/permission (how MuJoCo could enter), not an obligation",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "They agree with the same cells' Isaac rows from lineage 2's g0 (both nights) on success in 16/16, as the gate predicts.",
+   "line": 529,
+   "reason": "measurement narrative",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "Until now every boundary was a hand-run sequence (STATUS, exam, rule, freeze, start).",
+   "line": 599,
+   "reason": "narrative of how boundaries used to run",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "The lineage driver (D35) freezes and starts lineage 3 when lineage 2 ends, and generates the adoption rule from lineage 2's with this exam diff and the budget.",
+   "line": 722,
+   "reason": "describes the driver as built (D35)",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "- **Scope.** On from lineage 3 (by the exam's path), off for lineages 1-2 and in fake runs.",
+   "line": 1357,
+   "reason": "states the scope of a mechanism as built (on from lineage 3 by the exam path)",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "In lineages 1-3 no candidate was promoted, but some moved one part: a condition category, the known score by a hair, or (from lineage 3) the first-time score.",
+   "line": 2362,
+   "reason": "narrative of lineages 1-3",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "**Lineage 4's expected plan** (T### + the 2 carried tasks, computed with `plan_power` on lineage-4.json + the key + T###/T### graduated; held-out scenarios 8, from lineage 3's public plan; SE_K analytic, no `power.se_k` pin):",
+   "line": 3552,
+   "reason": "an expected plan, narrative",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "Free: 0 seeds in 963000-969999 in `seeds/used.json` at lineage 4's freeze, outside FORBIDDEN (900000-959999), parity 962000-962999, held-out 970000-979999 and every first-time / graduated task block (those stay in 960000-960999 / 961000-961999 / 940100-940999, keyed by (task, seed)); the lab's plan builder takes any seed \u2265 900000.",
+   "line": 4023,
+   "reason": "measurement at lineage 4's freeze",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "- Harness: lineage 4's seed harness (`runs/lineage-4/seed-harness`: jane/ at lineage 4's start, the r1-rs package's crystallizer skill and recipe, the D73 seed text).",
+   "line": 4181,
+   "reason": "narrative (what the harness was)",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "### D89 result at lineage 7 gen 0 (Nov 21 19:35Z, scored as written)",
+   "line": 4758,
+   "reason": "heading of a result",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "- It must leave the lineage 5-7 exam digests unchanged, because it only affects exams generated from lineage 8 on.",
+   "line": 4838,
+   "reason": "constraint on a past change (digests of lineages 5-7 unchanged), met at its commit and pinned in pack tests",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "The graduation of the eight held-out tasks stands either way, because they are scored at lineage 7's final by this rerun.",
+   "line": 5286,
+   "reason": "narrative of a graduation",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "- **The Era-1 line is kept:** pick-and-place on the retained scenarios, also computed from lineage 8's rows on the identical scenarios, so the comparison is exact.",
+   "line": 5453,
+   "reason": "reporting detail of an ended lineage",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "- 0 seeds in 966000-969999 in `seeds/used.json` at lineage 8's freeze (2,240 seeds), and 0 in a fresh `stage.seedcheck` scan of every exam and run dir after lineage 8's runs (2,539 seeds; written to /tmp, not over `seeds/used.json`).",
+   "line": 5548,
+   "reason": "measurement",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "It ran on Opus 5.5 at effort `xhigh` from lineage 1 until now.",
+   "line": 6362,
+   "reason": "narrative (which model ran)",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "- **What it does to a score** at lineage 9's exam shape: about 0.004 on one arm's overall score and about 0.006 on candidate minus champion (0.007 known, 0.010 first-time).",
+   "line": 6838,
+   "reason": "measurement",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "If those runs give the same outcomes as the 4500 runs, the two kinds may be mixed again from lineage 11.",
+   "line": 7105,
+   "reason": "permission (may mix), replaced by D122 addendum rule 1",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "That task is withdrawn from lineage 10 (D99 note 24: the scripted teacher seats it 0 times in 12 on lineage 10's world).",
+   "line": 7644,
+   "reason": "narrative",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "- The number that decides: the chance that one candidate with a harness identical to the champion's is promoted by lineage 10's gate as frozen (2 nights an arm, the champion's stored nights and its repeat as coded), with night variance taken from lineage 9's eight nights, and again with the lineage 5 to 9 pooled history.",
+   "line": 7672,
+   "reason": "definition of a simulated number, not a dated obligation",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "**[xxi] T### and one held-out task stay known** (the same fault in the known draw; both informative at lineage 10 g0).",
+   "line": 8041,
+   "reason": "narrative of a ruling's outcome",
+   "reviewed": {
+    "by": "jh-rulings-due (worker; for Hegemon's review)",
+    "at": "2026-11-25"
+   }
+  },
+  {
+   "quote": "D131 is reserved for the amendment of D42 item 8 (a rehearsal already decided at the night's cap counts); it is filed when that change goes in, at lineage 11's re-freeze.",
+   "line": 8383,
+   "reason": "filing note: D131 was filed (index.md:8317); the cut-off rule is entry L12-cutoff",
+   "reviewed": {
+    "by": "jh-l12-rulingsdue (worker; for Hegemon's review)",
+    "at": "2026-11-29"
+   }
+  }
+ ]
+}

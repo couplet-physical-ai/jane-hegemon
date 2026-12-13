@@ -1,0 +1,82 @@
+D105 (the champion repeat gets lanes first) for lineages/lineage-10/BOUNDARY.md: worker jh-repeat-first, Nov 24 2026.
+NOT for the driver (it applies only boundary.patch) and NOT applied to main by this worker: Hegemon / era2-freeze-l10
+apply it by hand (git apply --check, then git apply) when l10-repeat-first merges. Base: BOUNDARY.md at main e99ceb6e.
+Everything above the first --- line is ignored by git apply.
+
+--- a/lineages/lineage-10/BOUNDARY.md	2026-11-24 12:59:52.350725735 +0000
++++ b/lineages/lineage-10/BOUNDARY.md	2026-11-24 12:59:52.351923793 +0000
+@@ -246,6 +246,61 @@
+   /data/jane-hegemon/reference/ref-r1rs-2c7c6cb5` in a unit of the same name; same job id, it resumes its state).
+ - **Fallback** if this code were not on main: the operator procedure of `/data/jane-hegemon/diag/l9-reference.md`.
+ 
++## D105: the champion repeat gets lanes first (jh-repeat-first, Nov 24; branch `l10-repeat-first` f5047112)
++
++Overseer's order: **the champion repeat gets lanes before the candidates' remaining arms, so it always finishes first;
++it is never left to chance.** In lineage 9's generation 1 the repeat's arms (`g1-champ-repeat-off/-on`, 2 nights, 1334
++cells) were ordinary jobs among every candidate's dev arms; lineage 10's selection gate needs the file it writes
++(`evals/g<K>-champ-repeat.json`, exam `champion_repeat.gate`), so a late repeat holds every verdict.
++
++- **Exam key (P3, hand-written on top of the builder's output, beside the D105 gate):**
++  `"champion_repeat": {"gate": true, "from_gen": 1, "lanes": "first"}` (today's lineage-10 exam has the first two;
++  add `lanes`; the exam digest changes, so it goes in before the freeze). Any other value of `lanes` is refused when
++  the pack loads.
++- **What it does:** the pack adds `--lanes-first` to the repeat's `stage.round eval` (dev only; the D109 guard repeat
++  and every candidate call are unchanged); the eval puts the lane-job key `lanes_first` on the repeat's dev arms
++  (off and on, every kept night; a routed arm's MuJoCo part inherits it). `stage/lanes.py`: such a job marks itself in
++  `fleet/first-waiting.json` while it has cells and no free lane (`why` lanes) or no L2-on slot (`why` l2cap); every
++  other scored arm (dev, guard, held-out) of its backend then leaves freed lanes to it (an L2-on arm also freed L2-on
++  slots; an L2-off arm is not held back by an L2-cap wait), and starts no tail duplicate meanwhile.
++- **Order:** a night's rehearsal (JH_REHEARSAL_FIRST; the repeat yields to it like any scored arm and keeps its own
++  mark fresh meanwhile, so the candidates' arms wait too) > the champion repeat > the candidates' scored arms > a
++  speculative arm (D64; it waits for every marked job, the repeat included). Days and nights never yield to it.
++  **Bound:** an arm leaves a free lane at most YIELD_MAX_S = 90 s (after a rehearsal's own 90 s at most), so nothing
++  starves if the repeat cannot use the lane. **No preemption:** a running cell always runs to its end.
++  **Scope:** a scripts/rehearse.py rehearsal orders only its own jobs (its marks carry its tag); the reference arm on
++  its booked lanes neither marks nor yields.
++- **Absent key = lineage 9 byte for byte:** lineage 9's exam digest acde8da4dc8fe2ab and check-ready PASS from the
++  branch (`scripts/push_digest.py`); lineage 9's bundle content id c29d50327 from the branch = from main e99ceb6e (no
++  bundled file changed); specs, lane scripts and job ids unchanged (the key is a job key, never in a spec; test
++  `stage/tests/test_lanes_first.py`); no lineage exam on main has the key. The one runtime difference without the key:
++  an arm with a free lane checks that `fleet/first-waiting.json` exists (absent: nothing read).
++- **Simulation** (`lineages/lineage-10/repeat-first-tools/sim.py`: the real JobRun dispatch on lineage 9 gen 1's shape:
++  80 lanes, L2-on cap 44, three candidates' dev arms from +0/+33/+83 min, 2 nights x (559 off + 140 on) each, the repeat
++  from +22 min (2 x (559 + 108)), a night's rehearsal of 240 cells, recorded episode times): the repeat finishes at
++  **185 min without the key (163 min after its start), 96 min with it (74 min)**; the candidates at 220/250/269 min
++  without, 246/257/270 with; the night 35.5 vs 34.0 min; the generation's end 269 vs 270.5 min.
++- **Tests:** `stage/tests/test_lanes_first.py` (20: order, bound, L2-on slots, rehearsal ahead, speculative last, no
++  preemption, no duplicate, key absent, scope, reference arm, round plumbing, CLI, a small simulation),
++  `pack/test/repeat-lanes.test.ts` (4: only the repeat's eval call carries `--lanes-first`); stage suite 491 OK; pack
++  repeat/gate/guard/pairing/speed/pack 32 OK.
++- **Merge:** next on main after P2 (l10-narrow, l10-cell-bundle, l10-paused-boot are on main already); merges cleanly on
++  main e99ceb6e. Scratch merges of origin/l10-paused-boot 60e70b0 and origin/l10-refarm-lanes f8cad2b into the branch
++  (not pushed): their conflicts (pack/pack.ts, guardrepeat.test.ts; stage/lanes.py's cell-bundle hunks) are the
++  squash-merge duplicates only; resolved to the branch side, every file equals the branch (both are already on main).
++  Do not merge those two branch tips again.
++- **What the D105 gate does if the repeat is unfinished (facts; NOT changed by this branch):** see
++  `/data/jane-hegemon/era2/freeze-l10.md` "jh-repeat-first". In short: the candidate's dev evaluate waits for the
++  repeat without its own bound (the eval's last-resort cap JH_ROUND_CAP_S = 36 h); a failed or missing repeat makes
++  every candidate fail ("not measured: no selection"), the champion is retained and the plateau streak counts it; a
++  partial repeat gates on its valid cells only (no 90 % rule); after a pack restart a candidate whose dev arm is
++  already cached is judged with NO D105 gate (the gate needs `lastRunDir`, set only by evaluate). Hegemon decides.
++- **A later dry run must cover** (dry3 runs without this): a generation >= 1 with `lanes: "first"` in the exam, on
++  shared lanes with candidates' dev arms: the `champion-repeat finished` event before every candidate's dev
++  `arm-complete`; `lanes-waiting` events with reason "champion repeat first" on candidate arms; an L2-on slot handed
++  to the repeat at the cap; the night rehearsals' timing unchanged; and a pack restart after one candidate's dev arm
++  is cached (the gate hole above).
++
+ ## The order on the night
+ 
+ Rewritten by era2-freeze-l10 (Nov 24, ~11:10Z), line by line what happens; the working log with every result is
+@@ -263,10 +318,11 @@
+    driver (it caches the module): without it the boundary would rotate with the old code (no cuts after graduation).
+ 3. **P2, right after P1:** `l10-narrow`, `l10-cell-bundle`, `l10-paused-boot` (code only, key-gated), the reference
+    arm in its own unit (lineage 10+), the night box's /usr sync fix, the kit's last sealed-id mentions, a test fix.
++   Then `l10-repeat-first` (code only, key-gated: the champion repeat first among scored arms, D105 section above).
+    After P1 lineage 9 reads none of it (lanes pinned 1ba3aae, final pinned, no night/ file, no runtime-key input).
+ 4. **The cut-off** (Hegemon: lineage 9's generation-1 nights have ended): tasks READY on main then are the exam's.
+    **P3:** `l10-veil-scrub` + the folded `boundary.patch` (vlm cells + narrow night order + D110's frozen veil hunks)
+-   + the final `pack/exams/lineage-10.json` and rule (rebuilt: `era2.py plan --step 2 --allow-short` from that main,
++   + the final `pack/exams/lineage-10.json` and rule (rebuilt, with `champion_repeat.lanes: "first"` by hand beside the D105 gate: `era2.py plan --step 2 --allow-short` from that main,
+    B's D111 table, the keys that passed their proofs) + `FREEZE.md`.
+ 5. **Lineage 9's verdict at generation 1, then its final if promoted** (pinned bundle). Nothing to do.
+ 6. **The driver's boundary** (no human step): 3b applies `boundary.patch` and commits it; 4 graduates into the

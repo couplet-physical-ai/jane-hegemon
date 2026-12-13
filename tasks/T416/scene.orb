@@ -1,0 +1,299 @@
+# T416 bakery pickup rack: a maple packing counter in front of the bimanual OpenYAM bench (../../orb/anvil-openyam,
+# never re-authored) with the tied pastry box on the right and a low pickup rack of two kraft-lined spots on the left;
+# in v:taken a flattened paper bag lies in spot 1.
+#
+#   python3 -m tasks.kit.build T416        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "bakery" {
+  floor = [8, 6] m
+  color = "#9b8f7e"
+}
+
+# Bakery packing counter (top 0.76): a flour-dusted maple butcher block on a stainless base; a roll of kraft
+# paper and a twine cone on the right, a low pickup rack of two kraft-lined spots on the left with chalk numbers.
+part "packing_counter" {
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "box" { size = [0.6, 1.4, 0.04] m at = [0.62, 0.05, 0.74] m color = "#c8a274" }   # maple butcher block
+  collision "box" { size = [0.6, 1.4, 0.04] m at = [0.62, 0.05, 0.74] m }
+  visual "box" { size = [0.58, 0.004, 0.0006] m at = [0.62, -0.62, 0.7603] m color = "#b88f60" }   # board seams
+  visual "box" { size = [0.58, 0.004, 0.0006] m at = [0.62, -0.47, 0.7603] m color = "#b88f60" }   # board seams
+  visual "box" { size = [0.58, 0.004, 0.0006] m at = [0.62, -0.32, 0.7603] m color = "#b88f60" }   # board seams
+  visual "box" { size = [0.58, 0.004, 0.0006] m at = [0.62, -0.17, 0.7603] m color = "#b88f60" }   # board seams
+  visual "box" { size = [0.58, 0.004, 0.0006] m at = [0.62, -0.02, 0.7603] m color = "#b88f60" }   # board seams
+  visual "box" { size = [0.58, 0.004, 0.0006] m at = [0.62, 0.13, 0.7603] m color = "#b88f60" }   # board seams
+  visual "box" { size = [0.58, 0.004, 0.0006] m at = [0.62, 0.28, 0.7603] m color = "#b88f60" }   # board seams
+  visual "box" { size = [0.58, 0.004, 0.0006] m at = [0.62, 0.43, 0.7603] m color = "#b88f60" }   # board seams
+  visual "box" { size = [0.58, 0.004, 0.0006] m at = [0.62, 0.58, 0.7603] m color = "#b88f60" }   # board seams
+  visual "box" { size = [0.16, 0.1, 0.0005] m at = [0.52, -0.12, 0.7608] m rpy = [0, 0, 0] deg color = "#ece6da" }   # flour dust
+  visual "box" { size = [0.1, 0.07, 0.0005] m at = [0.6, 0.06, 0.7608] m rpy = [0, 0, 17] deg color = "#ece6da" }   # flour dust
+  visual "box" { size = [0.08, 0.05, 0.0005] m at = [0.44, 0.16, 0.7608] m rpy = [0, 0, 34] deg color = "#ece6da" }   # flour dust
+  visual "box" { size = [0.12, 0.08, 0.0005] m at = [0.7, -0.3, 0.7608] m rpy = [0, 0, 51] deg color = "#ece6da" }   # flour dust
+  visual "box" { size = [0.003, 0.2, 0.0005] m at = [0.4, -0.2, 0.7609] m rpy = [0, 0, 25] deg color = "#a07848" }   # knife score
+  visual "box" { size = [0.04, 0.04, 0.72] m at = [0.34, -0.62, 0.36] m color = "#a9adb0" }   # stainless leg
+  collision "box" { size = [0.04, 0.04, 0.72] m at = [0.34, -0.62, 0.36] m }
+  visual "box" { size = [0.04, 0.04, 0.72] m at = [0.34, 0.72, 0.36] m color = "#a9adb0" }   # stainless leg
+  collision "box" { size = [0.04, 0.04, 0.72] m at = [0.34, 0.72, 0.36] m }
+  visual "box" { size = [0.04, 0.04, 0.72] m at = [0.9, -0.62, 0.36] m color = "#a9adb0" }   # stainless leg
+  collision "box" { size = [0.04, 0.04, 0.72] m at = [0.9, -0.62, 0.36] m }
+  visual "box" { size = [0.04, 0.04, 0.72] m at = [0.9, 0.72, 0.36] m color = "#a9adb0" }   # stainless leg
+  collision "box" { size = [0.04, 0.04, 0.72] m at = [0.9, 0.72, 0.36] m }
+  visual "box" { size = [0.56, 1.3, 0.03] m at = [0.63, 0.05, 0.18] m color = "#a9adb0" }   # undershelf
+  visual "box" { size = [0.16, 0.26, 0.1] m at = [0.5, -0.45, 0.245] m color = "#e8e2d4" }   # flour sacks on the undershelf
+  visual "box" { size = [0.16, 0.26, 0.1] m at = [0.5, -0.15, 0.245] m color = "#e8e2d4" }   # flour sacks on the undershelf
+  visual "box" { size = [0.16, 0.26, 0.1] m at = [0.5, 0.15, 0.245] m color = "#e8e2d4" }   # flour sacks on the undershelf
+  visual "box" { size = [0.16, 0.26, 0.1] m at = [0.5, 0.45, 0.245] m color = "#e8e2d4" }   # flour sacks on the undershelf
+  visual "box" { size = [0.2, 0.29, 0.004] m at = [0.36, 0.365, 0.762] m color = "#8a6b45" }   # rack deck (oak board)
+  collision "box" { size = [0.2, 0.29, 0.004] m at = [0.36, 0.365, 0.762] m }
+  visual "box" { size = [0.2, 0.004, 0.03] m at = [0.36, 0.225, 0.779] m color = "#3a3d40" }   # wire divider
+  collision "box" { size = [0.2, 0.004, 0.03] m at = [0.36, 0.225, 0.779] m }
+  visual "box" { size = [0.2, 0.004, 0.03] m at = [0.36, 0.365, 0.779] m color = "#3a3d40" }   # wire divider
+  collision "box" { size = [0.2, 0.004, 0.03] m at = [0.36, 0.365, 0.779] m }
+  visual "box" { size = [0.2, 0.004, 0.03] m at = [0.36, 0.505, 0.779] m color = "#3a3d40" }   # wire divider
+  collision "box" { size = [0.2, 0.004, 0.03] m at = [0.36, 0.505, 0.779] m }
+  visual "box" { size = [0.004, 0.29, 0.03] m at = [0.467, 0.365, 0.779] m color = "#3a3d40" }   # back rail
+  collision "box" { size = [0.004, 0.29, 0.03] m at = [0.467, 0.365, 0.779] m }
+  visual "box" { size = [0.17, 0.125, 0.0005] m at = [0.36, 0.295, 0.7643] m color = "#c49a6c" }   # kraft liner
+  visual "box" { size = [0.17, 0.125, 0.0005] m at = [0.36, 0.435, 0.7643] m color = "#c49a6c" }   # kraft liner
+  visual "box" { size = [0.0006, 0.05, 0.022] m at = [0.2597, 0.3, 0.776] m color = "#2b2b2b" }   # chalk tag 1
+  visual "box" { size = [0.0004, 0.008, 0.014] m at = [0.2593, 0.3, 0.776] m color = "#e9e6dd" }
+  visual "box" { size = [0.0006, 0.05, 0.022] m at = [0.2597, 0.43, 0.776] m color = "#2b2b2b" }   # chalk tag 2
+  visual "box" { size = [0.0004, 0.008, 0.014] m at = [0.2593, 0.43, 0.776] m color = "#e9e6dd" }
+  visual "cylinder" { radius = 0.05 m length = 0.3 m at = [0.72, -0.42, 0.81] m rpy = [90, 0, 0] deg color = "#c49a6c" }   # kraft paper roll
+  visual "cylinder" { radius = 0.03 m length = 0.08 m at = [0.66, -0.2, 0.8] m color = "#e9dcc6" }   # twine cone
+  visual "box" { size = [0.1, 0.07, 0.0006] m at = [0.64, 0.12, 0.7612] m rpy = [0, 0, -12] deg color = "#f4f2ea" }   # order slip
+  visual "box" { size = [0.07, 0.003, 0.0004] m at = [0.64, 0.135, 0.7616] m rpy = [0, 0, -12] deg color = "#3a3a3a" }
+  visual "box" { size = [0.07, 0.003, 0.0004] m at = [0.64, 0.123, 0.7616] m rpy = [0, 0, -12] deg color = "#3a3a3a" }
+  visual "box" { size = [0.07, 0.003, 0.0004] m at = [0.64, 0.111, 0.7616] m rpy = [0, 0, -12] deg color = "#3a3a3a" }
+  visual "box" { size = [0.07, 0.003, 0.0004] m at = [0.64, 0.099, 0.7616] m rpy = [0, 0, -12] deg color = "#3a3a3a" }
+  visual "box" { size = [0.2, 0.14, 0.006] m at = [0.78, 0.3, 0.763] m color = "#9aa0a4" }   # sheet pan
+  visual "cylinder" { radius = 0.03 m length = 0.07 m at = [0.74, 0.3, 0.795] m rpy = [90, 0, 0] deg color = "#b8742f" }   # cooling croissant
+  visual "cylinder" { radius = 0.03 m length = 0.07 m at = [0.78, 0.3, 0.795] m rpy = [90, 0, 0] deg color = "#b8742f" }   # cooling croissant
+  visual "cylinder" { radius = 0.03 m length = 0.07 m at = [0.82, 0.3, 0.795] m rpy = [90, 0, 0] deg color = "#b8742f" }   # cooling croissant
+}
+
+# The order: a small white pastry box (two eclairs, window lid, tied with baker's twine), 140 x 78 x 55 mm, 0.18 kg.
+part "pastry_box" {
+  mass = 0.18 kg  com = [0, 0, 0] m  inertia = [0.000137, 0.000339, 0.000385, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "box" { size = [0.14, 0.078, 0.055] m at = [0, 0, 0] m color = "#f6f4ef" }
+  visual "box" { size = [0.077, 0.0468, 0.0006] m at = [0, 0, 0.0278] m color = "#e7eef0" }   # window film
+  visual "box" { size = [0.07, 0.039, 0.0004] m at = [0, 0, 0.0281] m color = "#c08a4a" }   # eclairs through the window
+  visual "box" { size = [0.1406, 0.002, 0.0556] m at = [0, 0.012, 0] m color = "#d9c8a8" }   # baker's twine
+  visual "box" { size = [0.002, 0.0786, 0.0556] m at = [0.02, 0, 0] m color = "#d9c8a8" }
+  visual "box" { size = [0.05, 0.03, 0.0006] m at = [-0.04, -0.02, 0.0284] m color = "#fbf3d9" }   # order sticker
+  collision "box" { size = [0.14, 0.078, 0.055] m at = [0, 0, 0] m }
+}
+
+# A flattened kraft paper bag someone left lying in spot 1 (only in v:taken), 140 x 100 x 20 mm folded, 0.06 kg.
+part "paper_bag" {
+  mass = 0.05 kg  com = [0, 0, 0] m  inertia = [0.000043, 0.000083, 0.000123, 0, 0, 0] kg*m2
+  mu_static = 0.6  mu_dynamic = 0.5  restitution = 0.05
+  visual "box" { size = [0.14, 0.1, 0.02] m at = [0, 0, 0] m color = "#b98d5a" }
+  visual "box" { size = [0.126, 0.003, 0.0005] m at = [0, 0.03, 0.0103] m color = "#a27646" }   # fold
+  visual "box" { size = [0.04, 0.04, 0.0005] m at = [0.03, -0.02, 0.0103] m color = "#7a4b2a" }   # printed logo
+  collision "box" { size = [0.14, 0.1, 0.02] m at = [0, 0, 0] m }
+}
+
+# Bakery back room around the bench: a deck oven with a glowing window, a rolling rack of cooling loaves, a
+# proofing cabinet, a flour bin, a doorway to the shop front with its window light.
+part "bakery" {
+  visual "box" { size = [0.03, 6, 3] m at = [2, 0, 1.5] m color = "#e6dccb" }   # wall (painted brick)
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.8, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.5, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.8, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.5, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.8, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.5, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.8, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.5, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.8, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.5, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.8, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.5, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.2, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.9, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.2, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.9, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.2, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.9, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.2, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.9, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.2, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.9, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -2.2, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.9, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.6, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.3, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.6, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.3, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.6, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.3, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.6, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.3, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.6, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.3, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.6, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1.3, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.7, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.7, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.7, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.7, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.7, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -1, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.7, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.4, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.1, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.4, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.1, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.4, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.1, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.4, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.1, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.4, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.1, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.4, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, -0.1, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.2, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.5, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.2, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.5, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.2, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.5, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.2, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.5, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.2, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.5, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.2, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.5, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.8, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.1, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.8, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.1, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.8, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.1, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.8, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.1, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.8, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.1, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 0.8, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.1, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.4, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.7, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.4, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.7, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.4, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.7, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.4, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.7, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.4, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.7, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.4, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 1.7, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.3, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.3, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.3, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.3, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.3, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.3, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.6, 0.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.9, 0.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.6, 0.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.9, 0.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.6, 1.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.9, 1.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.6, 1.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.9, 1.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.6, 2.08] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.9, 2.33] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.6, 2.58] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.002, 0.23, 0.005] m at = [1.984, 2.9, 2.83] m color = "#cfc3ae" }   # brick joints
+  visual "box" { size = [0.9, 1.3, 1.6] m at = [1.5, -1.3, 0.8] m color = "#5f656b" }   # deck oven
+  visual "box" { size = [0.005, 0.9, 0.18] m at = [1.048, -1.3, 0.75] m color = "#e08a3a" }   # oven window glow
+  visual "box" { size = [0.005, 0.9, 0.18] m at = [1.048, -1.3, 1.15] m color = "#d27a30" }   # oven window glow (upper deck)
+  visual "box" { size = [0.55, 0.65, 1.75] m at = [1.4, 0.4, 0.875] m color = "#b9bdc1" }   # rolling cooling rack
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.18, 0.25] m rpy = [0, 90, 0] deg color = "#a8642a" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.33, 0.25] m rpy = [0, 90, 0] deg color = "#c08040" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.48, 0.25] m rpy = [0, 90, 0] deg color = "#8f5422" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.63, 0.25] m rpy = [0, 90, 0] deg color = "#a8642a" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.18, 0.52] m rpy = [0, 90, 0] deg color = "#c08040" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.33, 0.52] m rpy = [0, 90, 0] deg color = "#8f5422" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.48, 0.52] m rpy = [0, 90, 0] deg color = "#a8642a" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.63, 0.52] m rpy = [0, 90, 0] deg color = "#c08040" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.18, 0.79] m rpy = [0, 90, 0] deg color = "#8f5422" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.33, 0.79] m rpy = [0, 90, 0] deg color = "#a8642a" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.48, 0.79] m rpy = [0, 90, 0] deg color = "#c08040" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.63, 0.79] m rpy = [0, 90, 0] deg color = "#8f5422" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.18, 1.06] m rpy = [0, 90, 0] deg color = "#a8642a" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.33, 1.06] m rpy = [0, 90, 0] deg color = "#c08040" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.48, 1.06] m rpy = [0, 90, 0] deg color = "#8f5422" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.63, 1.06] m rpy = [0, 90, 0] deg color = "#a8642a" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.18, 1.33] m rpy = [0, 90, 0] deg color = "#c08040" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.33, 1.33] m rpy = [0, 90, 0] deg color = "#8f5422" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.48, 1.33] m rpy = [0, 90, 0] deg color = "#a8642a" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.63, 1.33] m rpy = [0, 90, 0] deg color = "#c08040" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.18, 1.6] m rpy = [0, 90, 0] deg color = "#8f5422" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.33, 1.6] m rpy = [0, 90, 0] deg color = "#a8642a" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.48, 1.6] m rpy = [0, 90, 0] deg color = "#c08040" }   # loaves
+  visual "cylinder" { radius = 0.05 m length = 0.28 m at = [1.4, 0.63, 1.6] m rpy = [0, 90, 0] deg color = "#8f5422" }   # loaves
+  visual "box" { size = [0.7, 0.8, 1.9] m at = [1.55, 1.5, 0.95] m color = "#d8dbde" }   # proofing cabinet
+  visual "box" { size = [0.004, 0.5, 0.8] m at = [1.198, 1.5, 1.2] m color = "#c9d6dc" }   # proofer glass door
+  visual "box" { size = [0.5, 0.5, 0.75] m at = [0.9, 2.3, 0.375] m color = "#e9e6dd" }   # flour bin
+  visual "box" { size = [0.04, 1, 2.2] m at = [1.97, 2.5, 1.1] m color = "#f4efe4" }   # doorway to the shop (lit)
+  visual "box" { size = [4, 4, 0.002] m at = [0.5, 0, 0.001] m color = "#9b8f7e" }   # quarry tile floor
+  visual "box" { size = [4, 0.006, 0.0006] m at = [0.5, -2, 0.0023] m color = "#7f7465" }   # tile grout
+  visual "box" { size = [4, 0.006, 0.0006] m at = [0.5, -1.5, 0.0023] m color = "#7f7465" }   # tile grout
+  visual "box" { size = [4, 0.006, 0.0006] m at = [0.5, -1, 0.0023] m color = "#7f7465" }   # tile grout
+  visual "box" { size = [4, 0.006, 0.0006] m at = [0.5, -0.5, 0.0023] m color = "#7f7465" }   # tile grout
+  visual "box" { size = [4, 0.006, 0.0006] m at = [0.5, 0, 0.0023] m color = "#7f7465" }   # tile grout
+  visual "box" { size = [4, 0.006, 0.0006] m at = [0.5, 0.5, 0.0023] m color = "#7f7465" }   # tile grout
+  visual "box" { size = [4, 0.006, 0.0006] m at = [0.5, 1, 0.0023] m color = "#7f7465" }   # tile grout
+  visual "box" { size = [4, 0.006, 0.0006] m at = [0.5, 1.5, 0.0023] m color = "#7f7465" }   # tile grout
+  visual "box" { size = [4, 0.006, 0.0006] m at = [0.5, 2, 0.0023] m color = "#7f7465" }   # tile grout
+  visual "box" { size = [1.2, 1.6, 0.0012] m at = [0.7, -0.6, 0.0026] m color = "#d9d2c3" }   # flour on the floor
+}
+
+fn t416_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.packing_counter, id = "packing_counter", at = [0, 0, 0] m, body = "static"),
+    instance(part.bakery, id = "bakery", at = [0, 0, 0] m, body = "static"),
+    instance(part.pastry_box, id = "pastry_box", at = [0.47, 0.02, 0.7875] m, body = "dynamic"),
+    instance(part.paper_bag, id = "paper_bag", at = [0.36, 0.295, 0.7745] m, body = "dynamic"),
+    label = "bakery back room: pickup rack",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T416 bakery back room"
+  value  = t416_scene()
+}
+
+# Bakery back room: warm 2700 K enamel pendants over the counter (pools of light, dark between them), daylight
+# spilling through the doorway from the shop front on the left, the deck oven's orange window glow behind.
+light "pendant_a" { kind = "disk"  at = [0.55, -0.35, 1.75] m  radius = 0.12 m  lumens = 1500  cct = 2700  cone_deg = 70  cone_softness = 0.4 }
+light "pendant_b" { kind = "disk"  at = [0.55, 0.55, 1.75] m  radius = 0.12 m  lumens = 1500  cct = 2700  cone_deg = 70  cone_softness = 0.4 }
+light "doorway" { kind = "rect"  at = [1.9, 2.5, 1.2] m  size = [1, 2] m  lumens = 2600  cct = 6000  aim_rpy_deg = [0, -90, 0] }
+light "oven_glow" { kind = "rect"  at = [1.04, -1.3, 0.95] m  size = [0.9, 0.5] m  lumens = 500  cct = 1900  aim_rpy_deg = [0, -90, 0] }
+light "ambient" { kind = "dome"  intensity = 0.08  cct = 4000 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}

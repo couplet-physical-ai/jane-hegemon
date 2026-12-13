@@ -1,0 +1,61 @@
+{
+ "doc": "Per-scene apparatus rate for the TIMED-OUT split (stage/wallcap.py; exam key episode_wall): each row = the worst apparatus wall s per sim s of that scene over finished full-box 480/64 episodes x 1.25 (stage/wallrates.py). A scene without a row uses the global R_APP and the classification says 'rate: global'. Set before a lineage.",
+ "margin": 1.25,
+ "global_r_app": 30.37,
+ "rates": {
+  "T932": {
+   "r_app": 24.23,
+   "worst_rate": 19.38,
+   "worst_run": "T932-nominal-hard-s940124_h480mixb",
+   "n": 2,
+   "sources": [
+    "jh-l12-cost: the 24 runs of the 4 full 6-lane 480/64 batches B1 B3 B5 B9 (set-2 g7.8xlarge, lab 0c3f528)"
+   ]
+  },
+  "T937": {
+   "r_app": 26.34,
+   "worst_rate": 21.068,
+   "worst_run": "T937-nominal-reg-s940103_h480mixb",
+   "n": 2,
+   "sources": [
+    "jh-l12-cost: the 24 runs of the 4 full 6-lane 480/64 batches B1 B3 B5 B9 (set-2 g7.8xlarge, lab 0c3f528)"
+   ]
+  },
+  "T953": {
+   "r_app": 30.37,
+   "worst_rate": 24.293,
+   "worst_run": "T953-nominal-hard-s940120_h480mix",
+   "n": 2,
+   "sources": [
+    "jh-l12-cost: the 24 runs of the 4 full 6-lane 480/64 batches B1 B3 B5 B9 (set-2 g7.8xlarge, lab 0c3f528)"
+   ]
+  },
+  "T965": {
+   "r_app": 25.06,
+   "worst_rate": 20.041,
+   "worst_run": "T965-nominal-reg-s940100_h480mixb",
+   "n": 2,
+   "sources": [
+    "jh-l12-cost: the 24 runs of the 4 full 6-lane 480/64 batches B1 B3 B5 B9 (set-2 g7.8xlarge, lab 0c3f528)"
+   ]
+  },
+  "T984": {
+   "r_app": 27.29,
+   "worst_rate": 21.825,
+   "worst_run": "T984-nominal-hard-s940120_h480x6a_2",
+   "n": 14,
+   "sources": [
+    "jh-l12-cost: the 24 runs of the 4 full 6-lane 480/64 batches B1 B3 B5 B9 (set-2 g7.8xlarge, lab 0c3f528)"
+   ]
+  },
+  "T994": {
+   "r_app": 19.55,
+   "worst_rate": 15.635,
+   "worst_run": "T994-v_moved-reg-s940100_h480mixb",
+   "n": 2,
+   "sources": [
+    "jh-l12-cost: the 24 runs of the 4 full 6-lane 480/64 batches B1 B3 B5 B9 (set-2 g7.8xlarge, lab 0c3f528)"
+   ]
+  }
+ }
+}

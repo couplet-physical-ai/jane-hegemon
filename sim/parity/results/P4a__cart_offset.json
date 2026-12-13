@@ -1,0 +1,444 @@
+{
+ "condition": "cart_offset",
+ "n": 20,
+ "isaac": {
+  "success": 0.7,
+  "strict": 0.5
+ },
+ "mujoco": {
+  "success": 0.7,
+  "strict": 0.7
+ },
+ "agree": 0.7,
+ "discordant": 6,
+ "traj_mm_p50": 6.7,
+ "pass": false,
+ "detail": {
+  "status": "fail",
+  "rule": "agree >= 0.85 and |success diff| <= 0.10 over n >= 20",
+  "success_diff": 0.0,
+  "both_succeed": 11,
+  "both_fail": 3,
+  "isaac_only": 3,
+  "mujoco_only": 3,
+  "strict_agree": 0.5,
+  "ball_final_mm_p50": 13.5,
+  "traj_n": 11,
+  "wall_s_p50": {
+   "isaac": 370.4,
+   "mujoco": 100.9
+  },
+  "seeds": [
+   962000,
+   962001,
+   962002,
+   962003,
+   962004,
+   962005,
+   962006,
+   962007,
+   962008,
+   962009,
+   962010,
+   962011,
+   962012,
+   962013,
+   962014,
+   962015,
+   962016,
+   962017,
+   962018,
+   962019
+  ],
+  "isaac_run": "/data/jane-hegemon/mj/runs/isaac",
+  "mujoco_run": "/data/jane-hegemon/mj/runs/mujoco",
+  "scene_sha256": "4ef1f048297e1a88fb822ae4eee624bf374ff874404518f6aa472d80989596dc",
+  "lab_commit": "cb81121",
+  "per_seed": [
+   {
+    "seed": 962000,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 6.7,
+    "ball_final_mm": 6.8,
+    "sim_s": [
+     12.67,
+     14.77
+    ]
+   },
+   {
+    "seed": 962001,
+    "isaac": [
+     false,
+     false,
+     "pushed_not_lifted"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 325.1,
+    "sim_s": [
+     1.5,
+     11.37
+    ]
+   },
+   {
+    "seed": 962002,
+    "isaac": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 10.5,
+    "sim_s": [
+     0.5,
+     0.5
+    ]
+   },
+   {
+    "seed": 962003,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 279.9,
+    "sim_s": [
+     14.13,
+     11.1
+    ]
+   },
+   {
+    "seed": 962004,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 5.2,
+    "ball_final_mm": 1.7,
+    "sim_s": [
+     12.8,
+     17.0
+    ]
+   },
+   {
+    "seed": 962005,
+    "isaac": [
+     true,
+     false,
+     "station_disturbed"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 7.7,
+    "ball_final_mm": 9.7,
+    "sim_s": [
+     13.67,
+     12.03
+    ]
+   },
+   {
+    "seed": 962006,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 5.2,
+    "ball_final_mm": 1.8,
+    "sim_s": [
+     13.37,
+     12.57
+    ]
+   },
+   {
+    "seed": 962007,
+    "isaac": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "robot_verify_miss"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 302.7,
+    "sim_s": [
+     0.5,
+     16.33
+    ]
+   },
+   {
+    "seed": 962008,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 331.6,
+    "sim_s": [
+     13.17,
+     0.5
+    ]
+   },
+   {
+    "seed": 962009,
+    "isaac": [
+     true,
+     false,
+     "station_disturbed"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 5.2,
+    "ball_final_mm": 14.9,
+    "sim_s": [
+     12.93,
+     11.73
+    ]
+   },
+   {
+    "seed": 962010,
+    "isaac": [
+     false,
+     false,
+     "dropped_back_in_dish"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "dropped_back_in_dish"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 46.6,
+    "sim_s": [
+     9.77,
+     34.9
+    ]
+   },
+   {
+    "seed": 962011,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 3.4,
+    "ball_final_mm": 4.3,
+    "sim_s": [
+     14.23,
+     13.83
+    ]
+   },
+   {
+    "seed": 962012,
+    "isaac": [
+     true,
+     false,
+     "station_disturbed"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 13.5,
+    "ball_final_mm": 22.8,
+    "sim_s": [
+     11.3,
+     12.4
+    ]
+   },
+   {
+    "seed": 962013,
+    "isaac": [
+     false,
+     false,
+     "pushed_not_lifted"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "robot_verify_miss"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 297.1,
+    "sim_s": [
+     16.63,
+     12.8
+    ]
+   },
+   {
+    "seed": 962014,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 13.5,
+    "ball_final_mm": 6.8,
+    "sim_s": [
+     14.73,
+     12.03
+    ]
+   },
+   {
+    "seed": 962015,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 8.4,
+    "ball_final_mm": 14.4,
+    "sim_s": [
+     13.77,
+     12.33
+    ]
+   },
+   {
+    "seed": 962016,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 3.2,
+    "ball_final_mm": 6.9,
+    "sim_s": [
+     10.93,
+     10.67
+    ]
+   },
+   {
+    "seed": 962017,
+    "isaac": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 0.7,
+    "sim_s": [
+     2.97,
+     2.73
+    ]
+   },
+   {
+    "seed": 962018,
+    "isaac": [
+     true,
+     true,
+     "success"
+    ],
+    "mujoco": [
+     false,
+     false,
+     "no_contact"
+    ],
+    "traj_mm": null,
+    "ball_final_mm": 307.5,
+    "sim_s": [
+     12.07,
+     0.5
+    ]
+   },
+   {
+    "seed": 962019,
+    "isaac": [
+     true,
+     false,
+     "station_disturbed"
+    ],
+    "mujoco": [
+     true,
+     true,
+     "success"
+    ],
+    "traj_mm": 8.0,
+    "ball_final_mm": 12.6,
+    "sim_s": [
+     11.57,
+     11.3
+    ]
+   }
+  ],
+  "invalid": {
+   "isaac": [],
+   "mujoco": []
+  }
+ }
+}

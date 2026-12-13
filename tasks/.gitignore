@@ -1,0 +1,7 @@
+# Orb build outputs: rebuilt from scene.orb by `python3 -m tasks.kit.build <TID>` (scene hashes in task.json);
+# the box needs only the committed isaac/setting.usda.
+*/build/
+*/.orb/
+*/orb.state.json
+# tasks.kit.dressing: the box links its asset mirror here (task.json dressing_local); never committed
+*/isaac/dressing

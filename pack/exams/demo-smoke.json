@@ -1,0 +1,15 @@
+{
+ "_doc": "Single-machine demo exam (scripts/demo.py --preset smoke; CI): P4a on the MuJoCo twin (CPU), one depth-only condition, one rep. A plumbing demo of the whole loop, not a measurement. Seeds measured to plan fast on CPU (docs/quickstart-demo.md).",
+ "task": "P4a",
+ "backend": "mujoco",
+ "conditions": ["nominal"],
+ "profiles": ["reg"],
+ "guard_profiles": ["reg"],
+ "reps": 1,
+ "dev_on_reps": [0],
+ "seeds": {"train": [940104], "dev_base": 960010, "guard_base": 961011},
+ "lab_commit": "demo",
+ "heldout_tokens_file": "",
+ "escalation_triggers": ["repeat_family"],
+ "night": {"cap_min": 5, "hard_cap": true}
+}

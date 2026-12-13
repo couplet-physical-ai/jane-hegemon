@@ -1,0 +1,52 @@
+{
+ "_doc": "Public stand-in for the lineage-2 exam (pack/exams/lineage-2.json), which is withheld from the public release. Tests only (ci/withheld.py exam_path): the lineage-1 stand-in's task, conditions and profiles with the D26 per-cell seed scheme (seed = the split's base + a per-cell offset, stride 20) and two nights; no first-time block, no lineage-3+ keys, no held-out material.",
+ "task": "P4a",
+ "backend": "isaac",
+ "conditions": [
+  "nominal",
+  "v1:nudge_ball",
+  "v1:nudge_boat",
+  "v1:pose_far",
+  "v1:distractors_near",
+  "v1:light_change",
+  "v1:camera_noise",
+  "v1:camera_dropout",
+  "v1:different_ball",
+  "v1:friction_low",
+  "v1:cart_offset",
+  "v1:obstacle_mid_reach",
+  "v2:camera_dropouts",
+  "v2:cart_parked_badly",
+  "v2:hand_block_path",
+  "v2:hand_steal_relocate",
+  "v2:light_flicker",
+  "v2:missing_object",
+  "v2:pose_far",
+  "v2:stall_long",
+  "v2:stall_short"
+ ],
+ "profiles": [
+  "reg",
+  "hard"
+ ],
+ "guard_profiles": [
+  "reg"
+ ],
+ "reps": 4,
+ "seeds": {
+  "train_base": 940100,
+  "train_reps": 2,
+  "dev_base": 960000,
+  "guard_base": 961000
+ },
+ "dev_on_reps": [
+  0
+ ],
+ "lab_commit": "cb81121",
+ "heldout_tokens_file": "vault/digests/lineage-2.tokens.json",
+ "seed_scheme": {
+  "kind": "per-cell",
+  "stride": 20
+ },
+ "nights": 2
+}

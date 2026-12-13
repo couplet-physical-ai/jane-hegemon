@@ -1,0 +1,26 @@
+# Licensing of the paths that do not follow the repository's Apache-2.0 LICENSE alone (REUSE 3.x, https://reuse.software).
+# Everything not listed here is Apache-2.0 (LICENSE); NOTICE lists every piece of third-party material.
+version = 1
+
+[[annotations]]
+# OpenYAM arm and gripper meshes (orb/anvil-openyam/meshes/openyam/LICENSE)
+path = ["orb/anvil-openyam/meshes/openyam/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2025 i2rt robotics (MuJoCo Menagerie i2rt_yam)", "Anvil Robotics (anvil-gripper-hw)"]
+SPDX-License-Identifier = "MIT AND CERN-OHL-S-2.0"
+
+[[annotations]]
+# The prebuilt MuJoCo station (orb/lab-p4a/build/SOURCE.md): our scene and contact model, with the OpenYAM geometry
+# above embedded in its meshes
+path = ["orb/lab-p4a/build/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 Exowatt, Inc.", "2025 i2rt robotics (MuJoCo Menagerie i2rt_yam)",
+                          "Anvil Robotics (anvil-gripper-hw)"]
+SPDX-License-Identifier = "Apache-2.0 AND MIT AND CERN-OHL-S-2.0"
+
+[[annotations]]
+# The prebuilt lab props scene (chaos distractors): our own geometry
+path = ["orb/lab-props/build/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Exowatt, Inc."
+SPDX-License-Identifier = "Apache-2.0"

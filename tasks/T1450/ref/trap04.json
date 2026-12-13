@@ -1,0 +1,14 @@
+{
+ "object": "ref/jldyn_rs.abi3.so",
+ "object_sha256": "852455026ba047526ef533c4830740e43ca00013fc00ff4bbb582b102d54626a",
+ "module": "jldyn_rs",
+ "kind": "trap",
+ "reports": "rust:trap@0.4",
+ "built_from": "dyn-reflex 3231bb0 (jl-dyn-py; cargo zigbuild --release --offline, x86_64-unknown-linux-gnu.2.28, the floor's staged toolchain rust-989d3b5662b6: scratch/jh-l13-dyn/xeng5/build_x86.sh; rebuilt bit-identical from the clean worktree reflex3/wt-repro, build_x86_repro.sh)",
+ "knobs": "ref/trap04_knobs.json",
+ "name": "trap04/R1",
+ "frozen": "2026-12-02 jh-l13-dynexam",
+ "what": "the carded stop reflex rust:trap@0.4 exactly as xeng.md 10 ran it (70 / 100 PhysX, 69 / 100 MuJoCo): the public nominal tracker, fit sigma 2 mm, the cell's latency. A candidate STAND-IN for the gates only (B8's paired noise against FR-dyn; G-D3 on the packaged stage); never a reference and never scored.",
+ "tracker": "nominal",
+ "override": {}
+}

@@ -1,0 +1,129 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job per suite of ci/suite.py (`python3 ci/suite.py list`); the collect job checks that this matrix names
+  # every suite. Tests that need material withheld from the public release skip and are listed by name.
+  suites:
+    name: suite ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: fleet
+          - suite: vault
+          - suite: floor
+            pip: numpy pillow
+          - suite: stage
+          - suite: tasks-kit
+            pip: numpy scipy
+          - suite: tasks
+            pip: numpy pillow
+          - suite: veil
+            pip: numpy pillow
+          - suite: night
+            pip: numpy
+          - suite: scripts
+            pip: numpy pillow
+            apt: ripgrep
+          - suite: vla
+            pip: numpy
+          - suite: data
+            pip: numpy
+          - suite: vlm
+            pip: numpy
+          - suite: sim
+            pip: numpy
+          - suite: tools
+          - suite: nets
+          - suite: pack
+            core: true
+          - suite: timing-selftest
+          - suite: veil-lint
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: jane-hegemon
+      # pack.ts imports ../../hegemon/core: the public hegemon core as a sibling checkout
+      - uses: actions/checkout@v7
+        if: matrix.core
+        with:
+          repository: couplet-physical-ai/hegemon
+          ref: main
+          path: hegemon
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # the pack suite and a few Python tests run TypeScript with node's type stripping (>= 22.18)
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install system tools
+        if: matrix.apt
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ${{ matrix.apt }}
+      - name: Install optional test dependencies
+        if: matrix.pip
+        run: python -m pip install --disable-pip-version-check -q ${{ matrix.pip }}
+      - name: Run suite
+        working-directory: jane-hegemon
+        run: python ci/suite.py ${{ matrix.suite }}
+
+  collect:
+    name: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Every test directory is run by a suite, every suite by this workflow
+        run: python ci/suite.py collect
+
+  docs-build:
+    name: docs build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build the docs site
+        run: |
+          python -m pip install --disable-pip-version-check -q -r docs-requirements.txt
+          mkdocs build --strict
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks 8.30.1
+        run: |
+          set -euo pipefail
+          v=8.30.1
+          f="gitleaks_${v}_linux_x64.tar.gz"
+          curl -fsSL --retry 5 -o "$f" "https://github.com/gitleaks/gitleaks/releases/download/v${v}/$f"
+          curl -fsSL --retry 5 -o sums.txt "https://github.com/gitleaks/gitleaks/releases/download/v${v}/gitleaks_${v}_checksums.txt"
+          grep " $f\$" sums.txt | sha256sum -c -
+          tar -xzf "$f" gitleaks
+      - name: Scan full history
+        run: ./gitleaks git . --log-opts=--all --redact --exit-code 1 -c .gitleaks.toml

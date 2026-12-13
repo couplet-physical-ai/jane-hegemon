@@ -1,0 +1,201 @@
+# T405 staff canteen kitchen pass: a stainless pass shelf in front of the bimanual OpenYAM bench (../../orb/anvil-openyam,
+# never re-authored), heat lamps over it, the soup order on the right, the delivery tray (two cup rings) on the left; in
+# v:taken another order's iced drink already stands on ring 1.
+#
+#   python3 -m tasks.kit.build T405        (tasks/README.md)
+#
+# Frame: Z up, metres, floor z = 0; the bench's lift column at the origin, robot forward = +X, +Y the left arm's side.
+# Dynamic props are placed per shift by the layout (task.json); their part origins are their geometric centres.
+# NO LIMITS anywhere: nothing here has a joint.
+
+include "../../orb/anvil-openyam"
+
+site "canteen" {
+  floor = [8, 6] m
+  color = "#8f8b84"
+}
+
+# Stainless steel pass shelf (z 0.78) across the front of the bench, a ticket rail along its far edge,
+# heat-lamp bar overhead on the kitchen side, a lower shelf with stacked take-out boxes.
+part "pass_shelf" {
+  mu_static = 0.45  mu_dynamic = 0.38  restitution = 0.05
+  visual "box" { size = [0.5, 1.3, 0.03] m at = [0.55, 0.05, 0.765] m color = "#c3c6c8" }   # pass top
+  collision "box" { size = [0.5, 1.3, 0.03] m at = [0.55, 0.05, 0.765] m }
+  visual "box" { size = [0.505, 0.012, 0.05] m at = [0.55, -0.6, 0.755] m color = "#b4b8ba" }   # edge, right
+  visual "box" { size = [0.505, 0.012, 0.05] m at = [0.55, 0.7, 0.755] m color = "#b4b8ba" }   # edge, left
+  visual "box" { size = [0.012, 1.3, 0.05] m at = [0.3, 0.05, 0.755] m color = "#b4b8ba" }   # front edge
+  visual "box" { size = [0.04, 0.04, 0.75] m at = [0.33, -0.57, 0.375] m color = "#aeb2b4" }
+  collision "box" { size = [0.04, 0.04, 0.75] m at = [0.33, -0.57, 0.375] m }
+  visual "box" { size = [0.04, 0.04, 0.75] m at = [0.33, 0.67, 0.375] m color = "#aeb2b4" }
+  collision "box" { size = [0.04, 0.04, 0.75] m at = [0.33, 0.67, 0.375] m }
+  visual "box" { size = [0.04, 0.04, 0.75] m at = [0.77, -0.57, 0.375] m color = "#aeb2b4" }
+  collision "box" { size = [0.04, 0.04, 0.75] m at = [0.77, -0.57, 0.375] m }
+  visual "box" { size = [0.04, 0.04, 0.75] m at = [0.77, 0.67, 0.375] m color = "#aeb2b4" }
+  collision "box" { size = [0.04, 0.04, 0.75] m at = [0.77, 0.67, 0.375] m }
+  visual "box" { size = [0.46, 1.26, 0.02] m at = [0.55, 0.05, 0.3] m color = "#b8bcbe" }   # lower shelf
+  visual "box" { size = [0.02, 1.2, 0.025] m at = [0.8, 0.05, 0.86] m color = "#9ea3a6" }   # ticket rail
+  visual "box" { size = [0.002, 0.075, 0.11] m at = [0.792, -0.35, 0.81] m rpy = [0, -6, 0] deg color = "#f4f1e6" }   # order ticket
+  visual "box" { size = [0.0006, 0.05, 0.003] m at = [0.7905, -0.355, 0.85] m rpy = [0, -6, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.042, 0.003] m at = [0.7905, -0.355, 0.836] m rpy = [0, -6, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.034, 0.003] m at = [0.7905, -0.355, 0.822] m rpy = [0, -6, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.05, 0.003] m at = [0.7905, -0.355, 0.808] m rpy = [0, -6, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.042, 0.003] m at = [0.7905, -0.355, 0.794] m rpy = [0, -6, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.002, 0.075, 0.11] m at = [0.792, -0.12, 0.81] m rpy = [0, -3, 0] deg color = "#f4f1e6" }   # order ticket
+  visual "box" { size = [0.0006, 0.05, 0.003] m at = [0.7905, -0.125, 0.85] m rpy = [0, -3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.042, 0.003] m at = [0.7905, -0.125, 0.836] m rpy = [0, -3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.034, 0.003] m at = [0.7905, -0.125, 0.822] m rpy = [0, -3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.05, 0.003] m at = [0.7905, -0.125, 0.808] m rpy = [0, -3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.042, 0.003] m at = [0.7905, -0.125, 0.794] m rpy = [0, -3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.002, 0.075, 0.11] m at = [0.792, 0.1, 0.81] m rpy = [0, 0, 0] deg color = "#f4f1e6" }   # order ticket
+  visual "box" { size = [0.0006, 0.05, 0.003] m at = [0.7905, 0.095, 0.85] m rpy = [0, 0, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.042, 0.003] m at = [0.7905, 0.095, 0.836] m rpy = [0, 0, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.034, 0.003] m at = [0.7905, 0.095, 0.822] m rpy = [0, 0, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.05, 0.003] m at = [0.7905, 0.095, 0.808] m rpy = [0, 0, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.042, 0.003] m at = [0.7905, 0.095, 0.794] m rpy = [0, 0, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.002, 0.075, 0.11] m at = [0.792, 0.31, 0.81] m rpy = [0, 3, 0] deg color = "#f4f1e6" }   # order ticket
+  visual "box" { size = [0.0006, 0.05, 0.003] m at = [0.7905, 0.305, 0.85] m rpy = [0, 3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.042, 0.003] m at = [0.7905, 0.305, 0.836] m rpy = [0, 3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.034, 0.003] m at = [0.7905, 0.305, 0.822] m rpy = [0, 3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.05, 0.003] m at = [0.7905, 0.305, 0.808] m rpy = [0, 3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.0006, 0.042, 0.003] m at = [0.7905, 0.305, 0.794] m rpy = [0, 3, 0] deg color = "#2e2e2e" }
+  visual "box" { size = [0.12, 1.1, 0.06] m at = [0.74, 0.05, 1.38] m color = "#7f8487" }   # heat-lamp bar housing
+  visual "cylinder" { radius = 0.03 m length = 0.02 m at = [0.74, -0.3, 1.345] m color = "#e8a24a" }   # lamp lens
+  visual "cylinder" { radius = 0.03 m length = 0.02 m at = [0.74, 0, 1.345] m color = "#e8a24a" }   # lamp lens
+  visual "cylinder" { radius = 0.03 m length = 0.02 m at = [0.74, 0.3, 1.345] m color = "#e8a24a" }   # lamp lens
+  visual "box" { size = [0.02, 0.02, 0.6] m at = [0.74, -0.55, 1.08] m color = "#7f8487" }   # lamp hanger
+  visual "box" { size = [0.02, 0.02, 0.6] m at = [0.74, 0.65, 1.08] m color = "#7f8487" }
+  visual "box" { size = [0.07, 0.05, 0.0005] m at = [0.62, 0.1, 0.7803] m rpy = [0, 0, 25] deg color = "#d5d8d9" }   # water spot
+  visual "box" { size = [0.05, 0.012, 0.0006] m at = [0.66, -0.3, 0.7803] m rpy = [0, 0, -20] deg color = "#8b3a1c" }   # sauce smear
+  visual "box" { size = [0.16, 0.09, 0.02] m at = [0.7, -0.48, 0.79] m rpy = [0, 0, 8] deg color = "#e7e2d4" }   # side towel
+  visual "box" { size = [0.161, 0.012, 0.0205] m at = [0.7, -0.465, 0.79] m rpy = [0, 0, 8] deg color = "#4a6fa5" }
+  visual "box" { size = [0.2, 0.14, 0.05] m at = [0.55, -0.25, 0.335] m color = "#e9e5da" }   # take-out boxes
+  visual "box" { size = [0.2, 0.14, 0.05] m at = [0.552, -0.25, 0.385] m color = "#e9e5da" }   # take-out boxes
+  visual "box" { size = [0.2, 0.14, 0.05] m at = [0.554, -0.25, 0.435] m color = "#e9e5da" }   # take-out boxes
+  visual "box" { size = [0.2, 0.14, 0.05] m at = [0.556, -0.25, 0.485] m color = "#e9e5da" }   # take-out boxes
+}
+
+# Brown non-slip delivery tray 360 x 270 mm, 6 mm rim; a printed cup ring at the front-left spot.
+part "delivery_tray" {
+  mu_static = 0.8  mu_dynamic = 0.7  restitution = 0.05
+  visual "box" { size = [0.27, 0.36, 0.006] m at = [0.4, 0.36, 0.783] m color = "#5a3b26" }
+  collision "box" { size = [0.27, 0.36, 0.006] m at = [0.4, 0.36, 0.783] m }
+  visual "box" { size = [0.27, 0.008, 0.016] m at = [0.4, 0.184, 0.794] m color = "#4e331f" }
+  collision "box" { size = [0.27, 0.008, 0.016] m at = [0.4, 0.184, 0.794] m }
+  visual "box" { size = [0.008, 0.36, 0.016] m at = [0.269, 0.36, 0.794] m color = "#4e331f" }
+  collision "box" { size = [0.008, 0.36, 0.016] m at = [0.269, 0.36, 0.794] m }
+  visual "box" { size = [0.27, 0.008, 0.016] m at = [0.4, 0.536, 0.794] m color = "#4e331f" }
+  collision "box" { size = [0.27, 0.008, 0.016] m at = [0.4, 0.536, 0.794] m }
+  visual "box" { size = [0.008, 0.36, 0.016] m at = [0.531, 0.36, 0.794] m color = "#4e331f" }
+  collision "box" { size = [0.008, 0.36, 0.016] m at = [0.531, 0.36, 0.794] m }
+  visual "cylinder" { radius = 0.042 m length = 0.0006 m at = [0.36, 0.31, 0.7863] m color = "#6d4a31" }   # cup ring
+  visual "cylinder" { radius = 0.038 m length = 0.0007 m at = [0.36, 0.31, 0.7864] m color = "#5a3b26" }
+  visual "cylinder" { radius = 0.042 m length = 0.0006 m at = [0.36, 0.43, 0.7863] m color = "#6d4a31" }   # cup ring
+  visual "cylinder" { radius = 0.038 m length = 0.0007 m at = [0.36, 0.43, 0.7864] m color = "#5a3b26" }
+  visual "box" { size = [0.07, 0.1, 0.0006] m at = [0.47, 0.43, 0.7863] m rpy = [0, 0, 4] deg color = "#f3f0e6" }   # order slip
+  visual "box" { size = [0.04, 0.0018, 0.0004] m at = [0.47, 0.46, 0.7868] m rpy = [0, 0, 4] deg color = "#303030" }
+  visual "box" { size = [0.034, 0.0018, 0.0004] m at = [0.47, 0.446, 0.7868] m rpy = [0, 0, 4] deg color = "#303030" }
+  visual "box" { size = [0.04, 0.0018, 0.0004] m at = [0.47, 0.432, 0.7868] m rpy = [0, 0, 4] deg color = "#303030" }
+  visual "box" { size = [0.034, 0.0018, 0.0004] m at = [0.47, 0.418, 0.7868] m rpy = [0, 0, 4] deg color = "#303030" }
+  visual "box" { size = [0.04, 0.0018, 0.0004] m at = [0.47, 0.404, 0.7868] m rpy = [0, 0, 4] deg color = "#303030" }
+  visual "box" { size = [0.025, 0.13, 0.006] m at = [0.48, 0.3, 0.789] m color = "#f2efe7" }   # napkin + spoon
+  visual "box" { size = [0.01, 0.12, 0.004] m at = [0.48, 0.3, 0.794] m color = "#d9dcdd" }
+}
+
+# The order: a lidded paper soup cup (12 oz, 70 mm across the lid, 65 mm tall), hot soup, 0.30 kg.
+part "soup_cup" {
+  mass = 0.3 kg  com = [0, 0, 0] m  inertia = [0.000228, 0.000228, 0.000245, 0, 0, 0] kg*m2
+  mu_static = 0.55  mu_dynamic = 0.45  restitution = 0.05
+  visual "cylinder" { radius = 0.033 m length = 0.058 m at = [0, 0, -0.0035] m color = "#efe9dc" }   # paper cup wall
+  visual "cylinder" { radius = 0.035 m length = 0.007 m at = [0, 0, 0.029] m color = "#e9e6df" }   # lid
+  visual "cylinder" { radius = 0.028 m length = 0.0008 m at = [0, 0, 0.0329] m color = "#dcd8cf" }   # lid recess
+  visual "box" { size = [0.03, 0.022, 0.0006] m at = [0.004, 0, 0.0333] m color = "#f7f7f2" }   # kitchen sticker
+  visual "box" { size = [0.02, 0.002, 0.0004] m at = [0.004, 0.004, 0.0337] m color = "#c0392b" }
+  visual "box" { size = [0.018, 0.0015, 0.0004] m at = [0.004, -0.003, 0.0337] m color = "#333333" }
+  visual "box" { size = [0.03, 0.0006, 0.02] m at = [0, -0.0335, -0.01] m color = "#7a9a3a" }   # printed band
+  collision "cylinder" { radius = 0.035 m length = 0.065 m at = [0, 0, 0] m }
+}
+
+# Another order's iced drink: a clear plastic cup with a domed lid and a straw, 90 mm across, 150 mm tall (with
+# the dome), 0.48 kg, condensation on it.
+part "drink_cup" {
+  mass = 0.48 kg  com = [0, 0, 0] m  inertia = [0.001224, 0.001224, 0.000648, 0, 0, 0] kg*m2
+  mu_static = 0.5  mu_dynamic = 0.42  restitution = 0.05
+  visual "cylinder" { radius = 0.042 m length = 0.125 m at = [0, 0, -0.0125] m color = "#c9d6d8" }   # clear cup
+  visual "cylinder" { radius = 0.039 m length = 0.1 m at = [0, 0, -0.025] m color = "#6b3f22" }   # iced coffee inside
+  visual "cylinder" { radius = 0.045 m length = 0.006 m at = [0, 0, 0.053] m color = "#e3eaec" }   # lid rim
+  visual "cylinder" { radius = 0.03 m length = 0.02 m at = [0, 0, 0.065] m color = "#dfe7ea" }   # dome
+  visual "cylinder" { radius = 0.004 m length = 0.06 m at = [0.01, 0, 0.09] m color = "#2f6b3a" }   # straw
+  visual "box" { size = [0.03, 0.0006, 0.03] m at = [0, -0.0423, -0.02] m color = "#f7f7f2" }   # order sticker
+  collision "cylinder" { radius = 0.045 m length = 0.15 m at = [0, 0, 0] m }
+}
+
+# Kitchen side of the pass: tiled wall, a reach-in fridge, steel prep table, fluorescent fittings; dining side.
+part "kitchen_backdrop" {
+  visual "box" { size = [0.03, 5, 3] m at = [1.9, 0, 1.5] m color = "#e6e3dc" }   # tiled wall
+  visual "box" { size = [0.032, 5, 0.004] m at = [1.89, 0, 0.3] m color = "#bdb8ae" }   # grout line
+  visual "box" { size = [0.032, 5, 0.004] m at = [1.89, 0, 0.6] m color = "#bdb8ae" }   # grout line
+  visual "box" { size = [0.032, 5, 0.004] m at = [1.89, 0, 0.9] m color = "#bdb8ae" }   # grout line
+  visual "box" { size = [0.032, 5, 0.004] m at = [1.89, 0, 1.2] m color = "#bdb8ae" }   # grout line
+  visual "box" { size = [0.032, 5, 0.004] m at = [1.89, 0, 1.5] m color = "#bdb8ae" }   # grout line
+  visual "box" { size = [0.032, 5, 0.004] m at = [1.89, 0, 1.8] m color = "#bdb8ae" }   # grout line
+  visual "box" { size = [0.032, 5, 0.004] m at = [1.89, 0, 2.1] m color = "#bdb8ae" }   # grout line
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, -2.25, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, -1.95, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, -1.65, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, -1.35, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, -1.05, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, -0.75, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, -0.45, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, -0.15, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, 0.15, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, 0.45, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, 0.75, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, 1.05, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, 1.35, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, 1.65, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, 1.95, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.032, 0.004, 3] m at = [1.89, 2.25, 1.5] m color = "#bdb8ae" }
+  visual "box" { size = [0.7, 1.4, 0.04] m at = [1.45, 0.4, 0.9] m color = "#c3c6c8" }   # prep table
+  visual "box" { size = [0.04, 0.04, 0.9] m at = [1.12, -0.27, 0.45] m color = "#aeb2b4" }
+  visual "box" { size = [0.04, 0.04, 0.9] m at = [1.12, 1.07, 0.45] m color = "#aeb2b4" }
+  visual "box" { size = [0.7, 0.7, 1.95] m at = [1.45, -1.3, 0.975] m color = "#cfd2d4" }   # reach-in fridge
+  visual "box" { size = [0.01, 0.66, 1.9] m at = [1.095, -1.3, 0.975] m color = "#b9bcbe" }
+  visual "box" { size = [0.02, 0.03, 0.4] m at = [1.08, -1.05, 1.1] m color = "#8d9194" }   # fridge handle
+  visual "box" { size = [0.3, 1.2, 0.05] m at = [1, 0.2, 2.75] m color = "#f2f2f0" }   # fluorescent fitting
+  visual "box" { size = [0.3, 1.2, 0.05] m at = [1, -1.6, 2.75] m color = "#f2f2f0" }
+  visual "box" { size = [0.16, 0.3, 0.14] m at = [1.45, 0.7, 0.99] m color = "#9aa0a4" }   # hotel pan
+  visual "box" { size = [0.16, 0.3, 0.14] m at = [1.45, 0.25, 0.99] m color = "#9aa0a4" }
+  visual "cylinder" { radius = 0.11 m length = 0.18 m at = [1.5, -0.15, 1.01] m color = "#a8adb0" }   # stock pot
+  visual "box" { size = [3.5, 0.03, 1.2] m at = [-0.4, -2, 0.6] m color = "#d9d4c7" }   # dining side counter front
+}
+
+fn t405_scene() -> scene {
+  return compose(
+    instance(openyam_bench(lift_height = openyam_spec.lift_base.stage_height), id = "bench", at = [0 m, 0 m, 0 m]),
+    instance(part.pass_shelf, id = "pass_shelf", at = [0, 0, 0] m, body = "static"),
+    instance(part.delivery_tray, id = "delivery_tray", at = [0, 0, 0] m, body = "static"),
+    instance(part.kitchen_backdrop, id = "kitchen_backdrop", at = [0, 0, 0] m, body = "static"),
+    instance(part.soup_cup, id = "soup_cup", at = [0.48, 0, 0.8125] m, body = "dynamic"),
+    instance(part.drink_cup, id = "drink_cup", at = [0.36, 0.31, 0.861] m, body = "dynamic"),
+    label = "kitchen pass: delivery tray, heat lamps",
+  )
+}
+
+output "scene" {
+  prefix = ""
+  label  = "T405 kitchen pass"
+  value  = t405_scene()
+}
+
+# Kitchen pass: three 250 W infrared heat-lamp bulbs (2200 K) in the bar over the pass, hot orange pools with a
+# steep falloff; cool 4000 K fluorescent fittings over the kitchen behind; a dim ambient from the dining room.
+light "heat_1" { kind = "sphere"  at = [0.74, -0.3, 1.33] m  radius = 0.03 m  lumens = 700  cct = 2200 }
+light "heat_2" { kind = "sphere"  at = [0.74, 0, 1.33] m  radius = 0.03 m  lumens = 700  cct = 2200 }
+light "heat_3" { kind = "sphere"  at = [0.74, 0.3, 1.33] m  radius = 0.03 m  lumens = 700  cct = 2200 }
+light "kitchen_a" { kind = "rect"  at = [1, 0.2, 2.72] m  size = [0.25, 1.15] m  lumens = 3600  cct = 4000 }
+light "kitchen_b" { kind = "rect"  at = [1, -1.6, 2.72] m  size = [0.25, 1.15] m  lumens = 3600  cct = 4000 }
+light "dining" { kind = "dome"  intensity = 0.12  cct = 3500 }
+
+seam "mujoco" {
+  timestep = 2.0833333 ms
+}
